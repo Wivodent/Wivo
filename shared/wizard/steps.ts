@@ -1,11 +1,16 @@
 /**
- * The six steps: their titles, and how the user is allowed to move between them.
+ * The three steps (docs/ADD-JOB-PLAN.md §2): their titles, and how the user is
+ * allowed to move between them.
  *
- * THE SIX STEPS ARE ALWAYS SIX. Step 2 can be *skipped* — a nightguard has no
- * teeth to pick — but the tracker still shows 1..6 with the same labels and the
- * same "Samm N/6". Renumbering a tracker mid-flow is exactly what confuses the
- * older users this product is for: they learn "Materjal is step 3" and then it
- * silently becomes step 2. `isStepSkipped()` drives navigation, never labelling.
+ *   1. Patient & who ordered: first, because who ordered sets the client's
+ *      price list, which every price on step 2 is shown from.
+ *   2. Teeth & work: the case (chart, brushes, item editor, Case details).
+ *   3. Review: due date, people, workflow, price, then Create.
+ *
+ * Until 2.3.2 there were six (type, teeth, material, production, order,
+ * review). Nothing is skipped any more: an appliance is chosen on the chart
+ * like anything else. `isStepSkipped` stays so the shell's navigation reads
+ * the same.
  *
  * These titles are the ONLY source of step text anywhere in the wizard. The
  * shell renders them; no step component writes its own heading.
@@ -14,13 +19,12 @@ import type { WorkType } from '../pricing/workTypes'
 import type { NewJobState, StepId } from './types'
 import { canContinue } from './validation'
 import type { JobRules } from './workTypeRules'
-import { jobRules } from './workTypeRules'
 import { t } from '../i18n'
 
 export interface StepMeta {
   id: StepId
   /** Stable slug, used for keys and draft diffing. */
-  key: 'tootuup' | 'hambad' | 'materjal' | 'tootmine' | 'tellimus' | 'kontroll'
+  key: 'tellimus' | 'juhtum' | 'kontroll'
   /** Label in the horizontal tracker. */
   short: string
   /** <h2> rendered by the shell. */
@@ -30,65 +34,46 @@ export interface StepMeta {
 }
 
 export const WIZARD_STEPS: readonly StepMeta[] = [
-  { id: 1, key: 'tootuup',  short: t('wizardRules.workType'), title: t('wizardRules.whatAreWeMaking'), subtitle: t('wizardRules.chooseOneOrMoreWorkTypes') },
-  { id: 2, key: 'hambad',   short: t('wizardRules.teeth'), title: t('wizardRules.chooseTeeth'), subtitle: t('wizardRules.markTheTeethThisJobInvolves') },
-  { id: 3, key: 'materjal', short: t('wizardRules.material'), title: t('wizardRules.materialAndShade'), subtitle: t('wizardRules.chooseTheMaterialAndIfNeeded') },
-  { id: 4, key: 'tootmine', short: t('wizardRules.production'), title: t('wizardRules.production'), subtitle: t('wizardRules.machineAssigneesAndDueDate') },
-  { id: 5, key: 'tellimus', short: t('wizardRules.order'), title: t('wizardRules.patientAndOrder'), subtitle: t('wizardRules.whoThisJobIsFor') },
-  { id: 6, key: 'kontroll', short: t('wizardRules.review'), title: t('wizardRules.reviewTheJob'), subtitle: t('wizardRules.checkTheDetailsAndCreateThe') },
+  { id: 1, key: 'tellimus', short: t('wizardRules.stepPatientShort'), title: t('wizardRules.stepPatientTitle'), subtitle: t('wizardRules.stepPatientSub') },
+  { id: 2, key: 'juhtum', short: t('wizardRules.stepCaseShort'), title: t('wizardRules.stepCaseTitle'), subtitle: t('wizardRules.stepCaseSub') },
+  { id: 3, key: 'kontroll', short: t('wizardRules.stepReviewShort'), title: t('wizardRules.stepReviewTitle'), subtitle: t('wizardRules.stepReviewSub') },
 ] as const
 
-const ALL_STEPS: readonly StepId[] = [1, 2, 3, 4, 5, 6]
+export const LAST_STEP: StepId = 3
+const ALL_STEPS: readonly StepId[] = [1, 2, 3]
 
-const clamp = (n: number): StepId =>
-  (n < 1 ? 1 : n > 6 ? 6 : n) as StepId
+const clamp = (n: number): StepId => (n < 1 ? 1 : n > LAST_STEP ? LAST_STEP : n) as StepId
 
-/** Step 2 is skipped when rules.teethStepMode === 'none'. Nothing else skips. */
-export function isStepSkipped(step: StepId, rules: JobRules): boolean {
-  return step === 2 && !rules.needsTeethStep
+/** No step is skipped since 2.3.2; kept so navigation code reads the same. */
+export function isStepSkipped(_step: StepId, _rules: JobRules): boolean {
+  return false
 }
 
-/** Next/previous non-skipped step, clamped to 1..6. */
-export function nextStep(current: StepId, rules: JobRules): StepId {
-  let s = clamp(current + 1)
-  while (s < 6 && isStepSkipped(s, rules)) s = clamp(s + 1)
-  return s
+export function nextStep(current: StepId, _rules?: JobRules): StepId {
+  return clamp(current + 1)
 }
 
-export function prevStep(current: StepId, rules: JobRules): StepId {
-  let s = clamp(current - 1)
-  while (s > 1 && isStepSkipped(s, rules)) s = clamp(s - 1)
-  return s
+export function prevStep(current: StepId, _rules?: JobRules): StepId {
+  return clamp(current - 1)
 }
 
 /**
- * Highest step the user may jump to: the first non-skipped step that still has
- * a blocking error, or 6 when everything validates.
- *
- * Forward jumps past an unanswered required question are what turn a wizard
- * back into the wall of fields it exists to replace — but going BACK is always
- * allowed, so nothing the user already typed is unreachable.
+ * Highest step the user may jump to: the first step that still has a blocking
+ * error, or the last when everything validates. Going BACK is always allowed.
  */
 export function maxReachableStep(state: NewJobState, types: readonly WorkType[]): StepId {
-  const rules = jobRules(state.jobTypes, types)
   for (const step of ALL_STEPS) {
-    if (isStepSkipped(step, rules)) continue
     if (!canContinue(step, state, types)) return step
   }
-  return 6
+  return LAST_STEP
 }
 
 /** 'done' | 'current' | 'skipped' | 'todo' — what the tracker paints. */
 export type StepStatus = 'done' | 'current' | 'skipped' | 'todo'
 
-export function stepStatus(
-  step: StepId, state: NewJobState, types: readonly WorkType[]
-): StepStatus {
-  const rules = jobRules(state.jobTypes, types)
-  if (isStepSkipped(step, rules)) return 'skipped'
+export function stepStatus(step: StepId, state: NewJobState, types: readonly WorkType[]): StepStatus {
   if (step === state.currentStep) return 'current'
-  // 'done' means visited AND valid, not merely valid: step 4 has no required
-  // fields, and ticking it before the user has seen it is a lie.
+  // 'done' means visited AND valid, not merely valid.
   if (step < state.currentStep) return canContinue(step, state, types) ? 'done' : 'todo'
   return 'todo'
 }

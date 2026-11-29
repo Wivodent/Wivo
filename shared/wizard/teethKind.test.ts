@@ -31,8 +31,10 @@ const state = (over: Partial<NewJobState>): NewJobState => ({
   ...createEmptyNewJobState({ date: '2026-11-26' }),
   ...over,
 })
+// The teeth rules only: step 2 also asks for a material (its own test, validation.test.ts).
+const teethOnly = (out: ReturnType<typeof validateStep>) => out.filter(e => e.field !== 'materials')
 const oneTooth = (nimi: string, types: readonly WorkType[]) =>
-  validateStep(2, state({ jobTypes: [nimi], selectedTeeth: { [nimi]: [11] } }), types)
+  teethOnly(validateStep(2, state({ jobTypes: [nimi], selectedTeeth: { [nimi]: [11] } }), types))
 
 describe("Dentiks's names (2.2.2)", () => {
   it('the stale synonyms are really there: the test is about the real case', () => {
@@ -62,7 +64,7 @@ describe("Dentiks's names (2.2.2)", () => {
   })
 
   it('a second Sild on the job (Sild§2) still points at the type itself', () => {
-    const out = validateStep(2, state({ jobTypes: ['Sild', 'Sild§2'], selectedTeeth: { Sild: [11, 12], 'Sild§2': [21] } }), dentiks)
+    const out = teethOnly(validateStep(2, state({ jobTypes: ['Sild', 'Sild§2'], selectedTeeth: { Sild: [11, 12], 'Sild§2': [21] } }), dentiks))
     expect(out.map(e => e.changeType)).toEqual(['Sild'])
   })
 })

@@ -19,7 +19,8 @@ import { AnimatePresence } from 'framer-motion'
 import { quoteJob } from '@shared/pricing/quote'
 import { todayISO, type NewJobStateInit } from '@shared/wizard'
 import type { Job, StageKey } from '@/types/job'
-import { priceBookOf, useSettings, useWorkTypes } from '@/stores/useSettings'
+import { useSettings, useWorkTypes } from '@/stores/useSettings'
+import { useWizardPriceBook } from './case/useWizardPriceBook'
 import { usePipeline } from '@/context/PipelineContext'
 import { useCreateWorkflowJob } from '@/hooks/useJobs'
 import { useWorkflowTemplates } from '@/hooks/useWorkflowTemplates'
@@ -100,12 +101,13 @@ export function NewJobWizard({
     openWorkType: onOpenWorkType && ((nimi: string) => { wizard.saveDraft(); onOpenWorkType(nimi) }),
   }), [onOpenWorkType, wizard])
 
-  // ONE quote, built by the same function StepReview uses. Two builders would
-  // eventually disagree, and the number the user approved would not be the
-  // number written to the row.
+  // ONE quote, built by the same function step 3 uses, from the same book (the
+  // client's price list). Two builders would eventually disagree, and the
+  // number the user approved would not be the number written to the row.
+  const book = useWizardPriceBook(wizard.state)
   const quote = useMemo(
-    () => quoteJob(wizardQuoteInput(wizard.state, types), priceBookOf(settings)),
-    [wizard.state, types, settings]
+    () => quoteJob(wizardQuoteInput(wizard.state, types), book),
+    [wizard.state, types, book]
   )
 
   // A SYNCHRONOUS latch. `disabled={createJob.isPending}` on the button is not

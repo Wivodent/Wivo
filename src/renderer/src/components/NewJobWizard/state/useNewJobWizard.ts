@@ -28,6 +28,12 @@ import {
 } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
 import { clearDraft, readDraft, writeDraft } from './draft'
+import { wizardWorkItems } from './workItems'
+import { caseItemOf, newItemId } from '@shared/case'
+import { wizardFieldsFromCase, LAST_STEP, type CaseDerived } from '@shared/wizard'
+
+/** The per-type fields without the workflow's production method (that stays the draft's own). */
+const withoutMethod = ({ productionMethod: _m, ...rest }: CaseDerived) => rest
 
 export interface UseNewJobWizard {
   state: NewJobState
@@ -142,8 +148,20 @@ function sanitize(
     seededDeadline = init.deadline
   }
 
-  const step = Number(merged.currentStep)
-  const inRange = (Number.isInteger(step) && step >= 1 && step <= 6 ? step : 1) as StepId
+  // A draft saved before 2.3.2 carries its work in the per-type fields only:
+  // read into a case (shared/case/legacy), so step 2 shows what it said, and
+  // its step number (one of six) starts again at 1.
+  const oldDraft = !merged.case || !Array.isArray(merged.case.items)
+  if (oldDraft) {
+    const legacy = wizardWorkItems({ ...merged, case: undefined }, types)
+    const kase = { items: legacy.map(i => caseItemOf({ ...i, id: newItemId() }, types)), missing: [] }
+    Object.assign(merged, { case: kase, ...withoutMethod(wizardFieldsFromCase(kase)) })
+  } else {
+    merged.case = { items: merged.case!.items, missing: Array.isArray(merged.case!.missing) ? merged.case!.missing : [] }
+  }
+
+  const step = oldDraft ? 1 : Number(merged.currentStep)
+  const inRange = (Number.isInteger(step) && step >= 1 && step <= LAST_STEP ? step : 1) as StepId
   // Anything dropped sends the user back to step 1 to re-confirm the type list
   // rather than reviewing a job that quietly changed under them.
   merged.currentStep = dropped.length > 0

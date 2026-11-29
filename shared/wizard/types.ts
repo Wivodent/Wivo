@@ -12,8 +12,14 @@
  * is resolved in exactly one place, `state/toJobInput.ts`.
  */
 
-/** Step numbers are stable and never renumber, even when a step is skipped. */
-export type StepId = 1 | 2 | 3 | 4 | 5 | 6
+import type { CaseState } from '../case/types'
+
+/**
+ * The three steps (docs/ADD-JOB-PLAN.md §2): 1 patient & who ordered, 2 teeth
+ * & work (the case), 3 review with production. Until 2.3.2 there were six; a
+ * draft saved then is read back on step 1 (useNewJobWizard sanitize).
+ */
+export type StepId = 1 | 2 | 3
 
 /** Mirrors the renderer's DeliveryStatus exactly. Redeclared because shared/
  *  may not import from src/. toJobInput() assigns it into a DeliveryStatus
@@ -60,6 +66,15 @@ export interface WizardPricing {
 export type OrderSource = 'own' | 'clinic' | 'person'
 
 export interface NewJobState {
+  /**
+   * THE case (shared/case): every item with its teeth, restoration, material,
+   * shade, implants, and the teeth marked missing. From 2.3.2 the desktop
+   * wizard edits this and nothing else about the work; the per-type fields
+   * below are worked out from it (shared/wizard/fromCase.ts) so pricing, the
+   * workflow rules and the description read what they always read. Absent on
+   * a draft saved before 2.3.2 and on the phone until it moves over: empty.
+   */
+  case?: CaseState
   /** WorkType.nimi VERBATIM from useWorkTypes().types. Selection order is
    *  render order. Never free text — colorMap is exact-name keyed. */
   jobTypes: string[]
@@ -272,6 +287,7 @@ export const machineFor = (
 
 export function createEmptyNewJobState(init: NewJobStateInit = {}): NewJobState {
   return {
+    case: { items: [], missing: [] },
     jobTypes: [],
     selectedTeeth: {},
     selectedArch: null,

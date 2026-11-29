@@ -830,7 +830,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone)', 'security definer, stable, search_path=public, body md5 4e585f2714581ddf3e63746e5472c581'),
     ('function', 'public.audit_export(p_kind text, p_rows integer, p_filters jsonb)', 'security definer, volatile, search_path=public, body md5 98f6236f24151662068153ce477689b6'),
     ('function', 'public.audit_field_change(p_rule text, p_old jsonb, p_new jsonb, p_has_old boolean, p_has_new boolean)', 'security invoker, immutable, search_path=public, body md5 e56043e87914c80da4f19fce7909e55b'),
-    ('function', 'public.audit_field_rules()', 'security invoker, immutable, search_path=public, body md5 2fb5217ef614ca9f610327dae0411ed5'),
+    ('function', 'public.audit_field_rules()', 'security invoker, immutable, search_path=public, body md5 76a75d4c005d7e583cc70200ddcae065'),
     ('function', 'public.audit_job_change()', 'security definer, volatile, search_path=public, body md5 262207a3428e66e082245e8a384fa988'),
     ('function', 'public.audit_job_diff(p_old jsonb, p_new jsonb)', 'security invoker, immutable, search_path=public, body md5 996c56cea1c76f4add9aebd89b030b51'),
     ('function', 'public.audit_list_changes(p_kind text, p_old jsonb, p_new jsonb)', 'security invoker, immutable, search_path=public, body md5 51554f3980b99befd7afe51d1ab79d96'),

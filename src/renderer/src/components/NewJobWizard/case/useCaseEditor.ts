@@ -1,0 +1,273 @@
+/**
+ * The case editor's state (docs/ADD-JOB-PLAN.md §2): the case itself lives in
+ * the wizard (`state.case`, saved with the draft); this hook keeps what is
+ * only about editing it: Undo / Redo, the selection, the brush and its
+ * options, which item is being edited.
+ *
+ * Every change goes through `commit`, which also works out the per-type fields
+ * the rest of the wizard reads (shared/wizard/fromCase), fills the work type
+ * and material label of new items (shared/case/editor) and keeps `kruvid` in
+ * step with the implant settings.
+ *
+ * Two ways of working, on the same screen (item 14):
+ *   - SELECT: click / shift-click / drag teeth, then say what they are (the
+ *     panel's buttons, or the right-click / long-press menu).
+ *   - A BRUSH: set its options, then click or sweep teeth to paint. The brush
+ *     stays until another is chosen.
+ */
+import { useCallback, useMemo, useRef, useState } from 'react'
+import type { NewJobState } from '@shared/wizard'
+import { wizardFieldsFromCase } from '@shared/wizard'
+import type { WorkType } from '@shared/pricing/workTypes'
+import {
+  EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
+  applyRestoration, extendItem, shrinkItem, ownerOf, teethOf, removeItem, toggleImplant,
+  resolveSpec, resolveItems, withImplantCodes, archOf, rowOf, span, chartOrder,
+  type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
+  type Method, type Restoration, type Shade,
+} from '@shared/case'
+
+export type Brush = 'select' | Category
+
+/** What a brush paints with. Remembered per brush while the wizard is open. */
+export interface BrushSpec {
+  restoration: Restoration
+  materialId: string | null
+  method: Method | null
+  shade: Shade
+  masina: string | null
+  implant: ImplantSpec
+  connector?: CaseSpec['connector']
+  cantilever?: boolean
+  designMode: string | null
+}
+
+const DEFAULT_RESTORATION: Record<Category, Restoration> = {
+  single: 'crown', bridge: 'bridge', implant: 'implant_crown', bar: 'bar', guard: 'night_guard', denture: 'denture_full',
+}
+
+const emptySpec = (restoration: Restoration): BrushSpec => ({
+  restoration, materialId: null, method: null, shade: {}, masina: null,
+  implant: restoration === 'bar' ? { connection: 'multi_unit' } : {}, designMode: null,
+})
+
+const HISTORY_LIMIT = 100
+
+export interface Mods { shift?: boolean; ctrl?: boolean }
+
+export function useCaseEditor({ state, patch, catalog, types }: {
+  state: NewJobState
+  patch: (p: Partial<NewJobState>) => void
+  catalog: CaseCatalog
+  types: readonly WorkType[]
+}) {
+  const kase: CaseState = state.case ?? EMPTY_CASE
+  const [past, setPast] = useState<CaseState[]>([])
+  const [future, setFuture] = useState<CaseState[]>([])
+  const [selection, setSelection] = useState<number[]>([])
+  const [anchor, setAnchor] = useState<number | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [brush, setBrushState] = useState<Brush>('select')
+  const [specs, setSpecs] = useState<Record<Category, BrushSpec>>(() => ({
+    single: emptySpec('crown'), bridge: emptySpec('bridge'), implant: emptySpec('implant_crown'),
+    bar: emptySpec('bar'), guard: emptySpec('night_guard'), denture: emptySpec('denture_full'),
+  }))
+  /** The item the current brush stroke series is adding to; a new brush or new options start a new one. */
+  const brushItem = useRef<string | null>(null)
+  /** Items whose work type was chosen by hand: a change of material does not re-pick it. */
+  const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set())
+
+  /** THE way the case changes. `made`: new items to give a work type and label. */
+  const commit = useCallback((next: CaseState, made: readonly string[] = [], record = true) => {
+    let out = made.length ? resolveItems(next, made, catalog, types) : next
+    out = { ...out, items: out.items.map(withImplantCodes) }
+    if (record) {
+      setPast(p => [...p.slice(-HISTORY_LIMIT + 1), kase])
+      setFuture([])
+    }
+    const derived = wizardFieldsFromCase(out)
+    const { productionMethod, ...fields } = derived
+    patch({
+      case: out,
+      ...fields,
+      machine: out.items.find(i => i.masina?.trim())?.masina ?? state.machine,
+      ...(productionMethod && !state.productionMethod ? { productionMethod } : {}),
+    })
+    if (activeId && !out.items.some(i => i.id === activeId)) setActiveId(null)
+    return out
+  }, [catalog, types, kase, patch, state.machine, state.productionMethod, activeId])
+
+  const undo = useCallback(() => {
+    if (past.length === 0) return
+    const prev = past[past.length - 1]
+    setPast(p => p.slice(0, -1))
+    setFuture(f => [kase, ...f])
+    brushItem.current = null
+    commit(prev, [], false)
+  }, [past, kase, commit])
+
+  const redo = useCallback(() => {
+    if (future.length === 0) return
+    const next = future[0]
+    setFuture(f => f.slice(1))
+    setPast(p => [...p, kase])
+    brushItem.current = null
+    commit(next, [], false)
+  }, [future, kase, commit])
+
+  const spec = brush === 'select' ? null : specs[brush]
+
+  /** A brush's options, resolved to what applyRestoration takes. */
+  const caseSpecOf = useCallback((b: BrushSpec, restoration = b.restoration): CaseSpec => resolveSpec({
+    restoration,
+    materialId: b.materialId,
+    method: b.method,
+    ...(b.shade.base ? { shade: b.shade } : {}),
+    ...(b.masina ? { masina: b.masina } : {}),
+    ...(CATEGORY_OF[restoration] === 'implant' || restoration === 'bar' ? { implant: b.implant } : {}),
+    ...(JOINED.has(restoration) && b.connector ? { connector: b.connector } : {}),
+    ...(restoration === 'bridge' && b.cantilever ? { cantilever: true } : {}),
+    ...(b.designMode ? { designMode: b.designMode } : {}),
+  }, catalog, types), [catalog, types])
+
+  const setBrush = useCallback((b: Brush) => {
+    setBrushState(b)
+    brushItem.current = null
+    setAnchor(null)
+    if (b !== 'select' && b !== 'bar') setSelection([])
+  }, [])
+
+  const setBrushSpec = useCallback((b: Category, patchSpec: Partial<BrushSpec>) => {
+    setSpecs(s => ({ ...s, [b]: { ...s[b], ...patchSpec } }))
+    brushItem.current = null
+  }, [])
+
+  /** Apply a restoration to teeth (panel buttons, the menu, quick jobs). The options come from that kind's brush. */
+  const applyTo = useCallback((teeth: readonly number[], restoration: Restoration, extra?: Partial<CaseSpec>) => {
+    if (teeth.length === 0) return null
+    const s = { ...caseSpecOf(specs[CATEGORY_OF[restoration]], restoration), ...(extra ?? {}) }
+    const r = applyRestoration(kase, teeth, s)
+    commit(r.state, r.made)
+    setSelection([])
+    setAnchor(null)
+    if (r.made[0]) setActiveId(r.made[0])
+    return r.made[0] ?? null
+  }, [caseSpecOf, specs, kase, commit])
+
+  /** Several applies as one Undo step (quick jobs on both jaws). */
+  const applyMany = useCallback((steps: { teeth: number[]; spec: CaseSpec }[]) => {
+    let next = kase
+    const made: string[] = []
+    for (const st of steps) {
+      const base = caseSpecOf(specs[CATEGORY_OF[st.spec.restoration]], st.spec.restoration)
+      const r = applyRestoration(next, st.teeth, { ...base, ...st.spec, implant: { ...(base.implant ?? {}), ...(st.spec.implant ?? {}) } })
+      next = r.state
+      made.push(...r.made)
+    }
+    commit(next, made)
+    setSelection([])
+    if (made[0]) setActiveId(made[0])
+  }, [kase, caseSpecOf, specs, commit])
+
+  /** The selection's owner when every selected tooth is in that one item. */
+  const ownerOfSelection = useCallback((sel: number[], c: CaseState = kase): string | null => {
+    const owners = new Set(sel.map(t => ownerOf(c, t)?.id ?? null))
+    return owners.size === 1 ? [...owners][0] : null
+  }, [kase])
+
+  const select = useCallback((tooth: number, mods: Mods = {}) => {
+    let next: number[]
+    if (mods.shift && anchor != null && archOf(anchor) === archOf(tooth)) next = chartOrder([...new Set([...selection, ...span(anchor, tooth)])])
+    else if (mods.shift || mods.ctrl) next = selection.includes(tooth) ? selection.filter(t => t !== tooth) : chartOrder([...selection, tooth])
+    else next = selection.length === 1 && selection[0] === tooth ? [] : [tooth]
+    setSelection(next)
+    setAnchor(tooth)
+    setActiveId(ownerOfSelection(next))
+  }, [anchor, selection, ownerOfSelection])
+
+  /** One tooth with the brush on (click, keyboard, 3D). */
+  const paintTooth = useCallback((tooth: number, mods: Mods = {}) => {
+    if (brush === 'select' || mods.ctrl) { select(tooth, mods); return }
+    const b = specs[brush]
+    const r = b.restoration
+    const current = brushItem.current ? kase.items.find(i => i.id === brushItem.current) ?? null : null
+
+    if (WHOLE_ARCH.has(r)) {
+      // An arch appliance: a second click on the same jaw takes it off.
+      const there = kase.items.find(i => i.restoration === r && teethOf(i).some(t => archOf(t) === archOf(tooth)))
+      if (there) { commit(removeItem(kase, there.id)); return }
+      applyTo([...rowOf(archOf(tooth))], r)
+      return
+    }
+    if (r === 'bar') {
+      // Implant positions: on an existing bar a click moves an implant; otherwise it is chosen for the next bar.
+      const bar = ownerOf(kase, tooth)
+      if (bar?.restoration === 'bar') { commit(toggleImplant(kase, tooth)); setActiveId(bar.id); return }
+      setSelection(s => (s.includes(tooth) ? s.filter(t => t !== tooth) : chartOrder([...s, tooth])))
+      return
+    }
+    if (JOINED.has(r)) {
+      if (current) {
+        commit(teethOf(current).includes(tooth) ? shrinkItem(kase, current.id, [tooth]) : extendItem(kase, current.id, [tooth]))
+        setActiveId(current.id)
+        return
+      }
+      if (anchor == null || archOf(anchor) !== archOf(tooth) || anchor === tooth) {
+        setAnchor(tooth)
+        setSelection([tooth])
+        return
+      }
+      brushItem.current = applyTo(span(anchor, tooth), r)
+      return
+    }
+    // Single teeth, an implant crown, a partial denture, a guide or a wax-up: tooth by tooth into one item.
+    if (current && current.restoration === r) {
+      commit(teethOf(current).includes(tooth) ? shrinkItem(kase, current.id, [tooth]) : extendItem(kase, current.id, [tooth]))
+      setActiveId(current.id)
+      return
+    }
+    brushItem.current = applyTo([tooth], r)
+  }, [brush, specs, kase, select, commit, applyTo, anchor])
+
+  /** A sweep (drag) across teeth, as one change. `adding` false when it started on a tooth already painted. */
+  const paintSweep = useCallback((teeth: number[], startTooth: number) => {
+    if (teeth.length === 0) return
+    if (brush === 'select') {
+      const removing = selection.includes(startTooth) && teeth.length > 1
+      const next = removing ? selection.filter(t => !teeth.includes(t)) : chartOrder([...new Set([...selection, ...teeth])])
+      setSelection(next)
+      setAnchor(teeth[teeth.length - 1])
+      setActiveId(ownerOfSelection(next))
+      return
+    }
+    const r = specs[brush].restoration
+    if (WHOLE_ARCH.has(r)) { paintTooth(startTooth); return }
+    if (r === 'bar') { setSelection(s => chartOrder([...new Set([...s, ...teeth])])); return }
+    const current = brushItem.current ? kase.items.find(i => i.id === brushItem.current) ?? null : null
+    if (current && current.restoration === r) {
+      const removing = teethOf(current).includes(startTooth)
+      commit(removing ? shrinkItem(kase, current.id, teeth) : extendItem(kase, current.id, teeth))
+      setActiveId(current.id)
+      return
+    }
+    brushItem.current = applyTo(JOINED.has(r) ? span(teeth[0], teeth[teeth.length - 1]) : teeth, r)
+  }, [brush, selection, specs, kase, commit, applyTo, paintTooth, ownerOfSelection])
+
+  /** Work type chosen by hand for an item: kept when its material changes. */
+  const lockType = useCallback((id: string, locked: boolean) => {
+    setTypeLocked(s => { const n = new Set(s); if (locked) n.add(id); else n.delete(id); return n })
+  }, [])
+
+  const active: CaseItem | null = useMemo(() => kase.items.find(i => i.id === activeId) ?? null, [kase, activeId])
+
+  return {
+    kase, commit, undo, redo, canUndo: past.length > 0, canRedo: future.length > 0,
+    selection, setSelection, anchor, activeId, setActiveId, active,
+    brush, setBrush, spec, specs, setBrushSpec, caseSpecOf,
+    applyTo, applyMany, select, paintTooth, paintSweep,
+    typeLocked, lockType, isOverlay: (r: Restoration) => OVERLAY.has(r),
+    defaultRestoration: DEFAULT_RESTORATION,
+  }
+}
+
+export type CaseEditor = ReturnType<typeof useCaseEditor>

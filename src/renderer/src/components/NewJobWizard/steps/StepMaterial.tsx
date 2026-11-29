@@ -16,8 +16,8 @@ import { t } from '@/lib/i18n'
 // list, so these are the smallest set a finisher actually asks for. They stay
 // plain strings: composeKirjeldus() writes them into kirjeldus verbatim, and a
 // lab that wants different words can type over them on the Edit page.
-const GLAZE_OPTIONS = ['Läikiv', 'Poolmatt', 'Matt'] as const
-const TEXTURE_OPTIONS = ['Sile', 'Loomulik', 'Tugev'] as const
+export const GLAZE_OPTIONS = ['Läikiv', 'Poolmatt', 'Matt'] as const
+export const TEXTURE_OPTIONS = ['Sile', 'Loomulik', 'Tugev'] as const
 
 // Display only: the stored value stays the Estonian word above, because it is
 // written into kirjeldus (job content) verbatim.

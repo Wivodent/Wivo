@@ -298,3 +298,50 @@ export function hasScrewAccess(item: CaseItem, tooth: number): boolean {
 
 /** The restoration's kind, read through the type (no field yet: other). */
 export const restorationOf = (item: Pick<CaseItem, 'restoration'>): Restoration => item.restoration ?? 'other'
+
+/**
+ * Brush painting: these teeth join an existing item (taken from wherever they
+ * were). An implant crown's new teeth are implants with the item's implant
+ * settings; a joined item is re-spanned from its first tooth to its last.
+ */
+export function extendItem(state: CaseState, id: string, teeth: readonly number[]): CaseState {
+  const item = state.items.find(i => i.id === id)
+  if (!item) return state
+  const r = item.restoration ?? 'other'
+  let add = chartOrder(teeth).filter(t => !teethOf(item).includes(t))
+  if (add.length === 0) return state
+  if (JOINED.has(r)) {
+    const all = chartOrder([...teethOf(item), ...add])
+    const sameArch = all.filter(t => archOf(t) === archOf(all[0]))
+    add = span(sameArch[0], sameArch[sameArch.length - 1]).filter(t => !teethOf(item).includes(t))
+  }
+  const freed = OVERLAY.has(r) ? state : freeTeeth(state, add, id)
+  const stillMissing = JOINED.has(r) ? state.missing.filter(t => add.includes(t)) : []
+  const base = freed.items.find(i => i.id === id) ?? item
+  let next = withTeeth(base, [...teethOf(base), ...add])
+  if (r === 'implant_crown') {
+    const firstSpec = next.implantSpecs?.[String(implantsOf(next)[0])]
+    next = { ...next, ...implantFields([...implantsOf(next), ...add], firstSpec, next) }
+  } else if (JOINED.has(r)) {
+    // New teeth in a bridge: a missing one is a pontic; an implant bridge's new teeth are pontics until marked.
+    const pontics = [...ponticsOf(next), ...add.filter(t => r !== 'bridge' || stillMissing.includes(t))]
+    next = { ...next, pontics: csv(pontics) }
+  }
+  return {
+    items: freed.items.map(i => (i.id === id ? next : i)),
+    missing: chartOrder([...freed.missing, ...stillMissing.filter(t => !freed.missing.includes(t))]),
+  }
+}
+
+/** Brush painting off: these teeth leave the item; an item left with no teeth is removed (a bridge keeps its span). */
+export function shrinkItem(state: CaseState, id: string, teeth: readonly number[]): CaseState {
+  const item = state.items.find(i => i.id === id)
+  if (!item) return state
+  const take = new Set(teeth)
+  const left = teethOf(item).filter(t => !take.has(t))
+  if (left.length === 0) return removeItem(state, id)
+  const r = item.restoration ?? 'other'
+  // A bridge loses teeth only from its ends: a gap in the middle is not a bridge.
+  const kept = JOINED.has(r) && !isContiguous(left) ? teethOf(item) : left
+  return { ...state, items: state.items.map(i => (i.id === id ? withTeeth(i, kept) : i)) }
+}

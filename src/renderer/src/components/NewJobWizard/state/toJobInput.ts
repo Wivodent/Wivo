@@ -23,6 +23,7 @@ import {
   composeKirjeldus, hambadToTeeth, jobRules, machinesOf, materialsOf, teethToHambad, todayISO,
 } from '@shared/wizard'
 import { wizardWorkItems } from './workItems'
+import { caseMetaOf } from '@shared/case'
 import { workflowJobFields } from './workflowFields'
 import { fromLocalInput } from '@/lib/dates'
 import { t } from '@/lib/i18n'
@@ -130,6 +131,9 @@ export function toJobInput(state: NewJobState, ctx: ToJobInputContext): JobInput
     delivery_status: 'labor',
     delivered_at: null,
     work_items: workItems,
+    // The teeth marked missing (sql/157). Sent only when there is something to
+    // say, so a database without the column takes the job as before.
+    ...(state.case && caseMetaOf(state.case) ? { case_meta: caseMetaOf(state.case) } : {}),
     revisions: [],
     extras: [],
     // Nothing ad-hoc on a job that does not exist yet, but the column is NOT

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { WizardStepComponent } from '../types'
 import { fieldErrors } from '../types'
 import type { NewJobState } from '@shared/wizard'
-import { baseTypeName, sortTeeth } from '@shared/wizard'
+import { baseTypeName, sortTeeth, hasCase } from '@shared/wizard'
 import { useSettings, useWorkTypes } from '@/stores/useSettings'
 import { WizardField } from '../ui/WizardField'
 import { WizardSelect } from '../ui/WizardSelect'
@@ -126,11 +126,15 @@ export const StepProduction: WizardStepComponent = ({ state, patch, rules, error
           />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {items.map((key, i) => (
-            <WorkItemCard key={key || 'none'} typeKey={key} state={state} patch={patch} first={i === 0} />
-          ))}
-        </div>
+        {/* With a case (2.3.2) the machine and the options are set per item on
+            step 2; the per-type cards are for a state without one. */}
+        {!hasCase(state) && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {items.map((key, i) => (
+              <WorkItemCard key={key || 'none'} typeKey={key} state={state} patch={patch} first={i === 0} />
+            ))}
+          </div>
+        )}
 
         <DesignSplit state={state} patch={patch} toothTypes={rules.toothTypes} />
         <PartnerShare />

@@ -168,11 +168,14 @@ describe('the charts that use it (read from the source)', () => {
       expect(src).toContain('commitSweep(')
     }
   })
-  it('the new-job form and the Network order form draw the same chart and take a sweep as one change', () => {
-    const wizard = read('../NewJobWizard/steps/StepTeeth.tsx')
-    expect(wizard).toContain('onPaintTeeth={paintTeeth}')
-    expect(wizard).toMatch(/onPaintImplants=\{activeType \?/)
-    expect(read('../NewJobWizard/teeth/WizardOdontogram.tsx')).toContain('<ToothPicker')
+  it('the new-job form and the Network order form take a sweep as one change', () => {
+    // 2.3.2: the new-job form's case chart sweeps a range and applies it on
+    // release (one Undo step); its 3D view is still this ToothPicker.
+    const wizard = read('../NewJobWizard/steps/StepCase.tsx')
+    expect(wizard).toContain('onSweep={editor.paintSweep}')
+    expect(wizard).toContain('onPaintTeeth={teeth => editor.paintSweep(teeth, teeth[0])}')
+    expect(wizard).toContain('<ToothPicker')
+    expect(read('../NewJobWizard/case/CaseChart.tsx')).toContain('onSweep(teeth, p.tooth)')
     const phone = read('../../mobile/network/NetworkApp.tsx')
     expect(phone).toContain("import { ToothPicker } from '../../components/teeth/ToothPicker'")
     expect(phone).toContain('onPaintTeeth={(teeth, paint) =>')

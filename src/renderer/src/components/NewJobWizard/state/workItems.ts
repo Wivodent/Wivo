@@ -13,7 +13,7 @@ import type { WorkType } from '@shared/pricing/workTypes'
 import type { NewJobState } from '@shared/wizard'
 import {
   archesOf, teethForArch, teethToHambad, workTypeRules, baseTypeName,
-  materialFor, materialsOf, machineFor,
+  materialFor, materialsOf, machineFor, hasCase, caseTypeKeys, hambadToTeeth,
 } from '@shared/wizard'
 import { cleanChoice } from '@shared/pricing/workOptions'
 
@@ -26,6 +26,20 @@ import { cleanChoice } from '@shared/pricing/workOptions'
  * within jobTypes, so it is a perfectly good key.
  */
 export function wizardWorkItems(state: NewJobState, types: readonly WorkType[]): WorkItem[] {
+  // 2.3.2: the case IS the work items (shared/case). Each keeps every field it
+  // has; the designer's teeth chosen on step 3 (DesignSplit writes them per
+  // type key) are carried onto the item they belong to.
+  if (hasCase(state)) {
+    const keys = caseTypeKeys(state.case!)
+    return state.case!.items.map(item => {
+      const key = keys.get(item.id)
+      const picked = new Set(hambadToTeeth(item.hambad))
+      const designed = key ? (state.designByType[key] ?? []).filter(t => picked.has(t)) : []
+      const partial = designed.length > 0 && designed.length < picked.size
+      const { disain_hambad: _d, ...rest } = item
+      return { ...rest, ...(partial ? { disain_hambad: teethToHambad(designed) } : {}) } as WorkItem
+    })
+  }
   return state.jobTypes.flatMap(key => {
     const nimi = baseTypeName(key)
     const rules = workTypeRules(nimi, types)

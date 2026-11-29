@@ -1,6 +1,6 @@
 /**
  * The wizard's chrome: the overlay, the header, the tracker, the step frame and
- * the nav bar. Everything that is the same on all six steps lives here, so a
+ * the nav bar. Everything that is the same on all three steps lives here, so a
  * step component renders a BODY and nothing else.
  *
  * That split is what makes focus management possible at all. On every step
@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { RotateCcw, X } from 'lucide-react'
 import {
-  WIZARD_STEPS, stepStatus, type StepId, type StepStatus,
+  WIZARD_STEPS, LAST_STEP, stepStatus, type StepId, type StepStatus,
 } from '@shared/wizard'
 import { useWorkTypes } from '@/stores/useSettings'
 import type { UseNewJobWizard } from './state/useNewJobWizard'
@@ -31,22 +31,16 @@ import { WizardNavigation } from './WizardNavigation'
 import { FOCUS_RING, WIZARD_BLUSH } from './wizardTheme'
 import { t, intlLocale } from '@/lib/i18n'
 import { ToothGlyph } from './jobtype/ToothGlyph'
-import { StepJobType } from './steps/StepJobType'
-import { StepTeeth } from './steps/StepTeeth'
-import { StepMaterial } from './steps/StepMaterial'
-import { StepProduction } from './steps/StepProduction'
 import { StepOrder } from './steps/StepOrder'
-import { StepReview } from './steps/StepReview'
+import { StepCase } from './steps/StepCase'
+import { StepFinish } from './steps/StepFinish'
 
 // A table, not a switch. The shell must not know what step 4 is about — the
 // day it does is the day step 4 cannot be reordered.
 const STEP_COMPONENTS: Record<StepId, WizardStepComponent> = {
-  1: StepJobType,
-  2: StepTeeth,
-  3: StepMaterial,
-  4: StepProduction,
-  5: StepOrder,
-  6: StepReview,
+  1: StepOrder,
+  2: StepCase,
+  3: StepFinish,
 }
 
 interface WizardShellProps {
@@ -204,7 +198,7 @@ export function WizardShell({
                   {t('wizard.addNewJob')}
                 </h1>
                 <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-400 whitespace-nowrap">
-                  {state.currentStep}/6
+                  {state.currentStep}/{LAST_STEP}
                 </span>
               </div>
               <div className="flex-1 min-w-0 hidden md:block">
@@ -324,8 +318,8 @@ export function WizardShell({
             <WizardNavigation
               step={state.currentStep}
               canGoBack={state.currentStep > 1}
-              canContinue={state.currentStep === 6 ? wizard.canCreate : wizard.canContinue}
-              isLastStep={state.currentStep === 6}
+              canContinue={state.currentStep === LAST_STEP ? wizard.canCreate : wizard.canContinue}
+              isLastStep={state.currentStep === LAST_STEP}
               saving={saving}
               onBack={goBack}
               onContinue={goNext}

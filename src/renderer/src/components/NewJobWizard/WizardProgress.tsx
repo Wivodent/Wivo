@@ -125,7 +125,7 @@ export function WizardProgress({
 
       {/* Screen reader announcement */}
       <p aria-live="polite" className="sr-only">
-        {t('wizard.step')} {current}/6 · {currentMeta.short}
+        {t('wizard.step')} {current}/{WIZARD_STEPS.length} · {currentMeta.short}
       </p>
     </nav>
   )

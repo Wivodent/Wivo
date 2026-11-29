@@ -13,6 +13,10 @@ import { maxReachableStep, nextStep } from './steps'
 import { createEmptyNewJobState, type NewJobState } from './types'
 import { canCreate, validateStep } from './validation'
 import { jobRules } from './workTypeRules'
+import { wizardFieldsFromCase } from './fromCase'
+import { EMPTY_CASE, applyRestoration, markMissing } from '../case/ops'
+import { quickJobSteps } from '../case/quickJobs'
+import type { CaseState } from '../case/types'
 
 const TYPES = DEFAULT_WORK_TYPES
 
@@ -38,7 +42,7 @@ describe('a job can always be finished', () => {
   it('crown on one tooth', () => {
     const state = filled({ jobTypes: ['Kroon'], selectedTeeth: { Kroon: [16] } })
     expect(canCreate(state, TYPES)).toBe(true)
-    expect(maxReachableStep(state, TYPES)).toBe(6)
+    expect(maxReachableStep(state, TYPES)).toBe(3)
   })
 
   it('All-on-X AND a crown — the arch must not swallow every tooth', () => {
@@ -53,11 +57,11 @@ describe('a job can always be finished', () => {
     expect(canCreate(state, TYPES)).toBe(true)
   })
 
-  it('a nightguard skips step 2 entirely and still reaches the end', () => {
+  it('a nightguard needs no teeth and still reaches the end', () => {
     const state = filled({ jobTypes: ['Kaitse / splint'] })
     const rules = jobRules(state.jobTypes, TYPES)
     expect(rules.needsTeethStep).toBe(false)
-    expect(nextStep(1, rules)).toBe(3)
+    expect(nextStep(1, rules)).toBe(2)
     expect(canCreate(state, TYPES)).toBe(true)
   })
 
@@ -84,15 +88,58 @@ describe('a job can always be finished', () => {
     const state = filled({
       jobTypes: ['Kroon'], selectedTeeth: { Kroon: [16] }, rush: true,
     })
-    const step4 = validateStep(4, state, TYPES)
+    const step4 = validateStep(3, state, TYPES)
     expect(step4.some(e => e.severity === 'warning')).toBe(true)
     expect(step4.some(e => e.severity === 'error')).toBe(false)
     expect(canCreate(state, TYPES)).toBe(true)
   })
 
-  it('no patient blocks creation, and points at step 5', () => {
+  it('no patient blocks creation, and points at step 1', () => {
     const state = filled({ jobTypes: ['Kroon'], selectedTeeth: { Kroon: [16] }, patient: null })
     expect(canCreate(state, TYPES)).toBe(false)
-    expect(maxReachableStep(state, TYPES)).toBe(5)
+    expect(maxReachableStep(state, TYPES)).toBe(1)
+  })
+})
+
+/** The 2.3.2 way: the case is the work (shared/case), the per-type fields follow from it. */
+describe('a case can always be finished', () => {
+  const withCase = (kase: CaseState): NewJobState => ({
+    ...createEmptyNewJobState({ date: '2026-01-10' }),
+    patient: { name: 'Mari Maasikas', patientId: null },
+    case: kase,
+    ...wizardFieldsFromCase(kase),
+  })
+  const spec = (restoration: Parameters<typeof applyRestoration>[2]['restoration'], too: string) =>
+    ({ restoration, too, materjal: 'Zirkoon' })
+
+  it('crowns and a bridge with a missing tooth as its pontic', () => {
+    let c = markMissing(EMPTY_CASE, [25])
+    c = applyRestoration(c, [11, 21], spec('crown', 'Kroon')).state
+    c = applyRestoration(c, [24, 25, 26], spec('bridge', 'Sild')).state
+    const state = withCase(c)
+    expect(state.jobTypes).toEqual(['Kroon', 'Sild'])
+    expect(state.selectedTeeth.Sild).toEqual([24, 25, 26])
+    expect(canCreate(state, TYPES)).toBe(true)
+  })
+
+  it('All-on-4 on both jaws: two bars, eight implants, nothing blocking', () => {
+    let c = EMPTY_CASE
+    for (const st of quickJobSteps('all_on_4', ['upper', 'lower'])) c = applyRestoration(c, st.teeth, { ...st.spec, too: 'All-on-X', materjal: 'PMMA' }).state
+    const state = withCase(c)
+    expect(state.jobTypes).toEqual(['All-on-X', 'All-on-X§2'])
+    expect(Object.values(state.implantsByType).flat()).toHaveLength(8)
+    expect(canCreate(state, TYPES)).toBe(true)
+  })
+
+  it('two crowns of different materials are two keys with their own material', () => {
+    let c = applyRestoration(EMPTY_CASE, [11], { restoration: 'crown', too: 'Kroon', materjal: 'e.max' }).state
+    c = applyRestoration(c, [36], { restoration: 'crown', too: 'Kroon', materjal: 'Zirkoon' }).state
+    const state = withCase(c)
+    expect(state.materialByType).toEqual({ Kroon: 'e.max', 'Kroon§2': 'Zirkoon' })
+  })
+
+  it('a gapped bridge blocks at step 2', () => {
+    const c: CaseState = { missing: [], items: [{ id: 'b', too: 'Sild', hambad: '14,16', restoration: 'bridge', pontics: '', materjal: 'Zirkoon' }] }
+    expect(maxReachableStep(withCase(c), TYPES)).toBe(2)
   })
 })

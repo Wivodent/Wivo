@@ -1,0 +1,156 @@
+/**
+ * The case screens render (server-side, no browser): step 2 with a real case
+ * on it, the item editor for each kind, the menu, Case details with prices.
+ * A smoke test: what is drawn says what the case says, and nothing throws.
+ */
+import { describe, it, expect, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import {
+  EMPTY_CASE, applyRestoration, markMissing, normaliseCatalog, DEFAULT_CATALOG, teethLabel, type CaseState,
+} from '@shared/case'
+import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
+import type { WorkType } from '@shared/pricing/workTypes'
+import { t } from '@/lib/i18n'
+
+const TYPES = [
+  { nimi: 'Kroon', hex: '#111', hind: 300 }, { nimi: 'Sild', hex: '#222', liik: 'bridge', hind: 250 },
+  { nimi: 'Implantaadikroon', hex: '#333', hind: 900 }, { nimi: 'Öökaitse', hex: '#444', hind: 120 },
+] as WorkType[]
+const catalog = normaliseCatalog(undefined)
+const book = { workTypes: TYPES, materialPrices: {}, hambaHind: 0, kiirtooKordaja: 2, designFee: 0, mudeliHind: 0, options: [] }
+
+vi.mock('@/stores/useSettings', () => ({
+  useWorkTypes: () => ({ types: TYPES }),
+  useCaseCatalog: () => catalog,
+  useSettings: () => ({ settings: { masinad: ['Ceramill Motion', 'SprintRay Pro'], tooValikud: [] } }),
+}))
+vi.mock('@/stores/useUiPrefs', () => ({ useOdontogramView: () => 'flat', setOdontogramView: () => {} }))
+vi.mock('@/components/JobDetail/MultiOdontogramPicker', () => ({ useOdontogramMirrorToggle: () => [false, () => {}] }))
+vi.mock('@/components/teeth/ToothPicker', () => ({ ToothPicker: () => null }))
+vi.mock('@/components/teeth/odontogram3dCore', () => ({ webglAvailable: () => false }))
+vi.mock('../material/WizardDieShadePicker', () => ({ WizardDieShadePicker: () => <span>DIE</span> }))
+vi.mock('./usePlanSteps', () => ({
+  usePlanSteps: () => [
+    { key: 'disain', label: 'Disain', hex: '#6366F1', icon: 'design', machine: null },
+    { key: 'freesimine', label: 'Freesimine', hex: '#F97316', icon: 'milling', machine: 'Ceramill Motion' },
+  ],
+}))
+vi.mock('./useWizardPriceBook', () => ({ useWizardPriceBook: () => book }))
+
+const { StepCase } = await import('../steps/StepCase')
+const { CasePanel } = await import('./CasePanel')
+const { CaseDetails } = await import('./CaseDetails')
+const { ToothMenu } = await import('./ToothMenu')
+
+function sampleCase(): CaseState {
+  const zirc = DEFAULT_CATALOG.materials.find(m => m.category === 'zirconia')!
+  let c = markMissing(EMPTY_CASE, [25])
+  c = applyRestoration(c, [11, 21], { restoration: 'crown', too: 'Kroon', materialId: zirc.id, materjal: 'KATANA', shade: { base: 'A2', incisal: 'A1' } }).state
+  c = applyRestoration(c, [24, 25, 26], { restoration: 'bridge', too: 'Sild', materjal: 'KATANA' }).state
+  c = applyRestoration(c, [36], { restoration: 'implant_crown', too: 'Implantaadikroon', implant: { manufacturer: 'Straumann', line: 'BLX', platform: 'RC', connection: 'ti_base' } }).state
+  c = applyRestoration(c, [16], { restoration: 'night_guard', too: 'Öökaitse' }).state
+  return c
+}
+
+const stateWith = (c: CaseState): NewJobState => ({ ...createEmptyNewJobState({ date: '2026-11-29' }), case: c, ...wizardFieldsFromCase(c) })
+const stepProps = (state: NewJobState) => ({
+  state, patch: () => {}, rules: {} as never, errors: [], showErrors: false, goToStep: () => {},
+})
+
+describe('step 2 — Teeth & work', () => {
+  it('an empty case: the rail, the chart, quick jobs and the start help', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    expect(html).toContain('data-case-fdi="18"')
+    expect(html).toContain('data-case-fdi="38"')
+    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(32)
+    expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
+    expect(html).toContain('All-on-4')
+  })
+
+  it('a case: every item in the legend and Case details, prices from the book, the steps that follow', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(sampleCase()))} />)
+    for (const k of ['case.r.crown', 'case.r.bridge', 'case.r.implant_crown', 'case.r.night_guard'] as const) expect(html).toContain(t(k))
+    expect(html).toContain(t('caseDetails.pontics', { teeth: '25' }))
+    expect(html).toContain(t('caseDetails.implants', { teeth: '36' }))
+    expect(html).toContain('Straumann BLX RC')
+    expect(html).toContain('Freesimine (Ceramill Motion)')
+    // Each item at its type's price from the book; the total under them.
+    for (const p of ['300,00', '250,00', '900,00', '120,00', '1570,00']) expect(html).toContain(p)
+    expect(html).toContain(t('caseDetails.missing', { teeth: '25' }))
+  })
+})
+
+describe('the panel', () => {
+  const c = sampleCase()
+  const editor = (activeIdx: number | null, brush: 'select' | 'single' | 'bar' = 'select', selection: number[] = []) => ({
+    kase: c, active: activeIdx == null ? null : c.items[activeIdx], activeId: activeIdx == null ? null : c.items[activeIdx].id,
+    brush, selection, anchor: null, typeLocked: new Set<string>(),
+    specs: {
+      single: { restoration: 'crown', materialId: null, method: null, shade: {}, masina: null, implant: {}, designMode: null },
+      bridge: { restoration: 'bridge', materialId: null, method: null, shade: {}, masina: null, implant: {}, designMode: null },
+      implant: { restoration: 'implant_crown', materialId: null, method: null, shade: {}, masina: null, implant: {}, designMode: null },
+      bar: { restoration: 'bar', materialId: null, method: null, shade: {}, masina: null, implant: { connection: 'multi_unit' }, designMode: null },
+      guard: { restoration: 'night_guard', materialId: null, method: null, shade: {}, masina: null, implant: {}, designMode: null },
+      denture: { restoration: 'denture_full', materialId: null, method: null, shade: {}, masina: null, implant: {}, designMode: null },
+    },
+    commit: () => c, setActiveId: () => {}, setSelection: () => {}, setBrushSpec: () => {}, applyTo: () => null, applyMany: () => {}, lockType: () => {},
+  }) as never
+  const colorOf = () => '#6d4fd8'
+
+  it('editing a crown: kind, work type, material, method, machine, shade, design mode', () => {
+    const html = renderToStaticMarkup(<CasePanel editor={editor(0)} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(html).toContain(t('caseEditor.editing'))
+    expect(html).toContain(t('case.r.partial_crown'))
+    expect(html).toContain('KATANA')
+    expect(html).toContain('Ceramill Motion')
+    expect(html).toContain(t('caseEditor.designIndividual'))
+  })
+
+  it('editing a bridge: pontics, connector, cantilever', () => {
+    const html = renderToStaticMarkup(<CasePanel editor={editor(1)} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(html).toContain(t('caseEditor.ponticsLine', { teeth: '25' }))
+    expect(html).toContain(t('case.connector.anatomic'))
+    expect(html).toContain(t('caseEditor.cantilever'))
+  })
+
+  it('editing an implant crown: the implant on its tooth with its connection and Ti base', () => {
+    const html = renderToStaticMarkup(<CasePanel editor={editor(2)} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(html).toContain(t('caseEditor.implantOnTooth', { tooth: 36 }))
+    expect(html).toContain(t('caseEditor.tiBase'))
+    expect(html).toContain(t('caseEditor.scanBody'))
+  })
+
+  it('a brush on: its kinds and what it becomes; the bar brush offers All-on-4 / 6', () => {
+    expect(renderToStaticMarkup(<CasePanel editor={editor(null, 'single')} catalog={catalog} types={TYPES} colorOf={colorOf} />))
+      .toContain(t('caseEditor.becomesType', { type: 'Kroon' }))
+    const bar = renderToStaticMarkup(<CasePanel editor={editor(null, 'bar', [15, 12, 22, 25])} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(bar).toContain(t('caseEditor.implantPositions', { teeth: '15, 12, 22, 25' }))
+    expect(bar).toContain('All-on-6')
+  })
+
+  it('teeth selected: what to make of them', () => {
+    const html = renderToStaticMarkup(<CasePanel editor={editor(null, 'select', [13, 12])} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(html).toContain(t('caseChart.teethHeading', { teeth: teethLabel([13, 12]) }))
+    expect(html).toContain(t('case.r.veneer'))
+    expect(html).toContain(t('case.r.missing'))
+  })
+})
+
+describe('the menu and Case details', () => {
+  it('the menu on a bridge tooth offers Pontic; Same as tooth lists the other items', () => {
+    const c = sampleCase()
+    const html = renderToStaticMarkup(<ToothMenu kase={c} tooth={25} teeth={[25]} x={10} y={10} onClose={() => {}}
+      actions={{ make: () => {}, missing: () => {}, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {}, edit: () => {}, removeItem: () => {}, clear: () => {} }} />)
+    expect(html).toContain('role="menu"')
+    expect(html).toContain(t('icon.pontic'))
+    expect(html).toContain(t('caseChart.sameAsTooth'))
+    expect(html).toContain(t('caseChart.removeItem'))
+  })
+
+  it('read only: no buttons', () => {
+    const c = sampleCase()
+    const html = renderToStaticMarkup(<CaseDetails items={c.items} missing={c.missing} colorOf={() => '#000'} readOnly />)
+    expect(html).not.toContain('<button')
+    expect(html).toContain(t('case.r.bridge'))
+  })
+})

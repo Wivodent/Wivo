@@ -22,20 +22,35 @@ export function OptionGroupButtons({ typeKey, state, patch }: {
   state: NewJobState
   patch: (p: Partial<NewJobState>) => void
 }) {
+  return (
+    <OptionGroupsPicker
+      typeName={baseTypeName(typeKey)}
+      value={state.optionsByType?.[typeKey]}
+      onChange={forType => patch({ optionsByType: { ...(state.optionsByType ?? {}), [typeKey]: forType } })}
+    />
+  )
+}
+
+/** The same buttons, controlled: a case item's `valikud` (Add Job's item editor). */
+export function OptionGroupsPicker({ typeName, value, onChange }: {
+  typeName: string
+  value: Record<string, string[]> | null | undefined
+  onChange: (next: Record<string, string[]>) => void
+}) {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
-  const type = types.find(x => x.nimi === baseTypeName(typeKey))
+  const type = types.find(x => x.nimi === typeName)
   const groups = (type?.valikuGrupid ?? []).filter(g => g.valikud.length > 0)
   if (groups.length === 0) return null
 
   const library = new Map(settings.tooValikud.map(o => [o.id, o]))
-  const chosenFor = (g: WorkOptionGroup): string[] => state.optionsByType?.[typeKey]?.[g.key] ?? []
+  const chosenFor = (g: WorkOptionGroup): string[] => value?.[g.key] ?? []
 
   function set(g: WorkOptionGroup, ids: string[]) {
-    const forType = { ...(state.optionsByType?.[typeKey] ?? {}) }
+    const forType = { ...(value ?? {}) }
     if (ids.length > 0) forType[g.key] = ids
     else delete forType[g.key]
-    patch({ optionsByType: { ...(state.optionsByType ?? {}), [typeKey]: forType } })
+    onChange(forType)
   }
 
   return (
