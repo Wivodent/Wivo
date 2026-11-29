@@ -153,7 +153,7 @@ export function RepriceJobsSection() {
           <RefreshCw size={13} /> {t('settings.showOverview')}
         </button>
       ) : (
-        <div className="rounded-xl border border-ink-faint/20 overflow-hidden">
+        <div className="border-t border-ink-faint/15 border-b overflow-hidden">
           <div className="px-3 py-2.5 bg-bg-sidebar grid grid-cols-2 md:grid-cols-4 gap-3">
             <Stat label={t('settings.changing')} value={t('settings.jobJobs', { plan, changesCount: plan.changes.length })} />
             <Stat label={t('settings.unchanged')} value={t('settings.jobJobs2', { plan, unchanged: plan.unchanged })} />

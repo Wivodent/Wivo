@@ -61,7 +61,7 @@ export function LicenseSection() {
         <p className="text-xs text-ink-faint">{t('settings.checking')}</p>
       ) : (
         <>
-          <div className="bg-bg-sidebar rounded-xl p-4 mb-4 max-w-xl">
+          <div className="border-t border-ink-faint/15 pt-4 mb-4 max-w-xl">
             <p className={`text-sm font-semibold flex items-center gap-1.5 ${tone}`}>
               {status.state === 'active'
                 ? <CheckCircle2 size={14} />

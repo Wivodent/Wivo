@@ -524,7 +524,7 @@ export function WorkersPage() {
                 </div>
 
                 {accounts.get(selected.id)?.invite_pending && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs space-y-1.5">
+                  <div className="border-t border-ink-faint/15 pt-2 text-xs space-y-1.5">
                     <p className="text-amber-800">{t('team.invitePendingHelp', { email: accounts.get(selected.id)!.login })}</p>
                     <div className="flex items-center gap-2">
                       <button onClick={() => void sendInviteAgain(selected)} disabled={resend?.id === selected.id && resend.state === 'busy'}
@@ -568,10 +568,8 @@ export function WorkersPage() {
                         key={perm}
                         onClick={() => togglePermission(selected.id, perm, granted)}
                         disabled={saving}
-                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-colors text-left ${
-                          granted
-                            ? 'bg-emerald-50 border-emerald-200 hover:border-emerald-300'
-                            : 'bg-bg-card border-ink-faint/15 hover:border-ink-faint/30'
+                        className={`w-full flex items-center gap-3 px-1 py-2.5 border-t border-ink-faint/15 first:border-t-0 transition-colors text-left hover:bg-bg-sidebar ${
+                          granted ? 'font-semibold' : ''
                         }`}
                       >
                         <span className={`w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors ${

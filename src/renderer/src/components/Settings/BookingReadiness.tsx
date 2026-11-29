@@ -75,7 +75,7 @@ export function BookingReadiness({ slug, teenused, broneering }: {
   const blocking = checks.filter(c => !c.ok && !c.soft)
 
   return (
-    <div className="rounded-xl border border-ink-faint/25 p-3">
+    <div className="border-t border-ink-faint/15 pt-3">
       <p className="text-xs font-semibold text-ink-soft mb-2">
         {t('settings.onlineBookingReadiness')}
       </p>

@@ -75,7 +75,7 @@ export function EmailSection({ onOpenInvoices }: { onOpenInvoices?: () => void }
       {/* What it can and cannot do. Said before the fields, because this is the
           thing a person is actually deciding when they type a password into the
           next screen. */}
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+      <div className="border-t border-ink-faint/15 pt-3">
         <div className="flex items-start gap-2">
           <ShieldCheck size={14} className="text-emerald-600 flex-shrink-0 mt-0.5" />
           <div className="space-y-1">
@@ -210,9 +210,7 @@ export function EmailSection({ onOpenInvoices }: { onOpenInvoices?: () => void }
           like a working night. The sender stamps this itself, so a stale time
           is the only visible symptom. It happened on 02.09.2026. */}
       {e.saatmineLubatud && (
-        <div className={`rounded-xl border p-3 ${
-          heartbeat.stale ? 'border-orange-200 bg-orange-50/60' : 'border-ink-faint/20'
-        }`}>
+        <div className="border-t border-ink-faint/15 pt-3">
           <div className="flex items-start gap-2">
             <Clock size={13} className={`flex-shrink-0 mt-0.5 ${
               heartbeat.stale ? 'text-orange-600' : 'text-ink-faint'
@@ -232,11 +230,7 @@ export function EmailSection({ onOpenInvoices }: { onOpenInvoices?: () => void }
       )}
 
       {/* ── Where it stands ── */}
-      <div className={`rounded-xl border p-3 ${
-        blockers.length === 0
-          ? 'border-emerald-200 bg-emerald-50/60'
-          : 'border-orange-200 bg-orange-50/60'
-      }`}>
+      <div className="border-t border-ink-faint/15 pt-3">
         {blockers.length === 0 ? (
           <p className="text-xs text-emerald-900">
             <strong>{t('settings.sendingIsAllowed')}</strong>{' '}

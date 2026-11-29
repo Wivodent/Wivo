@@ -290,7 +290,7 @@ export function BookingHoursSection({ value, onSaved }: {
       </div>
 
       {/* ── Load control ──────────────────────────────────────────────────── */}
-      <div className="rounded-xl border border-ink-faint/25 bg-bg-sidebar/40 p-3">
+      <div className="border-t border-ink-faint/15 pt-3">
         <p className="text-xs font-semibold text-ink-soft mb-1">{t('settings.workload')}</p>
         <p className="text-[11px] text-ink-faint mb-2">
           {t('settings.aDayTheWebsiteCanFill')}
@@ -325,7 +325,7 @@ export function BookingHoursSection({ value, onSaved }: {
       </div>
 
       {/* ── Automatic confirmation ────────────────────────────────────────── */}
-      <div className="rounded-xl border border-ink-faint/25 bg-bg-sidebar/40 p-3">
+      <div className="border-t border-ink-faint/15 pt-3">
         <label className="flex items-start gap-2 cursor-pointer">
           <input
             type="checkbox"

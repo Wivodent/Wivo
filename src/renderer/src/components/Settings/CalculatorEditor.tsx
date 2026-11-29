@@ -32,7 +32,7 @@ export function CalculatorEditor({ teenus, onPatch }: {
 
   if (!k) {
     return (
-      <div className="rounded-xl border border-dashed border-ink-faint/30 p-3">
+      <div className="border-t border-ink-faint/15 pt-3">
         <p className="text-xs text-ink-muted">
           {t('settings.theCalculatorIsOffTheWebsite', { hinnaAlates: teenus.hinnaAlates, hinnaKuni: teenus.hinnaKuni })}
         </p>
@@ -57,7 +57,7 @@ export function CalculatorEditor({ teenus, onPatch }: {
   }])
 
   return (
-    <div className="rounded-xl border border-ink-faint/25 bg-bg-sidebar/40 p-3 space-y-3">
+    <div className="border-t border-ink-faint/15 pt-3 space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-ink-soft flex items-center gap-1.5">
           <Calculator size={12} /> {t('settings.calculator')}
@@ -209,7 +209,7 @@ export function CalculatorEditor({ teenus, onPatch }: {
       </div>
 
       {/* ── Preview, from the shared function ─────────────────────────────── */}
-      <div className="rounded-lg bg-bg-card border border-ink-faint/20 p-2.5">
+      <div className="border-t border-ink-faint/15 pt-2.5">
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-[11px] text-ink-muted">{t('settings.example')}</span>
           <input

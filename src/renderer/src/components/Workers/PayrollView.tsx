@@ -608,7 +608,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               const theirs = payouts.filter(p => p.profile_id === id)
               const total = theirs.reduce((s, p) => s + Number(p.total), 0)
               return (
-                <div key={id} className="flex items-center gap-2 text-xs rounded-lg border border-ink-faint/15 px-3 py-2">
+                <div key={id} className="flex items-center gap-2 text-xs py-2 border-t border-ink-faint/15 first:border-t-0">
                   <div className="min-w-0 flex-1">
                     <p className="text-ink truncate">{prof?.full_name || t('workers.unknown')}</p>
                     <p className="text-[11px] text-ink-faint">
@@ -1084,7 +1084,7 @@ function IssuesPanel({ issues, jobs, onOpenJob, onGoToMonth }: {
       {actionable.map(iss => (
         <div
           key={`${iss.code}|${iss.label}`}
-          className="flex items-start gap-2 text-[11px] rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5"
+          className="flex items-start gap-2 text-[11px] py-1.5 border-t border-ink-faint/15 first:border-t-0"
         >
           <AlertTriangle size={11} className="text-orange-500 flex-shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
@@ -1118,7 +1118,7 @@ function IssuesPanel({ issues, jobs, onOpenJob, onGoToMonth }: {
       {quiet.map(iss => (
         <div
           key={`${iss.code}|${iss.label}`}
-          className="text-[11px] rounded-lg border border-ink-faint/20 bg-bg-sidebar px-2.5 py-1.5"
+          className="text-[11px] text-ink-muted py-1.5 border-t border-ink-faint/15 first:border-t-0"
         >
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-ink-muted">
@@ -1205,7 +1205,7 @@ function BacklogPanel({
   const total = earningsTotal(included)
 
   return (
-    <section className="rounded-xl border border-orange-500/30 bg-orange-500/5 p-3">
+    <section className="space-y-2">
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
@@ -1338,7 +1338,7 @@ function RevaluePanel({ groups, workerName }: {
   const totalDiff = rows.reduce((s, r) => s + r.difference, 0)
 
   return (
-    <section className="rounded-xl border border-ink-faint/25 p-3">
+    <section className="space-y-2">
       <button type="button" onClick={() => setOpen(o => !o)} className="flex w-full items-center gap-2 text-left">
         {open ? <ChevronDown size={14} className="text-ink-muted" /> : <ChevronRight size={14} className="text-ink-muted" />}
         <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
@@ -1356,7 +1356,7 @@ function RevaluePanel({ groups, workerName }: {
           </p>
 
           {rows.map(r => (
-            <div key={r.key} className="rounded-lg border border-ink-faint/20 p-2.5">
+            <div key={r.key} className="py-2.5 border-t border-ink-faint/15 first:border-t-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span className="font-semibold text-ink tabular-nums">
                   {r.g.rate.toFixed(2)} {RATE_KIND_SUFFIX[r.g.kind as RateKind] ?? r.g.kind}
@@ -1682,7 +1682,7 @@ function PayslipPanel({ slip, rates, worker }: {
       <h4 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
         {t('workers.payslipEstimate')}
       </h4>
-      <div className="rounded-lg border border-ink-faint/15 divide-y divide-ink-faint/10 max-w-sm">
+      <div className="divide-y divide-ink-faint/15 max-w-sm">
         {rows.map(r => (
           <div key={r.label} className="flex justify-between px-3 py-1.5 text-[11px]">
             <span className={r.muted ? 'text-ink-faint' : 'text-ink-muted font-medium'}>{r.label}</span>
