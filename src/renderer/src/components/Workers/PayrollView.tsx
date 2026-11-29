@@ -5,20 +5,20 @@
  * payout freezes it: once a period is paid, its lines are a copy, so changing a
  * rate afterwards cannot restate what someone was already paid.
  */
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Wallet, Plus, Trash2, Loader2, AlertTriangle, Clock, CheckCircle2,
   ChevronDown, ChevronRight, Euro, Lock, Download
 } from 'lucide-react'
 import { format, startOfMonth, endOfMonth, addMonths, parseISO, isValid } from 'date-fns'
-import { t, lang as uiLang, dateLocale, weekdays } from '@/lib/i18n'
+import { t, lang as uiLang, dateLocale } from '@/lib/i18n'
 import type { Job } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
 import { useWorkTypes, useSettings } from '../../stores/useSettings'
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { useProfileNames } from '../../hooks/useProfileNames'
 import {
-  useWorkerRates, useSaveWorkerRate, useDeleteWorkerRate,
+  useWorkerRates,
   useWorkHours, useAddWorkHours, useDeleteWorkHours,
   useWorkerPayouts, useCreatePayout, useUpdatePayout, useDeletePayout, paidKeysFrom,
   type WorkerPayout,
@@ -26,8 +26,8 @@ import {
 import {
   calculateEarnings, diagnoseEarnings, earningsTotal, employerCost, employerTaxAmount,
   unassignedFinishedJobs, jobPaysPerson, grossOf, payslipFromGross, backlogPeriods, owedAcrossPeriods, paidRevisionGroups, revaluationOf,
-  RATE_KIND_LABEL, RATE_KIND_HINT, RATE_KIND_SUFFIX, RATE_SCOPE_LABEL, rateWorkTypes,
-  type RateKind, type RateScope, type WorkerRate,
+  RATE_KIND_SUFFIX,
+  type RateKind,
   type PayrollTaxRates, type WorkerTaxProfile, type EarningsIssue, type BacklogPeriod, type PaidRevisionGroup,
 } from '../../lib/earnings'
 import { useQueryClient } from '@tanstack/react-query'
@@ -41,6 +41,14 @@ import { clinicCountry, hasEstonianTax, payrollTaxSystem } from '../../lib/count
 import { latviaRulesFor } from '@shared/payroll/countryTax'
 import { LatviaTaxProfilePicker, LatviaPayslipPanel, latviaSlipFor } from './LatviaPay'
 import { payExportRows, peopleColumns, lineColumns } from '../../lib/payExport'
+import { useStepPayLines, useStepRates } from '../../hooks/useStepPay'
+import { stepLineIdOf } from '@shared/workflow/stepPay'
+import { jobsPaidTwice } from '../../lib/earnings'
+import { PayRuleEditor, PeriodPayCard } from './PayRuleEditor'
+import { PayRatesTab } from './PayRatesTab'
+import { PayoutsTab } from './PayoutsTab'
+import { StepLineActions } from './StepLineActions'
+import { PayoutRow, monthLabel, fmtDate } from './payrollParts'
 
 /**
  * The person's own tax settings, as overrides. Undefined where they have none —
@@ -55,12 +63,6 @@ function taxProfileOf(w: { kogumispension_protsent?: number | null; maksuvaba_tu
   }
 }
 
-const KINDS: RateKind[] = ['hammas', 'too', 'protsent', 'tund', 'kuu']
-const SCOPES: RateScope[] = ['too', 'disain', 'muudatus', 'mudel']
-
-/** Kinds that pay for a piece of work, so they can be scoped and type-targeted.
- *  'tund' and 'kuu' belong to the period and have nothing to point at. */
-const SCOPED_KINDS: RateKind[] = ['hammas', 'too', 'protsent']
 
 interface PayrollViewProps {
   jobs: Job[]
@@ -111,6 +113,16 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const createPayout = useCreatePayout()
   const updatePayout = useUpdatePayout()
   const deletePayout = useDeletePayout()
+
+  // Payroll in three tabs (2.3.2, canvas PayrollNavy / PayRatesCalm).
+  const [tab, setTab] = useState<'people' | 'rates' | 'payouts'>('people')
+  // Step pay (sql/155): the lines the database made when steps were done, and
+  // the clinic's table. Both empty on a database without sql/155.
+  const { data: stepLines = [] } = useStepPayLines()
+  const { data: stepRates = [] } = useStepRates()
+  const { stages } = usePipeline()
+  const stageLabel = (k: string): string => stages.find(st => st.key === k)?.label ?? k
+  const stepById = useMemo(() => new Map(stepLines.map(l => [l.id, l])), [stepLines])
 
   const [monthOffset, setMonthOffset] = useState(0)
   const [openWorker, setOpenWorker] = useState<string | null>(null)
@@ -170,6 +182,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       alreadyPaid,
       rushMultiplier: w.kiirtoo_kordaja ?? 1,
       lang: lineLang,
+      stepLines, stageLabel,
     })
     const periodPayouts = payouts.filter(
       p => p.profile_id === w.id && p.period_start === period.start
@@ -187,6 +200,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       alreadyPaid,
       rushMultiplier: w.kiirtoo_kordaja ?? 1,
       lang: lineLang,
+      stepLines, stageLabel,
     })
     // What is still owed for this period. `calculateEarnings` drops every line
     // already frozen into a payout, so this is the UNPAID half and nothing else.
@@ -257,7 +271,8 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
         jobPaysPerson(j, w.id) && j.status === doneStageKey
       ).length,
     }
-  }), [visible, payouts, rates, jobs, hours, wt.types, period, doneStageKey, taxRates, estonianTax, lineLang])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [visible, payouts, rates, jobs, hours, wt.types, period, doneStageKey, taxRates, estonianTax, lineLang, stepLines, stages])
 
   // Not per worker — see unassignedFinishedJobs. A job with nobody on it is in
   // no worker's list, so no worker's diagnostics can ever mention it.
@@ -399,18 +414,12 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
     )
   }
 
-  return (
-    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-      <div className="flex items-center gap-3 flex-wrap">
-        <h1 className="text-xl font-bold text-page-ink flex items-center gap-2">
-          <Wallet size={18} className="text-accent" /> {t('workers.payroll')}
-        </h1>
-
-        {/* The accountant's export. Two files rather than one: the summary is
-            what goes on a payroll run, the lines are the answer to "why is this
-            person's number what it is" — and being asked that months later is
-            exactly when the payout has already been frozen. */}
-        <div className="flex items-center gap-1.5 ml-auto">
+  // The accountant's export. Two files rather than one: the summary is what
+  // goes on a payroll run, the lines are the answer to "why is this person's
+  // number what it is" — and being asked that months later is exactly when the
+  // payout has already been frozen. On the Payouts tab since 2.3.2.
+  const exportButtons = (
+    <>
           <button
             onClick={() => void auditedCsvExport('payouts', 'valjamaksed', payouts, payoutColumns(nameOf))}
             disabled={payouts.length === 0}
@@ -441,13 +450,49 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               <Download size={13} /> {t('workers.forTheAccountant')}
             </button>
           )}
-        </div>
+            </>
+  )
+  const people = workers.map(w => ({ id: w.id, name: w.full_name || t('workers.unnamed') }))
 
+  return (
+    <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="max-w-[1200px] mx-auto space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
+        <h1 className="text-2xl font-bold text-page-ink flex items-center gap-2">
+          <Wallet size={20} className="text-page-ink" aria-hidden="true" /> {t('workers.payroll')}
+        </h1>
+        {/* Three tabs (2.3.2). Underlined, on the page itself. */}
+        <div role="tablist" aria-label={t('workers.payroll')} className="flex items-end gap-6">
+          {(['people', 'rates', 'payouts'] as const).filter(k => k === 'people' || isOwner).map(k => (
+            <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`pb-2 text-[15px] border-b-[3px] ${tab === k
+                ? 'font-bold text-page-ink border-page-ink' : 'font-semibold text-page-muted border-transparent hover:text-page-ink'}`}>
+              {k === 'people' ? t('payrollTabs.people') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === 'rates' && isOwner && (
+        <PayRatesTab workers={workers} rates={rates} canEdit={isOwner}
+          onOpenPerson={id => { setTab('people'); setOpenWorker(id) }} />
+      )}
+
+      {tab === 'payouts' && isOwner && (
+        <PayoutsTab payouts={payouts} nameOf={nameOf} isOwner={isOwner}
+          onMarkPaid={(id, paidAt) => updatePayout.mutate({ id, status: 'makstud', paid_at: paidAt })}
+          onUnmarkPaid={id => updatePayout.mutate({ id, status: 'kinnitatud', paid_at: null })}
+          onDelete={id => void removePayout(id)}
+          stepLines={stepLines} stageLabel={stageLabel} people={people} exports={exportButtons} />
+      )}
+
+      {tab === 'people' && (<>
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <button onClick={() => setMonthOffset(o => o - 1)} className="btn-ghost p-2">
             <ChevronRight size={14} className="rotate-180" />
           </button>
-          <span className="text-sm font-semibold text-ink min-w-[130px] text-center first-letter:uppercase">
+          <span className="text-base font-semibold text-page-ink min-w-[150px] text-center first-letter:uppercase">
             {period.label}
           </span>
           <button
@@ -460,7 +505,6 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           </button>
         </div>
       </div>
-
       <p className="text-xs text-ink-faint max-w-3xl leading-relaxed">
         {t('workers.only')} <strong className="text-ink-muted">{t('workers.done')}</strong> {t('workers.jobsWithAnAssignedTechnicianOr')}
       </p>
@@ -726,6 +770,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               // first, then the lines and the rules, the estimate beside them,
               // and the rarely changed settings folded under "More settings".
               const included = lines.filter(l => !excluded.has(l.key))
+              const paidTwice = jobsPaidTwice(lines)
               const includedSum = earningsTotal(included)
               const left = lines.length - included.length
               const lastPaid = payouts
@@ -800,29 +845,45 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                         <div className="flex flex-col">
                           {lines.map(l => {
                             const off = excluded.has(l.key)
+                            // A step line (sql/155): who did the step can be
+                            // changed, the line removed, and a cancelled job or
+                            // a job the person is also paid for by a rule is said.
+                            const stepId = stepLineIdOf(l.key)
+                            const step = stepId ? stepById.get(stepId) ?? null : null
+                            const twice = !!l.job_id && paidTwice.has(l.job_id)
                             return (
-                              <label
-                                key={l.key}
-                                className={`flex items-center gap-3 text-base py-2 border-b border-ink-faint/10 last:border-0 ${off ? 'opacity-40' : ''}`}
-                              >
-                                {/* Untick to leave a line out of this payout. It
-                                    stays unpaid and reappears next period. */}
-                                {isOwner && (
-                                  <input
-                                    type="checkbox"
-                                    checked={!off}
-                                    onChange={() => toggleLine(l.key)}
-                                    className="accent-accent w-5 h-5 flex-shrink-0"
-                                    title={off ? t('workers.includeInPayout') : t('workers.leaveOutOfThisPayout')}
-                                  />
+                              <div key={l.key} className={`py-2 border-b border-ink-faint/10 last:border-0 ${off ? 'opacity-40' : ''}`}>
+                                <label className="flex items-center gap-3 text-base">
+                                  {/* Untick to leave a line out of this payout. It
+                                      stays unpaid and reappears next period. */}
+                                  {isOwner && (
+                                    <input
+                                      type="checkbox"
+                                      checked={!off}
+                                      onChange={() => toggleLine(l.key)}
+                                      className="accent-accent w-5 h-5 flex-shrink-0"
+                                      title={off ? t('workers.includeInPayout') : t('workers.leaveOutOfThisPayout')}
+                                    />
+                                  )}
+                                  <span className="text-ink-muted tabular-nums w-24 flex-shrink-0">{fmtDate(l.earned_on)}</span>
+                                  <span className={`flex-1 min-w-0 truncate text-ink ${off ? 'line-through' : ''}`}>{l.description}</span>
+                                  <span className="text-sm text-ink-muted tabular-nums flex-shrink-0">
+                                    {l.qty} × {l.rate.toFixed(2)}{RATE_KIND_SUFFIX[l.kind] === '%' ? '%' : ''}
+                                  </span>
+                                  <span className="font-semibold text-ink tabular-nums w-28 text-right flex-shrink-0">{l.amount.toFixed(2)} €</span>
+                                </label>
+                                {(step?.job_cancelled || twice || (step && isOwner)) && (
+                                  <div className="flex flex-wrap items-center gap-3 pl-[8.5rem] pt-1 text-sm">
+                                    {step?.job_cancelled && (
+                                      <span className="text-orange-800 font-semibold flex items-center gap-1">
+                                        <AlertTriangle size={13} aria-hidden="true" /> {t('stepLine.cancelledJob')}
+                                      </span>
+                                    )}
+                                    {twice && <span className="text-orange-800">{t('stepLine.alsoByRule')}</span>}
+                                    {step && isOwner && <StepLineActions line={step} people={people} />}
+                                  </div>
                                 )}
-                                <span className="text-ink-muted tabular-nums w-24 flex-shrink-0">{fmtDate(l.earned_on)}</span>
-                                <span className={`flex-1 min-w-0 truncate text-ink ${off ? 'line-through' : ''}`}>{l.description}</span>
-                                <span className="text-sm text-ink-faint tabular-nums flex-shrink-0">
-                                  {l.qty} × {l.rate.toFixed(2)}{RATE_KIND_SUFFIX[l.kind] === '%' ? '%' : ''}
-                                </span>
-                                <span className="font-semibold text-ink tabular-nums w-28 text-right flex-shrink-0">{l.amount.toFixed(2)} €</span>
-                              </label>
+                              </div>
                             )
                           })}
                           {left > 0 && (
@@ -832,11 +893,10 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                       )}
                     </section>
 
-                    {isOwner && (
-                      <section className="card p-5">
-                        <RateEditor profileId={worker.id} rates={workerRates} />
-                      </section>
-                    )}
+                    <PayRuleEditor profileId={worker.id} name={worker.full_name || t('workers.unnamed')}
+                      rates={workerRates} stepRates={stepRates} canEdit={isOwner}
+                      onOpenPayRates={isOwner ? () => setTab('rates') : undefined} />
+                    <PeriodPayCard profileId={worker.id} rates={workerRates} canEdit={isOwner} />
 
                     {issues.length > 0 && (
                       <section className="card p-5">
@@ -965,6 +1025,8 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           </div>
         )
       })}
+      </>)}
+      </div>
     </div>
   )
 }
@@ -1357,12 +1419,6 @@ function RevaluePanel({ groups, workerName }: {
   )
 }
 
-/** 'august 2026' from a period start, or the raw value if it is not a date. */
-function monthLabel(periodStart: string): string {
-  const d = parseISO(periodStart)
-  return isValid(d) ? format(d, 'LLLL yyyy', { locale: dateLocale }) : periodStart
-}
-
 function monthsBetween(_periodStart: string, month: string): number {
   const target = parseISO(`${month}-01`)
   if (!isValid(target)) return 0
@@ -1716,557 +1772,6 @@ function RushPicker({ profileId, value }: { profileId: string; value: number | n
   )
 }
 
-// ─── Payout delete ────────────────────────────────────────────────────────────
-// Two clicks, and a louder warning once the money is marked as paid — undoing a
-// Expandable payout row — shows lines (jobs) when expanded
-function PayoutRow({ payout: p, isOwner, periodLabel, onMarkPaid, onUnmarkPaid, onDelete }: {
-  payout: WorkerPayout; isOwner: boolean
-  /** Set only where the row can be from a month other than the one on screen. */
-  periodLabel?: string
-  onMarkPaid: () => void; onUnmarkPaid: () => void; onDelete: () => void
-}) {
-  const [expanded, setExpanded] = useState(false)
-
-  // Only per-tooth lines count — the same qty column also holds hours, jobs and
-  // job prices, and summing those together would be a number of nothing.
-  const teeth = p.lines.reduce((n, l) => l.kind === 'hammas' ? n + l.qty : n, 0)
-
-  return (
-    <div className="rounded-lg border border-ink-faint/20 overflow-hidden">
-      <div className="flex items-center gap-2 text-xs px-3 py-2 cursor-pointer hover:bg-bg-sidebar/50 transition-colors"
-        onClick={() => setExpanded(e => !e)}
-      >
-        <span className="text-ink-faint">
-          {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        </span>
-        <div className="flex-1">
-          <p className="font-semibold text-ink tabular-nums">
-            {Number(p.total).toFixed(2)} €
-            {periodLabel && (
-              <span className="ml-2 text-[11px] font-medium text-accent">{periodLabel}</span>
-            )}
-          </p>
-          <p className="text-[11px] text-ink-faint">
-            {p.lines.length} {t('workers.lineLines', { p })} · {p.status === 'makstud'
-              ? t('workers.paid2', { paid_at: fmtDate(p.paid_at) })
-              : t('workers.confirmedUnpaid')}
-          </p>
-        </div>
-        {isOwner && (
-          <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
-            {p.status !== 'makstud' ? (
-              <button onClick={onMarkPaid} className="btn-ghost text-xs border border-ink-faint/25">
-                {t('workers.markAsPaid')}
-              </button>
-            ) : (
-              <button onClick={onUnmarkPaid}
-                className="text-[11px] text-ink-faint hover:text-ink transition-colors"
-                title={t('workers.undoMarkingAsPaid')}
-              >
-                {t('workers.undo')}
-              </button>
-            )}
-            <PayoutDeleteButton paid={p.status === 'makstud'} onDelete={onDelete} />
-          </div>
-        )}
-      </div>
-
-      {expanded && p.lines.length > 0 && (
-        <div className="border-t border-ink-faint/10 bg-bg-sidebar/30 px-3 py-2 space-y-1">
-          <div className="grid grid-cols-[1fr_50px_60px_70px] gap-1 text-[10px] font-semibold text-ink-faint uppercase mb-1">
-            <span>{t('workers.description')}</span>
-            <span className="text-right">{t('workers.qty')}</span>
-            <span className="text-right">{t('workers.rate2')}</span>
-            <span className="text-right">{t('workers.amount')}</span>
-          </div>
-          {p.lines.map(line => (
-            <div key={line.id} className="grid grid-cols-[1fr_50px_60px_70px] gap-1 text-[11px]">
-              <span className="text-ink truncate" title={line.description}>{line.description}</span>
-              <span className="text-ink-muted text-right tabular-nums">{line.qty}</span>
-              <span className="text-ink-muted text-right tabular-nums">{line.rate.toFixed(2)} €</span>
-              <span className="text-ink font-medium text-right tabular-nums">{line.amount.toFixed(2)} €</span>
-            </div>
-          ))}
-          <div className="grid grid-cols-[1fr_50px_60px_70px] gap-1 text-[11px] border-t border-ink-faint/15 pt-1 mt-1">
-            <span className="font-semibold text-ink">
-              {t('workers.total')}
-              {teeth > 0 && (
-                <span className="ml-1.5 font-normal text-ink-faint tabular-nums">
-                  {teeth} {t('workers.toothTeeth', { teeth })}
-                </span>
-              )}
-            </span>
-            <span />
-            <span />
-            <span className="font-bold text-ink text-right tabular-nums">{Number(p.total).toFixed(2)} €</span>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// record of something that left the bank should feel different from undoing a
-// draft.
-function PayoutDeleteButton({ paid, onDelete }: { paid: boolean; onDelete: () => void }) {
-  const [confirm, setConfirm] = useState(false)
-
-  if (!confirm) {
-    return (
-      <button
-        onClick={() => setConfirm(true)}
-        className="p-1 rounded text-ink-faint hover:text-red-500 transition-colors"
-        title={t('workers.deletePayout')}
-      >
-        <Trash2 size={11} />
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-[10px] text-red-600 font-medium">
-        {paid ? t('workers.paidPayoutDelete') : t('workers.delete')}
-      </span>
-      <button
-        onClick={() => { onDelete(); setConfirm(false) }}
-        className="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded"
-      >
-        {t('workers.yes')}
-      </button>
-      <button onClick={() => setConfirm(false)} className="text-[10px] text-ink-faint">{t('workers.no')}</button>
-    </div>
-  )
-}
-
-// ─── Rate editor ──────────────────────────────────────────────────────────────
-
-function RateEditor({ profileId, rates }: { profileId: string; rates: WorkerRate[] }) {
-  const save = useSaveWorkerRate()
-  const remove = useDeleteWorkerRate()
-  // The amount, editable in place. Before this the only way to correct a rate
-  // was delete-and-retype the whole rule, which is why a wrong one could sit
-  // there for months: nobody deletes a working rule to change one number.
-  const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  // The rule as it was when editing started: the save goes over that one only (2.2.3).
-  const editBase = useRef<WorkerRate | null>(null)
-  const [rateError, setRateError] = useState<string | null>(null)
-
-  function startEdit(r: WorkerRate): void {
-    setEditing(r.id)
-    setDraft(String(Number(r.amount)))
-    editBase.current = r
-    setRateError(null)
-  }
-
-  async function commitEdit(r: WorkerRate): Promise<void> {
-    const v = parseFloat(draft.replace(',', '.'))
-    setEditing(null)
-    const base = editBase.current?.id === r.id ? editBase.current : r
-    editBase.current = null
-    // Anything unparseable or negative is a typo, not an instruction. An
-    // unchanged value is not worth a write — or an `updated_at` bump.
-    if (!Number.isFinite(v) || v < 0 || v === Number(base.amount)) return
-    // Only the amount. Sending the whole rule as this list had it wrote back a
-    // work type or an option somebody else had just changed on it.
-    try {
-      await save.mutateAsync({ id: r.id, base, patch: { amount: v } })
-    } catch (e) {
-      setRateError(describeError(e))
-    }
-  }
-  const wt = useWorkTypes()
-  const { settings: rateSettings } = useSettings()
-  // The option library (Settings → Prices): a rule may pay only when one of
-  // them was chosen (sql/129). Archived ones are not offered for new rules.
-  const optionLibrary = rateSettings.tooValikud
-  const optionName = (id: string): string => optionLibrary.find(o => o.id === id)?.nimi ?? id
-
-  const [kind, setKind] = useState<RateKind>('hammas')
-  const [scope, setScope] = useState<RateScope>('too')
-  const [amount, setAmount] = useState('')
-  // A list, not one name: "igeme tasu on these four types" is one decision and
-  // was previously four near-identical rules to write and keep in step.
-  const [workTypes, setWorkTypes] = useState<string[]>([])
-  // One option or none: "All-on-4, and with a metal bar 50 € more".
-  const [optionKey, setOptionKey] = useState('')
-  // "Lisandub" and "mille eest" are different questions: gum design IS design,
-  // it just stacks instead of competing. Forcing one dropdown to say both left
-  // the ordinary design rule with nowhere to go.
-  const [additive, setAdditive] = useState(false)
-  const [label, setLabel] = useState('')
-  const [payRevisions, setPayRevisions] = useState(false)
-  const [autoHours, setAutoHours] = useState(true)
-  const [hoursPerDay, setHoursPerDay] = useState('8')
-  const [workDays, setWorkDays] = useState('1234') // default Mon-Thu (4 days)
-  const [error, setError] = useState<string | null>(null)
-
-  async function add() {
-    setError(null)
-    const value = parseFloat(amount)
-    if (!Number.isFinite(value) || value <= 0) { setError(t('workers.enterAnAmount')); return }
-    try {
-      await save.mutateAsync({
-        profile_id: profileId,
-        kind,
-        applies_to: scope,
-        amount: value,
-        work_type: workTypes.length > 0 ? workTypes.join('|') : null,
-        priority: workTypes.length > 0 ? 10 : 0,
-        additive,
-        // A rule for an option is called after it unless named otherwise: the
-        // line on the payslip of whoever makes it reads "Metal bar" (sql/130).
-        label: label.trim() || (optionKey ? optionName(optionKey) : null),
-        // Only when set: a database before sql/129 has no such column, and
-        // every rule without an option must still save there.
-        ...(SCOPED_KINDS.includes(kind) && optionKey ? { option_key: optionKey } : {}),
-        pay_revisions: payRevisions,
-        auto_hours: kind === 'tund' || kind === 'kuu' ? autoHours : false,
-        hours_per_day: kind === 'tund' || kind === 'kuu' ? parseFloat(hoursPerDay) || null : null,
-        work_days: kind === 'tund' || kind === 'kuu' ? workDays : '12345',
-        active_from: null, active_to: null, note: null,
-      })
-      setAmount(''); setWorkTypes([]); setOptionKey(''); setLabel(''); setAdditive(false)
-    } catch (err) { setError(describeError(err)) }
-  }
-
-  return (
-    <section>
-      <h4 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
-        {t('workers.payRules')}
-      </h4>
-      {rateError && <p role="alert" className="text-xs text-amber-700 mb-2">{rateError}</p>}
-      <p className="text-[11px] text-ink-faint mb-2 leading-relaxed">
-        {t('workers.aRuleWithAWorkType')}
-        <br />
-        <strong className="text-ink-muted">{t('workers.paidFor')}</strong> {t('workers.saysWhatTheRuleCoversThe')}
-        <br />
-        <strong className="text-ink-muted">{t('workers.model')}</strong> {t('workers.isPaidOnAJobMarked')}
-      </p>
-
-      <div className="space-y-1 mb-3">
-        {rates.length === 0 && <p className="text-xs text-ink-faint">{t('workers.noRules')}</p>}
-        {rates.map(r => (
-          <div key={r.id} className="flex items-center gap-2 text-xs rounded-lg border border-ink-faint/20 px-2.5 py-1.5">
-            {/* The rule's own name leads when it has one — that is the whole
-                reason it exists, so "Igeme disain" is read before the method. */}
-            {r.label?.trim()
-              ? <span className="font-semibold text-ink">{r.label.trim()}</span>
-              : <span className="font-medium text-ink">{RATE_KIND_LABEL[r.kind]}</span>}
-            {editing === r.id ? (
-              <span className="flex items-center gap-1">
-                <input
-                  type="number" min="0" step="0.01" autoFocus
-                  value={draft}
-                  onChange={e => setDraft(e.target.value)}
-                  onBlur={() => void commitEdit(r)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') { e.preventDefault(); void commitEdit(r) }
-                    if (e.key === 'Escape') { e.preventDefault(); setEditing(null) }
-                  }}
-                  className="input py-0.5 px-1.5 text-xs w-20 text-right tabular-nums"
-                />
-                <span className="text-[10px] text-ink-faint">{RATE_KIND_SUFFIX[r.kind]}</span>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startEdit(r)}
-                title={t('workers.editAmount')}
-                className="tabular-nums font-semibold text-accent hover:underline decoration-dotted underline-offset-2"
-              >
-                {Number(r.amount).toFixed(2)} {RATE_KIND_SUFFIX[r.kind]}
-              </button>
-            )}
-            {r.additive && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
-                {t('workers.additive')}
-              </span>
-            )}
-            {(r.applies_to ?? 'too') === 'disain' && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">
-                {t('workers.forDesign')}
-              </span>
-            )}
-            {(r.applies_to ?? 'too') === 'muudatus' && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-pink-100 text-pink-700">
-                {t('workers.forRevisions')}
-              </span>
-            )}
-            {(r.applies_to ?? 'too') === 'mudel' && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
-                {t('workers.forModels')}
-              </span>
-            )}
-            {r.kind === 'tund' && r.auto_hours && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">
-                auto {Number(r.hours_per_day ?? 0)} {t('workers.hDay')}
-              </span>
-            )}
-            {(r.kind === 'tund' || r.kind === 'kuu') && r.work_days && r.work_days !== '12345' && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">
-                {r.work_days.split('').map(d => ['', ...weekdays('letter')][parseInt(d)] ?? d).join('')}
-              </span>
-            )}
-            {/* Through rateWorkTypes, never the raw column — it holds several
-                names joined by '|' and printing it raw would show the plumbing. */}
-            {rateWorkTypes(r).map(name => (
-              <span key={name} className="text-[10px] px-1.5 py-0.5 rounded bg-bg-sidebar text-ink-muted">
-                {name}
-              </span>
-            ))}
-            {r.option_key && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">
-                {t('workers.withOption', { name: optionName(r.option_key) })}
-              </span>
-            )}
-            {r.pay_revisions && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">
-                {t('workers.revisionsPaid')}
-              </span>
-            )}
-            <button
-              onClick={() => remove.mutate(r.id)}
-              className="ml-auto p-1 rounded text-ink-faint hover:text-red-500 transition-colors"
-              title={t('workers.deleteRule')}
-            >
-              <Trash2 size={11} />
-            </button>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-end gap-2 flex-wrap">
-        <div>
-          <label className="label">{t('workers.type')}</label>
-          <select value={kind} onChange={e => setKind(e.target.value as RateKind)} className="input py-1.5 text-sm w-48">
-            {KINDS.map(k => <option key={k} value={k}>{RATE_KIND_LABEL[k]}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">{t('workers.amount')}</label>
-          <div className="relative w-28">
-            <input
-              type="number" min="0" step="0.01" value={amount}
-              onChange={e => setAmount(e.target.value)}
-              className="input py-1.5 pr-12 text-sm text-right"
-            />
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-faint pointer-events-none">
-              {RATE_KIND_SUFFIX[kind]}
-            </span>
-          </div>
-        </div>
-        {SCOPED_KINDS.includes(kind) && (
-          <div>
-            <label className="label">{t('workers.paidFor')}</label>
-            <select value={scope} onChange={e => setScope(e.target.value as RateScope)} className="input py-1.5 text-sm w-40">
-              {SCOPES.map(sc => <option key={sc} value={sc}>{RATE_SCOPE_LABEL[sc]}</option>)}
-            </select>
-          </div>
-        )}
-        {(kind === 'tund' || kind === 'kuu') && (
-          <>
-            <div>
-              <label className="label">{t('workers.workDays')}</label>
-              <div className="flex gap-0.5">
-                {[
-                  { d: '1', l: t('workers.m') }, { d: '2', l: t('workers.t') }, { d: '3', l: t('workers.w') },
-                  { d: '4', l: t('workers.t2') }, { d: '5', l: t('workers.f') }, { d: '6', l: t('workers.s') }, { d: '7', l: t('workers.s2') },
-                ].map(({ d, l }) => (
-                  <button key={d} type="button"
-                    onClick={() => setWorkDays(workDays.includes(d) ? workDays.replace(d, '') : [...workDays, d].sort().join(''))}
-                    className={`w-7 h-7 rounded text-[10px] font-bold transition-colors ${
-                      workDays.includes(d)
-                        ? 'bg-accent text-white'
-                        : 'bg-bg-sidebar text-ink-faint hover:text-ink-muted'
-                    }`}
-                  >{l}</button>
-                ))}
-              </div>
-            </div>
-            {kind === 'tund' && (
-              <>
-                <label className="flex items-center gap-1.5 text-xs text-ink-muted pb-2 cursor-pointer">
-                  <input
-                    type="checkbox" checked={autoHours}
-                    onChange={e => setAutoHours(e.target.checked)}
-                    className="accent-accent"
-                  />
-                  {t('workers.fillInHoursAutomatically')}
-                </label>
-                {autoHours && (
-                  <div>
-                    <label className="label">{t('workers.hoursPerDay')}</label>
-                    <input
-                      type="number" min="0" max="24" step="0.5" value={hoursPerDay}
-                      onChange={e => setHoursPerDay(e.target.value)}
-                      className="input py-1.5 text-sm w-20 text-right"
-                    />
-                  </div>
-                )}
-              </>
-            )}
-            {kind === 'kuu' && (
-              <div>
-                <label className="label">{t('workers.hoursPerDay')}</label>
-                <input
-                  type="number" min="0" max="24" step="0.5" value={hoursPerDay}
-                  onChange={e => setHoursPerDay(e.target.value)}
-                  className="input py-1.5 text-sm w-20 text-right"
-                />
-              </div>
-            )}
-          </>
-        )}
-        {SCOPED_KINDS.includes(kind) && (
-          <label
-            className="flex items-center gap-1.5 text-xs text-ink-muted pb-2 cursor-pointer"
-            title={t('workers.paidINADDITIONToProductionPay')}
-          >
-            <input
-              type="checkbox" checked={additive}
-              onChange={e => setAdditive(e.target.checked)}
-              className="accent-accent"
-            />
-            {t('workers.additive2')}
-          </label>
-        )}
-        {/* 'muudatus', not 'revision': RateScope has no such member, so this
-            condition was always true and the checkbox showed on the very rules
-            it makes no sense for — a revision rule covering revisions. An
-            additive rule never competes either, so the question does not
-            arise for it. */}
-        {SCOPED_KINDS.includes(kind) && scope !== 'muudatus' && !additive && (
-          <label
-            className="flex items-center gap-1.5 text-xs text-ink-muted pb-2 cursor-pointer"
-            title={t('workers.appliesOnlyWhenThereIsNo')}
-          >
-            <input
-              type="checkbox" checked={payRevisions}
-              onChange={e => setPayRevisions(e.target.checked)}
-              className="accent-accent"
-            />
-            {t('workers.alsoCoversRevisions')}
-          </label>
-        )}
-        <button onClick={add} disabled={save.isPending} className="btn-primary min-h-[40px] px-4 mb-0.5 font-semibold disabled:opacity-50">
-          <Plus size={13} /> {t('workers.addRule')}
-        </button>
-      </div>
-
-      {/* Work types on their own line, all of them visible at once. A dropdown
-          would hide which are picked behind a click, and picking several is the
-          normal case — one rule for the four types that carry gum work beats
-          four rules that have to be kept in step by hand. */}
-      {SCOPED_KINDS.includes(kind) && (
-        <div className="mt-2">
-          <label className="label">
-            {t('workers.onlyForWorkTypes')}
-            {workTypes.length === 0 && (
-              <span className="font-normal text-ink-faint ml-1">{t('workers.noneSelectedMeansAllJobs')}</span>
-            )}
-          </label>
-          <div className="flex flex-wrap gap-1">
-            <button
-              type="button"
-              onClick={() => setWorkTypes([])}
-              className={`text-[11px] px-2 py-1 rounded-lg border transition-colors ${
-                workTypes.length === 0
-                  ? 'bg-accent text-white border-accent font-medium'
-                  : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-              }`}
-            >
-              {t('workers.allJobs')}
-            </button>
-            {wt.types.map(type => {
-              const picked = workTypes.includes(type.nimi)
-              return (
-                <button
-                  key={type.nimi}
-                  type="button"
-                  onClick={() => setWorkTypes(prev =>
-                    picked ? prev.filter(n => n !== type.nimi) : [...prev, type.nimi]
-                  )}
-                  className={`flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-lg border transition-colors ${
-                    picked
-                      ? 'border-accent bg-accent/10 text-ink font-medium'
-                      : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: type.hex }} />
-                  {type.nimi}
-                </button>
-              )
-            })}
-          </div>
-          {optionLibrary.some(o => !o.arhiivis) && (
-            <div className="mt-2">
-              <label className="label" htmlFor="rate-option">
-                {t('workers.onlyWithOption')}
-                <span className="font-normal text-ink-faint ml-1">{t('workers.onlyWithOptionHint')}</span>
-              </label>
-              <select id="rate-option" value={optionKey} onChange={e => setOptionKey(e.target.value)}
-                className="input py-1.5 text-sm w-56">
-                <option value="">{t('workers.anyOption')}</option>
-                {optionLibrary.filter(o => !o.arhiivis).map(o => <option key={o.id} value={o.id}>{o.nimi}</option>)}
-              </select>
-            </div>
-          )}
-          {/* An additive rule with no type named would pay on every piece of
-              work there is. Legal, almost never meant, and expensive to
-              discover at the end of the month. */}
-          {additive && workTypes.length === 0 && !optionKey && (
-            <p className="text-[10px] text-amber-600 mt-1">
-              {t('workers.pickWorkTypesAsItStands')}
-            </p>
-          )}
-          {/* "Mudel" is two different things in this app: a rate SCOPE and a
-              work TYPE. Picking the type here makes a rule that pays only for a
-              job carrying a Mudel work ITEM — and models are recorded with the
-              flag beside Kiirtöö, so the rule silently never fires. It looks
-              completely correct in the list, which is why it needs saying at
-              the moment it is written. */}
-          {scope === 'too' && workTypes.some(n => /mudel|model/i.test(n)) && (
-            <p className="text-[10px] text-amber-600 mt-1">
-              {t('workers.aModelIsMarkedOnThe')}{' '}
-              <button
-                type="button"
-                onClick={() => { setScope('mudel'); setWorkTypes([]) }}
-                className="underline font-medium hover:text-amber-700"
-              >
-                {t('workers.fixIt')}
-              </button>
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* A name, because "Lisatasu 9 €" three times over is a list nobody can
-          read. It follows the money onto the payslip line. */}
-      {additive && (
-        <div className="mt-2">
-          <label className="label">{t('workers.name')}</label>
-          <input
-            value={label}
-            onChange={e => setLabel(e.target.value)}
-            placeholder={t('workers.eGGumDesign')}
-            className="input py-1.5 text-sm w-56"
-          />
-          <p className="text-[10px] text-ink-faint mt-1">
-            {t('workers.shownOnThePayrollLineSo')}
-          </p>
-        </div>
-      )}
-
-      <p className="text-[10px] text-ink-faint mt-1.5">
-        {RATE_KIND_HINT[kind]}
-        {kind === 'tund' && autoHours && t('workers.mondayToFridayAManuallyEntered')}
-      </p>
-      {error && <p className="text-[11px] text-red-600 mt-1">{error}</p>}
-    </section>
-  )
-}
-
 // ─── Hours ────────────────────────────────────────────────────────────────────
 
 function HoursPanel({ profileId, canEdit }: { profileId: string; canEdit: boolean }) {
@@ -2348,8 +1853,3 @@ function HoursPanel({ profileId, canEdit }: { profileId: string; canEdit: boolea
   )
 }
 
-function fmtDate(d: string | null): string {
-  if (!d) return '—'
-  const parsed = parseISO(d)
-  return isValid(parsed) ? format(parsed, 'dd.MM.yy') : '—'
-}

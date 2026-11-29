@@ -298,6 +298,8 @@ async function call(fn: string, args: Record<string, unknown>): Promise<void> {
 export const moveJobStage = (jobId: string, to: string) => call('move_job_stage', { p_job: jobId, p_to: to })
 /** §4: "I started" on the job's current stage. */
 export const startJobStage = (jobId: string) => call('start_job_stage', { p_job: jobId })
+/** "Done" (sql/155): the step's doer marks the current step done without moving the job; a later move keeps the mark. */
+export const markJobStageDone = (jobId: string) => call('mark_job_stage_done', { p_job: jobId })
 /** §2.4: put one of the clinic's stages on a job, right after `after` (null: first). */
 export const addJobStage = (jobId: string, stage: string, after: string | null, task?: string | null) =>
   call('add_job_stage', { p_job: jobId, p_stage: stage, p_after: after, p_task: task ?? null })

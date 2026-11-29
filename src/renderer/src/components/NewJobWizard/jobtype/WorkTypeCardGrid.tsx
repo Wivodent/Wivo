@@ -80,7 +80,11 @@ export function WorkTypeCardGrid({
   const [expanded, setExpanded] = useState(false)
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
-  const filtered = useMemo(() => filterWorkTypes(types, search), [types, search])
+  // An archived type (2.3.2, Convert to step) is not offered for new work; one
+  // already chosen on this job stays, so a draft is never broken.
+  const filtered = useMemo(
+    () => filterWorkTypes(types.filter(type => !type.arhiivis || selected.includes(type.nimi)), search),
+    [types, search, selected])
 
   const searching = slugifyWorkType(search).length > 0
   const collapsed = collapsible && !expanded && !searching && filtered.length > COLLAPSED_COUNT

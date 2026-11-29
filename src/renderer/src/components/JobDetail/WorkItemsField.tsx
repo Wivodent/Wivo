@@ -192,7 +192,8 @@ export function WorkItemsField({
       {showTypePicker && (() => {
         const hasSelected = value.length > 0
         const visibleTypes = showAllTypes || !hasSelected
-          ? wt.types
+          // Archived types (2.3.2) only where this job already has them.
+          ? wt.types.filter(type => !type.arhiivis || value.some(i => i.too === type.nimi))
           : wt.types.filter(type => value.some(i => i.too === type.nimi))
 
         return (

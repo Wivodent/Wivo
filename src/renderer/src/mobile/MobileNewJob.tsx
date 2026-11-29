@@ -78,7 +78,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         <select id="m-work" className={FIELD} value={state.jobTypes[0] ?? ''}
           onChange={e => setState(s => withWorkType(s, e.target.value || null))}>
           <option value="">{t('mobile.chooseWork')}</option>
-          {types.map(w => <option key={w.nimi} value={w.nimi}>{w.nimi}</option>)}
+          {types.filter(w => !w.arhiivis).map(w => <option key={w.nimi} value={w.nimi}>{w.nimi}</option>)}
         </select>
       </div>
 

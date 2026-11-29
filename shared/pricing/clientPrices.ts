@@ -36,8 +36,9 @@ export type ClientPriceForm = 'exact' | 'from' | 'request'
 export const clientPriceForm = (t: Pick<WorkType, 'kliendiHind'> | null | undefined): ClientPriceForm =>
   t?.kliendiHind === 'from' || t?.kliendiHind === 'request' ? t.kliendiHind : 'exact'
 
-/** Offered to clients unless switched off (absent: offered, as before sql/153). */
-export const clientMayOrder = (t: Pick<WorkType, 'klientidele'> | null | undefined): boolean => t?.klientidele !== false
+/** Offered to clients unless switched off (absent: offered, as before sql/153), and never once archived (2.3.2). */
+export const clientMayOrder = (t: Pick<WorkType, 'klientidele' | 'arhiivis'> | null | undefined): boolean =>
+  t?.klientidele !== false && t?.arhiivis !== true
 
 const round2 = (n: number): number => Math.round(n * 100) / 100
 

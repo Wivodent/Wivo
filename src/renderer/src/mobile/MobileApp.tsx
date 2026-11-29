@@ -46,9 +46,9 @@ export function MobileApp() {
   }, [go])
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="theme-page min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <PhoneVersionGuard />
-      <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-ink-faint/20 bg-bg-card px-3 py-2"
+      <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-chrome-faint/20 bg-chrome text-chrome-text px-3 py-2"
         style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         {route.name === 'home' ? (
           <span className="truncate text-sm font-semibold">{clinic?.name ?? 'Wivo'}</span>

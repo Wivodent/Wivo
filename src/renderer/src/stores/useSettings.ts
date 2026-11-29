@@ -31,6 +31,7 @@ import type { MailPolicy } from '@shared/billing/sendGuard'
 import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTemplate'
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
+import { setThemePref } from './useUiPrefs'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 // Bump key when structure changes so old storage is discarded cleanly
@@ -42,7 +43,14 @@ const STORAGE_KEY = 'wivo_settings_v2'
 // this next to the function puts it in the temporal dead zone at that call.
 const CUSTOM_STYLE_ID = 'wivo-oma-teema'
 
-export type ThemeKey = 'hele' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+export type ThemeKey = 'hele' | 'contrast' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+
+/** Every theme this build can draw. */
+export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'navy-cloud', 'cloudy-navy', 'oma']
+export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
+
+/** The two themes Settings → Appearance offers first (2.3.2). The rest stay under "More themes". */
+export const MAIN_THEMES: readonly ThemeKey[] = ['hele', 'contrast']
 
 export interface ThemeOption {
   key: ThemeKey
@@ -59,6 +67,12 @@ export const THEMES: ThemeOption[] = [
     label: t('useSettings.light'),
     hint: t('useSettings.defaultWhite'),
     preview: { bg: '#F7F9FA', card: '#FFFFFF' }
+  },
+  {
+    key: 'contrast',
+    label: t('useSettings.contrast'),
+    hint: t('useSettings.contrastHint'),
+    preview: { bg: '#23285C', card: '#FFFFFF' }
   },
   {
     key: 'navy-cloud',
@@ -525,7 +539,7 @@ function loadSettings(): WivoSettings {
       designFee: stored.designFee ?? 0,
       defaultMachine: stored.defaultMachine ?? '',
       kasutajaNimi: stored.kasutajaNimi ?? '',
-      teema: stored.teema ?? 'hele',
+      teema: isThemeKey(stored.teema) ? stored.teema : 'hele',
       // Validated on the way IN, not only on the way out: this value is
       // injected into a live stylesheet, and localStorage is editable.
       omaTeema: normaliseCustomTheme(stored.omaTeema),
@@ -754,6 +768,16 @@ export function clinicSliceOf(s: WivoSettings = snapshot): Omit<ClinicSettingsRo
   return rest
 }
 
+/**
+ * The theme stored on the person's profile, applied when they sign in (2.3.2).
+ * Never pushed back: it came from there. A theme this build cannot draw is
+ * left alone, and so is the local one.
+ */
+export function applyThemeFromProfile(theme: string | null): void {
+  if (!isThemeKey(theme) || theme === snapshot.teema) return
+  persistLocal({ ...snapshot, teema: theme })
+}
+
 function persistLocal(next: WivoSettings) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   applyTheme(next.teema, next.omaTeema)
@@ -833,6 +857,9 @@ export function useSettings() {
 
   const setTeema = useCallback((teema: ThemeKey) => {
     setSettings(prev => ({ ...prev, teema }))
+    // On the person's profile too (2.3.2), so it follows them to other
+    // computers and the phone. The local copy above is what paints now.
+    setThemePref(teema)
   }, [setSettings])
 
   /**

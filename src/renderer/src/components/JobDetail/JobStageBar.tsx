@@ -10,7 +10,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Play, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Play, Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { usePipeline } from '../../context/PipelineContext'
@@ -18,7 +18,7 @@ import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { describeError } from '../Patients/errors'
 import {
   addJobStage, hasStagePeople, jobStagesUnavailable, moveJobStage, myTurnIn, neighbours, setJobStagePeople,
-  setJobStageSkipped, skipStage, startJobStage, stageLines, visibleStageLines, useCanMove, useJobStages, useRefreshJobStages,
+  setJobStageSkipped, skipStage, startJobStage, markJobStageDone, stageLines, visibleStageLines, useCanMove, useJobStages, useRefreshJobStages,
 } from '../../lib/jobStages'
 import { StageBar, type StageBarItem } from './StageBar'
 import { explainStageMove } from '../../lib/stageMoveError'
@@ -70,6 +70,16 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
   const current = lines.find(l => l.state === 'current')
   const turnIn = myTurnIn(lines, user?.id)
   const startable = !finished && current && (current.people.includes(user?.id ?? '') || !hasStagePeople(stages))
+  // "Done" (2.3.2, sql/155): the same people as "I started", while the step is
+  // not marked done yet. Moving on is no longer the only way to finish a step,
+  // and a step done this way is paid to its doer, not to whoever moves the job.
+  const markable = !!startable && !!current && current.doneAt === null && !current.skipped
+  const doneWaiting = !finished && !!current && current.doneAt !== null
+  const markDone = () => run(() => markJobStageDone(job.id))
+  const markDoneAndNext = () => run(async () => {
+    await markJobStageDone(job.id)
+    if (next) await moveJobStage(job.id, next.stageKey)
+  })
 
   // Skipped stages are not shown (2.2.7): a job's bar is the stages it goes
   // through. The stage the job is at always shows, as an ordinary current
@@ -140,8 +150,25 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
         </button>
       )}
 
+      {/* The phone: "Done" for the step's doer (2.3.2). */}
+      {phone && markable && (
+        <button type="button" disabled={busy} onClick={() => void (next && canNext.data === true ? markDoneAndNext() : markDone())}
+          className="btn-primary flex min-h-[56px] w-full items-center justify-center gap-2 text-lg font-semibold">
+          <Check size={20} aria-hidden="true" /> {next && canNext.data === true ? t('workflow.doneNext') : t('workflow.markDone')}
+        </button>
+      )}
+      {phone && markable && next && canNext.data === true && (
+        <button type="button" disabled={busy} onClick={() => void markDone()}
+          className="btn-ghost mx-auto flex min-h-[44px] items-center gap-1 text-sm border border-ink-faint/30">
+          <Check size={16} aria-hidden="true" /> {t('workflow.markDoneStay')}
+        </button>
+      )}
+      {doneWaiting && (
+        <p className="text-sm text-ink-muted">{t('workflow.doneWaiting')}</p>
+      )}
+
       {/* The phone: one big button to move on, a smaller one back (2.2.6). */}
-      {phone && next && canNext.data === true && (
+      {phone && !markable && next && canNext.data === true && (
         <button type="button" disabled={busy} onClick={goNext}
           className="btn-primary flex min-h-[56px] w-full items-center justify-center gap-2 text-lg font-semibold">
           {t('workflow.moveToNextStage')} <ArrowRight size={20} aria-hidden="true" />
@@ -171,6 +198,18 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
           <button type="button" disabled={busy} onClick={() => void run(() => startJobStage(job.id))}
             className={`btn-ghost flex items-center gap-1 border border-ink-faint/30 ${btn}`}>
             <Play size={14} aria-hidden="true" /> {t('workflow.iStarted')}
+          </button>
+        )}
+        {!phone && markable && (
+          <button type="button" disabled={busy} onClick={() => void markDone()}
+            className={`btn-ghost flex items-center gap-1 border border-ink-faint/30 ${btn}`}>
+            <Check size={14} aria-hidden="true" /> {t('workflow.markDone')}
+          </button>
+        )}
+        {!phone && markable && next && canNext.data === true && (
+          <button type="button" disabled={busy} onClick={() => void markDoneAndNext()}
+            className={`btn-primary flex items-center gap-1 ${btn}`}>
+            <Check size={14} aria-hidden="true" /> {t('workflow.doneNext')} <ArrowRight size={14} aria-hidden="true" />
           </button>
         )}
         {!phone && next && canNext.data === true && (

@@ -54,6 +54,12 @@ export interface PriceTier {
 export interface WorkType {
   nimi: string      // label shown in the legend and the suggestion list
   hex: string
+  /**
+   * Archived (2.3.2, Convert to step): hidden from every picker for new work,
+   * kept for the old jobs, invoices and pay rules that name it. Absent on
+   * every type written before, which is "in use".
+   */
+  arhiivis?: boolean
   // Price in €, read according to `hinnaTyyp`. Undefined means "not priced by
   // type" and the per-tooth material calculation applies instead.
   // Lives on the type rather than in a separate price map: a job type and what

@@ -14,6 +14,7 @@ import { AuthProvider } from '../context/AuthContext'
 import { PipelineProvider } from '../context/PipelineContext'
 import { ClinicSettingsSync } from '../components/ClinicSettingsSync'
 import { LanguageSync } from '../components/LanguageSync'
+import { UiPrefsSync } from '../components/UiPrefsSync'
 import { MobileAuthGuard } from './MobileAuthGuard'
 import { MobileApp } from './MobileApp'
 import { NetworkApp } from './network/NetworkApp'
@@ -56,6 +57,8 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
               <PipelineProvider>
                 <ClinicSettingsSync />
                 <LanguageSync />
+                {/* The person's theme and views follow them to the phone (2.3.2). */}
+                <UiPrefsSync />
                 <MobileApp />
               </PipelineProvider>
             </MobileAuthGuard>

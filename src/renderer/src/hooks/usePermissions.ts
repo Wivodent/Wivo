@@ -74,5 +74,5 @@ export function usePermissions() {
   const sees = (place: MenuPlace): boolean => menuAllows(place, who)
 
   /** Whether a licence module is on. For the places that are not in the menu. */
-  return { can, sees, role, isOwner: role === 'owner', licenceCanWrite, moduleOn, home: homePlace(who) }
+  return { can, sees, role, isOwner: role === 'owner', isOrgAdmin, licenceCanWrite, moduleOn, home: homePlace(who) }
 }

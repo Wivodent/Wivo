@@ -1322,7 +1322,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                 <label className="label">{t('jobDetail.workTypeChooseOneOrMore')}</label>
                 <div className="grid grid-cols-3 gap-2 mb-2">
                   {(showAllTypes || form.work_items.length === 0
-                    ? settings.tooTuubid
+                    // Archived types (2.3.2) only where this job already has them.
+                    ? settings.tooTuubid.filter(type => !type.arhiivis || form.work_items.some(i => i.too === type.nimi))
                     : settings.tooTuubid.filter(type => form.work_items.some(i => i.too === type.nimi))
                   ).map(type => {
                     const hasItem = form.work_items.some(i => i.too === type.nimi)

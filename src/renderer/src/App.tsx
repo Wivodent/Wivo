@@ -525,7 +525,7 @@ function AppContent() {
         <UpdateStaleBanner />
         <DatabaseUpdateBanner />
         <ProfileProblemBanner />
-        <main className="flex-1 overflow-hidden flex flex-col">
+        <main className="theme-page flex-1 overflow-hidden flex flex-col">
           {view === 'overview' && (
             <InventoryBanner className="mx-4 mt-4" onOpen={() => setView('stock')} />
           )}

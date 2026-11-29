@@ -151,6 +151,122 @@
   --card-blur: none;
 }
 
+/* ─── Contrast (2.3.2, Kevin 2026-11-29) ─────────────────────────────────────
+   Every area that is not a card is navy #23285c; cards stay white with a soft
+   shadow. Text on navy is white, secondary text #c9cdea; primary buttons are
+   navy inside cards. Every pair here is at least 4.5:1 (the ratios are noted).
+
+   Done with tokens, never per page, in three layers:
+     1. :root — the SURFACE tokens: dark ink on white, navy accent. Anything
+        outside the page shell (dialogs in portals, menus, the sidebar) gets
+        these.
+     2. .theme-page — the page shell (desktop <main>, the phone's root): the ink
+        and accent tokens flip to white / #c9cdea for text sitting on navy.
+     3. Every surface inside the page (.card, bg-bg-card, white or pale
+        backgrounds, dialogs, menus, inputs) resets them to the surface set.
+   CSS custom properties cascade, so a component never needs to know which of
+   the two it is on. */
+:root[data-theme='contrast'] {
+  --c-accent: 35 40 92;          /* navy: 13.7:1 on white */
+  --c-accent-hover: 24 28 68;
+  --c-accent-light: 232 234 245; /* navy on it: 11:1 */
+  --c-accent-dark: 23 26 64;
+  --c-on-accent: 255 255 255;
+
+  --c-bg: 35 40 92;
+  --c-bg-card: 255 255 255;
+  --c-bg-sidebar: 244 245 250;
+
+  --c-ink: 17 20 38;             /* 17:1 on white */
+  --c-ink-soft: 31 36 60;
+  --c-ink-muted: 75 82 105;      /* 7.9:1 on white */
+  --c-ink-faint: 98 105 128;     /* 5.5:1 on white, 5.0:1 on bg-sidebar */
+
+  /* The sidebar stays as in Light. */
+  --c-nav: 14 17 22;
+  --c-nav-muted: 75 82 105;
+  --c-nav-bg: 240 244 246;
+
+  --c-chrome: 35 40 92;
+  --c-chrome-text: 255 255 255;  /* 13.7:1 */
+  --c-chrome-muted: 201 205 234; /* 8.8:1 */
+  --c-chrome-faint: 201 205 234;
+
+  --c-chip-plate: 35 40 92;
+
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 201 205 234;
+
+  --app-bg: rgb(35 40 92);
+  --card-blur: none;
+}
+
+/* 2. Text, accents and recessed fields that sit straight on navy. */
+:root[data-theme='contrast'] .theme-page {
+  --c-ink: 255 255 255;
+  --c-ink-soft: 255 255 255;
+  --c-ink-muted: 201 205 234;
+  --c-ink-faint: 201 205 234;
+  --c-accent: 255 255 255;
+  --c-accent-hover: 232 234 245;
+  --c-accent-light: 52 58 120;
+  --c-accent-dark: 255 255 255;
+  --c-on-accent: 35 40 92;       /* a primary button on navy: white with navy text */
+  --c-bg-sidebar: 52 58 120;     /* hover and fields on navy: white on it 10.4:1, #c9cdea 6.6:1 */
+  --c-bg-card: 255 255 255;
+  background-color: rgb(35 40 92);
+}
+
+/* 3. Back to dark-on-white on every surface inside the page. */
+:root[data-theme='contrast'] .theme-page :is(
+  .card, [class*='bg-bg-card'], [class*='bg-white'], .input, select, textarea,
+  input[type='text'], input[type='number'], input[type='search'], input[type='email'], input[type='date'],
+  [role='dialog'], [role='menu'], [role='listbox'], [role='tooltip'], .wivo-surface,
+  [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']
+) {
+  --c-ink: 17 20 38;
+  --c-ink-soft: 31 36 60;
+  --c-ink-muted: 75 82 105;
+  --c-ink-faint: 98 105 128;
+  --c-accent: 35 40 92;
+  --c-accent-hover: 24 28 68;
+  --c-accent-light: 232 234 245;
+  --c-accent-dark: 23 26 64;
+  --c-on-accent: 255 255 255;
+  --c-bg-sidebar: 244 245 250;
+}
+
+/* Cards float on navy with a soft shadow instead of a hairline. */
+:root[data-theme='contrast'] .card {
+  box-shadow: 0 2px 10px rgba(10, 15, 40, 0.18);
+}
+
+/* Text on an accent fill follows the accent: white on navy inside a card,
+   navy on white straight on the page. Covers .btn-primary and every hand-made
+   `bg-accent text-white`. */
+:root[data-theme='contrast'] :is(.bg-accent, .btn-primary) {
+  color: rgb(var(--c-on-accent));
+}
+
+/* Hard-coded warning and status colours that are under 4.5:1 on white become
+   their darker shade on surfaces, and a light shade straight on navy. */
+:root[data-theme='contrast'] :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }
+:root[data-theme='contrast'] :is(.text-amber-400, .text-amber-500, .text-amber-600, .text-amber-700) { color: #92400e; }
+:root[data-theme='contrast'] :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
+:root[data-theme='contrast'] :is(.text-emerald-500, .text-emerald-600) { color: #047857; }
+:root[data-theme='contrast'] :is(.text-green-500, .text-green-600) { color: #15803d; }
+:root[data-theme='contrast'] :is(.text-red-400, .text-red-500) { color: #b91c1c; }
+:root[data-theme='contrast'] :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
+:root[data-theme='contrast'] :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
+:root[data-theme='contrast'] :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
+:root[data-theme='contrast'] :is(.text-indigo-500, .text-violet-500, .text-purple-500) { color: #4338ca; }
+:root[data-theme='contrast'] :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
+/* The same classes straight on navy (not inside a surface). */
+:root[data-theme='contrast'] .theme-page :is(.text-orange-400, .text-orange-500, .text-orange-600, .text-orange-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fed7aa; }
+:root[data-theme='contrast'] .theme-page :is(.text-amber-500, .text-amber-600, .text-amber-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fde68a; }
+:root[data-theme='contrast'] .theme-page :is(.text-red-500, .text-red-600, .text-red-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fecaca; }
+:root[data-theme='contrast'] .theme-page :is(.text-emerald-500, .text-emerald-600, .text-emerald-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #a7f3d0; }
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -288,6 +404,26 @@
 
   .label {
     @apply block text-xs font-medium text-ink-muted mb-1;
+  }
+
+  /* Settings and Payroll (2.3.2, canvas PayrollNavy / PayRatesCalm): one card
+     is one topic, with one clear title and a short line under it; inside, rows
+     with thin dividers instead of boxes. */
+  .settings-cards > section {
+    padding: 22px 24px;
+  }
+  /* The first heading of a card is its title, whichever markup the section uses. */
+  .settings-cards > section > h3:first-child,
+  .settings-cards > section > div:first-child > h3,
+  .settings-title {
+    @apply text-lg font-bold text-ink leading-snug;
+  }
+  .settings-help {
+    @apply text-sm text-ink-muted leading-relaxed mt-1 mb-4 max-w-2xl;
+  }
+  /* A list of rows inside a card: thin dividers, no boxes. */
+  .rows > * + * {
+    @apply border-t border-ink-faint/15;
   }
 }
 

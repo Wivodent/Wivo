@@ -139,6 +139,23 @@ export function useOdontogramMirror(): boolean | null {
   return typeof prefs.odontogram?.mirror === 'boolean' ? prefs.odontogram.mirror : null
 }
 
+/**
+ * The person's theme (2.3.2): stored on their profile so it follows them to
+ * every computer and the phone. A plain string here; useSettings decides what
+ * it can apply (`isThemeKey`), so a theme from a newer build survives a round
+ * trip through an older one untouched.
+ */
+export function setThemePref(theme: string): void {
+  if (snapshot.theme === theme) return
+  commit({ ...snapshot, theme })
+}
+
+/** The theme stored on the profile, or null when the person never chose one. */
+export const themePrefOf = (prefs: unknown): string | null => {
+  const t = (prefs as { theme?: unknown } | null | undefined)?.theme
+  return typeof t === 'string' && t ? t : null
+}
+
 export function setOdontogramView(view: 'flat' | '3d'): void {
   commit(withOdontogram(snapshot, { ...snapshot.odontogram, view }))
 }

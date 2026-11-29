@@ -484,6 +484,53 @@ docs/ROADMAP-2.5.md block B is renumbered: these come first, and its old
 
 ---
 
+## 11a. 2.3.2: built so far (on `testing`, not released)
+
+**Done:**
+- **sql/155** with `sql/test/stepPay.test.ts` (25 tests: the Dentiks
+  examples, redo, payees, split, rush, snapshot, exceptions, freeze, RLS,
+  Convert to step, SQL against TS on 60 random cases). The schema check is
+  regenerated.
+- **The engine:** step lines are added on top (`lib/earnings.ts`); backlog
+  months include them. `jobsPaidTwice` drives the per-line double-pay note.
+- **Payroll in three tabs:**
+  - **People:** the person card with "How X is paid" in sentences and
+    "Hourly, monthly and % pay". On step lines: give to someone else, remove
+    with a reason, plus the "job cancelled" and "also paid by a rule" notes.
+  - **Pay rates (PayRatesCalm):** the table with Default and "Redo pays",
+    own rates, double pay (T), "move to the clinic table" (Q), and "How pay
+    is counted".
+  - **Payouts:** exports, cancelled-job lines, payouts by month.
+- **"Done" / "Done → next step"** on the job's step bar, desktop and phone.
+- **Convert to step:** the dialog on each work type card in Settings →
+  Prices, and archived types hidden from new work (wizard, job page, phone,
+  client prices, client catalogue).
+- **The Contrast theme:**
+  - tokens in `styles/index.css` (page shell `.theme-page`, surfaces reset),
+    ≥ 4.5:1 pairs noted there, and low-contrast warning colours remapped;
+  - Settings → Interface offers Light and Contrast, with the rest under
+    "More themes";
+  - the choice is saved on the profile (`ui_prefs.theme`) and applied on
+    sign-in, the phone included;
+  - the phone header follows the chrome tokens.
+- **Settings cards:** a clear title and roomier padding for every card
+  (`.settings-cards`).
+
+**Still to do before 2.3.2 ships:**
+- **Settings:** inner boxes inside cards still exist in the older groups
+  (Calendar's mode switch, Prices' tier and cost lists, Interface's text
+  sizes); turn them into divided rows.
+- **Screenshots of both themes**, desktop and phone, after sql/155 is on a
+  database that can be signed into (see the report).
+- **What's new**, the version bump, and the minimum version once every
+  machine has 2.3.2 (risk 2).
+
+**Kevin's steps for sql/155 (test copy only):**
+1. In the SQL Editor, run `sql/155_step_pay.sql` whole.
+2. As a separate query: `notify pgrst, 'reload schema';`.
+3. Run the read-only checks at the end of the file. Each should answer 0
+   until a table rate is set.
+
 ## 12. Decisions (answered 2026-11-29)
 
 | # | Question | Answer |

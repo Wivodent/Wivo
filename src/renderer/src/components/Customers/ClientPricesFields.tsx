@@ -43,7 +43,7 @@ export function ClientPricesFields({ discount, prices, onChange }: {
       </button>
       {open && (
         <div className="max-h-60 space-y-1 overflow-y-auto">
-          {settings.tooTuubid.map(w => {
+          {settings.tooTuubid.filter(w => !w.arhiivis).map(w => {
             const list = typeof w.hind === 'number' && w.hind > 0 ? Math.round(w.hind * factor * 100) / 100 : null
             return (
               <label key={w.nimi} className="flex items-center gap-2 text-sm">

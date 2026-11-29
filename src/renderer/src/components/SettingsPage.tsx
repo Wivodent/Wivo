@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MyFeedback } from './Feedback/Feedback'
 import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Database, Languages, Handshake, ScrollText, Bell, FileText
 } from 'lucide-react'
-import { useSettings, THEMES, TEXT_SIZES } from '../stores/useSettings'
+import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES } from '../stores/useSettings'
 import { NotificationChannels } from './Settings/NotificationChannels'
 import { ThemeEditor } from './Settings/ThemeEditor'
 import { overheadsMonthly } from '@shared/pricing/priceBook'
@@ -15,6 +15,7 @@ import { clinicCountry, hasEstonianTax, invoicesAvailable, fieldExamples, payrol
 import { latviaRulesFor } from '@shared/payroll/countryTax'
 import { usePermissions } from '../hooks/usePermissions'
 import { useClinicSyncState, useSettingsConflicts } from './ClinicSettingsSync'
+import { ConvertToStepDialog } from './Settings/ConvertToStepDialog'
 import { ConflictBanner } from './ui/ConflictBanner'
 import { settingsConflictLabel } from '../lib/conflictLabels'
 import { WORK_TYPE_PALETTE, sortedTiers, type WorkType, type PriceMode, type WorkTypeCost } from '../config/workTypes'
@@ -118,6 +119,37 @@ const NAV_GROUPS: { title: string; items: { key: GroupKey; label: string; icon: 
     ]
   }
 ]
+
+/** One theme to pick: the page colour with a card floating on it, the name and a line. */
+function ThemeTile({ theme, preview, active, onPick, large }: {
+  theme: { key: string; label: string; hint: string }
+  preview: { bg: string; card: string }
+  active: boolean
+  onPick: () => void
+  large?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={active}
+      className={`text-left rounded-xl border-2 overflow-hidden transition-all ${
+        active ? 'border-accent shadow-card' : 'border-ink-faint/25 hover:border-accent/40'
+      }`}
+    >
+      <span className={`block relative ${large ? 'h-24' : 'h-16'}`} style={{ background: preview.bg }}>
+        <span
+          className="absolute left-3 top-3 right-8 bottom-6 rounded-md"
+          style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
+        />
+      </span>
+      <span className="block px-3 py-2.5">
+        <span className={`block font-semibold text-ink ${large ? 'text-sm' : 'text-xs'}`}>{theme.label}</span>
+        <span className="block text-xs text-ink-muted leading-tight">{theme.hint}</span>
+      </span>
+    </button>
+  )
+}
 
 // Small numeric field used by the calendar + pricing sections
 function NumField({ label, hint, value, onChange, min, max, step = 1, suffix }: {
@@ -808,6 +840,8 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
   focused?: boolean
 }) {
   const [picking, setPicking] = useState(false)
+  const [converting, setConverting] = useState(false)
+  const { isOwner, isOrgAdmin } = usePermissions()
   const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focused) cardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -863,12 +897,29 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
             {type.hind == null
               ? <p className="text-sm font-semibold text-amber-600">{t('settingsPage.priceNotSet')}</p>
               : <p className="text-sm font-semibold text-accent tabular-nums">{type.hind.toFixed(2)} {unit}</p>}
-            <button type="button" onClick={() => setPicking(true)}
-              className="mt-0.5 text-sm font-medium text-accent hover:underline min-h-[32px]">
-              {t('picturePicker.change')}
-            </button>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <button type="button" onClick={() => setPicking(true)}
+                className="mt-0.5 text-sm font-medium text-accent hover:underline min-h-[32px]">
+                {t('picturePicker.change')}
+              </button>
+              {/* 2.3.2: a type that is really a production step becomes one. */}
+              {!type.arhiivis && (isOwner || isOrgAdmin) && (
+                <button type="button" onClick={() => setConverting(true)}
+                  className="mt-0.5 text-sm font-medium text-accent hover:underline min-h-[32px]">
+                  {t('convertStep.action')}
+                </button>
+              )}
+            </div>
+            {type.arhiivis && (
+              <p className="mt-1 text-sm text-ink-muted flex flex-wrap items-center gap-x-3">
+                <span className="font-semibold">{t('convertStep.archivedBadge')}</span>
+                <button type="button" onClick={() => onPatch({ arhiivis: false })}
+                  className="text-sm font-medium text-accent hover:underline min-h-[32px]">{t('convertStep.useAgain')}</button>
+              </p>
+            )}
           </div>
         </div>
+        {converting && <ConvertToStepDialog type={type} onClose={() => setConverting(false)} />}
         {picking && (
           <WorkTypePicturePicker type={type} onClose={() => setPicking(false)}
             onChoose={value => onPatch({ pildiValik: value })} />
@@ -1463,7 +1514,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               the clinic, which is the exact per-machine drift this page moved to
               the database to end. The RLS policy is the real enforcement. */}
           <div
-            className={`grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start [&>section]:card [&>section]:p-4 ${
+            className={`settings-cards grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start [&>section]:card ${
               isClinicGroup && !canEditClinic ? 'pointer-events-none opacity-60 select-none' : ''
             }`}
           >
@@ -1717,57 +1768,48 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
 
         {activeGroup === 'kasutajaliides' && <SoundSection />}
 
-        {/* Teema */}
+        {/* Theme (2.3.2): Light or Contrast, saved on the person's profile so it
+            follows them to every computer and the phone. The older themes and
+            the colour editor stay, folded under "More themes". */}
         {activeGroup === 'kasutajaliides' && (
           <section>
-          <div className="flex items-center gap-2 mb-3">
-            <Palette size={14} className="text-accent" />
-            <h3 className="text-sm font-semibold text-ink">{t('settingsPage.theme')}</h3>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            {THEMES.map(theme => {
-              // The custom tile shows the person's OWN colours. A fixed swatch
-              // on this one would be the only tile in the row that lies about
-              // what picking it does.
-              const preview = theme.key === 'oma' && settings.omaTeema
-                ? {
-                  bg: settings.omaTeema['app-bg'] ?? theme.preview.bg,
-                  card: settings.omaTeema['bg-card'] ?? theme.preview.card,
-                }
-                : theme.preview
-              return (
-              <button
-                key={theme.key}
-                type="button"
-                onClick={() => setTeema(theme.key)}
-                className={`text-left rounded-xl border-2 overflow-hidden transition-all ${
-                  settings.teema === theme.key
-                    ? 'border-accent shadow-card'
-                    : 'border-ink-faint/25 hover:border-accent/40'
-                }`}
-              >
-                {/* Live-ish preview: page background with a card floating on it */}
-                <span className="block h-16 relative" style={{ background: preview.bg }}>
-                  <span
-                    className="absolute left-2 top-2 right-6 bottom-5 rounded-md"
-                    style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
-                  />
-                </span>
-                <span className="block px-2.5 py-2">
-                  <span className="block text-xs font-semibold text-ink">{theme.label}</span>
-                  <span className="block text-[10px] text-ink-muted leading-tight">{theme.hint}</span>
-                </span>
-              </button>
-              )
-            })}
-          </div>
-        </section>
-          )}
+            <h3 className="settings-title">{t('settingsPage.theme')}</h3>
+            <p className="settings-help">{t('settingsPage.themeHelp')}</p>
+            <div className="grid grid-cols-2 gap-3 max-w-xl">
+              {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
+                <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
+                  active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
+              ))}
+            </div>
+            <details className="mt-4 border-t border-ink-faint/15 pt-3" open={!MAIN_THEMES.includes(settings.teema)}>
+              <summary className="cursor-pointer text-sm font-semibold text-ink min-h-[40px] flex items-center">
+                {t('settingsPage.moreThemes')}
+              </summary>
+              <div className="grid grid-cols-3 gap-3 mt-2">
+                {THEMES.filter(theme => !MAIN_THEMES.includes(theme.key)).map(theme => {
+                  // The custom tile shows the person's OWN colours. A fixed swatch
+                  // on this one would be the only tile in the row that lies about
+                  // what picking it does.
+                  const preview = theme.key === 'oma' && settings.omaTeema
+                    ? {
+                      bg: settings.omaTeema['app-bg'] ?? theme.preview.bg,
+                      card: settings.omaTeema['bg-card'] ?? theme.preview.card,
+                    }
+                    : theme.preview
+                  return (
+                    <ThemeTile key={theme.key} theme={theme} preview={preview}
+                      active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} />
+                  )
+                })}
+              </div>
+            </details>
+          </section>
+        )}
 
-          {/* The editor for the last of those tiles. Its own section rather
-              than a popup inside the tile: picking colours means looking at the
-              app while you do it, and a dialog covering the app defeats that. */}
-          {activeGroup === 'kasutajaliides' && <ThemeEditor />}
+          {/* The editor for the custom theme. Its own section rather than a
+              popup inside the tile: picking colours means looking at the app
+              while you do it, and a dialog covering the app defeats that. */}
+          {activeGroup === 'kasutajaliides' && settings.teema === 'oma' && <ThemeEditor />}
 
           {/* Text size */}
           {activeGroup === 'kasutajaliides' && (

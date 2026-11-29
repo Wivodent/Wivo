@@ -12,7 +12,8 @@
 import { useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { updateUiPrefs } from '../lib/supabase'
-import { setUiPrefsUser, setUiPrefsPusher, applyRemotePrefs } from '../stores/useUiPrefs'
+import { setUiPrefsUser, setUiPrefsPusher, applyRemotePrefs, themePrefOf } from '../stores/useUiPrefs'
+import { applyThemeFromProfile } from '../stores/useSettings'
 import type { UiPrefs } from '../lib/uiPrefs'
 
 /** One drag fires onReorder continuously; the network must see one write. */
@@ -39,7 +40,12 @@ export function UiPrefsSync() {
     // Namespace the cache BEFORE applying the row, so the first paint after a
     // user switch never shows the previous person's dashboard.
     setUiPrefsUser(user.id)
-    if (profile?.ui_prefs !== undefined) applyRemotePrefs(profile.ui_prefs)
+    if (profile?.ui_prefs !== undefined) {
+      applyRemotePrefs(profile.ui_prefs)
+      // The person's theme follows them (2.3.2): another computer or the phone
+      // shows what they chose last, wherever they chose it.
+      applyThemeFromProfile(themePrefOf(profile.ui_prefs))
+    }
 
     const flush = async () => {
       timer.current = null

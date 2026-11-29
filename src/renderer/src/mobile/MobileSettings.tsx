@@ -5,7 +5,7 @@
  */
 import { versionLine } from '../lib/buildInfo'
 import { useEffect, useState } from 'react'
-import { Bell, LogOut, Languages, Sparkles } from 'lucide-react'
+import { Bell, LogOut, Languages, Sparkles, Palette } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { syncPushSubscription, enablePush, disablePush, needsHomeScreen, forgetPushBeforeSignOut, type PushState } from '../lib/push'
@@ -14,6 +14,7 @@ import { NotificationChannels } from '../components/Settings/NotificationChannel
 import { SecuritySection } from '../components/Settings/SecuritySection'
 import { describeError } from '../components/Patients/errors'
 import { t, lang, setLang, type Lang } from '@/lib/i18n'
+import { useSettings, THEMES, MAIN_THEMES } from '../stores/useSettings'
 
 const LANGUAGES: { key: Lang; label: string }[] = [
   { key: 'et', label: 'Eesti' },
@@ -62,6 +63,8 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
           ))}
         </div>
       </section>
+
+      <ThemeChoice />
 
       {onWhatsNew && (
         <button type="button" onClick={onWhatsNew}
@@ -123,6 +126,27 @@ function PushSection() {
         </label>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-rose-500">{error}</p>}
+    </section>
+  )
+}
+
+/** Light or Contrast (2.3.2): the same choice as the desktop, kept on the person's profile. */
+function ThemeChoice() {
+  const { settings, setTeema } = useSettings()
+  return (
+    <section className="card p-4">
+      <div className="flex items-center gap-2 mb-2">
+        <Palette size={14} className="text-accent" aria-hidden="true" />
+        <h3 className="text-sm font-semibold text-ink">{t('settingsPage.theme')}</h3>
+      </div>
+      <div className="flex gap-2">
+        {THEMES.filter(th => MAIN_THEMES.includes(th.key)).map(th => (
+          <button key={th.key} type="button" onClick={() => setTeema(th.key)} aria-pressed={settings.teema === th.key}
+            className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold ${settings.teema === th.key ? 'border-accent bg-accent text-white' : 'border-ink-faint/30 bg-bg-sidebar text-ink-muted'}`}>
+            {th.label}
+          </button>
+        ))}
+      </div>
     </section>
   )
 }
