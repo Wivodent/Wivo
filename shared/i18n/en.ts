@@ -5470,6 +5470,7 @@ export const en = {
   'quickJob.needsTeeth': "Select or mark missing the teeth it replaces first.",
   'quickJob.whichJaw': "Which jaw?",
   'jobCase.items': "Items: {n}",
+  'mobile.caseSheet': "The item, the brush or the selected teeth",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

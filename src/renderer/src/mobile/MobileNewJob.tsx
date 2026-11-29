@@ -1,46 +1,91 @@
 /**
- * A new job from the phone (docs/WORKFLOW-STAGES.md §13). One kind of work, the
- * patient, the deadline, and the workflow part of the wizard (template, its
- * switches, the few rule answers, the stages the job will get): the same
- * state, the same toJobInput and the same create_job as the desk, so the job is
- * the same job. Anything more (several works, shade, price override, sharing)
- * is for the desk.
+ * A new job from the phone (docs/ADD-JOB-PLAN.md §2, must-have 10): the same
+ * case as the desk, touch-first.
+ *
+ *   - the patient and who ordered it (the client sets the price list);
+ *   - the brushes in a row, the chart on top (finger-sized teeth, scrolls
+ *     sideways): tap to select or paint, sweep for a range, a long press
+ *     for the tooth menu; quick jobs under it;
+ *   - a bottom sheet for what is going on: the item being edited, the brush's
+ *     options, or what to make of the selected teeth;
+ *   - the Case list (Case details), then the due date, rush / model and the
+ *     workflow.
+ *
+ * The same state, the same case editor, the same toJobInput and the same
+ * create_job as the desk, so the job is the same job.
  */
-import { useMemo, useRef, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
-import { priceBookOf, useSettings, useWorkTypes } from '../stores/useSettings'
+import {
+  ITEM_COLORS, UPPER, LOWER, togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing,
+} from '@shared/case'
+import { useSettings, useWorkTypes, useCaseCatalog } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
 import { useCreateWorkflowJob } from '../hooks/useJobs'
+import { useCustomers } from '../hooks/useCustomers'
 import { useWorkflowTemplates } from '../hooks/useWorkflowTemplates'
 import { WorkflowSection } from '../components/NewJobWizard/production/WorkflowSection'
 import { switchesToSend } from '../components/NewJobWizard/state/workflowFields'
 import { wizardQuoteInput } from '../components/NewJobWizard/state/workItems'
 import { toJobInput } from '../components/NewJobWizard/state/toJobInput'
+import { useCaseEditor } from '../components/NewJobWizard/case/useCaseEditor'
+import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
+import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
+import { CasePanel } from '../components/NewJobWizard/case/CasePanel'
+import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
+import { QuickJobs } from '../components/NewJobWizard/case/QuickJobs'
+import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
+import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
 import { describeError } from '../components/Patients/errors'
 import type { StageKey } from '../types/job'
-import { teethText, toothModeOf, withMaterial, withTeeth, withWorkType } from './phoneNewJob'
-import { t } from '@/lib/i18n'
+import { intlLocale, t } from '@/lib/i18n'
 
 const FIELD = 'w-full rounded-xl border border-ink-faint/30 bg-bg-card px-3 py-3 text-base outline-none focus:border-accent'
 const LABEL = 'mb-1 block text-sm font-medium text-ink-soft'
+const TOOL = 'min-h-[44px] px-3 rounded-xl border border-ink-faint/40 bg-bg-card text-sm text-ink-soft flex items-center gap-1.5 disabled:opacity-40'
 
 export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void }) {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
+  const catalog = useCaseCatalog()
   const { stages } = usePipeline()
   const { data: templates = [] } = useWorkflowTemplates()
+  const { data: customers = [] } = useCustomers()
   const createJob = useCreateWorkflowJob()
   const [state, setState] = useState<NewJobState>(() => createEmptyNewJobState({ machine: settings.defaultMachine || null }))
   const [showErrors, setShowErrors] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
+  /** The sheet the person closed; it opens again for the next thing. */
+  const [closedFor, setClosedFor] = useState<string | null>(null)
   const inFlight = useRef(false)
-  const patch = (p: Partial<NewJobState>) => setState(s => ({ ...s, ...p }))
+  const patch = useCallback((p: Partial<NewJobState>) => setState(s => ({ ...s, ...p })), [])
 
-  const mode = toothModeOf(state, types)
-  const quote = useMemo(() => quoteJob(wizardQuoteInput(state, types), priceBookOf(settings)), [state, types, settings])
+  const editor = useCaseEditor({ state, patch, catalog, types })
+  const kase = editor.kase
+  const book = useWizardPriceBook(state)
+  const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
+  const colorOf = (id: string) => colors.get(id) ?? '#64748b'
+
+  const quote = useMemo(() => quoteJob(wizardQuoteInput(state, types), book), [state, types, book])
   const problems = useMemo(() => validateAll(state, types).filter(e => e.severity === 'error'), [state, types])
+
+  // The sheet opens for whatever is going on; closing it lasts until the next thing happens.
+  const sheetFor = editor.active ? `item:${editor.active.id}` : editor.brush !== 'select' ? `brush:${editor.brush}` : editor.selection.length ? `sel:${editor.selection.join()}` : null
+  const sheetOpen = sheetFor !== null && closedFor !== sheetFor
+
+  const actions: ToothMenuActions = {
+    make: (teeth, r) => editor.applyTo(teeth, r),
+    missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.setSelection([]) },
+    togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
+    toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
+    sameAs: (source, teeth) => { const r = sameAsTooth(kase, source, teeth); editor.commit(r.state, r.made); editor.setSelection([]) },
+    edit: id => editor.setActiveId(id),
+    removeItem: id => editor.commit(removeItem(kase, id)),
+    clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
+  }
 
   async function create() {
     if (inFlight.current) return
@@ -63,77 +108,89 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
     }
   }
 
+  const orderValue = state.orderSource === 'own' ? 'own' : state.customer ?? ''
+
   return (
-    <main className="space-y-4 p-3">
+    <main className={`space-y-4 p-3 ${sheetOpen ? 'pb-[62vh]' : ''}`}>
       <h1 className="text-lg font-semibold text-page-ink">{t('mobile.newJob')}</h1>
 
-      {/* The form in one card on the page (Contrast, 2.3.2). */}
+      {/* Who it is for, and whose price list: first, as on the desk. */}
       <div className="card p-4 space-y-4">
-      <div>
-        <label htmlFor="m-patient" className={LABEL}>{t('mobile.patientName')}</label>
-        <input id="m-patient" className={FIELD} value={state.patient?.name ?? ''} autoComplete="off"
-          onChange={e => patch({ patient: e.target.value ? { name: e.target.value, patientId: null } : null })} />
-      </div>
-
-      <div>
-        <label htmlFor="m-work" className={LABEL}>{t('mobile.workType')}</label>
-        <select id="m-work" className={FIELD} value={state.jobTypes[0] ?? ''}
-          onChange={e => setState(s => withWorkType(s, e.target.value || null))}>
-          <option value="">{t('mobile.chooseWork')}</option>
-          {types.filter(w => !w.arhiivis).map(w => <option key={w.nimi} value={w.nimi}>{w.nimi}</option>)}
-        </select>
-      </div>
-
-      {mode === 'tooth' && (
         <div>
-          <label htmlFor="m-teeth" className={LABEL}>{t('mobile.teethHint')}</label>
-          <input id="m-teeth" className={FIELD} inputMode="numeric" defaultValue={teethText(state)}
-            onChange={e => setState(s => withTeeth(s, e.target.value))} />
+          <label htmlFor="m-patient" className={LABEL}>{t('mobile.patientName')}</label>
+          <input id="m-patient" className={FIELD} value={state.patient?.name ?? ''} autoComplete="off"
+            onChange={e => patch({ patient: e.target.value ? { name: e.target.value, patientId: null } : null })} />
         </div>
-      )}
-      {mode === 'arch' && (
         <div>
-          <label htmlFor="m-arch" className={LABEL}>{t('wizard.jaw')}</label>
-          <select id="m-arch" className={FIELD} value={state.selectedArch ?? ''}
-            onChange={e => patch({ selectedArch: (e.target.value || null) as NewJobState['selectedArch'] })}>
-            <option value="">—</option>
-            <option value="upper">{t('wizard.upperJaw')}</option>
-            <option value="lower">{t('wizard.lowerJaw')}</option>
-            <option value="both">{t('wizard.bothJaws')}</option>
+          <label htmlFor="m-order" className={LABEL}>{t('wizard.orderedByBox')}</label>
+          <select id="m-order" className={FIELD} value={orderValue}
+            onChange={e => {
+              const v = e.target.value
+              if (v === 'own') patch({ orderSource: 'own', customer: null })
+              else {
+                const c = customers.find(x => x.id === v)
+                patch({ orderSource: c ? (c.kind === 'person' ? 'person' : 'clinic') : null, customer: c?.id ?? null })
+              }
+            }}>
+            <option value="">{t('wizard.notSet')}</option>
+            <option value="own">{t('wizard.orderOwn')}</option>
+            {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
-      )}
-
-      {state.jobTypes.length > 0 && (
-        <div>
-          <label htmlFor="m-material" className={LABEL}>{t('mobile.material')}</label>
-          <select id="m-material" className={FIELD} value={state.materialByType[state.jobTypes[0]] ?? ''}
-            onChange={e => setState(s => withMaterial(s, e.target.value || null))}>
-            <option value="">{t('mobile.chooseMaterial')}</option>
-            {settings.materjalid.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </div>
-      )}
-
-      <div>
-        <label htmlFor="m-due" className={LABEL}>{t('wizard.dueDate')}</label>
-        <input id="m-due" type="date" className={FIELD} value={state.deadline ?? ''}
-          onChange={e => patch({ deadline: e.target.value || null })} />
       </div>
 
-      <fieldset>
-        <legend className={LABEL}>{t('wizard.jobPriority')}</legend>
-        <label className="flex items-center gap-3 py-2 text-base">
-          <input type="checkbox" className="h-5 w-5" checked={state.rush}
-            onChange={e => patch({ rush: e.target.checked })} />
-          {t('wizard.rushJob')}
-        </label>
-        <label className="flex items-center gap-3 py-2 text-base">
-          <input type="checkbox" className="h-5 w-5" checked={state.model}
-            onChange={e => patch({ model: e.target.checked })} />
-          {t('wizard.model')}
-        </label>
-      </fieldset>
+      {/* The case: brushes, the chart, quick jobs. */}
+      <div className="card p-3 space-y-3">
+        <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={TOOL} onClick={() => editor.setSelection([...UPPER])}>{t('caseEditor.upper')}</button>
+          <button type="button" className={TOOL} onClick={() => editor.setSelection([...LOWER])}>{t('caseEditor.lower')}</button>
+          <button type="button" className={TOOL} onClick={() => editor.setSelection([...UPPER, ...LOWER])}>{t('caseEditor.all')}</button>
+          <button type="button" className={TOOL} disabled={editor.selection.length === 0} onClick={() => editor.setSelection([])}>{t('caseEditor.clear')}</button>
+          <button type="button" className={TOOL} disabled={!editor.canUndo} onClick={editor.undo} aria-label={t('caseEditor.undo')}><Undo2 size={18} aria-hidden="true" /></button>
+          <button type="button" className={TOOL} disabled={!editor.canRedo} onClick={editor.redo} aria-label={t('caseEditor.redo')}><Redo2 size={18} aria-hidden="true" /></button>
+        </div>
+        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
+          mirror={false} minWidth={600} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
+          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
+        <QuickJobs editor={editor} />
+      </div>
+
+      {/* The Case list. */}
+      <div className="card p-3 space-y-2">
+        <h2 className="text-base font-bold text-ink">{t('caseDetails.title')}</h2>
+        <CaseDetails items={kase.items} missing={kase.missing} colorOf={colorOf} catalog={catalog} book={book}
+          activeId={editor.activeId} onEdit={id => editor.setActiveId(id)} onRemove={id => editor.commit(removeItem(kase, id))}
+          onSameAs={(id, source) => {
+            const item = kase.items.find(i => i.id === id)
+            if (!item) return
+            const r = sameAsTooth(kase, source, item.hambad.split(',').map(Number).filter(Boolean))
+            editor.commit(r.state, r.made)
+          }} />
+      </div>
+
+      <div className="card p-4 space-y-4">
+        <div>
+          <label htmlFor="m-due" className={LABEL}>{t('wizard.dueDate')}</label>
+          <input id="m-due" type="date" className={FIELD} value={state.deadline ?? ''}
+            onChange={e => patch({ deadline: e.target.value || null })} />
+        </div>
+        <fieldset>
+          <legend className={LABEL}>{t('wizard.jobPriority')}</legend>
+          <label className="flex items-center gap-3 py-2 text-base">
+            <input type="checkbox" className="h-5 w-5" checked={state.rush} onChange={e => patch({ rush: e.target.checked })} />
+            {t('wizard.rushJob')}
+          </label>
+          <label className="flex items-center gap-3 py-2 text-base">
+            <input type="checkbox" className="h-5 w-5" checked={state.model} onChange={e => patch({ model: e.target.checked })} />
+            {t('wizard.model')}
+          </label>
+        </fieldset>
+        {quote.unpriced.length === 0 && quote.production > 0 && (
+          <p className="text-base font-semibold text-ink">
+            {t('caseDetails.total')}: {new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(quote.production)}
+          </p>
+        )}
       </div>
 
       <WorkflowSection state={state} patch={patch} isPhone asCard />
@@ -151,6 +208,30 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         {createJob.isPending && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
         {t('jobDetail.createJob')}
       </button>
+
+      {/* The bottom sheet: the item, the brush, or the selected teeth. */}
+      {sheetOpen && (
+        <div role="dialog" aria-label={t('mobile.caseSheet')}
+          className="fixed inset-x-0 bottom-0 z-40 max-h-[60vh] overflow-y-auto rounded-t-2xl bg-bg-card shadow-panel border-t border-ink-faint/20">
+          <div className="sticky top-0 z-10 flex items-center justify-between bg-bg-card px-3 pt-2 pb-1">
+            <span className="mx-auto h-1.5 w-12 rounded-full bg-ink-faint/40" aria-hidden="true" />
+            <button type="button" onClick={() => setClosedFor(sheetFor)} aria-label={t('wizard.close')}
+              className="absolute right-2 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-ink-muted">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="px-2 pb-4 [&>.card]:shadow-none [&>.card]:border-0">
+            <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} />
+          </div>
+        </div>
+      )}
+
+      {menu && (
+        <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
+          teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]}
+          onClose={() => setMenu(null)} />
+      )}
     </main>
   )
 }
+

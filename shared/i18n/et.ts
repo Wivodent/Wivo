@@ -5456,4 +5456,5 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'quickJob.needsTeeth': "Vali esmalt hambad, mida see asendab, või märgi need puuduvaks.",
   'quickJob.whichJaw': "Milline lõualuu?",
   'jobCase.items': "Töid: {n}",
+  'mobile.caseSheet': "Töö, pintsel või valitud hambad",
 }

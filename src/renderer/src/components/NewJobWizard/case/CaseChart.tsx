@@ -38,13 +38,15 @@ export interface CaseChartProps {
   onTooth: (tooth: number, mods: Mods) => void
   onSweep: (teeth: number[], start: number) => void
   onMenu: (tooth: number, x: number, y: number) => void
+  /** The phone: the chart keeps finger-sized teeth and scrolls sideways (px). */
+  minWidth?: number
 }
 
 const LONG_PRESS_MS = 500
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function CaseChart({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu }: CaseChartProps) {
+export function CaseChart({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth }: CaseChartProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const [focusTooth, setFocusTooth] = useState<number>(11)
   const [preview, setPreview] = useState<number[]>([])
@@ -279,7 +281,9 @@ export function CaseChart({ kase, colors, selection, anchor, activeId, mirror, d
   const rowGrid = 'grid gap-x-1.5 items-center justify-items-center'
 
   return (
-    <div ref={rootRef} className="rounded-2xl border border-pink-100 bg-gradient-to-b from-rose-50/70 to-pink-50/40 px-3 sm:px-6 py-6 select-none">
+    <div className={minWidth ? 'overflow-x-auto rounded-2xl' : ''}>
+    <div ref={rootRef} className="rounded-2xl border border-pink-100 bg-gradient-to-b from-rose-50/70 to-pink-50/40 px-3 sm:px-6 py-6 select-none"
+      style={minWidth ? { minWidth } : undefined}>
       <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1" aria-hidden="true">
         <span>{mirror ? t('caseChart.left') : t('caseChart.right')}</span>
         <span>{t('wizard.upperJaw')}</span>
@@ -295,6 +299,7 @@ export function CaseChart({ kase, colors, selection, anchor, activeId, mirror, d
       <div className="flex items-center justify-center text-xs font-semibold text-slate-500 mt-1" aria-hidden="true">
         <span>{t('wizard.lowerJaw')}</span>
       </div>
+    </div>
     </div>
   )
 }
