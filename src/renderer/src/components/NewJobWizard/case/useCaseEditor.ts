@@ -17,7 +17,7 @@
  */
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { NewJobState } from '@shared/wizard'
-import { wizardFieldsFromCase } from '@shared/wizard'
+import { wizardFieldsFromCase, keepDesignSplit } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
 import {
   EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
@@ -81,6 +81,8 @@ export function useCaseEditor({ state, patch, catalog, types }: {
   const commit = useCallback((next: CaseState, made: readonly string[] = [], record = true) => {
     let out = made.length ? resolveItems(next, made, catalog, types) : next
     out = { ...out, items: out.items.map(withImplantCodes) }
+    // A design split made on step 3 stays with its items through any change here.
+    out = keepDesignSplit(kase, state.designByType, out)
     if (record) {
       setPast(p => [...p.slice(-HISTORY_LIMIT + 1), kase])
       setFuture([])
@@ -95,7 +97,7 @@ export function useCaseEditor({ state, patch, catalog, types }: {
     })
     if (activeId && !out.items.some(i => i.id === activeId)) setActiveId(null)
     return out
-  }, [catalog, types, kase, patch, state.machine, state.productionMethod, activeId])
+  }, [catalog, types, kase, patch, state.machine, state.productionMethod, state.designByType, activeId])
 
   const undo = useCallback(() => {
     if (past.length === 0) return

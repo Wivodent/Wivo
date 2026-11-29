@@ -70,3 +70,30 @@ export function wizardFieldsFromCase(state: CaseState): CaseDerived {
 
 /** Does this state carry its work as a case (2.3.2 and later), or only the per-type fields (an old draft, the phone)? */
 export const hasCase = (state: Pick<NewJobState, 'case'>): boolean => (state.case?.items.length ?? 0) > 0
+
+/**
+ * The designer's teeth chosen on step 3 (DesignSplit writes them per type key)
+ * carried onto the items they belong to, by item, so going back to step 2 and
+ * changing the case keeps them: an item keeps its designed teeth that it still
+ * has, whatever its key becomes (Kroon§2 → Kroon when the first crown goes).
+ * Kept only while it is a real part of the item; all or none is unsaid.
+ */
+export function keepDesignSplit(prev: CaseState, designByType: Record<string, number[]>, next: CaseState): CaseState {
+  // Step 3's answer is the whole answer for every item it covers: a split it
+  // took back (no entry) is taken back on the item too.
+  const keys = caseTypeKeys(prev)
+  const byId = new Map<string, number[]>()
+  for (const [id, key] of keys) byId.set(id, designByType[key] ?? [])
+  return {
+    ...next,
+    items: next.items.map(item => {
+      const designed = byId.get(item.id)
+      if (!designed) return item
+      if (designed.length === 0 && item.disain_hambad === undefined) return item
+      const teeth = parseTeeth(item.hambad)
+      const kept = teeth.filter(t => designed.includes(t))
+      const { disain_hambad: _old, ...rest } = item
+      return kept.length > 0 && kept.length < teeth.length ? { ...rest, disain_hambad: kept.join(',') } : rest
+    }),
+  }
+}

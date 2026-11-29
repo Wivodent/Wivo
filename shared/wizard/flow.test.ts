@@ -143,3 +143,22 @@ describe('a case can always be finished', () => {
     expect(maxReachableStep(withCase(c), TYPES)).toBe(2)
   })
 })
+
+describe('a design split made on step 3 survives going back to step 2', () => {
+  it('kept by item through a change that renumbers the keys; taken back when step 3 takes it back', async () => {
+    const { keepDesignSplit, caseTypeKeys: keysOf } = await import('./fromCase')
+    let c = applyRestoration(EMPTY_CASE, [11], { restoration: 'crown', too: 'Kroon' }).state
+    c = applyRestoration(c, [36, 37, 38], { restoration: 'crown', too: 'Kroon' }).state
+    const second = c.items[1].id
+    expect(keysOf(c).get(second)).toBe('Kroon§2')
+    // Step 3: the designer did 36 and 37 of the second crowns (38: the technician).
+    const designByType = { 'Kroon§2': [36, 37] }
+    // Back on step 2: the first crown is removed, so the second becomes "Kroon"; 37 leaves it too.
+    const edited = { ...c, items: c.items.slice(1).map(i => ({ ...i, hambad: '36,38' })) }
+    const kept = keepDesignSplit(c, designByType, edited)
+    expect(kept.items[0].disain_hambad).toBe('36')
+    expect(wizardFieldsFromCase(kept).designByType).toEqual({ Kroon: [36] })
+    // Step 3 takes the split back: the item's mark goes too.
+    expect(keepDesignSplit(kept, {}, kept).items[0]).not.toHaveProperty('disain_hambad')
+  })
+})
