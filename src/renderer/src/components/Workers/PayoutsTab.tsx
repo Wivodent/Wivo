@@ -5,6 +5,7 @@
  * which they are).
  */
 import { useMemo } from 'react'
+import { StepIcon } from '../icons/StepIcon'
 import { AlertTriangle } from 'lucide-react'
 import { format } from 'date-fns'
 import { t } from '@/lib/i18n'
@@ -58,7 +59,7 @@ export function PayoutsTab({
             {cancelled.map(l => (
               <div key={l.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-[15px] text-ink">
                 <span className="min-w-0">
-                  <b>{nameOf(l.profile_id)}</b> · {stageLabel(l.stage_key)} · {l.job_code ?? '—'} · {fmtDate(l.earned_on)}
+                  <b>{nameOf(l.profile_id)}</b> · <StepIcon stageKey={l.stage_key} size={14} className="inline align-[-2px] mr-0.5" />{stageLabel(l.stage_key)} · {l.job_code ?? '—'} · {fmtDate(l.earned_on)}
                 </span>
                 <span className="flex items-center gap-3">
                   <b className="tabular-nums">{l.amount.toFixed(2)} €</b>

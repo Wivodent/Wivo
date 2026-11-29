@@ -6,6 +6,7 @@
  * rate afterwards cannot restate what someone was already paid.
  */
 import { useMemo, useState } from 'react'
+import { StepIcon } from '../icons/StepIcon'
 import {
   Wallet, Plus, Trash2, Loader2, AlertTriangle, Clock, CheckCircle2,
   ChevronDown, ChevronRight, Euro, Lock, Download
@@ -883,7 +884,10 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                                     />
                                   )}
                                   <span className="text-ink-muted tabular-nums w-24 flex-shrink-0">{fmtDate(l.earned_on)}</span>
-                                  <span className={`flex-1 min-w-0 truncate text-ink ${off ? 'line-through' : ''}`}>{l.description}</span>
+                                  <span className={`flex-1 min-w-0 truncate text-ink flex items-center gap-1.5 ${off ? 'line-through' : ''}`}>
+                                    {step && <StepIcon stageKey={step.stage_key} size={16} colored />}
+                                    <span className="truncate">{l.description}</span>
+                                  </span>
                                   <span className="text-sm text-ink-muted tabular-nums flex-shrink-0">
                                     {l.qty} × {l.rate.toFixed(2)}{RATE_KIND_SUFFIX[l.kind] === '%' ? '%' : ''}
                                   </span>

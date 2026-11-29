@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { playSound } from '../../lib/sound'
+import { StepIcon } from '../icons/StepIcon'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Job, StageKey } from '../../types/job'
@@ -105,6 +106,7 @@ export function BoardColumn({
       >
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: stage.hex }} />
+          <StepIcon stageKey={stage.key} size={16} colored />
           <div className="flex flex-col leading-tight min-w-0">
             <span className="font-semibold text-sm text-ink">{stage.label}</span>
             {totalCount !== undefined && (

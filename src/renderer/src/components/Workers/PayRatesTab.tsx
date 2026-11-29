@@ -11,6 +11,7 @@
  *   - "How pay is counted", in three short steps.
  */
 import { useMemo, useState } from 'react'
+import { StepIcon } from '../icons/StepIcon'
 import { AlertTriangle, Users, X } from 'lucide-react'
 import { t } from '@/lib/i18n'
 import { usePipeline } from '../../context/PipelineContext'
@@ -162,7 +163,9 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
                       const def = cell(s.key, null)
                       return (
                         <tr key={s.key} className="border-t border-ink-faint/15">
-                          <th scope="row" className="py-2 pr-3 text-left font-bold text-ink whitespace-nowrap">{s.label}</th>
+                          <th scope="row" className="py-2 pr-3 text-left font-bold text-ink whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5"><StepIcon stageKey={s.key} size={16} colored />{s.label}</span>
+                          </th>
                           <td className="py-1 px-1">
                             <RateCell rate={def} fallback={null} canEdit={canEdit}
                               label={t('payRates.cellLabel', { step: s.label, type: t('payRates.default') })}

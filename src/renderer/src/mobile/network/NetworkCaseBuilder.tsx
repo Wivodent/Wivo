@@ -162,7 +162,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
             </div>
             {implants.length > 0 && (
               <label className="block"><span className="label">{t('network.abutment')}</span>
-                <input className="input h-12 text-base" maxLength={60} value={item.kruvi ?? ''} placeholder="Straumann BLX RC"
+                <input className="input h-12 text-base" maxLength={60} value={item.kruvi ?? ''}
                   onChange={e => change(item.id, { kruvi: e.target.value || undefined })} /></label>
             )}
             <label className="block"><span className="label">{t('caseEditor.note')}</span>
