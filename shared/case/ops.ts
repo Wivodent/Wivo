@@ -345,3 +345,33 @@ export function shrinkItem(state: CaseState, id: string, teeth: readonly number[
   const kept = JOINED.has(r) && !isContiguous(left) ? teethOf(item) : left
   return { ...state, items: state.items.map(i => (i.id === id ? withTeeth(i, kept) : i)) }
 }
+
+/**
+ * An item's marks kept inside its teeth: pontics, implants, the designer's
+ * teeth, the implant details and screw codes of a tooth that is no longer in
+ * the item go. `hambad` itself is left exactly as it is (its order too). The
+ * job page runs every change through this, so its own editor cannot leave a
+ * stale pontic or implant behind. The same item back when nothing is stale.
+ */
+export function tidyItem<T extends Pick<CaseItem, 'hambad' | 'pontics' | 'implantaadid' | 'disain_hambad' | 'implantSpecs' | 'kruvid'>>(item: T): T {
+  const keep = new Set(parseTeeth(item.hambad))
+  const list = (s: string | undefined) => (s === undefined ? undefined : parseTeeth(s).filter(t => keep.has(t)).join(','))
+  const map = <V,>(m: Record<string, V> | undefined) => (m === undefined ? undefined : Object.fromEntries(Object.entries(m).filter(([k]) => keep.has(Number(k)))))
+  const out = { ...item }
+  let changed = false
+  for (const k of ['pontics', 'implantaadid', 'disain_hambad'] as const) {
+    let next = list(item[k])
+    // The designer's teeth all gone: unsaid, as readers already take an empty set (designTeeth: the whole item).
+    if (k === 'disain_hambad' && next === '') next = undefined
+    if (next !== item[k]) {
+      if (next === undefined) delete (out as Record<string, unknown>)[k]
+      else (out as Record<string, unknown>)[k] = next
+      changed = true
+    }
+  }
+  for (const k of ['implantSpecs', 'kruvid'] as const) {
+    const next = map(item[k] as Record<string, unknown> | undefined)
+    if (next && Object.keys(next).length !== Object.keys(item[k] ?? {}).length) { (out as Record<string, unknown>)[k] = next; changed = true }
+  }
+  return changed ? out : item
+}

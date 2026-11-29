@@ -88,3 +88,17 @@ describe('implant codes for older screens', () => {
     expect(withImplantCodes(plain)).toBe(plain)
   })
 })
+
+describe('the job page keeps marks inside their teeth', () => {
+  it('a tooth that leaves an item takes its pontic, implant, design and implant details with it; hambad is untouched', async () => {
+    const { tidyItem } = await import('./ops')
+    const item = {
+      id: 'a', too: 'Implantaadisild', hambad: '14,13', pontics: '13,12', implantaadid: '14,12', disain_hambad: '12',
+      implantSpecs: { '14': { line: 'BLX' }, '12': { line: 'BLX' } }, kruvid: { '12': 'MIS' },
+    }
+    const { disain_hambad: _gone, ...rest } = item
+    expect(tidyItem(item)).toEqual({ ...rest, pontics: '13', implantaadid: '14', implantSpecs: { '14': { line: 'BLX' } }, kruvid: {} })
+    const clean = { id: 'b', too: 'Kroon', hambad: '12,11', implantaadid: '11' }
+    expect(tidyItem(clean)).toBe(clean)
+  })
+})

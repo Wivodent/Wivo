@@ -23,6 +23,7 @@ import type { WorkItem } from '../../types/job'
 import { toggleImplantTooth, toggleDesignTooth, workItemDesigner } from '../../types/job'
 import { useWorkTypes } from '../../stores/useSettings'
 import { workTypeRules } from '@shared/wizard'
+import { tidyItem } from '@shared/case/ops'
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { ToothPicker } from '../teeth/ToothPicker'
 import { AbutmentField } from './AbutmentField'
@@ -73,11 +74,15 @@ const TYPE_GRID_COLS: Record<3 | 4 | 5 | 6, string> = {
 
 
 export function WorkItemsField({
-  value, onChange, activeId, onActiveChange,
+  value, onChange: onChangeRaw, activeId, onActiveChange,
   showTypePicker = true, showOdontogram = true,
   looseTeeth, onLooseTeethChange, disabled,
   dark = false, typeColumns = 3, jobDesignedBy,
 }: WorkItemsFieldProps) {
+  // Every change keeps each item's marks inside its teeth (shared/case tidyItem):
+  // a tooth taken off an item takes its pontic, implant, designer mark and
+  // implant details with it, so the case never shows a stale mark (2.3.2).
+  const onChange = (items: WorkItem[]) => onChangeRaw(items.map(tidyItem))
   const wt = useWorkTypes()
   // Only to LABEL a per-item designer, never to pick one — that field is set on
   // the job page, where the job's own designer is on screen to inherit from.
