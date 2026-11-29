@@ -1,5 +1,5 @@
 /**
- * The clinic's case catalog (`clinic_settings.case_catalog`, sql/157): the
+ * The clinic's case catalog (`clinic_settings.pricing.caseCatalog`): the
  * materials it uses, implant systems, Ti bases, scan bodies, and the mapping
  * from what is made (restoration + material category / method) to a work type,
  * which brings the work type's price, pay and workflow.

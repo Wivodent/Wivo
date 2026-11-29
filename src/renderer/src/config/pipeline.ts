@@ -9,6 +9,12 @@ export interface PipelineStage {
   // database reads these from clinic_settings.pipeline_stages.
   notifyTechnician?: boolean
   notifyDesigner?: boolean
+  /**
+   * The step's icon (components/icons, Settings → Job stages). Absent: the
+   * closest by its name (`stageIconOf`); '' : no icon. In the stored jsonb,
+   * which the database does not read.
+   */
+  icon?: string
   // ─── LEGACY, do not render from these ─────────────────────────────────────
   // Tailwind class names, kept only so stages saved in localStorage before
   // 1.1.7 still parse. A user-picked colour (Seaded → Töö etapid) can never be

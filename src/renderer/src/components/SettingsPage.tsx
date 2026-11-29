@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MyFeedback } from './Feedback/Feedback'
-import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Database, Languages, Handshake, ScrollText, Bell, FileText
+import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText
 } from 'lucide-react'
 import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES } from '../stores/useSettings'
 import { NotificationChannels } from './Settings/NotificationChannels'
@@ -50,6 +50,8 @@ import { InvoiceMailTemplateSection } from './Settings/InvoiceMailTemplateSectio
 import { DraftNumberInput, DraftTextInput } from './ui/DraftInput'
 import { InfoButton } from './ui/InfoButton'
 import { SectionCard } from './ui/SectionCard'
+import { CaseSetupSection } from './Settings/CaseSetupSection'
+import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
 import { SettingsHome, countryName, COUNTRY_CHOICES, OTHER_COUNTRY } from './Settings/SettingsHome'
 import type { ViewMode } from '../types/view'
 import { wivoMailto } from '../config/contact'
@@ -63,7 +65,7 @@ const STAGE_PALETTE = [
   '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#64748B', '#0E1116'
 ]
 
-export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'litsents' | 'avalik' | 'broneering' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi'
+export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'juhtum' | 'litsents' | 'avalik' | 'broneering' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi'
 
 // Personal preferences vs clinic configuration.
 //
@@ -116,6 +118,8 @@ const NAV_GROUPS: { title: string; items: { key: GroupKey; label: string; icon: 
     items: [
       { key: 'etapid', label: t('settingsPage.jobStages'), icon: Layers },
       { key: 'valikud', label: t('settingsPage.options'), icon: ListChecks },
+      // Add Job's catalog: materials, implant systems, parts, mapping (docs/ADD-JOB-PLAN.md).
+      { key: 'juhtum', label: t('caseSetup.navLabel'), icon: Boxes },
       { key: 'masinad', label: t('settingsPage.machines'), icon: Cpu },
       { key: 'hinnad', label: t('settingsPage.prices'), icon: Pencil },
       { key: 'kalender', label: t('settingsPage.calendar'), icon: CalendarClock },
@@ -329,7 +333,7 @@ function PriceInput({
 // ─── Pipeline stage row ───────────────────────────────────────────────────────
 function StageRow({
   stage, isFirst, isLast, canRemove,
-  onRename, onRecolor, onRemove, onMove,
+  onRename, onRecolor, onRemove, onMove, onIcon,
 }: {
   stage: PipelineStage
   isFirst: boolean
@@ -339,10 +343,13 @@ function StageRow({
   onRecolor: (key: string, hex: string) => void
   onRemove: (key: string) => void
   onMove: (key: string, dir: 'up' | 'down') => void
+  onIcon: (key: string, icon: string | null) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(stage.label)
   const [picking, setPicking] = useState(false)
+  const [pickingIcon, setPickingIcon] = useState(false)
+  const icon = stageIconOf(stage)
 
   const commit = () => {
     if (draft.trim() && draft.trim() !== stage.label) onRename(stage.key, draft.trim())
@@ -390,6 +397,53 @@ function StageRow({
               />
               {t('settingsPage.customColour')}
             </label>
+          </div>
+        </>
+      )}
+
+      {/* The step's icon (components/icons): chosen, or the closest by its name. */}
+      <button
+        type="button"
+        onClick={() => setPickingIcon(v => !v)}
+        aria-label={t('stageIcon.forStage', { stage: stage.label })}
+        aria-expanded={pickingIcon}
+        title={t('stageIcon.pick')}
+        className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-ink-muted hover:text-ink hover:bg-bg-card border border-transparent hover:border-ink-faint/30 transition-colors"
+      >
+        {icon ? <WivoIcon name={icon} size={18} /> : <span className="w-3 h-px bg-ink-faint" />}
+      </button>
+
+      {pickingIcon && (
+        <>
+          <span className="fixed inset-0 z-10" onClick={() => setPickingIcon(false)} />
+          <div role="dialog" aria-label={t('stageIcon.forStage', { stage: stage.label })}
+            className="absolute left-6 top-9 z-20 card p-2 w-[272px] space-y-2"
+            onKeyDown={e => { if (e.key === 'Escape') setPickingIcon(false) }}>
+            <div className="grid grid-cols-8 gap-1">
+              {[...STEP_ICON_KEYS, ...ICON_KEYS.filter(k => !STEP_ICON_KEYS.includes(k))].map(k => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => { onIcon(stage.key, k); setPickingIcon(false) }}
+                  title={iconName(k)}
+                  aria-label={iconName(k)}
+                  aria-pressed={stage.icon === k}
+                  className={`w-8 h-8 rounded-md flex items-center justify-center text-ink hover:bg-bg-sidebar ${stage.icon === k ? 'ring-2 ring-accent' : ''}`}
+                >
+                  <WivoIcon name={k} size={18} />
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 text-sm">
+              <button type="button" onClick={() => { onIcon(stage.key, null); setPickingIcon(false) }}
+                className={`flex-1 rounded-md px-2 py-1 border ${stage.icon == null ? 'border-accent text-accent' : 'border-ink-faint/30 text-ink-muted hover:text-ink'}`}>
+                {t('stageIcon.auto')}
+              </button>
+              <button type="button" onClick={() => { onIcon(stage.key, ''); setPickingIcon(false) }}
+                className={`flex-1 rounded-md px-2 py-1 border ${stage.icon === '' ? 'border-accent text-accent' : 'border-ink-faint/30 text-ink-muted hover:text-ink'}`}>
+                {t('stageIcon.none')}
+              </button>
+            </div>
           </div>
         </>
       )}
@@ -1420,7 +1474,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
     addVisitType, removeVisitType, updateVisitType, moveVisitType, resetVisitTypes,
   } = useSettings()
-  const { stages, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, resetToDefaults } = usePipeline()
+  const { stages, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, setStageIcon, resetToDefaults } = usePipeline()
   const auth = useAuth()
   // Estonian tax only in an Estonian clinic (lib/country): elsewhere the employee's
   // side is the accountant's, and the employer's share is called contributions.
@@ -1448,7 +1502,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
       case 'epost': return moduleOn('invoices') && invoicesAvailable(clinicCountry(auth.clinic))
       case 'arved': return moduleOn('invoices') && invoicesAvailable(clinicCountry(auth.clinic))
       case 'partnerlused': return moduleOn('partners')
-      case 'etapid': case 'valikud': case 'masinad': return moduleOn('jobs')
+      case 'etapid': case 'valikud': case 'masinad': case 'juhtum': return moduleOn('jobs')
       // Payroll taxes: only where payroll is in the licence.
       case 'maksud': return moduleOn('payroll')
       default: return true
@@ -2665,6 +2719,12 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Job stages (docs/design stages.html): worked top to bottom, one
               numbered card per question, each with one sentence of what is done
               there. In a wrapper so the cards are not the grid's sections. */}
+          {activeGroup === 'juhtum' && (
+          <div className="col-span-full max-w-6xl">
+            <CaseSetupSection canEdit={canEditClinic} />
+          </div>
+          )}
+
           {activeGroup === 'etapid' && (
           <div className="col-span-full space-y-5 max-w-5xl">
             <SectionCard
@@ -2683,6 +2743,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
                     canRemove={stages.length > 2}
                     onRename={renameStage}
                     onRecolor={recolorStage}
+                    onIcon={setStageIcon}
                     onRemove={removeStage}
                     onMove={moveStage}
                   />

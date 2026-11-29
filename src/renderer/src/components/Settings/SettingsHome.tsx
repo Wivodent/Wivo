@@ -99,6 +99,7 @@ export function SettingsHome({ allowed, onOpenGroup, onOpenView, onOpenCatalogue
     g('etapid', t('settingsHome.stages'), t('settingsHome.stagesDesc')),
     g('masinad', t('settingsPage.machines'), t('settingsHome.machinesDesc')),
     g('valikud', t('settingsPage.materials'), t('settingsHome.materialsDesc')),
+    g('juhtum', t('caseSetup.title'), t('settingsHome.caseSetupDesc')),
   ])
   const moneyTiles = list([
     v('tootasud', moduleOn('payroll') && sees('tootasud'), t('settingsHome.payRules'), t('settingsHome.payRulesDesc')),

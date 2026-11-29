@@ -4,6 +4,7 @@
  * Generated from the board (scratchpad gen_icons.py); change the board, then regenerate.
  */
 import type { SVGProps } from 'react'
+import { t, type MessageKey } from '@shared/i18n'
 
 type El = ['path' | 'rect' | 'circle', Record<string, string>]
 const ICONS = {
@@ -98,4 +99,31 @@ export function stepIconFor(text: string): IconKey | null {
   ]
   for (const [re, key] of rules) if (re.test(s)) return key
   return null
+}
+
+const ICON_NAME: Record<IconKey, MessageKey> = {
+  crown: 'case.r.crown', partial_crown: 'case.r.partial_crown', inlay: 'case.r.inlay', onlay: 'case.r.onlay',
+  veneer: 'case.r.veneer', bridge: 'case.r.bridge', pontic: 'icon.pontic', missing: 'case.r.missing',
+  implant_crown: 'case.r.implant_crown', abutment_crown: 'icon.abutment_crown', ti_base: 'icon.ti_base',
+  multi_unit: 'icon.multi_unit', bar: 'case.r.bar', scan_body: 'icon.scan_body', guard: 'icon.guard',
+  denture_full: 'case.r.denture_full', denture_partial: 'case.r.denture_partial', surgical_guide: 'case.r.surgical_guide',
+  wax_up: 'case.r.wax_up', tray: 'case.r.tray', temporary: 'case.r.temporary', scan: 'icon.scan', model: 'icon.model',
+  design: 'icon.design', printing: 'icon.printing', milling: 'icon.milling', sintering: 'icon.sintering',
+  cleaning: 'icon.cleaning', polishing: 'icon.polishing', staining: 'icon.staining', layering: 'icon.layering',
+  glazing: 'icon.glazing', tryin: 'icon.tryin', quality: 'icon.quality', delivery: 'icon.delivery', done: 'icon.done',
+  milled: 'case.m.milled', printed: 'case.m.printed', pressed: 'case.m.pressed', layered: 'case.m.layered', cast: 'case.m.cast',
+}
+
+/** An icon's name in the reader's language (the picker's labels). */
+export const iconName = (k: IconKey): string => t(ICON_NAME[k])
+
+/**
+ * A step's icon: the one chosen in Settings → Job stages, else the closest by
+ * its name (Disain → design, Printimine → printing …), else by its key. `''`
+ * chosen means "no icon".
+ */
+export function stageIconOf(stage: { key: string; label: string; icon?: string | null }): IconKey | null {
+  if (stage.icon === '') return null
+  if (isIconKey(stage.icon)) return stage.icon
+  return stepIconFor(stage.label) ?? stepIconFor(stage.key)
 }

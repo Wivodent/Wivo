@@ -97,6 +97,8 @@ interface PipelineContextValue {
   recolorStage: (key: string, hex: string) => void
   moveStage: (key: string, direction: 'up' | 'down') => void
   setStageNotify: (key: string, who: 'notifyTechnician' | 'notifyDesigner', on: boolean) => void
+  /** An icon key, '' for none, or null for "by its name". */
+  setStageIcon: (key: string, icon: string | null) => void
   resetToDefaults: () => void
 }
 
@@ -150,6 +152,14 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
     commit(snapshot.map(s => (s.key === key ? { ...s, [who]: on } : s)))
   }, [])
 
+  const setStageIcon = useCallback((key: string, icon: string | null) => {
+    commit(snapshot.map(s => {
+      if (s.key !== key) return s
+      const { icon: _old, ...rest } = s
+      return icon === null ? rest : { ...rest, icon }
+    }))
+  }, [])
+
   const resetToDefaults = useCallback(() => commit([...PIPELINE_STAGES]), [])
 
   const stageMap = useMemo(
@@ -160,8 +170,8 @@ export function PipelineProvider({ children }: { children: ReactNode }) {
   const doneStageKey = stages[stages.length - 1]?.key ?? 'valmis'
 
   const value = useMemo<PipelineContextValue>(
-    () => ({ stages, stageMap, doneStageKey, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, resetToDefaults }),
-    [stages, stageMap, doneStageKey, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, resetToDefaults]
+    () => ({ stages, stageMap, doneStageKey, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, setStageIcon, resetToDefaults }),
+    [stages, stageMap, doneStageKey, addStage, removeStage, renameStage, recolorStage, moveStage, setStageNotify, setStageIcon, resetToDefaults]
   )
 
   return <PipelineContext.Provider value={value}>{children}</PipelineContext.Provider>
