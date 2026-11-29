@@ -603,4 +603,5 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'wizard.upperJaw': "Augšžoklis",
   'wizard.lowerJaw': "Apakšžoklis",
   'wizard.bothJaws': "Abi žokļi",
+  'networkCase.oneItemOnly': "Šī klīnika pagaidām pieņem vienu darbu vienā pasūtījumā. Atstājiet vienu pozīciju un nosūtiet to, tad izveidojiet jaunu pasūtījumu nākamajai.",
 }

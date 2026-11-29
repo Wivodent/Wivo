@@ -5477,6 +5477,7 @@ export const en = {
   'networkCase.chooseType': "Choose the work",
   'networkCase.items': "Work",
   'networkCase.typeMissing': "Every item needs a work from the clinic's list.",
+  'networkCase.oneItemOnly': "This clinic takes one work per order for now. Keep one item and send it, then make a new order for the next.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

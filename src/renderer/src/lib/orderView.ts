@@ -4,7 +4,7 @@
  * which tab an order belongs to, teeth as a short label, initials, the
  * greeting. Nothing here invents a number: every count is counted from rows.
  */
-import type { CatalogueItem, ClientOrderStatus, OrderItemV3, WivoOrder, WivoOrderV1, WivoOrderV3 } from '@shared/network/order'
+import { ORDER_VERSIONS, type CatalogueItem, type ClientOrderStatus, type OrderItemV3, type WivoOrder, type WivoOrderV1, type WivoOrderV2, type WivoOrderV3 } from '@shared/network/order'
 import type { CaseState } from '@shared/case/types'
 import { chartOrder, parseTeeth as caseTeeth } from '@shared/case/teeth'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -367,4 +367,40 @@ export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrder
     from = from || e.from
   }
   return order.items.length ? { amount: Math.round(amount * 100) / 100, from } : null
+}
+
+/**
+ * The order version to send this clinic: the highest both sides know. The
+ * clinic says it on every catalogue entry (`order_version`, from its own
+ * database: 2 after sql/141, 3 after sql/158; absent: 1). The lowest entry
+ * counts, so a catalogue half-way through an update is read as the older one.
+ * A clinic that has not had sql/158 (Dentiks until its next release) gets
+ * version 2 orders, from the form it has always had.
+ */
+export function orderVersionFor(catalog: readonly Pick<CatalogueItem, 'order_version'>[]): 1 | 2 | 3 {
+  if (catalog.length === 0) return 1
+  const theirs = Math.min(...catalog.map(c => c.order_version ?? 1))
+  const ours = Math.max(...ORDER_VERSIONS)
+  return Math.max(1, Math.min(theirs, ours)) as 1 | 2 | 3
+}
+
+/**
+ * A case order as an older version, for a clinic that refuses version 3 (its
+ * database has sql/158 but its network-client function was not deployed
+ * again yet). Only a case of ONE item can be said that way; null otherwise.
+ * What version 2 has no field for (the item's material and note) goes into
+ * the notes, with the caller's words for it, so nothing the client said is
+ * lost. Version 1 has no implants either.
+ */
+export function downgradeCaseOrder(o: WivoOrderV3, version: 1 | 2, labels: { material: string }): WivoOrderV1 | WivoOrderV2 | null {
+  if (o.items.length !== 1) return null
+  const it = o.items[0]
+  const notes = [o.notes, it.material ? `${labels.material}: ${it.material}` : null, it.note].filter(Boolean).join('\n').slice(0, 2000) || null
+  const base = {
+    format: o.format, work_type: it.work_type, teeth: it.teeth, options: it.options ?? {},
+    shade: it.shade ?? o.shade, due: o.due, patient_ref: o.patient_ref, notes,
+  }
+  return version === 1
+    ? { ...base, version: 1 }
+    : { ...base, version: 2, implants: it.implants ?? '', abutment: it.abutment ?? null }
 }

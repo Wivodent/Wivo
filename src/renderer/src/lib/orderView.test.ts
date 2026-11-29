@@ -213,3 +213,50 @@ describe('a case as a Wivo order v3 (sql/158)', async () => {
     expect(catalogueAsTypes(catalog)[1]).toMatchObject({ nimi: 'Implant bridge', liik: 'bridge' })
   })
 })
+
+describe('what each clinic takes (order v3 only where it is taken)', async () => {
+  const { orderVersionFor, downgradeCaseOrder, caseOrder } = await import('./orderView')
+  const { orderProblems } = await import('@shared/network/order')
+  const { readFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const entry = (order_version?: number) => ({ name: 'Zirconia crown', teeth: 'tooth', groups: [], ...(order_version ? { order_version } : {}) }) as import('@shared/network/order').CatalogueItem
+
+  it('the version is the lowest the catalogue says, capped by what this code knows', () => {
+    expect(orderVersionFor([])).toBe(1)
+    expect(orderVersionFor([entry()])).toBe(1)
+    expect(orderVersionFor([entry(2), entry(2)])).toBe(2)          // Dentiks before sql/158
+    expect(orderVersionFor([entry(3), entry(3)])).toBe(3)
+    expect(orderVersionFor([entry(3), entry(2)])).toBe(2)          // half-way through an update: the older
+    expect(orderVersionFor([entry(9)])).toBe(3)                    // a newer clinic: what we know
+  })
+
+  const one = caseOrder({ missing: [], items: [{ id: 'a', too: 'Zirconia crown', hambad: '36', implantaadid: '36', kruvi: 'MIS C1',
+    restoration: 'implant_crown', shade: { base: 'A3' }, materjal: 'KATANA HT', note: 'distal contact' }] },
+  { shade: null, due: null, patient_ref: 'R-7', notes: 'Scan attached' })
+
+  it('a one-item case for a version 2 clinic is a valid v2 order, with nothing lost', () => {
+    const v2 = downgradeCaseOrder(one, 2, { material: 'Material' })!
+    expect(v2).toEqual({
+      format: 'wivo-order', version: 2, work_type: 'Zirconia crown', teeth: '36', options: {}, implants: '36',
+      abutment: { all: 'MIS C1', teeth: {} }, shade: 'A3', due: null, patient_ref: 'R-7',
+      notes: 'Scan attached\nMaterial: KATANA HT\ndistal contact',
+    })
+    expect(orderProblems(v2, [entry(2)])).toEqual([])
+    const v1 = downgradeCaseOrder(one, 1, { material: 'Material' })!
+    expect(v1.version).toBe(1)
+    expect(orderProblems(v1, [entry()])).toEqual([])
+  })
+
+  it('a case of several items cannot be a v2 order', () => {
+    const two = { ...one, items: [...one.items, { ...one.items[0], teeth: '46', implants: '46' }] }
+    expect(downgradeCaseOrder(two, 2, { material: 'Material' })).toBeNull()
+  })
+
+  it('the form sends v3 only to a version 3 clinic, and falls back to v2 when one refuses it', () => {
+    const src = readFileSync(join(__dirname, '../mobile/network/NetworkApp.tsx'), 'utf8')
+    expect(src).toContain('const clinicVersion = orderVersionFor(catalog.data ?? [])')
+    expect(src).toContain('const caseMode = !custom && clinicVersion >= 3')
+    expect(src).toContain("if (!(e instanceof NetworkError) || e.code !== 'invalid') throw e")
+    expect(src).toContain('return api.newOrder(asV2)')
+  })
+})

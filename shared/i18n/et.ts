@@ -5463,4 +5463,5 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'networkCase.chooseType': "Vali töö",
   'networkCase.items': "Töö",
   'networkCase.typeMissing': "Igal osal peab olema töö kliiniku nimekirjast.",
+  'networkCase.oneItemOnly': "See kliinik võtab praegu ühe töö tellimuse kohta. Jäta üks osa ja saada see, siis tee järgmise jaoks uus tellimus.",
 }

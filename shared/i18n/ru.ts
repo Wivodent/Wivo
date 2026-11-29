@@ -2641,4 +2641,5 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'networkCase.chooseType': "Выберите работу",
   'networkCase.items': "Работа",
   'networkCase.typeMissing': "У каждой позиции должна быть работа из списка клиники.",
+  'networkCase.oneItemOnly': "Эта клиника пока принимает одну работу на заказ. Оставьте одну позицию и отправьте её, затем создайте новый заказ для следующей.",
 }

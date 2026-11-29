@@ -28,6 +28,11 @@ after 153.
   docs/WIVO-ORDER-FORMAT.md): accepted, one job with one work item per item.
   v1 / v2 unchanged. `sql/maintenance/check-order-cases.sql` (read only).
   **Deploy network-client again after 158** (its order check knows v3).
+  The Network form sends v3 only to a clinic whose catalogue says version 3
+  (every entry); a clinic without 158 (Dentiks until its release) keeps the
+  one-work form and v2 orders. A clinic with 158 whose network-client is not
+  deployed again refuses v3: the form sends a one-item case as v2 and asks
+  for one work per order.
 - **Network project:** network/sql 005 (terms acceptance), then 006
   (preferred language). Deploy network-token again.
 - **Clinic functions** deployed again: network-client, send-notifications.

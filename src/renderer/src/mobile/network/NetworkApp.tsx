@@ -52,7 +52,7 @@ import {
   teethLabel, parseTeeth, formatTeeth, initials, dayPart, chosenOptionLabels, fileBadge, stepNumber, orderTouched,
   catalogueRules, expectedImplants, withAutoImplants, implantSummary, wireOrder, catalogueEstimate, cataloguePriceText, priceAmount,
   threadItems, reviewAnswer, isImageFile, type ThreadMessage, type ThreadFile,
-  UPPER_TEETH, LOWER_TEETH, type FormStep, caseOrder, caseEstimate,
+  UPPER_TEETH, LOWER_TEETH, type FormStep, caseOrder, caseEstimate, orderVersionFor, downgradeCaseOrder,
 } from '../../lib/orderView'
 import { EMPTY_CASE, caseProblems, teethLabel as caseTeethLabel, teethOf, restorationLabel, type CaseState } from '@shared/case'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
@@ -819,6 +819,9 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   const [custom, setCustom] = useState(false)
   // sql/158: a clinic that takes order v3 gets the whole case, on the same chart as its own new-job form.
   const [kase, setKase] = useState<CaseState>(EMPTY_CASE)
+  // The clinic refused a v3 order (its database is updated, its network-client function not yet):
+  // from then on one item per order, sent as version 2.
+  const [refusedV3, setRefusedV3] = useState(false)
   // The clinic's next reference (sql/140), filled in once; the client may write its own instead.
   const nextRef = useQuery<string>({ queryKey: ['network', 'next_ref', clinicId], queryFn: api.nextRef, staleTime: 0, retry: false })
   const autoRef = nextRef.data ?? null
@@ -827,7 +830,10 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   }, [autoRef])
   const item = custom ? undefined : (catalog.data ?? []).find(c => c.name === order.work_type)
   const today = new Date().toISOString().slice(0, 10)
-  const caseMode = !custom && (catalog.data ?? []).some(c => (c.order_version ?? 1) >= 3)
+  // What this clinic takes (orderVersionFor): only a clinic at version 3 gets the case; one still at
+  // version 2 (or 1) gets the form it has always had, and its orders stay version 2 (or 1).
+  const clinicVersion = orderVersionFor(catalog.data ?? [])
+  const caseMode = !custom && clinicVersion >= 3
   const order3 = caseOrder(kase, { shade: order.shade, due: order.due, patient_ref: order.patient_ref, notes: order.notes })
   const problems = caseMode
     ? orderProblems(order3, catalog.data, today)
@@ -835,7 +841,7 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   const needsTeeth = custom || (!!item && item.teeth !== 'none')
   const caseTypesMissing = kase.items.some(i => !i.too?.trim())
   const workOk = caseMode
-    ? order3.items.length > 0 && !caseTypesMissing && caseProblems(kase).length === 0
+    ? order3.items.length > 0 && !caseTypesMissing && caseProblems(kase).length === 0 && (!refusedV3 || order3.items.length === 1)
       && !problems.some(p => WORK_PROBLEMS.has(p) || p === 'items' || p === 'pontics' || p === 'restoration' || p === 'implants' || p === 'abutment')
     : custom
     ? order.work_type.trim().length > 0 && order.work_type.trim().length <= 80 && !problems.includes('teeth')
@@ -852,7 +858,7 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   const { number, total } = stepNumber(step, withClinicStep)
   const options = chosenOptionLabels(order.options, (key, id) => item?.groups.find(g => g.key === key)?.options.find(o => o.id === id)?.name)
   // The clinic takes order v2 (sql/141): implants can be marked. Before it, the form is as it was.
-  const v2 = (catalog.data ?? []).some(c => (c.order_version ?? 1) >= 2)
+  const v2 = clinicVersion >= 2
   const rules = item ? catalogueRules(item) : null
   const summary = implantSummary(parseTeeth(order.teeth), implants, !!rules?.isBridge, !!rules?.implantBased)
 
@@ -870,13 +876,36 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
     onLeave()
   }
 
+  /**
+   * A case order: version 3. If the clinic refuses it as not an order it knows
+   * (its function is older than its database), the same order as version 2
+   * when it is one item; a case of several items is said, and goes back to
+   * the chart to be sent one work at a time.
+   */
+  async function sendCase(): Promise<string> {
+    const asV2 = downgradeCaseOrder(order3, 2, { material: t('caseEditor.material') })
+    if (refusedV3) {
+      if (!asV2) throw new CaseTooBig()
+      return api.newOrder(asV2)
+    }
+    try {
+      return await api.newOrder(order3)
+    } catch (e) {
+      if (!(e instanceof NetworkError) || e.code !== 'invalid') throw e
+      setRefusedV3(true)
+      if (!asV2) throw new CaseTooBig()
+      return api.newOrder(asV2)
+    }
+  }
+
   async function send() {
     setBusy(true); setError(null)
     try {
-      const id = await api.newOrder(caseMode ? order3 : wireOrder(order, { implants, abutmentAll, abutmentTeeth, custom }, v2))
+      const id = caseMode ? await sendCase() : await api.newOrder(wireOrder(order, { implants, abutmentAll, abutmentTeeth, custom }, v2))
       for (const f of files) await api.upload(id, f)
       onSent(id)
     } catch (e) {
+      if (e instanceof CaseTooBig) { setError(t('networkCase.oneItemOnly')); setStep('work'); return }
       // A reference the clinic already has: back to the field, said there.
       if (e instanceof NetworkError && e.code === 'duplicate_reference') { setRefError(t('network.errDuplicateRef')); setStep('details') }
       else setError(errorText(e))
@@ -899,6 +928,8 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
         <>
           <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} />
           {caseTypesMissing && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.typeMissing')}</p>}
+          {refusedV3 && kase.items.length > 1 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.oneItemOnly')}</p>}
+          {error && <p className="text-base text-rose-600">{error}</p>}
           {/* sql/153: anything the catalogue does not have stays a custom request (order v2). */}
           <button type="button" onClick={() => { setCustom(true); set({ work_type: '', options: {} }); setImplants([]) }}
             className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-ink-faint/50 bg-bg-card text-sm">
@@ -1806,3 +1837,6 @@ function useAccountLanguage(account: Account | null) {
     if (decision.lang !== uiLang) setNetworkLang(decision.lang)
   }, [hasAccount, pref])
 }
+
+/** A case of several items for a clinic that takes one work per order (version 2). */
+class CaseTooBig extends Error {}
