@@ -349,20 +349,29 @@ step is tested on the test copy and released before the next one starts.
 
 ### Block B: the lab's working day and its money (2.3.1 → 2.4.0)
 
+**Renumbered 2026-11-29 (Kevin):** the work-steps block (docs/WORK-STEPS-PLAN.md)
+comes first, as 2.3.2–2.3.6; the items that were 2.3.2–2.3.12 moved up by five.
+Network outsourcing of a step moved to the 3.0 ladder (partnerships).
+
 | Version | Theme | Items | Size | Migr. |
 |---|---|---|---|---|
 | **2.3.1** | Russian, complete | L1, L4 | L | no |
-| **2.3.2** | The job page, complete | J2, J4 | M | yes |
-| **2.3.3** | Work type options, the full version | J3 | L | yes |
-| **2.3.4** | Remakes through the stage rule | J6 | M | yes |
-| **2.3.5** | Latvian payroll, complete | P1 | M | no |
-| **2.3.6** | Stock as Riga uses it | S1 | M | maybe |
-| **2.3.7** | The catalogue: equipment, materials, shades | S2 | L | yes |
-| **2.3.8** | Goods in, goods used | S3 | L | yes |
-| **2.3.9** | Invoices for Latvia | I1, with its part of L3 (only after the requirements are known) | L | probably |
-| **2.3.10** | Monthly invoices for recurring customers | I2, I3 | L | yes |
-| **2.3.11** | The accountant's export and right numbers | I4, ST2 | M | yes |
-| **2.3.12** | Agreements with external technicians (if Kevin moves it into 2.5) | P2 | L | yes |
+| **2.3.2** | Work steps: step pay, the clinic's pay rates table, Payroll in three tabs, "Mark step done", Convert to step (docs/WORK-STEPS-PLAN.md) | – | L | yes (155) |
+| **2.3.3** | Work type → workflow, several items in one job; the `network.orders` permission | – | M | yes (156, 157) |
+| **2.3.4** | Try-in steps; board by phase, "My steps", doctor on cards | – | M | yes (158) |
+| **2.3.5** | Add Job, tooth-first, desktop | – | L | no |
+| **2.3.6** | Add Job on the phone, Quick jobs, the Network order form on the new picker | – | M | maybe (tooth guard) |
+| **2.3.7** | The job page, complete | J2, J4 | M | yes |
+| **2.3.8** | Work type options, the full version | J3 | L | yes |
+| **2.3.9** | Remakes through the stage rule | J6 | M | yes |
+| **2.3.10** | Latvian payroll, complete | P1 | M | no |
+| **2.3.11** | Stock as Riga uses it | S1 | M | maybe |
+| **2.3.12** | The catalogue: equipment, materials, shades | S2 | L | yes |
+| **2.3.13** | Goods in, goods used | S3 | L | yes |
+| **2.3.14** | Invoices for Latvia | I1, with its part of L3 (only after the requirements are known) | L | probably |
+| **2.3.15** | Monthly invoices for recurring customers | I2, I3 | L | yes |
+| **2.3.16** | The accountant's export and right numbers | I4, ST2 | M | yes |
+| **2.3.17** | Agreements with external technicians (if Kevin moves it into 2.5) | P2 | L | yes |
 | **2.4.0** | Block B closed | Block checks, What's new, the minimum version | S | no |
 
 ### Block C: the clinic's side, files, and finish (2.4.1 → 2.5.0)
@@ -510,6 +519,14 @@ Size: M–L, mostly tests, plus the review's own dates.
 The `partners` module is switched on in the first real pair's licences, and
 the two owners pair on a call. 3.0's What's new is the first time a customer
 sees any of §5.
+
+**On the 3.0 ladder (Kevin, 2026-11-29): a lab outsources one work step to a
+connected Network partner** (docs/WORK-STEPS-PLAN.md §6). The lab becomes an
+ordinary Network client of the partner for that step: the partner receives a
+normal order with the job code as `patient_ref`, its price becomes the job's
+cost line, and "Received" completes the step. The 2.3.x step model keeps room
+for it (`job_stage` can later get `doer_kind`), but nothing of it is built
+before 3.0.
 
 ---
 
