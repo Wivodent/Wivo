@@ -164,7 +164,7 @@ target's mark, which is what makes a redo.
 
 Desktop and phone get **Done** (stay) and **Done → next** (move).
 
-### 2.4 Work type → workflow (2.3.3, sql/156)
+### 2.4 Work type → workflow (2.3.3, sql/157)
 
 `WorkType.workflowId` (jsonb). `create_job(p_job, p_switches,
 p_item_templates)`: each item's template is materialised for its items, and
@@ -193,7 +193,7 @@ runs in one transaction:
    last step.
 6. **Audit:** one `convert_step` entry.
 
-### 2.6 Try-in (2.3.4, sql/158)
+### 2.6 Try-in (2.3.4, sql/159)
 
 ```sql
 job_tryin (id, org_id, job_id, job_stage_id, round, sent_at, expected_back,
@@ -364,10 +364,11 @@ Total **117.00 €**.
 | # | Release | What |
 |---|---|---|
 | **155_step_pay.sql** | 2.3.2 | `step_rate`, `step_pay_setting`, `job_step_pay` (RLS, leak tests, MFA); `job_stage.step_pay`, `work_item_ids`; the snapshot and done triggers; `mark_job_stage_done`; `on_job_stage_progress` keeps a mark; reassign/void/add; `my_step_pay_lines`; `convert_work_type_to_step` |
-| **156_item_workflows.sql** | 2.3.3 | `create_job` with per-item templates; the merge |
-| **157_network_orders_permission.sql** | 2.3.3 | `network.orders` in `may_handle_orders` and the order functions and policies; owner, admin and secretary by default; the check output lists who loses access |
-| **158_tryin.sql** | 2.3.4 | `job_tryin`, `tryin_send`, `tryin_result`; library `kind` |
-| **159_tooth_overlap_guard.sql** *(optional)* | 2.3.6 | refuse overlapping teeth when `work_items` changes, with a read-only check first |
+| **156_step_rate_write.sql** | 2.3.2 | the fix for saving a step rate: `step_rate_manage` called a function signed-in users may not run |
+| **157_item_workflows.sql** | 2.3.3 | `create_job` with per-item templates; the merge |
+| **158_network_orders_permission.sql** | 2.3.3 | `network.orders` in `may_handle_orders` and the order functions and policies; owner, admin and secretary by default; the check output lists who loses access |
+| **159_tryin.sql** | 2.3.4 | `job_tryin`, `tryin_send`, `tryin_result`; library `kind` |
+| **160_tooth_overlap_guard.sql** *(optional)* | 2.3.6 | refuse overlapping teeth when `work_items` changes, with a read-only check first |
 
 Each file ends with `ensure_mfa_policies()` and/or `lock_anon_functions()`
 where needed, and regenerates the schema check. Kevin applies them on the test
@@ -402,7 +403,7 @@ client are owner only.
 sent):
 - owner, admin (`ADMIN_PERMISSIONS`) and the secretary preset have it;
   others only when granted;
-- sql/157 grants it to existing secretaries (people with exactly the
+- sql/158 grants it to existing secretaries (people with exactly the
   secretary preset), and **prints who loses access**;
 - the release notes list those people too.
 
@@ -474,10 +475,10 @@ Dates only; never a treatment suggestion.
 | Version | Theme | Migration | Size |
 |---|---|---|---|
 | **2.3.2** | Step pay, the pay rates table, Payroll in three tabs, Mark step done, Convert to step | 155 | L |
-| **2.3.3** | Work type → workflow, several items in one job; `network.orders` | 156, 157 | M |
-| **2.3.4** | Try-in steps; board B, My steps, doctor on cards | 158 | M |
+| **2.3.3** | Work type → workflow, several items in one job; `network.orders` | 157, 158 | M |
+| **2.3.4** | Try-in steps; board B, My steps, doctor on cards | 159 | M |
 | **2.3.5** | Add Job, tooth-first, desktop | – | L |
-| **2.3.6** | Add Job on the phone, Quick jobs, the Network order form on the new picker | 159 (optional) | M |
+| **2.3.6** | Add Job on the phone, Quick jobs, the Network order form on the new picker | 160 (optional) | M |
 
 docs/ROADMAP-2.5.md block B is renumbered: these come first, and its old
 2.3.2–2.3.12 are now 2.3.7–2.3.17.
@@ -525,11 +526,11 @@ docs/ROADMAP-2.5.md block B is renumbered: these come first, and its old
 - **What's new**, the version bump, and the minimum version once every
   machine has 2.3.2 (risk 2).
 
-**Kevin's steps for sql/155 (test copy only):**
-1. In the SQL Editor, run `sql/155_step_pay.sql` whole.
+**Kevin's steps for sql/155 and 156 (test copy only; 155 is already run):**
+1. In the SQL Editor, run `sql/156_step_rate_write.sql` whole. (A project that has not run 155 runs it first.)
 2. As a separate query: `notify pgrst, 'reload schema';`.
-3. Run the read-only checks at the end of the file. Each should answer 0
-   until a table rate is set.
+3. Run `sql/maintenance/check-step-pay.sql` (read only): every row of the
+   first result is `ok`, and each owner `may_write_step_rates`.
 
 ## 12. Decisions (answered 2026-11-29)
 

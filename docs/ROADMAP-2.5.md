@@ -356,9 +356,9 @@ Network outsourcing of a step moved to the 3.0 ladder (partnerships).
 | Version | Theme | Items | Size | Migr. |
 |---|---|---|---|---|
 | **2.3.1** | Russian, complete | L1, L4 | L | no |
-| **2.3.2** | Work steps: step pay, the clinic's pay rates table, Payroll in three tabs, "Mark step done", Convert to step (docs/WORK-STEPS-PLAN.md) | – | L | yes (155) |
-| **2.3.3** | Work type → workflow, several items in one job; the `network.orders` permission | – | M | yes (156, 157) |
-| **2.3.4** | Try-in steps; board by phase, "My steps", doctor on cards | – | M | yes (158) |
+| **2.3.2** | Work steps: step pay, the clinic's pay rates table, Payroll in three tabs, "Mark step done", Convert to step (docs/WORK-STEPS-PLAN.md) | – | L | yes (155, 156) |
+| **2.3.3** | Work type → workflow, several items in one job; the `network.orders` permission | – | M | yes (157, 158) |
+| **2.3.4** | Try-in steps; board by phase, "My steps", doctor on cards | – | M | yes (159) |
 | **2.3.5** | Add Job, tooth-first, desktop | – | L | no |
 | **2.3.6** | Add Job on the phone, Quick jobs, the Network order form on the new picker | – | M | maybe (tooth guard) |
 | **2.3.7** | The job page, complete | J2, J4 | M | yes |

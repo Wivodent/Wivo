@@ -455,18 +455,21 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const people = workers.map(w => ({ id: w.id, name: w.full_name || t('workers.unnamed') }))
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-6">
+    // No top padding on the scroller: the tab bar sticks to its very top.
+    <div className="flex-1 overflow-y-auto px-6 pb-6">
       <div className="max-w-[1200px] mx-auto space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-2">
+      <div className="pt-6">
         <h1 className="text-2xl font-bold text-page-ink flex items-center gap-2">
           <Wallet size={20} className="text-page-ink" aria-hidden="true" /> {t('workers.payroll')}
         </h1>
-        {/* Three tabs (2.3.2). Underlined, on the page itself. */}
-        <div role="tablist" aria-label={t('workers.payroll')} className="flex items-end gap-6">
+      </div>
+      {/* Three tabs (2.3.2): a segmented control that stays at the top while
+          the page scrolls. The strip behind it is the page's own colour, so
+          nothing shows through. */}
+      <div className="sticky top-0 z-30 -mx-6 px-6 py-3 bg-bg">
+        <div role="tablist" aria-label={t('workers.payroll')} className="segmented">
           {(['people', 'rates', 'payouts'] as const).filter(k => k === 'people' || isOwner).map(k => (
-            <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`pb-2 text-[15px] border-b-[3px] ${tab === k
-                ? 'font-bold text-page-ink border-page-ink' : 'font-semibold text-page-muted border-transparent hover:text-page-ink'}`}>
+            <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>
               {k === 'people' ? t('payrollTabs.people') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
             </button>
           ))}

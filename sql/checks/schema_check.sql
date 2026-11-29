@@ -26,7 +26,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3024.
+-- Expected rows: 3027.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -951,6 +951,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.identity_pattern(p_term text)', 'security invoker, immutable, search_path=public, body md5 9289e44be561b901e3d069260114772a'),
     ('function', 'public.identity_terms(p_patient uuid, p_name text)', 'security definer, stable, search_path=public, body md5 b8d8c1264d6477e171f642bddf923b6e'),
     ('function', 'public.in_channel(cid uuid)', 'security definer, stable, search_path=public, body md5 9e9a6f1eb7827c6e837ff280d4343d4d'),
+    ('function', 'public.in_my_clinic(p_profile uuid)', 'security definer, stable, search_path=public, body md5 83f6f4588e6647f94f9638f8568adcfb'),
     ('function', 'public.invite_attempts_left(p_org uuid)', 'security definer, stable, search_path=public, body md5 8350c1730e594ec36910f1efda2cfe91'),
     ('function', 'public.invoice_for_change(p_invoice uuid)', 'security definer, stable, search_path=public, body md5 bbea35d443fa08cbbcf98c57e4259688'),
     ('function', 'public.invoice_issue(p_invoice uuid)', 'security definer, volatile, search_path=public, body md5 d7c626c7e42dc26fffa14e8630480294'),
@@ -1501,6 +1502,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.identity_terms(p_patient uuid, p_name text) to service_role', 'EXECUTE'),
     ('grant', 'public.in_channel(cid uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.in_channel(cid uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.in_my_clinic(p_profile uuid) to authenticated', 'EXECUTE'),
+    ('grant', 'public.in_my_clinic(p_profile uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.inventory_count to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.inventory_count to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.inventory_count_line to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
@@ -2849,7 +2852,7 @@ with expected(kind, key, def) as (values
     ('policy', 'public.step_pay_setting.step_pay_setting_manage', 'PERMISSIVE ALL to authenticated using (((org_id = my_clinic_id()) AND can_manage_payroll())) check (((org_id = my_clinic_id()) AND can_manage_payroll()))'),
     ('policy', 'public.step_pay_setting.step_pay_setting_select', 'PERMISSIVE SELECT to authenticated using (((org_id = my_clinic_id()) AND can_manage_payroll())) check ()'),
     ('policy', 'public.step_rate.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
-    ('policy', 'public.step_rate.step_rate_manage', 'PERMISSIVE ALL to authenticated using (((org_id = my_clinic_id()) AND can_manage_payroll())) check (((org_id = my_clinic_id()) AND can_manage_payroll() AND ((profile_id IS NULL) OR is_clinic_member(org_id, profile_id))))'),
+    ('policy', 'public.step_rate.step_rate_manage', 'PERMISSIVE ALL to authenticated using (((org_id = my_clinic_id()) AND can_manage_payroll())) check (((org_id = my_clinic_id()) AND can_manage_payroll() AND ((profile_id IS NULL) OR in_my_clinic(profile_id))))'),
     ('policy', 'public.step_rate.step_rate_select', 'PERMISSIVE SELECT to authenticated using (((org_id = my_clinic_id()) AND (can_manage_payroll() OR (profile_id = auth.uid())))) check ()'),
     ('policy', 'public.stock_item.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
     ('policy', 'public.stock_item.stock_item_select', 'PERMISSIVE SELECT to public using (((org_id = my_org_id()) AND has_perm(''stock.read''::text))) check ()'),

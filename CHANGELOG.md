@@ -8,11 +8,15 @@ Contrast theme; Wivo Network in four languages and its terms pages**
 "What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
 here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
 
-Database: migrations 154 and 155, each on its own, in order, after 153.
+Database: migrations 154, 155 and 156, each on its own, in order, after 153.
 - **154** a Network client's language for its e-mails (from 2.3.1).
 - **155** step pay. With no table rate set, it makes no row, and every
   existing pay total stays the same. Then run `notify pgrst, 'reload
   schema';` and the read-only checks at the end of the file.
+- **156** saving a step rate: 155's write policy called a function signed-in
+  users may not run, so every save was refused, the owner's included.
+  `sql/maintenance/check-step-pay.sql` (read only) says whether 155 and 156
+  are all there.
 - **Network project:** network/sql 005 (terms acceptance), then 006
   (preferred language). Deploy network-token again.
 - **Clinic functions** deployed again: network-client, send-notifications.

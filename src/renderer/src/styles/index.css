@@ -454,6 +454,34 @@
     @apply block text-xs font-medium text-ink-muted mb-1;
   }
 
+  /* A segmented control (Payroll's tabs): a solid track, the chosen part
+     filled. Theme tokens only, so it reads in every theme: Light 5.8:1 for
+     the chosen part, Contrast navy on white. */
+  .segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    background: rgb(var(--c-bg-card));
+    border: 1px solid rgb(var(--c-ink-faint) / 0.35);
+    box-shadow: 0 2px 10px rgba(10, 15, 40, 0.12);
+  }
+  .segmented > button {
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgb(var(--c-ink-soft));
+  }
+  .segmented > button:hover { background: rgb(var(--c-bg-sidebar)); }
+  .segmented > button[aria-selected='true'] {
+    font-weight: 700;
+    background: rgb(var(--c-accent-dark));
+    color: rgb(var(--c-bg-card));
+  }
+
   /* A quiet button placed straight on the page (toolbars beside a page
      title): on-background colours, so it reads on navy in Contrast. Inside a
      card use .btn-ghost. */
