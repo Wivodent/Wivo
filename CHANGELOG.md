@@ -2,13 +2,16 @@
 
 ## [2.3.2] — 2026-11-29
 
-**Pay per step, Payroll in three tabs, Done on a step, Convert to step, the
-Contrast theme; Wivo Network in four languages and its terms pages**
+**Adding a job, redone (the case: chart, brushes, implants, materials,
+quick jobs, Case details); pay per step, Payroll in three tabs, Done on a
+step, Convert to step, the Contrast theme; Wivo Network in four languages,
+its terms pages, and whole-case orders**
 
 "What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
 here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
 
-Database: migrations 154, 155 and 156, each on its own, in order, after 153.
+Database: migrations 154, 155, 156, 157 and 158, each on its own, in order,
+after 153.
 - **154** a Network client's language for its e-mails (from 2.3.1).
 - **155** step pay. With no table rate set, it makes no row, and every
   existing pay total stays the same. Then run `notify pgrst, 'reload
@@ -17,6 +20,14 @@ Database: migrations 154, 155 and 156, each on its own, in order, after 153.
   users may not run, so every save was refused, the owner's included.
   `sql/maintenance/check-step-pay.sql` (read only) says whether 155 and 156
   are all there.
+- **157** the case (docs/ADD-JOB-PLAN.md): `jobs.case_meta` (the teeth
+  marked missing) and the edit log's rules for it and for a work item's case
+  fields. No row is rewritten: an old job is read as a case by the app.
+  `sql/maintenance/check-case-conversion.sql` (read only).
+- **158** a Network order as a whole case (Wivo order v3,
+  docs/WIVO-ORDER-FORMAT.md): accepted, one job with one work item per item.
+  v1 / v2 unchanged. `sql/maintenance/check-order-cases.sql` (read only).
+  **Deploy network-client again after 158** (its order check knows v3).
 - **Network project:** network/sql 005 (terms acceptance), then 006
   (preferred language). Deploy network-token again.
 - **Clinic functions** deployed again: network-client, send-notifications.

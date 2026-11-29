@@ -1,6 +1,6 @@
 # Add Job, CEREC-level: plan
 
-**Status: building (Kevin, 2026-11-29).** Ships before Dentiks gets 2.3.2;
+**Status: built on `testing`, to test on the test copy (2026-11-29).** Ships before Dentiks gets 2.3.2;
 Dentiks gets no release until this is done. References: the CEREC photos
 (restoration type per tooth, design mode, material, implant + Ti base, Case
 details), canvas boards AddJobCase and AddJobPhone, docs/WORK-STEPS-PLAN.md
@@ -56,9 +56,16 @@ comes back unchanged field for field, and that the views render the same.
   how many read only from the old columns, and that none lacks a work type or
   has teeth that are not FDI numbers.
 
-**sql/158:** Network order format v3 (several items, restoration, pontics,
-implant details) accepted by `accept_order_with_price`. v2 orders are still
-accepted as before.
+**sql/158:** Network order format v3 (docs/WIVO-ORDER-FORMAT.md): 1–20
+items, each a catalogue work type with its teeth, options, implants and
+abutment, kind, pontics, shade, material and note. Accepted, one job with one
+work item per item. v1 / v2 orders are accepted as before; a custom request
+stays v2.
+
+**Machine as a step's doer (item 15):** the machine chosen on an item is
+shown as the doer of the job's milling / printing step (on the step bar and
+in Case details). The step's people stay people; nothing about who is paid
+changes.
 
 ## 2. Screens
 

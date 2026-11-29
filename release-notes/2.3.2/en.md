@@ -1,5 +1,31 @@
 # What's new in Wivo 2.3.2
 
+## Adding a job, redone
+
+- **Three steps:** Patient and who ordered (their price list applies from
+  here on), Teeth and work, then Review.
+- **The tooth chart does the work.** Click teeth, Shift-click or drag for a
+  range, right-click (or a long press on the phone) for the tooth menu, Undo
+  and Redo. Or pick a brush on the left (single tooth, bridge, implant,
+  multi-unit / bar, splint / guard, denture), set it, and paint teeth.
+- **Every kind of work:** crowns, partial crowns, inlays, onlays, veneers,
+  bridges with pontics (cantilever and connector), implant crowns and
+  bridges, multi-unit bars, missing teeth, temporaries, guards, dentures.
+- **Implants in full:** system and platform, the connection (screw-retained,
+  custom abutment, Ti base, multi-unit), the Ti base and the scan body. A
+  screw channel shows on the chart.
+- **Material from your list, how it is made, the machine, and the shade**
+  (base, incisal, cervical) per item. **Settings → Case setup** holds your
+  materials, implant systems, Ti bases and scan bodies, and which work type
+  each kind of work becomes.
+- **Quick jobs:** All-on-4, All-on-6, dentures, night guard, splint, guide,
+  wax-up, tray, smile design: one click, then change anything.
+- **Case details** lists every item with its price from the client's list
+  and the steps that follow. The job page shows them too.
+- **Steps have icons** (Settings → Job stages, an icon per step), on the job,
+  the board and in Payroll.
+- **Wivo Network:** clients can order a whole case on the same chart.
+
 ## Pay per step
 
 - **Each production step can have its own pay.** Payroll → **Pay rates**

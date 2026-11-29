@@ -1,5 +1,32 @@
 # Mis on uut Wivo 2.3.2-s
 
+## Töö lisamine, uuesti tehtud
+
+- **Kolm sammu:** patsient ja tellija (edasi kehtib tema hinnakiri), hambad
+  ja töö, siis ülevaade.
+- **Hambakaart teeb töö ära.** Klõpsa hambaid, Shift+klõps või lohistamine
+  valib vahemiku, parem klõps (telefonis pikk vajutus) avab hamba menüü,
+  tagasivõtmine ja uuesti tegemine. Või vali vasakult pintsel (üksik hammas,
+  sild, implantaat, multi-unit / latt, lahas / kaitse, protees), seadista ja
+  värvi hambaid.
+- **Iga töö liik:** kroonid, osakroonid, inleid, onleid, laminaadid, sillad
+  vahelülidega (konsool ja ühendus), implantaadikroonid ja -sillad,
+  multi-unit latid, puuduvad hambad, ajutised, kaitsed, proteesid.
+- **Implantaadid täielikult:** süsteem ja platvorm, ühendus (kruvikinnitus,
+  individuaalne abutment, Ti-baas, multi-unit), Ti-baas ja skännikeha.
+  Kaardil on näha kruviava.
+- **Materjal sinu nimekirjast, valmistamisviis, masin ja toon** (põhi,
+  lõikeserv, kaelaosa) iga töö kohta. **Seaded → Töö seadistus** hoiab
+  materjale, implantaadisüsteeme, Ti-baase ja skännikehi ning seda, milliseks
+  töö liigiks iga töö saab.
+- **Kiirtööd:** All-on-4, All-on-6, proteesid, öökaitse, lahas, juhik,
+  vahamudel, lusikas, naeratuse disain: üks klõps, siis muuda mida tahad.
+- **Töö üksikasjad** näitab iga tööd koos hinnaga kliendi hinnakirjast ja
+  järgnevate etappidega. Ka töö lehel.
+- **Etappidel on ikoonid** (Seaded → Töö etapid, ikoon igale etapile), töö
+  juures, tahvlil ja töötasudes.
+- **Wivo Network:** kliendid saavad tellida terve töö samal kaardil.
+
 ## Tasu etapi kaupa
 
 - **Igal tootmisetapil võib olla oma tasu.** Töötasud → **Tasumäärad** on
