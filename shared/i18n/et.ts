@@ -5455,4 +5455,5 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'quickJob.allOn6': "All-on-6",
   'quickJob.needsTeeth': "Vali esmalt hambad, mida see asendab, või märgi need puuduvaks.",
   'quickJob.whichJaw': "Milline lõualuu?",
+  'jobCase.items': "Töid: {n}",
 }

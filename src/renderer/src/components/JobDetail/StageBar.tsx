@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Play, User, UserPlus } from 'lucide-react'
 import { initials, stageFaces, visiblePeople, withPerson, type StagePerson } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
+import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 
 export type StageBarState = 'done' | 'current' | 'upcoming' | 'skipped'
 
@@ -30,6 +31,10 @@ export interface StageBarItem {
   people: string[]
   /** May this stage be skipped (or taken back) from here? */
   canSkip: boolean
+  /** The step's icon (Settings → Job stages, else by its name). */
+  icon?: IconKey | null
+  /** A milling or printing step: the machine that does it (the job's items say which). */
+  machine?: string | null
 }
 
 export interface StageBarProps {
@@ -76,6 +81,9 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
                 >
                   {s.state === 'done' && <Check size={lg ? 14 : 11} className="text-white" strokeWidth={3} />}
                   {s.state === 'current' && s.started && <Play size={lg ? 11 : 8} style={{ color: s.hex }} fill={s.hex} aria-hidden="true" />}
+                  {s.icon && s.state !== 'done' && !(s.state === 'current' && s.started) && (
+                    <WivoIcon name={s.icon} size={lg ? 16 : 12} style={{ color: reached ? s.hex : '#94A3B8' }} />
+                  )}
                 </span>
                 <span className={`h-[2px] flex-1 ${i === items.length - 1 ? 'opacity-0' : ''}`}
                   style={{ backgroundColor: reached && s.state === 'done' ? s.hex : '#E2E8EC' }} />
@@ -85,6 +93,11 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
                 reached ? 'font-semibold text-ink' : 'text-ink-faint'} ${grey ? 'line-through' : ''}`} title={s.label}>
                 {s.label}
               </span>
+              {s.machine && (
+                <span className={`w-full truncate px-0.5 text-center leading-tight text-ink-muted ${lg ? 'text-xs' : 'text-[10px]'}`} title={s.machine}>
+                  {s.machine}
+                </span>
+              )}
 
               <div className="mt-1.5 flex min-h-[28px] items-center justify-center">
                 {faces.length === 0 ? (

@@ -5469,6 +5469,7 @@ export const en = {
   'quickJob.allOn6': "All-on-6",
   'quickJob.needsTeeth': "Select or mark missing the teeth it replaces first.",
   'quickJob.whichJaw': "Which jaw?",
+  'jobCase.items': "Items: {n}",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

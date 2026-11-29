@@ -24,9 +24,10 @@ import { StageBar, type StageBarItem } from './StageBar'
 import { explainStageMove } from '../../lib/stageMoveError'
 import { stagePeopleOf } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
+import { stageIconOf } from '@/components/icons/WivoIcon'
 
 export function JobStageBar({ job, size = 'md', canAddStage = true }: {
-  job: { id: string; status: string }
+  job: { id: string; status: string; work_items?: { masina?: string }[] | null }
   size?: 'md' | 'lg'
   /** The desk may add a stage to this job; the phone does not. */
   canAddStage?: boolean
@@ -88,10 +89,17 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
   // stages can show the skipped ones to take a skip back.
   const skippedCount = lines.filter(l => l.state === 'skipped').length
   const shownLines = visibleStageLines(lines, showSkipped && mayEdit)
+  // Each step's icon, and on a milling / printing step the machine the job's items name (item 15).
+  const machines = [...new Set((job.work_items ?? []).map(i => i.masina?.trim()).filter((m): m is string => !!m))]
+  const stepLook = (key: string) => {
+    const icon = stageIconOf({ key, label: label(key), icon: stageMap[key]?.icon })
+    return { icon, machine: (icon === 'milling' || icon === 'printing') && machines.length ? machines.join(', ') : null }
+  }
   const items: StageBarItem[] = shownLines.map(l => ({
     key: l.stageKey,
     label: label(l.stageKey),
     hex: stageMap[l.stageKey]?.hex ?? '#94A3B8',
+    ...stepLook(l.stageKey),
     state: finished && l.state === 'current' ? 'done' : l.state,
     started: l.startedAt !== null,
     startedBy: l.startedBy,

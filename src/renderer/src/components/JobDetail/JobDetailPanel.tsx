@@ -26,6 +26,7 @@ import { StatusPill } from '../ui/StatusPill'
 import { useSettings, useWorkTypes, calcProduction, countSmallTeeth, countLargeTeeth, workTypePriceFor, priceBookOf } from '../../stores/useSettings'
 import { quoteJob } from '@shared/pricing/quote'
 import { workTypeRules } from '@shared/wizard'
+import { JobCaseDetails } from './JobCaseDetails'
 
 const toothCountOf = (h: string) => h.split(',').filter(tooth => tooth.trim()).length
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
@@ -1970,6 +1971,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
 
             {/* ── RIGHT COLUMN (bottom/fullscreen) / continuation (side mode) ── */}
             <div className="space-y-5">
+              {/* The case as it reads (2.3.2): kind, material, shade, implants per item. */}
+              <JobCaseDetails job={form} />
               {/* No work type selected — hint (non-fullscreen only, fullscreen shows it in center) */}
               {!isFullscreen && form.work_items.length === 0 && (
               <div className="bg-bg-sidebar rounded-xl p-4 text-center">

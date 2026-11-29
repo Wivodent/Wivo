@@ -2633,4 +2633,5 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'quickJob.allOn6': "All-on-6",
   'quickJob.needsTeeth': "Сначала выберите или отметьте отсутствующими зубы, которые он заменяет.",
   'quickJob.whichJaw': "Какая челюсть?",
+  'jobCase.items': "Позиций: {n}",
 }
