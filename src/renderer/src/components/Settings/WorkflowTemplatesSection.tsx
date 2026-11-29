@@ -144,7 +144,7 @@ export function WorkflowTemplatesSection({ part = 'all' }: { part?: 'all' | 'tem
 
           <ol className="space-y-2">
             {rows.map((s, i) => (
-              <li key={s.stageKey} className="rounded-lg border border-ink-faint/20 p-3 space-y-2">
+              <li key={s.stageKey} className="py-3 space-y-2 border-t border-ink-faint/15 first:border-t-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-ink">{i + 1}. {label(s.stageKey)}</span>
                   {canEdit && (
@@ -239,7 +239,7 @@ export function WorkflowTemplatesSection({ part = 'all' }: { part?: 'all' | 'tem
         {part === 'all' && <p className="text-xs text-ink-muted">{t('workflow.defaultsHelp')}</p>}
         {part === 'defaults' && error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
         {clinicStages.map(s => (
-          <div key={s.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink border border-ink-faint/20 rounded-xl px-3 py-2.5">
+          <div key={s.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink py-2.5 border-t border-ink-faint/15 first:border-t-0">
             <span className="w-40 font-semibold">{s.label}</span>
             {profiles.map(p => {
               const on = (defaults[s.key] ?? []).includes(p.id)

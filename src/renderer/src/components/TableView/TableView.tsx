@@ -671,7 +671,7 @@ export function TableView({ jobs, onJobClick, onJobEye, onBulkStatusChange, onBu
       )}
 
       {/* Table */}
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-auto bg-bg-card">
         <table className="w-full border-collapse">
           <thead className="sticky top-0 bg-bg-card z-10 shadow-[0_1px_0_0_rgba(14,17,22,0.08)]">
             <tr>

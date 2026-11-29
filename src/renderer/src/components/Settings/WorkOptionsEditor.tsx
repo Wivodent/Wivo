@@ -168,7 +168,7 @@ export function TypeOptionGroups({ type, onPatch }: {
       <p className="text-sm text-ink-muted -mt-1">{t('settingsPage.optionsOfTypeSub')}</p>
       {groups.length === 0 && <p className="text-sm text-ink-muted">{t('settingsPage.noOptionGroups')}</p>}
       {groups.map(g => (
-        <div key={g.key} className="rounded-xl border border-ink-faint/20 p-3 flex flex-col gap-3">
+        <div key={g.key} className="py-3 flex flex-col gap-3 border-t border-ink-faint/15 first:border-t-0">
           <div className="flex items-end gap-2">
             <label className="flex flex-col gap-1 flex-1 min-w-0 text-sm font-semibold text-ink-soft">
               {t('settingsPage.groupLabel')}

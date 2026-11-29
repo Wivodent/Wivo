@@ -245,7 +245,7 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
 
       {/* ── Money in ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <TrendingUp size={13} /> {t('dashboard.in')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -270,7 +270,7 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
           />
         </div>
         {fin.unbilled > 0 && (
-          <p className="text-[11px] text-ink-faint mt-2 flex items-start gap-1.5">
+          <p className="text-[11px] text-page-muted mt-2 flex items-start gap-1.5">
             <Info size={11} className="flex-shrink-0 mt-0.5" />
             {t('dashboard.notInvoicedIsFinishedWorkWith')}
           </p>
@@ -279,7 +279,7 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
 
       {/* ── Money out ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <TrendingDown size={13} /> {t('dashboard.out')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -322,13 +322,13 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
 
       {/* ── By work type ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-1">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-1">
           {t('dashboard.marginByWorkType')}
         </h3>
         {/* Said once, here, rather than left for the reader to deduce from a
             footer that does not add up to the headline. */}
-        <p className="text-[11px] text-ink-faint mb-3 max-w-2xl leading-relaxed">
-          {t('dashboard.theUnitOfEachRowIs')} <strong className="text-ink-muted">{t('dashboard.workItem')}</strong>{t('dashboard.notTheJobAJobWith', { m: unitSplitLabel(m) })}
+        <p className="text-[11px] text-page-muted mb-3 max-w-2xl leading-relaxed">
+          {t('dashboard.theUnitOfEachRowIs')} <strong className="text-page-ink">{t('dashboard.workItem')}</strong>{t('dashboard.notTheJobAJobWith', { m: unitSplitLabel(m) })}
         </p>
         {fin.byWorkType.length === 0 ? (
           <div className="card p-6 text-center text-sm text-ink-faint">{t('dashboard.noData')}</div>
@@ -489,14 +489,14 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
             </table>
           </div>
         )}
-        <p className="text-[11px] text-ink-faint mt-2">
+        <p className="text-[11px] text-page-muted mt-2">
           {t('dashboard.anEmptyInvoicedMeansJobsOf')}
         </p>
       </section>
 
       {/* ── Revision loss ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.costOfRevisionsByReason')}
         </h3>
         {fin.revisionLoss.length === 0 ? (
@@ -532,14 +532,14 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
             </table>
           </div>
         )}
-        <p className="text-[11px] text-ink-faint mt-2 leading-relaxed">
+        <p className="text-[11px] text-page-muted mt-2 leading-relaxed">
           {t('dashboard.netLossWhatTheRemakeCost')}
         </p>
       </section>
 
       {/* ── How clients paid ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.paymentMethod')}
         </h3>
         {fin.byPaymentMethod.length === 0 ? (
@@ -574,7 +574,7 @@ export function FinanceView({ jobs, period, custom }: FinanceViewProps) {
 
       {/* ── By worker ── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.byEmployee')}
         </h3>
         {fin.byWorker.length === 0 ? (

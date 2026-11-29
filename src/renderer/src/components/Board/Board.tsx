@@ -113,7 +113,7 @@ export function Board({
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <Loader2 className="animate-spin text-accent" size={32} />
+        <Loader2 className="animate-spin text-page-ink" size={32} />
       </div>
     )
   }

@@ -29,8 +29,8 @@ export function InventoryTab({ rows }: { rows: StockLevel[] }) {
       {counting && <CountScreen rows={rows.filter(r => !r.archived_at)} startedAt={counting} onDone={() => setCounting(null)} />}
 
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-2">{t('stock.pastCounts')}</h3>
-        {history.length === 0 ? <p className="text-sm text-ink-muted">{t('stock.noCountsYet')}</p> : (
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-2">{t('stock.pastCounts')}</h3>
+        {history.length === 0 ? <p className="card p-5 text-sm text-ink-muted">{t('stock.noCountsYet')}</p> : (
           <ul className="space-y-3">
             {history.map(c => {
               const diffs = c.lines.filter(l => l.counted !== l.expected)

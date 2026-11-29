@@ -37,7 +37,7 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
   }
 
   return (
-    <main className="space-y-6 p-4">
+    <main className="settings-cards space-y-3 p-3 [&>section]:card [&>section]:p-4">
       <section className="space-y-1">
         <p className="text-sm font-semibold">{auth.displayName}</p>
         {auth.clinic && <p className="text-xs text-ink-muted">{auth.clinic.name}</p>}
@@ -76,13 +76,13 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
 
       <SecuritySection />
       {/* Which build this is: shown only (lib/buildInfo). */}
-      <p className="text-center text-[11px] text-ink-faint">{versionLine('Wivo', __APP_VERSION__)}</p>
+      <p className="text-center text-[11px] text-page-muted">{versionLine('Wivo', __APP_VERSION__)}</p>
 
       <button type="button" onClick={() => void signOut()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink-faint/30 py-3 text-sm font-semibold text-rose-500">
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink-faint/30 bg-bg-card py-3 text-sm font-semibold text-rose-700">
         <LogOut size={16} aria-hidden="true" /> {t('mobile.signOut')}
       </button>
-      <p className="text-center text-[11px] text-ink-muted">{t('mobile.sessionNote')}</p>
+      <p className="text-center text-[11px] text-page-muted">{t('mobile.sessionNote')}</p>
     </main>
   )
 }
@@ -134,7 +134,7 @@ function PushSection() {
 function ThemeChoice() {
   const { settings, setTeema } = useSettings()
   return (
-    <section className="card p-4">
+    <section>
       <div className="flex items-center gap-2 mb-2">
         <Palette size={14} className="text-accent" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-ink">{t('settingsPage.theme')}</h3>

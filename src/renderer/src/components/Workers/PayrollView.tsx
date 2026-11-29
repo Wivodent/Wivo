@@ -489,7 +489,8 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       {tab === 'people' && (<>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
-          <button onClick={() => setMonthOffset(o => o - 1)} className="btn-ghost p-2">
+          <button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('payrollTabs.previousMonth')}
+            className="p-2 rounded-lg text-page-ink hover:bg-white/10">
             <ChevronRight size={14} className="rotate-180" />
           </button>
           <span className="text-base font-semibold text-page-ink min-w-[150px] text-center first-letter:uppercase">
@@ -498,22 +499,23 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           <button
             onClick={() => setMonthOffset(o => o + 1)}
             disabled={monthOffset >= 0}
-            className="btn-ghost p-2 disabled:opacity-30"
+            aria-label={t('payrollTabs.nextMonth')}
+            className="p-2 rounded-lg text-page-ink hover:bg-white/10 disabled:opacity-30"
             title={monthOffset >= 0 ? t('workers.futureMonthsAreNotCalculated') : undefined}
           >
             <ChevronRight size={14} />
           </button>
         </div>
       </div>
-      <p className="text-xs text-ink-faint max-w-3xl leading-relaxed">
-        {t('workers.only')} <strong className="text-ink-muted">{t('workers.done')}</strong> {t('workers.jobsWithAnAssignedTechnicianOr')}
+      <p className="text-sm text-page-muted max-w-3xl leading-relaxed">
+        {t('workers.only')} <strong className="text-page-ink">{t('workers.done')}</strong> {t('workers.jobsWithAnAssignedTechnicianOr')}
       </p>
 
       {!estonianTax && !latvia && (
-        <p className="text-xs text-ink-muted max-w-3xl leading-relaxed">{t('workers.payIsGrossHere')}</p>
+        <p className="text-sm text-page-muted max-w-3xl leading-relaxed">{t('workers.payIsGrossHere')}</p>
       )}
       {isOwner && unconfirmed.length > 0 && accountantRows.people.length > 0 && (
-        <p className="text-[11px] text-orange-600 max-w-3xl leading-relaxed">
+        <p className="text-sm rounded-xl border border-orange-200 bg-orange-50 text-orange-800 px-3 py-2 max-w-3xl leading-relaxed">
           {t('workers.notConfirmedYet', { month: period.label, names: unconfirmed.join(', ') })}
         </p>
       )}
@@ -677,7 +679,10 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
         const onPayroll = (worker.toosuhe ?? 'tootaja') === 'tootaja'
         const netBasis = estonianTax && onPayroll && worker.tasu_arvestus === 'neto'
         return (
-          <div key={worker.id} className="card overflow-hidden">
+          // The person's row is one card; opened, their topics follow as cards of
+          // their own below it, never inside it (canvas PayrollNavy, 2.3.2).
+          <div key={worker.id} className="space-y-3">
+            <div className="card overflow-hidden">
             <button
               onClick={() => setOpenWorker(open ? null : worker.id)}
               className="w-full flex items-center gap-3 px-4 py-3 hover:bg-bg-sidebar/60 transition-colors text-left"
@@ -764,6 +769,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                 )}
               </span>
             </button>
+            </div>
 
             {open && (() => {
               // docs/design payroll.html: the month's summary and the pay button
@@ -781,7 +787,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               const moreOpen = openMore === worker.id
               const estimate = onPayroll && total > 0 && (estonianTax || latvia)
               return (
-              <div className="border-t border-ink-faint/15 p-5 space-y-5 bg-bg-sidebar/30">
+              <div className="space-y-3 pb-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="card p-5 flex flex-col gap-1.5">
                     <span className="text-sm font-semibold text-ink-muted">{t('workers.toPayThisMonth')}</span>
@@ -985,7 +991,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                     <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                       {t('workers.confirmedPayoutsFromOtherMonthsNot')}
                     </h4>
-                    <div className="space-y-1.5">
+                    <div className="rows">
                       {otherOpen.map(p => (
                         <PayoutRow
                           key={p.id}
@@ -1010,6 +1016,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                     <h4 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
                       {t('workers.payoutsForThisPeriod')}
                     </h4>
+                    <div className="rows">
                     {periodPayouts.map(p => (
                       <PayoutRow key={p.id} payout={p} isOwner={isOwner}
                         onMarkPaid={() => updatePayout.mutate({ id: p.id, status: 'makstud', paid_at: format(new Date(), 'yyyy-MM-dd') })}
@@ -1017,6 +1024,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                         onDelete={() => removePayout(p.id)}
                       />
                     ))}
+                    </div>
                   </section>
                 )}
               </div>

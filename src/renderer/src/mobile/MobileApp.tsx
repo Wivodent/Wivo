@@ -53,7 +53,7 @@ export function MobileApp() {
         {route.name === 'home' ? (
           <span className="truncate text-sm font-semibold">{clinic?.name ?? 'Wivo'}</span>
         ) : (
-          <button type="button" onClick={back} className="-ml-1 flex items-center gap-1 py-1 text-sm text-accent">
+          <button type="button" onClick={back} className="-ml-1 flex items-center gap-1 py-1 text-sm text-chrome-text">
             <ChevronLeft size={18} aria-hidden="true" /> {t('mobile.back')}
           </button>
         )}
@@ -68,7 +68,7 @@ export function MobileApp() {
           }} />
           {route.name !== 'settings' && (
             <button type="button" onClick={() => go({ name: 'settings' })} aria-label={t('mobile.settings')}
-              className="rounded-lg p-2 text-ink-soft">
+              className="rounded-lg p-2 text-chrome-text">
               <Settings size={18} aria-hidden="true" />
             </button>
           )}
@@ -76,7 +76,7 @@ export function MobileApp() {
       </header>
       <PushTurnOnNotice />
 
-      {route.name !== 'settings' && !seesJobs && <p className="py-10 text-center text-sm text-ink-muted">{t('mobile.noJobs')}</p>}
+      {route.name !== 'settings' && !seesJobs && <p className="py-10 text-center text-sm text-page-muted">{t('mobile.noJobs')}</p>}
       {route.name === 'home' && seesJobs && <MobileHome onOpen={id => go({ name: 'job', id })} onNew={() => go({ name: 'new' })} />}
       {route.name === 'new' && seesJobs && <MobileNewJob onCreated={id => { history.replaceState(null, '', routePath({ name: 'job', id })); setRoute({ name: 'job', id }); window.scrollTo(0, 0) }} />}
       {route.name === 'job' && seesJobs && <MobileJob id={route.id} onClose={back} />}

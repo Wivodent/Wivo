@@ -129,7 +129,7 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
         <div className="flex items-center gap-3 flex-wrap">
           <h1 className="text-xl font-bold text-page-ink">{t('invoices.invoices')}</h1>
           {onOpenSettings && (
-            <button type="button" onClick={onOpenSettings} className="btn-ghost p-1.5" title={t('invoices.settings')} aria-label={t('invoices.settings')}>
+            <button type="button" onClick={onOpenSettings} className="btn-on-page p-1.5 border-0" title={t('invoices.settings')} aria-label={t('invoices.settings')}>
               <Settings size={15} />
             </button>
           )}
@@ -146,7 +146,7 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
             onClick={() => void auditedCsvExport('invoices', 'arved', filtered, INVOICE_COLUMNS, { status: filter === 'koik' ? null : filter, search: isSet(search) })}
             disabled={filtered.length === 0}
             title={t('invoices.exportToCSVInvoiceInvoices', { filtered, filteredCount: filtered.length })}
-            className="btn-ghost text-sm border border-ink-faint/25 disabled:opacity-40"
+            className="btn-on-page disabled:opacity-40"
           >
             <Download size={14} /> CSV
           </button>
@@ -205,7 +205,7 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
         {/* ── List ── */}
         {isLoading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="animate-spin text-accent" size={28} />
+            <Loader2 className="animate-spin text-page-ink" size={28} />
           </div>
         ) : filtered.length === 0 ? (
           <div className="card p-8 text-center">

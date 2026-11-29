@@ -158,7 +158,7 @@ function ServiceRow({
   const plaan = publicPlanSummary(teenus)
 
   return (
-    <div className="rounded-lg border border-ink-faint/20 overflow-hidden">
+    <div className="overflow-hidden border-t border-ink-faint/15 first:border-t-0">
       <div className="flex items-center gap-2 px-2.5 py-2 hover:bg-bg-sidebar/60">
         <button type="button" onClick={onToggle} className="text-ink-faint">
           {avatud ? <ChevronDown size={13} /> : <ChevronRight size={13} />}

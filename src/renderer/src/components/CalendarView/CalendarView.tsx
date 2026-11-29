@@ -440,7 +440,7 @@ export function CalendarView({
                 // sit on top of the weekday name once the match counter appears.
                 <div
                   key={d}
-                  className={`px-2 py-2 text-[11px] font-semibold text-nav/80 flex items-center gap-1 ${
+                  className={`px-2 py-2 text-[11px] font-semibold text-page-muted flex items-center gap-1 ${
                     i === 0 ? 'justify-start' : 'justify-center'
                   }`}
                 >
@@ -497,7 +497,7 @@ export function CalendarView({
                 return (
                   <div key={wi}>
                     {firstOfMonth && (
-                      <div className="px-2 py-1.5 text-[11px] font-bold text-nav/80 uppercase tracking-wider first-letter:uppercase">
+                      <div className="px-2 py-1.5 text-[11px] font-bold text-page-muted uppercase tracking-wider first-letter:uppercase">
                         {format(firstOfMonth, 'LLLL yyyy', { locale: dateLocale })}
                       </div>
                     )}
@@ -660,11 +660,11 @@ export function CalendarView({
               // Week grid shows visits only, so the stage/type key would explain
               // nothing that is on screen
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                <span className="text-[10px] font-semibold text-nav-muted uppercase tracking-wider w-[86px]">
+                <span className="text-[10px] font-semibold text-page-muted uppercase tracking-wider w-[86px]">
                   {t('calendarView.visitStatus')}
                 </span>
                 {(Object.keys(VISIT_STATUS_LABEL) as VisitStatus[]).map(st => (
-                  <span key={st} className="flex items-center gap-1.5 text-[10px] text-nav">
+                  <span key={st} className="flex items-center gap-1.5 text-[10px] text-page-ink">
                     <span className="w-0.5 h-3 rounded-sm" style={{ backgroundColor: VISIT_STATUS_HEX[st] }} />
                     {VISIT_STATUS_LABEL[st]}
                   </span>
@@ -672,27 +672,27 @@ export function CalendarView({
               </div>
             ) : (
             <><div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              <span className="text-[10px] font-semibold text-nav-muted uppercase tracking-wider w-[86px]">
+              <span className="text-[10px] font-semibold text-page-muted uppercase tracking-wider w-[86px]">
                 {t('calendarView.edgeStage')}
               </span>
               {stages.map(s => (
-                <span key={s.key} className="flex items-center gap-1.5 text-[10px] text-nav">
+                <span key={s.key} className="flex items-center gap-1.5 text-[10px] text-page-ink">
                   <span className="w-0.5 h-3 rounded-sm" style={{ backgroundColor: s.hex }} />
                   {s.label}
                 </span>
               ))}
-              <span className="flex items-center gap-1.5 text-[10px] text-nav">
+              <span className="flex items-center gap-1.5 text-[10px] text-page-ink">
                 <span className="w-0.5 h-3 rounded-sm bg-red-500" />
                 {t('calendarView.pastDue')}
               </span>
             </div>
             {visibleTypes.length > 0 && (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                <span className="text-[10px] font-semibold text-nav-muted uppercase tracking-wider w-[86px]">
+                <span className="text-[10px] font-semibold text-page-muted uppercase tracking-wider w-[86px]">
                   {t('calendarView.fillJob')}
                 </span>
                 {visibleTypes.map(type => (
-                  <span key={type.label} className="flex items-center gap-1.5 text-[10px] text-nav">
+                  <span key={type.label} className="flex items-center gap-1.5 text-[10px] text-page-ink">
                     {/* Solid, not the card's 12%-alpha fill: at that opacity on a
                         navy legend bar every swatch collapsed to the same dark
                         grey and the key stopped keying anything. */}
@@ -700,11 +700,11 @@ export function CalendarView({
                     {type.label}
                   </span>
                 ))}
-                <span className="flex items-center gap-1.5 text-[10px] text-nav">
+                <span className="flex items-center gap-1.5 text-[10px] text-page-ink">
                   <span className="w-2.5 h-2.5 rounded bg-bg-sidebar ring-1 ring-inset ring-white/30" />
                   {t('calendarView.visit')}
                 </span>
-                <span className="flex items-center gap-1.5 text-[10px] text-nav">
+                <span className="flex items-center gap-1.5 text-[10px] text-page-ink">
                   <CornerDownLeft size={10} />
                   {t('calendarView.revisionOwnDueDate')}
                 </span>
@@ -974,7 +974,7 @@ function MatchNav({ count, index, label, onStep, onJump }: {
   if (count === 0) {
     return (
       <span
-        className="text-[10px] font-medium text-nav-muted whitespace-nowrap flex-shrink-0"
+        className="text-[10px] font-medium text-page-muted whitespace-nowrap flex-shrink-0"
         title={t('calendarView.noDayMatchesTheFilter')}
       >
         {t('calendarView.n0Matches')}
@@ -987,24 +987,24 @@ function MatchNav({ count, index, label, onStep, onJump }: {
       <button
         onClick={() => onStep(-1)}
         title={t('calendarView.previousMatch')}
-        className="p-0.5 rounded text-nav-muted hover:text-nav hover:bg-nav/10 transition-colors"
+        className="p-0.5 rounded text-page-muted hover:text-page-ink hover:bg-page-ink/10 transition-colors"
       >
         <ChevronLeft size={11} />
       </button>
       <button
         onClick={onJump}
         title={label ? t('calendarView.goTo', { label, value: index + 1, count }) : undefined}
-        className="flex items-center gap-1 px-1 py-0.5 rounded hover:bg-nav/10 transition-colors"
+        className="flex items-center gap-1 px-1 py-0.5 rounded hover:bg-page-ink/10 transition-colors"
       >
         <span className="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0" />
-        <span className="text-[10px] font-semibold text-nav tabular-nums whitespace-nowrap">
+        <span className="text-[10px] font-semibold text-page-ink tabular-nums whitespace-nowrap">
           {index + 1}/{count}
         </span>
       </button>
       <button
         onClick={() => onStep(1)}
         title={t('calendarView.nextMatch')}
-        className="p-0.5 rounded text-nav-muted hover:text-nav hover:bg-nav/10 transition-colors"
+        className="p-0.5 rounded text-page-muted hover:text-page-ink hover:bg-page-ink/10 transition-colors"
       >
         <ChevronRight size={11} />
       </button>
@@ -1056,7 +1056,7 @@ function FilterPopover({
         className={`relative flex items-center justify-center w-6 h-6 rounded-md transition-colors ${
           hasFilters
             ? 'bg-accent text-white'
-            : 'text-nav-muted hover:text-nav hover:bg-nav/10'
+            : 'text-page-muted hover:text-page-ink hover:bg-page-ink/10'
         }`}
       >
         <Filter size={12} />

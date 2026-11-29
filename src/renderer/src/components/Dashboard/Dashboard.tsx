@@ -112,7 +112,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* Period filter */}
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium text-ink-muted mr-1">{t('dashboard.period')}</span>
+        <span className="text-sm font-medium text-page-muted mr-1">{t('dashboard.period')}</span>
         {PERIOD_OPTIONS.map((p) => (
           <button
             key={p.key}
@@ -155,7 +155,7 @@ export function Dashboard({ jobs }: DashboardProps) {
             {month !== format(new Date(), 'yyyy-MM') && (
               <button
                 onClick={() => setMonth(format(new Date(), 'yyyy-MM'))}
-                className="text-xs font-medium px-2 py-1.5 rounded-lg text-ink-muted hover:text-ink transition-colors"
+                className="text-xs font-medium px-2 py-1.5 rounded-lg text-page-muted hover:text-page-ink transition-colors"
               >
                 {t('dashboard.thisMonth')}
               </button>
@@ -174,7 +174,7 @@ export function Dashboard({ jobs }: DashboardProps) {
               aria-label={t('dashboard.from')}
               className="input py-1.5 text-sm w-auto"
             />
-            <span className="text-sm text-ink-faint">–</span>
+            <span className="text-sm text-page-muted">–</span>
             <input
               type="date"
               value={custom.end}
@@ -183,7 +183,7 @@ export function Dashboard({ jobs }: DashboardProps) {
               className="input py-1.5 text-sm w-auto"
             />
             {!customIsUsable(custom) && (
-              <span className="text-xs text-ink-faint">
+              <span className="text-xs text-page-muted">
                 {t('dashboard.pickBothDatesUntilThenAll')}
               </span>
             )}
@@ -202,7 +202,7 @@ export function Dashboard({ jobs }: DashboardProps) {
       <FeedbackStats jobs={filterByPeriod(jobs, period, window)} />
       {/* ─── Summary cards ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.summary')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -244,7 +244,7 @@ export function Dashboard({ jobs }: DashboardProps) {
       {/* Payments: money, payments.read only (sql/102). */}
       {money && (
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <Euro size={13} /> {t('dashboard.payments')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
@@ -343,7 +343,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Material stats ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <Package size={13} /> {t('dashboard.materials')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
@@ -418,7 +418,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Production stats ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <TrendingUp size={13} /> {t('dashboard.production')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
@@ -467,7 +467,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Kiirtöö + Turnaround + Machine ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <Zap size={13} /> {t('dashboard.rushJobsMachines')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -502,7 +502,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Top patients + Teeth by work type ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <Users size={13} /> {t('dashboard.patientsWorkTypes')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch items-stretch">
@@ -637,7 +637,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Tooth analysis ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <TrendingUp size={13} /> {t('dashboard.toothAnalysis')}
         </h3>
 
@@ -693,7 +693,7 @@ export function Dashboard({ jobs }: DashboardProps) {
       {/* ─── Vastupidavus / purunemine ─── */}
       {stats.durability.total > 0 && (
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3 flex items-center gap-2">
           <TrendingUp size={13} /> {t('dashboard.durability')}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
@@ -753,7 +753,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Visiidid ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.visits')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -836,7 +836,7 @@ export function Dashboard({ jobs }: DashboardProps) {
       {/* Revenue by dentist and by work type: money, payments.read only (sql/102). */}
       {money && (
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.whereTheWorkComesFrom')}
         </h3>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -888,7 +888,7 @@ export function Dashboard({ jobs }: DashboardProps) {
 
       {/* ─── Patsiendid ─── */}
       <section>
-        <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">
+        <h3 className="text-xs font-semibold text-page-muted uppercase tracking-wider mb-3">
           {t('dashboard.patients')}
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

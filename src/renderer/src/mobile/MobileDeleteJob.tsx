@@ -20,7 +20,7 @@ export function MobileDeleteJob({ jobId, jobCode, onDeleted }: { jobId: string; 
   return (
     <section className="space-y-2">
       <button type="button" onClick={() => setAsking(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-3 text-sm text-red-500">
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-bg-card py-3 text-sm text-red-700">
         <Trash2 size={16} aria-hidden="true" /> {t('mobile.deleteJob')}
       </button>
       {asking && (

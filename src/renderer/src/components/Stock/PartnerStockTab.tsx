@@ -11,7 +11,7 @@ import { t } from '@/lib/i18n'
 export function PartnerStockTab({ rows }: { rows: PartnerStockRow[] }) {
   const today = new Date()
   return (
-    <div className="overflow-y-auto space-y-2">
+    <div className="card p-4 overflow-y-auto space-y-2">
       <p className="text-xs text-ink-muted">{t('stock.partnerHelp')}</p>
       <table className="w-full text-sm">
         <thead className="text-left text-[11px] uppercase tracking-wider text-ink-muted">

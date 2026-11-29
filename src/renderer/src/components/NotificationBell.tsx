@@ -118,7 +118,7 @@ export function NotificationBell({ onOpen }: { onOpen: (n: AppNotification) => v
     <div className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-label={t('notifications.notifications')}
         title={t('notifications.notifications')}
-        className="relative btn-ghost text-nav hover:text-nav border border-nav/20 px-2">
+        className="relative btn-ghost text-chrome-text hover:text-chrome-text hover:bg-transparent border border-chrome-faint/40 px-2">
         <Bell size={14} />
         {unread > 0 && (
           <span className="absolute -top-1 -right-1 text-[10px] font-bold rounded-full bg-red-500 text-white min-w-[16px] h-[16px] px-1 flex items-center justify-center">

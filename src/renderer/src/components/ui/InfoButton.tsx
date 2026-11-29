@@ -39,7 +39,7 @@ export function InfoButton({ label, text, align = 'left' }: {
         aria-controls={id}
         onClick={() => setOpen(o => !o)}
         className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-          open ? 'border-accent bg-accent/10 text-accent' : 'border-ink-faint/40 bg-bg-card text-ink-muted hover:text-ink hover:border-ink-faint'
+          open ? 'border-accent bg-accent-light text-accent-dark' : 'border-ink-faint/40 bg-bg-card text-ink-muted hover:text-ink hover:border-ink-faint'
         }`}
       >
         <Info size={16} aria-hidden="true" />

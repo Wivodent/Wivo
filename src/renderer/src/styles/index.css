@@ -153,19 +153,21 @@
 
 /* ─── Contrast (2.3.2, Kevin 2026-11-29) ─────────────────────────────────────
    Every area that is not a card is navy #23285c; cards stay white with a soft
-   shadow. Text on navy is white, secondary text #c9cdea; primary buttons are
-   navy inside cards. Every pair here is at least 4.5:1 (the ratios are noted).
+   shadow. Primary buttons are navy inside cards. Every pair here is at least
+   4.5:1 (the ratios are noted).
 
-   Done with tokens, never per page, in three layers:
-     1. :root — the SURFACE tokens: dark ink on white, navy accent. Anything
-        outside the page shell (dialogs in portals, menus, the sidebar) gets
-        these.
-     2. .theme-page — the page shell (desktop <main>, the phone's root): the ink
-        and accent tokens flip to white / #c9cdea for text sitting on navy.
-     3. Every surface inside the page (.card, bg-bg-card, white or pale
-        backgrounds, dialogs, menus, inputs) resets them to the surface set.
-   CSS custom properties cascade, so a component never needs to know which of
-   the two it is on. */
+   THE RULE (fixed after the first test on the test copy):
+     - The ordinary text tokens (ink, ink-soft, ink-muted, ink-faint, accent)
+       are DARK everywhere, in cards and on the page alike.
+     - Only the on-background tokens are light: page-ink (#fff) and
+       page-muted (#c9cdea) for the page title, the back link and tab bars
+       placed straight on navy; chrome-* for header bars.
+     - So nothing in a card can turn white, and a section on the page that is
+       not in a card shows dark text on navy: every content section belongs in
+       a card (styles/contrastGuard.test.ts checks the first half in code).
+   The first version flipped ink to white on the whole page and back inside
+   ".card"; a card made by a parent's `[&>section]:card` never got the class,
+   so its text turned white. */
 :root[data-theme='contrast'] {
   --c-accent: 35 40 92;          /* navy: 13.7:1 on white */
   --c-accent-hover: 24 28 68;
@@ -182,14 +184,14 @@
   --c-ink-muted: 75 82 105;      /* 7.9:1 on white */
   --c-ink-faint: 98 105 128;     /* 5.5:1 on white, 5.0:1 on bg-sidebar */
 
-  /* The sidebar stays as in Light. */
+  /* The sidebar stays light, as in Light (Kevin). */
   --c-nav: 14 17 22;
   --c-nav-muted: 75 82 105;
   --c-nav-bg: 240 244 246;
 
   --c-chrome: 35 40 92;
-  --c-chrome-text: 255 255 255;  /* 13.7:1 */
-  --c-chrome-muted: 201 205 234; /* 8.8:1 */
+  --c-chrome-text: 255 255 255;  /* 13.7:1 on navy */
+  --c-chrome-muted: 201 205 234; /* 8.8:1 on navy */
   --c-chrome-faint: 201 205 234;
 
   --c-chip-plate: 35 40 92;
@@ -201,28 +203,20 @@
   --card-blur: none;
 }
 
-/* 2. Text, accents and recessed fields that sit straight on navy. */
+/* The page shell (desktop <main>, the phone's root) is navy. Nothing else
+   changes here: the text tokens stay dark. */
 :root[data-theme='contrast'] .theme-page {
-  --c-ink: 255 255 255;
-  --c-ink-soft: 255 255 255;
-  --c-ink-muted: 201 205 234;
-  --c-ink-faint: 201 205 234;
-  --c-accent: 255 255 255;
-  --c-accent-hover: 232 234 245;
-  --c-accent-light: 52 58 120;
-  --c-accent-dark: 255 255 255;
-  --c-on-accent: 35 40 92;       /* a primary button on navy: white with navy text */
-  --c-bg-sidebar: 52 58 120;     /* hover and fields on navy: white on it 10.4:1, #c9cdea 6.6:1 */
-  --c-bg-card: 255 255 255;
   background-color: rgb(35 40 92);
 }
 
-/* 3. Back to dark-on-white on every surface inside the page. */
-:root[data-theme='contrast'] .theme-page :is(
-  .card, [class*='bg-bg-card'], [class*='bg-white'], .input, select, textarea,
-  input[type='text'], input[type='number'], input[type='search'], input[type='email'], input[type='date'],
-  [role='dialog'], [role='menu'], [role='listbox'], [role='tooltip'], .wivo-surface,
-  [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']
+/* Every surface states the dark set itself, so nothing inside a card,
+   dialog, dropdown, popover, toast or field can inherit an on-background
+   colour from above, whatever a future rule sets on the page. */
+:root[data-theme='contrast'] :is(
+  .card, .settings-cards > section, [class*='bg-bg-card'], [class*='bg-white'],
+  .input, select, textarea, input,
+  [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'],
+  [role='alert'], [role='status'], .wivo-surface
 ) {
   --c-ink: 17 20 38;
   --c-ink-soft: 31 36 60;
@@ -234,38 +228,68 @@
   --c-accent-dark: 23 26 64;
   --c-on-accent: 255 255 255;
   --c-bg-sidebar: 244 245 250;
+  --c-page-ink: 17 20 38;
+  --c-page-ink-muted: 75 82 105;
 }
 
 /* Cards float on navy with a soft shadow instead of a hairline. */
-:root[data-theme='contrast'] .card {
+:root[data-theme='contrast'] :is(.card, .settings-cards > section) {
   box-shadow: 0 2px 10px rgba(10, 15, 40, 0.18);
 }
 
-/* Text on an accent fill follows the accent: white on navy inside a card,
-   navy on white straight on the page. Covers .btn-primary and every hand-made
-   `bg-accent text-white`. */
+/* Text on an accent fill: white on navy (covers .btn-primary and every
+   hand-made `bg-accent text-white`). */
 :root[data-theme='contrast'] :is(.bg-accent, .btn-primary) {
   color: rgb(var(--c-on-accent));
 }
 
-/* Hard-coded warning and status colours that are under 4.5:1 on white become
-   their darker shade on surfaces, and a light shade straight on navy. */
-:root[data-theme='contrast'] :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }
-:root[data-theme='contrast'] :is(.text-amber-400, .text-amber-500, .text-amber-600, .text-amber-700) { color: #92400e; }
-:root[data-theme='contrast'] :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
-:root[data-theme='contrast'] :is(.text-emerald-500, .text-emerald-600) { color: #047857; }
-:root[data-theme='contrast'] :is(.text-green-500, .text-green-600) { color: #15803d; }
-:root[data-theme='contrast'] :is(.text-red-400, .text-red-500) { color: #b91c1c; }
-:root[data-theme='contrast'] :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
-:root[data-theme='contrast'] :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
-:root[data-theme='contrast'] :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
-:root[data-theme='contrast'] :is(.text-indigo-500, .text-violet-500, .text-purple-500) { color: #4338ca; }
-:root[data-theme='contrast'] :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
-/* The same classes straight on navy (not inside a surface). */
-:root[data-theme='contrast'] .theme-page :is(.text-orange-400, .text-orange-500, .text-orange-600, .text-orange-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fed7aa; }
-:root[data-theme='contrast'] .theme-page :is(.text-amber-500, .text-amber-600, .text-amber-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fde68a; }
-:root[data-theme='contrast'] .theme-page :is(.text-red-500, .text-red-600, .text-red-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #fecaca; }
-:root[data-theme='contrast'] .theme-page :is(.text-emerald-500, .text-emerald-600, .text-emerald-700):not(:is(.card, [class*='bg-bg-card'], [class*='bg-white'], [role='dialog'], [class*='bg-'][class*='-50'], [class*='bg-'][class*='-100']) *) { color: #a7f3d0; }
+/* Translucent tints are pale only over white; over navy they read as dark.
+   In Contrast each becomes its solid pale colour, so a banner, a selected row
+   or a recessed area looks the same on the page as in a card. Only the plain
+   class counts (" bg-amber-500/10"), never a hover variant. */
+:root[data-theme='contrast'] :is([class^='bg-amber-500/'], [class*=' bg-amber-500/'], [class^='bg-yellow-500/'], [class*=' bg-yellow-500/']) { background-color: #fffbeb; }
+:root[data-theme='contrast'] :is([class^='bg-red-500/'], [class*=' bg-red-500/'], [class^='bg-rose-500/'], [class*=' bg-rose-500/']) { background-color: #fff1f2; }
+:root[data-theme='contrast'] :is([class^='bg-emerald-500/'], [class*=' bg-emerald-500/'], [class^='bg-green-500/'], [class*=' bg-green-500/']) { background-color: #ecfdf5; }
+:root[data-theme='contrast'] :is([class^='bg-orange-500/'], [class*=' bg-orange-500/']) { background-color: #fff7ed; }
+:root[data-theme='contrast'] :is([class^='bg-sky-500/'], [class*=' bg-sky-500/'], [class^='bg-blue-500/'], [class*=' bg-blue-500/']) { background-color: #eff6ff; }
+:root[data-theme='contrast'] :is([class^='bg-accent/'], [class*=' bg-accent/']) { background-color: rgb(232 234 245); }
+:root[data-theme='contrast'] :is([class^='bg-bg-sidebar/'], [class*=' bg-bg-sidebar/']) { background-color: rgb(244 245 250); }
+/* A navy fill straight on the navy page keeps its shape with a light ring
+   (inside a white card the ring does not show). */
+:root[data-theme='contrast'] .theme-page :is(.btn-primary, [class^='bg-accent '], [class*=' bg-accent ']) {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75);
+}
+
+/* A panel that is dark on purpose (the remake editor, bg-slate-900): the navy
+   accent would vanish on it, so a light one there. */
+:root[data-theme='contrast'] .bg-slate-900 {
+  --c-accent: 199 210 254;       /* indigo-200: 12:1 on slate-900 */
+  --c-accent-dark: 199 210 254;
+}
+
+/* ─── Banners and badges, both themes (≥ 4.5:1) ─────────────────────────────
+   Status colours below shade 700 are under 4.5:1 on white and on their own
+   pale backgrounds (orange-600 on orange-50 is 3.4:1). In Light and Contrast
+   they take the darker shade: same hue, readable. Not in the two navy themes,
+   whose dark cards need the light shades. */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
+/* The accent on its own pale tint (badges "bg-accent/10 text-accent", info
+   banners): Light's teal is 2.4:1 there, so the dark accent (5.3:1). */
+:root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
+:root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
+  color: rgb(var(--c-accent-dark));
+}
 
 @tailwind base;
 @tailwind components;
@@ -404,6 +428,14 @@
 
   .label {
     @apply block text-xs font-medium text-ink-muted mb-1;
+  }
+
+  /* A quiet button placed straight on the page (toolbars beside a page
+     title): on-background colours, so it reads on navy in Contrast. Inside a
+     card use .btn-ghost. */
+  .btn-on-page {
+    @apply text-page-muted hover:text-page-ink border border-page-muted/40 hover:border-page-ink/60 font-medium px-3 py-2 rounded-lg
+           transition-colors duration-150 flex items-center gap-2 text-sm;
   }
 
   /* Settings and Payroll (2.3.2, canvas PayrollNavy / PayRatesCalm): one card

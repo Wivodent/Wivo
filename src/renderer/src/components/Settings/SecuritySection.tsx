@@ -31,7 +31,8 @@ const day = (iso: string): string => format(new Date(iso), 'd MMM yyyy', { local
 
 export function SecuritySection() {
   return (
-    <div className="space-y-6">
+    // Each part its own card where the parent lays sections out as cards (Contrast, 2.3.2).
+    <div className="settings-cards space-y-3 [&>section]:card [&>section]:p-4">
       <AuthenticatorsSection />
       <PhonesSection />
       <SignOutOthersSection />
@@ -80,7 +81,7 @@ function AuthenticatorsSection() {
       ) : (
         <ul className="space-y-2 max-w-xl">
           {list.map(f => (
-            <li key={f.id} className="rounded-xl border border-ink-faint/20 p-3">
+            <li key={f.id} className="py-3 border-t border-ink-faint/15 first:border-t-0">
               <div className="flex items-center gap-3">
                 <ShieldCheck size={16} className="flex-shrink-0 text-emerald-600" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -152,7 +153,7 @@ function AddAuthenticator({ existing, onCancel, onDone }: { existing: string[]; 
   const nameTaken = existing.some(n => n.trim().toLowerCase() === name.trim().toLowerCase())
 
   return (
-    <div className="mt-3 max-w-xl space-y-4 rounded-xl border border-accent/40 p-4">
+    <div className="mt-3 max-w-xl space-y-4 border-t border-ink-faint/15 pt-4">
       {!enrollment ? (
         <>
           <label className="block">
@@ -294,7 +295,7 @@ function PhonesSection() {
       ) : (
         <ul className="space-y-2 max-w-xl">
           {phones.map(p => (
-            <li key={p.id} className="flex items-center gap-3 rounded-xl border border-ink-faint/20 p-3">
+            <li key={p.id} className="flex items-center gap-3 py-3 border-t border-ink-faint/15 first:border-t-0">
               <Smartphone size={16} className="flex-shrink-0 text-ink-muted" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-ink">

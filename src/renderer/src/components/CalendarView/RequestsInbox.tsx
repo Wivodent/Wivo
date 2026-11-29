@@ -98,7 +98,7 @@ export function RequestsInbox() {
   return (
     <div className="p-5 space-y-4 overflow-auto h-full">
       <div className="flex items-center gap-3 flex-wrap">
-        <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
+        <h2 className="text-sm font-semibold text-page-ink flex items-center gap-2">
           <Inbox size={15} /> {t('calendarView.visitRequests')}
         </h2>
         <div className="flex items-center gap-1">
@@ -117,11 +117,11 @@ export function RequestsInbox() {
       </div>
 
       {actionError && (
-        <p className="text-xs text-red-500">{actionError}</p>
+        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">{actionError}</p>
       )}
 
       {shown.length === 0 ? (
-        <p className="text-sm text-ink-faint py-10 text-center">
+        <p className="card text-sm text-ink-muted py-10 text-center">
           {filter === 'uus'
             ? t('calendarView.noNewRequests')
             : t('calendarView.noRequestsInThisView')}

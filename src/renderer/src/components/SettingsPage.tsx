@@ -1498,7 +1498,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             <button
               type="button"
               onClick={() => setGroup('home')}
-              className="min-h-[44px] px-3 -ml-3 rounded-xl text-base font-semibold text-accent hover:bg-accent/10 flex items-center gap-1"
+              className="min-h-[44px] px-3 -ml-3 rounded-xl text-base font-semibold text-page-ink hover:underline flex items-center gap-1"
             >
               <ChevronLeft size={18} /> {t('settingsPage.settings')}
             </button>
@@ -1666,7 +1666,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               {/* Latvia's rates are the law's (shared/payroll/countryTax): shown,
                   not typed. Every other country keeps its own employer rate. */}
               {latviaTax ? (
-                <div className="col-span-2 rounded-xl bg-bg-sidebar/60 px-3 py-2.5">
+                <div className="col-span-2 border-t border-ink-faint/15 pt-3">
                   <p className="text-sm font-semibold text-ink">{t('settingsPage.lvTaxTitle', { year: lvRules.year })}</p>
                   <p className="text-xs text-ink-muted leading-relaxed mt-1">
                     {t('settingsPage.lvTaxRules', {
@@ -1733,9 +1733,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
         {activeGroup === 'epost' && <EmailSection onOpenInvoices={() => setGroup('arved')} />}
         {/* Settings → Invoices: language, numbering, VAT and terms, VAT exempt, the clinic's details, the e-mail's letter. */}
         {activeGroup === 'arved' && (
-          <div className="space-y-8 max-w-3xl">
+          <>
             <InvoiceSettingsSection onOpenClinic={() => setGroup('kliinik')} />
-            <section className="grid grid-cols-2 gap-4" aria-label={t('settingsPage.vATRate')}>
+            <section aria-label={t('settingsPage.vATRate')}>
+              <h3 className="settings-title">{t('settingsPage.vATRateAndTerms')}</h3>
+              <div className="grid grid-cols-2 gap-4 mt-3">
               <NumField
                 label={t('settingsPage.vATRate')} suffix="%" min={0} max={30} step={0.5}
                 value={settings.kmMaar}
@@ -1748,11 +1750,12 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
                 onChange={v => setNumber('makseTahtaegPaevades', v)}
                 hint={t('settingsPage.daysFromTheInvoiceDateTo')}
               />
+              </div>
             </section>
             {/* sql/151: automatic invoicing, off by default. */}
-            <div className="pt-6 border-t border-ink-faint/20"><AutoInvoiceSection onOpenEmail={() => setGroup('epost')} /></div>
-            <div className="pt-6 border-t border-ink-faint/20"><InvoiceMailTemplateSection /></div>
-          </div>
+            <AutoInvoiceSection onOpenEmail={() => setGroup('epost')} />
+            <InvoiceMailTemplateSection />
+          </>
         )}
 
         {/* Only where a public site exists at all. */}
@@ -1881,27 +1884,20 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             <p className="text-xs text-ink-faint mb-3">
               {t('settingsPage.howTheJobAndVisitDetail')}
             </p>
-            <div className="flex gap-2">
+            <div className="rows max-w-md" role="radiogroup" aria-label={t('settingsPage.panelDirection')}>
               {([
                 { key: 'fullscreen' as const, label: t('settingsPage.fullScreen'), desc: t('settingsPage.toothChartInTheMiddleDetails') },
                 { key: 'side' as const, label: t('settingsPage.sidePanel'), desc: t('settingsPage.opensFromTheRight') },
                 { key: 'bottom' as const, label: t('settingsPage.bottomPanel'), desc: t('settingsPage.opensFromTheBottom') },
               ]).map(opt => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setPaneeliSuund(opt.key)}
-                  className={`flex-1 text-left rounded-xl border-2 p-3 transition-all ${
-                    settings.paneeliSuund === opt.key
-                      ? 'border-accent bg-accent/5'
-                      : 'border-ink-faint/25 hover:border-accent/40'
-                  }`}
-                >
-                  <p className={`text-sm font-medium ${settings.paneeliSuund === opt.key ? 'text-accent' : 'text-ink'}`}>
-                    {opt.label}
-                  </p>
-                  <p className="text-[11px] text-ink-muted">{opt.desc}</p>
-                </button>
+                <label key={opt.key} className="flex items-start gap-3 py-2.5 cursor-pointer">
+                  <input type="radio" name="wivo-panel" checked={settings.paneeliSuund === opt.key}
+                    onChange={() => setPaneeliSuund(opt.key)} className="accent-accent w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">{opt.label}</span>
+                    <span className="block text-sm text-ink-muted">{opt.desc}</span>
+                  </span>
+                </label>
               ))}
             </div>
           </section>
@@ -1910,7 +1906,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Your name — stamped as the author on every patient note */}
           {activeGroup === 'profiil' && <ProfileSection auth={auth} />}
           {/* sql/144: one's own ratings (the module `ratings`): the average and comments, never who. */}
-          {activeGroup === 'profiil' && <div className="mt-6 max-w-xl"><MyFeedback /></div>}
+          {activeGroup === 'profiil' && <MyFeedback />}
 
           {/* Authenticators, phones, sign out elsewhere (sql/097). */}
           {activeGroup === 'turvalisus' && <section className="2xl:col-span-2"><SecuritySection /></section>}
@@ -2201,9 +2197,10 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             <div className="col-span-full space-y-6">
               {/* docs/design prices.html: the work types and their prices first,
                   big and two to a row; everything else folded under "More". */}
-              <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="card p-5 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="text-base text-ink-muted">{t('settingsPage.workTypesAndPricesSub')}</p>
+                  <h2 className="settings-title">{t('settingsPage.workTypesAndPrices')}</h2>
+                  <p className="text-sm text-ink-muted mt-0.5">{t('settingsPage.workTypesAndPricesSub')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <InfoButton
@@ -2316,8 +2313,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               {/* Two groups, because this tab holds two kinds of number: what the
                   client pays, and what the work costs us. */}
               <div>
-                <h2 className="text-base font-semibold text-ink mb-1">{t('settingsPage.clientPrices')}</h2>
-                <p className="text-xs text-ink-faint mb-3 max-w-2xl leading-relaxed">
+                <h2 className="text-lg font-bold text-page-ink mb-1">{t('settingsPage.clientPrices')}</h2>
+                <p className="text-sm text-page-muted mb-3 max-w-2xl leading-relaxed">
                   {t('settingsPage.whatTheClientPaysTheWork')}
                 </p>
             <div className="grid grid-cols-1 gap-4 items-start [&_section]:card [&_section]:p-4">
@@ -2406,8 +2403,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
 
 
 
-          {/* Extra services price list */}
-          <section>
+          {/* Extra services price list: a part of this card, after a divider. */}
+          <div className="mt-6 pt-5 border-t border-ink-faint/15">
             <div className="flex items-center gap-2 mb-1">
               <Euro size={14} className="text-accent" />
               <h3 className="text-sm font-semibold text-ink">{t('settingsPage.extraServicesPriceListOptions')}</h3>
@@ -2459,10 +2456,10 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             >
               {t('settingsPage.addService')}
             </button>
-          </section>
+          </div>
 
           {/* Example */}
-          <div className="p-3 bg-bg-sidebar rounded-xl text-xs text-ink-muted leading-relaxed">
+          <div className="mt-5 pt-4 border-t border-ink-faint/15 text-xs text-ink-muted leading-relaxed">
             <span className="font-semibold text-ink block mb-1">{t('settingsPage.automaticPricingExample')}</span>
             {t('settingsPage.onXTough2Small45Large')}<br />
             = 3×45 + 1×60 + 20 = <span className="font-semibold text-ink">215.00 €</span>
@@ -2473,8 +2470,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               </div>
 
               <div>
-                <h2 className="text-base font-semibold text-ink mb-1">{t('settingsPage.clinicCosts')}</h2>
-                <p className="text-xs text-ink-faint mb-3 max-w-2xl leading-relaxed">
+                <h2 className="text-lg font-bold text-page-ink mb-1">{t('settingsPage.clinicCosts')}</h2>
+                <p className="text-sm text-page-muted mb-3 max-w-2xl leading-relaxed">
                   {t('settingsPage.whatTheWorkCostsUsNone')}
                 </p>
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start [&_section]:card [&_section]:p-4">

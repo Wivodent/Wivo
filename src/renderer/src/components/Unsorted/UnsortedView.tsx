@@ -44,24 +44,24 @@ export function UnsortedView() {
     return bridge?.onChanged(() => void refresh())
   }, [bridge, refresh])
 
-  if (!bridge) return <p className="p-6 text-sm text-ink-muted">{t('unsorted.desktopOnly')}</p>
+  if (!bridge) return <p className="card m-5 p-6 text-sm text-ink-muted">{t('unsorted.desktopOnly')}</p>
 
   return (
     <div className="h-full overflow-y-auto p-5 space-y-4">
       <div className="flex items-center gap-3">
-        <Inbox size={18} className="text-accent" aria-hidden="true" />
-        <h2 className="text-base font-semibold text-ink">{t('unsorted.unsorted')}</h2>
+        <Inbox size={18} className="text-page-ink" aria-hidden="true" />
+        <h2 className="text-base font-semibold text-page-ink">{t('unsorted.unsorted')}</h2>
         {/* What this page is, behind the "i": the name alone did not say it. */}
         <InfoButton label={t('unsorted.unsorted')} text={t('unsorted.intro')} />
-        <span className="ml-auto text-xs text-ink-muted truncate max-w-[40%]">{folder ?? t('unsorted.noFolder')}</span>
+        <span className="ml-auto text-xs text-page-muted truncate max-w-[40%]">{folder ?? t('unsorted.noFolder')}</span>
         <button type="button" onClick={async () => { await bridge.choose(); await refresh() }}
-          className="btn-ghost text-xs border border-ink-faint/30 flex items-center gap-1">
+          className="btn-on-page text-xs flex items-center gap-1">
           <FolderOpen size={12} aria-hidden="true" /> {folder ? t('unsorted.changeFolder') : t('unsorted.chooseFolder')}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
-      {folder && files.length === 0 && <p className="text-sm text-ink-muted">{t('unsorted.nothingWaiting')}</p>}
+      {folder && files.length === 0 && <p className="card p-5 text-sm text-ink-muted">{t('unsorted.nothingWaiting')}</p>}
       <ul className="space-y-2">
         {files.map(f => (
           <UnsortedRow key={f.key} file={f} jobs={jobs} onError={setError}

@@ -78,7 +78,7 @@ function CreateInvite() {
   }
 
   return (
-    <div className="card p-4 space-y-2">
+    <div className="border-t border-ink-faint/15 pt-4 space-y-2">
       <p className="text-sm font-semibold text-ink">{t('partners.inviteAPartner')}</p>
       <p className="text-xs text-ink-muted">{t('partners.inviteHelp')}</p>
       {code ? (
@@ -133,7 +133,7 @@ function EnterCode({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="card p-4 space-y-3">
+    <div className="border-t border-ink-faint/15 pt-4 space-y-3">
       <p className="text-sm font-semibold text-ink flex items-center gap-2"><KeyRound size={14} /> {t('partners.haveACode')}</p>
       {done ? (
         <p className="text-sm text-emerald-600">{t('partners.acceptedWaiting')}</p>
@@ -198,7 +198,7 @@ function PartnershipRow({ p, onChange }: { p: PartnerOrg; onChange: () => void }
   }
 
   return (
-    <div className="card p-3 flex flex-wrap items-center gap-3">
+    <div className="border-t border-ink-faint/15 py-3 flex flex-wrap items-center gap-3">
       <div>
         <p className="text-sm font-semibold text-ink">{p.name} <span className="text-ink-muted font-normal">· {p.country}</span></p>
         <p className="text-xs text-ink-muted">

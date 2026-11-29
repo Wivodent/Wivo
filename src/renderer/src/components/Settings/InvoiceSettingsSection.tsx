@@ -83,7 +83,7 @@ export function InvoiceSettingsSection({ onOpenClinic }: { onOpenClinic: () => v
         )}
       </div>
 
-      <div className="rounded-xl border border-ink-faint/20 p-3 space-y-1">
+      <div className="border-t border-ink-faint/15 pt-3 space-y-1">
         <p className="text-xs font-semibold text-ink">{t('invoiceSettings.clinicDetails', { language: languageName(lang) })}</p>
         {details.map(d => (
           <p key={d.label} className="flex items-center gap-2 text-xs">

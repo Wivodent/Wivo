@@ -15,7 +15,7 @@ export function ConflictBanner({ items = [], onReload, className = '', hint }: {
   hint?: string
 }): JSX.Element {
   return (
-    <div role="alert" className={`rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-3 ${className}`}>
+    <div role="alert" className={`rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-start gap-3 ${className}`}>
       <AlertTriangle size={18} aria-hidden="true" className="text-amber-600 flex-shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0 space-y-1">
         <p className="text-sm font-semibold text-ink">{t('conflict.someoneElseChanged')}</p>

@@ -47,8 +47,8 @@ export function MobileJob({ id, onClose }: { id: string; onClose: () => void }) 
 
   if (own) return <OwnJob job={own} onClose={onClose} />
   if (partner) return <SharedJob job={partner} onClose={onClose} />
-  if (isLoading || sharedLoading || byId.isLoading) return <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-accent" /></div>
-  return <p className="p-6 text-center text-sm text-ink-muted">{t('mobile.jobNotFound')}</p>
+  if (isLoading || sharedLoading || byId.isLoading) return <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-page-muted" /></div>
+  return <p className="p-6 text-center text-sm text-page-muted">{t('mobile.jobNotFound')}</p>
 }
 
 function SharedJob({ job, onClose }: { job: PartnerJob; onClose: () => void }) {
@@ -120,11 +120,12 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
           <Camera size={18} aria-hidden="true" /> {t('mobile.photoOntoJob')}
         </button>
       )}
-      {!canEdit && <p className="text-xs text-ink-muted">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>}
+      {!canEdit && <p className="text-xs text-page-muted">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>}
       {shooting && <PhoneCamera onFile={f => enqueueUpload(job.id, f, 'photo')} onClose={() => setShooting(false)} />}
 
-      <JobFiles jobId={job.id} />
-      <JobThread jobId={job.id} camera />
+      {/* Each in its own card on the page (Contrast, 2.3.2). */}
+      <div className="card p-3"><JobFiles jobId={job.id} /></div>
+      <div className="card p-3"><JobThread jobId={job.id} camera /></div>
 
       {/* Last, away from the thumb's usual path: as on the desk, Delete jobs and "Delete? Yes". */}
       <MobileDeleteJob jobId={job.id} jobCode={job.job_code} onDeleted={onClose} />

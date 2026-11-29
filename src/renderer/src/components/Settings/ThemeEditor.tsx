@@ -167,7 +167,7 @@ export function ThemeEditor() {
           const open = openGroup === group
           const tokens = THEME_TOKENS.filter(token => token.group === group)
           return (
-            <div key={group} className="overflow-hidden rounded-lg border border-ink-faint/20">
+            <div key={group} className="overflow-hidden border-t border-ink-faint/15 first:border-t-0">
               <button
                 type="button"
                 onClick={() => setOpenGroup(g => (g === group ? null : group))}

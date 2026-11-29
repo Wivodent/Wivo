@@ -160,7 +160,7 @@ export function PatientSearchPage({
               ? t('patients.noPatientHasGivenMarketingConsent')
               : t('patients.leftOutContactContacts', { marketable, patients, marketableCount: marketable.length, value: patients.length - marketable.length })
           }
-          className="btn-ghost border border-ink-faint/25 flex-shrink-0 disabled:opacity-40"
+          className="btn-on-page flex-shrink-0 disabled:opacity-40"
         >
           <Download size={14} />
           {t('patients.marketingContacts')} ({marketable.length})
@@ -211,14 +211,14 @@ export function PatientSearchPage({
         <button
           onClick={onBackfill}
           disabled={backfilling}
-          className="btn-ghost text-xs border border-dashed border-accent/40 text-accent hover:bg-accent/10"
+          className="btn-on-page text-xs border-dashed"
           title={t('patients.createsPatientRecordsFromTheNames')}
         >
           {backfilling ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
           {t('patients.linkToPatientsJobJobs', { unlinkedCount })}
         </button>
       )}
-      {backfillMsg && <p className="text-xs text-accent font-medium">{backfillMsg}</p>}
+      {backfillMsg && <p className="text-xs text-page-ink font-medium">{backfillMsg}</p>}
 
       {actionError && (
         <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 p-3">

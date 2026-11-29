@@ -429,7 +429,7 @@ export function WorkersPage() {
   if (!isOwner) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <p className="text-ink-muted">{t('workers.onlyTheClinicOwnerCanManage')}</p>
+        <p className="text-page-muted">{t('workers.onlyTheClinicOwnerCanManage')}</p>
       </div>
     )
   }
@@ -456,7 +456,7 @@ export function WorkersPage() {
             )}
             {loading ? (
               <div className="flex justify-center py-8">
-                <Loader2 size={20} className="text-accent animate-spin" />
+                <Loader2 size={20} className="text-page-muted animate-spin" />
               </div>
             ) : workers.map(w => (
               <button
@@ -464,7 +464,7 @@ export function WorkersPage() {
                 onClick={() => setSelectedId(w.id)}
                 className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors ${
                   selectedId === w.id
-                    ? 'bg-accent/10 border-accent/30 text-ink'
+                    ? 'bg-accent-light border-accent text-ink ring-2 ring-accent/40'
                     : 'bg-bg-card border-ink-faint/15 text-ink-muted hover:border-ink-faint/30'
                 }`}
               >
@@ -485,7 +485,7 @@ export function WorkersPage() {
             {/* Invite button */}
             <button
               onClick={() => setShowInvite(true)}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-ink-faint/30 text-ink-muted hover:border-accent hover:text-accent transition-colors text-sm"
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-dashed border-ink-faint/30 bg-bg-card text-ink-muted hover:border-accent hover:text-accent transition-colors text-sm"
             >
               <UserPlus size={14} />
               {t('workers.addStaffMember')}
@@ -496,8 +496,8 @@ export function WorkersPage() {
           <div className="flex-1 min-w-0">
             {!selected ? (
               <div className="flex flex-col items-center justify-center py-12 text-center gap-2">
-                <Shield size={28} className="text-ink-faint" />
-                <p className="text-sm text-ink-muted">{t('workers.pickAStaffMemberToView')}</p>
+                <Shield size={28} className="text-page-muted" />
+                <p className="text-sm text-page-muted">{t('workers.pickAStaffMemberToView')}</p>
               </div>
             ) : selected.role === 'owner' ? (
               <div className="card p-5">
@@ -699,7 +699,7 @@ export function WorkersPage() {
                 )}
                 <div className="space-y-1">
                   {(showAllRemoved ? removed : recentlyRemoved).map(r => (
-                    <div key={r.id} className="flex items-center gap-2 text-sm px-2 py-1.5 rounded-lg border border-ink-faint/15">
+                    <div key={r.id} className="flex items-center gap-2 text-sm py-2 border-t border-ink-faint/15 first:border-t-0">
                       <div className="min-w-0 flex-1">
                         <p className="text-ink truncate">{r.full_name || '—'}</p>
                         <p className="text-[11px] text-ink-faint truncate">

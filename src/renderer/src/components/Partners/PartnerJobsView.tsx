@@ -31,8 +31,8 @@ export function PartnerJobsView() {
     <div className="h-full flex overflow-hidden">
       <div className="flex-1 flex flex-col overflow-hidden p-4 gap-3">
         <div className="flex items-center gap-3">
-          <Handshake className="text-accent" size={18} aria-hidden="true" />
-          <h2 className="text-base font-semibold text-ink">{t('partners.sharedWithUs')}</h2>
+          <Handshake className="text-page-ink" size={18} aria-hidden="true" />
+          <h2 className="text-base font-semibold text-page-ink">{t('partners.sharedWithUs')}</h2>
           <label className="ml-auto relative">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <input value={search} onChange={e => setSearch(e.target.value)}
@@ -42,13 +42,13 @@ export function PartnerJobsView() {
         </div>
 
         {error ? (
-          <p role="alert" className="text-sm text-rose-500">{describeError(error)}</p>
+          <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{describeError(error)}</p>
         ) : isLoading ? (
-          <p className="text-sm text-ink-muted">{t('partners.loading')}</p>
+          <p className="card p-5 text-sm text-ink-muted">{t('partners.loading')}</p>
         ) : jobs.length === 0 ? (
-          <p className="text-sm text-ink-muted">{search ? t('partners.noJobMatches') : t('partners.nothingSharedYet')}</p>
+          <p className="card p-5 text-sm text-ink-muted">{search ? t('partners.noJobMatches') : t('partners.nothingSharedYet')}</p>
         ) : (
-          <div className="overflow-y-auto">
+          <div className="card overflow-y-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-[11px] uppercase tracking-wider text-ink-muted">
                 <tr>

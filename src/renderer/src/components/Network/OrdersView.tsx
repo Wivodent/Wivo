@@ -114,11 +114,11 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
     <div className="mx-auto max-w-6xl space-y-5 p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
-            <Inbox size={26} className="text-accent" aria-hidden="true" /> {t('orders.heading')}
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-page-ink">
+            <Inbox size={26} className="text-page-ink" aria-hidden="true" /> {t('orders.heading')}
             <InfoButton label={t('orders.heading')} text={t('orders.titleInfo')} />
           </h1>
-          <p className="text-base text-ink-muted">{t('orders.subtitle')}</p>
+          <p className="text-base text-page-muted">{t('orders.subtitle')}</p>
         </div>
         {isOwner && settings.isFetched && (
           <div className="card flex flex-wrap items-center gap-2 px-4 py-2" data-testid="orders-state">
@@ -129,7 +129,7 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
         )}
       </div>
 
-      {isOwner && configured && !on && <p className="text-base text-ink-muted">{t('orders.offHint')}</p>}
+      {isOwner && configured && !on && <p className="card p-5 text-base text-ink-muted">{t('orders.offHint')}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t('orders.statNew')} value={perTab.new} sub={t('orders.statNewSub')} strong onClick={() => setTab('new')} />
@@ -161,7 +161,7 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
 
         <div className="space-y-5">
           {requests.length > 0 && (
-            <section ref={requestsRef} className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-500/10 p-4">
+            <section ref={requestsRef} className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
               <h2 className="flex items-center gap-2 text-lg font-bold text-ink">{t('orders.requests')}
                 <InfoButton label={t('orders.requests')} text={t('orders.requestsInfo')} /></h2>
               {requests.map(c => <RequestCard key={c.id} client={c} canDecide={isOwner} />)}

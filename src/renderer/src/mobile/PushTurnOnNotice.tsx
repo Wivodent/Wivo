@@ -34,7 +34,7 @@ export function PushTurnOnNotice() {
 
   if (!show) return null
   return (
-    <div role="status" className="flex items-center gap-2 border-b border-accent/20 bg-accent/10 px-3 py-2 text-xs text-ink">
+    <div role="status" className="flex items-center gap-2 border-b border-accent/20 bg-accent-light px-3 py-2 text-xs text-ink">
       <BellRing size={14} className="flex-shrink-0 text-accent" aria-hidden="true" />
       <span className="flex-1">{error ?? t('mobile.pushOffNotice')}</span>
       <button type="button" onClick={() => void turnOn()} disabled={busy}

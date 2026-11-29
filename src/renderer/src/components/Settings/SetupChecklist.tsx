@@ -105,8 +105,8 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
         {steps.map(s => (
           <li
             key={s.key}
-            className={`flex items-center justify-between gap-3 min-h-[60px] rounded-xl pl-4 pr-2 ${
-              s.done ? 'border border-ink-faint/20 text-ink-muted' : 'border-2 border-amber-300 bg-amber-50/60 text-ink font-semibold'
+            className={`flex items-center justify-between gap-3 min-h-[60px] pr-2 border-t border-ink-faint/15 first:border-t-0 ${
+              s.done ? 'text-ink-muted' : 'text-ink font-semibold'
             }`}
           >
             <span className="flex items-center gap-3 text-base">

@@ -69,12 +69,12 @@ export function StockView({ jobs }: { jobs: Job[] }) {
       <div className="flex-1 flex flex-col overflow-hidden p-4 gap-3">
         <InventoryBanner onOpen={() => setTab('inventory')} />
         <div className="flex items-center gap-3">
-          <Package className="text-accent" size={18} aria-hidden="true" />
-          <h2 className="text-base font-semibold text-ink">{t('stock.stock')}</h2>
+          <Package className="text-page-ink" size={18} aria-hidden="true" />
+          <h2 className="text-base font-semibold text-page-ink">{t('stock.stock')}</h2>
           <div className="flex gap-1 ml-2" role="tablist">
             {tabs.map(x => (
               <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)}
-                className={`px-3 py-1.5 rounded-lg text-sm ${tab === x.key ? 'bg-bg-sidebar text-ink font-semibold' : 'text-ink-muted hover:text-ink'}`}>
+                className={`px-3 py-1.5 rounded-lg text-sm ${tab === x.key ? 'bg-bg-sidebar text-ink font-semibold' : 'text-page-muted hover:text-page-ink'}`}>
                 {x.label}
               </button>
             ))}
@@ -100,7 +100,7 @@ export function StockView({ jobs }: { jobs: Job[] }) {
                 <option value="all">{t('stock.allCategories')}</option>
                 {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select>
-              <label className="flex items-center gap-2 text-sm text-ink-soft">
+              <label className="flex items-center gap-2 text-sm text-page-ink">
                 <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
                 {t('stock.showEmpty')}
               </label>
@@ -123,13 +123,13 @@ export function StockView({ jobs }: { jobs: Job[] }) {
             )}
 
             {error ? (
-              <p role="alert" className="text-sm text-rose-500">{describeError(error)}</p>
+              <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{describeError(error)}</p>
             ) : isLoading ? (
-              <p className="text-sm text-ink-muted">{t('stock.loading')}</p>
+              <p className="card p-5 text-sm text-ink-muted">{t('stock.loading')}</p>
             ) : shown.length === 0 ? (
-              <p className="text-sm text-ink-muted">{rows.length === 0 ? t('stock.empty') : t('stock.noMatches')}</p>
+              <p className="card p-5 text-sm text-ink-muted">{rows.length === 0 ? t('stock.empty') : t('stock.noMatches')}</p>
             ) : (
-              <div className="overflow-y-auto">
+              <div className="card overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="text-left text-[11px] uppercase tracking-wider text-ink-muted">
                     <tr>

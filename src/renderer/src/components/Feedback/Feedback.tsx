@@ -251,7 +251,7 @@ export function FeedbackStats({ jobs }: { jobs: readonly Job[] }) {
   const rated = ratingsByPerson(ratings)
   return (
     <section className="space-y-3" aria-label={t('feedback.statsTitle')}>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t('feedback.statsTitle')}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-page-muted">{t('feedback.statsTitle')}</h3>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card p-4">
           <p className="mb-0.5 text-sm font-semibold text-ink">{t('feedback.remakesByPerson')}</p>

@@ -5201,4 +5201,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'convertStep.groupName': "Etapid",
   'convertStep.archivedBadge': "Arhiveeritud: uutel töödel peidus",
   'convertStep.useAgain': "Kasuta uuesti",
+  'settingsPage.vATRateAndTerms': "Käibemaks ja maksetähtaeg",
+  'payrollTabs.previousMonth': "Eelmine kuu",
+  'payrollTabs.nextMonth': "Järgmine kuu",
 }

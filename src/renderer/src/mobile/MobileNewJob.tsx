@@ -65,8 +65,10 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
 
   return (
     <main className="space-y-4 p-3">
-      <h1 className="text-lg font-semibold">{t('mobile.newJob')}</h1>
+      <h1 className="text-lg font-semibold text-page-ink">{t('mobile.newJob')}</h1>
 
+      {/* The form in one card on the page (Contrast, 2.3.2). */}
+      <div className="card p-4 space-y-4">
       <div>
         <label htmlFor="m-patient" className={LABEL}>{t('mobile.patientName')}</label>
         <input id="m-patient" className={FIELD} value={state.patient?.name ?? ''} autoComplete="off"
@@ -132,16 +134,17 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
           {t('wizard.model')}
         </label>
       </fieldset>
+      </div>
 
-      <WorkflowSection state={state} patch={patch} isPhone />
+      <WorkflowSection state={state} patch={patch} isPhone asCard />
 
       {showErrors && problems.length > 0 && (
-        <div role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-600">
+        <div role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
           <p className="font-medium">{t('mobile.fixFirst')}</p>
           <ul className="list-disc pl-5">{problems.map((p, i) => <li key={i}>{p.message}</li>)}</ul>
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       <button type="button" onClick={() => void create()} disabled={createJob.isPending}
         className="btn-primary flex w-full items-center justify-center gap-2 py-3 text-base">

@@ -5215,6 +5215,9 @@ export const en = {
   'convertStep.groupName': "Steps",
   'convertStep.archivedBadge': "Archived: hidden from new jobs",
   'convertStep.useAgain': "Use again",
+  'settingsPage.vATRateAndTerms': "VAT and payment terms",
+  'payrollTabs.previousMonth': "Previous month",
+  'payrollTabs.nextMonth': "Next month",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

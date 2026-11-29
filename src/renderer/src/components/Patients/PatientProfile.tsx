@@ -196,7 +196,7 @@ export function PatientProfile({
       <div className="px-6 py-5 space-y-4">
         <button
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-accent transition-colors"
+          className="flex items-center gap-1.5 text-sm font-medium text-page-muted hover:text-page-ink transition-colors"
         >
           <ArrowLeft size={15} />
           {t('patients.allPatients')}

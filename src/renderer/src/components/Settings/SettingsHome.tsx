@@ -45,7 +45,7 @@ function TileGroup({ title, tiles, cols }: { title: string; tiles: Tile[]; cols:
   if (tiles.length === 0) return null
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-bold text-ink-soft uppercase tracking-wider">{title}</h3>
+      <h3 className="text-sm font-bold text-page-muted uppercase tracking-wider">{title}</h3>
       <div className={`grid grid-cols-1 sm:grid-cols-2 ${cols} gap-3.5`}>
         {tiles.map(tile => {
           const cls = `text-left rounded-2xl p-5 flex flex-col gap-1.5 min-h-[92px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent ${
@@ -135,7 +135,7 @@ export function SettingsHome({ allowed, onOpenGroup, onOpenView, onOpenCatalogue
       )}
 
       <div>
-        <p className="text-sm text-ink-muted">{t('settingsPage.settings')}</p>
+        <p className="text-sm text-page-muted">{t('settingsPage.settings')}</p>
         <h1 className="text-3xl font-bold text-page-ink">{t('settingsHome.title')}</h1>
       </div>
 
@@ -149,10 +149,10 @@ export function SettingsHome({ allowed, onOpenGroup, onOpenView, onOpenCatalogue
       </div>
       <TileGroup title={t('settingsHome.groupMine')} tiles={mineTiles} cols="lg:grid-cols-3" />
 
-      {advanced && <p className="text-sm text-ink-muted">{t('settingsHome.advancedNote')}</p>}
+      {advanced && <p className="text-sm text-page-muted">{t('settingsHome.advancedNote')}</p>}
       {isOwner && hidden && (
         <button type="button" onClick={() => { try { localStorage.removeItem(`wivo.setupHidden.${auth.clinicId ?? 'none'}`) } catch { /* private mode */ } setHidden(false) }}
-          className="text-sm text-accent hover:underline">
+          className="text-sm text-page-ink hover:underline">
           {t('settingsHome.showSetup')}
         </button>
       )}

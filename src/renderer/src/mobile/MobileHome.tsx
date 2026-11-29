@@ -76,7 +76,7 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
           <Plus size={18} aria-hidden="true" /> {t('mobile.newJob')}
         </button>
       )}
-      {notFound && <p role="alert" className="text-sm text-red-700 px-1">{t('mobile.noJobFound', { q: query.trim() })}</p>}
+      {notFound && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{t('mobile.noJobFound', { q: query.trim() })}</p>}
 
       <div role="tablist" className="flex gap-1 rounded-xl bg-bg-sidebar p-1">
         {tabs.map(tb => (
@@ -88,9 +88,9 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
       </div>
 
       {isLoading ? (
-        <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-accent" /></div>
+        <div className="grid place-items-center py-10"><Loader2 className="animate-spin text-page-muted" /></div>
       ) : items.length === 0 ? (
-        <p className="py-10 text-center text-sm text-ink-muted">{query ? t('mobile.nothingFound') : t('mobile.noJobs')}</p>
+        <p className="py-10 text-center text-sm text-page-muted">{query ? t('mobile.nothingFound') : t('mobile.noJobs')}</p>
       ) : (
         <ul className="space-y-2">
           {items.map(i => <JobRow key={`${i.kind}:${i.id}`} item={i} activity={i.kind === 'own' ? activity.get(i.id) : undefined} onOpen={() => onOpen(i.id)} />)}

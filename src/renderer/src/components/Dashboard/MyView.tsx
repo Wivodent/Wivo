@@ -65,20 +65,20 @@ export function MyView({ jobs, period, window, role }: MyViewProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] text-ink-faint">
+        <p className="text-[11px] text-page-muted">
           {t('dashboard.panelPanels', { panels, panelsCount: panels.length })} · {presetKey ? PRESET_BY_KEY[presetKey]?.label ?? t('dashboard.custom') : t('dashboard.custom')}
           {editing && t('dashboard.dragToRearrangeOrResize')}
         </p>
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => setEditing(e => !e)}
-            className={`btn-ghost text-xs border ${
+            className={`btn-on-page text-xs ${
               editing ? 'border-accent text-accent' : 'border-ink-faint/25'
             }`}
           >
             {editing ? <><Check size={13} /> {t('dashboard.done')}</> : <><LayoutGrid size={13} /> {t('dashboard.arrange')}</>}
           </button>
-          <button onClick={() => setPicking(true)} className="btn-ghost text-xs border border-ink-faint/25">
+          <button onClick={() => setPicking(true)} className="btn-on-page text-xs">
             <Sliders size={13} /> {t('dashboard.customise')}
           </button>
         </div>
@@ -135,7 +135,7 @@ export function MyView({ jobs, period, window, role }: MyViewProps) {
       )}
 
       {panels.length > 0 && (
-        <p className="text-[10px] text-ink-faint leading-relaxed">
+        <p className="text-[10px] text-page-muted leading-relaxed">
           {t('dashboard.everyPanelUsesThePeriodSelected', { PANEL_BY_ID })}
         </p>
       )}

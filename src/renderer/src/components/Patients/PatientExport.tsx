@@ -93,7 +93,7 @@ export function PatientExport({ patient, jobs }: { patient: Patient; jobs: Job[]
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="card p-4 flex items-center gap-3">
       <button type="button" onClick={run} disabled={busy}
         className="btn-ghost text-xs border border-ink-faint/30 flex items-center gap-1.5 disabled:opacity-50">
         {busy ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <PackageOpen size={12} aria-hidden="true" />}

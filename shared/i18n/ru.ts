@@ -2375,4 +2375,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'settingsPage.theme': "Тема",
   'settingsPage.settings': "Настройки",
   'useSettings.light': "Светлая",
+  'settingsPage.vATRateAndTerms': "НДС и срок оплаты",
+  'payrollTabs.previousMonth': "Предыдущий месяц",
+  'payrollTabs.nextMonth': "Следующий месяц",
 }

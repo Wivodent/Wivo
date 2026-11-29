@@ -132,7 +132,7 @@ export function CustomersView({ focus }: { focus?: { customerId?: string; n: num
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto bg-bg-card">
         {isLoading ? (
           <p className="text-sm text-ink-faint p-6">{t('customers.loading')}</p>
         ) : shown.length === 0 ? (
