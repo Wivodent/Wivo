@@ -12,11 +12,18 @@ const catalog = [
 ] as CatalogueItem[]
 
 describe('the Network case builder', () => {
-  it('empty: the chart (32 teeth), the brushes, quick jobs, and what to do', () => {
+  it('empty: the chart (the clinic 28 teeth), the brushes, quick jobs, and what to do', () => {
     const html = renderToStaticMarkup(<NetworkCaseBuilder catalog={catalog} kase={EMPTY_CASE} onChange={() => {}} />)
-    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(32)
+    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(28)
     expect(html).toContain(t('networkCase.noItems'))
     expect(html).toContain('All-on-4')
+  })
+
+  it('the receiving clinic tooth chart: 32 when it chose 32; a case with a wisdom tooth always shows all 32', () => {
+    const with32 = catalog.map(c => ({ ...c, tooth_chart: 32 as const }))
+    expect((renderToStaticMarkup(<NetworkCaseBuilder catalog={with32} kase={EMPTY_CASE} onChange={() => {}} />).match(/data-case-fdi=/g) ?? []).length).toBe(32)
+    const wisdom = applyRestoration(EMPTY_CASE, [48], { restoration: 'crown', too: 'Zirconia crown' }).state
+    expect(renderToStaticMarkup(<NetworkCaseBuilder catalog={catalog} kase={wisdom} onChange={() => {}} />)).toContain('data-case-fdi="48"')
   })
 
   it('with an item: its work from the catalogue, the work\'s options, shade and material', () => {

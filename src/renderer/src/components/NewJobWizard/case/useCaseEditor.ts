@@ -22,7 +22,7 @@ import type { WorkType } from '@shared/pricing/workTypes'
 import {
   EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
   applyRestoration, extendItem, shrinkItem, ownerOf, teethOf, removeItem, toggleImplant,
-  resolveSpec, resolveItems, withImplantCodes, archOf, rowOf, span, chartOrder,
+  resolveSpec, resolveItems, withImplantCodes, archOf, span, chartOrder, chartTeeth,
   type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
   type Method, type Restoration, type Shade,
 } from '@shared/case'
@@ -55,10 +55,12 @@ const HISTORY_LIMIT = 100
 
 export interface Mods { shift?: boolean; ctrl?: boolean }
 
-export function useCaseEditor({ state, patch, catalog, types }: {
+export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }: {
   state: NewJobState
   patch: (p: Partial<NewJobState>) => void
   catalog: CaseCatalog
+  /** The clinic's tooth chart (Settings → Case setup): 28 (no wisdom teeth) or 32. */
+  toothChart?: 28 | 32
   types: readonly WorkType[]
 }) {
   const kase: CaseState = state.case ?? EMPTY_CASE
@@ -74,6 +76,10 @@ export function useCaseEditor({ state, patch, catalog, types }: {
   }))
   /** The item the current brush stroke series is adding to; a new brush or new options start a new one. */
   const brushItem = useRef<string | null>(null)
+  /** "Show wisdom teeth" on a 28-tooth chart, for this job. */
+  const [showWisdom, setShowWisdom] = useState(false)
+  /** The teeth the chart shows; a whole jaw is these (a case with a wisdom tooth shows all 32). */
+  const chart = useMemo(() => chartTeeth(toothChart, kase, showWisdom), [toothChart, kase, showWisdom])
   /** Items whose work type was chosen by hand: a change of material does not re-pick it. */
   const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set())
 
@@ -148,13 +154,13 @@ export function useCaseEditor({ state, patch, catalog, types }: {
   const applyTo = useCallback((teeth: readonly number[], restoration: Restoration, extra?: Partial<CaseSpec>) => {
     if (teeth.length === 0) return null
     const s = { ...caseSpecOf(specs[CATEGORY_OF[restoration]], restoration), ...(extra ?? {}) }
-    const r = applyRestoration(kase, teeth, s)
+    const r = applyRestoration(kase, teeth, s, { row: chart.row })
     commit(r.state, r.made)
     setSelection([])
     setAnchor(null)
     if (r.made[0]) setActiveId(r.made[0])
     return r.made[0] ?? null
-  }, [caseSpecOf, specs, kase, commit])
+  }, [caseSpecOf, specs, kase, commit, chart])
 
   /** Several applies as one Undo step (quick jobs on both jaws). */
   const applyMany = useCallback((steps: { teeth: number[]; spec: CaseSpec }[]) => {
@@ -162,14 +168,14 @@ export function useCaseEditor({ state, patch, catalog, types }: {
     const made: string[] = []
     for (const st of steps) {
       const base = caseSpecOf(specs[CATEGORY_OF[st.spec.restoration]], st.spec.restoration)
-      const r = applyRestoration(next, st.teeth, { ...base, ...st.spec, implant: { ...(base.implant ?? {}), ...(st.spec.implant ?? {}) } })
+      const r = applyRestoration(next, st.teeth, { ...base, ...st.spec, implant: { ...(base.implant ?? {}), ...(st.spec.implant ?? {}) } }, { row: chart.row })
       next = r.state
       made.push(...r.made)
     }
     commit(next, made)
     setSelection([])
     if (made[0]) setActiveId(made[0])
-  }, [kase, caseSpecOf, specs, commit])
+  }, [kase, caseSpecOf, specs, commit, chart])
 
   /** The selection's owner when every selected tooth is in that one item. */
   const ownerOfSelection = useCallback((sel: number[], c: CaseState = kase): string | null => {
@@ -198,7 +204,7 @@ export function useCaseEditor({ state, patch, catalog, types }: {
       // An arch appliance: a second click on the same jaw takes it off.
       const there = kase.items.find(i => i.restoration === r && teethOf(i).some(t => archOf(t) === archOf(tooth)))
       if (there) { commit(removeItem(kase, there.id)); return }
-      applyTo([...rowOf(archOf(tooth))], r)
+      applyTo([...chart.row(archOf(tooth))], r)
       return
     }
     if (r === 'bar') {
@@ -229,7 +235,7 @@ export function useCaseEditor({ state, patch, catalog, types }: {
       return
     }
     brushItem.current = applyTo([tooth], r)
-  }, [brush, specs, kase, select, commit, applyTo, anchor])
+  }, [brush, specs, kase, select, commit, applyTo, anchor, chart])
 
   /** A sweep (drag) across teeth, as one change. `adding` false when it started on a tooth already painted. */
   const paintSweep = useCallback((teeth: number[], startTooth: number) => {
@@ -264,6 +270,7 @@ export function useCaseEditor({ state, patch, catalog, types }: {
 
   return {
     kase, commit, undo, redo, canUndo: past.length > 0, canRedo: future.length > 0,
+    chart, showWisdom, setShowWisdom,
     selection, setSelection, anchor, activeId, setActiveId, active,
     brush, setBrush, spec, specs, setBrushSpec, caseSpecOf,
     applyTo, applyMany, select, paintTooth, paintSweep,

@@ -32,6 +32,8 @@ export interface ToothMenuActions {
   edit: (itemId: string) => void
   removeItem: (itemId: string) => void
   clear: (teeth: number[]) => void
+  /** A 28-tooth chart: show the wisdom teeth for this job. Absent: they show already. */
+  showWisdom?: () => void
 }
 
 export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
@@ -150,6 +152,11 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
       <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.clear(teeth))}>
         {t('caseChart.clearTeeth')}
       </button>
+      {actions.showWisdom && (
+        <button type="button" role="menuitem" className={itemCls} onClick={run(actions.showWisdom)}>
+          {t('caseChart.showWisdom')}
+        </button>
+      )}
     </div>
   )
 }

@@ -61,3 +61,41 @@ export function teethLabel(teeth: readonly number[]): string {
   flush()
   return parts.join(', ')
 }
+
+/** The wisdom teeth (third molars). */
+export const WISDOM: ReadonlySet<number> = new Set([18, 28, 38, 48])
+
+/** Settings → Case setup → Tooth chart: 28 teeth (no wisdom teeth, the default) or 32. */
+export type ToothChartMode = 28 | 32
+export const isToothChartMode = (v: unknown): v is ToothChartMode => v === 28 || v === 32
+
+/** The teeth a chart shows, by jaw in chart order, and the artwork it uses. */
+export interface ChartTeeth {
+  layout: ToothChartMode
+  upper: number[]
+  lower: number[]
+  all: number[]
+  /** A jaw's visible teeth: what a whole-jaw appliance covers and Upper / Lower selects. */
+  row: (arch: Arch) => number[]
+}
+
+/** Does this case say anything about a wisdom tooth (an item or a missing tooth)? */
+export function caseHasWisdom(kase: { items: readonly { hambad: string }[]; missing: readonly number[] }): boolean {
+  return kase.missing.some(t => WISDOM.has(t)) || kase.items.some(i => parseTeeth(i.hambad).some(t => WISDOM.has(t)))
+}
+
+/**
+ * What the chart shows. 32: every tooth. 28: no wisdom teeth, unless the case
+ * already names one (an old job, a Network order: data is never hidden) or
+ * the person asked for them on this job ("Show wisdom teeth"); then all 32.
+ */
+export function chartTeeth(
+  mode: ToothChartMode,
+  kase: { items: readonly { hambad: string }[]; missing: readonly number[] },
+  showWisdom = false,
+): ChartTeeth {
+  const full = mode === 32 || showWisdom || caseHasWisdom(kase)
+  const upper = full ? [...UPPER] : UPPER.filter(t => !WISDOM.has(t))
+  const lower = full ? [...LOWER] : LOWER.filter(t => !WISDOM.has(t))
+  return { layout: full ? 32 : 28, upper, lower, all: [...upper, ...lower], row: arch => (arch === 'upper' ? upper : lower) }
+}

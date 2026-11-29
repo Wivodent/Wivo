@@ -22,6 +22,7 @@ const book = { workTypes: TYPES, materialPrices: {}, hambaHind: 0, kiirtooKordaj
 vi.mock('@/stores/useSettings', () => ({
   useWorkTypes: () => ({ types: TYPES }),
   useCaseCatalog: () => catalog,
+  useToothChart: () => 28,
   useSettings: () => ({ settings: { masinad: ['Ceramill Motion', 'SprintRay Pro'], tooValikud: [] } }),
 }))
 vi.mock('@/stores/useUiPrefs', () => ({ useOdontogramView: () => 'flat', setOdontogramView: () => {} }))
@@ -60,11 +61,22 @@ const stepProps = (state: NewJobState) => ({
 describe('step 2 — Teeth & work', () => {
   it('an empty case: the rail, the chart, quick jobs and the start help', () => {
     const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
-    expect(html).toContain('data-case-fdi="18"')
-    expect(html).toContain('data-case-fdi="38"')
-    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(32)
+    // The clinic's chart is 28 teeth: no wisdom teeth; the mouth map's art and numbers.
+    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(28)
+    expect(html).not.toContain('data-case-fdi="18"')
+    expect(html).toContain('data-chart="mouth-map"')
+    expect(html).toMatch(/mouthmap\/28\/gum@/)
+    expect(html).toMatch(/mouthmap\/28\/11@2x/)
+    expect(html).toContain(t('mouthMap.molars'))
     expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
     expect(html).toContain('All-on-4')
+  })
+
+  it('a case with a wisdom tooth shows all 32 on the 32-tooth art, even on a 28-tooth chart', () => {
+    const c = applyRestoration(EMPTY_CASE, [38], { restoration: 'crown', too: 'Kroon' }).state
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(c))} />)
+    expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(32)
+    expect(html).toMatch(/mouthmap\/32\/38@2x/)
   })
 
   it('a case: every item in the legend and Case details, prices from the book, the steps that follow', () => {

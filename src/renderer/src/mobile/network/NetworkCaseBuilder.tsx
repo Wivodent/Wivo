@@ -42,7 +42,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     setState(s => ({ ...s, ...p }))
     if (p.case) onChange(p.case)
   }, [onChange])
-  const editor = useCaseEditor({ state, patch, catalog: materials, types })
+  // The receiving clinic's tooth chart (its catalogue says it, sql/158); a clinic before that: 28.
+  const toothChart = catalog.find(c => c.tooth_chart === 32) ? 32 : 28
+  const editor = useCaseEditor({ state, patch, catalog: materials, types, toothChart })
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
   const colors = useMemo(() => new Map(editor.kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [editor.kase.items])
   const k = editor.kase
@@ -56,6 +58,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(k, id)),
     clear: teeth => { editor.commit(resetTeeth(k, teeth)); editor.setSelection([]) },
+    ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
   const change = (id: string, p: Partial<CaseItem>) => editor.commit(updateItem(k, id, p))
 
@@ -85,7 +88,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
           )}
         </div>
         <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
-          mirror={false} minWidth={600} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
+          mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
         {editor.brush === 'select' && editor.selection.length > 0 && (
           <div className="space-y-1.5">

@@ -33,6 +33,7 @@ import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
 import { setThemePref } from './useUiPrefs'
 import { normaliseCatalog, type CaseCatalog } from '@shared/case/catalog'
+import { isToothChartMode } from '@shared/case/teeth'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 // Bump key when structure changes so old storage is discarded cleanly
@@ -192,6 +193,8 @@ export interface WivoSettings {
    * defaults. Undefined: never edited. In `pricing` (no new column).
    */
   caseCatalog?: Partial<CaseCatalog>
+  /** Settings → Case setup → Tooth chart: 28 teeth (no wisdom teeth) or 32. Undefined: 28. In `pricing`. */
+  toothChart?: 28 | 32
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.
@@ -560,6 +563,7 @@ function loadSettings(): WivoSettings {
       kapslimasinad: strList(stored.kapslimasinad, def.kapslimasinad),
       tooValikud: normaliseOptions(stored.tooValikud),
       caseCatalog: stored.caseCatalog && typeof stored.caseCatalog === 'object' ? normaliseCatalog(stored.caseCatalog) : undefined,
+      toothChart: isToothChartMode(stored.toothChart) ? stored.toothChart : undefined,
       materjalid: strList(stored.materjalid, def.materjalid),
       tooTuubid: (() => {
         const base = mergeLegacyPrices(
@@ -746,6 +750,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     // Cleaned like the local copy. A row written by a version before 2.2.0
     // has no library: what is here is kept, and written back on the next
     // price change, rather than wiped.
+    toothChart: row.pricing ? (isToothChartMode((row.pricing as { toothChart?: unknown }).toothChart) ? (row.pricing as { toothChart: 28 | 32 }).toothChart : undefined) : prev.toothChart,
     // The case catalog as the clinic saved it; a row without one keeps none.
     caseCatalog: row.pricing && (row.pricing as { caseCatalog?: unknown }).caseCatalog && typeof (row.pricing as { caseCatalog?: unknown }).caseCatalog === 'object'
       ? normaliseCatalog((row.pricing as { caseCatalog?: unknown }).caseCatalog)
@@ -919,6 +924,11 @@ export function useSettings() {
   /** The option library, whole (Settings → Prices → Options). */
   const setTooValikud = useCallback((items: WorkOption[]) => {
     setSettings(prev => ({ ...prev, tooValikud: items }), ['pricing'])
+  }, [setSettings])
+
+  /** Settings → Case setup → Tooth chart (clinic-wide). */
+  const setToothChart = useCallback((mode: 28 | 32) => {
+    setSettings(prev => ({ ...prev, toothChart: mode }), ['pricing'])
   }, [setSettings])
 
   /** The case catalog, whole (Settings → Case setup). */
@@ -1207,7 +1217,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, addCatalogueType, setPaneeliSuund,
+    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
@@ -1243,6 +1253,12 @@ export function useWorkTypes() {
     label: (too: string | null | undefined) => workTypeLabelIn(too, types),
     present: (toos: (string | null | undefined)[]) => workTypesPresentIn(toos, types),
   }
+}
+
+/** The clinic's tooth chart: 28 teeth (the default) or 32 (Settings → Case setup). */
+export function useToothChart(): 28 | 32 {
+  const settings = useSyncExternalStore(subscribe, getSnapshot)
+  return settings.toothChart ?? 28
 }
 
 /** The clinic's case catalog, with the defaults for every section it has not saved. */

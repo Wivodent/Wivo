@@ -19,9 +19,9 @@ import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
 import {
-  ITEM_COLORS, UPPER, LOWER, togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing,
+  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing,
 } from '@shared/case'
-import { useSettings, useWorkTypes, useCaseCatalog } from '../stores/useSettings'
+import { useSettings, useWorkTypes, useCaseCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
 import { useCreateWorkflowJob } from '../hooks/useJobs'
 import { useCustomers } from '../hooks/useCustomers'
@@ -63,7 +63,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const inFlight = useRef(false)
   const patch = useCallback((p: Partial<NewJobState>) => setState(s => ({ ...s, ...p })), [])
 
-  const editor = useCaseEditor({ state, patch, catalog, types })
+  const toothChart = useToothChart()
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart })
   const kase = editor.kase
   const book = useWizardPriceBook(state)
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
@@ -85,6 +86,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
+    ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
 
   async function create() {
@@ -143,15 +145,15 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       <div className="card p-3 space-y-3">
         <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={TOOL} onClick={() => editor.setSelection([...UPPER])}>{t('caseEditor.upper')}</button>
-          <button type="button" className={TOOL} onClick={() => editor.setSelection([...LOWER])}>{t('caseEditor.lower')}</button>
-          <button type="button" className={TOOL} onClick={() => editor.setSelection([...UPPER, ...LOWER])}>{t('caseEditor.all')}</button>
+          <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.upper)}>{t('caseEditor.upper')}</button>
+          <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.lower)}>{t('caseEditor.lower')}</button>
+          <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.all)}>{t('caseEditor.all')}</button>
           <button type="button" className={TOOL} disabled={editor.selection.length === 0} onClick={() => editor.setSelection([])}>{t('caseEditor.clear')}</button>
           <button type="button" className={TOOL} disabled={!editor.canUndo} onClick={editor.undo} aria-label={t('caseEditor.undo')}><Undo2 size={18} aria-hidden="true" /></button>
           <button type="button" className={TOOL} disabled={!editor.canRedo} onClick={editor.redo} aria-label={t('caseEditor.redo')}><Redo2 size={18} aria-hidden="true" /></button>
         </div>
         <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
-          mirror={false} minWidth={600} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
+          mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
         <QuickJobs editor={editor} />
       </div>

@@ -18,7 +18,10 @@
 -- 153's, with a version-3 branch added and nothing else changed).
 --
 --   order_case_problem(org, payload)   what is wrong with a v3 order, or null
---   client_catalog                     says the clinic takes order version 3
+--   client_catalog                     says the clinic takes order version 3,
+--                                      and its tooth chart (28 or 32 teeth,
+--                                      Settings -> Case setup), so the form
+--                                      draws what the clinic's own form does
 --   client_new_order                   takes v3; the order's work_type is its
 --                                      first item's, the estimate the sum of
 --                                      its items (one without a price: none),
@@ -189,7 +192,11 @@ declare
   v_library jsonb;
   v_prices_on boolean := coalesce((c.can_see->>'prices')::boolean, false);
   v_factor numeric; v_own jsonb;
+  v_chart int;
 begin
+  -- The clinic's tooth chart (Settings -> Case setup): the order form draws the same.
+  select case when pricing->>'toothChart' = '32' then 32 else 28 end into v_chart
+    from public.clinic_settings where clinic_id = c.org_id;
   select coalesce(work_types, '[]'::jsonb), coalesce(pricing->'tooValikud', '[]'::jsonb)
     into v_types, v_library
     from public.clinic_settings where clinic_id = c.org_id;
@@ -227,7 +234,8 @@ begin
       'katalog', nullif(left(wt->>'katalog', 80), ''),
       'match', case when jsonb_typeof(wt->'match') = 'array' then (
         select jsonb_agg(left(m, 80)) from (select m from jsonb_array_elements_text(wt->'match') m limit 20) mm) end,
-      'order_version', 3
+      'order_version', 3,
+      'tooth_chart', coalesce(v_chart, 28)
     )) order by t.ord)
       from jsonb_array_elements(v_types) with ordinality as t(wt, ord)
      where coalesce(btrim(wt->>'nimi'), '') <> '' and public.client_may_order(wt)), '[]'::jsonb);

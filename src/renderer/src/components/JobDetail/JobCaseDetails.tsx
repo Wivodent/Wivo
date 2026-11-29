@@ -8,9 +8,10 @@
  */
 import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { caseOfJob, ITEM_COLORS } from '@shared/case'
+import { caseOfJob, chartTeeth, ITEM_COLORS } from '@shared/case'
 import type { Job } from '@/types/job'
-import { useWorkTypes, useCaseCatalog } from '@/stores/useSettings'
+import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
+import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import { CaseDetails } from '../NewJobWizard/case/CaseDetails'
 import { t } from '@/lib/i18n'
 
@@ -19,6 +20,7 @@ export function JobCaseDetails({ job }: { job: Pick<Job, 'work_items' | 'too' | 
   const catalog = useCaseCatalog()
   const [open, setOpen] = useState(false)
   const kase = useMemo(() => caseOfJob(job, types), [job, types])
+  const toothChart = useToothChart()
   if (kase.items.length === 0 && kase.missing.length === 0) return null
   const colors = new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string]))
   return (
@@ -32,7 +34,10 @@ export function JobCaseDetails({ job }: { job: Pick<Job, 'work_items' | 'too' | 
         </span>
       </button>
       {open && (
-        <div className="px-3 pb-3">
+        <div className="space-y-3 px-3 pb-3">
+          {/* The case on the mouth map, shown only: a wisdom tooth on the job always shows. */}
+          <CaseChart kase={kase} colors={colors} selection={[]} anchor={null} activeId={null} mirror={false} readOnly
+            chart={chartTeeth(toothChart, kase)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} />
           <CaseDetails items={kase.items} missing={kase.missing} colorOf={id => colors.get(id) ?? '#64748b'} catalog={catalog} readOnly />
         </div>
       )}

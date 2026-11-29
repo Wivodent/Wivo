@@ -102,3 +102,31 @@ describe('the job page keeps marks inside their teeth', () => {
     expect(tidyItem(clean)).toBe(clean)
   })
 })
+
+describe('the tooth chart: 28 or 32 teeth', async () => {
+  const { chartTeeth, quickJobSteps, applyRestoration: apply, EMPTY_CASE: E } = await import('./index')
+  it('28 hides the wisdom teeth; 32 shows them', () => {
+    const c28 = chartTeeth(28, E)
+    expect(c28.layout).toBe(28)
+    expect(c28.all).toHaveLength(28)
+    expect(c28.all).not.toContain(18)
+    expect(chartTeeth(32, E).all).toHaveLength(32)
+  })
+  it('a case that names a wisdom tooth always shows it, even in 28 (old jobs, Network orders)', () => {
+    const c = apply(E, [38], { restoration: 'crown', too: 'T' }).state
+    expect(chartTeeth(28, c).layout).toBe(32)
+    expect(chartTeeth(28, { items: [], missing: [48] }).all).toContain(48)
+  })
+  it('"Show wisdom teeth" shows them for this job', () => {
+    expect(chartTeeth(28, E, true).all).toHaveLength(32)
+  })
+  it('a whole-jaw appliance and Upper / Lower follow the visible teeth', () => {
+    const rows = chartTeeth(28, E)
+    expect(rows.row('upper')).toEqual([17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27])
+    const guard = apply(E, [11], { restoration: 'night_guard', too: 'T' }, { row: rows.row }).state
+    expect(guard.items[0].hambad.split(',')).toHaveLength(14)
+    expect(quickJobSteps('full_denture', ['lower'], [], [], rows.row)[0].teeth).not.toContain(38)
+    // Without the option, as before: all 16.
+    expect(apply(E, [11], { restoration: 'night_guard', too: 'T' }).state.items[0].hambad.split(',')).toHaveLength(16)
+  })
+})

@@ -169,7 +169,7 @@ function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; 
             </button>
             {(['upper', 'lower'] as Arch[]).map(a => (['all_on_4', 'all_on_6'] as const).map(q => (
               <button key={`${a}${q}`} type="button" className={CHIP(false)}
-                onClick={() => editor.applyMany(quickJobSteps(q, [a]))}>
+                onClick={() => editor.applyMany(quickJobSteps(q, [a], [], [], editor.chart.row))}>
                 {q === 'all_on_4' ? 'All-on-4' : 'All-on-6'} · {a === 'upper' ? t('wizard.upperJaw') : t('wizard.lowerJaw')}
               </button>
             )))}

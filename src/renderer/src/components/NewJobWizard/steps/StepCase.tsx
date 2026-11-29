@@ -10,10 +10,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
 import {
-  ITEM_COLORS, UPPER, LOWER, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
+  ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
   resetTeeth, markMissing, teethLabel, restorationLabel, specOf, applyRestoration, ownerOf,
 } from '@shared/case'
-import { useWorkTypes, useCaseCatalog } from '@/stores/useSettings'
+import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
 import { useOdontogramView, setOdontogramView } from '@/stores/useUiPrefs'
 import { useOdontogramMirrorToggle } from '@/components/JobDetail/MultiOdontogramPicker'
 import { ToothPicker } from '@/components/teeth/ToothPicker'
@@ -45,7 +45,8 @@ const TOOL_ON = `min-h-[40px] px-3 rounded-xl border-2 border-accent bg-accent/1
 export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors }) => {
   const { types } = useWorkTypes()
   const catalog = useCaseCatalog()
-  const editor = useCaseEditor({ state, patch, catalog, types })
+  const toothChart = useToothChart()
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart })
   const book = useWizardPriceBook(state)
   const [mirror, toggleMirror] = useOdontogramMirrorToggle()
   const view = useOdontogramView()
@@ -105,6 +106,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
+    ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
 
   /** Case details' "Same as tooth…": this item's teeth get what that tooth's item has. */
@@ -125,7 +127,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
 
   return (
     <div ref={rootRef} className="flex flex-col gap-5">
-      <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(340px,420px)] items-start">
+      {/* The chart gets most of the width: the brushes on its left, the help or the item and Case details on its right. */}
+      <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(360px,460px)] items-start">
         {/* The rail: vertical beside the chart on a wide screen, a row above it otherwise. */}
         <div className="hidden xl:block sticky top-0"><CaseRail brush={editor.brush} onBrush={editor.setBrush} /></div>
         <div className="xl:hidden"><CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} /></div>
@@ -133,9 +136,9 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
         <div className="flex flex-col gap-3 min-w-0">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('caseEditor.chartTools')}>
-            <button type="button" className={TOOL} onClick={() => selectRow(UPPER)}>{t('caseEditor.upper')}</button>
-            <button type="button" className={TOOL} onClick={() => selectRow(LOWER)}>{t('caseEditor.lower')}</button>
-            <button type="button" className={TOOL} onClick={() => selectRow([...UPPER, ...LOWER])}>{t('caseEditor.all')}</button>
+            <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.upper)}>{t('caseEditor.upper')}</button>
+            <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.lower)}>{t('caseEditor.lower')}</button>
+            <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.all)}>{t('caseEditor.all')}</button>
             <button type="button" className={TOOL} disabled={editor.selection.length === 0} onClick={() => editor.setSelection([])}>{t('caseEditor.clear')}</button>
             <span className="w-px h-7 bg-ink-faint/30 mx-1" aria-hidden="true" />
             <button type="button" className={TOOL} disabled={!editor.canUndo} onClick={editor.undo} title={t('caseEditor.undoKey')} aria-label={t('caseEditor.undo')}>
@@ -193,6 +196,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
               anchor={editor.anchor}
               activeId={editor.activeId}
               mirror={mirror}
+              chart={editor.chart}
               onTooth={editor.paintTooth}
               onSweep={editor.paintSweep}
               onMenu={(tooth, x, y) => setMenu({ tooth, x, y })}
@@ -210,43 +214,42 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
           <SectionCard title={t('quickJob.title')} subtitle={t('quickJob.sub')}>
             <QuickJobs editor={editor} />
           </SectionCard>
+
+          <SectionCard title={t('caseEditor.wholeCase')} subtitle={t('caseEditor.wholeCaseSub')}>
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div>
+                <span className={WIZARD_LABEL}>{t('wizard.stumpShade')}</span>
+                <WizardDieShadePicker value={state.dieShade} onChange={dieShade => patch({ dieShade })} />
+              </div>
+              <FinishPicker label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={state.glaze} onChange={glaze => patch({ glaze })} />
+              <FinishPicker label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={state.texture} onChange={texture => patch({ texture })} />
+            </div>
+          </SectionCard>
         </div>
 
-        <div className="xl:sticky xl:top-0 min-w-0">
+        <div className="flex min-w-0 flex-col gap-4">
           <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} />
+          <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
+            <CaseDetails
+              items={kase.items}
+              missing={kase.missing}
+              colorOf={colorOf}
+              catalog={catalog}
+              book={book}
+              steps={steps}
+              activeId={editor.activeId}
+              onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
+              onSameAs={sameAsForItem}
+              onRemove={id => editor.commit(removeItem(kase, id))}
+            />
+            {warnings.length > 0 && (
+              <ul className="space-y-1">
+                {warnings.map((w, i) => <li key={i} className="text-sm text-amber-700">{w.message}</li>)}
+              </ul>
+            )}
+          </SectionCard>
         </div>
       </div>
-
-      <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
-        <CaseDetails
-          items={kase.items}
-          missing={kase.missing}
-          colorOf={colorOf}
-          catalog={catalog}
-          book={book}
-          steps={steps}
-          activeId={editor.activeId}
-          onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
-          onSameAs={sameAsForItem}
-          onRemove={id => editor.commit(removeItem(kase, id))}
-        />
-        {warnings.length > 0 && (
-          <ul className="space-y-1">
-            {warnings.map((w, i) => <li key={i} className="text-sm text-amber-700">{w.message}</li>)}
-          </ul>
-        )}
-      </SectionCard>
-
-      <SectionCard title={t('caseEditor.wholeCase')} subtitle={t('caseEditor.wholeCaseSub')}>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div>
-            <span className={WIZARD_LABEL}>{t('wizard.stumpShade')}</span>
-            <WizardDieShadePicker value={state.dieShade} onChange={dieShade => patch({ dieShade })} />
-          </div>
-          <FinishPicker label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={state.glaze} onChange={glaze => patch({ glaze })} />
-          <FinishPicker label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={state.texture} onChange={texture => patch({ texture })} />
-        </div>
-      </SectionCard>
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} x={menu.x} y={menu.y} actions={actions}

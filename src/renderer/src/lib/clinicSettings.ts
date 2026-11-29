@@ -58,6 +58,8 @@ export interface ClinicSettingsRow {
     tooValikud?: import('@shared/pricing/workOptions').WorkOption[]
     /** The case catalog (shared/case/catalog, docs/ADD-JOB-PLAN.md). Absent until a clinic saves one: the defaults. */
     caseCatalog?: Partial<import('@shared/case/catalog').CaseCatalog>
+    /** Settings → Case setup → Tooth chart: 28 (no wisdom teeth) or 32. Absent: 28. */
+    toothChart?: 28 | 32
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -161,6 +163,7 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       // Undefined until the clinic edits it: drops out of the JSON, so the
       // defaults stay the defaults rather than being frozen on first save.
       caseCatalog: s.caseCatalog,
+      toothChart: s.toothChart,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -230,6 +233,7 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   kapslimasinad: 'pricing',
   tooValikud: 'pricing',
   caseCatalog: 'pricing',
+  toothChart: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',
   nadalAlgus: 'calendar',

@@ -95,7 +95,11 @@ function implantFields(implants: readonly number[], spec: ImplantSpec | undefine
  *   carries the arch from the first molar to the first molar.
  * - Whole-arch appliances and full dentures: the arch of the teeth chosen.
  */
-export function applyRestoration(state: CaseState, teeth: readonly number[], spec: CaseSpec): { state: CaseState; made: string[] } {
+export function applyRestoration(
+  state: CaseState, teeth: readonly number[], spec: CaseSpec,
+  /** The jaw's visible teeth (28 / 32, shared/case/teeth chartTeeth): what a whole-jaw appliance covers. Default: all 16. */
+  opts: { row?: (arch: 'upper' | 'lower') => readonly number[] } = {},
+): { state: CaseState; made: string[] } {
   const chosen = chartOrder(teeth)
   if (chosen.length === 0) return { state, made: [] }
   const r = spec.restoration
@@ -103,7 +107,7 @@ export function applyRestoration(state: CaseState, teeth: readonly number[], spe
 
   if (WHOLE_ARCH.has(r)) {
     for (const arch of ['upper', 'lower'] as const) {
-      if (chosen.some(t => archOf(t) === arch)) groups.push({ teeth: [...rowOf(arch)], implants: [], pontics: [] })
+      if (chosen.some(t => archOf(t) === arch)) groups.push({ teeth: [...(opts.row ?? rowOf)(arch)], implants: [], pontics: [] })
     }
   } else if (r === 'bar') {
     for (const arch of ['upper', 'lower'] as const) {

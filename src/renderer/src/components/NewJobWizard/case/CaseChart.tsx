@@ -1,0 +1,54 @@
+/**
+ * The case's 2D tooth chart: the mouth map (MouthMap.tsx), or on a very
+ * narrow container the square chart (SquareChart.tsx), with the same input
+ * and the same states. Which teeth show (28 or 32, wisdom teeth on a case
+ * that has them) is `chart` (shared/case/teeth chartTeeth); without it, all 32.
+ * The 3D view is the existing one (StepCase switches to it).
+ */
+import { useEffect, useRef, useState } from 'react'
+import { chartTeeth, type CaseState, type ChartTeeth } from '@shared/case'
+import type { Mods } from './useCaseEditor'
+import { MouthMap } from './MouthMap'
+import { SquareChart } from './SquareChart'
+
+export interface CaseChartProps {
+  kase: CaseState
+  colors: Map<string, string>
+  selection: readonly number[]
+  /** The bridge brush's first tooth, waiting for the second. */
+  anchor: number | null
+  activeId: string | null
+  mirror: boolean
+  disabled?: boolean
+  onTooth: (tooth: number, mods: Mods) => void
+  onSweep: (teeth: number[], start: number) => void
+  onMenu: (tooth: number, x: number, y: number) => void
+  /** The square chart on the phone: finger-sized teeth, scrolling sideways (px). */
+  minWidth?: number
+  /** Which teeth show; default all 32. */
+  chart?: ChartTeeth
+  /** Shown, not edited (the job page): no buttons to press. */
+  readOnly?: boolean
+}
+
+/** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */
+export const MOUTH_MAP_MIN_WIDTH = 300
+
+export function CaseChart(props: CaseChartProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState<number | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const chart = props.chart ?? chartTeeth(32, props.kase)
+  const square = width !== null && width < MOUTH_MAP_MIN_WIDTH
+  return (
+    <div ref={ref} data-chart={square ? 'square' : 'mouth-map'}>
+      {square ? <SquareChart {...props} chart={chart} /> : <MouthMap {...props} chart={chart} />}
+    </div>
+  )
+}

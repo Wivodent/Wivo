@@ -866,7 +866,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.cancel_invoice(p_invoice uuid, p_reason text)', 'security definer, volatile, search_path=public, body md5 09a2c10cd77230600976430aa44a62a3'),
     ('function', 'public.chat_prune()', 'security definer, volatile, search_path=public, body md5 9d083036ee5b45f53ada6526c307ffc9'),
     ('function', 'public.clear_app_min_version(p_org uuid)', 'security invoker, volatile, search_path=public, body md5 c3463caf4fac3035f538c685e29f45ff'),
-    ('function', 'public.client_catalog(p_session text)', 'security definer, stable, search_path=public, body md5 b3f0751b74f1e42a4b5405ab373986a2'),
+    ('function', 'public.client_catalog(p_session text)', 'security definer, stable, search_path=public, body md5 d488a38f9a9e46752f4669df7e7a69da'),
     ('function', 'public.client_end(p_session text)', 'security definer, volatile, search_path=public, body md5 56813400de24b42ed4cd3c538552278d'),
     ('function', 'public.client_feedback(p_session text, p_order uuid)', 'security definer, stable, search_path=public, body md5 59b074aed2a706e423af1e9ae3969a7e'),
     ('function', 'public.client_feedback_summary()', 'security definer, stable, search_path=public, body md5 4e4a08db042504fdb45097dbf925bf13'),

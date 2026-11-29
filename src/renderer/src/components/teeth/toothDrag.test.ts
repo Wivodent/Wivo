@@ -175,7 +175,7 @@ describe('the charts that use it (read from the source)', () => {
     expect(wizard).toContain('onSweep={editor.paintSweep}')
     expect(wizard).toContain('onPaintTeeth={teeth => editor.paintSweep(teeth, teeth[0])}')
     expect(wizard).toContain('<ToothPicker')
-    expect(read('../NewJobWizard/case/CaseChart.tsx')).toContain('onSweep(teeth, p.tooth)')
+    expect(read('../NewJobWizard/case/useChartInput.ts')).toContain('onSweep(teeth, p.tooth)')
     const phone = read('../../mobile/network/NetworkApp.tsx')
     expect(phone).toContain("import { ToothPicker } from '../../components/teeth/ToothPicker'")
     expect(phone).toContain('onPaintTeeth={(teeth, paint) =>')

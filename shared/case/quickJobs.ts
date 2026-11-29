@@ -26,10 +26,15 @@ const ALL_ON_6: Record<Arch, number[]> = { upper: [16, 14, 13, 23, 24, 26], lowe
  * teeth chosen or marked missing on the chart: a partial denture replaces
  * them, a guide and a wax-up go where they are.
  */
-export function quickJobSteps(job: QuickJob, arches: readonly Arch[], selected: readonly number[] = [], missing: readonly number[] = []): QuickStep[] {
+export function quickJobSteps(
+  job: QuickJob, arches: readonly Arch[], selected: readonly number[] = [], missing: readonly number[] = [],
+  /** The jaw's visible teeth (28 / 32): a full denture, a guard or a tray covers these. Default: all 16. */
+  visibleRow: (arch: Arch) => readonly number[] = rowOf,
+): QuickStep[] {
   const out: QuickStep[] = []
   for (const arch of arches) {
     const row = rowOf(arch)
+    const full = [...visibleRow(arch)]
     const inArch = (list: readonly number[]) => chartOrder(list).filter(t => archOf(t) === arch)
     const chosen = inArch(selected)
     switch (job) {
@@ -40,7 +45,7 @@ export function quickJobSteps(job: QuickJob, arches: readonly Arch[], selected: 
         out.push({ teeth: ALL_ON_6[arch], spec: { restoration: 'bar', implant: { connection: 'multi_unit' } } })
         break
       case 'full_denture':
-        out.push({ teeth: [...row], spec: { restoration: 'denture_full' } })
+        out.push({ teeth: full, spec: { restoration: 'denture_full' } })
         break
       case 'partial_denture': {
         const teeth = inArch([...chosen, ...missing])
@@ -48,16 +53,16 @@ export function quickJobSteps(job: QuickJob, arches: readonly Arch[], selected: 
         break
       }
       case 'night_guard':
-        out.push({ teeth: [...row], spec: { restoration: 'night_guard' } })
+        out.push({ teeth: full, spec: { restoration: 'night_guard' } })
         break
       case 'splint':
-        out.push({ teeth: [...row], spec: { restoration: 'splint' } })
+        out.push({ teeth: full, spec: { restoration: 'splint' } })
         break
       case 'tray':
-        out.push({ teeth: [...row], spec: { restoration: 'tray' } })
+        out.push({ teeth: full, spec: { restoration: 'tray' } })
         break
       case 'surgical_guide':
-        out.push({ teeth: chosen.length > 0 ? chosen : [...row], spec: { restoration: 'surgical_guide' } })
+        out.push({ teeth: chosen.length > 0 ? chosen : full, spec: { restoration: 'surgical_guide' } })
         break
       case 'wax_up':
         out.push({ teeth: chosen.length > 0 ? chosen : span(row[5], row[10]), spec: { restoration: 'wax_up' } })

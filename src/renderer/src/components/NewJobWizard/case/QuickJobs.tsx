@@ -26,7 +26,7 @@ const QUICK: Record<QuickJob, { icon: IconKey; key: Parameters<typeof t>[0] }> =
 export function QuickJobs({ editor }: { editor: CaseEditor }) {
   const [open, setOpen] = useState<QuickJob | null>(null)
   const run = (job: QuickJob, arches: Arch[]) => {
-    editor.applyMany(quickJobSteps(job, arches, editor.selection, editor.kase.missing))
+    editor.applyMany(quickJobSteps(job, arches, editor.selection, editor.kase.missing, editor.chart.row))
     setOpen(null)
   }
   return (

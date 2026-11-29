@@ -137,6 +137,8 @@ export interface CatalogueItem {
   match?: string[] | null
   /** The highest order version this clinic takes (sql/141: 2, sql/158: 3). Absent: 1. */
   order_version?: number
+  /** The clinic's tooth chart (Settings → Case setup, sql/158): 28 or 32 teeth. Absent: 28. */
+  tooth_chart?: 28 | 32
 }
 
 export const LIMITS = { workType: 120, teeth: 200, shade: 20, patientRef: 40, notes: 2000, optionId: 80, options: 20, abutment: 60, items: 20, material: 80, itemNote: 500 } as const

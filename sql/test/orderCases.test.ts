@@ -62,6 +62,14 @@ describe('the catalogue', () => {
     expect(cat.every(c => c.order_version === 3)).toBe(true)
     expect(cat.map(c => c.name)).not.toContain('Internal')
   })
+
+  it('and the clinic tooth chart: 28 unless the clinic chose 32', async () => {
+    const chart = async () => (await service<Record<string, unknown>[]>(`select public.client_catalog($1) as r`, [session]))[0].tooth_chart
+    expect(await chart()).toBe(28)
+    await db.query(`update public.clinic_settings set pricing = coalesce(pricing, '{}'::jsonb) || '{"toothChart": 32}'::jsonb where clinic_id = $1`, [A.clinicId])
+    expect(await chart()).toBe(32)
+    await db.query(`update public.clinic_settings set pricing = pricing - 'toothChart' where clinic_id = $1`, [A.clinicId])
+  })
 })
 
 describe('a case order', () => {

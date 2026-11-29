@@ -5478,6 +5478,17 @@ export const en = {
   'networkCase.items': "Work",
   'networkCase.typeMissing': "Every item needs a work from the clinic's list.",
   'networkCase.oneItemOnly': "This clinic takes one work per order for now. Keep one item and send it, then make a new order for the next.",
+  'mouthMap.legend': "Tooth groups",
+  'mouthMap.incisors': "Incisors",
+  'mouthMap.canines': "Canines",
+  'mouthMap.premolars': "Premolars",
+  'mouthMap.molars': "Molars",
+  'caseChart.showWisdom': "Show wisdom teeth",
+  'caseSetup.chartTitle': "Tooth chart",
+  'caseSetup.chartSub': "How many teeth the chart shows when a job is added, for the whole clinic.",
+  'caseSetup.chartInfo': "A job or order that already has a wisdom tooth always shows it, also with 28 teeth. With 28 teeth, wisdom teeth can be shown for one job from the tooth menu. The 3D view does not change.",
+  'caseSetup.chart28': "28 teeth (no wisdom teeth)",
+  'caseSetup.chart32': "32 teeth (with wisdom teeth)",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { Plus, Trash2, Archive, ArchiveRestore, RotateCcw } from 'lucide-react'
 import { SectionCard } from '../ui/SectionCard'
 import { DraftTextInput } from '../ui/DraftInput'
-import { useSettings, useCaseCatalog, useWorkTypes } from '../../stores/useSettings'
+import { useSettings, useCaseCatalog, useWorkTypes, useToothChart } from '../../stores/useSettings'
 import { useStockProducts } from '../../hooks/useStock'
 import { usePermissions } from '../../hooks/usePermissions'
 import { WivoIcon } from '../icons/WivoIcon'
@@ -40,6 +40,7 @@ export function CaseSetupSection({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-5">
       {!canEdit && <p className="text-sm text-ink-muted">{t('caseSetup.ownerOnly')}</p>}
+      <ToothChartCard canEdit={canEdit} />
       <MaterialsCard catalog={catalog} save={save} canEdit={canEdit} />
       <ImplantSystemsCard catalog={catalog} save={save} canEdit={canEdit} />
       <PartsCard catalog={catalog} save={save} canEdit={canEdit} />
@@ -49,6 +50,28 @@ export function CaseSetupSection({ canEdit }: { canEdit: boolean }) {
 }
 
 type CardProps = { catalog: CaseCatalog; save: (patch: Partial<CaseCatalog>) => void; canEdit: boolean }
+
+/** Settings → Case setup → Tooth chart: 28 teeth (no wisdom teeth, the default) or 32, for the whole clinic. */
+function ToothChartCard({ canEdit }: { canEdit: boolean }) {
+  const mode = useToothChart()
+  const { setToothChart } = useSettings()
+  const option = (m: 28 | 32, label: string) => (
+    <label key={m} className={`flex min-h-[48px] flex-1 cursor-pointer items-center gap-3 rounded-xl border px-4 text-base ${
+      mode === m ? 'border-2 border-accent bg-accent/10 font-semibold text-ink' : 'border-ink-faint/40 text-ink-soft'} ${canEdit ? '' : 'cursor-not-allowed opacity-60'}`}>
+      <input type="radio" name="tooth-chart" className="h-5 w-5 accent-accent" checked={mode === m} disabled={!canEdit}
+        onChange={() => setToothChart(m)} />
+      {label}
+    </label>
+  )
+  return (
+    <SectionCard title={t('caseSetup.chartTitle')} subtitle={t('caseSetup.chartSub')} info={t('caseSetup.chartInfo')}>
+      <div role="radiogroup" aria-label={t('caseSetup.chartTitle')} className="flex flex-col gap-2 sm:flex-row">
+        {option(28, t('caseSetup.chart28'))}
+        {option(32, t('caseSetup.chart32'))}
+      </div>
+    </SectionCard>
+  )
+}
 
 /** "Back to Wivo's list" for one section, after a confirm. */
 function ResetButton({ onReset, disabled }: { onReset: () => void; disabled: boolean }) {
