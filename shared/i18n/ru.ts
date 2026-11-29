@@ -2370,4 +2370,9 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'convertStep.groupName': "Этапы",
   'convertStep.archivedBadge': "В архиве: скрыт для новых работ",
   'convertStep.useAgain': "Использовать снова",
+  'settingsPage.interface': "Интерфейс",
+  'settingsPage.prices': "Цены",
+  'settingsPage.theme': "Тема",
+  'settingsPage.settings': "Настройки",
+  'useSettings.light': "Светлая",
 }

@@ -1,5 +1,73 @@
 # Changelog
 
+## [2.3.2] — 2026-11-29
+
+**Pay per step, Payroll in three tabs, Done on a step, Convert to step, the
+Contrast theme; Wivo Network in four languages and its terms pages**
+
+"What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
+here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
+
+Database: migrations 154 and 155, each on its own, in order, after 153.
+- **154** a Network client's language for its e-mails (from 2.3.1).
+- **155** step pay. With no table rate set, it makes no row, and every
+  existing pay total stays the same. Then run `notify pgrst, 'reload
+  schema';` and the read-only checks at the end of the file.
+- **Network project:** network/sql 005 (terms acceptance), then 006
+  (preferred language). Deploy network-token again.
+- **Clinic functions** deployed again: network-client, send-notifications.
+- **Minimum version:** raise it to 2.3.2 once every machine has it. An
+  older build's Payroll does not see step lines: a payout made there leaves
+  them unpaid until a newer build pays them. They are never paid twice.
+
+From 2.3.1:
+- **Wivo Network in English, Latvian, Russian and Estonian**: a picker on
+  every Network screen; the choice is kept on the account (Network 006); the
+  client's e-mails come in it (sql/154, shared/network/clientMail.ts).
+- **Terms of Use and Privacy Notice** at /network/terms and
+  /network/privacy (drafts until legal review): agreed at sign-up, asked
+  once of an account that has not agreed to the current version
+  (Network 005). docs/legal/ holds the texts, the data map and the
+  questions for the lawyer.
+
+2.3.2:
+- **Step pay** (sql/155): the clinic's table `step_rate` (steps × work
+  types, a default per step, people's exceptions), "pay again on redo" per
+  step, and `job_step_pay` lines.
+  - A line is made when a step paid from the table is marked done, at that
+    moment's rate. It goes to the step's people, else whoever pressed
+    Started, else whoever marked it done; split equally; times the person's
+    rush factor.
+  - A skipped step pays nothing.
+  - A line is frozen once a payout holds it. Before that it can be
+    reassigned, removed with a reason, or added by hand.
+  - It adds to the worker rules, never replaces them. Where both would pay
+    for one job, Pay rates and the payout line say so.
+  - Only stages made after a rate exists are paid by step.
+- **Payroll in three tabs:**
+  - **People:** "How X is paid" in sentences; "Hourly, monthly and % pay";
+    step line actions.
+  - **Pay rates:** the table, own rates, double-pay warnings, "move to the
+    clinic table" for a rule several people share, and "How pay is counted".
+  - **Payouts:** exports, payouts by month, step lines on cancelled jobs.
+- **Done / Done → next step** on the job's step bar, desktop and phone
+  (`mark_job_stage_done`). A move keeps an existing done mark and its doer.
+- **Convert to step** (Settings → Prices): one transaction.
+  - The step is added before the last one.
+  - The work type is archived: hidden from new work and from the client
+    catalogue, kept on old jobs.
+  - The people's rules naming it become step rates.
+  - Its price becomes an option on the chosen work types.
+  - The step is added to the chosen workflows.
+- **Contrast theme** through tokens (styles/index.css): a navy page with
+  white cards, every pair at least 4.5:1. It is saved on the profile
+  (`ui_prefs.theme`) and applied on sign-in, on the phone too. Settings →
+  Interface offers Light and Contrast; the older themes are under "More
+  themes".
+- **Settings:** one title per card, and rows with thin dividers instead of
+  boxes (the mode switch, price tiers, our costs, text size).
+- **Audit:** `stage_done`, `step_pay_edit`, `convert_step`.
+
 ## [2.3.0] — 2026-11-28
 
 **Wivo Network orders, invoices for Latvia and by e-mail, feedback, safe deletes**

@@ -1028,13 +1028,14 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
             <p className="text-sm text-ink-muted">{t('settingsPage.volumePriceSub')}</p>
           </div>
           <button type="button" onClick={addTier}
-            className="min-h-[44px] px-3.5 rounded-xl border border-ink-faint/40 bg-bg-card text-sm font-medium text-ink hover:border-accent flex items-center gap-1.5">
+            className="min-h-[40px] text-sm font-bold text-accent hover:underline flex items-center gap-1.5">
             <Plus size={15} /> {t('settingsPage.add2')}
           </button>
         </div>
+        <div className="rows">
         {(type.astmed ?? []).map((tier, i) => (
           // Keyed by position, never by a value being typed.
-          <div key={i} className="flex items-center gap-2">
+          <div key={i} className="flex items-center gap-2 py-2">
             <span className="text-sm text-ink-muted flex-shrink-0">{t('settingsPage.from')}</span>
             <DraftNumberInput
               value={tier.alates}
@@ -1056,21 +1057,23 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
             </span>
             <button type="button" aria-label={t('settingsPage.removeTier')} title={t('settingsPage.removeTier')}
               onClick={() => onPatch({ astmed: (type.astmed ?? []).filter((_, j) => j !== i) })}
-              className="w-11 h-11 rounded-xl border border-ink-faint/25 flex items-center justify-center text-ink-faint hover:text-red-500 flex-shrink-0">
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-ink-muted hover:text-red-700 flex-shrink-0">
               <X size={16} />
             </button>
           </div>
         ))}
+        </div>
       </div>
 
       {/* Consumables — a cost, not a price. Never reaches an invoice. */}
       <div className="flex flex-col gap-2.5 border-t border-ink-faint/15 pt-4">
         <h4 className={blockTitle}>{t('settingsPage.ourCost')}</h4>
         {kulud.length === 0 && <p className="text-sm text-ink-muted">{t('settingsPage.noCostsYet')}</p>}
+        <div className="rows">
         {kulud.map((k, i) => (
           // Keyed by position: a key built from the name remounted the row on
           // every letter typed into it, and the field lost the focus.
-          <div key={i} className="grid grid-cols-[minmax(0,1fr)_110px_auto_44px] gap-2 items-center">
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_110px_auto_44px] gap-2 items-center py-2">
             <DraftTextInput
               value={k.nimi}
               onCommit={v => patchCost(i, { nimi: v })}
@@ -1085,19 +1088,20 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
             <button type="button"
               onClick={() => patchCost(i, { tyyp: k.tyyp === 'hammas' ? 'too' : 'hammas' })}
               title={t('settingsPage.perJobPerTooth')}
-              className="h-11 px-3 rounded-xl bg-bg-sidebar text-sm text-ink-soft hover:text-accent">
+              className="h-11 px-2 text-sm font-semibold text-accent hover:underline">
               {k.tyyp === 'hammas' ? t('settingsPage.tooth3') : t('settingsPage.job3')}
             </button>
             <button type="button" aria-label={t('settingsPage.removeCost')} title={t('settingsPage.removeCost')}
               onClick={() => removeCost(i)}
-              className="w-11 h-11 rounded-xl border border-ink-faint/25 flex items-center justify-center text-ink-faint hover:text-red-500">
+              className="w-11 h-11 rounded-lg flex items-center justify-center text-ink-muted hover:text-red-700">
               <X size={16} />
             </button>
           </div>
         ))}
+        </div>
         <button type="button" onClick={addCost}
-          className="self-start min-h-[44px] px-3.5 rounded-xl border border-dashed border-ink-faint/60 bg-bg-card text-sm text-ink hover:border-accent">
-          {t('settingsPage.addCost')}
+          className="self-start min-h-[40px] text-sm font-bold text-accent hover:underline flex items-center gap-1.5">
+          <Plus size={15} /> {t('settingsPage.addCost')}
         </button>
       </div>
 
@@ -1576,38 +1580,37 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
                 <strong>{t('settingsPage.theClinicalSide')}</strong>{' '}
                 {t('settingsPage.patientRecordTreatmentChartVisitsIs')}
               </p>
-              {/* Three buttons, not two checkboxes: two checkboxes can both be
-                  unticked, and an app with neither half is a blank window. */}
-              <div className="flex items-center gap-1 bg-bg-sidebar rounded-lg p-0.5 w-fit">
+              {/* Three choices, not two checkboxes: two checkboxes can both be
+                  unticked, and an app with neither half is a blank window.
+                  Rows with thin dividers (2.3.2), each saying what it means. */}
+              <div className="rows max-w-xl" role="radiogroup" aria-label={t('settingsPage.mode')}>
                 {([
-                  { key: 'lab',    label: 'WivoLab',    lab: true,  clin: false },
-                  { key: 'dental', label: 'WivoDental', lab: false, clin: true  },
-                  { key: 'x',      label: 'WivoX',      lab: true,  clin: true  },
+                  { key: 'lab',    label: 'WivoLab',    lab: true,  clin: false, hint: t('settingsPage.labJobsBoardClientsInvoices') },
+                  { key: 'dental', label: 'WivoDental', lab: false, clin: true,  hint: t('settingsPage.clinicPatientsVisitsInvoices') },
+                  { key: 'x',      label: 'WivoX',      lab: true,  clin: true,  hint: t('settingsPage.bothAClinicWithItsOwn') },
                 ]).map(o => {
                   const active = settings.laboriRezhiim === o.lab
                     && settings.kliinilineRezhiim === o.clin
                   return (
-                    <button
-                      key={o.key}
-                      type="button"
-                      onClick={() => {
-                        setFlag('laboriRezhiim', o.lab)
-                        setFlag('kliinilineRezhiim', o.clin)
-                      }}
-                      className={`text-xs font-medium px-3 py-1.5 rounded-md transition-colors ${
-                        active ? 'chip-active' : 'text-ink-muted hover:text-ink'
-                      }`}
-                    >
-                      {o.label}
-                    </button>
+                    <label key={o.key} className="flex items-start gap-3 py-3 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="wivo-mode"
+                        checked={active}
+                        onChange={() => {
+                          setFlag('laboriRezhiim', o.lab)
+                          setFlag('kliinilineRezhiim', o.clin)
+                        }}
+                        className="accent-accent w-4 h-4 mt-0.5 flex-shrink-0"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-ink">{o.label}</span>
+                        <span className="block text-sm text-ink-muted leading-snug">{o.hint}</span>
+                      </span>
+                    </label>
                   )
                 })}
               </div>
-              <p className="text-[11px] text-ink-faint mt-2 max-w-xl leading-relaxed">
-                <strong>WivoLab</strong> — {t('settingsPage.labJobsBoardClientsInvoices')}{' '}
-                <strong>WivoDental</strong> — {t('settingsPage.clinicPatientsVisitsInvoices')}{' '}
-                <strong>WivoX</strong> — {t('settingsPage.bothAClinicWithItsOwn')}
-              </p>
             </div>
 
             {/* The order reference (sql/140): the same one a Network order gets. */}
@@ -1822,32 +1825,25 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               {t('settingsPage.scalesTheWholeInterfaceEvenlyText')}
             </p>
 
-            <div className="flex flex-wrap gap-2">
+            {/* Rows with thin dividers (2.3.2). Each label previews its own
+                scale: 90% vs 110% is hard to judge from a number alone. */}
+            <div className="rows max-w-md" role="radiogroup" aria-label={t('settingsPage.textSize')}>
               {TEXT_SIZES.map(size => {
                 const active = Math.abs(settings.tekstiSuurus - size.value) < 0.001
                 return (
-                  <button
-                    key={size.key}
-                    type="button"
-                    onClick={() => setTekstiSuurus(size.value)}
-                    className={`px-3 py-2 rounded-xl border-2 transition-all duration-100 text-left ${
-                      active
-                        ? 'bg-accent text-white border-accent'
-                        : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-                    }`}
-                  >
-                    {/* The label previews its own scale — 90% vs 110% is hard to
-                        judge from a number alone. */}
-                    <span
-                      className="block font-semibold leading-tight"
-                      style={{ fontSize: `${13 * size.value}px` }}
-                    >
+                  <label key={size.key} className="flex items-center gap-3 py-2.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="wivo-text-size"
+                      checked={active}
+                      onChange={() => setTekstiSuurus(size.value)}
+                      className="accent-accent w-4 h-4 flex-shrink-0"
+                    />
+                    <span className="font-semibold text-ink leading-tight" style={{ fontSize: `${13 * size.value}px` }}>
                       {size.label}
                     </span>
-                    <span className={`block text-[10px] ${active ? 'text-white/70' : 'text-ink-faint'}`}>
-                      {size.hint}
-                    </span>
-                  </button>
+                    <span className="ml-auto text-sm text-ink-muted">{size.hint}</span>
+                  </label>
                 )
               })}
             </div>
