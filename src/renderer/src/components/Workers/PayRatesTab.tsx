@@ -23,11 +23,15 @@ import type { WorkerRate } from '../../lib/earnings'
 import { describeError } from '../Patients/errors'
 import { stepRateWords, UNIT_WORDS, ruleScopeWords } from './payWords'
 import { OwnRateForm, payableStages } from './PayRuleEditor'
+import { useStageKinds } from '../../hooks/useStageKinds'
+import { usePayPeople } from '../../hooks/usePayPeople'
+import type { Profile } from '../../lib/supabase'
 
 const today = (): string => new Date().toISOString().slice(0, 10)
 
 export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
-  workers: { id: string; full_name: string | null }[]
+  /** The clinic's current members: removed people are not here. */
+  workers: Profile[]
   rates: WorkerRate[]
   canEdit: boolean
   onOpenPerson: (profileId: string) => void
@@ -44,17 +48,21 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
 
   const steps = payableStages(stages)
   const types = wt.types.filter(x => !x.arhiivis).map(x => x.nimi)
-  const nameOf = (id: string) => workers.find(w => w.id === id)?.full_name || t('workers.unnamed')
+  const payName = usePayPeople()
+  const stageKind = useStageKinds()
+  const memberIds = useMemo(() => new Set(workers.map(w => w.id)), [workers])
+  const nameOf = (id: string) => { const w = workers.find(x => x.id === id); return w ? payName(w) : t('workers.unknown') }
   const stageLabel = (k: string) => stages.find(s => s.key === k)?.label ?? k
-  const people = workers.map(w => ({ id: w.id, name: w.full_name || t('workers.unnamed') }))
+  const people = workers.map(w => ({ id: w.id, name: payName(w) }))
 
   const clinic = stepRates.filter(r => r.profileId === null)
-  const exceptions = stepRates.filter(r => r.profileId !== null && (!focus || r.profileId === focus))
+  const exceptions = stepRates.filter(r => r.profileId !== null && memberIds.has(r.profileId) && (!focus || r.profileId === focus))
   const doublePay = useMemo(
-    () => doublePayWarnings(rates, stepRates, workers.map(w => w.id), stages.map(s => s.key), today()),
-    [rates, stepRates, workers, stages],
+    () => doublePayWarnings(rates, stepRates, workers.map(w => w.id), stages.map(s => s.key), today(), stageKind),
+    [rates, stepRates, workers, stages, stageKind],
   )
-  const shared = useMemo(() => sharedRuleGroups(rates, today()), [rates])
+  // Only the people in the clinic now: a removed member's old rules suggest nothing.
+  const shared = useMemo(() => sharedRuleGroups(rates.filter(r => memberIds.has(r.profile_id)), today()), [rates, memberIds])
   const shownDouble = focus ? doublePay.filter(d => d.profileId === focus) : doublePay
 
   const cell = (stageKey: string, workType: string | null) =>
@@ -81,7 +89,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
           const n = ruleCount(w.id)
           return (
             <AsideItem key={w.id} active={focus === w.id} onClick={() => setFocus(w.id)}
-              title={w.full_name || t('workers.unnamed')}
+              title={payName(w)}
               sub={n === 0 ? t('payRates.noOwnRules') : t('payRates.ownRules', { n })}
               warn={doublePay.some(d => d.profileId === w.id)} />
           )

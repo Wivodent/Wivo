@@ -1579,12 +1579,12 @@ describe("payout lines are written in the clinic's language (phase 1, slice 7)",
   const designRate = rate({ kind: 'too', amount: 10, applies_to: 'disain', profile_id: DESIGNER })
 
   it('Estonian when the clinic says nothing, exactly as the lines read before', () => {
-    expect(withLang(undefined, [designRate], [designJob()], DESIGNER)[0].description).toBe('Disain: Kroon · Mari Maasikas')
-    expect(withLang('et', [designRate], [designJob()], DESIGNER)[0].description).toBe('Disain: Kroon · Mari Maasikas')
+    expect(withLang(undefined, [designRate], [designJob()], DESIGNER)[0].description).toBe('Disain · Kroon')
+    expect(withLang('et', [designRate], [designJob()], DESIGNER)[0].description).toBe('Disain · Kroon')
   })
 
   it('English in an English-speaking clinic, such as Riga', () => {
-    expect(withLang('en', [designRate], [designJob()], DESIGNER)[0].description).toBe('Design: Kroon · Mari Maasikas')
+    expect(withLang('en', [designRate], [designJob()], DESIGNER)[0].description).toBe('Design · Kroon')
     const salary = calculateEarnings({
       profileId: TECH, rates: [rate({ kind: 'kuu', amount: 1500 })], jobs: [], hours: [], types: TYPES, lang: 'en',
       periodStart: '2026-08-01', periodEnd: '2026-08-31', doneStageKey: DONE,

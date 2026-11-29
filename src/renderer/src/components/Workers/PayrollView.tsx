@@ -43,7 +43,9 @@ import { LatviaTaxProfilePicker, LatviaPayslipPanel, latviaSlipFor } from './Lat
 import { payExportRows, peopleColumns, lineColumns } from '../../lib/payExport'
 import { useStepPayLines, useStepRates } from '../../hooks/useStepPay'
 import { stepLineIdOf } from '@shared/workflow/stepPay'
-import { jobsPaidTwice } from '../../lib/earnings'
+import { linesPaidTwice } from '../../lib/earnings'
+import { useStageKinds } from '../../hooks/useStageKinds'
+import { usePayPeople } from '../../hooks/usePayPeople'
 import { PayRuleEditor, PeriodPayCard } from './PayRuleEditor'
 import { PayRatesTab } from './PayRatesTab'
 import { PayoutsTab } from './PayoutsTab'
@@ -105,10 +107,10 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
 
   // Names for the export. Archived people included — a payout that cannot name
   // its recipient is a worse record than a slightly longer lookup.
-  const nameOf = (id: string): string =>
-    workers.find(w => w.id === id)?.full_name
-    ?? archivedProfiles?.get(id)?.full_name
-    ?? 'Tundmatu'
+  const nameOf = (id: string): string => {
+    const member = workers.find(w => w.id === id)
+    return member ? payName(member) : archivedProfiles?.get(id)?.full_name || t('workers.unknown')
+  }
 
   const createPayout = useCreatePayout()
   const updatePayout = useUpdatePayout()
@@ -122,6 +124,8 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const { data: stepRates = [] } = useStepRates()
   const { stages } = usePipeline()
   const stageLabel = (k: string): string => stages.find(st => st.key === k)?.label ?? k
+  const stageKind = useStageKinds()
+  const payName = usePayPeople()
   const stepById = useMemo(() => new Map(stepLines.map(l => [l.id, l])), [stepLines])
 
   const [monthOffset, setMonthOffset] = useState(0)
@@ -323,7 +327,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
     jobs,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [month, payouts, jobs, workers, archivedProfiles])
-  const unconfirmed = perWorker.filter(x => x.outstanding > 0.005).map(x => x.worker.full_name || t('workers.unnamed'))
+  const unconfirmed = perWorker.filter(x => x.outstanding > 0.005).map(x => payName(x.worker))
   // One ZIP with both files: a second download from the same click is blocked.
   async function exportForAccountant() {
     await auditedZipExport(t('payExport.zipName', { month }), [
@@ -452,7 +456,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           )}
             </>
   )
-  const people = workers.map(w => ({ id: w.id, name: w.full_name || t('workers.unnamed') }))
+  const people = workers.map(w => ({ id: w.id, name: payName(w) }))
 
   return (
     // No top padding on the scroller: the tab bar sticks to its very top.
@@ -693,7 +697,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               {open ? <ChevronDown size={14} className="text-ink-faint" /> : <ChevronRight size={14} className="text-ink-faint" />}
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
-                  {worker.full_name || t('workers.unnamed')}
+                  {payName(worker)}
                   {worker.role === 'owner' && <span className="text-[10px] text-ink-faint font-normal">{t('workers.owner')}</span>}
                   {worker.toosuhe === 'ettevote' && (
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">
@@ -779,7 +783,11 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               // first, then the lines and the rules, the estimate beside them,
               // and the rarely changed settings folded under "More settings".
               const included = lines.filter(l => !excluded.has(l.key))
-              const paidTwice = jobsPaidTwice(lines)
+              const paidTwice = linesPaidTwice(lines, {
+                rules: workerRates,
+                stageOf: key => stepById.get(stepLineIdOf(key) ?? '')?.stage_key ?? null,
+                kindOf: stageKind,
+              })
               const includedSum = earningsTotal(included)
               const left = lines.length - included.length
               const lastPaid = payouts
@@ -859,7 +867,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                             // a job the person is also paid for by a rule is said.
                             const stepId = stepLineIdOf(l.key)
                             const step = stepId ? stepById.get(stepId) ?? null : null
-                            const twice = !!l.job_id && paidTwice.has(l.job_id)
+                            const twice = paidTwice.has(l.key)
                             return (
                               <div key={l.key} className={`py-2 border-b border-ink-faint/10 last:border-0 ${off ? 'opacity-40' : ''}`}>
                                 <label className="flex items-center gap-3 text-base">
@@ -902,7 +910,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                       )}
                     </section>
 
-                    <PayRuleEditor profileId={worker.id} name={worker.full_name || t('workers.unnamed')}
+                    <PayRuleEditor profileId={worker.id} name={payName(worker)}
                       rates={workerRates} stepRates={stepRates} canEdit={isOwner}
                       onOpenPayRates={isOwner ? () => setTab('rates') : undefined} />
                     <PeriodPayCard profileId={worker.id} rates={workerRates} canEdit={isOwner} />

@@ -27,7 +27,7 @@ import { resolveWorkType, type WorkType } from '../config/workTypes'
 import { t, translate, lang as uiLang, type Lang } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 import { jobPayees, revisionPayees, paysPerson, partOf, type Payees } from '@shared/workflow/pay'
 import type { ItemOptions } from '@shared/pricing/workOptions'
-import { stepLineKey, stepLineTypes, isStepLineKey, type StepPayLine } from '@shared/workflow/stepPay'
+import { stepLineKey, stepLineTypes, isStepLineKey, rulePaysSame, type StepPayLine, type StageKind } from '@shared/workflow/stepPay'
 
 // How the money is calculated. Deliberately ONLY billing methods: "design" used
 // to sit in this list, which is a category error — design is a kind of work, not
@@ -437,6 +437,8 @@ export interface ProductionPay {
    * unanswerable: the only way to find out was to read the engine.
    */
   paidItems: PayItem[]
+  /** The name of the rule, when exactly one paid and it has one. */
+  label: string | null
 }
 
 /**
@@ -606,7 +608,8 @@ function payProduction(
     ? groupList[0].rate.amount
     : (qty > 0 ? round2(amount / qty) : round2(amount))
 
-  return { amount: round2(amount), qty, rate, kind, unmatched, paidItems }
+  const label = groupList.length === 1 ? groupList[0].rate.label?.trim() || null : null
+  return { amount: round2(amount), qty, rate, kind, unmatched, paidItems, label }
 }
 
 /**
@@ -671,6 +674,17 @@ export interface EarningsContext {
   stageLabel?: (stageKey: string) => string
 }
 
+/**
+ * Every pay line of a job reads the same: step or rule · work type · job code.
+ * Never a patient's name: lines are stored, exported and shown to payroll.
+ */
+const lineText = (name: string, types: string, code: string | null | undefined): string =>
+  [name, types, code ?? ''].map(x => x.trim()).filter(Boolean).join(' · ')
+
+/** The work types of these items, once each; empty when none is named. */
+const typeNames = (items: readonly PayItem[]): string =>
+  [...new Set(items.map(i => i.too?.trim()).filter(Boolean))].join(' + ')
+
 /** A step line's description, in the clinic's language (it is stored with the payout). */
 function stepLineDescription(
   s: StepPayLine, stageLabel: (k: string) => string,
@@ -678,30 +692,45 @@ function stepLineDescription(
 ): string {
   const step = stageLabel(s.stage_key)
   const code = s.job_code ?? ''
-  if (s.source === 'manual') return L('payLine.stepManual', { step, reason: s.reason ?? '', code })
+  if (s.source === 'manual') return lineText(step, s.reason ?? '', code)
   const types = stepLineTypes(s)
   const people = Number(s.detail?.people ?? 1)
-  return L('payLine.step', { step, items: types.length > 0 ? types.join(' + ') : L('payLine.work'), code })
+  return lineText(step, types.join(' + '), code)
     + (s.round > 1 ? L('payLine.stepRedo', { n: s.round }) : '')
     + (s.rush !== 1 ? L('payLine.rush', { x: s.rush }) : '')
     + (people > 1 ? L('payLine.shared', { n: people }) : '')
 }
 
 /**
- * Jobs on which these lines pay the same person both by a rule (piece work,
- * design, model, an extra, an option) and by a step (Kevin's item T). Not an
- * error: the admin decides which to keep. Remakes are left out — a step
- * never pays for a remake.
+ * The lines of jobs where the same thing is paid twice to this person: by a
+ * step and by a rule that pays for what that step is (Kevin's item T, see
+ * rulePaysSame). Both lines are marked. Not an error: the admin decides which
+ * to keep. Remakes are left out — a step never pays for a remake.
  */
-export function jobsPaidTwice(lines: readonly EarningLine[]): Set<string> {
-  const byStep = new Set<string>()
-  const byRule = new Set<string>()
-  for (const l of lines) {
-    if (!l.job_id || l.revision_id) continue
-    if (isStepLineKey(l.key)) byStep.add(l.job_id)
-    else byRule.add(l.job_id)
+export function linesPaidTwice(lines: readonly EarningLine[], info: {
+  rules: readonly WorkerRate[]
+  /** The step of a step line, or null. */
+  stageOf: (lineKey: string) => string | null
+  kindOf: (stageKey: string) => StageKind
+}): Set<string> {
+  const steps = lines.filter(l => !!l.job_id && !l.revision_id && isStepLineKey(l.key))
+  const out = new Set<string>()
+  for (const line of lines) {
+    if (!line.job_id || line.revision_id || isStepLineKey(line.key)) continue
+    const [family, ruleId] = line.key.split(':')
+    let rule: Pick<WorkerRate, 'applies_to' | 'additive' | 'option_key'> | undefined
+    if (family === 'job') rule = { applies_to: 'too', additive: false, option_key: null }
+    else if (family === 'design') rule = { applies_to: 'disain', additive: false, option_key: null }
+    else if (family === 'mudel') rule = { applies_to: 'mudel', additive: false, option_key: null }
+    else if (family === 'extra' || family === 'option') rule = info.rules.find(r => r.id === ruleId)
+    if (!rule) continue
+    for (const s of steps) {
+      if (s.job_id !== line.job_id) continue
+      const stageKey = info.stageOf(s.key)
+      if (stageKey && rulePaysSame(rule, stageKey, info.kindOf(stageKey))) { out.add(line.key); out.add(s.key) }
+    }
   }
-  return new Set([...byStep].filter(id => byRule.has(id)))
+  return out
 }
 
 /**
@@ -800,7 +829,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
           key: `job:${job.id}`,
           job_id: job.id, revision_id: null, work_hours_id: null,
           kind: pay.kind,
-          description: `${itemsLabel(pay.paidItems, lang)} · ${job.patsient}${rushNote}`,
+          description: lineText(pay.label ?? L('payLine.work'), typeNames(pay.paidItems), job.job_code) + rushNote,
           qty: pay.qty, rate: pay.rate, amount: pay.amount, earned_on: earnedOn,
         })
       }
@@ -818,7 +847,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
           key: `design:${job.id}`,
           job_id: job.id, revision_id: null, work_hours_id: null,
           kind: pay.kind,
-          description: L('payLine.design', { items: itemsLabel(pay.paidItems, lang), patient: job.patsient, rush: rushNote }),
+          description: lineText(pay.label ?? L('payLine.design'), typeNames(pay.paidItems), job.job_code) + rushNote,
           qty: pay.qty, rate: pay.rate, amount: pay.amount, earned_on: earnedOn,
         })
       }
@@ -844,7 +873,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
           key: `mudel:${job.id}`,
           job_id: job.id, revision_id: null, work_hours_id: null,
           kind: pay.kind,
-          description: L('payLine.model', { patient: job.patsient, rush: rushNote }),
+          description: lineText(pay.label ?? L('payLine.model'), typeNames(items), job.job_code) + rushNote,
           qty: pay.qty, rate: pay.rate, amount: pay.amount, earned_on: earnedOn,
         })
       }
@@ -873,7 +902,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
             key,
             job_id: job.id, revision_id: null, work_hours_id: null,
             kind: extra.rule.kind,
-            description: `${additiveLabel(extra.rule, lang)}: ${itemsLabel(extra.items, lang)} · ${job.patsient}${rushNote}`,
+            description: lineText(additiveLabel(extra.rule, lang), typeNames(extra.items), job.job_code) + rushNote,
             qty: extra.qty, rate: extra.rule.amount, amount: extra.amount,
             earned_on: earnedOn,
           })
@@ -893,7 +922,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
           key,
           job_id: job.id, revision_id: null, work_hours_id: null,
           kind: extra.rule.kind,
-          description: `${additiveLabel(extra.rule, lang)}: ${itemsLabel(extra.items, lang)} · ${job.patsient}${rushNote}`,
+          description: lineText(additiveLabel(extra.rule, lang), typeNames(extra.items), job.job_code) + rushNote,
           qty: extra.qty, rate: extra.rule.amount, amount: extra.amount,
           earned_on: earnedOn,
         })
@@ -950,7 +979,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
             key: `rev:${job.id}:${rev.id}`,
             job_id: job.id, revision_id: rev.id, work_hours_id: null,
             kind: pay.kind,
-            description: L('payLine.revision', { n: i + 1, items: itemsLabel(pay.paidItems, lang), patient: job.patsient, rush: revRushNote }),
+            description: lineText(L('payLine.revision', { n: i + 1 }), typeNames(pay.paidItems), job.job_code) + revRushNote,
             qty: pay.qty, rate: pay.rate, amount: pay.amount, earned_on: revDate,
           })
         }
@@ -971,7 +1000,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
             key: `revdesign:${job.id}:${rev.id}`,
             job_id: job.id, revision_id: rev.id, work_hours_id: null,
             kind: design.kind,
-            description: L('payLine.revisionDesign', { n: i + 1, items: itemsLabel(design.paidItems, lang), patient: job.patsient, rush: revRushNote }),
+            description: lineText(L('payLine.revisionDesign', { n: i + 1 }), typeNames(design.paidItems), job.job_code) + revRushNote,
             qty: design.qty, rate: design.rate, amount: design.amount, earned_on: revDate,
           })
         }
@@ -988,7 +1017,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
             key: `revmudel:${job.id}:${rev.id}`,
             job_id: job.id, revision_id: rev.id, work_hours_id: null,
             kind: model.kind,
-            description: L('payLine.revisionModel', { n: i + 1, patient: job.patsient, rush: revRushNote }),
+            description: lineText(L('payLine.revisionModel', { n: i + 1 }), typeNames(revItems), job.job_code) + revRushNote,
             qty: model.qty, rate: model.rate, amount: model.amount, earned_on: revDate,
           })
         }
@@ -1004,7 +1033,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
           key,
           job_id: job.id, revision_id: rev.id, work_hours_id: null,
           kind: extra.rule.kind,
-          description: L('payLine.revisionExtra', { label: additiveLabel(extra.rule, lang), n: i + 1, patient: job.patsient, rush: revRushNote }),
+          description: lineText(L('payLine.revisionExtra', { label: additiveLabel(extra.rule, lang), n: i + 1 }), typeNames(extra.items), job.job_code) + revRushNote,
           qty: extra.qty, rate: extra.rule.amount, amount: extra.amount,
           earned_on: revDate,
         })

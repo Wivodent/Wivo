@@ -7,14 +7,15 @@
  *      unchanged on top of this.
  *   2. Step lines are added on top: the person's own, unvoided, in the period,
  *      not yet paid, keyed `step:<id>`, dated by the step.
- *   3. A job paying one person both by a rule and by a step is found (item T).
+ *   3. Lines paying one person twice for the same thing are found (item T).
+ *   4. Every job line reads step or rule · work type · job code, never a patient.
  */
 import { describe, it, expect } from 'vitest'
 import type { Job, WorkItem } from '../types/job'
 import type { WorkType } from '../config/workTypes'
 import type { StepPayLine } from '@shared/workflow/stepPay'
 import {
-  calculateEarnings, backlogPeriods, earningsTotal, jobsPaidTwice,
+  calculateEarnings, backlogPeriods, earningsTotal, linesPaidTwice,
   type WorkerRate, type RateKind, type RateScope, type EarningsContext,
 } from './earnings'
 
@@ -55,6 +56,9 @@ function stepLine(over: Partial<StepPayLine> = {}): StepPayLine {
     ...over,
   }
 }
+/** linesPaidTwice with every step line on one step. */
+const twice = (lines: Parameters<typeof linesPaidTwice>[0], rules: WorkerRate[], kindOf: () => 'work' | 'design' | 'model', stage = 'design') =>
+  linesPaidTwice(lines, { rules, stageOf: () => stage, kindOf })
 const ctx = (profileId: string, rates: WorkerRate[], jobs: Job[], over: Partial<EarningsContext> = {}): EarningsContext => ({
   profileId, rates, jobs, hours: [], types: TYPES,
   periodStart: '2026-11-01', periodEnd: '2026-11-30', doneStageKey: DONE, lang: 'en', ...over,
@@ -96,7 +100,7 @@ describe('step lines are added on top', () => {
     const out = calculateEarnings(ctx('anna', [], [], { stepLines: [l], stageLabel: k => (k === 'disain' ? 'Design' : k) }))
     expect(out).toEqual([{
       key: `step:${l.id}`, job_id: null, revision_id: null, work_hours_id: null,
-      kind: 'hammas', description: 'Design: Kroon · TF-261127-001',
+      kind: 'hammas', description: 'Design · Kroon · TF-261127-001',
       qty: 3, rate: 8, amount: 24, earned_on: '2026-11-12',
     }])
   })
@@ -123,8 +127,8 @@ describe('step lines are added on top', () => {
       ],
     }))
     expect(out.map(l => [l.kind, l.description])).toEqual([
-      ['too', 'disain: Splint · TF-261127-001 · redo 2 · rush ×1.5 · shared by 2'],
-      ['too', 'disain: Redo paid · TF-261127-001'],
+      ['too', 'disain · Splint · TF-261127-001 · redo 2 · rush ×1.5 · shared by 2'],
+      ['too', 'disain · Redo paid · TF-261127-001'],
     ])
   })
 
@@ -134,7 +138,7 @@ describe('step lines are added on top', () => {
       stepLines: [stepLine({ job_id: j.id })],
     }))
     expect(earningsTotal(out)).toBe(45 + 24)
-    expect([...jobsPaidTwice(out)]).toEqual([j.id])
+    expect([...twice(out, [], () => 'design')].sort()).toEqual([out[0].key, out[1].key].sort())
   })
 
   it('earlier months owe their step lines too', () => {
@@ -143,15 +147,52 @@ describe('step lines are added on top', () => {
   })
 })
 
-describe('jobsPaidTwice', () => {
-  it('only a job with both a step line and a rule line; remakes do not count', () => {
-    const base = { revision_id: null, work_hours_id: null, kind: 'too' as const, description: '', qty: 1, rate: 1, amount: 1, earned_on: '2026-11-01' }
-    expect([...jobsPaidTwice([
-      { ...base, key: 'step:1', job_id: 'a' },
-      { ...base, key: 'job:a', job_id: 'a' },
-      { ...base, key: 'step:2', job_id: 'b' },
-      { ...base, key: 'rev:b:r1', job_id: 'b', revision_id: 'r1' },
-      { ...base, key: 'design:c', job_id: 'c' },
-    ])]).toEqual(['a'])
+describe('linesPaidTwice: the same thing paid twice, not just two lines on a job', () => {
+  const base = { revision_id: null, work_hours_id: null, kind: 'too' as const, description: '', qty: 1, rate: 1, amount: 1, earned_on: '2026-11-01' }
+  const L = (key: string, job_id: string, revision_id: string | null = null) => ({ ...base, key, job_id, revision_id })
+
+  it('a model rule and a design step: not twice; a model step: twice', () => {
+    const lines = [L('step:1', 'a'), L('mudel:a', 'a')]
+    expect([...twice(lines, [], () => 'design')]).toEqual([])
+    expect([...twice(lines, [], () => 'model')].sort()).toEqual(['mudel:a', 'step:1'])
+  })
+
+  it('a design rule only against a design step; the work rule against any step but a model one', () => {
+    expect([...twice([L('step:1', 'a'), L('design:a', 'a')], [], () => 'work')]).toEqual([])
+    expect([...twice([L('step:1', 'a'), L('design:a', 'a')], [], () => 'design')]).toHaveLength(2)
+    expect([...twice([L('step:1', 'a'), L('job:a', 'a')], [], () => 'work')]).toHaveLength(2)
+    expect([...twice([L('step:1', 'a'), L('job:a', 'a')], [], () => 'model')]).toEqual([])
+  })
+
+  it('an extra or an option is not a step, unless Convert to step made that option from it', () => {
+    const extra = rate('t', { id: 'x', kind: 'too', amount: 9, additive: true })
+    const converted = rate('t', { id: 'y', kind: 'too', amount: 9, option_key: 'step-glazing' })
+    expect([...twice([L('step:1', 'a'), L('extra:x:a', 'a')], [extra], () => 'work')]).toEqual([])
+    expect([...twice([L('step:1', 'a'), L('option:y:a', 'a')], [converted], () => 'work', 'glazing')]).toHaveLength(2)
+    expect([...twice([L('step:1', 'a'), L('option:y:a', 'a')], [converted], () => 'work', 'design')]).toEqual([])
+  })
+
+  it('remakes and other jobs do not count', () => {
+    expect([...twice([L('step:1', 'a'), L('rev:a:r1', 'a', 'r1'), L('job:b', 'b')], [], () => 'work')]).toEqual([])
+  })
+})
+
+describe('every job line: step or rule · work type · job code, never a patient', () => {
+  it('rule lines, the design, the model and an extra', () => {
+    const rules = [
+      rate('t', { kind: 'hammas', amount: 15 }),
+      rate('t', { kind: 'hammas', amount: 4, applies_to: 'disain', label: 'Hamba Disain' }),
+      rate('t', { kind: 'too', amount: 10, applies_to: 'mudel' }),
+      rate('t', { kind: 'too', amount: 9, additive: true, label: 'Gum design' }),
+    ]
+    const j = job({ assigned_to: 't', designed_by: 't', mudel: true, job_code: 'FUL-26-0133', work_items: [item('Kroon', '11')] })
+    const out = calculateEarnings(ctx('t', rules, [j]))
+    expect(out.map(l => l.description).sort()).toEqual([
+      'Gum design · Kroon · FUL-26-0133',
+      'Hamba Disain · Kroon · FUL-26-0133',
+      'Model · Kroon · FUL-26-0133',
+      'Work · Kroon · FUL-26-0133',
+    ].sort())
+    expect(out.some(l => l.description.includes('Mari'))).toBe(false)
   })
 })

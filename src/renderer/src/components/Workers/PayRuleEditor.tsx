@@ -23,6 +23,7 @@ import { usePipeline } from '../../context/PipelineContext'
 import { doublePayWarnings, type StepUnit } from '@shared/workflow/stepPay'
 import type { RateKind, RateScope, WorkerRate } from '../../lib/earnings'
 import { describeError } from '../Patients/errors'
+import { useStageKinds } from '../../hooks/useStageKinds'
 import {
   stepRateWords, UNIT_WORDS, ruleAmountWords, ruleScopeWords, ruleTypesWords, ruleFlagWords,
   isJobRule, isPeriodOrPercentRule,
@@ -54,9 +55,10 @@ export function PayRuleEditor({ profileId, name, rates, stepRates, canEdit, onOp
   const clinic = stepRates.filter(r => r.profileId === null && r.amount > 0)
   const own = stepRates.filter(r => r.profileId === profileId)
   const jobRules = rates.filter(isJobRule)
+  const stageKind = useStageKinds()
   const warnings = useMemo(
-    () => doublePayWarnings(rates, stepRates, [profileId], stages.map(s => s.key), today()),
-    [rates, stepRates, profileId, stages],
+    () => doublePayWarnings(rates, stepRates, [profileId], stages.map(s => s.key), today(), stageKind),
+    [rates, stepRates, profileId, stages, stageKind],
   )
 
   // The clinic's rates, one row per step and amount: "Design on Crown, Bridge · 8 €/tooth".

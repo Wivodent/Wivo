@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   stepRateFor, stepAmount, partInCents, doublePayWarnings, sharedRuleGroups, stepLineTypes,
-  stepLineIdOf, isStepLineKey, stepPayLineFromRow, type StepRate, type RuleLike,
+  stepLineIdOf, isStepLineKey, stepPayLineFromRow, stageKindOf, rulePaysSame, type StepRate, type RuleLike,
 } from './stepPay'
 
 const R = (stageKey: string, amount: number, o: Partial<StepRate> = {}): StepRate =>
@@ -137,5 +137,41 @@ describe('lines from the database', () => {
     expect(isStepLineKey('step:x')).toBe(true)
     expect(stepLineIdOf('step:x')).toBe('x')
     expect(stepLineIdOf('job:x')).toBeNull()
+  })
+})
+
+describe('what a step is', () => {
+  it('the workflow\'s pay kind first, else the name', () => {
+    expect(stageKindOf('x', 'Anything', ['disain'])).toBe('design')
+    expect(stageKindOf('disain', 'Disain', ['mudel'])).toBe('model')
+    expect(stageKindOf('disain', 'Disain', [])).toBe('design')
+    expect(stageKindOf('modelleerimine', 'Modelleerimine', [null])).toBe('design')
+    expect(stageKindOf('mudel', 'Mudeli print', [])).toBe('model')
+    expect(stageKindOf('s1', 'Model printing', [])).toBe('model')
+    expect(stageKindOf('s1', 'Modelling', [])).toBe('design')
+    expect(stageKindOf('s1', 'Модель', [])).toBe('model')
+    expect(stageKindOf('s1', 'Моделирование', [])).toBe('design')
+    expect(stageKindOf('freesimine', 'Freesimine', [])).toBe('work')
+  })
+})
+
+describe('no warning for rules that pay for something else', () => {
+  const rule = (o: Partial<RuleLike>): RuleLike =>
+    ({ id: 'r', profile_id: 'anna', kind: 'too', applies_to: 'mudel', amount: 10, work_type: null, ...o })
+  const warn = (o: Partial<RuleLike>, stage: string) =>
+    doublePayWarnings([rule(o)], [R(stage, 8)], ['anna'], [stage], '2026-11-29').length
+
+  it('"10 €/job for models" and the design step: nothing; and a model step: a warning', () => {
+    expect(warn({}, 'disain')).toBe(0)
+    expect(warn({}, 'freesimine')).toBe(0)
+    expect(warn({}, 'mudel')).toBe(1)
+  })
+  it('design rules only for design steps; extras and options for none, except the converted step\'s option', () => {
+    expect(warn({ applies_to: 'disain' }, 'freesimine')).toBe(0)
+    expect(warn({ applies_to: 'disain' }, 'disain')).toBe(1)
+    expect(warn({ applies_to: 'too', additive: true }, 'disain')).toBe(0)
+    expect(warn({ applies_to: 'too', option_key: 'metal-bar' }, 'disain')).toBe(0)
+    expect(warn({ applies_to: 'too', option_key: 'step-glazing' }, 'glazing')).toBe(1)
+    expect(rulePaysSame({ applies_to: 'too' }, 'mudel', 'model')).toBe(false)
   })
 })

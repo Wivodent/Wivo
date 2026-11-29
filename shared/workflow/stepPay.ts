@@ -198,6 +198,45 @@ export interface RuleLike {
 export const ruleWorkTypes = (r: Pick<RuleLike, 'work_type'>): string[] =>
   (r.work_type ?? '').split('|').map(s => s.trim()).filter(Boolean)
 
+// ─── What a step is, and which rules pay for the same thing ─────────────────
+
+export type StageKind = 'work' | 'design' | 'model'
+
+/**
+ * What a step pays for: the pay kind a workflow gives it (design, model, work),
+ * else its name. "Modelleerimine" / "modelling" is design work, not a model.
+ */
+export function stageKindOf(key: string, label: string, payRoles: readonly (string | null | undefined)[]): StageKind {
+  if (payRoles.includes('mudel')) return 'model'
+  if (payRoles.includes('disain')) return 'design'
+  if (payRoles.includes('too')) return 'work'
+  const name = `${key} ${label}`.toLowerCase()
+  if (/disain|design|dizain|дизайн|моделиров|modell?(eer|ing)|\bcad\b/.test(name)) return 'design'
+  if (/mudel|\bmodel(s|is|i|a|e)?\b|модел(ь|ей|и(?!р))/.test(name)) return 'model'
+  return 'work'
+}
+
+/**
+ * Do this rule and a step of this kind pay for the same thing? A design rule
+ * only for a design step, a model rule only for a model step, a "work done"
+ * rule for any step but a model one. A rule for an option pays for the option,
+ * and an extra ("on top") is an extra: neither is a step — unless the option is
+ * the one Convert to step made from this very step.
+ */
+export function rulePaysSame(
+  rule: Pick<RuleLike, 'applies_to' | 'additive' | 'option_key'>, stageKey: string, kind: StageKind,
+): boolean {
+  const option = (rule.option_key ?? '').trim()
+  if (option) return option === `step-${stageKey}`
+  if (rule.additive) return false
+  switch (rule.applies_to ?? 'too') {
+    case 'disain': return kind === 'design'
+    case 'mudel': return kind === 'model'
+    case 'too': return kind !== 'model'
+    default: return false
+  }
+}
+
 /** Per tooth, per job or a percentage, for work done, design or a model. Remakes are not steps. */
 const isJobRule = (r: RuleLike, today: string): boolean =>
   ['hammas', 'too', 'protsent'].includes(r.kind)
@@ -225,6 +264,7 @@ export interface DoublePay {
 export function doublePayWarnings(
   rules: readonly RuleLike[], rates: readonly StepRate[], people: readonly string[],
   stageOrder: readonly string[], today: string,
+  kindOf: (stageKey: string) => StageKind = k => stageKindOf(k, k, []),
 ): DoublePay[] {
   const out: DoublePay[] = []
   const order = (k: string) => { const i = stageOrder.indexOf(k); return i < 0 ? 1e6 : i }
@@ -237,6 +277,7 @@ export function doublePayWarnings(
     for (const s of rates) {
       if (s.amount <= 0) continue
       if (s.profileId !== null && s.profileId !== r.profile_id) continue
+      if (!rulePaysSame(r, s.stageKey, kindOf(s.stageKey))) continue
       const stepType = s.workType === null ? null : norm(s.workType)
       if (ruleTypes.length === 0 && stepType === null) { all = true; steps.add(s.stageKey); continue }
       if (ruleTypes.length === 0) { types.add(s.workType as string); steps.add(s.stageKey); continue }

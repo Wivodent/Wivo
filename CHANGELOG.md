@@ -71,6 +71,12 @@ From 2.3.1:
 - **Settings:** one title per card, and rows with thin dividers instead of
   boxes (the mode switch, price tiers, our costs, text size).
 - **Audit:** `stage_done`, `step_pay_edit`, `convert_step`.
+- **Pay lines** read step or rule · work type · job code; a patient's name is
+  no longer written into new lines (lines already paid stay as they were).
+- **Double-pay notes** only where a rule and a step pay for the same thing: a
+  design rule against a design step, a model rule against a model step, not
+  extras or options. Removed members are left out of suggestions, and a
+  member without a name is shown by sign-in or role.
 
 ## [2.3.0] — 2026-11-28
 
