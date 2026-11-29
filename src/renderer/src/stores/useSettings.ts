@@ -32,6 +32,7 @@ import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTe
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
 import { setThemePref } from './useUiPrefs'
+import { normaliseCatalog, type CaseCatalog } from '@shared/case/catalog'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 // Bump key when structure changes so old storage is discarded cleanly
@@ -184,6 +185,13 @@ export interface WivoSettings {
    * groups. In `pricing`, with the other prices.
    */
   tooValikud: WorkOption[]
+  /**
+   * The case catalog as saved (Settings → Case setup): materials, implant
+   * systems, Ti bases, scan bodies, the restoration → work type mapping. Read
+   * through `useCaseCatalog()`, which fills unsaved sections with the
+   * defaults. Undefined: never edited. In `pricing` (no new column).
+   */
+  caseCatalog?: Partial<CaseCatalog>
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.
@@ -551,6 +559,7 @@ function loadSettings(): WivoSettings {
       masinad: strList(stored.masinad, def.masinad),
       kapslimasinad: strList(stored.kapslimasinad, def.kapslimasinad),
       tooValikud: normaliseOptions(stored.tooValikud),
+      caseCatalog: stored.caseCatalog && typeof stored.caseCatalog === 'object' ? normaliseCatalog(stored.caseCatalog) : undefined,
       materjalid: strList(stored.materjalid, def.materjalid),
       tooTuubid: (() => {
         const base = mergeLegacyPrices(
@@ -737,6 +746,10 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     // Cleaned like the local copy. A row written by a version before 2.2.0
     // has no library: what is here is kept, and written back on the next
     // price change, rather than wiped.
+    // The case catalog as the clinic saved it; a row without one keeps none.
+    caseCatalog: row.pricing && (row.pricing as { caseCatalog?: unknown }).caseCatalog && typeof (row.pricing as { caseCatalog?: unknown }).caseCatalog === 'object'
+      ? normaliseCatalog((row.pricing as { caseCatalog?: unknown }).caseCatalog)
+      : row.pricing ? undefined : prev.caseCatalog,
     ...(row.pricing && Array.isArray((row.pricing as { tooValikud?: unknown }).tooValikud)
       ? { tooValikud: normaliseOptions((row.pricing as { tooValikud?: unknown }).tooValikud) }
       : { tooValikud: prev.tooValikud }),
@@ -906,6 +919,11 @@ export function useSettings() {
   /** The option library, whole (Settings → Prices → Options). */
   const setTooValikud = useCallback((items: WorkOption[]) => {
     setSettings(prev => ({ ...prev, tooValikud: items }), ['pricing'])
+  }, [setSettings])
+
+  /** The case catalog, whole (Settings → Case setup). */
+  const setCaseCatalog = useCallback((catalog: CaseCatalog) => {
+    setSettings(prev => ({ ...prev, caseCatalog: catalog }), ['pricing'])
   }, [setSettings])
 
   /**
@@ -1189,7 +1207,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, addCatalogueType, setPaneeliSuund,
+    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
@@ -1225,6 +1243,22 @@ export function useWorkTypes() {
     label: (too: string | null | undefined) => workTypeLabelIn(too, types),
     present: (toos: (string | null | undefined)[]) => workTypesPresentIn(toos, types),
   }
+}
+
+/** The clinic's case catalog, with the defaults for every section it has not saved. */
+export function useCaseCatalog(): CaseCatalog {
+  const settings = useSyncExternalStore(subscribe, getSnapshot)
+  return caseCatalogOf(settings)
+}
+
+const catalogCache = new WeakMap<object, CaseCatalog>()
+const NO_CATALOG = {}
+/** Pure, memoised per saved object so a render loop gets the same catalog. */
+export function caseCatalogOf(s: Pick<WivoSettings, 'caseCatalog'>): CaseCatalog {
+  const key = s.caseCatalog ?? NO_CATALOG
+  let c = catalogCache.get(key)
+  if (!c) { c = normaliseCatalog(s.caseCatalog); catalogCache.set(key, c) }
+  return c
 }
 
 /**

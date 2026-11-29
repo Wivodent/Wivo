@@ -1,4 +1,5 @@
 import type { PayStage } from '@shared/workflow/pay'
+import type { CaseFields, CaseMeta } from '@shared/case/types'
 import type { DeliveryStatus } from './customer'
 // @shared rather than @/lib/i18n: node tests load this file, and that one touches `document`.
 import { t, type MessageKey } from '@shared/i18n'
@@ -138,7 +139,10 @@ export interface JobNote {
 
 // A single piece of work within a job — one work type applied to specific teeth.
 // A job can have multiple: e.g. 10 crowns + 4 bridges on different teeth.
-export interface WorkItem {
+// The case fields (restoration, pontics, implant per tooth, material from the
+// catalog, method, shade, design mode: docs/ADD-JOB-PLAN.md §1) are optional;
+// an item written before 2.3.2 has none and is read through shared/case.
+export interface WorkItem extends CaseFields {
   id: string              // crypto.randomUUID()
   too: string             // work type name (matches WorkType.nimi)
   hambad: string          // FDI comma-separated for this item, e.g. "14,15,16"
@@ -529,6 +533,8 @@ export interface Job {
   received_note?: string | null
   // --- Work items (migration 0XX) — multiple work types per job ---
   work_items: WorkItem[]    // e.g. [{too:'Kroon', hambad:'11,12'}, {too:'Sild', hambad:'14,15,16'}]
+  /** The case beyond its work items (sql/157): the teeth marked missing. Absent or null: nothing to say. */
+  case_meta?: CaseMeta | null
   // --- Revision list ---
   revisions: Revision[]     // Multiple revision entries (stored as JSONB)
   // --- Notes (migration 005) ---

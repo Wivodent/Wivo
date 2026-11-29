@@ -26,7 +26,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3027.
+-- Expected rows: 3028.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -264,6 +264,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.job_step_pay.job_step_pay_void_reason_valid', 'CHECK (((void_reason IS NULL) OR (length(void_reason) <= 500)))'),
     ('constraint', 'public.job_step_pay.job_step_pay_voided_by_fkey', 'FOREIGN KEY (voided_by) REFERENCES profiles(id) ON DELETE SET NULL'),
     ('constraint', 'public.jobs.jobs_assigned_to_fkey', 'FOREIGN KEY (assigned_to) REFERENCES profiles(id) ON DELETE SET NULL'),
+    ('constraint', 'public.jobs.jobs_case_meta_valid', 'CHECK (((case_meta IS NULL) OR ((jsonb_typeof(case_meta) = ''object''::text) AND (pg_column_size(case_meta) <= 8000))))'),
     ('constraint', 'public.jobs.jobs_clinic_id_fkey', 'FOREIGN KEY (clinic_id) REFERENCES clinics(id)'),
     ('constraint', 'public.jobs.jobs_customer_id_fkey', 'FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL'),
     ('constraint', 'public.jobs.jobs_deleted_by_fkey', 'FOREIGN KEY (deleted_by) REFERENCES auth.users(id) ON DELETE SET NULL'),

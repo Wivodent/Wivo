@@ -126,6 +126,11 @@ export function useCreateJob() {
     mutationFn: async (input: JobInput) => {
       let row = { ...withoutDbOwned(input), clinic_id: getActiveClinicId() }
       let { data, error } = await supabase.from('jobs').insert(row).select().single()
+      // A database without sql/157: the same job without the missing teeth.
+      if (lacksCaseColumns(error)) {
+        row = withoutCaseColumns(row)
+        ;({ data, error } = await supabase.from('jobs').insert(row).select().single())
+      }
       // A database without sql/128: the same job without who ordered it.
       if (lacksOrderColumns(error)) {
         row = withoutOrderColumns(row)
@@ -134,7 +139,7 @@ export function useCreateJob() {
       if (!error) return data as Job
       // A database without sql/122 refuses the workflow columns: insert without them.
       if (error.code !== 'PGRST204' && error.code !== '42703') throw error
-      const { data: plain, error: plainError } = await supabase.from('jobs').insert(withoutWorkflowColumns(row)).select().single()
+      const { data: plain, error: plainError } = await supabase.from('jobs').insert(withoutCaseColumns(withoutWorkflowColumns(row))).select().single()
       if (plainError) throw plainError
       return plain as Job
     },
@@ -157,6 +162,22 @@ export const ORDER_JOB_COLUMNS = ['order_source', 'order_doctor'] as const
 export function lacksOrderColumns(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error || (error.code !== '42703' && error.code !== 'PGRST204')) return false
   return ORDER_JOB_COLUMNS.some(c => (error.message ?? '').includes(c))
+}
+
+/** The column sql/157 added to jobs: the case beyond its work items. */
+export const CASE_JOB_COLUMNS = ['case_meta'] as const
+
+/** True when the database refused a job because it does not have sql/157's column. */
+export function lacksCaseColumns(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error || (error.code !== '42703' && error.code !== 'PGRST204')) return false
+  return CASE_JOB_COLUMNS.some(c => (error.message ?? '').includes(c))
+}
+
+/** The job without sql/157's column, for a database without it (the missing teeth are not kept there). Pure. */
+export function withoutCaseColumns<T extends object>(row: T): T {
+  const out: Record<string, unknown> = { ...(row as Record<string, unknown>) }
+  for (const c of CASE_JOB_COLUMNS) delete out[c]
+  return out as T
 }
 
 /** The job without sql/128's columns, for a database without them. Pure. */
@@ -207,8 +228,10 @@ export function useCreateWorkflowJob() {
         return created
       }
       if (!jobStagesUnavailable(error)) throw error
+      // create_job leaves out keys that are not columns; the plain insert does
+      // not, and a database this old has no sql/157 either.
       const { data: plain, error: insertError } = await supabase
-        .from('jobs').insert(withoutWorkflowColumns(row)).select().single()
+        .from('jobs').insert(withoutCaseColumns(withoutWorkflowColumns(row))).select().single()
       if (insertError) throw insertError
       return plain as Job
     },

@@ -56,6 +56,8 @@ export interface ClinicSettingsRow {
     kapslimasinad: string[]
     /** The option library (shared/pricing/workOptions). Absent on rows before 2.2.0. */
     tooValikud?: import('@shared/pricing/workOptions').WorkOption[]
+    /** The case catalog (shared/case/catalog, docs/ADD-JOB-PLAN.md). Absent until a clinic saves one: the defaults. */
+    caseCatalog?: Partial<import('@shared/case/catalog').CaseCatalog>
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -156,6 +158,9 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       // as "the buttons on the job form".
       kapslimasinad: s.kapslimasinad,
       tooValikud: s.tooValikud,
+      // Undefined until the clinic edits it: drops out of the JSON, so the
+      // defaults stay the defaults rather than being frozen on first save.
+      caseCatalog: s.caseCatalog,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -224,6 +229,7 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   toopaevadNadalas: 'pricing',
   kapslimasinad: 'pricing',
   tooValikud: 'pricing',
+  caseCatalog: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',
   nadalAlgus: 'calendar',

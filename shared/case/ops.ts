@@ -1,0 +1,300 @@
+/**
+ * Changes to a case, as pure functions: every change returns a new CaseState,
+ * so the editor can keep a history for Undo / Redo and the phone, the desktop
+ * and the Network form behave the same.
+ *
+ * THE RULE: one tooth belongs to one restoration. Applying a restoration to a
+ * tooth takes it out of the item it was in (an appliance lying over the teeth,
+ * like a night guard, takes nothing away: OVERLAY).
+ */
+import {
+  CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS,
+  type CaseItem, type CaseSpec, type CaseState, type ImplantSpec, type Restoration,
+} from './types'
+import { archOf, chartOrder, csv, isContiguous, parseTeeth, rowOf, span, spansByArch } from './teeth'
+
+export const EMPTY_CASE: CaseState = { items: [], missing: [] }
+
+export const teethOf = (item: Pick<CaseItem, 'hambad'>): number[] => parseTeeth(item.hambad)
+export const ponticsOf = (item: Pick<CaseItem, 'pontics'>): number[] => parseTeeth(item.pontics)
+export const implantsOf = (item: Pick<CaseItem, 'implantaadid'>): number[] => parseTeeth(item.implantaadid)
+
+/** The item a tooth belongs to (restorations only, not appliances lying over it). */
+export function ownerOf(state: CaseState, tooth: number): CaseItem | null {
+  return state.items.find(i => !OVERLAY.has(i.restoration ?? 'other') && teethOf(i).includes(tooth)) ?? null
+}
+
+/** Every item touching a tooth, appliances included. */
+export const itemsAt = (state: CaseState, tooth: number): CaseItem[] => state.items.filter(i => teethOf(i).includes(tooth))
+
+let seq = 0
+/** An id for a new item. Random where crypto exists, else counted (tests). */
+export function newItemId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
+  return c?.randomUUID ? c.randomUUID() : `item-${Date.now().toString(36)}-${++seq}`
+}
+
+/** Write a tooth list onto an item and keep its subsets (pontics, implants, specs) inside it. */
+function withTeeth(item: CaseItem, teeth: readonly number[]): CaseItem {
+  const keep = new Set(teeth)
+  const out: CaseItem = { ...item, hambad: csv(teeth) }
+  if (item.pontics !== undefined) out.pontics = csv(ponticsOf(item).filter(t => keep.has(t)))
+  if (item.implantaadid !== undefined) out.implantaadid = csv(implantsOf(item).filter(t => keep.has(t)))
+  if (item.disain_hambad !== undefined) out.disain_hambad = csv(parseTeeth(item.disain_hambad).filter(t => keep.has(t)))
+  if (item.implantSpecs) out.implantSpecs = Object.fromEntries(Object.entries(item.implantSpecs).filter(([k]) => keep.has(Number(k))))
+  if (item.kruvid) out.kruvid = Object.fromEntries(Object.entries(item.kruvid).filter(([k]) => keep.has(Number(k))))
+  return out
+}
+
+/** Take teeth out of every restoration (and the missing list); drop items left empty. */
+function freeTeeth(state: CaseState, teeth: readonly number[], keepId?: string): CaseState {
+  const take = new Set(teeth)
+  const items: CaseItem[] = []
+  for (const i of state.items) {
+    if (i.id === keepId || OVERLAY.has(i.restoration ?? 'other')) { items.push(i); continue }
+    const left = teethOf(i).filter(t => !take.has(t))
+    if (left.length === teethOf(i).length) { items.push(i); continue }
+    if (left.length > 0) items.push(withTeeth(i, left))
+  }
+  return { items, missing: state.missing.filter(t => !take.has(t)) }
+}
+
+/** The fields a spec writes onto an item. */
+function specFields(spec: CaseSpec): Partial<CaseItem> {
+  const f: Partial<CaseItem> = { restoration: spec.restoration }
+  if (spec.too !== undefined) f.too = spec.too
+  if (spec.materialId !== undefined) f.materialId = spec.materialId
+  if (spec.materjal !== undefined) f.materjal = spec.materjal
+  if (spec.method !== undefined) f.method = spec.method
+  if (spec.shade !== undefined) f.shade = spec.shade
+  if (spec.masina !== undefined) f.masina = spec.masina
+  if (spec.connector !== undefined) f.connector = spec.connector
+  if (spec.cantilever !== undefined) f.cantilever = spec.cantilever
+  if (spec.designMode !== undefined) f.designMode = spec.designMode
+  if (spec.note !== undefined) f.note = spec.note
+  if (spec.valikud !== undefined) f.valikud = spec.valikud
+  return f
+}
+
+/** The implant fields for these implant teeth: the spec on each, `kruvid` kept for pricing. */
+function implantFields(implants: readonly number[], spec: ImplantSpec | undefined, prev?: CaseItem): Partial<CaseItem> {
+  const specs: Record<string, ImplantSpec> = {}
+  for (const t of implants) specs[String(t)] = { ...(prev?.implantSpecs?.[String(t)] ?? {}), ...(spec ?? {}) }
+  return { implantaadid: csv(implants), implantSpecs: specs }
+}
+
+/**
+ * Apply a restoration to teeth: the main action, from a menu, the panel or a
+ * brush. Returns the new state and the ids of the items made.
+ *
+ * - Single-tooth restorations: one item holding all the teeth ("Crowns ×3").
+ * - A bridge or implant bridge: one per arch, from the first tooth to the
+ *   last; teeth marked missing inside become its pontics. An implant bridge
+ *   starts on implants at both ends.
+ * - A bar (All-on-X): the teeth chosen are the implant positions, and the bar
+ *   carries the arch from the first molar to the first molar.
+ * - Whole-arch appliances and full dentures: the arch of the teeth chosen.
+ */
+export function applyRestoration(state: CaseState, teeth: readonly number[], spec: CaseSpec): { state: CaseState; made: string[] } {
+  const chosen = chartOrder(teeth)
+  if (chosen.length === 0) return { state, made: [] }
+  const r = spec.restoration
+  const groups: { teeth: number[]; implants: number[]; pontics: number[] }[] = []
+
+  if (WHOLE_ARCH.has(r)) {
+    for (const arch of ['upper', 'lower'] as const) {
+      if (chosen.some(t => archOf(t) === arch)) groups.push({ teeth: [...rowOf(arch)], implants: [], pontics: [] })
+    }
+  } else if (r === 'bar') {
+    for (const arch of ['upper', 'lower'] as const) {
+      const implants = chosen.filter(t => archOf(t) === arch)
+      if (implants.length === 0) continue
+      const row = rowOf(arch)
+      const carried = span(row[2], row[13]) // 16–26 / 46–36
+      const all = chartOrder([...carried, ...implants])
+      const full = span(all[0], all[all.length - 1])
+      groups.push({ teeth: full, implants, pontics: full.filter(t => !implants.includes(t)) })
+    }
+  } else if (JOINED.has(r)) {
+    for (const s of spansByArch(chosen)) {
+      const pontics = s.filter(t => state.missing.includes(t))
+      const implants = r === 'implant_bridge' ? [s[0], s[s.length - 1]].filter((t, i, a) => a.indexOf(t) === i) : []
+      groups.push({ teeth: s, implants, pontics: r === 'implant_bridge' ? s.filter(t => !implants.includes(t)) : pontics })
+    }
+  } else {
+    groups.push({ teeth: chosen, implants: r === 'implant_crown' ? chosen : [], pontics: [] })
+  }
+
+  let next = state
+  const made: string[] = []
+  for (const g of groups) {
+    if (!OVERLAY.has(r)) {
+      // A missing tooth that becomes a pontic is still missing: the pontic replaces it.
+      const stillMissing = next.missing.filter(t => g.pontics.includes(t))
+      next = freeTeeth(next, g.teeth)
+      next = { ...next, missing: chartOrder([...next.missing, ...stillMissing]) }
+    }
+    const item: CaseItem = {
+      id: newItemId(), too: spec.too ?? '', hambad: csv(g.teeth),
+      ...specFields(spec),
+      ...(JOINED.has(r) ? { bridge: true, pontics: csv(g.pontics) } : {}),
+      ...(g.implants.length > 0 ? implantFields(g.implants, spec.implant) : {}),
+    }
+    if (r === 'bar') item.implantSpecs = Object.fromEntries(g.implants.map(t => [String(t), { connection: 'multi_unit' as const, ...(spec.implant ?? {}) }]))
+    next = { ...next, items: [...next.items, item] }
+    made.push(item.id)
+  }
+  return { state: next, made }
+}
+
+/** Change an item's settings (type, material, shade …) without touching its teeth. */
+export function updateItem(state: CaseState, id: string, patch: Partial<CaseItem>): CaseState {
+  return { ...state, items: state.items.map(i => (i.id === id ? { ...i, ...patch } : i)) }
+}
+
+/** The same implant settings on every implant tooth of an item. */
+export function setImplantSpec(state: CaseState, id: string, tooth: number | 'all', spec: ImplantSpec): CaseState {
+  return {
+    ...state,
+    items: state.items.map(i => {
+      if (i.id !== id) return i
+      const targets = tooth === 'all' ? implantsOf(i) : [tooth]
+      const specs = { ...(i.implantSpecs ?? {}) }
+      for (const t of targets) specs[String(t)] = { ...(specs[String(t)] ?? {}), ...spec }
+      return { ...i, implantSpecs: specs }
+    }),
+  }
+}
+
+/**
+ * A tooth of a bridge becomes a pontic, or stops being one. In an implant
+ * bridge or bar, "pontic" is "not on an implant": the implant list changes
+ * with it. A bridge keeps at least one tooth that is not a pontic.
+ */
+export function togglePontic(state: CaseState, tooth: number): CaseState {
+  const item = ownerOf(state, tooth)
+  if (!item || !JOINED.has(item.restoration ?? 'other')) return state
+  const pontics = new Set(ponticsOf(item))
+  if (pontics.has(tooth)) pontics.delete(tooth)
+  else {
+    if (pontics.size + 1 >= teethOf(item).length) return state
+    pontics.add(tooth)
+  }
+  const patch: Partial<CaseItem> = { pontics: csv([...pontics]) }
+  if (item.restoration !== 'bridge') {
+    const implants = teethOf(item).filter(t => !pontics.has(t))
+    Object.assign(patch, implantFields(implants, undefined, item))
+  }
+  return updateItem(state, item.id, patch)
+}
+
+/** An implant on a tooth of an implant item, or not (a bridge: the tooth becomes an abutment or a pontic). */
+export function toggleImplant(state: CaseState, tooth: number): CaseState {
+  const item = ownerOf(state, tooth)
+  if (!item) return state
+  const r = item.restoration ?? 'other'
+  if (r !== 'implant_bridge' && r !== 'bar') return state
+  const implants = new Set(implantsOf(item))
+  if (implants.has(tooth)) { if (implants.size === 1) return state; implants.delete(tooth) } else implants.add(tooth)
+  const list = teethOf(item).filter(t => implants.has(t))
+  return updateItem(state, item.id, { ...implantFields(list, undefined, item), pontics: csv(teethOf(item).filter(t => !implants.has(t))) })
+}
+
+/** Teeth marked missing: out of every restoration, onto the missing list (bridges and dentures read it). */
+export function markMissing(state: CaseState, teeth: readonly number[]): CaseState {
+  const freed = freeTeeth(state, teeth)
+  return { ...freed, missing: chartOrder([...freed.missing, ...teeth]) }
+}
+
+/** Take these teeth out of whatever they belong to, missing included: back to untouched. */
+export const resetTeeth = (state: CaseState, teeth: readonly number[]): CaseState => {
+  const take = new Set(teeth)
+  const freed = freeTeeth(state, teeth)
+  // Appliances too: reset means nothing is left on these teeth.
+  return {
+    ...freed,
+    items: freed.items.flatMap(i => {
+      if (!OVERLAY.has(i.restoration ?? 'other')) return [i]
+      const left = teethOf(i).filter(t => !take.has(t))
+      return left.length === 0 ? [] : left.length === teethOf(i).length ? [i] : [withTeeth(i, left)]
+    }),
+  }
+}
+
+/** Remove the whole items these teeth belong to. */
+export function removeItemsAt(state: CaseState, teeth: readonly number[]): CaseState {
+  const ids = new Set(teeth.flatMap(t => itemsAt(state, t).map(i => i.id)))
+  return { ...state, items: state.items.filter(i => !ids.has(i.id)) }
+}
+
+export const removeItem = (state: CaseState, id: string): CaseState => ({ ...state, items: state.items.filter(i => i.id !== id) })
+
+/** What an item says, as a spec to apply elsewhere ("Same as tooth …", duplicate). */
+export function specOf(item: CaseItem): CaseSpec {
+  const firstImplant = implantsOf(item)[0]
+  return {
+    restoration: item.restoration ?? 'other', too: item.too, materialId: item.materialId ?? null, materjal: item.materjal,
+    method: item.method ?? null, shade: item.shade, masina: item.masina, connector: item.connector, cantilever: item.cantilever,
+    implant: firstImplant !== undefined ? item.implantSpecs?.[String(firstImplant)] : undefined,
+    designMode: item.designMode ?? null, valikud: item.valikud,
+  }
+}
+
+/** "Same as tooth N": the selected teeth get what tooth N has. */
+export function sameAsTooth(state: CaseState, source: number, teeth: readonly number[]): { state: CaseState; made: string[] } {
+  const from = ownerOf(state, source)
+  if (!from) return { state, made: [] }
+  return applyRestoration(state, teeth.filter(t => t !== source), specOf(from))
+}
+
+/** Item problems the case cannot be sent with, and those only worth a word. */
+export type CaseProblem =
+  | { code: 'no_teeth'; itemId: string }
+  | { code: 'bridge_short'; itemId: string }
+  | { code: 'bridge_gap'; itemId: string }
+  | { code: 'bridge_no_abutment'; itemId: string }
+  | { code: 'bridge_end_pontic'; itemId: string }
+  | { code: 'implant_none'; itemId: string }
+  | { code: 'no_work_type'; itemId: string }
+  | { code: 'tooth_twice'; itemId: string; tooth: number }
+
+export function caseProblems(state: CaseState): CaseProblem[] {
+  const out: CaseProblem[] = []
+  const seen = new Map<number, string>()
+  for (const i of state.items) {
+    const r = i.restoration ?? 'other'
+    const teeth = teethOf(i)
+    if (teeth.length === 0 && CATEGORY_OF[r] !== 'guard') out.push({ code: 'no_teeth', itemId: i.id })
+    if (!i.too?.trim()) out.push({ code: 'no_work_type', itemId: i.id })
+    if (!OVERLAY.has(r)) {
+      for (const t of teeth) {
+        if (seen.has(t) && seen.get(t) !== i.id) out.push({ code: 'tooth_twice', itemId: i.id, tooth: t })
+        seen.set(t, i.id)
+      }
+    }
+    if (JOINED.has(r)) {
+      if (teeth.length < 2) out.push({ code: 'bridge_short', itemId: i.id })
+      else if (!isContiguous(teeth)) out.push({ code: 'bridge_gap', itemId: i.id })
+      const pontics = ponticsOf(i)
+      const abutments = teeth.filter(t => !pontics.includes(t))
+      if (teeth.length >= 2 && abutments.length === 0) out.push({ code: 'bridge_no_abutment', itemId: i.id })
+      const ordered = chartOrder(teeth)
+      const endPontic = pontics.includes(ordered[0]) || pontics.includes(ordered[ordered.length - 1])
+      if (r === 'bridge' && endPontic && !i.cantilever) out.push({ code: 'bridge_end_pontic', itemId: i.id })
+    }
+    if ((r === 'implant_crown' || r === 'implant_bridge' || r === 'bar') && implantsOf(i).length === 0) {
+      out.push({ code: 'implant_none', itemId: i.id })
+    }
+  }
+  return out
+}
+
+/** Does this tooth show a screw channel (screw-retained connection)? */
+export function hasScrewAccess(item: CaseItem, tooth: number): boolean {
+  if (!implantsOf(item).includes(tooth)) return false
+  const c = item.implantSpecs?.[String(tooth)]?.connection
+  return !!c && SCREW_ACCESS.has(c)
+}
+
+/** The restoration's kind, read through the type (no field yet: other). */
+export const restorationOf = (item: Pick<CaseItem, 'restoration'>): Restoration => item.restoration ?? 'other'
