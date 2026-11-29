@@ -55,6 +55,7 @@ import { changedFields, isConflict, type FieldConflict } from '@shared/concurren
 import { ConflictBanner } from '../ui/ConflictBanner'
 import { jobFieldLabel } from '../../lib/conflictLabels'
 import { useMarkJobSeen } from '../../hooks/useJobActivity'
+import { TimeInput } from '../ui/TimeInput'
 
 interface JobDetailPanelProps {
   job: Job | null       // null = create mode
@@ -1217,8 +1218,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                       "Invalid time value". A native time input can only produce
                       a complete HH:MM or nothing, which is what the wizard's
                       deadline field already used. */}
-                  <input
-                    type="time"
+                  <TimeInput
                     value={(form.valmis_aeg ?? '').split('T')[1]?.slice(0, 5) || ''}
                     onChange={e => {
                       const date = (form.valmis_aeg ?? '').split('T')[0]

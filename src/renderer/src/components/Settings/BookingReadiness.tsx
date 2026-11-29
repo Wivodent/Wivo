@@ -72,13 +72,10 @@ export function BookingReadiness({ slug, teenused, broneering }: {
     },
   ]
 
-  const blocking = checks.filter(c => !c.ok && !c.soft)
-
   return (
-    <div className="border-t border-ink-faint/15 pt-3">
-      <p className="text-xs font-semibold text-ink-soft mb-2">
-        {t('settings.onlineBookingReadiness')}
-      </p>
+    <section>
+      <h3 className="settings-title">{t('settings.onlineBookingReadiness')}</h3>
+      <p className="settings-help">{t('settings.onlineBookingReadinessHelp')}</p>
 
       <div className="space-y-1">
         {checks.map(c => (
@@ -96,24 +93,11 @@ export function BookingReadiness({ slug, teenused, broneering }: {
         ))}
       </div>
 
-      {/* Deployment cannot be checked from here, so it is named as a step. */}
-      <div className="mt-3 pt-2.5 border-t border-ink-faint/15">
-        <p className="text-[11px] text-ink-muted mb-1">
-          {blocking.length === 0
-            ? t('settings.wivoSSideIsReadyTwo')
-            : t('settings.onceTheRedItemsAboveAre')}
-        </p>
-        <pre className="text-[10px] bg-bg-sidebar rounded-lg p-2 overflow-x-auto text-ink-muted leading-relaxed">
-{`supabase secrets set \\
-  PUBLIC_BOOKING_ORIGINS="${t('settings.httpsYourSiteCom')}" \\
-  IP_HASH_PEPPER="$(openssl rand -hex 32)"
-
-supabase functions deploy public-booking --no-verify-jwt`}
-        </pre>
-        <p className="text-[10px] text-ink-faint mt-1">
-          {t('settings.aDemoDoesnTNeedMontonio')}
-        </p>
-      </div>
-    </div>
+      {/* The last step is Wivo's (docs/CLINIC-SETUP.md §8): staff never see
+          setup commands or secret names. */}
+      <p className="mt-3 pt-3 border-t border-ink-faint/15 text-sm text-ink">
+        {t('settings.onlineBookingFinalStep')}
+      </p>
+    </section>
   )
 }

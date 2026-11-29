@@ -388,6 +388,10 @@ read `ok`). See kasutab sama Vaulti aadressi ja võtit kui teavituste cron
 Kui CLI ütleb, et `--use-api` on tundmatu: `brew upgrade supabase` ja uuesti.
 
 **Kui kliinik kasutab veebibroneeringut (`public-booking`, alates 2.2.5):**
+see on Wivo samm, mitte kliiniku oma. Rakenduses (Seaded → Online booking)
+näeb kliinik alates 2.3.2 ainult rida „Online booking needs a final setup
+step by Wivo. Contact Wivo support.": käske ega saladuste nimesid seal ei ole.
+`IP_HASH_PEPPER` jaoks sobib `openssl rand -hex 32`.
 ilma Turnstile'i saladuseta ei võta funktsioon ühtegi taotlust vastu
 („Online booking is not set up yet"). Cloudflare'is: Turnstile → Add site
 → kliiniku kodulehe domeen. Siis:

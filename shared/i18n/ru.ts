@@ -2378,4 +2378,8 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'settingsPage.vATRateAndTerms': "НДС и срок оплаты",
   'payrollTabs.previousMonth': "Предыдущий месяц",
   'payrollTabs.nextMonth': "Следующий месяц",
+  'settingsPage.onlineBooking': "Онлайн-запись",
+  'settingsHome.onlineBookingDesc': "Готова ли запись с вашего сайта и когда она может предлагать время",
+  'settings.onlineBookingReadinessHelp': "Что нужно сайту, чтобы пациенты могли записаться.",
+  'settings.onlineBookingFinalStep': "Для онлайн-записи нужен последний шаг настройки со стороны Wivo. Обратитесь в поддержку Wivo.",
 }

@@ -1734,10 +1734,6 @@ export const en = {
   'settings.visitFeeOfIsOn': "Visit fee of {visiiditasu} € is on",
   'settings.withoutMontonioKeysTheFeeIs': "Without Montonio keys the fee is quietly skipped and the request still arrives. For a demo the fee can stay at 0.",
   'settings.onlineBookingReadiness': "Online booking readiness",
-  'settings.wivoSSideIsReadyTwo': "Wivo’s side is ready. Two commands are left, in your terminal:",
-  'settings.onceTheRedItemsAboveAre': "Once the red items above are done, in the terminal:",
-  'settings.httpsYourSiteCom': "https://your-site.com",
-  'settings.aDemoDoesnTNeedMontonio': "A demo doesn’t need Montonio keys — without them the payment is skipped and the request still arrives.",
   'settings.theCalculatorIsOffTheWebsite': "The calculator is off — the website shows only the price range “{hinnaAlates}–{hinnaKuni} €”.",
   'settings.allowPerToothPricing': "Allow per-tooth pricing",
   'settings.calculator': "Calculator",
@@ -5218,6 +5214,10 @@ export const en = {
   'settingsPage.vATRateAndTerms': "VAT and payment terms",
   'payrollTabs.previousMonth': "Previous month",
   'payrollTabs.nextMonth': "Next month",
+  'settingsPage.onlineBooking': "Online booking",
+  'settingsHome.onlineBookingDesc': "Is booking from your website ready, and when it may offer times",
+  'settings.onlineBookingReadinessHelp': "What the website needs before patients can book.",
+  'settings.onlineBookingFinalStep': "Online booking needs a final setup step by Wivo. Contact Wivo support.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

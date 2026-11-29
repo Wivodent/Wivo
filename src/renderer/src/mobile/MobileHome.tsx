@@ -78,7 +78,7 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
       )}
       {notFound && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{t('mobile.noJobFound', { q: query.trim() })}</p>}
 
-      <div role="tablist" className="flex gap-1 rounded-xl bg-bg-sidebar p-1">
+      <div role="tablist" className="board-tabs flex gap-1 rounded-xl bg-bg-sidebar p-1">
         {tabs.map(tb => (
           <button key={tb.key} type="button" role="tab" aria-selected={current === tb.key} onClick={() => setTab(tb.key)}
             className={`flex-1 rounded-lg px-2 py-1.5 text-sm font-medium ${current === tb.key ? 'bg-bg-card text-ink shadow-sm' : 'text-ink-muted'}`}>

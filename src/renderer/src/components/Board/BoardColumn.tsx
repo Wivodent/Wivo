@@ -93,14 +93,14 @@ export function BoardColumn({
   const jobCount = entries.filter(e => e.type === 'job').length
 
   return (
-    <div className={`flex flex-col flex-shrink-0 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${wide ? 'min-w-[500px] w-[500px]' : 'min-w-[240px] w-[240px]'}`}
+    <div className={`board-col flex flex-col flex-shrink-0 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${wide ? 'min-w-[500px] w-[500px]' : 'min-w-[240px] w-[240px]'}`}
       aria-disabled={closed || undefined}>
       {/* ── Column header ── */}
       {/* Accent bar from stage.hex, not the legacy Tailwind border class — a
           user-picked colour can never be a class, so the class field goes stale
           the moment a stage is recoloured in Seaded. */}
       <div
-        className="flex items-center justify-between px-3 py-2 rounded-t-card border-t-2 bg-bg-card mb-0.5"
+        className="board-col-head flex items-center justify-between px-3 py-2 rounded-t-card border-t-2 bg-bg-card mb-0.5"
         style={{ borderTopColor: stage.hex }}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -148,12 +148,12 @@ export function BoardColumn({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`flex-1 min-h-[200px] p-2 rounded-b-card transition-colors duration-150
+        className={`board-col-zone flex-1 min-h-[200px] p-2 rounded-b-card transition-colors duration-150
           ${wide ? 'grid grid-cols-2 gap-2 content-start' : 'flex flex-col gap-2'}
           ${closed ? 'cursor-not-allowed bg-bg-sidebar/30' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : 'bg-bg-sidebar/60'}`}
       >
         {closed && (
-          <p className={`rounded-lg border border-dashed border-ink-faint/40 px-2 py-3 text-center text-xs font-medium text-ink-muted ${wide ? 'col-span-2' : ''}`}>
+          <p className={`board-col-empty rounded-lg border border-dashed border-ink-faint/40 px-2 py-3 text-center text-xs font-medium text-ink-muted ${wide ? 'col-span-2' : ''}`}>
             {t('workflow.offForThisJob')}
           </p>
         )}
@@ -221,7 +221,7 @@ export function BoardColumn({
 
         {entries.length === 0 && !isDragOver && (
           <div className={`flex items-center justify-center py-6 ${wide ? 'col-span-2' : ''}`}>
-            <p className="text-xs text-ink-faint text-center">{t('board.empty')}</p>
+            <p className="board-col-empty text-xs text-ink-faint text-center">{t('board.empty')}</p>
           </div>
         )}
       </div>

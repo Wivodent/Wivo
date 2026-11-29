@@ -92,6 +92,7 @@ export function SettingsHome({ allowed, onOpenGroup, onOpenView, onOpenCatalogue
     g('litsents', t('settingsPage.licence'), t('settingsHome.licenceDesc')),
     g('kalender', t('settingsHome.calendar'), t('settingsHome.calendarDesc')),
     settings.kliinilineRezhiim ? g('avalik', t('settingsPage.patientPriceList'), t('settingsHome.patientPriceListDesc')) : null,
+    settings.kliinilineRezhiim ? g('broneering', t('settingsPage.onlineBooking'), t('settingsHome.onlineBookingDesc')) : null,
   ])
   const jobTiles = list([
     g('hinnad', t('settingsPage.workTypesAndPrices'), t('settingsHome.pricesDesc')),

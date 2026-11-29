@@ -11,6 +11,7 @@ import { useSettings, useVisitTypes } from '../../stores/useSettings'
 import { describeError } from '../Patients/errors'
 import { toDate, toLocalInput, fromLocalInput } from '../../lib/dates'
 import { t } from '@/lib/i18n'
+import { DateTimeInput } from '../ui/TimeInput'
 
 interface VisitFormProps {
   visit: Visit | null      // null = create
@@ -257,8 +258,7 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="label">{t('calendarView.start')}</label>
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 value={form.algus}
                 onChange={e => set('algus', e.target.value)}
                 required

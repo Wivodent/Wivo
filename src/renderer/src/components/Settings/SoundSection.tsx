@@ -6,6 +6,7 @@
 import { Volume2 } from 'lucide-react'
 import { useSoundSettings, setSoundSettings, previewSound } from '../../lib/sound'
 import { t } from '@/lib/i18n'
+import { TimeInput } from '../ui/TimeInput'
 
 export function SoundSection() {
   const s = useSoundSettings()
@@ -64,10 +65,10 @@ export function SoundSection() {
           </label>
           {quiet && (
             <>
-              <input type="time" className="input w-28" value={s.quietFrom ?? ''} aria-label={t('sound.quietFrom')}
+              <TimeInput className="input w-28" value={s.quietFrom ?? ''} aria-label={t('sound.quietFrom')}
                 onChange={e => setSoundSettings({ quietFrom: e.target.value || null })} />
               <span className="text-ink-muted">–</span>
-              <input type="time" className="input w-28" value={s.quietTo ?? ''} aria-label={t('sound.quietTo')}
+              <TimeInput className="input w-28" value={s.quietTo ?? ''} aria-label={t('sound.quietTo')}
                 onChange={e => setSoundSettings({ quietTo: e.target.value || null })} />
             </>
           )}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   AlertTriangle, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, Globe, Plus, Trash2,
 } from 'lucide-react'
@@ -6,10 +6,6 @@ import type { PublicService, PublicPlanStep } from '@shared/portal/publicService
 import { publicPriceRange, publicPlanSummary, publishProblems } from '@shared/portal/publicQuote'
 import { useSettings } from '../../stores/useSettings'
 import { CalculatorEditor } from './CalculatorEditor'
-import { BookingHoursSection, type BookingConfig } from './BookingHoursSection'
-import { supabase, getActiveClinicId } from '../../lib/supabase'
-import { fetchPrivateSettings } from '../../lib/clinicSettings'
-import { BookingReadiness } from './BookingReadiness'
 import { t } from '@/lib/i18n'
 import { translate } from '@shared/i18n'
 
@@ -33,23 +29,7 @@ export function PublicServicesSection() {
   } = useSettings()
   const [uus, setUus] = useState('')
   const [avatud, setAvatud] = useState<string | null>(null)
-  // Hours live in their own column (sql/061) rather than in the settings store:
-  // they are read by the public edge function and by nothing else in the app.
-  const [broneering, setBroneering] = useState<BookingConfig | null>(null)
-  const [clinicSlug, setClinicSlug] = useState<string | null>(null)
-
-  useEffect(() => {
-    const clinicId = getActiveClinicId()
-    if (!clinicId) return
-    // Owners and admins only, through clinic_settings_private (sql/102).
-    void fetchPrivateSettings().then(async priv => {
-      const value = priv ? priv.broneering : (await supabase
-        .from('clinic_settings').select('broneering').eq('clinic_id', clinicId).maybeSingle()).data?.broneering
-      setBroneering((value as BookingConfig) ?? {})
-    })
-    supabase.from('clinics').select('public_slug').eq('id', clinicId).maybeSingle()
-      .then(({ data }) => setClinicSlug((data?.public_slug as string) ?? null))
-  }, [])
+  // Online booking (readiness and hours) is its own page since 2.3.2: OnlineBookingSection.
 
   const teenused = [...settings.avalikudTeenused].sort((a, b) => a.jarjekord - b.jarjekord)
   const avaldatud = teenused.filter(service => service.avalik && publishProblems(service).length === 0).length
@@ -122,20 +102,6 @@ export function PublicServicesSection() {
         </button>
       </div>
 
-      {/* When the website may offer those services. Below the list because the
-          question only arises once there is something to book. */}
-      {broneering && (
-        <div className="mt-6 pt-5 border-t border-ink-faint/15 max-w-2xl space-y-5">
-          {/* First, because every one of these failures looks identical from
-              the website: the form shows no times. */}
-          <BookingReadiness
-            slug={clinicSlug}
-            teenused={teenused}
-            broneering={broneering}
-          />
-          <BookingHoursSection value={broneering} onSaved={setBroneering} />
-        </div>
-      )}
     </section>
   )
 }

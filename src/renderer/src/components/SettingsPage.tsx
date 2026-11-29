@@ -16,6 +16,7 @@ import { latviaRulesFor } from '@shared/payroll/countryTax'
 import { usePermissions } from '../hooks/usePermissions'
 import { useClinicSyncState, useSettingsConflicts } from './ClinicSettingsSync'
 import { ConvertToStepDialog } from './Settings/ConvertToStepDialog'
+import { OnlineBookingSection } from './Settings/OnlineBookingSection'
 import { ConflictBanner } from './ui/ConflictBanner'
 import { settingsConflictLabel } from '../lib/conflictLabels'
 import { WORK_TYPE_PALETTE, sortedTiers, type WorkType, type PriceMode, type WorkTypeCost } from '../config/workTypes'
@@ -62,7 +63,7 @@ const STAGE_PALETTE = [
   '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#64748B', '#0E1116'
 ]
 
-export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'litsents' | 'avalik' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi'
+export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'litsents' | 'avalik' | 'broneering' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi'
 
 // Personal preferences vs clinic configuration.
 //
@@ -94,6 +95,8 @@ const NAV_GROUPS: { title: string; items: { key: GroupKey; label: string; icon: 
       // Its own tab, NOT inside Hinnad. One list is what the lab charges the
       // clinic, the other is what the patient pays — the separation is the point.
       { key: 'avalik', label: t('settingsPage.patientPriceList'), icon: Globe },
+      // 2.3.2: readiness and hours of online booking, apart from the price list.
+      { key: 'broneering', label: t('settingsPage.onlineBooking'), icon: CalendarClock },
       // Its own tab because the question it answers is not "how do we look" but
       // "what is this system allowed to do with our mailbox".
       // Invoices: what they say and how they are numbered, and the letter around an e-mailed one.
@@ -1440,6 +1443,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
   const groupInLicence = (k: GroupKey): boolean => {
     switch (k) {
       case 'avalik': return settings.kliinilineRezhiim && moduleOn('patients')
+      case 'broneering': return settings.kliinilineRezhiim && moduleOn('patients')
       // The e-mail here sends invoices: every country with Wivo's invoices (Latvia too).
       case 'epost': return moduleOn('invoices') && invoicesAvailable(clinicCountry(auth.clinic))
       case 'arved': return moduleOn('invoices') && invoicesAvailable(clinicCountry(auth.clinic))
@@ -1760,6 +1764,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
 
         {/* Only where a public site exists at all. */}
         {activeGroup === 'avalik' && settings.kliinilineRezhiim && <PublicServicesSection />}
+        {activeGroup === 'broneering' && settings.kliinilineRezhiim && <OnlineBookingSection />}
         {activeGroup === 'avalik' && !settings.kliinilineRezhiim && (
           <section>
             <p className="text-sm text-ink-muted max-w-xl leading-relaxed">

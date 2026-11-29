@@ -267,6 +267,30 @@
   --c-accent-dark: 199 210 254;
 }
 
+/* The jobs board (Kevin, 2.3.2): the columns are a faint layer on the navy,
+   not tall white panels; only the job cards are white. Each rule out-ranks the
+   surface reset and the tint rule above (the header carries bg-bg-card, the
+   drop zone bg-bg-sidebar/60). White on navy + 6 % white: 12:1; #c9cdea: 7.8:1. */
+:root[data-theme='contrast'] .board-col > .board-col-head {
+  background-color: rgb(255 255 255 / 0.08);
+  --c-ink: 255 255 255;
+  --c-ink-soft: 255 255 255;
+  --c-ink-muted: 201 205 234;
+  --c-ink-faint: 201 205 234;
+  --c-accent: 255 255 255;
+  --c-accent-light: 66 72 130;
+  --c-bg-sidebar: 66 72 130;     /* the count chip and hover: #c9cdea on it 6.1:1 */
+}
+:root[data-theme='contrast'] .board-col > .board-col-zone { background-color: rgb(255 255 255 / 0.06); }
+:root[data-theme='contrast'] .board-col > .board-col-zone.cursor-not-allowed { background-color: rgb(255 255 255 / 0.03); }
+:root[data-theme='contrast'] .board-col > .board-col-zone.bg-accent-light { background-color: rgb(255 255 255 / 0.14); }
+:root[data-theme='contrast'] .board-col .board-col-empty { color: rgb(201 205 234); border-color: rgb(201 205 234 / 0.4); }
+/* The phone's list tabs: the same faint layer, the chosen tab a white card. */
+:root[data-theme='contrast'] .theme-page .board-tabs {
+  background-color: rgb(255 255 255 / 0.08);
+  --c-ink-muted: 201 205 234;
+}
+
 /* ─── Banners and badges, both themes (≥ 4.5:1) ─────────────────────────────
    Status colours below shade 700 are under 4.5:1 on white and on their own
    pale backgrounds (orange-600 on orange-50 is 3.4:1). In Light and Contrast

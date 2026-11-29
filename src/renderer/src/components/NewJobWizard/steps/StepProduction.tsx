@@ -16,6 +16,7 @@ import { WIZARD_INPUT, FOCUS_RING } from '../wizardTheme'
 import { OptionGroupButtons } from '../production/OptionGroupButtons'
 import { SectionCard } from '../../ui/SectionCard'
 import { t } from '@/lib/i18n'
+import { TimeInput } from '../../ui/TimeInput'
 
 /**
  * Step 4 — who makes it, on what, and by when (docs/design production.html).
@@ -162,9 +163,8 @@ export const StepProduction: WizardStepComponent = ({ state, patch, rules, error
             />
           </WizardField>
           <WizardField label={t('wizard.time')} htmlFor="wizard-kellaaeg">
-            <input
+            <TimeInput
               id="wizard-kellaaeg"
-              type="time"
               value={state.time ?? ''}
               onChange={e => patch({ time: e.target.value || null })}
               className={WIZARD_INPUT}

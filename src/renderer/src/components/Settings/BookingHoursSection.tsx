@@ -23,6 +23,7 @@ import { describeError } from '../Patients/errors'
 import type { BookingRules, OpenPeriod } from '@shared/portal/slots'
 import { openWindows, toClock } from '@shared/portal/slots'
 import { t, intlLocale } from '@/lib/i18n'
+import { TimeInput } from '../ui/TimeInput'
 
 /** "60 päeva" as a date somebody can recognise. Capped where the server caps. */
 function horizonDate(days: number): string {
@@ -157,8 +158,8 @@ export function BookingHoursSection({ value, onSaved }: {
                 )}
                 {periods.map((p, i) => (
                   <div key={i} className="flex items-center gap-1.5">
-                    <input
-                      type="time" value={p.algus}
+                    <TimeInput
+                      value={p.algus}
                       onChange={e => {
                         const next = [...periods]
                         next[i] = { ...next[i], algus: e.target.value }
@@ -167,8 +168,8 @@ export function BookingHoursSection({ value, onSaved }: {
                       className="input text-sm py-1 w-28"
                     />
                     <span className="text-ink-faint text-xs">–</span>
-                    <input
-                      type="time" value={p.lopp}
+                    <TimeInput
+                      value={p.lopp}
                       onChange={e => {
                         const next = [...periods]
                         next[i] = { ...next[i], lopp: e.target.value }
@@ -212,8 +213,8 @@ export function BookingHoursSection({ value, onSaved }: {
         <div className="space-y-1">
           {(cfg.pausid ?? []).map((p, i) => (
             <div key={i} className="flex items-center gap-1.5">
-              <input
-                type="time" value={p.algus}
+              <TimeInput
+                value={p.algus}
                 onChange={e => {
                   const next = [...(cfg.pausid ?? [])]
                   next[i] = { ...next[i], algus: e.target.value }
@@ -222,8 +223,8 @@ export function BookingHoursSection({ value, onSaved }: {
                 className="input text-sm py-1 w-28"
               />
               <span className="text-ink-faint text-xs">–</span>
-              <input
-                type="time" value={p.lopp}
+              <TimeInput
+                value={p.lopp}
                 onChange={e => {
                   const next = [...(cfg.pausid ?? [])]
                   next[i] = { ...next[i], lopp: e.target.value }
