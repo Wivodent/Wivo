@@ -23,17 +23,13 @@ import { t } from '@/lib/i18n'
 import type { MessageKey } from '@shared/i18n'
 import type { CaseEditor, BrushSpec } from './useCaseEditor'
 import { MENU_RESTORATIONS } from './ToothMenu'
+import { RESTORATION_ICON } from './restorationIcons'
 import { brushLabel } from './CaseRail'
 import {
   MaterialField, MethodField, MachineField, ShadeField, ImplantField, BridgeFields, DesignModeField,
 } from './ItemFields'
 
-export const RESTORATION_ICON: Record<Restoration, IconKey> = {
-  crown: 'crown', partial_crown: 'partial_crown', inlay: 'inlay', onlay: 'onlay', veneer: 'veneer', temporary: 'temporary',
-  bridge: 'bridge', implant_crown: 'implant_crown', implant_bridge: 'bridge', bar: 'bar', night_guard: 'guard', splint: 'guard',
-  surgical_guide: 'surgical_guide', tray: 'tray', denture_full: 'denture_full', denture_partial: 'denture_partial',
-  wax_up: 'wax_up', smile_design: 'veneer', other: 'crown',
-}
+export { RESTORATION_ICON }
 
 const CHIP = (on: boolean) => `min-h-[40px] px-3 rounded-xl border text-[15px] flex items-center gap-1.5 ${FOCUS_RING} ${
   on ? 'border-2 border-accent bg-accent/10 font-semibold text-ink' : 'border-ink-faint/40 bg-bg-card text-ink-soft hover:text-ink'}`

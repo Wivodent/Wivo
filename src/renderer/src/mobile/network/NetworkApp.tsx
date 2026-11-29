@@ -36,7 +36,7 @@ import {
   LEGAL_PATHS, LEGAL_PUBLISHED, TERMS_VERSION, legalDocOf, legalPage, needsTermsAcceptance, signUpTermsMetadata, acceptedAtSignUp, type LegalDoc,
 } from '../../lib/legal'
 import { RichText } from '../../components/ui/RichText'
-import { emptyOrder, orderProblems, orderImplants, type CatalogueItem, type ClientOrderStatus, type WivoOrderV1 } from '@shared/network/order'
+import { emptyOrder, orderProblems, orderImplants, orderItems, type CatalogueItem, type ClientOrderStatus, type WivoOrderV1 } from '@shared/network/order'
 import { InfoButton } from '../../components/ui/InfoButton'
 import { WorkTypeArt } from '../../components/ui/WorkTypeArt'
 import { ToothPicker } from '../../components/teeth/ToothPicker'
@@ -52,8 +52,10 @@ import {
   teethLabel, parseTeeth, formatTeeth, initials, dayPart, chosenOptionLabels, fileBadge, stepNumber, orderTouched,
   catalogueRules, expectedImplants, withAutoImplants, implantSummary, wireOrder, catalogueEstimate, cataloguePriceText, priceAmount,
   threadItems, reviewAnswer, isImageFile, type ThreadMessage, type ThreadFile,
-  UPPER_TEETH, LOWER_TEETH, type FormStep,
+  UPPER_TEETH, LOWER_TEETH, type FormStep, caseOrder, caseEstimate,
 } from '../../lib/orderView'
+import { EMPTY_CASE, caseProblems, teethLabel as caseTeethLabel, teethOf, restorationLabel, type CaseState } from '@shared/case'
+import { NetworkCaseBuilder } from './NetworkCaseBuilder'
 import { confirmDialog } from '../../lib/confirm'
 import { t, dateLocale, uiLang, NETWORK_LANGUAGES, setNetworkLang, networkLanguageChosenHere, networkLanguageDecision, type UiLang } from '@/lib/i18n'
 
@@ -815,6 +817,8 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   const [abutmentTeeth, setAbutmentTeeth] = useState<Record<string, string>>({})
   // sql/153: "Other / custom request": the client's own title and description, quoted by the clinic.
   const [custom, setCustom] = useState(false)
+  // sql/158: a clinic that takes order v3 gets the whole case, on the same chart as its own new-job form.
+  const [kase, setKase] = useState<CaseState>(EMPTY_CASE)
   // The clinic's next reference (sql/140), filled in once; the client may write its own instead.
   const nextRef = useQuery<string>({ queryKey: ['network', 'next_ref', clinicId], queryFn: api.nextRef, staleTime: 0, retry: false })
   const autoRef = nextRef.data ?? null
@@ -823,16 +827,26 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   }, [autoRef])
   const item = custom ? undefined : (catalog.data ?? []).find(c => c.name === order.work_type)
   const today = new Date().toISOString().slice(0, 10)
-  const problems = orderProblems(custom ? { ...order, version: 2, implants: '', abutment: null, custom: true } : order, catalog.data, today)
+  const caseMode = !custom && (catalog.data ?? []).some(c => (c.order_version ?? 1) >= 3)
+  const order3 = caseOrder(kase, { shade: order.shade, due: order.due, patient_ref: order.patient_ref, notes: order.notes })
+  const problems = caseMode
+    ? orderProblems(order3, catalog.data, today)
+    : orderProblems(custom ? { ...order, version: 2, implants: '', abutment: null, custom: true } : order, catalog.data, today)
   const needsTeeth = custom || (!!item && item.teeth !== 'none')
-  const workOk = custom
+  const caseTypesMissing = kase.items.some(i => !i.too?.trim())
+  const workOk = caseMode
+    ? order3.items.length > 0 && !caseTypesMissing && caseProblems(kase).length === 0
+      && !problems.some(p => WORK_PROBLEMS.has(p) || p === 'items' || p === 'pontics' || p === 'restoration' || p === 'implants' || p === 'abutment')
+    : custom
     ? order.work_type.trim().length > 0 && order.work_type.trim().length <= 80 && !problems.includes('teeth')
     : !!item && !problems.some(p => WORK_PROBLEMS.has(p)) && (!needsTeeth || order.teeth !== '')
   // What it comes to at the prices shown (sql/153), or that the clinic will send a price to approve.
   // Prices are shown where the catalogue has them: the clinic decides there, on every call, whether this
   // client sees prices. The session's own copy of its rights can be hours old (the "Prices" fix, 2026-11-28).
-  const estimate = !custom ? catalogueEstimate(item, order.teeth, order.options) : null
-  const quoted = custom || item?.price_form === 'request'
+  const estimate = caseMode ? caseEstimate(catalog.data ?? [], order3) : !custom ? catalogueEstimate(item, order.teeth, order.options) : null
+  const quoted = custom || (caseMode
+    ? order3.items.some(i => (catalog.data ?? []).find(c => c.name === i.work_type)?.price_form === 'request')
+    : item?.price_form === 'request')
   const detailsOk = problems.length === 0
   const set = (patch: Partial<WivoOrderV1>) => setOrder(o => ({ ...o, ...patch }))
   const { number, total } = stepNumber(step, withClinicStep)
@@ -859,7 +873,7 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
   async function send() {
     setBusy(true); setError(null)
     try {
-      const id = await api.newOrder(wireOrder(order, { implants, abutmentAll, abutmentTeeth, custom }, v2))
+      const id = await api.newOrder(caseMode ? order3 : wireOrder(order, { implants, abutmentAll, abutmentTeeth, custom }, v2))
       for (const f of files) await api.upload(id, f)
       onSent(id)
     } catch (e) {
@@ -881,7 +895,20 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
     <Shell onBack={() => void back()} title={t('network.newOrder')} right={<span className="truncate text-sm text-ink-muted">{t('network.toClinic', { clinic: clinicName })}</span>}>
       <Steps number={number} total={total} label={label} />
 
-      {step === 'work' && (
+      {step === 'work' && caseMode && (
+        <>
+          <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} />
+          {caseTypesMissing && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.typeMissing')}</p>}
+          {/* sql/153: anything the catalogue does not have stays a custom request (order v2). */}
+          <button type="button" onClick={() => { setCustom(true); set({ work_type: '', options: {} }); setImplants([]) }}
+            className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-ink-faint/50 bg-bg-card text-sm">
+            <Plus size={18} className="text-accent" aria-hidden="true" /> {t('network.customRequest')}
+          </button>
+          {footer(<button type="button" disabled={!workOk} onClick={() => setStep('details')} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">{t('network.next')}</button>)}
+        </>
+      )}
+
+      {step === 'work' && !caseMode && (
         <>
           <div className="grid grid-cols-3 gap-2">
             {(catalog.data ?? []).map(c => {
@@ -1019,8 +1046,21 @@ function NewOrder({ api, clinicId, clinicName, withClinicStep, onLeave, onSent }
 
       {step === 'review' && (
         <>
+          {caseMode && (
+            <ul className="card space-y-2 rounded-2xl p-4" aria-label={t('networkCase.items')}>
+              {kase.items.map(i => (
+                <li key={i.id} className="text-sm">
+                  <span className="font-bold">{i.too}</span>
+                  <span className="text-ink-muted"> · {restorationLabel(i.restoration ?? 'other')} · {caseTeethLabel(teethOf(i))}</span>
+                  {(i.shade?.base || i.materjal || i.note) && (
+                    <span className="block text-ink-muted">{[i.shade?.base, i.materjal, i.note].filter(Boolean).join(' · ')}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="card space-y-3 rounded-2xl p-4">
-            <div className="flex items-center gap-3">
+            <div className={`flex items-center gap-3 ${caseMode ? 'hidden' : ''}`}>
               <TypeArt name={order.work_type} size={48} />
               <div className="min-w-0">
                 <p className="text-base font-bold">{[order.work_type, ...options].join(' · ')}</p>
@@ -1536,17 +1576,21 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail }: {
   if (detail.error) return <p className="text-base text-rose-600">{errorText(detail.error)}</p>
   if (!d) return <p className="py-10 text-center text-ink-muted">…</p>
   const p = d.payload
-  const item = (catalog.data ?? []).find(c => c.name === p.work_type)
-  const options = chosenOptionLabels(p.options, (key, id) => item?.groups.find(g => g.key === key)?.options.find(o => o.id === id)?.name)
-  const teeth = teethLabel(p.teeth)
+  // Any version as items: a case order (v3) names its first work and how many more.
+  const items = orderItems(p)
+  const first = items[0]
+  const item = (catalog.data ?? []).find(c => c.name === first?.work_type)
+  const options = chosenOptionLabels(first?.options ?? {}, (key, id) => item?.groups.find(g => g.key === key)?.options.find(o => o.id === id)?.name)
+  const teeth = teethLabel(items.map(i => i.teeth).filter(Boolean).join(','))
+  const workTitle = (first?.work_type ?? '') + (items.length > 1 ? ` +${items.length - 1}` : '')
   const at = d.status === 'rejected' || d.status === 'cancelled' ? -1 : progressIndex(d.status)
 
   return (
     <div className="space-y-3">
       <div className="card flex items-center gap-3 rounded-2xl p-3">
-        <TypeArt name={p.work_type} size={48} />
+        <TypeArt name={first?.work_type ?? ''} size={48} />
         <div className="min-w-0">
-          <p className="text-base font-bold">{[p.work_type, ...options].join(' · ')}</p>
+          <p className="text-base font-bold">{[workTitle, ...options].join(' · ')}</p>
           <p className="text-sm text-ink-muted">{[clinicName, teeth && t('network.teethShort', { teeth }),
             p.due && t('network.dueShort', { date: format(new Date(p.due), 'dd.MM', { locale: dateLocale }) }), p.shade && t('network.shadeShort', { shade: p.shade })].filter(Boolean).join(' · ')}</p>
           {/* Version 2 (sql/141): the implants and what sits on them. */}

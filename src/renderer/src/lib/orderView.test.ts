@@ -177,3 +177,39 @@ describe('an order conversation: files with their messages, reviews (sql/143)', 
     expect(isImageFile({ file_name: 'plan.pdf', mime_type: null })).toBe(false)
   })
 })
+
+describe('a case as a Wivo order v3 (sql/158)', async () => {
+  const { caseOrder, caseEstimate, catalogueAsTypes } = await import('./orderView')
+  const { orderProblems } = await import('@shared/network/order')
+  const catalog = [
+    { name: 'Zirconia crown', teeth: 'tooth', groups: [], price: 120, unit: 'hammas' },
+    { name: 'Implant bridge', teeth: 'tooth', groups: [], liik: 'bridge', price: 900, unit: 'too' },
+  ] as import('@shared/network/order').CatalogueItem[]
+  const kase = {
+    missing: [],
+    items: [
+      { id: 'a', too: 'Zirconia crown', hambad: '21,11', restoration: 'crown' as const, shade: { base: 'A2' }, materjal: 'KATANA STML' },
+      { id: 'b', too: 'Implant bridge', hambad: '14,13,12', restoration: 'implant_bridge' as const, implantaadid: '12,14', pontics: '13',
+        kruvi: 'MIS C1', kruvid: { 12: 'Straumann BL', 99: 'gone' } },
+      { id: 'c', too: '', hambad: '36', restoration: 'crown' as const },
+    ],
+  }
+  const order = caseOrder(kase, { shade: null, due: null, patient_ref: 'R-1', notes: null })
+
+  it('one item per item with a work type, in chart order, with what it says', () => {
+    expect(order.items).toEqual([
+      { work_type: 'Zirconia crown', teeth: '11,21', options: {}, implants: '', abutment: null, restoration: 'crown', shade: 'A2', material: 'KATANA STML' },
+      { work_type: 'Implant bridge', teeth: '14,13,12', options: {}, implants: '14,12', abutment: { all: 'MIS C1', teeth: { 12: 'Straumann BL' } },
+        restoration: 'implant_bridge', pontics: '13' },
+    ])
+  })
+
+  it('is an order the clinic takes, and its estimate is the sum of its items', () => {
+    expect(orderProblems(order, catalog)).toEqual([])
+    expect(caseEstimate(catalog, order)).toEqual({ amount: 2 * 120 + 900, from: false })
+  })
+
+  it('the catalogue as work types keeps the clinic\'s own words', () => {
+    expect(catalogueAsTypes(catalog)[1]).toMatchObject({ nimi: 'Implant bridge', liik: 'bridge' })
+  })
+})

@@ -42,7 +42,8 @@ import { describeError } from '../Patients/errors'
 import { InfoButton } from '../ui/InfoButton'
 import { WorkTypeArt } from '../ui/WorkTypeArt'
 import { UNKNOWN_WORK_TYPE } from '@shared/pricing/workTypes'
-import { orderImplants } from '@shared/network/order'
+import { orderImplants, orderItems } from '@shared/network/order'
+import { isRestoration, restorationLabel } from '@shared/case'
 import { t, dateLocale } from '@/lib/i18n'
 
 const SEE_KEYS: (keyof CanSee)[] = ['status', 'messages', 'files', 'prices']
@@ -486,10 +487,13 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
   const late = !!job && notConfirmed(job, !!job.problem, days)
   const [error, setError] = useState<string | null>(null)
   const p = order.payload
-  const teeth = teethLabel(p?.teeth ?? '')
+  // Any version as items (shared/network/order orderItems): a case order (v3) has several.
+  const items = p ? orderItems(p) : []
+  const allTeeth = items.map(i => i.teeth).filter(Boolean).join(',')
+  const teeth = teethLabel(allTeeth)
   const files = counts?.files.get(order.id) ?? 0
   const messages = counts?.messages.get(order.id) ?? 0
-  const title = [order.work_type, ...optionLabels(p?.options)].join(' · ')
+  const title = [order.work_type, ...optionLabels(items[0]?.options)].join(' · ') + (items.length > 1 ? ` +${items.length - 1}` : '')
   const who = client ? `${clientName(client)} (${roleLabel(client.role)})` : clientName(client)
 
   return (
@@ -502,7 +506,7 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
         </div>
         <p className="truncate text-base text-ink-soft">{who} · {t('orders.refShort')} {order.patient_ref}</p>
         <div className="flex flex-wrap gap-2">
-          {teeth && <Chip>{parseTeeth(p?.teeth ?? '').length === 1 ? t('orders.toothChip', { teeth }) : t('orders.teethChip', { teeth })}</Chip>}
+          {teeth && <Chip>{parseTeeth(allTeeth).length === 1 ? t('orders.toothChip', { teeth }) : t('orders.teethChip', { teeth })}</Chip>}
           {p?.shade && <Chip>{t('orders.shadeChip', { shade: p.shade })}</Chip>}
           {order.due && <Chip>{t('orders.dueChip', { date: format(new Date(order.due), 'dd.MM', { locale: dateLocale }) })}</Chip>}
           {files > 0 && <Chip>{files === 1 ? t('orders.oneFile') : t('orders.nFiles', { n: files })}</Chip>}
@@ -558,7 +562,9 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
   const [error, setError] = useState<string | null>(null)
   const run = async (fn: () => Promise<unknown>) => { setError(null); try { await fn() } catch (e) { setError(describeError(e)) } }
   const p = order.payload
-  const optionNames = useOptionLabels()(p?.options)
+  const items = p ? orderItems(p) : []
+  const optionLabelsOf = useOptionLabels()
+  const optionNames = items.length === 1 ? optionLabelsOf(items[0].options) : []
   // sql/146: only someone on the job (its technician or designer) or the owner rates the client.
   const { user } = useAuth()
   const { isOwner } = usePermissions()
@@ -577,7 +583,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
 
         <dl className="grid grid-cols-1 gap-3 text-base sm:grid-cols-2">
           <Field label={t('orders.ref')} value={order.patient_ref} info={t('orders.refInfo')} />
-          <Field label={t('orders.teeth')} value={teethLabel(p?.teeth ?? '') || '—'} />
+          <Field label={t('orders.teeth')} value={teethLabel(items.map(i => i.teeth).filter(Boolean).join(',')) || '—'} />
           <Field label={t('orders.shade')} value={p?.shade || '—'} />
           {/* Version 2 (sql/141): accepting makes the job with exactly these. */}
           {p && orderImplants(p) && <Field label={t('orders.implants')} value={orderImplants(p).split(',').join(', ')} />}
@@ -588,6 +594,31 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
           {optionNames.length > 0 && <Field label={t('orders.options')} value={optionNames.join(' · ')} />}
           {p?.notes && <div className="sm:col-span-2"><Field label={t('orders.notes')} value={p.notes} /></div>}
         </dl>
+
+        {/* A case order (v3, sql/158): its items, each as the job will get it. */}
+        {p?.version === 3 && (
+          <ul className="mt-4 flex flex-col gap-2" aria-label={t('orders.caseItems')}>
+            {items.map((it, i) => (
+              <li key={i} className="rounded-xl border border-ink-faint/25 p-3 text-base">
+                <p className="font-bold text-ink">
+                  {it.restoration && isRestoration(it.restoration) ? `${restorationLabel(it.restoration)} · ` : ''}{it.work_type}
+                  <span className="font-semibold text-ink-soft tabular-nums"> · {teethLabel(it.teeth) || '—'}</span>
+                </p>
+                <p className="text-sm text-ink-muted">
+                  {[
+                    it.pontics ? t('caseDetails.pontics', { teeth: teethLabel(it.pontics) }) : null,
+                    it.implants ? t('caseDetails.implants', { teeth: teethLabel(it.implants) }) : null,
+                    it.abutment ? [it.abutment.all, ...Object.entries(it.abutment.teeth).map(([tooth, code]) => `${tooth}: ${code}`)].filter(Boolean).join('; ') : null,
+                    it.material || null,
+                    it.shade ? t('caseDetails.shade', { shade: it.shade }) : null,
+                    ...optionLabelsOf(it.options),
+                  ].filter(Boolean).join(' · ')}
+                </p>
+                {it.note && <p className="text-sm italic text-ink-soft">{it.note}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* sql/153: accepted before prices: the job has none. Its price, once. */}
         {noPrice && canDecide && (

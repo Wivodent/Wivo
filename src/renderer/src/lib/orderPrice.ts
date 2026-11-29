@@ -12,16 +12,19 @@
 import { quoteJob } from '@shared/pricing/quote'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { clientPriceBook, clientPriceForm, type ClientPricing } from '@shared/pricing/clientPrices'
-import type { WivoOrder } from '@shared/network/order'
+import { orderItems, type WivoOrder } from '@shared/network/order'
 
 export interface OrderPriceSuggestion { amount: number | null; needsQuote: boolean }
 
 export function orderPriceFor(order: { work_type: string; payload: WivoOrder | null }, book: PriceBook, client: ClientPricing | null): OrderPriceSuggestion {
   const p = order.payload
   if (p && p.version === 2 && p.custom) return { amount: null, needsQuote: true }
-  const type = book.workTypes.find(w => w.nimi === order.work_type)
-  if (clientPriceForm(type) === 'request') return { amount: null, needsQuote: true }
-  const quote = quoteJob({ items: [{ too: order.work_type, hambad: p?.teeth ?? '', valikud: p?.options ?? null }] }, clientPriceBook(book, client))
+  // Any version as items: a case order (v3, sql/158) is priced item by item, like the job it becomes.
+  // A v1 / v2 order is priced by the order's own work type, as before (the row's column).
+  const items = p?.version === 3 ? orderItems(p)
+    : [{ ...(p ? orderItems(p)[0] : { teeth: '', options: {}, implants: '', abutment: null }), work_type: order.work_type }]
+  if (items.some(i => clientPriceForm(book.workTypes.find(w => w.nimi === i.work_type)) === 'request')) return { amount: null, needsQuote: true }
+  const quote = quoteJob({ items: items.map(i => ({ too: i.work_type, hambad: i.teeth ?? '', valikud: i.options ?? null })) }, clientPriceBook(book, client))
   const amount = quote.unpriced.length === 0 && quote.total > 0 ? Math.round(quote.total * 100) / 100 : null
   return { amount, needsQuote: false }
 }

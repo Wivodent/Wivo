@@ -82,6 +82,54 @@ entries (`client_catalog`, sql/141); a client sends version 2 only then, and
 version 1 to a clinic without it. Version 1 orders, old and new, stay valid
 everywhere and open as before.
 
+## Version 3: a whole case (sql/158)
+
+The order form uses the same tooth chart and case as Wivo's new-job form
+(docs/ADD-JOB-PLAN.md), so one order can say what a case says: several items,
+each with its own work type and teeth. The work fields move into `items`; the
+shade, due date, patient reference and notes stay the order's.
+
+```json
+{
+  "format": "wivo-order",
+  "version": 3,
+  "items": [
+    { "work_type": "Zirconia crown", "teeth": "11,21", "options": {}, "implants": "", "abutment": null,
+      "restoration": "crown", "shade": "A2", "material": "Kuraray KATANA STML" },
+    { "work_type": "Implant bridge", "teeth": "14,13,12", "options": {}, "implants": "14,12",
+      "abutment": { "all": "MIS C1", "teeth": {} }, "restoration": "implant_bridge", "pontics": "13" }
+  ],
+  "shade": null, "due": "2026-12-10", "patient_ref": "TF-DE-261127-001", "notes": null
+}
+```
+
+| Field | Type | Rule |
+|---|---|---|
+| `items` | array | 1 to 20 items |
+| item `work_type`, `teeth`, `options`, `implants`, `abutment` | | as in version 2, for that item |
+| item `restoration` | text or absent | the kind: `crown`, `partial_crown`, `inlay`, `onlay`, `veneer`, `temporary`, `bridge`, `implant_crown`, `implant_bridge`, `bar`, `night_guard`, `splint`, `surgical_guide`, `tray`, `denture_full`, `denture_partial`, `wax_up`, `smile_design`, `other` |
+| item `pontics` | text or absent | FDI numbers **among the item's `teeth`** that are pontics |
+| item `shade` | text ≤ 20 or `null` | the item's shade (the order's `shade` is the case's) |
+| item `material` | text ≤ 80 or `null` | the material, as words |
+| item `note` | text ≤ 500 or `null` | about this item |
+
+No item and no field names the patient: `patient_ref` stays the only
+reference. A "custom request" (outside the catalogue) is still a version 2
+order.
+
+The order's `work_type` column is its first item's; its estimate is the sum of
+its items' (none when one item has no price), and it waits for the clinic's
+price when any item's type is "on request". Accepting it makes **one job**
+with one work item per item: `too`, `hambad`, `valikud`, `implantaadid`,
+`kruvi`, `kruvid` as in version 2, plus `restoration`, `pontics`, `bridge`
+(for a bridge, an implant bridge or a bar), `materjal`, `shade.base` and
+`note`. The job's teeth are all of its items'; its shade the order's, else the
+first item's.
+
+A clinic says it takes version 3 by `order_version: 3` on its catalogue
+entries (`client_catalog`, sql/158). Its Edge Function checks orders with
+`shared/network/order.ts`: deploy the functions after the migration.
+
 ## What the client sees back
 
 `client_orders` and `client_order_detail` give an order's status, and the
@@ -109,6 +157,6 @@ messages carry `delivery_state` (`received`, `problem`, the clinic's
 ## Versions
 
 A new version is a new number. The clinic's database accepts only the
-versions it knows (today: 1); a client sends the highest version both sides
+versions it knows (today: 1, 2 and 3); a client sends the highest version both sides
 know. A version is never changed once a clinic has it: a new field is the
-next version (version 2 added `implants` and `abutment`).
+next version (version 2 added `implants` and `abutment`; version 3 the case's `items`).

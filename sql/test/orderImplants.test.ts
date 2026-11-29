@@ -58,10 +58,10 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('the catalogue tells the phone what the new-job form knows (sql/141)', () => {
-  it('each type\'s own words, and that the clinic takes order version 2', async () => {
+  it('each type\'s own words, and that the clinic takes the newest order version (3 since sql/158)', async () => {
     const cat = await service<Record<string, unknown>[]>(`select public.client_catalog($1) as r`, [session])
     const byName = new Map(cat.map(c => [c.name as string, c]))
-    expect(byName.get('Implant crown')).toMatchObject({ katalog: 'crown-implant', order_version: 2, teeth: 'tooth' })
+    expect(byName.get('Implant crown')).toMatchObject({ katalog: 'crown-implant', order_version: 3, teeth: 'tooth' })
     expect(byName.get('Implant bridge')).toMatchObject({ liik: 'bridge', match: ['implantaadisild'] })
     expect(byName.get('All-on-4')).toMatchObject({ liik: 'arch', teeth: 'arch' })
     expect(byName.get('Zirconia crown')).not.toHaveProperty('liik')
@@ -106,6 +106,6 @@ describe('what is refused', () => {
     const v1WithImplants = JSON.stringify({ format: 'wivo-order', version: 1, work_type: 'Implant crown', teeth: '36', options: {}, shade: null,
       due: null, patient_ref: `CASE-${++refs}`, notes: null, implants: '36' })
     expect(await serviceError(`select public.client_new_order($1, $2::jsonb)`, [session, v1WithImplants])).toMatch(/Unknown field/)
-    expect(await serviceError(`select public.client_new_order($1, $2::jsonb)`, [session, v2({ version: 3, teeth: '36', implants: '36' })])).toMatch(/v1 or v2/)
+    expect(await serviceError(`select public.client_new_order($1, $2::jsonb)`, [session, v2({ version: 4, teeth: '36', implants: '36' })])).toMatch(/v1, v2 or v3/)
   })
 })

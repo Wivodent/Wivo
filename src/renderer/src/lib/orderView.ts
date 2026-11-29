@@ -4,7 +4,9 @@
  * which tab an order belongs to, teeth as a short label, initials, the
  * greeting. Nothing here invents a number: every count is counted from rows.
  */
-import type { CatalogueItem, ClientOrderStatus, WivoOrder, WivoOrderV1 } from '@shared/network/order'
+import type { CatalogueItem, ClientOrderStatus, OrderItemV3, WivoOrder, WivoOrderV1, WivoOrderV3 } from '@shared/network/order'
+import type { CaseState } from '@shared/case/types'
+import { chartOrder, parseTeeth as caseTeeth } from '@shared/case/teeth'
 import type { WorkType } from '@shared/pricing/workTypes'
 import { workTypeRules } from '@shared/wizard/workTypeRules'
 import { deliveryStep } from './delivery'
@@ -308,4 +310,61 @@ export function latestReview<M extends ThreadMessage>(messages: readonly M[]): M
 export function isImageFile(f: Pick<ThreadFile, 'file_name' | 'mime_type'>): boolean {
   if (f.mime_type) return /^image\/(jpeg|png|webp|gif|heic|heif)$/i.test(f.mime_type)
   return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.file_name)
+}
+
+/**
+ * The clinic's catalogue as work types (Wivo order v3, sql/158): what the case
+ * editor picks a work type from on the client's side, with the words the clinic
+ * set (kind, catalogue kind, synonyms) so a crown painted on the chart becomes
+ * the clinic's crown type, as on the clinic's own new-job form.
+ */
+export function catalogueAsTypes(catalog: readonly CatalogueItem[]): WorkType[] {
+  return catalog.map(c => ({
+    nimi: c.name, hex: '#0a7f8a',
+    ...(c.liik ? { liik: c.liik } : {}),
+    ...(c.hambaviis ? { hambaviis: c.hambaviis } : {}),
+    ...(c.katalog ? { katalog: c.katalog } : {}),
+    ...(c.match ? { match: c.match } : {}),
+  }) as WorkType)
+}
+
+/**
+ * A case → a Wivo order v3: one item per case item that names a catalogue
+ * work type, with its teeth, options, implants, the screw / abutment, kind,
+ * pontics, shade, material and note. No patient record: the order's own
+ * patient_ref is the only reference.
+ */
+export function caseOrder(kase: CaseState, fields: Pick<WivoOrderV3, 'shade' | 'due' | 'patient_ref' | 'notes'>): WivoOrderV3 {
+  const csvOf = (s: string | undefined) => chartOrder(caseTeeth(s)).join(',')
+  const items: OrderItemV3[] = kase.items.filter(i => i.too?.trim()).map(i => {
+    const implants = csvOf(i.implantaadid)
+    const codes = Object.fromEntries(Object.entries(i.kruvid ?? {}).filter(([tooth, code]) => implants.split(',').includes(tooth) && code?.trim()))
+    const all = i.kruvi?.trim() || null
+    return {
+      work_type: i.too.trim(),
+      teeth: csvOf(i.hambad),
+      options: i.valikud ?? {},
+      implants,
+      abutment: implants && (all || Object.keys(codes).length) ? { all, teeth: codes } : null,
+      ...(i.restoration ? { restoration: i.restoration } : {}),
+      ...(i.pontics ? { pontics: csvOf(i.pontics) } : {}),
+      ...(i.shade?.base ? { shade: i.shade.base } : {}),
+      ...(i.materjal?.trim() ? { material: i.materjal.trim().slice(0, 80) } : {}),
+      ...(i.note?.trim() ? { note: i.note.trim().slice(0, 500) } : {}),
+    }
+  })
+  return { format: 'wivo-order', version: 3, items, ...fields }
+}
+
+/** What a case order comes to at the catalogue's prices (each item as its own order), or null when one item has none. */
+export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrderV3): { amount: number; from: boolean } | null {
+  let amount = 0
+  let from = false
+  for (const it of order.items) {
+    const e = catalogueEstimate(catalog.find(c => c.name === it.work_type), it.teeth, it.options)
+    if (!e) return null
+    amount += e.amount
+    from = from || e.from
+  }
+  return order.items.length ? { amount: Math.round(amount * 100) / 100, from } : null
 }

@@ -26,7 +26,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3028.
+-- Expected rows: 3030.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -808,7 +808,7 @@ with expected(kind, key, def) as (values
     ('default', 'public.workflow_template_stage.orderer', 'false'),
     ('function', 'public.accept_client_order(p_order uuid, p_template uuid)', 'security definer, volatile, search_path=public, body md5 2a1ddf031d3c2f61bc4ecaa7bb904c88'),
     ('function', 'public.accept_client_order(p_order uuid, p_template uuid, p_price numeric)', 'security definer, volatile, search_path=public, body md5 e87d549c2c8b6a4f1e1a7f7eb91f5af8'),
-    ('function', 'public.accept_order_with_price(p_order uuid, p_template uuid, p_price numeric, p_by uuid)', 'security definer, volatile, search_path=public, body md5 cb8c4d1c4201801dcd09e40a9c4d10b6'),
+    ('function', 'public.accept_order_with_price(p_order uuid, p_template uuid, p_price numeric, p_by uuid)', 'security definer, volatile, search_path=public, body md5 cbdcbf8df5ea8fbf1b788a9bed926fa1'),
     ('function', 'public.accept_partnership_invite(p_code text, p_share_stock boolean, p_default_visibility text, p_roles text[], p_dpa_reference text)', 'security definer, volatile, search_path=public, body md5 8ffc7a5e76b86d6d5a7d8b9788551cc1'),
     ('function', 'public.add_adjust_revision(p_job uuid, p_reason text, p_note text)', 'security definer, volatile, search_path=public, body md5 7cda9eaa4492c4d8796de85c64db72b9'),
     ('function', 'public.add_job_note(p_job uuid, p_text text, p_author text)', 'security invoker, volatile, search_path=public, body md5 4c8aa56826487edf90026f4a938f787a'),
@@ -866,7 +866,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.cancel_invoice(p_invoice uuid, p_reason text)', 'security definer, volatile, search_path=public, body md5 09a2c10cd77230600976430aa44a62a3'),
     ('function', 'public.chat_prune()', 'security definer, volatile, search_path=public, body md5 9d083036ee5b45f53ada6526c307ffc9'),
     ('function', 'public.clear_app_min_version(p_org uuid)', 'security invoker, volatile, search_path=public, body md5 c3463caf4fac3035f538c685e29f45ff'),
-    ('function', 'public.client_catalog(p_session text)', 'security definer, stable, search_path=public, body md5 6450663648b8647ac40b9f0728bab2fd'),
+    ('function', 'public.client_catalog(p_session text)', 'security definer, stable, search_path=public, body md5 b3f0751b74f1e42a4b5405ab373986a2'),
     ('function', 'public.client_end(p_session text)', 'security definer, volatile, search_path=public, body md5 56813400de24b42ed4cd3c538552278d'),
     ('function', 'public.client_feedback(p_session text, p_order uuid)', 'security definer, stable, search_path=public, body md5 59b074aed2a706e423af1e9ae3969a7e'),
     ('function', 'public.client_feedback_summary()', 'security definer, stable, search_path=public, body md5 4e4a08db042504fdb45097dbf925bf13'),
@@ -878,13 +878,13 @@ with expected(kind, key, def) as (values
     ('function', 'public.client_job_notices()', 'security definer, volatile, search_path=public, body md5 9a16951ce4e9b0f29bd6d2068ac3ae1b'),
     ('function', 'public.client_may_order(wt jsonb)', 'security invoker, immutable, search_path=public, body md5 def23d9693ba0af50b126277f8a3bc86'),
     ('function', 'public.client_message_file_slot(p_session text, p_message uuid, p_name text, p_size bigint, p_sha256 text, p_mime text)', 'security definer, volatile, search_path=public, body md5 bf97fa152b1c283ab16b07203cbbffb6'),
-    ('function', 'public.client_new_order(p_session text, p_payload jsonb)', 'security definer, volatile, search_path=public, body md5 d0fcd375dacdd9f5088afeaa4ddcada8'),
+    ('function', 'public.client_new_order(p_session text, p_payload jsonb)', 'security definer, volatile, search_path=public, body md5 4cc995b2c1cc9fd213be3bb04a4b455c'),
     ('function', 'public.client_notifications(p_session text)', 'security definer, stable, search_path=public, body md5 cc5bc0a28af3c46f7d67232357f42b74'),
     ('function', 'public.client_notifications_read(p_session text, p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 da396261af05a0c455c134f0ec329cbe'),
     ('function', 'public.client_option_price(wt jsonb, lib jsonb, p_option text, p_factor numeric)', 'security invoker, immutable, search_path=public, body md5 1d94acb3b6da4d41461b9c9d89d2bbd6'),
     ('function', 'public.client_order_decision_notices()', 'security definer, volatile, search_path=public, body md5 2175cfc9be4268f105dedb6ddf774ee8'),
     ('function', 'public.client_order_detail(p_session text, p_order uuid)', 'security definer, stable, search_path=public, body md5 5cf706209e58b9c06b86701d8decaeb2'),
-    ('function', 'public.client_order_estimate(p_org uuid, p_customer uuid, p_payload jsonb)', 'security definer, stable, search_path=public, body md5 fa5248e5d2a3467c892e35bad4a5c8be'),
+    ('function', 'public.client_order_estimate(p_org uuid, p_customer uuid, p_payload jsonb)', 'security definer, stable, search_path=public, body md5 974c3e5fba2d438bf656e83eac154c5a'),
     ('function', 'public.client_order_message_notices()', 'security definer, volatile, search_path=public, body md5 970f340ac3d9cd4dfacd0a372c23c515'),
     ('function', 'public.client_order_price(o client_order, p_prices_on boolean)', 'security definer, stable, search_path=public, body md5 fd0d960fffd76c8bf5f0edcd3966f605'),
     ('function', 'public.client_order_status(o client_order, p_show boolean)', 'security definer, stable, search_path=public, body md5 42d89ff7e6189af4413d33d2a9928e77'),
@@ -1076,6 +1076,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.on_question_notify()', 'security definer, volatile, search_path=public, body md5 842a008ecbed5c409eab8d59a94f8197'),
     ('function', 'public.open_partner_job(p_job uuid)', 'security definer, volatile, search_path=public, body md5 83dd7db099f4bd73d00c112958d86cbc'),
     ('function', 'public.open_questions()', 'security definer, stable, search_path=public, body md5 bb123da6058676873cdbfbb70848c352'),
+    ('function', 'public.order_case_problem(p_org uuid, p jsonb)', 'security definer, stable, search_path=public, body md5 7cd0471538887c84edf984fad1979778'),
     ('function', 'public.order_file_done(p_file uuid)', 'security definer, volatile, search_path=public, body md5 9adb8295e37dee1e872027fb990b797f'),
     ('function', 'public.order_file_limit()', 'security definer, stable, search_path=public, body md5 12039f4e27be4db824fc2d63a4218905'),
     ('function', 'public.order_file_slot(p_message uuid, p_name text, p_size bigint, p_sha256 text, p_mime text)', 'security definer, volatile, search_path=public, body md5 726a5b9e460667c9d7fdf3a21d39d7c5'),
@@ -1744,6 +1745,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.open_partner_job(p_job uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.open_questions() to authenticated', 'EXECUTE'),
     ('grant', 'public.open_questions() to service_role', 'EXECUTE'),
+    ('grant', 'public.order_case_problem(p_org uuid, p jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.order_file_done(p_file uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.order_file_done(p_file uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.order_file_limit() to service_role', 'EXECUTE'),

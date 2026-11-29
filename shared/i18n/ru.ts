@@ -2635,4 +2635,10 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'quickJob.whichJaw': "Какая челюсть?",
   'jobCase.items': "Позиций: {n}",
   'mobile.caseSheet': "Позиция, кисть или выбранные зубы",
+  'orders.caseItems': "Позиции работы",
+  'networkCase.help': "Отметьте зубы и укажите, что на них делается: нажмите на зубы и выберите или выберите кисть и раскрашивайте. Долгое нажатие открывает меню зуба.",
+  'networkCase.noItems': "Пока ничего: отметьте зубы на схеме или выберите быструю работу.",
+  'networkCase.chooseType': "Выберите работу",
+  'networkCase.items': "Работа",
+  'networkCase.typeMissing': "У каждой позиции должна быть работа из списка клиники.",
 }

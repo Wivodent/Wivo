@@ -5457,4 +5457,10 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'quickJob.whichJaw': "Milline lõualuu?",
   'jobCase.items': "Töid: {n}",
   'mobile.caseSheet': "Töö, pintsel või valitud hambad",
+  'orders.caseItems': "Töö osad",
+  'networkCase.help': "Märgi hambad ja ütle, mida neile tehakse: puuduta hambaid ja vali või vali pintsel ja värvi. Pikk vajutus avab hamba menüü.",
+  'networkCase.noItems': "Veel midagi pole: märgi hambad kaardil või vali kiirtöö.",
+  'networkCase.chooseType': "Vali töö",
+  'networkCase.items': "Töö",
+  'networkCase.typeMissing': "Igal osal peab olema töö kliiniku nimekirjast.",
 }

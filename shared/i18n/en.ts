@@ -5471,6 +5471,12 @@ export const en = {
   'quickJob.whichJaw': "Which jaw?",
   'jobCase.items': "Items: {n}",
   'mobile.caseSheet': "The item, the brush or the selected teeth",
+  'orders.caseItems': "The case's items",
+  'networkCase.help': "Mark the teeth and say what is made on them: tap teeth then choose, or pick a brush and paint. A long press opens the tooth menu.",
+  'networkCase.noItems': "Nothing yet: mark teeth on the chart or choose a quick job.",
+  'networkCase.chooseType': "Choose the work",
+  'networkCase.items': "Work",
+  'networkCase.typeMissing': "Every item needs a work from the clinic's list.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

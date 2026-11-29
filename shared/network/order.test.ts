@@ -33,7 +33,7 @@ describe('Wivo order v1 (docs/WIVO-ORDER-FORMAT.md)', () => {
     expect(orderProblems(order({ teeth: '11, 21' }))).toContain('teeth')
     expect(orderProblems(order({ teeth: '99' }))).toContain('teeth')
     expect(orderProblems(order({ due: '2026-11-01' }), undefined, '2026-11-27')).toContain('due')
-    expect(orderProblems({ ...order(), version: 3 })).toContain('format')
+    expect(orderProblems({ ...order(), version: 9 })).toContain('format')
     expect(orderProblems(null)).toEqual(['format'])
   })
 })
@@ -78,5 +78,31 @@ describe('the Network mode in the phone app', () => {
     expect(validApiUrl('https://abcdefghijklmnopqrst.supabase.co')).toBe(true)
     expect(validApiUrl('https://evil.example/abcdefghijklmnopqrst.supabase.co')).toBe(false)
     expect(validApiUrl('http://abcdefghijklmnopqrst.supabase.co')).toBe(false)
+  })
+})
+
+describe('Wivo order v3: a whole case (sql/158)', () => {
+  const v3 = (items: unknown[], over: Record<string, unknown> = {}) =>
+    ({ format: 'wivo-order', version: 3, items, shade: null, due: null, patient_ref: 'R-1', notes: null, ...over })
+  const it3 = (over: Record<string, unknown> = {}) => ({ work_type: 'Crown', teeth: '11', options: {}, implants: '', abutment: null, ...over })
+
+  it('a case of items is an order; each item is checked as a v2 order would be', () => {
+    expect(orderProblems(v3([it3(), it3({ teeth: '24,25,26', restoration: 'bridge', pontics: '25' })]))).toEqual([])
+    expect(orderProblems(v3([it3({ teeth: '36', implants: '37' })]))).toContain('implants')
+    expect(orderProblems(v3([it3({ teeth: '24,26', pontics: '25' })]))).toContain('pontics')
+    expect(orderProblems(v3([it3({ restoration: 'spaceship' })]))).toContain('restoration')
+  })
+
+  it('1 to 20 items; no patient record anywhere', () => {
+    expect(orderProblems(v3([]))).toEqual(['items'])
+    expect(orderProblems(v3(Array.from({ length: 21 }, () => it3())))).toEqual(['items'])
+    expect(orderProblems(v3([it3({ patient_name: 'Mari' })]))).toContain('unknown_field')
+    expect(orderProblems(v3([it3()], { patient: 'Mari' }))).toContain('unknown_field')
+  })
+
+  it('every version reads as items', async () => {
+    const { orderItems } = await import('./order')
+    expect(orderItems(v3([it3()]) as never)).toHaveLength(1)
+    expect(orderItems({ ...order(), work_type: 'Crown', teeth: '11' } as never)).toEqual([{ work_type: 'Crown', teeth: '11', options: {}, implants: '', abutment: null }])
   })
 })

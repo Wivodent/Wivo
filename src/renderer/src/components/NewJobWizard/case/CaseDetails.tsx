@@ -15,7 +15,7 @@ import type { PriceBook } from '@shared/pricing/priceBook'
 import { WivoIcon } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
 import { intlLocale, t } from '@/lib/i18n'
-import { RESTORATION_ICON } from './CasePanel'
+import { RESTORATION_ICON } from './restorationIcons'
 import { designModeLabel } from './ItemFields'
 import type { PlanStep } from './usePlanSteps'
 

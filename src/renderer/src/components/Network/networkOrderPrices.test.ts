@@ -64,6 +64,12 @@ describe('the Accept price', () => {
   it('on request and custom requests are quoted; nothing in the list: no amount (the clinic types one)', () => {
     expect(orderPriceFor({ ...order(), work_type: 'Implant bridge' }, BOOK, null)).toEqual({ amount: null, needsQuote: true })
     expect(orderPriceFor(order({ custom: true }), BOOK, null)).toEqual({ amount: null, needsQuote: true })
+    // A case order (v3, sql/158): its items priced together, as the job they become; one "on request" item quotes the whole.
+    const v3 = (items: unknown[]) => ({ work_type: 'Zirconia crown', payload: { format: 'wivo-order', version: 3, items, shade: null, due: null, patient_ref: 'R', notes: null } }) as never
+    expect(orderPriceFor(v3([{ work_type: 'Zirconia crown', teeth: '11,21', options: {}, implants: '', abutment: null },
+      { work_type: 'All-on-4', teeth: '', options: {}, implants: '', abutment: null }]), BOOK, null)).toEqual({ amount: 240 + 2400, needsQuote: false })
+    expect(orderPriceFor(v3([{ work_type: 'Zirconia crown', teeth: '11', options: {}, implants: '', abutment: null },
+      { work_type: 'Implant bridge', teeth: '14,13,12', options: {}, implants: '', abutment: null }]), BOOK, null)).toEqual({ amount: null, needsQuote: true })
     expect(orderPriceFor({ ...order(), work_type: 'Unknown thing' }, { ...BOOK, hambaHind: 0, materialPrices: {} }, null).amount).toBeNull()
   })
   it('a typed price: 0 or more, two decimals, a comma too', () => {

@@ -17,7 +17,7 @@ export const ORDER_FORMAT = 'wivo-order'
 /** Version 1, as every clinic before sql/141 accepts it. */
 export const ORDER_VERSION = 1
 /** The versions this code reads and writes. A clinic says the highest it takes in its catalogue (`order_version`). */
-export const ORDER_VERSIONS = [1, 2] as const
+export const ORDER_VERSIONS = [1, 2, 3] as const
 
 export interface WivoOrderV1 {
   format: typeof ORDER_FORMAT
@@ -61,11 +61,59 @@ export interface WivoOrderV2 extends Omit<WivoOrderV1, 'version'> {
   custom?: boolean
 }
 
-export type WivoOrder = WivoOrderV1 | WivoOrderV2
+/**
+ * One item of a case order (version 3, sql/158): what the new-job form's case
+ * item says, as a client can say it. The kind of restoration and the pontics
+ * are the case's (shared/case); a bridge's abutments are its teeth that are not
+ * pontics.
+ */
+export interface OrderItemV3 {
+  work_type: string
+  teeth: string
+  options: Record<string, string[]>
+  /** FDI numbers among `teeth` on an implant; "" for none. */
+  implants: string
+  abutment: OrderAbutment | null
+  restoration?: string | null
+  /** FDI numbers among `teeth` that are pontics. */
+  pontics?: string
+  shade?: string | null
+  material?: string | null
+  note?: string | null
+}
+
+/**
+ * Version 3 (sql/158): a whole case: 1 to 20 items, each a work type from
+ * the catalogue with its teeth; the shade, due date, patient reference and
+ * notes are the order's. Still no patient record.
+ */
+export interface WivoOrderV3 {
+  format: typeof ORDER_FORMAT
+  version: 3
+  items: OrderItemV3[]
+  shade: string | null
+  due: string | null
+  patient_ref: string
+  notes: string | null
+}
+
+export type WivoOrder = WivoOrderV1 | WivoOrderV2 | WivoOrderV3
+
+/**
+ * Every order as items: a v3 order's own, a v1 / v2 order as its one item.
+ * What the clinic's screens and the price read, so they read any version alike.
+ */
+export function orderItems(o: WivoOrder): OrderItemV3[] {
+  if (o.version === 3) return o.items
+  return [{
+    work_type: o.work_type, teeth: o.teeth, options: o.options ?? {},
+    implants: o.version === 2 ? o.implants ?? '' : '', abutment: o.version === 2 ? o.abutment ?? null : null,
+  }]
+}
 
 /** The implants an order names (none in version 1). */
-export const orderImplants = (o: Pick<WivoOrder, 'version'> & { implants?: string }): string =>
-  o.version === 2 ? o.implants ?? '' : ''
+export const orderImplants = (o: Pick<WivoOrder, 'version'> & { implants?: string; items?: OrderItemV3[] }): string =>
+  o.version === 2 ? o.implants ?? '' : o.version === 3 ? (o.items ?? []).map(i => i.implants).filter(Boolean).join(',') : ''
 
 /** A work type as the clinic shows it to a client (client_catalog). */
 export interface CatalogueItem {
@@ -87,17 +135,27 @@ export interface CatalogueItem {
   hambaviis?: 'tooth' | 'arch' | 'none' | null
   katalog?: string | null
   match?: string[] | null
-  /** The highest order version this clinic takes (sql/141: 2). Absent: 1. */
+  /** The highest order version this clinic takes (sql/141: 2, sql/158: 3). Absent: 1. */
   order_version?: number
 }
 
-export const LIMITS = { workType: 120, teeth: 200, shade: 20, patientRef: 40, notes: 2000, optionId: 80, options: 20, abutment: 60 } as const
+export const LIMITS = { workType: 120, teeth: 200, shade: 20, patientRef: 40, notes: 2000, optionId: 80, options: 20, abutment: 60, items: 20, material: 80, itemNote: 500 } as const
+
+/** The kinds a v3 item may name (shared/case RESTORATIONS; repeated: this file has no imports, for the Edge Functions). */
+export const ORDER_RESTORATIONS = [
+  'crown', 'partial_crown', 'inlay', 'onlay', 'veneer', 'temporary', 'bridge', 'implant_crown', 'implant_bridge', 'bar',
+  'night_guard', 'splint', 'surgical_guide', 'tray', 'denture_full', 'denture_partial', 'wax_up', 'smile_design', 'other',
+] as const
 
 const FDI = /^(?:[1-8][1-8])(?:,[1-8][1-8])*$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const OPTION_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const KEYS_V1 = ['format', 'version', 'work_type', 'teeth', 'options', 'shade', 'due', 'patient_ref', 'notes']
-const KEYS: Record<number, Set<string>> = { 1: new Set(KEYS_V1), 2: new Set([...KEYS_V1, 'implants', 'abutment', 'custom']) }
+const KEYS: Record<number, Set<string>> = {
+  1: new Set(KEYS_V1), 2: new Set([...KEYS_V1, 'implants', 'abutment', 'custom']),
+  3: new Set(['format', 'version', 'items', 'shade', 'due', 'patient_ref', 'notes']),
+}
+const ITEM_KEYS = new Set(['work_type', 'teeth', 'options', 'implants', 'abutment', 'restoration', 'pontics', 'shade', 'material', 'note'])
 
 export type OrderProblem =
   | 'format' | 'unknown_field' | 'work_type' | 'teeth' | 'options' | 'shade' | 'due' | 'patient_ref' | 'notes'
@@ -105,6 +163,8 @@ export type OrderProblem =
   | 'not_in_catalogue' | 'option_not_offered' | 'one_option_only'
   /** sql/153: a custom request needs its title (work_type, at most 80) and what is wanted (notes). */
   | 'custom'
+  /** sql/158: a case order's items (1 to 20), a pontic among an item's teeth, the kind of restoration. */
+  | 'items' | 'pontics' | 'restoration'
 
 /** What is wrong with an order, or [] when it may be sent. With the catalogue, its choices are checked too. */
 export function orderProblems(o: unknown, catalogue?: readonly CatalogueItem[], today?: string): OrderProblem[] {
@@ -114,6 +174,7 @@ export function orderProblems(o: unknown, catalogue?: readonly CatalogueItem[], 
   const keys = KEYS[x.version as number]
   if (x.format !== ORDER_FORMAT || !keys) out.push('format')
   if (Object.keys(x).some(k => !(keys ?? KEYS[1]).has(k))) out.push('unknown_field')
+  if (x.version === 3) return [...new Set([...out, ...caseProblems(x, catalogue, today)])]
   if (x.version === 2) {
     const teeth = typeof x.teeth === 'string' ? x.teeth.split(',') : []
     const implants = typeof x.implants === 'string' ? x.implants : null
@@ -177,3 +238,35 @@ export function emptyOrder(): WivoOrderV1 {
  */
 export type ClientOrderStatus = 'received' | 'in_progress' | 'ready' | 'sent' | 'arrived' | 'problem' | 'rejected' | 'cancelled'
 export const CLIENT_ORDER_STATUSES: readonly ClientOrderStatus[] = ['received', 'in_progress', 'ready', 'sent', 'arrived', 'problem', 'rejected', 'cancelled']
+
+/** A case order's own checks (version 3): the order's fields, then each item as an order of its own. */
+function caseProblems(x: Record<string, unknown>, catalogue?: readonly CatalogueItem[], today?: string): OrderProblem[] {
+  const out: OrderProblem[] = []
+  const items = x.items
+  if (!Array.isArray(items) || items.length < 1 || items.length > LIMITS.items) return ['items']
+  if (x.shade !== null && (typeof x.shade !== 'string' || x.shade.length > LIMITS.shade)) out.push('shade')
+  if (x.due !== null && (typeof x.due !== 'string' || !DATE.test(x.due) || Number.isNaN(Date.parse(x.due))
+    || (today !== undefined && x.due < today))) out.push('due')
+  if (typeof x.patient_ref !== 'string' || !x.patient_ref.trim() || x.patient_ref.length > LIMITS.patientRef) out.push('patient_ref')
+  if (x.notes !== null && (typeof x.notes !== 'string' || x.notes.length > LIMITS.notes)) out.push('notes')
+  for (const it of items) {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) { out.push('items'); continue }
+    const i = it as Record<string, unknown>
+    if (Object.keys(i).some(k => !ITEM_KEYS.has(k))) out.push('unknown_field')
+    const teeth = typeof i.teeth === 'string' ? i.teeth : ''
+    const pontics = i.pontics
+    if (pontics !== undefined && (typeof pontics !== 'string' || (pontics !== '' && !FDI.test(pontics))
+      || pontics.split(',').filter(Boolean).some(t => !teeth.split(',').includes(t)))) out.push('pontics')
+    if (i.restoration !== undefined && i.restoration !== null && !(ORDER_RESTORATIONS as readonly unknown[]).includes(i.restoration)) out.push('restoration')
+    if (i.shade !== undefined && i.shade !== null && (typeof i.shade !== 'string' || i.shade.length > LIMITS.shade)) out.push('shade')
+    if (i.material !== undefined && i.material !== null && (typeof i.material !== 'string' || i.material.length > LIMITS.material)) out.push('items')
+    if (i.note !== undefined && i.note !== null && (typeof i.note !== 'string' || i.note.length > LIMITS.itemNote)) out.push('items')
+    // The rest of an item is what a v2 order says about its one work: checked the same way.
+    const asV2 = {
+      format: ORDER_FORMAT, version: 2, work_type: i.work_type, teeth: i.teeth, options: i.options ?? {},
+      implants: i.implants ?? '', abutment: i.abutment ?? null, shade: null, due: null, patient_ref: 'x', notes: null,
+    }
+    out.push(...orderProblems(asV2, catalogue).filter(p => p !== 'patient_ref'))
+  }
+  return [...new Set(out)]
+}

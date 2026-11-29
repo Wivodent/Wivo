@@ -595,4 +595,12 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'quickJob.allOn6': "All-on-6",
   'quickJob.needsTeeth': "Vispirms atlasiet vai atzīmējiet kā trūkstošus zobus, ko tā aizstāj.",
   'quickJob.whichJaw': "Kurš žoklis?",
+  'networkCase.help': "Atzīmējiet zobus un norādiet, kas tiem tiek izgatavots: pieskarieties zobiem un izvēlieties vai izvēlieties otu un krāsojiet. Ilgs spiediens atver zoba izvēlni.",
+  'networkCase.noItems': "Pagaidām nekā: atzīmējiet zobus shēmā vai izvēlieties ātro darbu.",
+  'networkCase.chooseType': "Izvēlieties darbu",
+  'networkCase.items': "Darbs",
+  'networkCase.typeMissing': "Katrai pozīcijai vajadzīgs darbs no klīnikas saraksta.",
+  'wizard.upperJaw': "Augšžoklis",
+  'wizard.lowerJaw': "Apakšžoklis",
+  'wizard.bothJaws': "Abi žokļi",
 }
