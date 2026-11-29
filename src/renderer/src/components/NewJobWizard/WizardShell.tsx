@@ -165,20 +165,23 @@ export function WizardShell({
         onClick={() => { if (!saving) onRequestClose() }}
       />
 
-      {/* inset-0 rather than any vh/vw measure: #root is under a CSS zoom and
-          viewport units inside it are painted scaled — see styles/index.css. */}
-      <div className="fixed inset-0 z-[60] flex justify-center p-0 md:p-6 pointer-events-none">
+      {/* A sheet, like the job view: it rises from the bottom and fills the
+          window edge to edge, a small margin at the top so the page under it
+          still shows. Insets rather than any vh/vw measure: #root is under a
+          CSS zoom and viewport units inside it are painted scaled — see
+          styles/index.css. */}
+      <div className="fixed inset-x-0 bottom-0 top-0 md:top-3 z-[60] flex pointer-events-none">
         <motion.div
           key="wizard-page"
           ref={panelRef}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 16 }}
-          transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '100%' }}
+          transition={{ type: 'spring', damping: 28, stiffness: 300 }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="wizard-title"
-          className="pointer-events-auto w-full max-w-[1320px] h-full bg-bg-card shadow-panel rounded-none md:rounded-2xl flex flex-col overflow-hidden min-h-0"
+          className="pointer-events-auto w-full h-full bg-bg-card shadow-panel rounded-none md:rounded-t-2xl border-t border-ink-faint/15 flex flex-col overflow-hidden min-h-0"
         >
           {/* The magenta line. The wizard's one identifying mark — everything
               below it is the same white surface as the rest of the app. */}

@@ -2,6 +2,12 @@
 
 ## Adding a job, redone
 
+- **A full-size window** that slides up like the job view. Close or Escape
+  keeps what you typed as a draft.
+- **A real mouth map:** both arches with every tooth drawn, numbers around
+  them by tooth group. **Settings → Case setup → Tooth chart:** 28 teeth (no
+  wisdom teeth) or 32. A job that has a wisdom tooth always shows it, and the
+  tooth menu can show them for one job.
 - **Three steps:** Patient and who ordered (their price list applies from
   here on), Teeth and work, then Review.
 - **The tooth chart does the work.** Click teeth, Shift-click or drag for a

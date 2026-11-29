@@ -26,7 +26,9 @@ after 153.
   `sql/maintenance/check-case-conversion.sql` (read only).
 - **158** a Network order as a whole case (Wivo order v3,
   docs/WIVO-ORDER-FORMAT.md): accepted, one job with one work item per item.
-  v1 / v2 unchanged. `sql/maintenance/check-order-cases.sql` (read only).
+  v1 / v2 unchanged. `client_catalog` also gives the clinic's tooth chart
+  (28 or 32), so the Network form draws the same.
+  `sql/maintenance/check-order-cases.sql` (read only).
   **Deploy network-client again after 158** (its order check knows v3).
   The Network form sends v3 only to a clinic whose catalogue says version 3
   (every entry); a clinic without 158 (Dentiks until its release) keeps the

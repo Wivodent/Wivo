@@ -2,6 +2,12 @@
 
 ## Töö lisamine, uuesti tehtud
 
+- **Täissuuruses aken**, mis tõuseb alt nagu töö vaade. Sulgemine või Esc
+  jätab sisestatu mustandina alles.
+- **Päris suukaart:** mõlemad lõualuud iga hambaga, numbrid ümber hammaste
+  rühmade kaupa. **Seaded → Töö seadistus → Hambakaart:** 28 hammast
+  (tarkusehammasteta) või 32. Töö, millel on tarkusehammas, näitab seda alati,
+  ja hamba menüü saab neid ühe töö jaoks näidata.
 - **Kolm sammu:** patsient ja tellija (edasi kehtib tema hinnakiri), hambad
   ja töö, siis ülevaade.
 - **Hambakaart teeb töö ära.** Klõpsa hambaid, Shift+klõps või lohistamine

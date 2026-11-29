@@ -30,7 +30,6 @@ import { wizardQuoteInput } from './state/workItems'
 import { toJobInput } from './state/toJobInput'
 import { WizardShell } from './WizardShell'
 import { WizardSuccess } from './WizardSuccess'
-import { WizardCloseDialog } from './WizardCloseDialog'
 import { describeError } from '../Patients/errors'
 import { PartnerShareContext } from './production/PartnerShare'
 import { WizardLinksContext } from './ui/ChangeTypeLink'
@@ -93,7 +92,6 @@ export function NewJobWizard({
 
   const [created, setCreated] = useState<Job | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [askClose, setAskClose] = useState(false)
   const [share, setShare] = useState<ShareSpec | null>(null)
   const [shareWarning, setShareWarning] = useState<string | null>(null)
   const shareContext = useMemo(() => ({ spec: share, setSpec: setShare }), [share])
@@ -179,9 +177,12 @@ export function NewJobWizard({
     // user is left believing they cancelled a job that in fact exists. Worse,
     // "Salvesta mustand ja sulge" would leave a draft that recreates it.
     if (createJob.isPending) return
-    if (wizard.isDirty) setAskClose(true)
-    else onClose()
-  }, [createJob.isPending, wizard.isDirty, onClose])
+    // Close (the button, Escape, a click beside the sheet) keeps what was
+    // typed: the draft is saved and comes back on the next open, where its
+    // banner offers "Start over". Nothing is asked.
+    if (wizard.isDirty) wizard.saveDraft()
+    onClose()
+  }, [createJob.isPending, wizard, onClose])
 
   // After every hook, so the hook order never depends on `open`.
   if (!open) return null
@@ -208,15 +209,6 @@ export function NewJobWizard({
         createError={createError}
       />
 
-      <AnimatePresence>
-        {askClose && (
-          <WizardCloseDialog
-            onContinueEditing={() => setAskClose(false)}
-            onSaveAndClose={() => { wizard.saveDraft(); setAskClose(false); onClose() }}
-            onDiscardAndClose={() => { wizard.discardDraft(); setAskClose(false); onClose() }}
-          />
-        )}
-      </AnimatePresence>
     </WizardLinksContext.Provider>
     </PartnerShareContext.Provider>
   )
