@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 71.
+-- Expected rows: 73.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -46,6 +46,8 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_share.job_share_notify', 'CREATE TRIGGER job_share_notify AFTER INSERT OR UPDATE OF revoked_at ON public.job_share FOR EACH ROW EXECUTE FUNCTION on_job_share_notify()'),
     ('trigger', 'public.job_share.refuse_share_of_deleted_job', 'CREATE TRIGGER refuse_share_of_deleted_job BEFORE INSERT OR UPDATE ON public.job_share FOR EACH ROW EXECUTE FUNCTION refuse_share_of_deleted_job()'),
     ('trigger', 'public.job_stage.job_stage_pay_role', 'CREATE TRIGGER job_stage_pay_role BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_pay_role_from_template()'),
+    ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
+    ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
     ('trigger', 'public.jobs.audit_job_change', 'CREATE TRIGGER audit_job_change AFTER INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION audit_job_change()'),
     ('trigger', 'public.jobs.client_job_notices', 'CREATE TRIGGER client_job_notices AFTER UPDATE OF status, delivery_status ON public.jobs FOR EACH ROW EXECUTE FUNCTION client_job_notices()'),
     ('trigger', 'public.jobs.guard_job_option_doers', 'CREATE TRIGGER guard_job_option_doers BEFORE INSERT OR UPDATE OF work_items, clinic_id ON public.jobs FOR EACH ROW EXECUTE FUNCTION guard_job_option_doers()'),

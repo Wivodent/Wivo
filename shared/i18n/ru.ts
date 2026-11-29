@@ -2213,4 +2213,10 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'pleaseUpdate.downloading': "Загрузка обновления… {percent}%",
   'pleaseUpdate.ready': "Wivo {version} загружен.",
   'pleaseUpdate.failed': "Не удалось получить обновление. Проверьте подключение к интернету и попробуйте снова.",
+  'payLine.step': "{step}: {items} · {code}",
+  'payLine.stepRedo': " · повтор {n}",
+  'payLine.stepManual': "{step}: {reason} · {code}",
+  'audit.stageDone': "Этап отмечен выполненным",
+  'audit.stepPayEdit': "Оплата этапа изменена",
+  'audit.convertStep': "Тип работы стал этапом",
 }

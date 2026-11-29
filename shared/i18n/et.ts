@@ -5044,4 +5044,10 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'picturePicker.iconTooth': "Hammas",
   'setup.workTypesPrices': "Töötüübid ja hinnad",
   'setup.openCatalogue': "Ava kataloog",
+  'payLine.step': "{step}: {items} · {code}",
+  'payLine.stepRedo': " · uuesti {n}",
+  'payLine.stepManual': "{step}: {reason} · {code}",
+  'audit.stageDone': "Etapp märgiti tehtuks",
+  'audit.stepPayEdit': "Etapi tasu muudeti",
+  'audit.convertStep': "Töötüüp tehti etapiks",
 }

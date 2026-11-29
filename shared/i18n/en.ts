@@ -5058,6 +5058,12 @@ export const en = {
   'picturePicker.iconTooth': "Tooth",
   'setup.workTypesPrices': "Work types & prices",
   'setup.openCatalogue': "Open the catalogue",
+  'payLine.step': "{step}: {items} · {code}",
+  'payLine.stepRedo': " · redo {n}",
+  'payLine.stepManual': "{step}: {reason} · {code}",
+  'audit.stageDone': "Step marked done",
+  'audit.stepPayEdit': "Step pay changed",
+  'audit.convertStep': "Work type made a step",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

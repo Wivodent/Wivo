@@ -27,6 +27,7 @@ import { resolveWorkType, type WorkType } from '../config/workTypes'
 import { t, translate, lang as uiLang, type Lang } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 import { jobPayees, revisionPayees, paysPerson, partOf, type Payees } from '@shared/workflow/pay'
 import type { ItemOptions } from '@shared/pricing/workOptions'
+import { stepLineKey, stepLineTypes, isStepLineKey, type StepPayLine } from '@shared/workflow/stepPay'
 
 // How the money is calculated. Deliberately ONLY billing methods: "design" used
 // to sit in this list, which is a category error — design is a kind of work, not
@@ -658,6 +659,49 @@ export interface EarningsContext {
    * absent, as before.
    */
   lang?: Lang
+  /**
+   * Step pay lines (sql/155 `my_step_pay_lines`), made by the database when a
+   * step paid from the clinic's table was marked done, with the rate fixed
+   * then. Added ON TOP of what the rules pay (docs/WORK-STEPS-PLAN.md §1.1).
+   * Absent: none, which is every clinic without a table and every database
+   * without sql/155 — nothing below changes for them.
+   */
+  stepLines?: StepPayLine[]
+  /** A step key's name, for the line's description. The key itself when absent. */
+  stageLabel?: (stageKey: string) => string
+}
+
+/** A step line's description, in the clinic's language (it is stored with the payout). */
+function stepLineDescription(
+  s: StepPayLine, stageLabel: (k: string) => string,
+  L: (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => string,
+): string {
+  const step = stageLabel(s.stage_key)
+  const code = s.job_code ?? ''
+  if (s.source === 'manual') return L('payLine.stepManual', { step, reason: s.reason ?? '', code })
+  const types = stepLineTypes(s)
+  const people = Number(s.detail?.people ?? 1)
+  return L('payLine.step', { step, items: types.length > 0 ? types.join(' + ') : L('payLine.work'), code })
+    + (s.round > 1 ? L('payLine.stepRedo', { n: s.round }) : '')
+    + (s.rush !== 1 ? L('payLine.rush', { x: s.rush }) : '')
+    + (people > 1 ? L('payLine.shared', { n: people }) : '')
+}
+
+/**
+ * Jobs on which these lines pay the same person both by a rule (piece work,
+ * design, model, an extra, an option) and by a step (Kevin's item T). Not an
+ * error: the admin decides which to keep. Remakes are left out — a step
+ * never pays for a remake.
+ */
+export function jobsPaidTwice(lines: readonly EarningLine[]): Set<string> {
+  const byStep = new Set<string>()
+  const byRule = new Set<string>()
+  for (const l of lines) {
+    if (!l.job_id || l.revision_id) continue
+    if (isStepLineKey(l.key)) byStep.add(l.job_id)
+    else byRule.add(l.job_id)
+  }
+  return new Set([...byStep].filter(id => byRule.has(id)))
 }
 
 /**
@@ -671,7 +715,7 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
   const {
     profileId, rates, jobs, hours, types, periodStart, periodEnd,
     doneStageKey, alreadyPaid = new Set(), includeMonthly = true,
-    rushMultiplier = 1, lang = 'et',
+    rushMultiplier = 1, lang = 'et', stepLines = [], stageLabel = (k: string) => k,
   } = ctx
   const L = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate(lang, key, params)
 
@@ -966,6 +1010,25 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
         })
       }
     }
+  }
+
+  // ── Steps (sql/155) ───────────────────────────────────────────────────────
+  // Earned on the day the step was done, not when the job was finished
+  // (Kevin, 2026-11-29): a job's step lines may fall into different months.
+  // A cancelled job's lines stay until the payroll manager removes them; the
+  // payout screen says which (StepPayLine.job_cancelled).
+  for (const s of stepLines) {
+    if (s.profile_id !== profileId || s.voided_at) continue
+    if (!inPeriod(s.earned_on)) continue
+    const key = stepLineKey(s)
+    if (alreadyPaid.has(key)) continue
+    lines.push({
+      key,
+      job_id: s.job_id, revision_id: null, work_hours_id: null,
+      kind: s.unit === 'tooth' ? 'hammas' : 'too',
+      description: stepLineDescription(s, stageLabel, L),
+      qty: s.qty, rate: s.rate, amount: s.amount, earned_on: s.earned_on,
+    })
   }
 
   // ── Hourly ────────────────────────────────────────────────────────────────
@@ -1525,6 +1588,13 @@ export function backlogPeriods(ctx: EarningsContext): BacklogPeriod[] {
   for (const h of hours) {
     if (h.profile_id !== profileId) continue
     const m = (h.work_date ?? '').slice(0, 7)
+    if (m && m < cutoff) months.add(m)
+  }
+  // Step lines (sql/155) are dated by the step, which need not be any job's
+  // month. Unvoided ones only: a removed line owes nothing.
+  for (const s of ctx.stepLines ?? []) {
+    if (s.profile_id !== profileId || s.voided_at) continue
+    const m = (s.earned_on ?? '').slice(0, 7)
     if (m && m < cutoff) months.add(m)
   }
   // A monthly salary is owed for every month its rule covers, whether or not
