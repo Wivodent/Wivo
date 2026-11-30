@@ -1,0 +1,394 @@
+/**
+ * The case flow (docs/WORK-STEPS-PLAN.md §13): a job's steps as nodes, each
+ * covering some of the job's items. Pure: Add Job builds it from the items,
+ * the job page reads it from the job's step rows (`job_stage`, one row per
+ * node, `work_item_ids` = the items it covers), and both edit it the same way.
+ *
+ * Nothing stores the lines between nodes. An item's path is the nodes that
+ * cover it, in position order: where two items share a node they run
+ * together, where they part the flow branches, where they meet it merges.
+ *
+ * Editing works on each item's own list of steps (`FlowSteps`), so a change to
+ * the items (one added, one removed, a new work type) rebuilds the flow and
+ * keeps every edit that still applies.
+ */
+
+/** One step of one item: who does it, whether it is skipped, and an optional group set by hand. */
+export interface ItemStep {
+  key: string
+  people: string[]
+  skipped?: boolean
+  /**
+   * Items with the same step and the same group form one node whatever their
+   * people ("Do together with…", "Split", a saved node). Without a group,
+   * items with the same step and the same people form one node.
+   */
+  group?: string | null
+}
+
+/** One item's steps, with the work type they were made for (a new type starts again from its defaults). */
+export interface ItemFlow {
+  type: string
+  steps: ItemStep[]
+}
+
+/** Every item's steps, by item id. */
+export type FlowSteps = Record<string, ItemFlow>
+
+/** A node: one step for some items. On the job page it is one `job_stage` row. */
+export interface FlowNode {
+  /** Stable while the flow is edited: the row id when it has one, else made from the step and its items. */
+  id: string
+  stageKey: string
+  /** The items it covers, in the case's order. */
+  itemIds: string[]
+  people: string[]
+  skipped: boolean
+  position: number
+  /** The `job_stage` row it is (the job page), or none yet (Add Job). */
+  rowId?: string | null
+  doneAt?: string | null
+  doneBy?: string | null
+  startedAt?: string | null
+  startedBy?: string | null
+  /** Set by hand: kept on a rebuild. */
+  group?: string | null
+}
+
+export type NodeState = 'done' | 'now' | 'waiting' | 'skipped'
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && [...a].sort().join('\u0001') === [...b].sort().join('\u0001')
+
+// ─── Order ──────────────────────────────────────────────────────────────────
+
+/**
+ * One order for every step key: each item's own order is kept, and the
+ * clinic's step order breaks ties (a key it does not know goes after, in the
+ * order first seen). Two items that disagree (A before B on one, B before A
+ * on the other) are settled by the clinic's order.
+ */
+export function orderKeys(lists: readonly (readonly string[])[], stageOrder: readonly string[]): string[] {
+  const seen: string[] = []
+  for (const l of lists) for (const k of l) if (!seen.includes(k)) seen.push(k)
+  const rank = (k: string) => {
+    const i = stageOrder.indexOf(k)
+    return i >= 0 ? i : stageOrder.length + seen.indexOf(k)
+  }
+  const after = new Map<string, Set<string>>()
+  const before = new Map<string, number>()
+  for (const k of seen) { after.set(k, new Set()); before.set(k, 0) }
+  for (const l of lists) {
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1], b = l[i]
+      if (a === b || after.get(a)!.has(b)) continue
+      after.get(a)!.add(b)
+      before.set(b, before.get(b)! + 1)
+    }
+  }
+  const out: string[] = []
+  const left = new Set(seen)
+  while (left.size) {
+    const ready = [...left].filter(k => before.get(k) === 0)
+    // A disagreement between items is a cycle: the clinic's order decides.
+    const pick = (ready.length ? ready : [...left]).sort((a, b) => rank(a) - rank(b))[0]
+    out.push(pick)
+    left.delete(pick)
+    for (const b of after.get(pick)!) if (left.has(b)) before.set(b, before.get(b)! - 1)
+  }
+  return out
+}
+
+// ─── Building ───────────────────────────────────────────────────────────────
+
+const groupOf = (s: ItemStep) => (s.group ? `g:${s.group}` : `p:${[...s.people].sort().join(',')}`) + (s.skipped ? '|skip' : '')
+
+/**
+ * The nodes of a flow, from each item's steps. `itemOrder`: the case's items
+ * in order (colours and the order of nodes in a column follow it).
+ */
+export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageOrder: readonly string[]): FlowNode[] {
+  const ids = itemOrder.filter(id => steps[id])
+  const keys = orderKeys(ids.map(id => steps[id].steps.map(s => s.key)), stageOrder)
+  const nodes: FlowNode[] = []
+  for (const key of keys) {
+    const groups = new Map<string, { itemIds: string[]; step: ItemStep }>()
+    for (const id of ids) {
+      const s = steps[id].steps.find(x => x.key === key)
+      if (!s) continue
+      const g = groupOf(s)
+      const at = groups.get(g)
+      if (at) at.itemIds.push(id)
+      else groups.set(g, { itemIds: [id], step: s })
+    }
+    for (const { itemIds, step } of groups.values()) {
+      // A saved node keeps its row's id; a new one is named by its step and items.
+      const rowId = step.group && !step.group.startsWith('~') ? step.group : null
+      nodes.push({
+        id: rowId ?? `${key}@${itemIds.join('+')}`,
+        stageKey: key, itemIds, people: [...step.people], skipped: !!step.skipped,
+        position: nodes.length, rowId, group: step.group ?? null,
+      })
+    }
+  }
+  return nodes
+}
+
+/**
+ * Every item's steps kept in step with the case: an item that is new, or whose
+ * work type changed, gets `defaults(item)`; an item no longer in the case
+ * goes; the rest stay as edited. Returns `steps` itself when nothing changed.
+ */
+export function reconcileFlow(
+  steps: FlowSteps,
+  items: readonly { id: string; type: string }[],
+  defaults: (item: { id: string; type: string }) => ItemStep[],
+): FlowSteps {
+  let changed = Object.keys(steps).some(id => !items.some(i => i.id === id))
+  const out: FlowSteps = {}
+  for (const item of items) {
+    const had = steps[item.id]
+    if (had && had.type === item.type) out[item.id] = had
+    else { out[item.id] = { type: item.type, steps: defaults(item) }; changed = true }
+  }
+  return changed ? out : steps
+}
+
+// ─── Edits (all on a node of the built flow) ────────────────────────────────
+
+function onItems(steps: FlowSteps, node: Pick<FlowNode, 'stageKey' | 'itemIds'>, fn: (s: ItemStep, itemId: string) => ItemStep): FlowSteps {
+  const out: FlowSteps = { ...steps }
+  for (const id of node.itemIds) {
+    const f = out[id]
+    if (!f) continue
+    out[id] = { ...f, steps: f.steps.map(s => (s.key === node.stageKey ? fn(s, id) : s)) }
+  }
+  return out
+}
+
+/** Who does this node. Without a group set by hand, it joins another node of the step with the same people. */
+export const setNodePeople = (steps: FlowSteps, node: FlowNode, people: readonly string[]): FlowSteps =>
+  onItems(steps, node, s => ({ ...s, people: [...new Set(people)] }))
+
+export const setNodeSkipped = (steps: FlowSteps, node: FlowNode, skipped: boolean): FlowSteps =>
+  onItems(steps, node, s => ({ ...s, skipped }))
+
+/** A step after this node, on each of its items that does not have it yet, with these people. */
+export function addStepAfter(steps: FlowSteps, node: FlowNode, key: string, people: readonly string[]): FlowSteps {
+  const out: FlowSteps = { ...steps }
+  for (const id of node.itemIds) {
+    const f = out[id]
+    if (!f || f.steps.some(s => s.key === key)) continue
+    const at = f.steps.findIndex(s => s.key === node.stageKey)
+    const list = [...f.steps]
+    list.splice(at + 1, 0, { key, people: [...people] })
+    out[id] = { ...f, steps: list }
+  }
+  return out
+}
+
+let groups = 0
+/** A group made here (not a saved row's id): starts with "~". */
+const newGroup = () => `~${Date.now().toString(36)}${(++groups).toString(36)}`
+
+/** "Do together with…": another node of the same step joins this one, with this node's people. */
+export function mergeNodes(steps: FlowSteps, node: FlowNode, other: FlowNode): FlowSteps {
+  if (node.stageKey !== other.stageKey || node.id === other.id) return steps
+  const g = node.rowId ?? newGroup()
+  const both = { stageKey: node.stageKey, itemIds: [...node.itemIds, ...other.itemIds] }
+  return onItems(steps, both, s => ({ ...s, group: g, people: [...node.people], skipped: node.skipped }))
+}
+
+/** "Split": one node per item. The first item keeps a saved node's row. */
+export function splitNode(steps: FlowSteps, node: FlowNode): FlowSteps {
+  return onItems(steps, node, (s, itemId) => ({
+    ...s, group: node.rowId && itemId === node.itemIds[0] ? node.rowId : `~${itemId}`,
+  }))
+}
+
+/** The other nodes of this node's step it could be done together with. */
+export const mergeCandidates = (nodes: readonly FlowNode[], node: FlowNode): FlowNode[] =>
+  nodes.filter(n => n.id !== node.id && n.stageKey === node.stageKey && !n.doneAt)
+
+// ─── The job's rows ─────────────────────────────────────────────────────────
+
+/** A `job_stage` row as the flow reads it. `itemIds` null: every item (a job made before the flow). */
+export interface FlowRow {
+  id: string
+  stageKey: string
+  position: number
+  itemIds: string[] | null
+  people: string[]
+  skipped: boolean
+  doneAt: string | null
+  doneBy?: string | null
+  startedAt?: string | null
+  startedBy?: string | null
+}
+
+/** Does any row say which items it covers? Then the job runs as a flow (sql/159). */
+export const isFlowJob = (rows: readonly FlowRow[]): boolean => rows.some(r => r.itemIds !== null)
+
+/** Rows → nodes, in position order. A row with no items covers them all. */
+export function nodesFromRows(rows: readonly FlowRow[], itemOrder: readonly string[]): FlowNode[] {
+  return [...rows].sort((a, b) => a.position - b.position).map((r, i) => ({
+    id: r.id, rowId: r.id, stageKey: r.stageKey, position: i,
+    itemIds: r.itemIds ? itemOrder.filter(id => r.itemIds!.includes(id)).concat(r.itemIds.filter(id => !itemOrder.includes(id))) : [...itemOrder],
+    people: [...r.people], skipped: r.skipped, doneAt: r.doneAt, doneBy: r.doneBy ?? null,
+    startedAt: r.startedAt ?? null, startedBy: r.startedBy ?? null, group: r.id,
+  }))
+}
+
+/**
+ * The rows as each item's steps, for Edit flow: every node becomes a group
+ * named by its row, so saving keeps each row unless it is split or merged.
+ */
+export function stepsFromNodes(nodes: readonly FlowNode[], items: readonly { id: string; type: string }[]): FlowSteps {
+  const out: FlowSteps = {}
+  for (const item of items) out[item.id] = { type: item.type, steps: [] }
+  for (const n of [...nodes].sort((a, b) => a.position - b.position)) {
+    for (const id of n.itemIds) {
+      const f = out[id]
+      if (!f || f.steps.some(s => s.key === n.stageKey)) continue
+      f.steps.push({ key: n.stageKey, people: [...n.people], skipped: n.skipped, group: n.rowId ?? n.group ?? null })
+    }
+  }
+  return out
+}
+
+/** After an edit: the rebuilt nodes carry their done marks again (a done node is never edited). */
+export function withProgress(built: readonly FlowNode[], saved: readonly FlowNode[]): FlowNode[] {
+  const byRow = new Map(saved.filter(n => n.rowId).map(n => [n.rowId!, n]))
+  const used = new Set<string>()
+  return built.map(n => {
+    const s = n.rowId && !used.has(n.rowId) ? byRow.get(n.rowId) : undefined
+    if (!s) return { ...n, rowId: null, id: n.rowId && used.has(n.rowId) ? `${n.stageKey}@${n.itemIds.join('+')}` : n.id }
+    used.add(s.rowId!)
+    return { ...n, doneAt: s.doneAt, doneBy: s.doneBy, startedAt: s.startedAt, startedBy: s.startedBy }
+  })
+}
+
+/** What `create_job` (third argument) and `save_job_flow` take: the nodes in order. */
+export interface FlowNodePayload {
+  id?: string
+  stage_key: string
+  items: string[]
+  people: string[]
+  skipped: boolean
+}
+
+export const flowPayload = (nodes: readonly FlowNode[]): FlowNodePayload[] =>
+  [...nodes].sort((a, b) => a.position - b.position).map(n => ({
+    ...(n.rowId ? { id: n.rowId } : {}),
+    stage_key: n.stageKey, items: [...n.itemIds], people: [...n.people], skipped: n.skipped,
+  }))
+
+// ─── Progress ───────────────────────────────────────────────────────────────
+
+const shares = (a: FlowNode, b: FlowNode) => a.itemIds.some(id => b.itemIds.includes(id))
+const finished = (n: FlowNode) => !!n.doneAt || n.skipped
+
+/**
+ * Each node's state. Now: not done or skipped, and every earlier node on any
+ * of its items' paths is done or skipped (several can be now at once).
+ */
+export function nodeStates(nodes: readonly FlowNode[]): Map<string, NodeState> {
+  const ordered = [...nodes].sort((a, b) => a.position - b.position)
+  const out = new Map<string, NodeState>()
+  ordered.forEach((n, i) => {
+    if (n.doneAt) out.set(n.id, 'done')
+    else if (n.skipped) out.set(n.id, 'skipped')
+    else out.set(n.id, ordered.slice(0, i).every(p => !shares(p, n) || finished(p)) ? 'now' : 'waiting')
+  })
+  return out
+}
+
+export interface FlowProgress {
+  done: number
+  /** Nodes not skipped. */
+  total: number
+  now: FlowNode[]
+  /** The nodes that become now as soon as the current ones are done. */
+  next: FlowNode[]
+}
+
+export function flowProgress(nodes: readonly FlowNode[]): FlowProgress {
+  const ordered = [...nodes].sort((a, b) => a.position - b.position)
+  const states = nodeStates(ordered)
+  const now = ordered.filter(n => states.get(n.id) === 'now')
+  const next = ordered.filter((n, i) => states.get(n.id) === 'waiting'
+    && ordered.slice(0, i).every(p => !shares(p, n) || finished(p) || states.get(p.id) === 'now'))
+  return {
+    done: ordered.filter(n => n.doneAt).length,
+    total: ordered.filter(n => !n.skipped).length,
+    now, next,
+  }
+}
+
+/** The step a job with this flow is at: its earliest unfinished node (the last one when all are). Mirrors sql/159 sync_flow_status. */
+export function flowStatus(nodes: readonly FlowNode[]): string | null {
+  const ordered = [...nodes].sort((a, b) => a.position - b.position)
+  return (ordered.find(n => !finished(n)) ?? ordered[ordered.length - 1])?.stageKey ?? null
+}
+
+// ─── Layout ─────────────────────────────────────────────────────────────────
+
+export interface FlowEdge {
+  from: string
+  to: string
+  /** The items running along it, in the case's order. */
+  itemIds: string[]
+}
+
+export interface FlowLayout {
+  /** Column and row of each node. */
+  at: Map<string, { col: number; row: number }>
+  columns: number
+  /** The most nodes in one column. */
+  rows: number
+  edges: FlowEdge[]
+}
+
+/** Each node's column: one after the furthest node before it on any of its items' paths. */
+export function layoutFlow(nodes: readonly FlowNode[], itemOrder: readonly string[]): FlowLayout {
+  const ordered = [...nodes].sort((a, b) => a.position - b.position)
+  const col = new Map<string, number>()
+  const last = new Map<string, FlowNode>() // per item: the node its path reached
+  const edges = new Map<string, FlowEdge>()
+  for (const n of ordered) {
+    let c = 0
+    for (const id of n.itemIds) {
+      const p = last.get(id)
+      if (!p) continue
+      c = Math.max(c, col.get(p.id)! + 1)
+      const k = `${p.id}\u0001${n.id}`
+      const e = edges.get(k) ?? { from: p.id, to: n.id, itemIds: [] }
+      e.itemIds.push(id)
+      edges.set(k, e)
+    }
+    col.set(n.id, c)
+    for (const id of n.itemIds) last.set(id, n)
+  }
+  const at = new Map<string, { col: number; row: number }>()
+  const perCol = new Map<number, number>()
+  for (const n of ordered) {
+    const c = col.get(n.id)!
+    const r = perCol.get(c) ?? 0
+    perCol.set(c, r + 1)
+    at.set(n.id, { col: c, row: r })
+  }
+  const rank = (id: string) => itemOrder.indexOf(id)
+  return {
+    at,
+    columns: perCol.size ? Math.max(...perCol.keys()) + 1 : 0,
+    rows: perCol.size ? Math.max(...perCol.values()) : 0,
+    edges: [...edges.values()].map(e => ({ ...e, itemIds: e.itemIds.sort((a, b) => rank(a) - rank(b)) })),
+  }
+}
+
+/** Are two flows the same (the nodes, their items, people and skips, in order)? */
+export function sameFlow(a: readonly FlowNode[], b: readonly FlowNode[]): boolean {
+  if (a.length !== b.length) return false
+  return a.every((n, i) => n.stageKey === b[i].stageKey && sameSet(n.itemIds, b[i].itemIds)
+    && sameSet(n.people, b[i].people) && n.skipped === b[i].skipped)
+}
