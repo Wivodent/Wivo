@@ -34,3 +34,6 @@ release-riga
 # The original work type pictures (large PNGs). Never committed: the app uses
 # the WebP files scripts/optimize-worktype-images.mjs makes from them.
 /assets-src/
+
+# Tooth chart preview screenshots (npm run chart:shots makes them again)
+docs/chart-preview/

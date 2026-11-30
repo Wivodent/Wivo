@@ -1,0 +1,117 @@
+/**
+ * DEV ONLY: the 2D tooth chart with fake cases, one state per address, to look
+ * at without a database (npm run chart:preview, then
+ * http://localhost:5180/chart-preview.html). Screenshots of every state:
+ * node scripts/chart-preview-shots.mjs (docs/chart-preview/).
+ *
+ * Never part of a build: electron.vite.config.ts and vite.mobile.config.ts
+ * name their pages, and this page (chart-preview.html) is not one of them
+ * (src/renderer/src/dev/chartPreview.test.ts checks).
+ *
+ *   ?state=<name>&theme=hele|contrast
+ */
+import { StrictMode, useMemo } from 'react'
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import '../styles/index.css'
+import {
+  EMPTY_CASE, ITEM_COLORS, applyRestoration, markMissing, chartTeeth, quickJobSteps,
+  type CaseState, type CaseSpec, type Restoration,
+} from '@shared/case'
+import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
+
+interface Preview {
+  title: string
+  kase: CaseState
+  mode: 28 | 32
+  mirror?: boolean
+  /** Selected teeth. */
+  selection?: number[]
+  /** The item being edited: its index in the case. */
+  editing?: number
+  showWisdom?: boolean
+  /** The chart's width in px (the square fallback below 300). */
+  width?: number
+}
+
+const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
+function build(steps: [number[], CaseSpec][], missing: number[] = []): CaseState {
+  let c = missing.length ? markMissing(EMPTY_CASE, missing) : EMPTY_CASE
+  for (const [teeth, s] of steps) c = applyRestoration(c, teeth, s, { row: chartTeeth(28, c).row }).state
+  return c
+}
+const row28 = chartTeeth(28, EMPTY_CASE).row
+
+export const PREVIEWS: Record<string, Preview> = {
+  'empty-28': { title: 'Empty, 28 teeth', kase: EMPTY_CASE, mode: 28 },
+  'empty-32': { title: 'Empty, 32 teeth', kase: EMPTY_CASE, mode: 32 },
+  'crowns': {
+    title: 'Single crowns, one being edited, teeth selected',
+    kase: build([[[11, 21], spec('crown')], [[36], spec('crown')], [[46], spec('veneer')]]),
+    mode: 28, editing: 0, selection: [12, 13],
+  },
+  'bridge-implant-missing': {
+    title: 'Bridge 24–26 with pontic 25, implant crown 36 (screw-retained), missing 46',
+    kase: build([[[24, 25, 26], spec('bridge')], [[36], spec('implant_crown', { implant: { connection: 'screw_crown' } })], [[14, 15, 16], spec('implant_bridge')]], [25, 46]),
+    mode: 28, editing: 0,
+  },
+  'upper-denture': { title: 'Full denture, upper', kase: build([[[11], spec('denture_full')]]), mode: 28, editing: 0 },
+  'lower-denture': { title: 'Full denture, lower', kase: build([[[41], spec('denture_full')]]), mode: 28, editing: 0 },
+  'both-dentures': { title: 'Full dentures, upper and lower', kase: build([[[11], spec('denture_full')], [[41], spec('denture_full')]]), mode: 28, editing: 1 },
+  'guard': { title: 'Night guard (upper) over crowns 11, 21', kase: build([[[11, 21], spec('crown')], [[16], spec('night_guard')]]), mode: 28 },
+  'all-on-4': {
+    title: 'All-on-4, upper',
+    kase: (() => { let c = EMPTY_CASE; for (const st of quickJobSteps('all_on_4', ['upper'], [], [], row28)) c = applyRestoration(c, st.teeth, { ...st.spec, too: 'T' }).state; return c })(),
+    mode: 28, editing: 0,
+  },
+  'wisdom-32': { title: '32 teeth: crowns on 18 and 38', kase: build([[[18], spec('crown')], [[38], spec('crown')]]), mode: 32 },
+  'wisdom-in-28': { title: '28-tooth chart, a job with 48: shows all 32', kase: build([[[48], spec('crown')]]), mode: 28 },
+  'selection': { title: 'Many teeth selected (badges)', kase: build([[[13], spec('crown')]]), mode: 28, selection: [11, 21, 22, 15, 16, 36, 37, 41, 31] },
+  'dentist-view': {
+    title: 'Dentist view (mirrored): bridge, implant, missing',
+    kase: build([[[24, 25, 26], spec('bridge')], [[36], spec('implant_crown', { implant: { connection: 'screw_crown' } })]], [25, 46]),
+    mode: 28, mirror: true, editing: 0,
+  },
+  'square-fallback': { title: 'Narrow container: the square chart', kase: build([[[11, 21], spec('crown')]]), mode: 28, width: 280 },
+}
+
+function Page() {
+  const q = new URLSearchParams(location.search)
+  const theme = q.get('theme') === 'contrast' ? 'contrast' : 'hele'
+  document.documentElement.dataset.theme = theme
+  const name = q.get('state') ?? ''
+  const p = PREVIEWS[name]
+  const colors = useMemo(() => new Map((p?.kase.items ?? []).map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [p])
+  if (!p) {
+    return (
+      <main className="theme-page min-h-screen bg-bg p-6">
+        <div className="card p-5">
+          <h1 className="text-xl font-bold text-ink">Chart preview</h1>
+          <ul className="mt-3 space-y-1">
+            {Object.entries(PREVIEWS).map(([k, v]) => (
+              <li key={k} className="text-ink">
+                {v.title}: <a className="text-accent underline" href={`?state=${k}&theme=hele`}>Light</a>{' · '}
+                <a className="text-accent underline" href={`?state=${k}&theme=contrast`}>Contrast</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </main>
+    )
+  }
+  return (
+    <main className="theme-page min-h-screen bg-bg p-4">
+      <div className="card mx-auto p-4" style={{ width: p.width ? p.width + 34 : 820 }}>
+        <p className="mb-2 text-sm font-semibold text-ink">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+        <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
+          activeId={p.editing != null ? p.kase.items[p.editing]?.id ?? null : null} mirror={!!p.mirror}
+          chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} />
+      </div>
+    </main>
+  )
+}
+
+const root = document.getElementById('root')
+// Rendered at once, while the page loads: its pictures then hold the load event,
+// and a headless browser's screenshot waits for every tooth.
+if (root) { const r = createRoot(root); flushSync(() => r.render(<StrictMode><Page /></StrictMode>)) }

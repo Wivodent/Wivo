@@ -22,6 +22,8 @@
     "network:connect": "node scripts/network-connect.mjs",
     "dist-portable": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir --config.forceCodeSigning=false",
     "mobile:dev": "vite --config vite.mobile.config.ts",
+    "chart:preview": "vite --config vite.chart-preview.config.ts",
+    "chart:shots": "node scripts/chart-preview-shots.mjs",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {
