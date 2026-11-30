@@ -41,6 +41,8 @@ const files = execFileSync(
 )
   .toString().split('\n').map(f => f.trim()).filter(Boolean)
   .filter(f => !/\.test\./.test(f) && !f.startsWith('shared/i18n/'))
+  // Dev-only pages (the chart preview): never in a build, which src/renderer/src/dev/chartPreview.test.ts checks.
+  .filter(f => !f.startsWith('src/renderer/src/dev/'))
 
 // The guard on the guard: these globs have silently matched nothing before.
 if (files.length === 0) throw new Error('noHardcodedText: git ls-files matched no files')

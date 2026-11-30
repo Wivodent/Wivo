@@ -2,10 +2,26 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { MAP_LAYOUTS, mapImage, toothGroup } from './mouthMap'
+import { MAP_LAYOUTS, mapImage, toothGroup, type MapTooth } from './mouthMap'
 import { UPPER, LOWER, WISDOM } from '@shared/case'
 
 const DIR = join(__dirname, '../assets/mouthmap')
+const LAYOUTS = [['28', MAP_LAYOUTS['28']], ['32', MAP_LAYOUTS['32']]] as const
+/** A number's box on the map (font 30, bold, two digits, its white edge): scripts/mouth-map.py LABEL_W x LABEL_H. */
+const LABEL_W = 44
+const LABEL_H = 32
+const outline = (t: MapTooth): [number, number][] => t.poly.map(([u, v]) => [t.x + u * t.w, t.y + v * t.h])
+const inLabel = (t: MapTooth, [x, y]: [number, number]) => Math.abs(x - t.lx) < LABEL_W / 2 && Math.abs(y - t.ly) < LABEL_H / 2
+function inPolygon([x, y]: [number, number], poly: [number, number][]): boolean {
+  let inside = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i]
+    const [xj, yj] = poly[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+const nearest = (p: [number, number], poly: [number, number][]) => Math.min(...poly.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])))
 
 describe('the two layouts', () => {
   it('28 is every tooth but the wisdom teeth; 32 is all of them', () => {
@@ -13,7 +29,7 @@ describe('the two layouts', () => {
     expect(Object.keys(MAP_LAYOUTS['32'].teeth).map(Number).sort()).toEqual([...UPPER, ...LOWER].sort())
   })
 
-  it('every tooth has its picture @1x and @2x, inside the canvas, with an outline and a number outside it', () => {
+  it('every tooth has its picture @1x and @2x, inside the canvas, with an outline', () => {
     for (const layout of [28, 32] as const) {
       const L = MAP_LAYOUTS[String(layout) as '28' | '32']
       expect(existsSync(join(DIR, String(layout), 'gum@1x.png')) && existsSync(join(DIR, String(layout), 'gum@2x.png'))).toBe(true)
@@ -23,9 +39,50 @@ describe('the two layouts', () => {
         expect(t.x >= 0 && t.y >= 0 && t.x + t.w <= L.size && t.y + t.h <= L.size).toBe(true)
         expect(t.poly.length).toBeGreaterThanOrEqual(24)
         expect(t.poly.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true)
-        const inside = t.lx > t.x && t.lx < t.x + t.w && t.ly > t.y && t.ly < t.y + t.h
-        expect(inside, `${layout}/${fdi}: its number is on the tooth`).toBe(false)
         expect(mapImage(layout, fdi).src).not.toBe('')
+      }
+    }
+  })
+
+  it('every tooth sits on its socket in the gum', () => {
+    for (const [name, L] of LAYOUTS) {
+      for (const [fdi, t] of Object.entries(L.teeth)) {
+        expect(Math.hypot(t.cx - t.sx, t.cy - t.sy), `${name}/${fdi}`).toBeLessThan(1.5)
+        expect(t.sr, `${name}/${fdi}: socket radius`).toBeGreaterThan(15)
+        expect(t.sr, `${name}/${fdi}: socket radius`).toBeLessThan(60)
+      }
+    }
+  })
+
+  it('each number is on its tooth’s outward normal, off every tooth, clear of the other numbers', () => {
+    for (const [name, L] of LAYOUTS) {
+      const teeth = Object.entries(L.teeth)
+      for (const [fdi, t] of teeth) {
+        const at = `${name}/${fdi}`
+        // On the normal from the tooth's own centre, pointing out of the arch.
+        expect(Math.hypot(t.nx, t.ny), at).toBeCloseTo(1, 3)
+        const dx = t.lx - t.cx
+        const dy = t.ly - t.cy
+        const d = Math.hypot(dx, dy)
+        expect(Math.abs(dx * t.ny - dy * t.nx) / d, `${at}: off its normal`).toBeLessThan(0.01)
+        expect(dx * t.nx + dy * t.ny, `${at}: inside the arch`).toBeGreaterThan(0)
+        const arch = teeth.filter(([f]) => Math.floor(Number(f) / 10) <= 2 === Math.floor(Number(fdi) / 10) <= 2).map(([, o]) => o)
+        const mx = arch.reduce((a, o) => a + o.sx, 0) / arch.length
+        const my = arch.reduce((a, o) => a + o.sy, 0) / arch.length
+        expect(t.nx * (t.sx - mx) + t.ny * (t.sy - my), `${at}: normal points inwards`).toBeGreaterThan(0)
+        // On no tooth, and nearer its own than any other.
+        const own = nearest([t.lx, t.ly], outline(t))
+        for (const [g, o] of teeth) {
+          expect(inPolygon([t.lx, t.ly], outline(o)), `${at}: its number is on ${name}/${g}`).toBe(false)
+          expect(outline(o).some(p => inLabel(t, p)), `${at}: its number covers ${name}/${g}`).toBe(false)
+          if (g !== fdi) expect(nearest([t.lx, t.ly], outline(o)), `${at}: its number is nearer ${name}/${g}`).toBeGreaterThan(own)
+          if (g !== fdi) {
+            const apart = Math.abs(t.lx - o.lx) >= LABEL_W || Math.abs(t.ly - o.ly) >= LABEL_H
+            expect(apart, `${at} and ${name}/${g}: numbers touch`).toBe(true)
+          }
+        }
+        // Inside the map.
+        expect(t.lx - LABEL_W / 2 >= 0 && t.lx + LABEL_W / 2 <= L.size && t.ly - LABEL_H / 2 >= 0 && t.ly + LABEL_H / 2 <= L.size, at).toBe(true)
       }
     }
   })

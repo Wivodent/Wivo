@@ -16,6 +16,11 @@
  *   3. The buttons: one per tooth, transparent, clipped to the tooth's outline,
  *      for every input (useChartInput).
  * Dentist view mirrors all three.
+ *
+ * Every tooth sits on its socket in the gum, and a missing tooth's ghost is
+ * drawn on the socket; each number is on the arch's outward normal at its
+ * tooth (all from layout.json: scripts/mouth-map.py). `debug` (the chart
+ * preview only) draws the sockets, tooth centres and number anchors.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChartTeeth } from '@shared/case'
@@ -52,7 +57,7 @@ function tinted(img: HTMLImageElement, color: string, strength: number): HTMLCan
   return c
 }
 
-export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -96,10 +101,11 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
       if (!box || !img) continue
       const s = model.get(fdi)!
       if (s.missing && !s.owner) {
+        // The ghost centred on the socket itself (the tooth is too, to the pixel: scripts/mouth-map.py).
         ctx.save()
         ctx.globalAlpha = 0.3
         ctx.filter = 'grayscale(1)'
-        ctx.drawImage(img, box.x, box.y, box.w, box.h)
+        ctx.drawImage(img, box.x + box.sx - box.cx, box.y + box.sy - box.cy, box.w, box.h)
         ctx.restore()
       } else if (s.owner && s.color) {
         ctx.drawImage(tinted(img, s.color, s.pontic ? 0.3 : 0.55), box.x, box.y, box.w, box.h)
@@ -124,12 +130,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const outlinePoints = (box: MapTooth) =>
     box.poly.map(([u, v]) => `${mx(box.x + u * box.w).toFixed(1)},${(box.y + v * box.h).toFixed(1)}`).join(' ')
   /** Toward the inside of the arch: away from the tooth's number. */
-  const inward = (box: MapTooth): [number, number] => {
-    const vx = box.cx - box.lx
-    const vy = box.cy - box.ly
-    const n = Math.hypot(vx, vy) || 1
-    return [vx / n, vy / n]
-  }
+  const inward = (box: MapTooth): [number, number] => [-box.nx, -box.ny]
   const pairs: [number, number][] = []
   for (const row of [chart.upper, chart.lower]) for (let i = 0; i < row.length - 1; i++) pairs.push([row[i], row[i + 1]])
 
@@ -216,6 +217,8 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
             if (!box) return null
             const s = model.get(fdi)!
             const x = mx(box.lx)
+            // Appliance bars on the number's far side from the tooth: above it on the upper arch, below on the lower.
+            const up = box.ny < 0
             return (
               <g key={`n${fdi}`}>
                 <text x={x} y={box.ly} textAnchor="middle" dominantBaseline="central" fontSize="30" fontWeight="700"
@@ -223,13 +226,27 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
                   {fdi}
                 </text>
                 {s.overlays.slice(0, 2).map((o, i) => (
-                  <rect key={o.id} x={x - 18} y={box.ly + 20 + i * 9} width="36" height="6" rx="3" fill={colors.get(o.id) ?? '#64748b'} />
+                  <rect key={o.id} x={x - 18} y={up ? box.ly - 26 - i * 9 : box.ly + 20 + i * 9} width="36" height="6" rx="3" fill={colors.get(o.id) ?? '#64748b'} />
                 ))}
               </g>
             )
           })}
           {/* The ticks last: on top of everything, inside the arch. */}
           {chart.all.map(badge)}
+          {debug && chart.all.map(fdi => {
+            const box = layout.teeth[String(fdi)]
+            if (!box) return null
+            return (
+              <g key={`d${fdi}`} data-debug={fdi}>
+                <circle cx={mx(box.sx)} cy={box.sy} r={box.sr} fill="none" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
+                <line x1={mx(box.cx)} y1={box.cy} x2={mx(box.lx)} y2={box.ly} stroke="#16a34a" strokeWidth="2" />
+                <circle cx={mx(box.sx)} cy={box.sy} r="9" fill="#dc2626" />
+                <circle cx={mx(box.cx)} cy={box.cy} r="5" fill="#2563eb" stroke="#ffffff" strokeWidth="2" />
+                <circle cx={mx(box.lx)} cy={box.ly} r="6" fill="#16a34a" stroke="#ffffff" strokeWidth="2" />
+                <rect x={mx(box.lx) - 22} y={box.ly - 16} width="44" height="32" fill="none" stroke="#16a34a" strokeWidth="1.5" />
+              </g>
+            )
+          })}
         </svg>
 
         <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>

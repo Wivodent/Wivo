@@ -1,9 +1,10 @@
 /**
  * The mouth map's artwork (scripts/mouth-map.py cuts it from docs/design/):
  * the gum and every tooth as its own transparent PNG, @1x and @2x, and
- * layout.json, which says where each tooth sits on a 1254 x 1254 canvas,
- * its outline (for the hit area and the drawn outlines), where its FDI
- * number goes, and where neighbouring teeth meet (bridge connectors).
+ * layout.json, which says where each tooth sits on the map (centred on its
+ * socket in the gum), its outline (for the hit area and the drawn outlines),
+ * its socket, where its FDI number goes (on the arch's outward normal), and
+ * where neighbouring teeth meet (bridge connectors).
  *
  * Two layouts: 28 (no wisdom teeth) and 32 (shared/case/teeth chartTeeth).
  */
@@ -13,10 +14,15 @@ const urls = import.meta.glob('../assets/mouthmap/*/*.png', { eager: true, query
 
 export interface MapTooth {
   x: number; y: number; w: number; h: number
+  /** Its centre: on its socket's centre (the script moves every tooth there). */
   cx: number; cy: number
   /** The outline in the tooth's own box, 0–1. */
   poly: [number, number][]
-  /** Where its number goes. */
+  /** Its socket in the gum, found in the picture: centre and radius. */
+  sx: number; sy: number; sr: number
+  /** The arch's outward normal at the tooth (unit). */
+  nx: number; ny: number
+  /** Where its number goes: on that normal, outside the tooth. */
   lx: number; ly: number
 }
 

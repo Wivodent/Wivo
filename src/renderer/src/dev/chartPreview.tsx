@@ -8,7 +8,12 @@
  * name their pages, and this page (chart-preview.html) is not one of them
  * (src/renderer/src/dev/chartPreview.test.ts checks).
  *
- *   ?state=<name>&theme=hele|contrast
+ *   ?state=<name>&theme=hele|contrast[&debug=1]
+ *
+ * debug=1 (and the debug-* states) draws, over the mouth map, each socket the
+ * script found in the gum (red ring, red dot), each tooth's centre (blue: on
+ * the red dot when the tooth sits on its socket), and where its number goes
+ * (green dot and box, on a green line along the arch's outward normal).
  */
 import { StrictMode, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -32,6 +37,8 @@ interface Preview {
   showWisdom?: boolean
   /** The chart's width in px (the square fallback below 300). */
   width?: number
+  /** Sockets, tooth centres and number anchors drawn as dots. */
+  debug?: boolean
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -41,6 +48,12 @@ function build(steps: [number[], CaseSpec][], missing: number[] = []): CaseState
   return c
 }
 const row28 = chartTeeth(28, EMPTY_CASE).row
+/** Every tooth of the chart missing, or every other one in each arch (from the back: 17, 15, 13 …). */
+const allMissing = (mode: 28 | 32) => markMissing(EMPTY_CASE, chartTeeth(mode, EMPTY_CASE).all)
+const altMissing = (mode: 28 | 32) => {
+  const c = chartTeeth(mode, EMPTY_CASE)
+  return markMissing(EMPTY_CASE, [...c.upper, ...c.lower].filter((_, i) => i % 2 === 0))
+}
 
 export const PREVIEWS: Record<string, Preview> = {
   'empty-28': { title: 'Empty, 28 teeth', kase: EMPTY_CASE, mode: 28 },
@@ -72,6 +85,14 @@ export const PREVIEWS: Record<string, Preview> = {
     kase: build([[[24, 25, 26], spec('bridge')], [[36], spec('implant_crown', { implant: { connection: 'screw_crown' } })]], [25, 46]),
     mode: 28, mirror: true, editing: 0,
   },
+  'debug-28': { title: 'Debug, 28 teeth: sockets (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 28, debug: true },
+  'debug-32': { title: 'Debug, 32 teeth: sockets (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 32, debug: true },
+  'debug-alternate-28': { title: 'Debug, 28 teeth, every other tooth missing', kase: altMissing(28), mode: 28, debug: true },
+  'debug-alternate-32': { title: 'Debug, 32 teeth, every other tooth missing', kase: altMissing(32), mode: 32, debug: true },
+  'missing-all-28': { title: 'Every tooth missing, 28 teeth', kase: allMissing(28), mode: 28 },
+  'missing-all-32': { title: 'Every tooth missing, 32 teeth', kase: allMissing(32), mode: 32 },
+  'missing-alternate-28': { title: 'Every other tooth missing, 28 teeth', kase: altMissing(28), mode: 28 },
+  'missing-alternate-32': { title: 'Every other tooth missing, 32 teeth', kase: altMissing(32), mode: 32 },
   'square-fallback': { title: 'Narrow container: the square chart', kase: build([[[11, 21], spec('crown')]]), mode: 28, width: 280 },
 }
 
@@ -81,6 +102,7 @@ function Page() {
   document.documentElement.dataset.theme = theme
   const name = q.get('state') ?? ''
   const p = PREVIEWS[name]
+  const debug = !!p?.debug || q.get('debug') === '1'
   const colors = useMemo(() => new Map((p?.kase.items ?? []).map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [p])
   if (!p) {
     return (
@@ -102,10 +124,10 @@ function Page() {
   return (
     <main className="theme-page min-h-screen bg-bg p-4">
       <div className="card mx-auto p-4" style={{ width: p.width ? p.width + 34 : 820 }}>
-        <p className="mb-2 text-sm font-semibold text-ink">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+        <p className="mb-2 text-sm font-semibold text-ink">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}</p>
         <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
           activeId={p.editing != null ? p.kase.items[p.editing]?.id ?? null : null} mirror={!!p.mirror}
-          chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} />
+          chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />
       </div>
     </main>
   )

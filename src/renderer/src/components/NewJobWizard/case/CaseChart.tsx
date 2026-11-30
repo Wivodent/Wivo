@@ -29,6 +29,8 @@ export interface CaseChartProps {
   chart?: ChartTeeth
   /** Shown, not edited (the job page): no buttons to press. */
   readOnly?: boolean
+  /** DEV ONLY (the chart preview): the mouth map draws each socket, tooth centre and number's place. */
+  debug?: boolean
 }
 
 /** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */
