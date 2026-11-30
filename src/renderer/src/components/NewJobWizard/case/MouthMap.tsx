@@ -23,7 +23,7 @@
  * scripts/mouth-map.py). `debug` (the chart preview only) draws each gum's
  * ridge line, the tooth centres and the number anchors.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ChartTeeth } from '@shared/case'
 import { MAP_LAYOUTS, mapImage, toothGroup, GROUP_COLOR, type MapTooth, type ToothGroup } from '@/lib/mouthMap'
 import { t } from '@/lib/i18n'
@@ -58,6 +58,50 @@ function tinted(img: HTMLImageElement, color: string, strength: number): HTMLCan
   return c
 }
 
+/** The map's widest. */
+const MAX_WIDTH = 760
+/** Room kept under the map for its legend. */
+const BELOW = 44
+/** The map is never capped below this height (px). */
+const MIN_HEIGHT = 380
+
+/** The nearest ancestor that scrolls, or null for the window. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if (o === 'auto' || o === 'scroll' || o === 'overlay') return p
+  }
+  return null
+}
+
+/**
+ * How tall the map may be so all of it shows without scrolling: the height of
+ * the area that scrolls it, less where the map starts in that area (what is
+ * above it: the step's header, the tools, the legend) and the legend under it.
+ * Measured after every render (what is above it changes) and on resizes.
+ */
+function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | null {
+  const [h, setH] = useState<number | null>(null)
+  const measure = useCallback(() => {
+    const el = ref.current
+    if (!el || typeof window === 'undefined') return
+    const sc = scroller(el)
+    const viewTop = sc ? sc.getBoundingClientRect().top : 0
+    const scrolled = sc ? sc.scrollTop : window.scrollY
+    const viewHeight = sc ? sc.clientHeight : window.innerHeight
+    const top = el.getBoundingClientRect().top - viewTop + scrolled
+    const next = Math.max(MIN_HEIGHT, Math.floor(viewHeight - top - BELOW))
+    setH(prev => (prev !== null && Math.abs(prev - next) < 2 ? prev : next))
+  }, [ref])
+  useLayoutEffect(measure)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+  return h
+}
+
 export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -75,7 +119,8 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const mx = (x: number) => (mirror ? W - x : x)
   const pctX = (v: number) => `${(v / W) * 100}%`
   const pctY = (v: number) => `${(v / H) * 100}%`
-  const names = useMemo(() => ['gum-upper', 'gum-lower', ...chart.all.map(String)], [chart])
+  const names = useMemo(() => [`gum-${chart.layout}-upper`, `gum-${chart.layout}-lower`, ...chart.all.map(String)], [chart])
+  const maxHeight = useAvailableHeight(rootRef)
 
   // ── The canvas ────────────────────────────────────────────────────────────
   const draw = useCallback(() => {
@@ -98,7 +143,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
       return img && img.complete && img.naturalWidth > 0 ? img : null
     }
     for (const arch of ['upper', 'lower'] as const) {
-      const gum = pic(`gum-${arch}`)
+      const gum = pic(`gum-${chart.layout}-${arch}`)
       if (gum) ctx.drawImage(gum, ...layout.gums[arch])
     }
     for (const fdi of chart.all) {
@@ -199,7 +244,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
 
   return (
     <div className="space-y-2">
-      <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: `${W} / ${H}`, maxWidth: 760 }}>
+      <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: `${W} / ${H}`, maxWidth: maxHeight ? Math.min(MAX_WIDTH, (maxHeight * W) / H) : MAX_WIDTH }}>
         {/* The pictures the canvas draws; loading them holds the page's load event. */}
         <div hidden>
           {names.map(name => (

@@ -1,15 +1,15 @@
 /**
  * The mouth map's artwork (scripts/mouth-map.py cuts it from docs/design/):
  * every tooth (teeth/<fdi>) at its own size and place in the designer's
- * arches, each arch's smooth gum (gum/upper, gum/lower) fitted under its
- * teeth, as transparent PNGs, @1x and @2x, and layout.json: where each tooth
+ * arches, each arch's smooth gum fitted under its teeth for each layout
+ * (gum/28-upper, gum/32-lower, …), as transparent PNGs, @1x and @2x, and layout.json: where each tooth
  * and each gum goes on the map, each tooth's outline (for the hit area and
  * the drawn outlines), where its FDI number goes (on the arch's outward
  * normal), and where neighbouring teeth meet (bridge connectors).
  *
- * Two layouts: 28 (no wisdom teeth) and 32 (shared/case/teeth chartTeeth).
- * 28 is 32 without 18, 28, 38, 48: every other tooth and both gums are where
- * they are in 32, so showing the wisdom teeth moves nothing.
+ * Two layouts, each fitted on its own: 28 (no wisdom teeth, compact) and 32
+ * (shared/case/teeth chartTeeth: a job with a wisdom tooth, or "Show wisdom
+ * teeth", uses 32).
  */
 import layoutJson from '../assets/mouthmap/layout.json'
 
@@ -44,11 +44,11 @@ export interface MapLayout {
 
 export const MAP_LAYOUTS = layoutJson as unknown as Record<'28' | '32', MapLayout>
 
-/** "gum-upper", "gum-lower" or a tooth's number. */
+/** "gum-28-upper" (a layout's gum) or a tooth's number. */
 const url = (name: string, scale: 1 | 2): string =>
   urls[name.startsWith('gum-') ? `../assets/mouthmap/gum/${name.slice(4)}@${scale}x.png` : `../assets/mouthmap/teeth/${name}@${scale}x.png`] ?? ''
 
-/** A picture of a gum ("gum-upper", "gum-lower") or a tooth ("11"), with its @2x for sharp screens. */
+/** A picture of a layout's gum ("gum-28-upper") or a tooth ("11"), with its @2x for sharp screens. */
 export function mapImage(name: string): { src: string; srcSet: string } {
   const one = url(name, 1)
   const two = url(name, 2)

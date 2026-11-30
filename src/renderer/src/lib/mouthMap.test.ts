@@ -36,7 +36,9 @@ describe('the two layouts', () => {
   })
 
   it('each gum and every tooth has its picture @1x and @2x, inside the map, with an outline', () => {
-    for (const arch of ['upper', 'lower']) for (const s of [1, 2]) expect(existsSync(join(DIR, 'gum', `${arch}@${s}x.png`)), arch).toBe(true)
+    for (const layout of [28, 32]) for (const arch of ['upper', 'lower']) for (const s of [1, 2]) {
+      expect(existsSync(join(DIR, 'gum', `${layout}-${arch}@${s}x.png`)), `${layout}-${arch}`).toBe(true)
+    }
     for (const layout of [28, 32] as const) {
       const L = MAP_LAYOUTS[String(layout) as '28' | '32']
       for (const [fdi, t] of Object.entries(L.teeth)) {
@@ -50,15 +52,31 @@ describe('the two layouts', () => {
     }
   })
 
-  it('28 is 32 without the wisdom teeth: every other tooth in the same place, the same size', () => {
-    const { teeth: t28, contacts: c28 } = MAP_LAYOUTS['28']
-    const { teeth: t32, contacts: c32 } = MAP_LAYOUTS['32']
-    expect([MAP_LAYOUTS['28'].width, MAP_LAYOUTS['28'].height]).toEqual([MAP_LAYOUTS['32'].width, MAP_LAYOUTS['32'].height])
-    expect(MAP_LAYOUTS['28'].gums).toEqual(MAP_LAYOUTS['32'].gums)
-    for (const [fdi, t] of Object.entries(t28)) expect(t, fdi).toEqual(t32[fdi])
-    for (const [pair, at] of Object.entries(c28)) expect(at, pair).toEqual(c32[pair])
-    expect(mapImage('gum-upper').src).not.toBe('')
-    expect(mapImage('gum-lower').src).not.toBe('')
+  it('28 has its own, more compact layout; each gum keeps its own shape (one scale across and down)', () => {
+    const [L28, L32] = [MAP_LAYOUTS['28'], MAP_LAYOUTS['32']]
+    expect(L28.height).toBeLessThan(L32.height)
+    for (const arch of ['upper', 'lower'] as const) {
+      const [, , w28, h28] = L28.gums[arch]
+      const [, , w32, h32] = L32.gums[arch]
+      // The same picture scaled uniformly: the same aspect, to the pixel's rounding.
+      expect(Math.abs(w28 / h28 - w32 / h32), arch).toBeLessThan(0.01)
+      expect(mapImage(`gum-28-${arch}`).src).not.toBe(mapImage(`gum-32-${arch}`).src)
+    }
+    // The same pictures of the teeth in both.
+    expect(mapImage('11').src).not.toBe('')
+  })
+
+  it('the gum shows a modest margin beyond the teeth, no empty pads: every edge of it near a tooth', () => {
+    // Behind the last molars the gum ends close to them (scripts/mouth-map.py GUM_SHOW, fit_arch).
+    for (const [name, L] of LAYOUTS) {
+      for (const arch of ['upper', 'lower'] as const) {
+        const teeth = Object.entries(L.teeth).filter(([f]) => (Math.floor(Number(f) / 10) <= 2) === (arch === 'upper')).map(([, t]) => t)
+        const last = arch === 'upper' ? Math.max(...teeth.map(t => t.y + t.h)) : Math.min(...teeth.map(t => t.y))
+        const [, gy, , gh] = L.gums[arch]
+        const pad = arch === 'upper' ? gy + gh - last : last - gy
+        expect(pad, `${name}/${arch}: gum beyond the last molars`).toBeLessThan(90)
+      }
+    }
   })
 
   it('each gum lies under its teeth: every tooth inside its gum, the ridge line near every tooth centre', () => {
@@ -66,7 +84,8 @@ describe('the two layouts', () => {
       for (const [fdi, t] of Object.entries(L.teeth)) {
         const arch = Math.floor(Number(fdi) / 10) <= 2 ? 'upper' : 'lower'
         const [gx, gy, gw, gh] = L.gums[arch]
-        expect(t.x >= gx && t.y >= gy && t.x + t.w <= gx + gw && t.y + t.h <= gy + gh, `${name}/${fdi} inside its gum`).toBe(true)
+        const inside = outline(t).every(([x, y]) => x >= gx && y >= gy && x <= gx + gw && y <= gy + gh)
+        expect(inside, `${name}/${fdi} inside its gum`).toBe(true)
         // The ridge's centre line under the tooth (scripts/mouth-map.py fit_gum; the upper front teeth
         // sit furthest off it, where the ridge is thinner than they are deep).
         const ridge = L.ridge[arch]
@@ -74,10 +93,13 @@ describe('the two layouts', () => {
         expect(d, `${name}/${fdi}: ${d.toFixed(0)} px off the ridge`).toBeLessThan(60)
       }
     }
-    // The two gums do not meet.
-    const [, uy, , uh] = MAP_LAYOUTS['32'].gums.upper
-    const [, ly] = MAP_LAYOUTS['32'].gums.lower
-    expect(ly).toBeGreaterThan(uy + uh - 120)
+    // The two arches close together, and not touching.
+    for (const [name, L] of LAYOUTS) {
+      const [, uy, , uh] = L.gums.upper
+      const [, ly] = L.gums.lower
+      expect(ly - (uy + uh), `${name}: gums' boxes overlap by less than their curves`).toBeGreaterThan(-150)
+      expect(ly - (uy + uh), `${name}: arches close`).toBeLessThan(60)
+    }
   })
 
   it('each number is on its tooth’s outward normal, off every tooth, clear of the other numbers', () => {

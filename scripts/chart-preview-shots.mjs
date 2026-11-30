@@ -3,7 +3,7 @@
  * Contrast, into docs/chart-preview/ (or the folder given). Starts the
  * preview's Vite server, then a headless Edge or Chrome per state.
  *
- *   npm run chart:shots [-- out-folder]
+ *   npm run chart:shots [-- out-folder]   (also three at a 1440 x 900 window: *-laptop.png)
  *   CHROME=/path/to/browser npm run chart:shots   (when Edge / Chrome is elsewhere)
  */
 import { createServer } from 'vite'
@@ -50,6 +50,16 @@ for (const state of states) {
     ])
     console.log(file)
   }
+}
+// At a laptop's window: the map fits the height it has (MouthMap useAvailableHeight).
+for (const state of ['empty-28', 'empty-32', 'missing-alternate-32']) {
+  const file = join(OUT, `${state}-laptop.png`)
+  await run([
+    '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars',
+    '--window-size=1440,900', `--screenshot=${file}`,
+    `${base}?state=${state}&theme=hele`,
+  ])
+  console.log(file)
 }
 await server.close()
 try { (await import('fs')).rmSync(join(OUT, '_warmup.png')) } catch { /* none */ }
