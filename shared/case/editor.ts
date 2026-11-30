@@ -8,6 +8,7 @@ import type { WorkType } from '../pricing/workTypes'
 import { materialLabel, type CaseCatalog, type MaterialEntry } from './catalog'
 import { workTypeFor } from './classify'
 import type { CaseItem, CaseSpec, CaseState, ImplantSpec } from './types'
+import { takeSharedFields } from './ops'
 
 export const materialOf = (catalog: Pick<CaseCatalog, 'materials'>, id: string | null | undefined): MaterialEntry | null =>
   (id ? catalog.materials.find(m => m.id === id) : undefined) ?? null
@@ -74,4 +75,18 @@ export function withImplantCodes(item: CaseItem): CaseItem {
   }
   const { kruvid: _old, ...rest } = item
   return Object.keys(codes).length > 0 ? { ...rest, kruvid: codes } : rest
+}
+
+/**
+ * Items just made, with the shared values filled in (takeSharedFields: an
+ * empty shade, material, method or machine takes the one its "Same for all
+ * items" siblings have), and their work type worked out again when the
+ * material or method came from them. Pure.
+ */
+export function withSharedFields(state: CaseState, made: readonly string[], catalog: CaseCatalog, types: readonly WorkType[]): CaseState {
+  if (made.length === 0) return state
+  const r = takeSharedFields(state, made)
+  if (r.retyped.length === 0) return r.state
+  const set = new Set(r.retyped)
+  return { ...r.state, items: r.state.items.map(i => (set.has(i.id) ? resolveItem(i, catalog, types) : i)) }
 }

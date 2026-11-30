@@ -298,4 +298,9 @@ describe('the technician and designer, from the flow', () => {
     const nodes = buildFlow({ V: { type: 'x', steps: [{ key: 'disain', people: [MARI], skipped: true }, { key: 'print', people: [TEHNIK] }] } }, ['V'], ORDER)
     expect(flowDoers(nodes, isDesign)).toEqual({ designer: null, technician: TEHNIK, designers: [], makers: [TEHNIK] })
   })
+  it('the final step (Valmis) counts for nobody: its checker is not the technician', () => {
+    const only = buildFlow({ V: { type: 'x', steps: [{ key: 'disain', people: [MARI] }, { key: 'valmis', people: [LUKS] }] } }, ['V'], ORDER)
+    expect(flowDoers(only, isDesign, 'valmis')).toEqual({ designer: MARI, technician: null, designers: [MARI], makers: [] })
+    expect(flowDoers(buildFlow(board(), ['V', 'C'], ORDER), isDesign, 'valmis').makers).toEqual([TEHNIK, ANNA])
+  })
 })

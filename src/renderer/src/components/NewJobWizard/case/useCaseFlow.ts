@@ -175,7 +175,8 @@ export const designStage = (stages: readonly { key: string; label: string; icon?
 /**
  * A new job's technician and designer from its flow (Kevin, 2026-11-30: the
  * step 3 pickers are gone for a case): the doer of the design steps and of
- * the others (flowDoers). Null fields keep what the form had.
+ * the others (flowDoers; the final step counts for nobody). Null fields keep
+ * what the form had.
  */
 export function doersForCreate(
   state: Pick<NewJobState, 'case' | 'flowSteps'>,
@@ -183,6 +184,6 @@ export function doersForCreate(
 ): { assigned_to?: string; designed_by?: string } {
   const items = state.case?.items ?? []
   if (items.length === 0 || !state.flowSteps) return {}
-  const d = flowDoers(buildFlow(state.flowSteps, items.map(i => i.id).filter(id => state.flowSteps![id]), stages.map(s => s.key)), designStage(stages))
+  const d = flowDoers(buildFlow(state.flowSteps, items.map(i => i.id).filter(id => state.flowSteps![id]), stages.map(s => s.key)), designStage(stages), stages[stages.length - 1]?.key)
   return { ...(d.technician ? { assigned_to: d.technician } : {}), ...(d.designer ? { designed_by: d.designer } : {}) }
 }

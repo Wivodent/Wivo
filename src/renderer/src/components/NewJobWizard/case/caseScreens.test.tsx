@@ -181,6 +181,32 @@ describe('step 2 — Teeth & work', () => {
     expect(html).not.toContain('data-together')
   })
 
+  it('the job page: Start next to Mark done on a current node, Started by after; Undo done on a done node (sql/162)', async () => {
+    const { FlowGraph, FlowList } = await import('@/components/flow/FlowGraph')
+    const { buildFlow, nodeStates } = await import('@shared/workflow/flow')
+    const steps = { A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }, { key: 'freesimine', people: ['p1'] }] } }
+    const [d, f] = buildFlow(steps, ['A'], ['disain', 'freesimine'])
+    const items = [{ id: 'A', color: '#6d4fd8', label: 'Crown 21' }]
+    const labels = { stage: (k: string) => ({ label: k === 'disain' ? 'Disain' : 'Freesimine', icon: null, hex: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
+    const props = { items, labels, onDone: () => {}, canDone: () => true, onStart: () => {}, canStart: () => true, onUndo: () => {}, canUndo: () => true }
+    // Design done, Milling now and not started.
+    let nodes = [{ ...d, doneAt: 'x', doneBy: 'p1' }, f]
+    for (const html of [renderToStaticMarkup(<FlowGraph nodes={nodes} states={nodeStates(nodes)} {...props} />),
+                        renderToStaticMarkup(<FlowList nodes={nodes} states={nodeStates(nodes)} {...props} />)]) {
+      expect(html).toContain(`aria-label="${t('flow.startOn', { step: 'Freesimine', items: 'Crown 21' })}"`)
+      expect(html).toContain(`aria-label="${t('flow.undoOn', { step: 'Disain', items: 'Crown 21' })}"`)
+      expect(html).not.toContain(t('flow.undoOn', { step: 'Freesimine', items: 'Crown 21' }))
+    }
+    // Started: no Start; who started is said.
+    nodes = [{ ...d, doneAt: 'x', doneBy: 'p1' }, { ...f, startedAt: 'y', startedBy: 'p1' }]
+    const list = renderToStaticMarkup(<FlowList nodes={nodes} states={nodeStates(nodes)} {...props} />)
+    expect(list).not.toContain(t('flow.startOn', { step: 'Freesimine', items: 'Crown 21' }))
+    expect(list).toContain(t('flow.startedBy', { name: 'Anna Lepp' }))
+    // Not allowed: neither button.
+    const none = renderToStaticMarkup(<FlowGraph nodes={nodes} states={nodeStates(nodes)} {...props} canStart={() => false} canUndo={() => false} />)
+    expect(none).not.toContain(t('flow.undo'))
+  })
+
   it('a rebuild that would drop edits asks first, naming what would go', async () => {
     const { CaseFlow } = await import('./CaseFlow')
     const { buildFlow } = await import('@shared/workflow/flow')
@@ -418,8 +444,10 @@ describe('the technician and designer of a new case job come from its flow', () 
   it('the design steps\' doer is the designer, the other steps\' the technician', async () => {
     const { doersForCreate } = await import('./useCaseFlow')
     const c = sampleCase()
-    const flowSteps = Object.fromEntries(c.items.map(i => [i.id, { type: 'x', steps: [{ key: 'disain', people: ['anna'] }, { key: 'freesimine', people: ['jaan'] }] }]))
-    const stages = [{ key: 'disain', label: 'Disain' }, { key: 'freesimine', label: 'Freesimine' }]
+    // The final step (Valmis, the clinic's last) is left out: its checker is not the technician.
+    const flowSteps = Object.fromEntries(c.items.map(i => [i.id, { type: 'x', steps: [
+      { key: 'disain', people: ['anna'] }, { key: 'freesimine', people: ['jaan'] }, { key: 'valmis', people: ['luks'] }] }]))
+    const stages = [{ key: 'disain', label: 'Disain' }, { key: 'freesimine', label: 'Freesimine' }, { key: 'valmis', label: 'Valmis' }]
     expect(doersForCreate({ case: c, flowSteps }, stages)).toEqual({ assigned_to: 'jaan', designed_by: 'anna' })
     expect(doersForCreate({ case: EMPTY_CASE, flowSteps }, stages)).toEqual({})
   })

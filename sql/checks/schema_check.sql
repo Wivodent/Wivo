@@ -26,7 +26,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3129.
+-- Expected rows: 3135.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -260,6 +260,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.job_step_pay.job_step_pay_reassigned_from_fkey', 'FOREIGN KEY (reassigned_from) REFERENCES profiles(id) ON DELETE SET NULL'),
     ('constraint', 'public.job_step_pay.job_step_pay_round_valid', 'CHECK ((round >= 0))'),
     ('constraint', 'public.job_step_pay.job_step_pay_source_valid', 'CHECK ((source = ANY (ARRAY[''auto''::text, ''manual''::text])))'),
+    ('constraint', 'public.job_step_pay.job_step_pay_undone_by_fkey', 'FOREIGN KEY (undone_by) REFERENCES profiles(id) ON DELETE SET NULL'),
     ('constraint', 'public.job_step_pay.job_step_pay_unit_valid', 'CHECK ((unit = ANY (ARRAY[''tooth''::text, ''job''::text, ''implant''::text, ''item''::text, ''mixed''::text])))'),
     ('constraint', 'public.job_step_pay.job_step_pay_void_has_reason', 'CHECK (((voided_at IS NULL) OR (void_reason IS NOT NULL)))'),
     ('constraint', 'public.job_step_pay.job_step_pay_void_reason_valid', 'CHECK (((void_reason IS NULL) OR (length(void_reason) <= 500)))'),
@@ -1007,6 +1008,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.job_mark_received(p_job uuid, p_by_phone boolean, p_note text)', 'security definer, volatile, search_path=public, body md5 2e5b09a6e6cb0a8b8c7dbccf825404c6'),
     ('function', 'public.job_mention_people(p_job uuid)', 'security definer, stable, search_path=public, body md5 a563053a5cf8361967f276a3d606a376'),
     ('function', 'public.job_money_ties(p_job uuid)', 'security definer, stable, search_path=public, body md5 3af99c5af8a18bb78d139b7afec188e6'),
+    ('function', 'public.job_node_counts_done(p_stage uuid)', 'security definer, stable, search_path=public, body md5 d816276c03b5805ae62d42cca9bf0fa6'),
     ('function', 'public.job_node_is_now(p_stage uuid)', 'security definer, stable, search_path=public, body md5 d953b5a11c3c059bf0994115fffeb239'),
     ('function', 'public.job_node_neighbours(p_stage uuid, p_after boolean, p_open boolean)', 'security definer, stable, search_path=public, body md5 1feef11e0f379880aeaf15aabf18da22'),
     ('function', 'public.job_node_people(p_stage uuid)', 'security definer, stable, search_path=public, body md5 60b5891c6e119d8584c5c2d6e6057cbc'),
@@ -1036,7 +1038,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.make_step_pay(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 76db80af9166fb47fc38dc6f81684fc3'),
     ('function', 'public.mark_bug_reports_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 bd294034918ec5ef63b3e6af04092072'),
     ('function', 'public.mark_client_notifications_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 9d7cd4c971f6f40f8b7bd8c0e35ccda0'),
-    ('function', 'public.mark_job_node_done(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 d3d82ee3b622ad735644e6b090210abb'),
+    ('function', 'public.mark_job_node_done(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 7e2ae8cb46dabc8e5ff07dd6cddd878c'),
     ('function', 'public.mark_job_node_done_handover(p_stage uuid, p_note text, p_file uuid, p_mentions uuid[])', 'security definer, volatile, search_path=public, body md5 4b4c8315bdf1dc80d486c924d63c05fc'),
     ('function', 'public.mark_job_seen(p_job uuid)', 'security definer, volatile, search_path=public, body md5 f57ddaa1b464518d71db59acf4b3a4d5'),
     ('function', 'public.mark_job_stage_done(p_job uuid)', 'security definer, volatile, search_path=public, body md5 8a1518d91265e78415debe29ed9b677b'),
@@ -1063,7 +1065,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.my_role()', 'security definer, stable, search_path=public, body md5 38683d3be39913aba404fa202d77f1c8'),
     ('function', 'public.my_share(p_job uuid)', 'security definer, stable, search_path=public, body md5 b46a16e9f91eff0de6d92c736d125cac'),
     ('function', 'public.my_stage_jobs()', 'security definer, stable, search_path=public, body md5 efbb10cb25ccb3c190b976721a902f1e'),
-    ('function', 'public.my_step_pay_lines()', 'security definer, stable, search_path=public, body md5 dc7a5373b5c588d64ae266b633f80405'),
+    ('function', 'public.my_step_pay_lines()', 'security definer, stable, search_path=public, body md5 be998d41c64d848b9dc314c163f2aa1f'),
     ('function', 'public.my_stock_item(p_item uuid)', 'security definer, volatile, search_path=public, body md5 102659dfb05ed38338af94421f511d68'),
     ('function', 'public.my_viewer_jobs()', 'security definer, stable, search_path=public, body md5 a7921f6c6eb28631b1bf1caf720baa42'),
     ('function', 'public.network_client_customer_contact()', 'security definer, volatile, search_path=public, body md5 21bd5d0944d4b47b112687d658fa9f3b'),
@@ -1100,7 +1102,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.on_job_created_stages()', 'security definer, volatile, search_path=public, body md5 8fdf3d2667153eaab1898bc5e572d4af'),
     ('function', 'public.on_job_share_notify()', 'security definer, volatile, search_path=public, body md5 568a52c6987ddb7ec5a5245f938c84f5'),
     ('function', 'public.on_job_stage(p_job uuid)', 'security definer, stable, search_path=public, body md5 538f4276171a3d16bda3cc6faf743863'),
-    ('function', 'public.on_job_stage_done_pay()', 'security definer, volatile, search_path=public, body md5 c4d13a5a4a13d696453db4c5c35861c7'),
+    ('function', 'public.on_job_stage_done_pay()', 'security definer, volatile, search_path=public, body md5 fc5072ced9413f4fe8e57f21e6830b67'),
     ('function', 'public.on_job_stage_notify()', 'security definer, volatile, search_path=public, body md5 ed2a808ee128ff9b9ae3e457777a08c9'),
     ('function', 'public.on_job_stage_progress()', 'security definer, volatile, search_path=public, body md5 d6455923b3a456a2a8621ab73978721c'),
     ('function', 'public.on_job_team_notify()', 'security definer, volatile, search_path=public, body md5 a903bead0f6a98bef7d9c5718efbc2d9'),
@@ -1183,7 +1185,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.resolve_question(p_message uuid)', 'security definer, volatile, search_path=public, body md5 acc16c58031accc4e1663fbc304fb95f'),
     ('function', 'public.restore_job(p_job uuid)', 'security definer, volatile, search_path=public, body md5 6e76f0e9c785bf460e4efe011f0c498a'),
     ('function', 'public.return_stock(p_item uuid, p_qty integer, p_reason text)', 'security definer, volatile, search_path=public, body md5 3214d694aba554847f5a96682d23ed13'),
-    ('function', 'public.save_job_flow(p_job uuid, p_nodes jsonb)', 'security definer, volatile, search_path=public, body md5 5e6db7690ea63d5917d9bff5ce048298'),
+    ('function', 'public.save_job_flow(p_job uuid, p_nodes jsonb)', 'security definer, volatile, search_path=public, body md5 8f30a55a1d29d66c9c8180dd61e663a4'),
     ('function', 'public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text)', 'security definer, volatile, search_path=public, body md5 80cb15daf71cf8c5188fb59aedcdb9f7'),
     ('function', 'public.save_rating(p_org uuid, p_job uuid, p_direction text, p_rater_profile uuid, p_rater_client uuid, p_ratee_profile uuid, p_ratee_client uuid, p_score integer, p_comment text)', 'security definer, volatile, search_path=public, body md5 af496ad84dc3fbac77eed8e36ac782cd'),
     ('function', 'public.save_stage_default(p_stage_key text, p_people uuid[])', 'security invoker, volatile, search_path=public, body md5 f03ed0a309dfe1a74e0da51885b36700'),
@@ -1235,6 +1237,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.template_stage_task(p_job uuid, p_stage text)', 'security definer, stable, search_path=public, body md5 01dff205bd42bf5f0058842157cf9646'),
     ('function', 'public.tooth_count(p_list text)', 'security invoker, immutable, search_path=public, body md5 abf030ee1b2cf8fe3499eb3e5a14c861'),
     ('function', 'public.touch_clinic_settings()', 'security invoker, volatile, search_path=public, body md5 9b1889f56258bf9d6554213c05019c76'),
+    ('function', 'public.undo_job_node_done(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 9bc27c7dbfcdf5ba8d413787a52daa7d'),
     ('function', 'public.unshare_job(p_job uuid, p_partner_org uuid)', 'security definer, volatile, search_path=public, body md5 65fe1cf58c6226e50795d8234be965b3'),
     ('function', 'public.upcoming_invoice_number(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 ce8f69df94862d2a47ad7b37e3b5cfcb'),
     ('function', 'public.update_approval()', 'security definer, stable, search_path=public, body md5 5878cd4061b29f0b3d87748d3a2764c1'),
@@ -1633,6 +1636,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.job_mention_people(p_job uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.job_mention_people(p_job uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.job_money_ties(p_job uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.job_node_counts_done(p_stage uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.job_node_is_now(p_stage uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.job_node_neighbours(p_stage uuid, p_after boolean, p_open boolean) to service_role', 'EXECUTE'),
     ('grant', 'public.job_node_people(p_stage uuid) to service_role', 'EXECUTE'),
@@ -2101,6 +2105,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.touch_clinic_settings() to anon', 'EXECUTE'),
     ('grant', 'public.touch_clinic_settings() to authenticated', 'EXECUTE'),
     ('grant', 'public.touch_clinic_settings() to service_role', 'EXECUTE'),
+    ('grant', 'public.undo_job_node_done(p_stage uuid) to authenticated', 'EXECUTE'),
+    ('grant', 'public.undo_job_node_done(p_stage uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.unshare_job(p_job uuid, p_partner_org uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.unshare_job(p_job uuid, p_partner_org uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.upcoming_invoice_number(p_clinic uuid) to authenticated', 'EXECUTE'),

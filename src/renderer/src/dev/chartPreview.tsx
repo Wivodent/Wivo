@@ -176,8 +176,11 @@ function Page() {
   }
   return (
     <main className="theme-page min-h-screen bg-bg p-4">
+      {/* The title is on the page; the picture in a card unless onPage. */}
+      <p className="mx-auto mb-2 text-sm font-semibold text-page-ink" style={{ width: p.width ? p.width + 34 : p.flow ? 1420 : 820 }}>
+        {p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}
+      </p>
       <div className={`${onPage ? '' : 'card '}mx-auto p-4`} style={{ width: p.width ? p.width + 34 : p.flow ? 1420 : 820 }}>
-        <p className={`mb-2 text-sm font-semibold ${onPage ? 'text-page-ink' : 'text-ink'}`}>{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}</p>
         {p.flow ? (p.flow.phone
           ? <FlowList nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined} onDone={() => {}} canDone={() => true} />
           : <FlowGraph nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined}

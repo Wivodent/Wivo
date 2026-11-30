@@ -447,11 +447,12 @@ describe('a job of today\'s rules', () => {
     expect((await db.query(`select public.job_is_flow($1) as f`, [j.id])).rows[0]).toEqual({ f: false })
     // By row, the node at the status is the one that can be marked done; another is not.
     expect(await done(janis, ns[3].id)).toMatch(/not at a step/)
+    // sql/162: Mark done moves it on to the next step not skipped (Layering is skipped).
     expect(await done(janis, ns[1].id)).toBeNull()
-    expect(await statusOf(j.id)).toBe('freesimine')
-    // A direct move of the status by a person still runs today's rule.
-    expect(await errorAs(db, { id: A.ownerId }, `update public.jobs set status = 'glasuur' where id = $1`, [j.id])).toBeNull()
     expect(await statusOf(j.id)).toBe('glasuur')
+    // A direct move of the status by a person still runs today's rule.
+    expect(await errorAs(db, { id: A.ownerId }, `update public.jobs set status = 'valmis' where id = $1`, [j.id])).toBeNull()
+    expect(await statusOf(j.id)).toBe('valmis')
   })
 
   it('Edit flow turns it into a flow job, keeping its done step', async () => {

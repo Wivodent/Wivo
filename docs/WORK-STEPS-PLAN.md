@@ -1046,3 +1046,22 @@ Commits on `testing`.
    - A plain bridge has no "Implant on this tooth": its abutments are
      natural teeth, so an implant there would need an implant bridge
      (Change to… → Implant bridge).
+
+### 14.10 Start, Undo done and Add step for every job (Kevin, 2026-11-30): sql/162
+
+Decided by Kevin: old jobs keep what their step bar had, on the flow. For every job, old and new:
+
+- **Start** next to **Mark done** on the current node (`start_job_node`, sql/159). Who started is what step pay falls back on: people → Started → Done. A node shows "Started by …" afterwards.
+- **Undo done** on a done node (`undo_job_node_done`, sql/162):
+  - Who: its doer, its people, the owner or an organisation admin.
+  - Only the last done node of its path: nothing later on its items may be done ("Undo the later step first").
+  - What it does: the job goes back to that step. On an old job, it moves back to it. It is logged in History as "done undone".
+  - Pay: a line not yet in a payout is removed (voided, reason "Undo done"). A line already paid is left and flagged (`job_step_pay.undone_at`). Payouts lists it under "Paid steps that were undone", and Payroll marks the line.
+  - Asked first, on the page.
+- **Mark done on an old job** moves it on to the next step that is not skipped (the old bar's Next). The last step is only marked.
+- **Edit flow (with Add step) on old jobs too.** Saving turns the job into a flow job. The steps it was past that carry no done mark are marked done first, without pay, so the job never jumps back to its first step.
+- **Bridges without implants, and the Contrast grey panel in Add Job:** fine as they are (Kevin).
+- **The technician and designer from the flow** leave the final step (the clinic's last, "Valmis") out (`flowDoers(…, finalKey)`).
+- **New items take the "Same for all items" values:** an item just made with an empty shade, material, method or machine takes the value its sharing siblings have, and its work type is worked out again (`takeSharedFields`, `withSharedFields`). A value the brush gave it is kept.
+
+Tests: sql/test/undoStepDone.test.ts. Read-only check: sql/maintenance/check-undo-step-done.sql.

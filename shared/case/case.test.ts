@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   EMPTY_CASE, applyRestoration, togglePontic, toggleImplant, markMissing, resetTeeth, removeItemsAt, sameAsTooth, copyItemSettings, canCopySettings,
-  sharingItems, setSharedField, setFieldOwn, ownsField,
+  sharingItems, setSharedField, setFieldOwn, ownsField, takeSharedFields, withSharedFields,
   caseProblems, ownerOf, teethOf, ponticsOf, implantsOf, hasScrewAccess, updateItem,
   span, spansByArch, teethLabel, isContiguous, chartOrder,
   quickJobSteps, quickJobAsks, quickJobArches, ownFinish, shareFinish, finishOf, hasFinish, takesFinish, workTypeFor, restorationOfType, normaliseCatalog, DEFAULT_CATALOG, materialLabel, newCatalogId,
@@ -316,5 +316,32 @@ describe('"Same for all items": shade, material, method, machine', () => {
     s = setFieldOwn(s, bridge.id, 'material', false)
     expect(s.items[1]).toMatchObject({ materialId: 'katana', materjal: 'KATANA' })
     expect(s.items[1].own).toBeUndefined()
+  })
+
+  it('a new item takes the shared values it has none of; a value the brush gave it is kept; a night guard takes no shade', () => {
+    let s = sample()
+    s = setSharedField(s, s.items[0].id, 'machine', { masina: 'Ceramill Motion' }).state
+    s = setSharedField(s, s.items[0].id, 'material', { materialId: 'katana', materjal: 'KATANA', method: 'milled' }).state
+    const before = s.items.length
+    s = apply(s, [36], 'crown', { too: 'Kroon', shade: { base: 'C3' } })
+    s = apply(s, [46], 'night_guard', { too: 'Öökaitse' })
+    const made = s.items.slice(before).map(i => i.id)
+    const r = takeSharedFields(s, made)
+    const [crown, guard] = r.state.items.slice(before)
+    expect(crown).toMatchObject({ shade: { base: 'C3' }, materialId: 'katana', materjal: 'KATANA', method: 'milled', masina: 'Ceramill Motion' })
+    expect(guard.shade).toBeUndefined()
+    expect(guard.materialId).toBeUndefined()
+    expect(r.retyped).toEqual([crown.id])
+  })
+
+  it('an item keeping its own value gives nothing; with no sibling nothing changes', () => {
+    let s = sample()
+    s = setFieldOwn(s, s.items[0].id, 'machine', true)
+    s = updateItem(s, s.items[0].id, { masina: 'Own mill' })
+    s = apply(s, [36], 'crown', { too: 'Kroon' })
+    const id = s.items[s.items.length - 1].id
+    expect(takeSharedFields(s, [id]).state.items.at(-1)!.masina).toBeUndefined()
+    const lone = apply(EMPTY_CASE, [11], 'crown', { too: 'Kroon' })
+    expect(withSharedFields(lone, [lone.items[0].id], DEFAULT_CATALOG, [])).toBe(lone)
   })
 })

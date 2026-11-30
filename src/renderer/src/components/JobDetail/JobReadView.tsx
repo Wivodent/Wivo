@@ -69,6 +69,7 @@ export function JobReadView({
   // The tabs (§14.1 7): the one chosen is kept per person; Conversation's unread and @ counts, Files' count.
   const [tab, setTab] = useJobPageTab()
   const tabsId = useId()
+  const { stageMap, doneStageKey } = usePipeline()
   const nodesView = useJobNodes(job)
   const { data: conversation = [] } = useConversation(job.id)
   const unread = useConversationUnread(job.id, conversation)
@@ -76,7 +77,7 @@ export function JobReadView({
   // The flow's people, for Production details: names, in order (flowDoers).
   const flowPeople = (() => {
     if (!nodesView.flow) return null
-    const d = flowDoers(nodesView.nodes, k => nodesView.labels.stage(k).icon === 'design')
+    const d = flowDoers(nodesView.nodes, k => nodesView.labels.stage(k).icon === 'design', doneStageKey)
     const names = (ids: string[]) => ids.map(id => nodesView.labels.person(id)?.name).filter(Boolean).join(', ')
     return { makers: names(d.makers), designers: names(d.designers) }
   })()
@@ -92,7 +93,6 @@ export function JobReadView({
   const linkedPatientId = job.patient_id
     ?? patients.find(p => p.nimi.trim().toLowerCase() === (job.patsient ?? '').trim().toLowerCase())?.id
     ?? null
-  const { stageMap, doneStageKey } = usePipeline()
   const revisions = job.revisions ?? []
   const { data: allPayments = [] } = usePayments()
   const deletePayment = useDeletePayment()

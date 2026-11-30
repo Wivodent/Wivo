@@ -8,7 +8,7 @@
  * like a night guard, takes nothing away: OVERLAY).
  */
 import {
-  CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS,
+  CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS, SHARED_FIELDS,
   type CaseItem, type CaseSpec, type CaseState, type Finish, type ImplantSpec, type Restoration, type SharedField,
 } from './types'
 import { archOf, chartOrder, csv, isContiguous, parseTeeth, rowOf, span, spansByArch } from './teeth'
@@ -239,6 +239,46 @@ export function setFieldOwn(state: CaseState, id: string, field: SharedField, ow
     }
   }
   return { ...state, items: state.items.map(i => (i.id === id ? next : i)) }
+}
+
+/** Is nothing said in this field on the item? */
+function fieldEmpty(item: CaseItem, field: SharedField): boolean {
+  switch (field) {
+    case 'shade': return !item.shade?.base?.trim()
+    case 'material': return !item.materialId && !item.materjal?.trim()
+    case 'method': return !item.method
+    case 'machine': return !item.masina?.trim()
+  }
+}
+
+/**
+ * New items take the shared values (Kevin, 2026-11-30): an item just made
+ * whose field is empty gets it from the first item that shares it ("Same for
+ * all items", sharingItems). A value the brush gave it is kept. Returns the
+ * state and the ids whose material or method changed (their work type is
+ * worked out again by the caller, resolveItem).
+ */
+export function takeSharedFields(state: CaseState, ids: readonly string[]): { state: CaseState; retyped: string[] } {
+  let items = state.items
+  const retyped: string[] = []
+  for (const id of ids) {
+    const item = items.find(i => i.id === id)
+    if (!item) continue
+    const next: CaseItem = { ...item }
+    let changed = false
+    for (const field of SHARED_FIELDS) {
+      if (!fieldApplies(field, item) || !fieldEmpty(item, field)) continue
+      const from = sharingItems({ ...state, items }, item, field).find(o => !ids.includes(o.id) && !fieldEmpty(o, field))
+      if (!from) continue
+      for (const k of FIELD_KEYS[field]) {
+        if (from[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = from[k]
+      }
+      changed = true
+      if ((field === 'material' || field === 'method') && !retyped.includes(id)) retyped.push(id)
+    }
+    if (changed) items = items.map(i => (i.id === id ? next : i))
+  }
+  return { state: items === state.items ? state : { ...state, items }, retyped }
 }
 
 /** The same implant settings on every implant tooth of an item. */

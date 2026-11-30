@@ -515,11 +515,14 @@ export function sameFlow(a: readonly FlowNode[], b: readonly FlowNode[]): boolea
  * steps, the technician the doer of the other steps. With several, the one
  * on a current node, else the first by position. Skipped nodes count for
  * nobody. `designers` / `makers`: everyone, in order, for Production details.
+ * The final step (`finalKey`, the clinic's last step: "Valmis" / Done) counts
+ * for nobody either (Kevin, 2026-11-30): whoever checks the work out is not
+ * its technician.
  */
-export function flowDoers(nodes: readonly FlowNode[], isDesign: (stageKey: string) => boolean): {
+export function flowDoers(nodes: readonly FlowNode[], isDesign: (stageKey: string) => boolean, finalKey?: string | null): {
   designer: string | null; technician: string | null; designers: string[]; makers: string[]
 } {
-  const ordered = [...nodes].sort((a, b) => a.position - b.position).filter(n => !n.skipped)
+  const ordered = [...nodes].sort((a, b) => a.position - b.position).filter(n => !n.skipped && n.stageKey !== finalKey)
   const states = nodeStates(ordered)
   const pick = (list: FlowNode[]) => {
     const withPeople = list.filter(n => n.people.length > 0)

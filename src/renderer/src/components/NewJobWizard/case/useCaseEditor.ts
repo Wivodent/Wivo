@@ -22,7 +22,7 @@ import type { WorkType } from '@shared/pricing/workTypes'
 import {
   EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
   applyRestoration, extendItem, shrinkItem, ownerOf, teethOf, removeItem, toggleImplant,
-  resolveSpec, resolveItems, withImplantCodes, archOf, span, chartOrder, chartTeeth,
+  resolveSpec, resolveItems, withImplantCodes, withSharedFields, archOf, span, chartOrder, chartTeeth,
   type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
   type Method, type Restoration, type Shade,
 } from '@shared/case'
@@ -155,12 +155,12 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     if (teeth.length === 0) return null
     const s = { ...caseSpecOf(specs[CATEGORY_OF[restoration]], restoration), ...(extra ?? {}) }
     const r = applyRestoration(kase, teeth, s, { row: chart.row })
-    commit(r.state, r.made)
+    commit(withSharedFields(r.state, r.made, catalog, types), r.made)
     setSelection([])
     setAnchor(null)
     if (r.made[0]) setActiveId(r.made[0])
     return r.made[0] ?? null
-  }, [caseSpecOf, specs, kase, commit, chart])
+  }, [caseSpecOf, specs, kase, commit, chart, catalog, types])
 
   /** Several applies as one Undo step (quick jobs on both jaws). */
   const applyMany = useCallback((steps: { teeth: number[]; spec: CaseSpec }[]) => {
@@ -172,10 +172,10 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
       next = r.state
       made.push(...r.made)
     }
-    commit(next, made)
+    commit(withSharedFields(next, made, catalog, types), made)
     setSelection([])
     if (made[0]) setActiveId(made[0])
-  }, [kase, caseSpecOf, specs, commit, chart])
+  }, [kase, caseSpecOf, specs, commit, chart, catalog, types])
 
   /** The selection's owner when every selected tooth is in that one item. */
   const ownerOfSelection = useCallback((sel: number[], c: CaseState = kase): string | null => {

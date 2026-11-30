@@ -893,11 +893,16 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                                   </span>
                                   <span className="font-semibold text-ink tabular-nums w-28 text-right flex-shrink-0">{l.amount.toFixed(2)} €</span>
                                 </label>
-                                {(step?.job_cancelled || twice || (step && isOwner)) && (
+                                {(step?.job_cancelled || step?.undone_at || twice || (step && isOwner)) && (
                                   <div className="flex flex-wrap items-center gap-3 pl-[8.5rem] pt-1 text-sm">
                                     {step?.job_cancelled && (
                                       <span className="text-orange-800 font-semibold flex items-center gap-1">
                                         <AlertTriangle size={13} aria-hidden="true" /> {t('stepLine.cancelledJob')}
+                                      </span>
+                                    )}
+                                    {step?.undone_at && (
+                                      <span className="text-orange-800 font-semibold flex items-center gap-1">
+                                        <AlertTriangle size={13} aria-hidden="true" /> {t('stepLine.undoneAfterPay')}
                                       </span>
                                     )}
                                     {twice && <span className="text-orange-800">{t('stepLine.alsoByRule')}</span>}

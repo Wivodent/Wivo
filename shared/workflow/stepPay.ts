@@ -149,6 +149,8 @@ export interface StepPayLine {
   job_code: string | null
   job_cancelled: boolean
   frozen: boolean
+  /** Undo done after this line was paid out (sql/162): left as paid, flagged. Absent before sql/162. */
+  undone_at?: string | null
 }
 
 /** The key a step line is frozen under in a payout (`worker_payout_lines.line_key`). */

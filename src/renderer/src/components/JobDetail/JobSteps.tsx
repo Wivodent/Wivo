@@ -5,9 +5,17 @@
  * items are not split is one line of steps. "Hide skipped steps" leaves the
  * skipped nodes out of the drawing (never while editing).
  *
+ * Every job, old and new (Kevin, 2026-11-30, sql/162): the current node has
+ * Start (who started is what step pay falls back on) next to Mark done; a
+ * done node has Undo done (its doer, the owner or an admin; only the last
+ * done node of its path; asked first, since its pay not yet paid out is
+ * removed); Edit flow, with its Add step, is there too.
+ *
  * A job made before the flow (its steps cover every item) is drawn as a line,
- * with the step bar's own rules; Edit flow is for flow jobs.
- * Every change asks the database (sql/159); an error is shown as it is.
+ * with the step bar's own rules: only the step it is at is marked done, and
+ * that moves it on; Undo done moves it back. Saving Edit flow makes it a flow
+ * job. Every change asks the database (sql/159, sql/162); an error is shown
+ * as it is.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -24,7 +32,7 @@ import { usePipeline } from '@/context/PipelineContext'
 import { useWorkTypes } from '@/stores/useSettings'
 import { useUpdateJob } from '@/hooks/useJobs'
 import { jobStagesUnavailable, useJobStages, useRefreshJobStages } from '@/lib/jobStages'
-import { flowRowsOf, jobNodes, saveJobFlow } from '@/lib/jobFlow'
+import { flowRowsOf, jobNodes, saveJobFlow, startJobNode, undoJobNodeDone } from '@/lib/jobFlow'
 import { describeError } from '../Patients/errors'
 import { FlowGraph, FlowList, doerLine } from '../flow/FlowGraph'
 import { FlowNodeEditor } from '../flow/FlowNodeEditor'
@@ -41,8 +49,8 @@ export function JobSteps({ job, phone = false }: {
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
 }) {
-  const { user, role } = useAuth()
-  const { stages: clinicStages } = usePipeline()
+  const { user, role, profile } = useAuth()
+  const { stages: clinicStages, doneStageKey } = usePipeline()
   const { types } = useWorkTypes()
   const { data: stages = [] } = useJobStages(job.id)
   const refresh = useRefreshJobStages()
@@ -61,13 +69,15 @@ export function JobSteps({ job, phone = false }: {
   const thread = useOpenStepThread(job.id)
   const setThread = (stageId: string | null) => (stageId ? openStepThread(job.id, stageId) : closeStepThread())
   const [handover, setHandover] = useState<FlowNode | null>(null)
+  // The done node whose Undo done is being asked about.
+  const [undoing, setUndoing] = useState<FlowNode | null>(null)
   const nodesView = useJobNodes(job)
   const { data: messages = [] } = useConversation(job.id)
   const counts = useMemo(() => messageCounts(messages), [messages])
 
   const { data: mayEdit = false } = useQuery<boolean>({
     queryKey: ['may_edit_job_stages', job.id],
-    enabled: stages.length > 0 && flow,
+    enabled: stages.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error: err } = await supabase.rpc('may_edit_job_stages', { p_job: job.id })
@@ -92,9 +102,17 @@ export function JobSteps({ job, phone = false }: {
   const drawn = hideSkipped && !editing ? shown.filter(n => states.get(n.id) !== 'skipped') : shown
   const progress = flowProgress(saved)
   const anyPeople = stages.some(s => s.people.length > 0)
+  const me = user?.id ?? ''
+  const isAdmin = role === 'owner' || profile?.org_role === 'owner' || profile?.org_role === 'admin'
   // A job made before the flow is marked done by its step bar's rule: only the step it is at.
+  // Start has the same rule (start_job_node, sql/159).
   const canDone = (n: FlowNode) => !editing && (flow || n.stageKey === job.status)
-    && (role === 'owner' || !anyPeople || n.people.includes(user?.id ?? ''))
+    && (role === 'owner' || !anyPeople || n.people.includes(me))
+  // Undo done (sql/162): its doer, its people, the owner or an admin; only the last done node of its path.
+  const canUndo = (n: FlowNode) => !editing && states.get(n.id) === 'done'
+    && (n.doneBy === me || n.people.includes(me) || isAdmin)
+    && !shown.some(m => m.id !== n.id && m.position > n.position && m.doneAt && !m.skipped
+      && m.itemIds.some(id => n.itemIds.includes(id)))
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key)
     setError(null)
@@ -102,10 +120,13 @@ export function JobSteps({ job, phone = false }: {
   }
   // Mark done offers a handover note and file for the next person (§14.1 3); without them it is Mark done.
   const done = (n: FlowNode) => setHandover(n)
+  const start = (n: FlowNode) => run(n.id, () => startJobNode(n.rowId ?? n.id))
+  const undo = (n: FlowNode) => run(n.id, async () => { await undoJobNodeDone(n.rowId ?? n.id); setUndoing(null) })
   const save = () => run('save', async () => {
     await saveJobFlow(job.id, flowPayload(shown))
     // The job's own technician and designer follow the flow (pay rules, older screens).
-    const d = flowDoers(shown, k => labels.stage(k).icon === 'design')
+    // The final step (Valmis / Done) counts for nobody: whoever checks the work out is not its technician.
+    const d = flowDoers(shown, k => labels.stage(k).icon === 'design', doneStageKey)
     const patch = {
       ...(d.technician && d.technician !== job.assigned_to ? { assigned_to: d.technician } : {}),
       ...(d.designer && d.designer !== job.designed_by ? { designed_by: d.designer } : {}),
@@ -132,7 +153,7 @@ export function JobSteps({ job, phone = false }: {
           {progress.now.length > 0 && <span><b>{t('flow.now')}:</b> {named(progress.now)}</span>}
           {progress.next.length > 0 && <span className="text-ink-soft">{t('flow.next')}: {named(progress.next)}</span>}
         </div>
-        {(skippedCount > 0 && !editing) || (flow && mayEdit) ? (
+        {(skippedCount > 0 && !editing) || mayEdit ? (
           <span className="ml-auto flex flex-wrap items-center gap-3">
             {skippedCount > 0 && !editing && (
               <label className="flex min-h-[36px] items-center gap-2 text-sm text-ink-soft cursor-pointer">
@@ -140,7 +161,7 @@ export function JobSteps({ job, phone = false }: {
                 {t('flow.hideSkipped', { n: skippedCount })}
               </label>
             )}
-            {flow && mayEdit && (
+            {mayEdit && (
               editing ? (
                 <span className="flex gap-2">
                   <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink" onClick={() => { setEditing(null); setOpen(null) }}>
@@ -162,11 +183,13 @@ export function JobSteps({ job, phone = false }: {
       </div>
       {phone
         ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
             onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
             onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
         : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
             selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
@@ -176,6 +199,10 @@ export function JobSteps({ job, phone = false }: {
         <FlowNodeEditor node={node} nodes={shown} steps={editing} items={flowItems} labels={labels} people={people}
           stageKeys={stageKeys} at={open!.at} onChange={setEditing} onClose={() => setOpen(null)} />
       )}
+      {undoing && !editing && (
+        <UndoDoneAsk step={`${labels.stage(undoing.stageKey).label} · ${doerLine(undoing, labels).text}`} old={!flow}
+          busy={busy === undoing.id} onUndo={() => undo(undoing)} onCancel={() => setUndoing(null)} />
+      )}
       {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
       {thread && (
         <StepThreadPanel jobId={job.id} stageId={thread} view={nodesView} phone={phone} onClose={() => setThread(null)} />
@@ -184,6 +211,34 @@ export function JobSteps({ job, phone = false }: {
         <HandoverDialog jobId={job.id} node={handover} view={nodesView} phone={phone}
           onDone={() => { setHandover(null); refresh(job.id) }} onClose={() => setHandover(null)} />
       )}
+    </div>
+  )
+}
+
+/**
+ * Undo done, asked first: the job goes back to that step, and its pay not yet
+ * in a payout is removed (a paid one is left and flagged for the payroll
+ * manager). Focus goes to it; Escape cancels.
+ */
+function UndoDoneAsk({ step, old, busy, onUndo, onCancel }: {
+  step: string; old: boolean; busy: boolean; onUndo: () => void; onCancel: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('button')?.focus() }, [])
+  return (
+    <div ref={ref} role="alertdialog" aria-modal="false" aria-labelledby="undo-done-title" aria-describedby="undo-done-help"
+      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel() } }}
+      className="rounded-xl border border-ink-faint/40 bg-bg-card p-4 flex flex-col gap-2">
+      <p id="undo-done-title" className="text-sm font-bold text-ink">{t('flow.undoAsk', { step })}</p>
+      <p id="undo-done-help" className="text-sm text-ink-soft">{t(old ? 'flow.undoHelpOld' : 'flow.undoHelp')}</p>
+      <span className="flex gap-2">
+        <button type="button" onClick={onCancel} className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink">
+          {t('flow.cancel')}
+        </button>
+        <button type="button" disabled={busy} onClick={onUndo} className="min-h-[36px] px-3 rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
+          {t('flow.undo')}
+        </button>
+      </span>
     </div>
   )
 }

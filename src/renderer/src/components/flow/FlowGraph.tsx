@@ -106,6 +106,13 @@ function Bubble({ n }: { n: number }) {
   )
 }
 
+/** "Started by Mari" on a node someone pressed Start on; null when nobody has. */
+export function startedLine(n: FlowNode, labels: FlowLabels): string | null {
+  if (!n.startedAt) return null
+  const name = n.startedBy ? labels.person(n.startedBy)?.name : null
+  return name ? t('flow.startedBy', { name }) : t('flow.started')
+}
+
 /** The green tick on a done node. */
 function DoneTick() {
   return (
@@ -118,7 +125,7 @@ function DoneTick() {
 const PILL = 'flex items-center gap-1 h-6 px-2 rounded-full border border-ink-faint/50 bg-bg-card text-[11px] font-semibold text-ink shadow-card hover:border-accent hover:text-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 export function FlowGraph({
-  nodes, items, labels, states, onNode, onDone, canDone, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel,
+  nodes, items, labels, states, onNode, onDone, canDone, onStart, canStart, onUndo, canUndo, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -130,6 +137,12 @@ export function FlowGraph({
   /** "Mark done" on a current node. */
   onDone?: (node: FlowNode) => void
   canDone?: (node: FlowNode) => boolean
+  /** "Start" on a current node not yet started (who started is what step pay falls back on). */
+  onStart?: (node: FlowNode) => void
+  canStart?: (node: FlowNode) => boolean
+  /** "Undo done" on a done node. */
+  onUndo?: (node: FlowNode) => void
+  canUndo?: (node: FlowNode) => boolean
   /** Edit: "Do together" between two nodes of the same step with the same doer. */
   onMerge?: (a: FlowNode, b: FlowNode) => void
   /** Edit: "Split" on a node for several items. */
@@ -209,13 +222,28 @@ export function FlowGraph({
             const look = nodeLook(state, single)
             const done = state === 'done'
             const now = state === 'now'
-            // "Mark done" sits under the doer, in place of the state.
-            const doneBtn = !onNode && now && onDone && canDone?.(n) ? (
-              <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-                aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-                className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
-                {t('flow.done')}
-              </button>
+            // "Start" and "Mark done" sit under the doer, in place of the state.
+            const mayStart = !onNode && now && !n.startedAt && !!onStart && !!canStart?.(n)
+            const mayDone = !onNode && now && !!onDone && !!canDone?.(n)
+            const mayUndo = !onNode && done && !!onUndo && !!canUndo?.(n)
+            const started = startedLine(n, labels)
+            const doneBtn = mayStart || mayDone ? (
+              <span className="flex gap-1">
+                {mayStart && (
+                  <button type="button" disabled={busyId === n.id} onClick={() => onStart!(n)}
+                    aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
+                    className="relative z-[2] pointer-events-auto flex-1 min-w-0 min-h-[28px] px-2 rounded-lg border border-accent bg-bg-card text-accent-dark text-xs font-bold truncate disabled:opacity-50">
+                    {t('flow.start')}
+                  </button>
+                )}
+                {mayDone && (
+                  <button type="button" disabled={busyId === n.id} onClick={() => onDone!(n)} title={started ?? undefined}
+                    aria-label={[t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) }), started].filter(Boolean).join('. ')}
+                    className="relative z-[2] pointer-events-auto flex-1 min-w-0 min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
+                    {t('flow.done')}
+                  </button>
+                )}
+              </span>
             ) : null
             const body = (
               <>
@@ -233,7 +261,16 @@ export function FlowGraph({
                   <span className="line-clamp-2 break-words text-[12px] leading-tight text-ink" title={doer.text}>{doer.text}</span>
                 </span>
                 {state && !doneBtn && (
-                  <span className={`mt-auto text-[11px] font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>
+                  <span className="mt-auto flex items-center justify-between gap-1">
+                    <span className={`text-[11px] font-bold ${look.label}`} title={now ? started ?? undefined : undefined}>{t(STATE_KEY[state])}</span>
+                    {mayUndo && (
+                      <button type="button" disabled={busyId === n.id} onClick={() => onUndo!(n)}
+                        aria-label={t('flow.undoOn', { step: stage.label, items: itemsLine(n, items) })}
+                        className="relative z-[2] pointer-events-auto min-h-[24px] px-1.5 rounded-md text-[11px] font-semibold text-ink-soft underline hover:text-ink disabled:opacity-50">
+                        {t('flow.undo')}
+                      </button>
+                    )}
+                  </span>
                 )}
                 {doneBtn && <span className="mt-auto">{doneBtn}</span>}
                 {done && <DoneTick />}
@@ -289,7 +326,7 @@ export function FlowGraph({
 
 /** The flow as a list, top to bottom: the phone. Nodes of one column stand side by side, in lane order. */
 export function FlowList({
-  nodes, items, labels, states, onDone, canDone, busyId, onNode, onMerge, onSplit, onOpenThread, counts,
+  nodes, items, labels, states, onDone, canDone, onStart, canStart, onUndo, canUndo, busyId, onNode, onMerge, onSplit, onOpenThread, counts,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -297,6 +334,10 @@ export function FlowList({
   states?: ReadonlyMap<string, NodeState>
   onDone?: (node: FlowNode) => void
   canDone?: (node: FlowNode) => boolean
+  onStart?: (node: FlowNode) => void
+  canStart?: (node: FlowNode) => boolean
+  onUndo?: (node: FlowNode) => void
+  canUndo?: (node: FlowNode) => boolean
   busyId?: string | null
   onNode?: (node: FlowNode, at: DOMRect) => void
   onMerge?: (a: FlowNode, b: FlowNode) => void
@@ -339,6 +380,7 @@ export function FlowList({
                   </span>
                   <span className="truncate text-sm text-ink-soft">{itemsLine(n, items)}</span>
                   <span className="text-sm text-ink">{doerLine(n, labels).text}</span>
+                  {now && startedLine(n, labels) && <span className="text-xs text-ink-soft">{startedLine(n, labels)}</span>}
                   {state === 'done' && <DoneTick />}
                 </>
               )
@@ -356,10 +398,29 @@ export function FlowList({
                           onClick={() => onOpenThread(n)} />
                       )}
                       <span className={onOpenThread ? 'contents pointer-events-none' : 'contents'}>{inner}</span>
-                      {now && onDone && canDone?.(n) && (
-                        <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-                          className="relative z-[2] mt-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
-                          {t('flow.done')}
+                      {now && ((onStart && canStart?.(n) && !n.startedAt) || (onDone && canDone?.(n))) && (
+                        <span className="relative z-[2] mt-1 flex gap-2">
+                          {onStart && canStart?.(n) && !n.startedAt && (
+                            <button type="button" disabled={busyId === n.id} onClick={() => onStart(n)}
+                              aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
+                              className="flex-1 min-h-[44px] rounded-lg border border-accent bg-bg-card text-accent-dark text-sm font-bold disabled:opacity-50">
+                              {t('flow.start')}
+                            </button>
+                          )}
+                          {onDone && canDone?.(n) && (
+                            <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
+                              aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
+                              className="flex-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
+                              {t('flow.done')}
+                            </button>
+                          )}
+                        </span>
+                      )}
+                      {state === 'done' && onUndo && canUndo?.(n) && (
+                        <button type="button" disabled={busyId === n.id} onClick={() => onUndo(n)}
+                          aria-label={t('flow.undoOn', { step: stage.label, items: itemsLine(n, items) })}
+                          className="relative z-[2] mt-1 self-start min-h-[44px] px-3 rounded-lg border border-ink-faint/40 text-sm font-semibold text-ink disabled:opacity-50">
+                          {t('flow.undo')}
                         </button>
                       )}
                     </div>

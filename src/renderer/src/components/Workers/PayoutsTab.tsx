@@ -29,6 +29,8 @@ export function PayoutsTab({
   exports: React.ReactNode
 }) {
   const cancelled = stepLines.filter(l => l.job_cancelled && !l.voided_at && !l.frozen)
+  // Paid, then the step was undone (sql/162): left as paid, for the payroll manager to settle by hand.
+  const undone = stepLines.filter(l => l.undone_at && l.frozen && !l.voided_at)
   const months = useMemo(() => {
     const by = new Map<string, WorkerPayout[]>()
     for (const p of payouts) {
@@ -65,6 +67,25 @@ export function PayoutsTab({
                   <b className="tabular-nums">{l.amount.toFixed(2)} €</b>
                   {isOwner && <StepLineActions line={l} people={people} />}
                 </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {undone.length > 0 && (
+        <section className="card p-6 bg-orange-50">
+          <h2 className="text-lg font-bold text-orange-900 flex items-center gap-2">
+            <AlertTriangle size={18} aria-hidden="true" /> {t('payouts.undoneTitle', { n: undone.length })}
+          </h2>
+          <p className="text-sm text-orange-900 mt-0.5 mb-2">{t('payouts.undoneHelp')}</p>
+          <div className="rows">
+            {undone.map(l => (
+              <div key={l.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-[15px] text-ink">
+                <span className="min-w-0">
+                  <b>{nameOf(l.profile_id)}</b> · <StepIcon stageKey={l.stage_key} size={14} className="inline align-[-2px] mr-0.5" />{stageLabel(l.stage_key)} · {l.job_code ?? '—'} · {fmtDate(l.earned_on)}
+                </span>
+                <b className="tabular-nums">{l.amount.toFixed(2)} €</b>
               </div>
             ))}
           </div>
