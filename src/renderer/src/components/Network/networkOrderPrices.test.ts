@@ -57,20 +57,32 @@ describe('the Accept price', () => {
     format: 'wivo-order', version: 2, work_type: 'Zirconia crown', teeth: '11,21', options: {}, shade: null, due: null, patient_ref: 'P', notes: null,
     implants: '', abutment: null, ...over } as never })
   it('the engine with the client’s prices', () => {
-    expect(orderPriceFor(order(), BOOK, null)).toEqual({ amount: 240, needsQuote: false })
-    expect(orderPriceFor(order(), BOOK, clientPricingOf({ discount_pct: 10, client_prices: {} }))).toEqual({ amount: 216, needsQuote: false })
-    expect(orderPriceFor({ ...order({ options: { framework: ['metal-bar'] } }), work_type: 'All-on-4' }, BOOK, null)).toEqual({ amount: 2800, needsQuote: false })
+    expect(orderPriceFor(order(), BOOK, null)).toMatchObject({ amount: 240, needsQuote: false })
+    expect(orderPriceFor(order(), BOOK, clientPricingOf({ discount_pct: 10, client_prices: {} }))).toMatchObject({ amount: 216, needsQuote: false })
+    expect(orderPriceFor({ ...order({ options: { framework: ['metal-bar'] } }), work_type: 'All-on-4' }, BOOK, null)).toMatchObject({ amount: 2800, needsQuote: false })
   })
   it('on request and custom requests are quoted; nothing in the list: no amount (the clinic types one)', () => {
-    expect(orderPriceFor({ ...order(), work_type: 'Implant bridge' }, BOOK, null)).toEqual({ amount: null, needsQuote: true })
-    expect(orderPriceFor(order({ custom: true }), BOOK, null)).toEqual({ amount: null, needsQuote: true })
+    expect(orderPriceFor({ ...order(), work_type: 'Implant bridge' }, BOOK, null)).toMatchObject({ amount: null, needsQuote: true })
+    expect(orderPriceFor(order({ custom: true }), BOOK, null)).toMatchObject({ amount: null, needsQuote: true })
     // A case order (v3, sql/158): its items priced together, as the job they become; one "on request" item quotes the whole.
     const v3 = (items: unknown[]) => ({ work_type: 'Zirconia crown', payload: { format: 'wivo-order', version: 3, items, shade: null, due: null, patient_ref: 'R', notes: null } }) as never
     expect(orderPriceFor(v3([{ work_type: 'Zirconia crown', teeth: '11,21', options: {}, implants: '', abutment: null },
-      { work_type: 'All-on-4', teeth: '', options: {}, implants: '', abutment: null }]), BOOK, null)).toEqual({ amount: 240 + 2400, needsQuote: false })
+      { work_type: 'All-on-4', teeth: '', options: {}, implants: '', abutment: null }]), BOOK, null)).toMatchObject({ amount: 240 + 2400, needsQuote: false })
     expect(orderPriceFor(v3([{ work_type: 'Zirconia crown', teeth: '11', options: {}, implants: '', abutment: null },
-      { work_type: 'Implant bridge', teeth: '14,13,12', options: {}, implants: '', abutment: null }]), BOOK, null)).toEqual({ amount: null, needsQuote: true })
+      { work_type: 'Implant bridge', teeth: '14,13,12', options: {}, implants: '', abutment: null }]), BOOK, null)).toMatchObject({ amount: null, needsQuote: true })
     expect(orderPriceFor({ ...order(), work_type: 'Unknown thing' }, { ...BOOK, hambaHind: 0, materialPrices: {} }, null).amount).toBeNull()
+  })
+  it('each item its own price when they add up to the whole (sql/163); sent only with that price', async () => {
+    const { itemPricesFor } = await import('../../lib/orderPrice')
+    const v3 = (items: unknown[]) => ({ work_type: 'Zirconia crown', payload: { format: 'wivo-order', version: 3, items, shade: null, due: null, patient_ref: 'R', notes: null } }) as never
+    const it2 = (teeth: string, work_type = 'Zirconia crown') => ({ work_type, teeth, options: {}, implants: '', abutment: null })
+    const s = orderPriceFor(v3([it2('11,21'), it2('', 'All-on-4')]), BOOK, clientPricingOf({ discount_pct: 10, client_prices: {} }))
+    expect(s).toEqual({ amount: 216 + 2160, needsQuote: false, items: [216, 2160] })
+    // An item the engine cannot price: no price, no item prices.
+    expect(orderPriceFor(v3([it2('11'), it2('12', 'Unknown thing')]), { ...BOOK, hambaHind: 0, materialPrices: {} }, null)).toEqual({ amount: null, needsQuote: false, items: null })
+    expect(itemPricesFor(2376, s.items)).toEqual([216, 2160])
+    expect(itemPricesFor(2000, s.items)).toBeNull()
+    expect(itemPricesFor(null, s.items)).toBeNull()
   })
   it('a typed price: 0 or more, two decimals, a comma too', () => {
     expect([parsePrice('120'), parsePrice('99,50'), parsePrice(' 12.3 '), parsePrice(''), parsePrice('-1'), parsePrice('1.234'), parsePrice('abc')])
@@ -111,8 +123,10 @@ describe('the clinic’s screens', () => {
     const v = read('src/renderer/src/components/Network/OrdersView.tsx')
     expect(v).toContain('const quickAccept = tab === \'new\' && canAccept && !waitsForPrice && suggestion.amount != null')
     expect(v).toContain('p_price: suggestion.amount')
-    expect(v).toContain('disabled={accept.isPending || typedPrice == null}')
-    expect(v).toContain('quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null })')
+    expect(v).toContain('disabled={accept.isPending || !priceOk}')
+    // sql/163: a price above 0.
+    expect(v).toContain('const priceOk = typedPrice != null && typedPrice > 0')
+    expect(v).toContain('quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: flowFor(order, template || null) })')
     expect(v).toContain("setOrderPrice.mutateAsync({ p_order: order.id, p_price: typedPrice! })")
     expect(v).toContain("t('orders.noPrice')")
   })

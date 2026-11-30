@@ -135,6 +135,7 @@ const PERMISSION_LABELS: Record<string, MessageKey> = {
   'updates.install': 'usePermissions.installUpdates',
   // sql/161: "Give access" to one job (a mention of someone who could not see it).
   job_access: 'audit.jobAccess',
+  'network.orders': 'usePermissions.networkOrders',
 }
 
 const ROLE_LABELS: Record<string, MessageKey> = {

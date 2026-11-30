@@ -97,6 +97,26 @@ describe('Received → an invoice at once', () => {
     expect(audit.detail.auto).toBe(true)
   })
 
+  it('a case job whose items carry their prices (sql/163): one line per item, its teeth and price; otherwise one line', async () => {
+    await policy({ on: true, trigger: 'received', mode: 'per_job', send: 'auto' })
+    const items = [
+      { id: 'a', too: 'Zirconia crown', hambad: '11,21', hind: 160 },
+      { id: 'b', too: 'Veneer', hambad: '12', hind: 80 },
+    ]
+    const j = await job({ work_items: JSON.stringify(items) })
+    await receive(j)
+    const [inv] = await invoicesOf(j)
+    expect(await linesOf(inv.id)).toEqual([
+      { description: `TF-1001 · Zirconia crown · zobi ${teethLabel('11,21')}`, unit_price: '160.00', revision_id: null },
+      { description: 'TF-1001 · Veneer · zobi 12', unit_price: '80.00', revision_id: null },
+    ])
+    // Prices that do not add up to the job's (changed on the job since): one line for the job, as before.
+    const k = await job({ work_items: JSON.stringify([{ ...items[0], hind: 100 }, items[1]]) })
+    await receive(k)
+    const [inv2] = await invoicesOf(k)
+    expect((await linesOf(inv2.id)).map(l => l.unit_price)).toEqual(['240.00'])
+  })
+
   it('created as a draft for review: no number of the sequence, the owner told “Invoice ready to check”', async () => {
     await policy({ on: true, trigger: 'received', mode: 'per_job', send: 'draft' })
     const j = await job()

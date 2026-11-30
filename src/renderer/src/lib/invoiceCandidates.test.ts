@@ -20,6 +20,21 @@ const job = (over: Partial<Job>): Job => ({
 const toClient = { billTo: 'customer' as const, customerId: 'c1', patientId: null, patientName: '' }
 
 describe('unbilled work on an invoice', () => {
+  it('a Network order’s items with their own prices (sql/163, the client’s discount): a line each with its teeth; not when they do not add up', () => {
+    const j = job({
+      hind: 288, disain_hind: 20,
+      work_items: [{ id: 'w1', too: 'Kroon', hambad: '11,21', hind: 180 }, { id: 'w2', too: 'Kroon', hambad: '12', hind: 108 }] as Job['work_items'],
+    })
+    expect(jobLines(j, book, options, 'TF-2')).toEqual([
+      { description: 'TF-2 · Kroon · hambad 11, 21', unit_price: 180 },
+      { description: 'TF-2 · Kroon · hambad 12', unit_price: 108 },
+      { description: 'TF-2 · Disain', unit_price: 20 },
+    ])
+    // Changed on the job since (310: neither the list nor the items' prices): one line at the job's price.
+    const off = jobLines({ ...j, hind: 310 } as Job, book, options, null)
+    expect(off.map(l => l.unit_price)).toEqual([310, 20])
+  })
+
   it('a client’s jobs (a Network order’s job too): each work item and each option its own line, the order’s reference first', () => {
     const [c] = unbilledCandidates([job({})], toClient, new Set(), book, options)
     expect(c.lines).toEqual([

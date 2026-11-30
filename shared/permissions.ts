@@ -17,6 +17,8 @@ export const PERMISSION_KEYS = [
   'files.write',
   // sql/119: approves this clinic's Wivo updates. An admin doesn't get it without a grant.
   'updates.install',
+  // sql/163: sees, accepts, quotes, prices, rejects and answers Network orders.
+  'network.orders',
 ] as const
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number]
@@ -48,8 +50,8 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
   doctor: ['jobs.read', 'jobs.write', 'patients.read', 'patients.write'],
   // Payroll and the accountant's export; no jobs page (§8, answer 4).
   accountant: ['payroll.manage'],
-  // Sees jobs with their patient; no calendar (§8, answer 5).
-  secretary: ['jobs.read'],
+  // Sees jobs with their patient; no calendar (§8, answer 5). Handles Network orders (sql/163).
+  secretary: ['jobs.read', 'network.orders'],
   // Sees stock.
   manager: ['stock.read'],
   it: ['files.write'],
@@ -59,7 +61,7 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
  * Permissions an organisation admin has without a grant: the database checks
  * these with has_perm_or_admin() (sql/102). An owner has every permission.
  */
-export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write']
+export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders']
 
 /**
  * Which licence module each permission belongs to, or null for the core, which
@@ -79,6 +81,7 @@ export const PERMISSION_MODULE: Record<PermissionKey, string | null> = {
   // Core: settings and updates belong to no module. A clinic that may run
   // nothing at all still has to be able to install the build that fixes that.
   'settings.read': null, 'updates.install': null,
+  'network.orders': 'portal',
 }
 
 /**

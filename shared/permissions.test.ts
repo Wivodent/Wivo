@@ -223,9 +223,19 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
     }
   })
 
+  it('network.orders (sql/163): owners and admins without a grant, the secretary preset; a technician or doctor only when granted', () => {
+    expect(ADMIN_PERMISSIONS).toContain('network.orders')
+    expect(decidePermission('network.orders', worker([], { isOrgAdmin: true }))).toBe(true)
+    expect(decidePermission('network.orders', worker(['jobs.write']))).toBe(false)
+    expect(decidePermission('network.orders', worker(['network.orders']))).toBe(true)
+    expect(ROLE_PRESETS.technician).not.toContain('network.orders')
+    expect(ROLE_PRESETS.doctor).not.toContain('network.orders')
+  })
+
   it('doctor: orders and the patient card; secretary: jobs, no calendar; IT: files only', () => {
     expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.read', 'patients.write'])
-    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read'])
+    // sql/163: the secretary handles Network orders.
+    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders'])
     expect(ROLE_PRESETS.secretary).not.toContain('visits.read')
     expect(ROLE_PRESETS.it).toEqual(['files.write'])
   })

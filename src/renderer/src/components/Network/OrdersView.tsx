@@ -20,12 +20,14 @@ import {
   useDirectoryEntry, useSetDirectoryListed, useOrderCounts, useOrderJobs, useOrderJobsLive,
   type NetworkClientRow, type ClientOrderRow, type CanSee, type OrderCounts, PORTAL_KEY,
 } from '../../hooks/useNetworkPortal'
-import { useWorkflowTemplates } from '../../hooks/useWorkflowTemplates'
+import { useWorkflowTemplates, useStageDefaults } from '../../hooks/useWorkflowTemplates'
+import { orderFlow } from '../../lib/orderFlow'
+import type { FlowNodePayload } from '@shared/workflow/flow'
 import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
 import { useSettings, useWorkTypes, priceBookOf } from '../../stores/useSettings'
 import { useCustomers } from '../../hooks/useCustomers'
-import { orderPriceFor, clientPricingOf, parsePrice, type OrderPriceSuggestion } from '../../lib/orderPrice'
+import { orderPriceFor, clientPricingOf, parsePrice, itemPricesFor, type OrderPriceSuggestion } from '../../lib/orderPrice'
 import { saveOrderFile } from '../../lib/fileLink'
 import { inviteLink, type DirectoryProblem } from '../../lib/networkDirectory'
 import { MarkSentButton } from './MarkSent'
@@ -156,7 +158,7 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
           {shown.length === 0 && <p className="p-6 text-base text-ink-muted">{tab === 'new' ? t('orders.noNewOrders') : t('orders.tabEmpty')}</p>}
           {shown.map(o => (
             <OrderRow key={o.id} order={o} tab={tab} client={byId.get(o.client_id)} counts={counts}
-              canAccept={can('jobs.write')} onOpen={() => setOpenId(o.id)} job={o.job_id ? jobs?.get(o.job_id) : undefined} />
+              canAccept={can('network.orders')} onOpen={() => setOpenId(o.id)} job={o.job_id ? jobs?.get(o.job_id) : undefined} />
           ))}
         </section>
 
@@ -173,7 +175,7 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
         </div>
       </div>
 
-      {open && <OrderDialog order={open} client={byId.get(open.client_id)} canDecide={can('jobs.write')} canWrite={can('jobs.read') || can('jobs.write')}
+      {open && <OrderDialog order={open} client={byId.get(open.client_id)} canDecide={can('network.orders')} canWrite={can('network.orders')}
         job={open.job_id ? jobs?.get(open.job_id) : undefined} onClose={() => setOpenId(null)} />}
     </div>
   )
@@ -477,12 +479,13 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
   job?: OrderJobState
 }) {
   const accept = useAcceptOrder()
+  const flowFor = useOrderFlowFor()
   const optionLabels = useOptionLabels()
   const days = reminderDays(useSettings().settings.vastuvotuPaevad)
   // sql/153: accepted here only with a price the engine could work out and nothing for the client to approve.
   const suggestion = useOrderPriceSuggestion(order, client)
   const waitsForPrice = suggestion.needsQuote || isQuoteState(order.price_state)
-  const quickAccept = tab === 'new' && canAccept && !waitsForPrice && suggestion.amount != null
+  const quickAccept = tab === 'new' && canAccept && !waitsForPrice && suggestion.amount != null && suggestion.amount > 0
   const noPrice = order.status === 'accepted' && !!job && !(Number(job.hind ?? 0) > 0) && !order.cancelled_at
   const late = !!job && notConfirmed(job, !!job.problem, days)
   const [error, setError] = useState<string | null>(null)
@@ -524,7 +527,13 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
       <div className="flex shrink-0 flex-col gap-2">
         {quickAccept && (
           <button type="button" disabled={accept.isPending} className="btn-primary h-10 justify-center px-4 text-sm"
-            onClick={async () => { setError(null); try { await accept.mutateAsync({ p_order: order.id, p_template: null, p_price: suggestion.amount }) } catch (e) { setError(describeError(e)) } }}>
+            onClick={async () => {
+              setError(null)
+              try {
+                await accept.mutateAsync({ p_order: order.id, p_template: null, p_price: suggestion.amount,
+                  p_flow: flowFor(order, null), p_item_prices: itemPricesFor(suggestion.amount, suggestion.items) })
+              } catch (e) { setError(describeError(e)) }
+            }}>
             {t('orders.acceptForPrice', { price: euros(suggestion.amount!) })}
           </button>
         )}
@@ -543,6 +552,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
   const accept = useAcceptOrder()
   const reject = useRejectOrder()
   const quote = useQuoteOrder()
+  const flowFor = useOrderFlowFor()
   const setOrderPrice = useSetOrderPrice()
   const [template, setTemplate] = useState<string>('')
   // sql/153: the job's price: the engine's, with the client's prices; the clinic may change it, and must give one where there is none.
@@ -550,6 +560,8 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
   const quoteFlow = suggestion.needsQuote || isQuoteState(order.price_state)
   const [priceText, setPriceText] = useState(() => (order.price != null ? String(order.price) : suggestion.amount != null ? String(suggestion.amount) : ''))
   const typedPrice = parsePrice(priceText)
+  // sql/163: a price is above 0 (the Accept price-0 bug).
+  const priceOk = typedPrice != null && typedPrice > 0
   // The client's prices may arrive after the dialog opened: the engine's price fills in until the clinic types its own.
   const touched = useRef(false)
   const typePrice = (v: string) => { touched.current = true; setPriceText(v) }
@@ -655,7 +667,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
           <div className="mt-6 space-y-4 rounded-xl border-2 border-ink-faint/20 p-4">
             {!rejecting ? (
               <>
-                <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={typedPrice != null} />
+                <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={priceOk} />
                 <div>
                   <span className="label flex items-center gap-1">{t('orders.template')} <InfoButton label={t('orders.template')} text={t('orders.templateInfo')} /></span>
                   <select className="input h-12 text-base" value={template} onChange={e => setTemplate(e.target.value)}>
@@ -665,13 +677,20 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {quoteFlow ? (
-                    <button type="button" disabled={quote.isPending || typedPrice == null} className="btn-primary h-12 px-6 text-base"
-                      onClick={() => run(async () => { await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null }); onClose() })}>
+                    <button type="button" disabled={quote.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
+                      onClick={() => run(async () => {
+                        await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: flowFor(order, template || null) })
+                        onClose()
+                      })}>
                       <Send size={18} aria-hidden="true" /> {order.price_state === 'quoted' ? t('orders.sendNewPrice') : t('orders.sendPrice')}
                     </button>
                   ) : (
-                    <button type="button" disabled={accept.isPending || typedPrice == null} className="btn-primary h-12 px-6 text-base"
-                      onClick={() => run(async () => { await accept.mutateAsync({ p_order: order.id, p_template: template || null, p_price: typedPrice }); onClose() })}>
+                    <button type="button" disabled={accept.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
+                      onClick={() => run(async () => {
+                        await accept.mutateAsync({ p_order: order.id, p_template: template || null, p_price: typedPrice,
+                          p_flow: flowFor(order, template || null), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
+                        onClose()
+                      })}>
                       <Check size={18} aria-hidden="true" /> {t('orders.accept')}
                     </button>
                   )}
@@ -706,6 +725,18 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
 const euros = (n: number): string => `${Number.isInteger(n) ? n : n.toFixed(2)} €`
 /** The order waits for a price to be given or approved by the client. */
 const isQuoteState = (s: ClientOrderRow['price_state']): boolean => s === 'needs_quote' || s === 'quoted' || s === 'declined'
+
+/**
+ * The flow accepting an order gives its job (sql/163): each item's steps from
+ * its work type's template, as Add Job builds them (lib/orderFlow).
+ */
+function useOrderFlowFor(): (order: ClientOrderRow, templateId: string | null) => FlowNodePayload[] | null {
+  const templates = useWorkflowTemplates().data ?? []
+  const clinicDefaults = useStageDefaults().data ?? {}
+  const { types } = useWorkTypes()
+  const { stages } = usePipeline()
+  return (order, templateId) => orderFlow(order, { templates, types, clinicDefaults, stageOrder: stages.map(s => s.key), templateId })
+}
 
 /** What accepting this order would put on the job: the price engine with this client's prices. */
 function useOrderPriceSuggestion(order: ClientOrderRow, client?: NetworkClientRow): OrderPriceSuggestion {

@@ -5,7 +5,7 @@
  * greeting. Nothing here invents a number: every count is counted from rows.
  */
 import { ORDER_VERSIONS, type CatalogueItem, type ClientOrderStatus, type OrderItemV3, type WivoOrder, type WivoOrderV1, type WivoOrderV2, type WivoOrderV3 } from '@shared/network/order'
-import type { CaseState } from '@shared/case/types'
+import { isRestoration, type CaseItem, type CaseState } from '@shared/case/types'
 import { chartOrder, parseTeeth as caseTeeth } from '@shared/case/teeth'
 import type { WorkType } from '@shared/pricing/workTypes'
 import { workTypeRules } from '@shared/wizard/workTypeRules'
@@ -326,6 +326,29 @@ export function catalogueAsTypes(catalog: readonly CatalogueItem[]): WorkType[] 
     ...(c.katalog ? { katalog: c.katalog } : {}),
     ...(c.match ? { match: c.match } : {}),
   }) as WorkType)
+}
+
+/**
+ * A Wivo order v3 → the case it was made from, for showing it (the client's
+ * order screen, read only): each item with its work type, teeth, kind,
+ * pontics, implants, options, shade, material and note. Ids are the items'
+ * places ("i0", "i1" …): nothing is saved from it. Pure.
+ */
+export function orderCase(order: Pick<WivoOrderV3, 'items'>): CaseState {
+  return {
+    items: order.items.map((it, n): CaseItem => ({
+      id: `i${n}`, too: it.work_type, hambad: it.teeth ?? '',
+      ...(it.restoration && isRestoration(it.restoration) ? { restoration: it.restoration } : {}),
+      ...(it.restoration === 'bridge' || it.restoration === 'implant_bridge' || it.restoration === 'bar' ? { bridge: true } : {}),
+      ...(it.pontics ? { pontics: it.pontics } : {}),
+      ...(it.implants ? { implantaadid: it.implants } : {}),
+      ...(it.options && Object.keys(it.options).length > 0 ? { valikud: it.options } : {}),
+      ...(it.shade ? { shade: { base: it.shade } } : {}),
+      ...(it.material ? { materjal: it.material } : {}),
+      ...(it.note ? { note: it.note } : {}),
+    })),
+    missing: [],
+  }
 }
 
 /**

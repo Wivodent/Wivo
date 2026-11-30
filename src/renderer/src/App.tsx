@@ -170,7 +170,7 @@ function AppContent() {
     isMenuPlace(view) ? sees(view)
     : view === 'unsorted' ? moduleOn('jobs')
     : view === 'partner' ? moduleOn('partners')
-    : view === 'orders' ? moduleOn('portal') && (can('jobs.read') || can('jobs.write'))
+    : view === 'orders' ? moduleOn('portal') && can('network.orders')
     : true
   useEffect(() => {
     if (!viewAllowed) setView(home ?? 'settings')

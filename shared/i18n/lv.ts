@@ -620,6 +620,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'quickJob.selectTeeth': "Vispirms atlasiet zobus shēmā.",
   'networkCase.help': "Atzīmējiet zobus un norādiet, kas tiem tiek izgatavots: pieskarieties zobiem un izvēlieties vai izvēlieties otu un krāsojiet. Ilgs spiediens atver zoba izvēlni.",
   'networkCase.noItems': "Pagaidām nekā: atzīmējiet zobus shēmā vai izvēlieties ātro darbu.",
+  'networkCase.yourCase': "Jūsu darbs",
   'networkCase.chooseType': "Izvēlieties darbu",
   'networkCase.items': "Darbs",
   'networkCase.typeMissing': "Katrai pozīcijai vajadzīgs darbs no klīnikas saraksta.",

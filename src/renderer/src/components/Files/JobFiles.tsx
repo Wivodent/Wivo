@@ -53,6 +53,8 @@ interface JobFileRow {
   /** The step it was sent on (a step thread or a handover, sql/160); absent before it. */
   job_stage_id?: string | null
   stage_key?: string | null
+  /** Sent by the Network client with its order (sql/163); absent before it, and false for a partner. */
+  from_client?: boolean
 }
 
 const ALL_TYPES: JobFileType[] = ['scan', 'photo', 'xray', 'print', 'design', 'other', 'ct', 'project']
@@ -377,6 +379,7 @@ function FileRow({ f, preview, history, origin, canDelete, canVersion, onDownloa
           </>
         )}
         <span className="rounded bg-bg-sidebar px-1.5 py-0.5 text-ink-soft">{fileTypeLabel(f.type)}</span>
+        {f.from_client && <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 font-semibold text-sky-800">{t('files.fromClient')}</span>}
         {origin ? <StepChip origin={origin} /> : f.stage_key && (
           <span className="rounded-full border border-accent/40 px-1.5 py-0.5 font-semibold text-accent-dark" title={t('files.sentOnStep')}>
             {stageMap[f.stage_key]?.label ?? f.stage_key}
@@ -404,7 +407,7 @@ function FileRow({ f, preview, history, origin, canDelete, canVersion, onDownloa
       </div>
       <p className="mt-0.5 text-[11px] text-ink-muted">
         {t('files.uploadedBy', {
-          who: [f.uploaded_by_name, f.uploaded_by_org_name].filter(Boolean).join(' · ') || '—',
+          who: [f.uploaded_by_name, f.uploaded_by_org_name].filter(Boolean).join(' · ') || (f.from_client ? t('files.theClient') : '—'),
           when: format(new Date(f.uploaded_at), 'd MMM yyyy HH:mm', { locale: dateLocale }),
         })}
         {origin?.thread && origin.thread !== 'job' && (

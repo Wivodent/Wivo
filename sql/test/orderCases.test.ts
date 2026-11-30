@@ -84,7 +84,8 @@ describe('a case order', () => {
     expect(o).toMatchObject({ work_type: 'Zirconia crown', format_version: 3, price_state: 'estimated' })
     expect(Number(o.estimated_price)).toBe(2 * 120 + 3 * 100 + 300)
 
-    const [{ job }] = await rowsAs<{ job: string }>(db, { id: A.ownerId }, `select public.accept_client_order($1, null) as job`, [id])
+    // sql/163: a case order is accepted with a price above 0.
+    const [{ job }] = await rowsAs<{ job: string }>(db, { id: A.ownerId }, `select public.accept_client_order($1, null, 840) as job`, [id])
     const { rows: [j] } = await db.query<{ too: string; hambad: string; varv: string; work_items: Record<string, unknown>[] }>(
       `select too, hambad, varv, work_items from public.jobs where id = $1`, [job])
     expect(j.too).toBe('Zirconia crown')

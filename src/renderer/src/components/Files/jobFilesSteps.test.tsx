@@ -19,6 +19,7 @@ const FILES = [
   file('f2', 'margin.jpg', STAGE_D),      // a handover's file: on Disain (done), its message on Print
   file('f3', 'referral.pdf', null),       // the Whole job, sent in the Conversation
   file('f4', 'scan.stl', null),           // the Whole job, added in Files
+  { ...file('f5', 'order 1.stl', null), uploaded_by_name: null, from_client: true },  // sent by the Network client (sql/163)
 ]
 const MESSAGES = [
   { id: 'm1', file_id: 'f1', file_name: 'veneers.stl', job_stage_id: STAGE_D, stage_key: 'disain', kind: 'comment' },
@@ -74,6 +75,12 @@ describe('where a file came from', () => {
     expect(html).toContain(t('files.fromThread', { step: 'Printimine' }))
     expect(html).toContain(t('files.fromConversation'))
     expect(html).toContain(`aria-label="${t('files.showStep')}"`)
+  })
+
+  it('a file the Network client sent says From client (sql/163)', () => {
+    const html = renderToStaticMarkup(<JobFiles jobId="j1" steps={{ view }} />)
+    expect(html.split(`>${t('files.fromClient')}<`).length - 1).toBe(1)
+    expect(html).toContain(t('files.uploadedBy', { who: t('files.theClient'), when: '' }).split(',')[0].trim())
   })
 
   it('a partner sees none of it', () => {

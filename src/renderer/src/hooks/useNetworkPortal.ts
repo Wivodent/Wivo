@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useRealtimeInvalidate } from './useRealtimeInvalidate'
 import type { WivoOrder } from '@shared/network/order'
+import type { FlowNodePayload } from '@shared/workflow/flow'
 import { readDirectoryEntry, setDirectoryListed, type DirectoryEntry, type DirectoryError } from '../lib/networkDirectory'
 import type { OrderJobState } from '../lib/orderView'
 
@@ -128,6 +129,20 @@ export function useNewOrderCount(enabled: boolean): number {
   return orders.filter(o => o.status === 'received').length + clients.filter(c => c.state === 'requested').length
 }
 
+/** useRpc, and once more with the older arguments when the database does not have the new function yet. */
+function useRpcWithFallback<A extends Record<string, unknown>, R = unknown>(fn: string, older: (args: A) => Record<string, unknown>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (args: A): Promise<R> => {
+      let { data, error } = await supabase.rpc(fn, args)
+      if (error && (error.code === 'PGRST202' || error.code === '42883')) ({ data, error } = await supabase.rpc(fn, older(args)))
+      if (error) throw error
+      return data as R
+    },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: PORTAL_KEY }) },
+  })
+}
+
 function useRpc<A extends Record<string, unknown>, R = unknown>(fn: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -145,10 +160,16 @@ export const useSaveNetworkSettings = () =>
 export const useConfirmClient = () => useRpc<{ p_client: string; p_list: 'clients' | 'clinics'; p_can_see: CanSee }, string>('network_confirm_client')
 export const useClientVisibility = () => useRpc<{ p_client: string; p_can_see: CanSee }>('network_set_client_visibility')
 export const useEndClient = () => useRpc<{ p_client: string }>('network_end_client')
-/** sql/153: with the price the job gets (the price engine with the client's prices, or what the clinic typed). */
-export const useAcceptOrder = () => useRpc<{ p_order: string; p_template: string | null; p_price: number | null }, string>('accept_client_order')
-/** sql/153: the clinic's price for an order the client approves first (on request, a custom request). */
-export const useQuoteOrder = () => useRpc<{ p_order: string; p_price: number; p_template: string | null }>('quote_client_order')
+/**
+ * sql/153: with the price the job gets (the price engine with the client's prices, or what the clinic typed).
+ * sql/163: with the flow built from each item's work type (lib/orderFlow) and each item's price. A database
+ * before 163 answers "no such function" for those: the order is then accepted as before.
+ */
+export const useAcceptOrder = () => useRpcWithFallback<{ p_order: string; p_template: string | null; p_price: number | null; p_flow: FlowNodePayload[] | null; p_item_prices: number[] | null }, string>(
+  'accept_client_order', ({ p_flow: _f, p_item_prices: _i, ...old }) => old)
+/** sql/153: the clinic's price for an order the client approves first (on request, a custom request); sql/163: with its flow. */
+export const useQuoteOrder = () => useRpcWithFallback<{ p_order: string; p_price: number; p_template: string | null; p_flow: FlowNodePayload[] | null }>(
+  'quote_client_order', ({ p_flow: _f, ...old }) => old)
 /** sql/153: the price of an accepted order whose job has none (accepted before 153). */
 export const useSetOrderPrice = () => useRpc<{ p_order: string; p_price: number }>('set_order_price')
 export const useRejectOrder = () => useRpc<{ p_order: string; p_reason: string }>('reject_client_order')

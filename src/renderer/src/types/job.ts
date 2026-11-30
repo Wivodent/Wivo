@@ -149,6 +149,8 @@ export interface WorkItem extends CaseFields {
   bridge?: boolean        // true = teeth form a connected bridge unit
   materjal?: string       // material for this specific work item
   masina?: string         // machine for this specific work item
+  /** This item's own price (sql/163: a Network order's, from the client's price list); the items' add up to the job's. */
+  hind?: number
   /**
    * Which of this item's teeth sit on an IMPLANT. FDI, comma-separated, always
    * a subset of `hambad`.

@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 74.
+-- Expected rows: 76.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -29,6 +29,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.audit_log.audit_log_no_truncate', 'CREATE TRIGGER audit_log_no_truncate BEFORE TRUNCATE ON public.audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_no_truncate()'),
     ('trigger', 'public.channel_members.guard_channel_member_change', 'CREATE TRIGGER guard_channel_member_change BEFORE UPDATE ON public.channel_members FOR EACH ROW EXECUTE FUNCTION guard_channel_member_change()'),
     ('trigger', 'public.client_order.client_order_decision_notices', 'CREATE TRIGGER client_order_decision_notices AFTER UPDATE OF status ON public.client_order FOR EACH ROW EXECUTE FUNCTION client_order_decision_notices()'),
+    ('trigger', 'public.client_order_file.client_file_to_job', 'CREATE TRIGGER client_file_to_job AFTER INSERT OR UPDATE OF completed_at ON public.client_order_file FOR EACH ROW EXECUTE FUNCTION client_file_to_job()'),
     ('trigger', 'public.client_order_message.client_order_message_notices', 'CREATE TRIGGER client_order_message_notices AFTER INSERT ON public.client_order_message FOR EACH ROW EXECUTE FUNCTION client_order_message_notices()'),
     ('trigger', 'public.clinic_settings.clinic_settings_touch', 'CREATE TRIGGER clinic_settings_touch BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION touch_clinic_settings()'),
     ('trigger', 'public.clinic_settings.stages_default_template', 'CREATE TRIGGER stages_default_template AFTER INSERT OR UPDATE OF pipeline_stages ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION on_clinic_default_template()'),
@@ -45,6 +46,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_rating.job_rating_keep_change', 'CREATE TRIGGER job_rating_keep_change AFTER UPDATE ON public.job_rating FOR EACH ROW EXECUTE FUNCTION job_rating_keep_change()'),
     ('trigger', 'public.job_share.job_share_notify', 'CREATE TRIGGER job_share_notify AFTER INSERT OR UPDATE OF revoked_at ON public.job_share FOR EACH ROW EXECUTE FUNCTION on_job_share_notify()'),
     ('trigger', 'public.job_share.refuse_share_of_deleted_job', 'CREATE TRIGGER refuse_share_of_deleted_job BEFORE INSERT OR UPDATE ON public.job_share FOR EACH ROW EXECUTE FUNCTION refuse_share_of_deleted_job()'),
+    ('trigger', 'public.job_stage.client_flow_ready_notice', 'CREATE TRIGGER client_flow_ready_notice AFTER UPDATE OF done_at, skipped_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (old.skipped_at IS NULL) AND ((new.done_at IS NOT NULL) OR (new.skipped_at IS NOT NULL)))) EXECUTE FUNCTION client_flow_ready_notice()'),
     ('trigger', 'public.job_stage.job_stage_pay_role', 'CREATE TRIGGER job_stage_pay_role BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_pay_role_from_template()'),
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),

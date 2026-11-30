@@ -187,7 +187,7 @@ describe('step 2 — Teeth & work', () => {
     const steps = { A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }, { key: 'freesimine', people: ['p1'] }] } }
     const [d, f] = buildFlow(steps, ['A'], ['disain', 'freesimine'])
     const items = [{ id: 'A', color: '#6d4fd8', label: 'Crown 21' }]
-    const labels = { stage: (k: string) => ({ label: k === 'disain' ? 'Disain' : 'Freesimine', icon: null, hex: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
+    const labels = { stage: (k: string) => ({ label: k === 'disain' ? 'Disain' : 'Freesimine', icon: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
     const props = { items, labels, onDone: () => {}, canDone: () => true, onStart: () => {}, canStart: () => true, onUndo: () => {}, canUndo: () => true }
     // Design done, Milling now and not started.
     let nodes = [{ ...d, doneAt: 'x', doneBy: 'p1' }, f]

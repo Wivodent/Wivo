@@ -58,6 +58,13 @@ export function billedKeys(invoices: readonly { status: string; lines: readonly 
   return set
 }
 
+/** Do the items carry their own prices that add up to the job's (sql/163 job_item_prices_hold, its twin)? */
+export function itemPricesHold(items: readonly { hind?: number }[], price: number | string | null | undefined): boolean {
+  const p = Number(price ?? 0)
+  return p > 0 && items.length > 0 && items.every(i => typeof i.hind === 'number' && i.hind >= 0)
+    && round2(items.reduce((a, i) => a + (i.hind ?? 0), 0)) === round2(p)
+}
+
 /** The lines of one job (its remakes are separate candidates). */
 type LineWords = InvoiceLabels['line']
 const ESTONIAN: LineWords = invoiceLabels('et').line
@@ -92,6 +99,22 @@ export function jobLines(job: Job, book: PriceBook, library: readonly WorkOption
       }
     }
     return out
+  }
+  const riders = (out: CandidateLine[]) => {
+    if (Number(job.disain_hind ?? 0) > 0) out.push({ description: lead(words.design), unit_price: round2(Number(job.disain_hind)) })
+    for (const e of job.extras ?? []) {
+      if (Number(e.hind ?? 0) !== 0) out.push({ description: lead(e.nimi || words.extraService), unit_price: round2(Number(e.hind)) })
+    }
+    return out
+  }
+  // sql/163: a Network order's items keep their own prices (the client's price list, its discount): a line
+  // each, with its teeth, when they add up to the job's price.
+  if (itemPricesHold(items, job.hind)) {
+    return riders(items.map(i => ({
+      description: lead([workWithOptionsLabel([i], library) || i.too?.trim() || words.work, i.hambad?.trim() ? words.teeth(teethText(i.hambad)) : null]
+        .filter(Boolean).join(' · ')),
+      unit_price: round2(i.hind!),
+    })))
   }
   // One line at the job's own price, its design fee and extras apart as before.
   const work = workWithOptionsLabel(items, library) || job.too?.trim() || words.work

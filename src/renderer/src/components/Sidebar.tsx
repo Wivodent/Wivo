@@ -55,7 +55,8 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { sees, moduleOn, can } = usePermissions()
   // Orders from outside, through the Wivo Network (sql/138): the licence's
   // `portal`, for whoever handles jobs; its mark counts new orders and requests.
-  const showOrders = moduleOn('portal') && (can('jobs.read') || can('jobs.write'))
+  // sql/163: Network orders need network.orders (owners and admins have it).
+  const showOrders = moduleOn('portal') && can('network.orders')
   usePortalLive(showOrders)
   const newOrders = useNewOrderCount(showOrders)
   const running = useRunningVersion()

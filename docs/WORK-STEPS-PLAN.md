@@ -403,7 +403,7 @@ client are owner only.
 sent):
 - owner, admin (`ADMIN_PERMISSIONS`) and the secretary preset have it;
   others only when granted;
-- sql/158 grants it to existing secretaries (people with exactly the
+- sql/163 (built 2026-11-30) grants it to existing secretaries (people with exactly the
   secretary preset), and **prints who loses access**;
 - the release notes list those people too.
 
@@ -1065,3 +1065,42 @@ Decided by Kevin: old jobs keep what their step bar had, on the flow. For every 
 - **New items take the "Same for all items" values:** an item just made with an empty shade, material, method or machine takes the value its sharing siblings have, and its work type is worked out again (`takeSharedFields`, `withSharedFields`). A value the brush gave it is kept.
 
 Tests: sql/test/undoStepDone.test.ts. Read-only check: sql/maintenance/check-undo-step-done.sql.
+
+### 14.11 Wivo Network with the case model, before the Dentiks release (Kevin, 2026-11-30): sql/163
+
+**Already fine (audit):**
+- One job per v3 order with one work item per case item (sql/158).
+- Quotes for "on request" types and custom requests, approved by the client.
+- What the client reads (`client_order_detail`, `client_orders`): its own order, messages, files, price and a high-level state only. No step, parallel node, doer or pay.
+- Fitted / Needs adjustment and ratings.
+- Client messages stay in `client_order_message`, never in a step thread.
+- E-mails to the client in its language (`network_client.language`, en / lv / ru / et).
+- Credit notes copy lines.
+
+**Fixed:**
+1. **`network.orders`** (§7): seeing, accepting, quoting, pricing, rejecting and messaging orders need it (`may_handle_orders`, `may_decide_orders`).
+   - Owners and admins have it without a grant; so does the secretary preset. The migration gives it to everyone whose grants are exactly the secretary preset.
+   - The Orders page and the sidebar entry follow it. Mark as sent stays on `jobs.write`.
+   - `sql/maintenance/check-network-case-orders.sql` lists **who loses access** by name.
+2. **Accept builds the flow.** The lab app builds it as Add Job does (`lib/orderFlow`): each item's work-type template, else the template chosen, else the default, with default doers.
+   - The flow is sent with Accept, and with a Quote (`client_order.quote_flow`, used when the client approves).
+   - Items are named by their place in the order and become the job's item ids (`order_flow_nodes`).
+   - Older builds and databases: the template plan, as before.
+3. **Prices above 0.** Accept and Quote refuse 0 (the old Accept price-0 bug). A case order never becomes a job without a price.
+   - Each item's price (the client's price list and discount) is sent when the item prices add up to the price, and kept on the work item (`hind`).
+4. **Invoices:**
+   - Manual (`invoiceCandidates`) and automatic (sql/163 `auto_invoice_make`): one line per item with its teeth and price, when the items' prices add up to the job's.
+   - Otherwise one line for the job, as before.
+   - LV/EE formats and credit notes unchanged.
+5. **Ready on a flow job:** every step done or skipped counts as ready, even when the flow does not end on the clinic's last step (`job_work_ready`). The client is told (`client_flow_ready_notice`).
+6. **Files from the client:**
+   - `job_files()` says `from_client`, and Files tags them "From client".
+   - A file the client sends after Accept now lands in the job's Files too (`client_file_to_job`).
+7. **The client's order screen** shows a case order on the mouth map, read only, with its items (`ClientCaseView`): kind, teeth, work type, options, pontics, implants, shade, material and note. In en / lv / ru / et; the Network languages test covers it through its imports.
+
+**Not in scope:** a flow step handed to a Network partner (3.0).
+
+Tests:
+- sql/test/networkCaseOrders.test.ts, sql/test/autoInvoicing.test.ts (per item);
+- src/renderer/src/lib/orderFlow.test.tsx;
+- networkOrderPrices.test.ts, invoiceCandidates.test.ts, jobFilesSteps.test.tsx, shared/permissions.test.ts.

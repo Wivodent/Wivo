@@ -56,6 +56,7 @@ import {
 } from '../../lib/orderView'
 import { EMPTY_CASE, caseProblems, teethLabel as caseTeethLabel, teethOf, restorationLabel, type CaseState } from '@shared/case'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
+import { ClientCaseView } from './ClientCaseView'
 import { confirmDialog } from '../../lib/confirm'
 import { t, dateLocale, uiLang, NETWORK_LANGUAGES, setNetworkLang, networkLanguageChosenHere, networkLanguageDecision, type UiLang } from '@/lib/i18n'
 
@@ -1654,6 +1655,9 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail }: {
             })}
           </div>
         )}
+
+      {/* A case order (v3): the case as sent, on the mouth map, read only, with its items. Never the clinic's steps. */}
+      {p.version === 3 && <ClientCaseView order={p} catalog={catalog.data ?? []} />}
 
       {p.notes && <p className="card whitespace-pre-wrap rounded-2xl p-4 text-base text-ink-muted">{p.notes}</p>}
 

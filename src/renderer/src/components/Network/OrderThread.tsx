@@ -253,7 +253,7 @@ export function JobOrderThread({ jobId }: { jobId: string }) {
         <h3 className="flex-1 text-base font-bold text-ink">{t('orders.orderConversation')} · {order.patient_ref}</h3>
         <LatestReviewBadge orderId={order.id} />
       </div>
-      <OrderThread orderId={order.id} clientName={clientName(client)} canWrite={can('jobs.read') || can('jobs.write')} showOrderFiles={false} />
+      <OrderThread orderId={order.id} clientName={clientName(client)} canWrite={can('network.orders')} showOrderFiles={false} />
     </section>
   )
 }

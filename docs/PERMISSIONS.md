@@ -27,6 +27,7 @@ In the database, `has_perm_or_admin(perm)` means `has_perm(perm)` (an owner has 
 | `settings.read`, `pipeline.write` | (barely used) | – |
 | `files.write` **(new, 123)** | adds files to a job the person is on a stage of (plan 3, §7.3: IT on intake), without `jobs.write`. Not a new version of a file, not deleting, not editing the job | **yes, since 123**; owners always; nobody else by default |
 | `updates.install` **(new, 119)** | approves this clinic's Wivo updates, each time with a fresh authenticator code; the update status, and the warning when the list of updates can't be refreshed (docs/ARCHITECTURE-INSTANCES.md 5b, 5g). Shown in Team only in a clinic's own project | **yes, since 119**; owners always; **admins only with this permission**; not taken away by an expired licence, so a security fix still installs |
+| `network.orders` **(new, 163)** | sees, accepts, quotes, prices, rejects and answers Wivo Network orders (the Orders page, the order's conversation on a job). Mark as sent stays on `jobs.write` | **yes, since 163**; owners and admins always; the secretary preset; technicians and doctors only when granted. sql/163 gave it to everyone whose grants were exactly the secretary preset; sql/maintenance/check-network-case-orders.sql lists who lost access |
 
 Own jobs and own pay need no permission: the database returns a person's own jobs and their own rates, hours and payouts.
 

@@ -189,7 +189,7 @@ describe('orders', () => {
   it('accepted with a template it is a job; the client follows it: in progress, ready, sent', async () => {
     const s = await confirmedSession(acct(50), 'Follow Fake')
     const id = await service<string>(`select public.client_new_order($1, $2::jsonb) as r`, [s, order({ patient_ref: 'F-9' })])
-    expect(await errorAs(db, { id: A.workerId }, `select public.accept_client_order($1, null)`, [id])).toMatch(/Edit jobs/)
+    expect(await errorAs(db, { id: A.workerId }, `select public.accept_client_order($1, null)`, [id])).toMatch(/Network orders is needed/)
     const [{ job }] = await rowsAs<{ job: string }>(db, { id: A.ownerId }, `select public.accept_client_order($1, null) as job`, [id])
     const { rows: [j] } = await db.query<{ patsient: string; too: string; customer_id: string }>(
       `select patsient, too, customer_id from public.jobs where id = $1`, [job])
