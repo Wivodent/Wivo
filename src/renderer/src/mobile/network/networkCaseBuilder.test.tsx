@@ -12,11 +12,13 @@ const catalog = [
 ] as CatalogueItem[]
 
 describe('the Network case builder', () => {
-  it('empty: the chart (the clinic 28 teeth), the brushes, quick jobs, and what to do', () => {
+  it('empty: the chart (the clinic 28 teeth), the brushes with Quick jobs at their foot, and what to do', () => {
     const html = renderToStaticMarkup(<NetworkCaseBuilder catalog={catalog} kase={EMPTY_CASE} onChange={() => {}} />)
     expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(28)
     expect(html).toContain(t('networkCase.noItems'))
-    expect(html).toContain('All-on-4')
+    // Quick jobs open from the rail (a sheet on the phone): the button, not the tiles.
+    expect(html).toContain(`aria-haspopup="dialog" aria-expanded="false" title="${t('quickJob.title')}"`)
+    expect(html).not.toContain('All-on-4')
   })
 
   it('the receiving clinic tooth chart: 32 when it chose 32; a case with a wisdom tooth always shows all 32', () => {

@@ -19,9 +19,9 @@ export interface ItemStep {
   people: string[]
   skipped?: boolean
   /**
-   * Items with the same step and the same group form one node whatever their
-   * people ("Do together with…", "Split", a saved node). Without a group,
-   * items with the same step and the same people form one node.
+   * Items with the same step and the same group form one node ("Do
+   * together", a saved node). Without a group, every item has its own node
+   * for the step: the flow is split by item until steps are put together.
    */
   group?: string | null
 }
@@ -108,11 +108,14 @@ export function orderKeys(lists: readonly (readonly string[])[], stageOrder: rea
 
 // ─── Building ───────────────────────────────────────────────────────────────
 
-const groupOf = (s: ItemStep) => (s.group ? `g:${s.group}` : `p:${[...s.people].sort().join(',')}`) + (s.skipped ? '|skip' : '')
+/** Which node an item's step is in: its group's, else its own (split by item by default). A skip keeps it in its own lane. */
+const groupOf = (s: ItemStep, itemId: string) => (s.group ? `g:${s.group}` : `i:${itemId}`) + (s.skipped ? '|skip' : '')
 
 /**
- * The nodes of a flow, from each item's steps. `itemOrder`: the case's items
- * in order (colours and the order of nodes in a column follow it).
+ * The nodes of a flow, from each item's steps: by default one node per item
+ * for every step (each item its own lane); items whose step has the same
+ * group share a node. `itemOrder`: the case's items in order (colours and
+ * lanes follow it).
  */
 export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageOrder: readonly string[]): FlowNode[] {
   const ids = itemOrder.filter(id => steps[id])
@@ -123,7 +126,7 @@ export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageO
     for (const id of ids) {
       const s = steps[id].steps.find(x => x.key === key)
       if (!s) continue
-      const g = groupOf(s)
+      const g = groupOf(s, id)
       const at = groups.get(g)
       if (at) at.itemIds.push(id)
       else groups.set(g, { itemIds: [id], step: s })
@@ -253,7 +256,7 @@ function onItems(steps: FlowSteps, node: Pick<FlowNode, 'stageKey' | 'itemIds'>,
   return out
 }
 
-/** Who does this node. Without a group set by hand, it joins another node of the step with the same people. */
+/** Who does this node. Nodes are put together only by hand (mergeNodes): the same people alone do not join them. */
 export const setNodePeople = (steps: FlowSteps, node: FlowNode, people: readonly string[]): FlowSteps =>
   onItems(steps, node, s => ({ ...s, people: [...new Set(people)] }))
 
@@ -286,12 +289,21 @@ export function mergeNodes(steps: FlowSteps, node: FlowNode, other: FlowNode): F
   return onItems(steps, both, s => ({ ...s, group: g, people: [...node.people], skipped: node.skipped }))
 }
 
-/** "Split": one node per item. The first item keeps a saved node's row. */
+/** "Split": one node per item, as a step is by default. The first item keeps a saved node's row. */
 export function splitNode(steps: FlowSteps, node: FlowNode): FlowSteps {
   return onItems(steps, node, (s, itemId) => ({
     ...s, group: node.rowId && itemId === node.itemIds[0] ? node.rowId : `~${itemId}`,
   }))
 }
+
+/**
+ * Two nodes the flow offers to put together with one click ("Do together"):
+ * the same step, neither done, the same people (somebody), side by side in
+ * one column. Pure.
+ */
+export const offerTogether = (a: FlowNode, b: FlowNode): boolean =>
+  a.stageKey === b.stageKey && !a.doneAt && !b.doneAt && !a.skipped && !b.skipped
+  && a.people.length > 0 && sameSet(a.people, b.people)
 
 /** The other nodes of this node's step it could be done together with. */
 export const mergeCandidates = (nodes: readonly FlowNode[], node: FlowNode): FlowNode[] =>
@@ -429,15 +441,20 @@ export interface FlowEdge {
 }
 
 export interface FlowLayout {
-  /** Column and row of each node. */
+  /** Column and row of each node: the row is its lane (between two lanes for a node of two items). */
   at: Map<string, { col: number; row: number }>
   columns: number
-  /** The most nodes in one column. */
+  /** How many rows the drawing needs. */
   rows: number
   edges: FlowEdge[]
 }
 
-/** Each node's column: one after the furthest node before it on any of its items' paths. */
+/**
+ * Each node's column: one after the furthest node before it on any of its
+ * items' paths. Each item has its own lane (its row, in the case's order); a
+ * node for several items sits between their lanes. Nodes of one column never
+ * overlap: one that would is moved down to the next free row.
+ */
 export function layoutFlow(nodes: readonly FlowNode[], itemOrder: readonly string[]): FlowLayout {
   const ordered = [...nodes].sort((a, b) => a.position - b.position)
   const col = new Map<string, number>()
@@ -457,19 +474,27 @@ export function layoutFlow(nodes: readonly FlowNode[], itemOrder: readonly strin
     col.set(n.id, c)
     for (const id of n.itemIds) last.set(id, n)
   }
+  const lanes = [...itemOrder]
+  for (const n of ordered) for (const id of n.itemIds) if (!lanes.includes(id)) lanes.push(id)
+  const laneOf = (n: FlowNode) => n.itemIds.length ? n.itemIds.reduce((s, id) => s + lanes.indexOf(id), 0) / n.itemIds.length : 0
   const at = new Map<string, { col: number; row: number }>()
-  const perCol = new Map<number, number>()
-  for (const n of ordered) {
-    const c = col.get(n.id)!
-    const r = perCol.get(c) ?? 0
-    perCol.set(c, r + 1)
-    at.set(n.id, { col: c, row: r })
+  const byCol = new Map<number, FlowNode[]>()
+  for (const n of ordered) { const c = col.get(n.id)!; byCol.set(c, [...(byCol.get(c) ?? []), n]) }
+  let rows = 0
+  for (const [c, list] of byCol) {
+    let prev = -Infinity
+    for (const n of [...list].sort((a, b) => laneOf(a) - laneOf(b))) {
+      const row = Math.max(laneOf(n), prev + 1)
+      at.set(n.id, { col: c, row })
+      prev = row
+      rows = Math.max(rows, row + 1)
+    }
   }
   const rank = (id: string) => itemOrder.indexOf(id)
   return {
     at,
-    columns: perCol.size ? Math.max(...perCol.keys()) + 1 : 0,
-    rows: perCol.size ? Math.max(...perCol.values()) : 0,
+    columns: byCol.size ? Math.max(...byCol.keys()) + 1 : 0,
+    rows,
     edges: [...edges.values()].map(e => ({ ...e, itemIds: e.itemIds.sort((a, b) => rank(a) - rank(b)) })),
   }
 }

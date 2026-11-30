@@ -29,7 +29,7 @@ import { CaseChart } from '../case/CaseChart'
 import { CaseRail, RAIL, brushLabel } from '../case/CaseRail'
 import { CasePanel, type JobFinish } from '../case/CasePanel'
 import { CaseDetails } from '../case/CaseDetails'
-import { QuickJobs } from '../case/QuickJobs'
+import { QuickJobsButton } from '../case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../case/ToothMenu'
 import { usePlanSteps } from '../case/usePlanSteps'
 import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
@@ -140,8 +140,12 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
       {/* The chart gets most of the width: the brushes on its left, the help or the item and Case details on its right. */}
       <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(360px,460px)] items-start">
         {/* The rail: vertical beside the chart on a wide screen, a row above it otherwise. */}
-        <div className="hidden xl:block sticky top-0"><CaseRail brush={editor.brush} onBrush={editor.setBrush} /></div>
-        <div className="xl:hidden"><CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} /></div>
+        <div className="hidden xl:block sticky top-0">
+          <CaseRail brush={editor.brush} onBrush={editor.setBrush} footer={<QuickJobsButton editor={editor} />} />
+        </div>
+        <div className="xl:hidden">
+          <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} />} />
+        </div>
 
         <div className="flex flex-col gap-3 min-w-0">
           {/* Toolbar */}
@@ -221,14 +225,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
             </ul>
           )}
 
-          <SectionCard title={t('quickJob.title')} subtitle={t('quickJob.sub')}>
-            <QuickJobs editor={editor} showTitle={false} />
-          </SectionCard>
 
-          {/* The case flow: where "Whole case" was (§13.1 A3). */}
-          <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
-            <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} />
-          </SectionCard>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -255,6 +252,11 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
           </SectionCard>
         </div>
       </div>
+
+      {/* The case flow, full width under the chart and the panel (§13.1 A3): it fits the width it has. */}
+      <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
+        <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} />
+      </SectionCard>
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} x={menu.x} y={menu.y} actions={actions}

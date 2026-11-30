@@ -84,7 +84,7 @@ const stepProps = (state: NewJobState) => ({
 })
 
 describe('step 2 — Teeth & work', () => {
-  it('an empty case: the rail, the chart, quick jobs and the start help', () => {
+  it('an empty case: the rail (with Quick jobs at its foot), the chart and the start help', () => {
     const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
     // The clinic's chart is 28 teeth: no wisdom teeth; the mouth map's art and numbers.
     expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(28)
@@ -94,15 +94,16 @@ describe('step 2 — Teeth & work', () => {
     expect(html).toMatch(/mouthmap\/teeth\/11@2x/)
     expect(html).toContain(t('mouthMap.molars'))
     expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
-    expect(html).toContain('All-on-4')
+    // Quick jobs: a button at the foot of the rail (both rails: the wide screen's and the narrow one's), the tiles behind it.
+    expect(html.match(new RegExp(`aria-haspopup="dialog" aria-expanded="false" title="${t('quickJob.title')}"`, 'g'))).toHaveLength(2)
+    expect(html).not.toContain('All-on-4')
     // "Whole case" is gone from step 2: its stump shade, glaze and texture are in the item editor's More.
     expect(html).not.toContain(t('caseEditor.wholeCase'))
-    // The SectionCard titles quick jobs; the tiles do not title them again.
-    expect(html).not.toContain(`<h3 class="text-base font-bold text-ink">${t('quickJob.title')}</h3>`)
   })
 
   it('quick jobs are tiles: a name and a hint each; a jaw job has Upper / Lower / Both inside its tile', () => {
-    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    const editor = { kase: EMPTY_CASE, selection: [], chart: { row: () => [] }, applyMany: () => {} } as never
+    const html = renderToStaticMarkup(<QuickJobs editor={editor} showTitle={false} />)
     const tile = (job: string) => html.split(`data-quick-job="${job}"`)[1]?.split('</li>')[0] ?? ''
     for (const [job, name, hint] of [
       ['all_on_4', 'All-on-4', t('quickJob.hint.all_on_4')], ['all_on_6', 'All-on-6', t('quickJob.hint.all_on_6')],
@@ -149,15 +150,35 @@ describe('step 2 — Teeth & work', () => {
     expect(html).toContain(t('caseDetails.missing', { teeth: '25' }))
   })
 
-  it('the case flow below the chart: one shared node per step, each a button that opens its editor', () => {
-    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(sampleCase()))} />)
+  it('the case flow under both columns: split by item, "Do together" between nodes of one step with the same doer', () => {
+    const c = sampleCase()
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(c))} />)
     expect(html).toContain(t('flow.title'))
-    expect(html.match(/data-node="disain"/g)).toHaveLength(1)
-    expect(html.match(/data-node="freesimine"/g)).toHaveLength(1)
-    expect(html).toContain(t('flow.allItems'))
+    // After the two columns' grid, not inside it.
+    expect(html.indexOf(t('flow.title'))).toBeGreaterThan(html.indexOf(t('caseDetails.title')))
+    expect(html.match(/data-node="disain"/g)).toHaveLength(c.items.length)
+    expect(html.match(/data-node="freesimine"/g)).toHaveLength(c.items.length)
     expect(html).toContain('Anna Lepp')
-    expect(html).toContain(t('flow.editNode', { step: 'Disain', items: t('flow.allItems') }))
+    expect(html).toContain(t('flow.editNode', { step: 'Disain', items: `${t('case.r.crown')} 11, 21` }))
+    // Everyone has the same doer here: a "Do together" between each pair, per step.
+    expect(html.match(/data-together="disain"/g)).toHaveLength(c.items.length - 1)
+    expect(html).toContain(`aria-label="${t('flow.doTogether', { step: 'Disain' })}"`)
     expect(html).not.toContain(t('caseEditor.wholeCase'))
+  })
+
+  it('a shared node offers Split', async () => {
+    const { FlowGraph } = await import('@/components/flow/FlowGraph')
+    const { buildFlow, mergeNodes } = await import('@shared/workflow/flow')
+    let steps: import('@shared/workflow/flow').FlowSteps = { A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] }, B: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] } }
+    const [a, b] = buildFlow(steps, ['A', 'B'], ['disain'])
+    steps = mergeNodes(steps, a, b)
+    const items = [{ id: 'A', color: '#6d4fd8', label: 'Veneer 11' }, { id: 'B', color: '#b8580f', label: 'Crown 21' }]
+    const labels = { stage: () => ({ label: 'Disain', icon: null, hex: '#6366F1' }), person: () => ({ name: 'Anna Lepp', named: true }) }
+    const html = renderToStaticMarkup(<FlowGraph nodes={buildFlow(steps, ['A', 'B'], ['disain'])} items={items} labels={labels}
+      onNode={() => {}} onMerge={() => {}} onSplit={() => {}} />)
+    expect(html.match(/data-node="disain"/g)).toHaveLength(1)
+    expect(html).toContain(`aria-label="${t('flow.splitNode', { step: 'Disain' })}"`)
+    expect(html).not.toContain('data-together')
   })
 
   it('a rebuild that would drop edits asks first, naming what would go', async () => {

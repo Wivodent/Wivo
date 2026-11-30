@@ -21,7 +21,7 @@ import { catalogueAsTypes } from '../../lib/orderView'
 import { useCaseEditor } from '../../components/NewJobWizard/case/useCaseEditor'
 import { CaseChart } from '../../components/NewJobWizard/case/CaseChart'
 import { CaseRail } from '../../components/NewJobWizard/case/CaseRail'
-import { QuickJobs } from '../../components/NewJobWizard/case/QuickJobs'
+import { QuickJobsButton } from '../../components/NewJobWizard/case/QuickJobs'
 import { ToothMenu, MENU_RESTORATIONS, type ToothMenuActions } from '../../components/NewJobWizard/case/ToothMenu'
 import { WivoIcon } from '../../components/icons/WivoIcon'
 import { RESTORATION_ICON } from '../../components/NewJobWizard/case/restorationIcons'
@@ -66,7 +66,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     <div className="space-y-3">
       <div className="card space-y-3 rounded-2xl p-3">
         <p className="text-sm text-ink-muted">{t('networkCase.help')}</p>
-        <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} />
+        <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} sheet />} />
         {editor.brush !== 'select' && RESTORATIONS_OF[editor.brush].length > 1 && (
           <div role="radiogroup" aria-label={t('caseEditor.kind')} className="flex flex-wrap gap-1.5">
             {RESTORATIONS_OF[editor.brush].map(v => (
@@ -106,7 +106,6 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
           <button type="button" className="btn-primary min-h-10 rounded-xl px-3 text-sm" onClick={() => editor.applyTo(editor.selection, 'bar')}>
             {t('caseEditor.makeBar')}</button>
         )}
-        <QuickJobs editor={editor} />
       </div>
 
       {k.items.length === 0 ? (

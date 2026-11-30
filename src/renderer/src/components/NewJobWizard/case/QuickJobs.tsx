@@ -8,7 +8,8 @@
  * a job that goes on marked teeth (a partial denture, a surgical guide, a
  * wax-up) is one button, for the teeth selected on the chart.
  */
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { X, Zap } from 'lucide-react'
 import {
   QUICK_JOBS, quickJobSteps, quickJobNeedsTeeth, quickJobAsks, quickJobArches, type Arch, type QuickJob,
 } from '@shared/case'
@@ -63,10 +64,17 @@ function TileHead({ job, headingId }: { job: QuickJob; headingId?: string }) {
  * @param showTitle The section's heading. Off where the screen already titles
  * the section (the desktop's SectionCard); the phone and the Network form keep it.
  */
-export function QuickJobs({ editor, showTitle = true }: { editor: CaseEditor; showTitle?: boolean }) {
+export function QuickJobs({ editor, showTitle = true, onApplied }: {
+  editor: CaseEditor
+  showTitle?: boolean
+  /** After a quick job is made (the popover closes). */
+  onApplied?: () => void
+}) {
   const baseId = useId()
-  const run = (job: QuickJob, arches: Arch[]) =>
+  const run = (job: QuickJob, arches: Arch[]) => {
     editor.applyMany(quickJobSteps(job, arches, editor.selection, editor.kase.missing, editor.chart.row))
+    onApplied?.()
+  }
 
   return (
     <div className="flex flex-col gap-2">
@@ -104,5 +112,72 @@ export function QuickJobs({ editor, showTitle = true }: { editor: CaseEditor; sh
         })}
       </ul>
     </div>
+  )
+}
+
+/**
+ * "Quick jobs" at the foot of the brush rail (bolt icon): the tiles open in a
+ * popover beside the rail on the desktop, in a sheet from the bottom on the
+ * phone (`sheet`). Escape, a press outside or a quick job made closes it, and
+ * focus goes back to the button.
+ */
+export function QuickJobsButton({ editor, vertical = true, sheet = false }: { editor: CaseEditor; vertical?: boolean; sheet?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const close = () => { setOpen(false); requestAnimationFrame(() => btn.current?.focus()) }
+
+  useEffect(() => {
+    if (!open) return
+    panel.current?.querySelector<HTMLElement>('[data-quick-job] button:not([disabled])')?.focus()
+    const away = (e: PointerEvent) => {
+      const el = e.target as Node
+      if (!panel.current?.contains(el) && !btn.current?.contains(el)) setOpen(false)
+    }
+    window.addEventListener('pointerdown', away)
+    return () => window.removeEventListener('pointerdown', away)
+  }, [open])
+
+  const at = btn.current?.getBoundingClientRect()
+  const W = 600
+  const vw = typeof window === 'undefined' ? 1280 : window.innerWidth
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight
+  const place = sheet || !at ? undefined : {
+    left: Math.max(8, Math.min(vertical ? at.right + 8 : at.left, vw - W - 8)),
+    top: Math.max(8, Math.min(vertical ? at.top - 200 : at.bottom + 8, vh - 520)),
+    width: Math.min(W, vw - 16),
+  }
+
+  return (
+    <>
+      <button ref={btn} type="button" aria-haspopup="dialog" aria-expanded={open} title={t('quickJob.title')}
+        onClick={() => setOpen(o => !o)}
+        className={`flex flex-col items-center justify-center gap-0.5 rounded-xl ${vertical ? 'w-[72px] h-[64px]' : 'min-w-[72px] h-[60px]'} text-[11px] font-semibold leading-tight text-center outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          open ? 'bg-accent text-white' : 'text-ink-soft hover:bg-bg-sidebar hover:text-ink'}`}>
+        <Zap size={22} aria-hidden="true" />
+        <span className="px-0.5">{t('quickJob.title')}</span>
+      </button>
+      {open && (
+        <div ref={panel} role="dialog" aria-modal="false" aria-labelledby={titleId}
+          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}
+          className={sheet
+            ? 'fixed inset-x-0 bottom-0 z-[80] card rounded-b-none p-4 shadow-panel max-h-[80vh] overflow-y-auto flex flex-col gap-3'
+            : 'fixed z-[80] card p-4 shadow-panel max-h-[70vh] overflow-y-auto flex flex-col gap-3'}
+          style={place}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 id={titleId} className="text-lg font-bold text-ink">{t('quickJob.title')}</h3>
+              <p className="text-sm text-ink-muted">{t('quickJob.sub')}</p>
+            </div>
+            <button type="button" onClick={close} aria-label={t('network.close')}
+              className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}>
+              <X size={18} />
+            </button>
+          </div>
+          <QuickJobs editor={editor} showTitle={false} onApplied={close} />
+        </div>
+      )}
+    </>
   )
 }

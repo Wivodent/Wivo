@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { caseOfJob, type CaseItem } from '@shared/case'
 import {
-  buildFlow, flowPayload, flowProgress, isFlowJob, nodeStates, stepsFromNodes, withProgress,
+  buildFlow, flowPayload, flowProgress, isFlowJob, mergeNodes, nodeStates, splitNode, stepsFromNodes, withProgress,
   type FlowNode, type FlowSteps,
 } from '@shared/workflow/flow'
 import type { Job } from '@/types/job'
@@ -144,9 +144,13 @@ export function JobSteps({ job, phone = false }: {
           </div>
           {phone
             ? <FlowList nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
-                onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined} />
+                onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
+                onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
+                onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
             : <FlowGraph nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
-                selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined} />}
+                selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
+                onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
+                onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />}
           {editing && <p className="text-sm text-ink-muted">{t('flow.editHelp')}</p>}
           {editing && node && (
             <FlowNodeEditor node={node} nodes={shown} steps={editing} items={flowItems} labels={labels} people={people}

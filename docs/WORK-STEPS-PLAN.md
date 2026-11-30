@@ -625,8 +625,12 @@ once** (Layering and Milling). Asked as hard to undo, answered: **nodes are
 **From items to nodes:**
 1. The steps are put in one order: each item's own order is kept, and the
    clinic's step order breaks ties.
-2. For each step, its items are grouped by their doers. Each group is one
-   node. "Split" and "Do together with…" set a group by hand.
+2. **Split by default** (Kevin, 2026-11-30): every item has its own node
+   for every step, in its own lane. Items share a node only when put
+   together by hand: "Do together" (the link offered between two nodes of
+   the same step with the same doer, or "Do together with…" in the node's
+   editor) gives them one group; "Split" takes it away. A skipped step stays
+   in its item's lane.
 3. Positions follow that order.
 
 **Edits are kept per item** (`flowSteps[itemId]`): the item's work type and
@@ -644,9 +648,8 @@ its steps, each with its doers, skipped, and an optional group. So:
 - every other edit stays.
 
 **The edits, on a node:**
-- **Doer:** every covered item's step gets the new people. If that makes it
-  equal to a neighbouring group, they join (the rule: same step, same doer,
-  one node).
+- **Doer:** every covered item's step gets the new people. Nodes never join
+  by themselves: with the same doer, the flow offers "Do together".
 - **Skip / Take back:** marks the step skipped on the covered items.
 - **Add a step after:** the step goes into each covered item's list after
   this one, with its default doers.
@@ -655,7 +658,14 @@ its steps, each with its doers, skipped, and an optional group. So:
 - **Split:** one node per item.
 
 **Layout:** a node's column is one more than the furthest column of the
-nodes before it on any of its items' paths. Nodes in one column stack. A
+nodes before it on any of its items' paths. Each item has its own lane (row);
+a shared node sits between its items' lanes. The drawing fits the width it
+has: compact nodes, scaled down to 60 % if needed (then it scrolls).
+
+**Colours:** a one-item node is tinted with its item's colour; a shared node
+is neutral with a thin strip of its items' colours; the step icon has the
+step's colour. Done: a green tick; now: the accent border and a shadow;
+waiting: plain; skipped: light red, a dashed red border, "Skipped" in red. A
 connector joins consecutive nodes of an item's path, in the item's colour;
 one shared by several items is grey. It is solid when the earlier node is
 done or skipped, dashed when not.

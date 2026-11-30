@@ -3,6 +3,7 @@
  * stays on until another is chosen. Keyboard: a toolbar, arrows move, Enter
  * / Space picks; the number keys 1–7 pick from anywhere on the step.
  */
+import type { ReactNode } from 'react'
 import { MousePointer2 } from 'lucide-react'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { categoryLabel } from '@shared/case'
@@ -21,10 +22,16 @@ export const RAIL: { brush: Brush; icon: IconKey | null }[] = [
 
 export const brushLabel = (b: Brush): string => (b === 'select' ? t('caseEditor.select') : categoryLabel(b))
 
-export function CaseRail({ brush, onBrush, vertical = true }: { brush: Brush; onBrush: (b: Brush) => void; vertical?: boolean }) {
+export function CaseRail({ brush, onBrush, vertical = true, footer }: {
+  brush: Brush
+  onBrush: (b: Brush) => void
+  vertical?: boolean
+  /** At the foot of the rail, after a divider: Quick jobs. Not one of the brushes the arrows move between. */
+  footer?: ReactNode
+}) {
   function keyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const keys = vertical ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight']
-    if (!keys.includes(e.key)) return
+    if (!keys.includes(e.key) || !(e.target as HTMLElement).closest('[data-brush]')) return
     e.preventDefault()
     const i = RAIL.findIndex(r => r.brush === brush)
     const next = RAIL[(i + (e.key === keys[1] ? 1 : -1) + RAIL.length) % RAIL.length]
@@ -46,6 +53,12 @@ export function CaseRail({ brush, onBrush, vertical = true }: { brush: Brush; on
           </button>
         )
       })}
+      {footer && (
+        <>
+          <span aria-hidden="true" className={vertical ? 'h-px mx-1.5 my-0.5 bg-ink-faint/30' : 'w-px my-1.5 mx-0.5 bg-ink-faint/30'} />
+          {footer}
+        </>
+      )}
     </div>
   )
 }

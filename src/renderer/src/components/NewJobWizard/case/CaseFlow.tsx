@@ -6,7 +6,7 @@
  */
 import { useCallback, useId, useState } from 'react'
 import type { CaseItem } from '@shared/case'
-import type { FlowNode, FlowSteps, LostEdit } from '@shared/workflow/flow'
+import { mergeNodes, splitNode, type FlowNode, type FlowSteps, type LostEdit } from '@shared/workflow/flow'
 import type { FlowRebuildOffer } from './useCaseFlow'
 import { FlowGraph, FlowList } from '@/components/flow/FlowGraph'
 import { FlowNodeEditor } from '@/components/flow/FlowNodeEditor'
@@ -36,6 +36,8 @@ export function CaseFlow({
   if (nodes.length === 0) return <p className="text-base text-ink-muted">{t('flow.noSteps')}</p>
   const edit = readOnly || !onSteps ? undefined : (n: FlowNode, at: DOMRect) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at }))
   const node = open ? nodes.find(n => n.id === open.id) ?? null : null
+  const merge = edit && onSteps ? (a: FlowNode, b: FlowNode) => onSteps(mergeNodes(steps, a, b)) : undefined
+  const split = edit && onSteps ? (n: FlowNode) => onSteps(splitNode(steps, n)) : undefined
 
   const offer = rebuild && rebuild.lost.length > 0 ? rebuild : null
   const lostLine = (l: LostEdit) => {
@@ -71,8 +73,8 @@ export function CaseFlow({
         </div>
       )}
       {list
-        ? <FlowList nodes={nodes} items={flowItems} labels={labels} onNode={edit} />
-        : <FlowGraph nodes={nodes} items={flowItems} labels={labels} onNode={edit} selectedId={open?.id ?? null} />}
+        ? <FlowList nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} />
+        : <FlowGraph nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} selectedId={open?.id ?? null} />}
       {!readOnly && <p className="text-sm text-ink-muted">{t('flow.howSet')}</p>}
       {node && onSteps && (
         <FlowNodeEditor node={node} nodes={nodes} steps={steps} items={flowItems} labels={labels} people={people}

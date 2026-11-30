@@ -34,18 +34,19 @@
 
 ## Steps for the whole case
 
-- **Quick jobs are tiles**, each with a short hint; a job for one jaw has
-  Upper, Lower and Both right on it.
+- **Quick jobs** are at the foot of the brush rail (the bolt): tiles, each
+  with a short hint; a job for one jaw has Upper, Lower and Both right on it.
 - **Stump shade, glaze and texture** are in the item's editor, under
   **More**. With several items they are the same for all, unless you untick
   **Same for all items** for one of them.
-- **The case's steps are drawn below the chart** as you add work. Each item
-  follows its work type's steps (**Settings → Case setup → Steps per work
-  type**); a step that items share with the same person is one box, and where
-  they differ the steps run side by side. Click a step to change who does
-  it, skip it, add a step after it, do it together with another, or split it.
+- **The case's steps are drawn under the chart and the panel** as you add
+  work, each item in its own lane and its own colour. Each item follows its
+  work type's steps (**Settings → Case setup → Steps per work type**). Where
+  two items' step has the same person, a small link between them puts it
+  together into one step, and **Split** takes it apart again. Click a step
+  to change who does it, skip it, or add a step after it.
 - **On the job: Flow or Simple.** Flow shows every step, which are done and
-  which are now (several can be), with **Done** on the current ones and
+  which are now (several can be), with **Mark done** on the current ones and
   **Edit flow**. Simple is the step bar you know.
 - **On the board** a job stands at its earliest unfinished step and says
   what runs now ("Design 1/2"); its work types are grouped ("Veneer ×2 ·

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
-  mergeCandidates, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
+  mergeCandidates, offerTogether, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
   layoutFlow, isFlowJob, sameFlow, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
 } from './flow'
 
@@ -23,20 +23,38 @@ function board(): FlowSteps {
 }
 const label = (nodes: FlowNode[]) => nodes.map(n => `${n.stageKey}:${n.itemIds.join('+')}`)
 
+/** The board as drawn: printing, cleaning, glazing and the last step done together. */
+function shared(): FlowSteps {
+  let s = board()
+  for (const key of ['print', 'puhastus', 'glasuur', 'valmis']) {
+    const [a, b] = buildFlow(s, ['V', 'C'], ORDER).filter(n => n.stageKey === key)
+    s = mergeNodes(s, a, b)
+  }
+  return s
+}
+
 describe('building the flow', () => {
-  it('the board: two designs, shared printing and cleaning, a branch, merged again at glazing', () => {
+  it('split by default: every item has its own node for every step, in its own order', () => {
     const nodes = buildFlow(board(), ['V', 'C'], ORDER)
+    expect(label(nodes)).toEqual([
+      'disain:V', 'disain:C', 'print:V', 'print:C', 'puhastus:V', 'puhastus:C',
+      'kihtimine:V', 'freesimine:C', 'glasuur:V', 'glasuur:C', 'valmis:V', 'valmis:C',
+    ])
+    expect(nodes.map(n => n.position)).toEqual([...nodes.keys()])
+  })
+
+  it('the board, put together by hand: two designs, shared printing and cleaning, a branch, merged again at glazing', () => {
+    const nodes = buildFlow(shared(), ['V', 'C'], ORDER)
     expect(label(nodes)).toEqual([
       'disain:V', 'disain:C', 'print:V+C', 'puhastus:V+C', 'kihtimine:V', 'freesimine:C', 'glasuur:V+C', 'valmis:V+C',
     ])
-    expect(nodes.map(n => n.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
-    expect(nodes[0].people).toEqual([MARI])
+    expect(nodes[2].people).toEqual([TEHNIK])
   })
 
-  it('the same doer on the same step is one node; one item alone is a line', () => {
+  it('the same doer alone does not join two nodes; one item alone is a line', () => {
     const s = board()
     s.C.steps[0].people = [MARI]
-    expect(label(buildFlow(s, ['V', 'C'], ORDER))[0]).toBe('disain:V+C')
+    expect(label(buildFlow(s, ['V', 'C'], ORDER)).slice(0, 2)).toEqual(['disain:V', 'disain:C'])
     expect(label(buildFlow({ V: s.V }, ['V'], ORDER))).toEqual(s.V.steps.map(x => `${x.key}:V`))
   })
 
@@ -50,15 +68,20 @@ describe('building the flow', () => {
 describe('editing', () => {
   const build = (s: FlowSteps) => buildFlow(s, ['V', 'C'], ORDER)
 
-  it('a doer: the two designs join when they get the same person', () => {
+  it('"Do together" is offered for the same step with the same people, and one click makes one node', () => {
     let s = board()
-    const nodes = build(s)
-    s = setNodePeople(s, nodes[1], [MARI])
+    const [dv, dc] = build(s)
+    expect(offerTogether(dv, dc)).toBe(false) // Mari and Jaan
+    s = setNodePeople(s, dc, [MARI])
+    const [dv2, dc2] = build(s)
+    expect(offerTogether(dv2, dc2)).toBe(true)
+    s = mergeNodes(s, dv2, dc2)
     expect(label(build(s))[0]).toBe('disain:V+C')
+    expect(offerTogether(build(s)[0], { ...build(s)[0], id: 'x', doneAt: 'y' })).toBe(false)
   })
 
-  it('split, then do together again, whatever the people', () => {
-    let s = board()
+  it('split a shared node, then do it together again, whatever the people', () => {
+    let s = shared()
     const printing = build(s)[2]
     s = splitNode(s, printing)
     expect(label(build(s)).slice(2, 4)).toEqual(['print:V', 'print:C'])
@@ -70,17 +93,21 @@ describe('editing', () => {
     expect(merged.people).toEqual([TEHNIK])
   })
 
-  it('skip and take back; a skipped item leaves the shared node', () => {
-    let s = board()
+  it('skip and take back; a skip stays in its lane', () => {
+    let s = shared()
     const glaze = build(s)[6]
     s = setNodeSkipped(s, glaze, true)
     expect(build(s)[6]).toMatchObject({ stageKey: 'glasuur', skipped: true, itemIds: ['V', 'C'] })
     s = setNodeSkipped(s, glaze, false)
     expect(build(s)[6].skipped).toBe(false)
+    const split = board()
+    const gv = build(split).find(n => n.stageKey === 'glasuur' && n.itemIds[0] === 'V')!
+    expect(build(setNodeSkipped(split, gv, true)).filter(n => n.stageKey === 'glasuur').map(n => [n.itemIds.join(), n.skipped]))
+      .toEqual([['V', true], ['C', false]])
   })
 
   it('add a step after a node, on its items only', () => {
-    let s = board()
+    let s = shared()
     s = addStepAfter(s, build(s)[4], 'freesimine', [ANNA]) // kihtimine:V → also milling for V, by Anna
     expect(s.V.steps.map(x => x.key)).toEqual(['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis'])
     expect(label(build(s))).toContain('freesimine:V')
@@ -88,7 +115,7 @@ describe('editing', () => {
   })
 
   it('candidates for "do together": the other nodes of the step', () => {
-    const nodes = build(board())
+    const nodes = build(shared())
     expect(mergeCandidates(nodes, nodes[0]).map(n => n.id)).toEqual([nodes[1].id])
     expect(mergeCandidates(nodes, nodes[2])).toEqual([])
   })
@@ -163,7 +190,7 @@ describe('progress', () => {
   const done = (nodes: FlowNode[], ...i: number[]) => nodes.map((n, k) => (i.includes(k) ? { ...n, doneAt: '2026-11-30' } : n))
 
   it('the board: 3 of 8 done, cleaning now; then layering and milling now together', () => {
-    let nodes = done(buildFlow(board(), ['V', 'C'], ORDER), 0, 1, 2)
+    let nodes = done(buildFlow(shared(), ['V', 'C'], ORDER), 0, 1, 2)
     let p = flowProgress(nodes)
     expect([p.done, p.total]).toEqual([3, 8])
     expect(p.now.map(n => n.stageKey)).toEqual(['puhastus'])
@@ -180,7 +207,7 @@ describe('progress', () => {
   })
 
   it('one design done, the other not: the shared printing waits; a skipped node does not hold anything up', () => {
-    const nodes = done(buildFlow(board(), ['V', 'C'], ORDER), 0)
+    const nodes = done(buildFlow(shared(), ['V', 'C'], ORDER), 0)
     const st = nodeStates(nodes)
     expect([st.get(nodes[0].id), st.get(nodes[1].id), st.get(nodes[2].id)]).toEqual(['done', 'now', 'waiting'])
     const skipped = nodes.map((n, i) => (i === 1 ? { ...n, skipped: true } : n))
@@ -189,18 +216,27 @@ describe('progress', () => {
   })
 
   it('all done: the status is the last step', () => {
-    const nodes = buildFlow(board(), ['V', 'C'], ORDER).map(n => ({ ...n, doneAt: 'x' }))
+    const nodes = buildFlow(shared(), ['V', 'C'], ORDER).map(n => ({ ...n, doneAt: 'x' }))
     expect(flowStatus(nodes)).toBe('valmis')
     expect(flowProgress(nodes).now).toEqual([])
   })
 })
 
 describe('layout', () => {
-  it('columns follow the paths; branches share a column; edges carry their items', () => {
+  it('split: every item keeps its lane, a missing step leaves its lane empty', () => {
     const nodes = buildFlow(board(), ['V', 'C'], ORDER)
     const l = layoutFlow(nodes, ['V', 'C'])
+    for (const n of nodes) expect(l.at.get(n.id)!.row).toBe(n.itemIds[0] === 'V' ? 0 : 1)
+    expect([l.columns, l.rows]).toEqual([6, 2])
+  })
+
+
+  it('columns follow the paths; branches share a column; edges carry their items', () => {
+    const nodes = buildFlow(shared(), ['V', 'C'], ORDER)
+    const l = layoutFlow(nodes, ['V', 'C'])
     expect(nodes.map(n => l.at.get(n.id)!.col)).toEqual([0, 0, 1, 2, 3, 3, 4, 5])
-    expect(nodes.map(n => l.at.get(n.id)!.row)).toEqual([0, 1, 0, 0, 0, 1, 0, 0])
+    // Each item its lane; a shared node between them.
+    expect(nodes.map(n => l.at.get(n.id)!.row)).toEqual([0, 1, 0.5, 0.5, 0, 1, 0.5, 0.5])
     expect([l.columns, l.rows]).toEqual([6, 2])
     const byPair = (a: number, b: number) => l.edges.find(e => e.from === nodes[a].id && e.to === nodes[b].id)?.itemIds
     expect(byPair(0, 2)).toEqual(['V'])
@@ -213,7 +249,7 @@ describe('layout', () => {
 })
 
 describe('the job rows', () => {
-  const rows = (): FlowRow[] => buildFlow(board(), ['V', 'C'], ORDER).map((n, i) => ({
+  const rows = (): FlowRow[] => buildFlow(shared(), ['V', 'C'], ORDER).map((n, i) => ({
     id: `row${i}`, stageKey: n.stageKey, position: i, itemIds: n.itemIds, people: n.people, skipped: false,
     doneAt: i < 2 ? '2026-11-30' : null,
   }))

@@ -21,7 +21,7 @@ export function useFlowLabels(): { labels: FlowLabels; people: { id: string; nam
       stage: key => {
         const s = stageMap[key]
         const label = s?.label ?? key
-        return { label, icon: stageIconOf({ key, label, icon: s?.icon }) }
+        return { label, icon: stageIconOf({ key, label, icon: s?.icon }), hex: s?.hex }
       },
       person: id => {
         const p = team.find(x => x.id === id)

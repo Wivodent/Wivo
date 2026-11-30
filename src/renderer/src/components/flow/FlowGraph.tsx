@@ -1,22 +1,36 @@
 /**
  * The case flow drawn (docs/WORK-STEPS-PLAN.md §13; canvas board JobFlow):
- * nodes in columns, joined by a line per item in the item's colour (grey
- * where several items run together), solid where reached and dashed where
- * not. Add Job draws the plan (no states: every line solid); the job page
- * draws its progress, with Done on the current nodes.
+ * each item in its own lane, a node per step, joined by a line in the item's
+ * colour (grey where several items run together), solid where reached and
+ * dashed where not. Add Job draws the plan (no states: every line solid); the
+ * job page draws its progress, with "Mark done" on the current nodes.
+ *
+ * Colours: a node for one item is tinted with that item's colour (its lane);
+ * a node for several is neutral with a thin strip of their colours. The step
+ * icon has the step's own colour. Done: a green tick; now: the accent border
+ * and a shadow; waiting: plain; skipped: a light red with a dashed red border
+ * and "Skipped" in red. All text stays dark on the light tints (≥ 4.5:1 in
+ * Light and Contrast: the flow sits on a white card in both).
+ *
+ * Nodes of the same step side by side with the same doer offer "Do together"
+ * (a small link between them); a shared node offers "Split".
+ *
+ * It fits the width it has: compact nodes, and scaled down when still too
+ * wide (to 60 %; below that it scrolls sideways).
  *
  * Presentational: what a step and a person are called comes in as functions
  * (useFlowLabels), so the preview page and the tests draw it without a
  * database.
  */
-import { Check } from 'lucide-react'
-import { layoutFlow, type FlowNode, type NodeState } from '@shared/workflow/flow'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Check, Link2, Unlink } from 'lucide-react'
+import { layoutFlow, offerTogether, type FlowNode, type NodeState } from '@shared/workflow/flow'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { initials } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
 
 export interface FlowItemInfo { id: string; color: string; label: string }
-export interface FlowStageInfo { label: string; icon: IconKey | null }
+export interface FlowStageInfo { label: string; icon: IconKey | null; /** The step's own colour (its icon). */ hex?: string }
 export interface FlowPersonInfo { name: string; named: boolean }
 
 export interface FlowLabels {
@@ -24,12 +38,13 @@ export interface FlowLabels {
   person: (id: string) => FlowPersonInfo | null
 }
 
-export const NODE_W = 184
-export const NODE_H = 100
-const GAP_X = 36
-const GAP_Y = 24
-const PAD = 12
+export const NODE_W = 156
+export const NODE_H = 80
+const GAP_X = 30
+const GAP_Y = 30
+const PAD = 14
 const SHARED = '#94a3b8'
+const MIN_SCALE = 0.6
 
 /** The items a node covers, in words: "All items" when it covers every one of several. */
 export function itemsLine(node: Pick<FlowNode, 'itemIds'>, items: readonly FlowItemInfo[]): string {
@@ -46,8 +61,43 @@ export function doerLine(node: Pick<FlowNode, 'people'>, labels: FlowLabels): { 
 
 const STATE_KEY = { done: 'flow.state.done', now: 'flow.state.now', waiting: 'flow.state.waiting', skipped: 'flow.state.skipped' } as const
 
+/** A light tint of an item's colour, for its lane (#rrggbb → about 12 %). */
+export const tint = (hex: string): string => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}1f` : 'transparent')
+
+/** How a node looks in its state: border, background and the state's words. Pure, shared by the graph and the list. */
+export function nodeLook(state: NodeState | null, color: string | null) {
+  const skipped = state === 'skipped'
+  return {
+    border: skipped ? 'border-[1.5px] border-dashed border-red-500'
+      : state === 'now' ? 'border-2 border-accent shadow-panel'
+        : 'border border-ink-faint/35',
+    background: skipped ? 'rgba(239, 68, 68, 0.08)' : color ? tint(color) : undefined,
+    label: skipped ? 'text-red-700' : state === 'done' ? 'text-emerald-800' : state === 'now' ? 'text-accent-dark' : 'text-ink-muted',
+  }
+}
+
+/** The colours of a shared node's items, as a thin strip along its top. */
+function Strip({ colors }: { colors: string[] }) {
+  return (
+    <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[4px] flex rounded-t-[11px] overflow-hidden">
+      {colors.map((c, i) => <span key={i} className="flex-1" style={{ background: c }} />)}
+    </span>
+  )
+}
+
+/** The green tick on a done node. */
+function DoneTick() {
+  return (
+    <span aria-hidden="true" className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-card">
+      <Check size={12} strokeWidth={3} />
+    </span>
+  )
+}
+
+const PILL = 'flex items-center gap-1 h-6 px-2 rounded-full border border-ink-faint/50 bg-bg-card text-[11px] font-semibold text-ink shadow-card hover:border-accent hover:text-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+
 export function FlowGraph({
-  nodes, items, labels, states, onNode, onDone, canDone, busyId, selectedId, ariaLabel,
+  nodes, items, labels, states, onNode, onDone, canDone, onMerge, onSplit, busyId, selectedId, ariaLabel,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -56,128 +106,157 @@ export function FlowGraph({
   states?: ReadonlyMap<string, NodeState>
   /** Edit: a node is a button that opens its editor. */
   onNode?: (node: FlowNode, at: DOMRect) => void
-  /** Done on a current node. */
+  /** "Mark done" on a current node. */
   onDone?: (node: FlowNode) => void
   canDone?: (node: FlowNode) => boolean
+  /** Edit: "Do together" between two nodes of the same step with the same doer. */
+  onMerge?: (a: FlowNode, b: FlowNode) => void
+  /** Edit: "Split" on a node for several items. */
+  onSplit?: (node: FlowNode) => void
   busyId?: string | null
   selectedId?: string | null
   ariaLabel?: string
 }) {
+  const outer = useRef<HTMLDivElement>(null)
+  const [avail, setAvail] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = outer.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setAvail(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const order = items.map(i => i.id)
   const layout = layoutFlow(nodes, order)
-  // With Done on the current nodes, every node is a little taller: the button runs full width under the doer.
-  const nodeH = onDone && states ? NODE_H + 34 : NODE_H
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
+  // With "Mark done" on the current nodes, every node is a little taller: the button runs full width under the doer.
+  const nodeH = onDone && states ? NODE_H + 40 : NODE_H
   const height = Math.max(1, layout.rows) * (nodeH + GAP_Y) - GAP_Y + PAD * 2
   const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
-  const perCol = new Map<number, number>()
-  for (const n of nodes) { const c = layout.at.get(n.id)!.col; perCol.set(c, (perCol.get(c) ?? 0) + 1) }
+  const scale = avail ? Math.max(MIN_SCALE, Math.min(1, avail / width)) : 1
   const pos = (n: FlowNode) => {
     const { col, row } = layout.at.get(n.id)!
-    const k = perCol.get(col) ?? 1
-    const top = PAD + ((layout.rows - k) * (nodeH + GAP_Y)) / 2
-    return { x: PAD + col * (NODE_W + GAP_X), y: top + row * (nodeH + GAP_Y) }
+    return { x: PAD + col * (NODE_W + GAP_X), y: PAD + row * (nodeH + GAP_Y) }
   }
   const byId = new Map(nodes.map(n => [n.id, n]))
   const reached = (n: FlowNode) => !states || states.get(n.id) === 'done' || states.get(n.id) === 'skipped'
 
+  // "Do together": two nodes of one column, one right under the other, that the flow offers to put together.
+  const pairs: [FlowNode, FlowNode][] = []
+  if (onMerge) {
+    const cols = new Map<number, FlowNode[]>()
+    for (const n of nodes) { const c = layout.at.get(n.id)!.col; cols.set(c, [...(cols.get(c) ?? []), n]) }
+    for (const list of cols.values()) {
+      const sorted = [...list].sort((a, b) => layout.at.get(a.id)!.row - layout.at.get(b.id)!.row)
+      for (let i = 1; i < sorted.length; i++) if (offerTogether(sorted[i - 1], sorted[i])) pairs.push([sorted[i - 1], sorted[i]])
+    }
+  }
+
   return (
-    <div className="overflow-x-auto" role="group" aria-label={ariaLabel ?? t('flow.title')}>
-      <div className="relative" style={{ width, height, minWidth: width }}>
-        <svg aria-hidden="true" width={width} height={height} className="absolute inset-0">
-          {layout.edges.map(e => {
-            const a = byId.get(e.from)!, b = byId.get(e.to)!
-            const pa = pos(a), pb = pos(b)
-            const sx = pa.x + NODE_W, sy = pa.y + nodeH / 2, tx = pb.x - 4, ty = pb.y + nodeH / 2
-            const mx = (sx + tx) / 2
-            const color = e.itemIds.length > 1 ? SHARED : colorOf(e.itemIds[0])
-            return (
-              <g key={`${e.from}>${e.to}`} data-edge={`${a.stageKey}>${b.stageKey}`}>
-                <path d={`M${sx} ${sy} C${mx} ${sy} ${mx} ${ty} ${tx} ${ty}`} fill="none" stroke={color} strokeWidth={2.5}
-                  strokeLinecap="round" strokeDasharray={reached(a) ? undefined : '5 5'} />
-                <path d={`M${tx - 6} ${ty - 5} L${tx} ${ty} L${tx - 6} ${ty + 5}`} fill="none" stroke={color} strokeWidth={2.5}
-                  strokeLinecap="round" strokeLinejoin="round" />
-              </g>
-            )
-          })}
-        </svg>
-        {nodes.map(n => {
-          const p = pos(n)
-          const state = states?.get(n.id) ?? (n.skipped ? 'skipped' : null)
-          const stage = labels.stage(n.stageKey)
-          const doer = doerLine(n, labels)
-          const dots = items.filter(i => n.itemIds.includes(i.id))
-          const done = state === 'done'
-          const now = state === 'now'
-          const tone = done
-            ? 'border border-emerald-300 bg-emerald-50 text-ink'
-            : now ? 'border-2 border-accent bg-bg-card shadow-panel'
-              : state === 'skipped' ? 'border border-dashed border-ink-faint/50 bg-bg-card opacity-70'
-                : 'border border-ink-faint/30 bg-bg-card'
-          // Done sits in the footer, in place of the state (it says what it does: "Mark done").
-          const doneBtn = !onNode && now && onDone && canDone?.(n) ? (
-            <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-              aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-              className="w-full min-h-[30px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
-              {t('flow.done')}
-            </button>
-          ) : null
-          const body = (
-            <>
-              <span className="flex items-center gap-2 min-w-0">
-                {stage.icon && <WivoIcon name={stage.icon} size={18} className={done ? 'text-emerald-700' : now ? 'text-accent' : 'text-ink-soft'} />}
-                <span className={`truncate text-[14px] font-bold ${state === 'skipped' ? 'line-through text-ink-muted' : 'text-ink'}`}>{stage.label}</span>
-              </span>
-              <span className="flex items-center gap-1.5 text-xs text-ink-soft min-w-0">
-                <span className="flex flex-shrink-0">
-                  {dots.map((d, i) => (
-                    <span key={d.id} aria-hidden="true" className="w-2.5 h-2.5 rounded-full border border-bg-card" style={{ background: d.color, marginLeft: i ? -4 : 0 }} />
-                  ))}
-                </span>
-                <span className="truncate">{itemsLine(n, items)}</span>
-              </span>
-              <span className="flex items-center justify-between gap-1.5 min-w-0">
+    <div ref={outer} className={avail && width * MIN_SCALE > avail ? 'overflow-x-auto' : ''} role="group" aria-label={ariaLabel ?? t('flow.title')}>
+      <div style={{ width: width * scale, height: height * scale }}>
+        <div className="relative" style={{ width, height, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}>
+          <svg aria-hidden="true" width={width} height={height} className="absolute inset-0">
+            {layout.edges.map(e => {
+              const a = byId.get(e.from)!, b = byId.get(e.to)!
+              const pa = pos(a), pb = pos(b)
+              const sx = pa.x + NODE_W, sy = pa.y + nodeH / 2, tx = pb.x - 4, ty = pb.y + nodeH / 2
+              const mx = (sx + tx) / 2
+              const color = e.itemIds.length > 1 ? SHARED : colorOf(e.itemIds[0])
+              return (
+                <g key={`${e.from}>${e.to}`} data-edge={`${a.stageKey}>${b.stageKey}`}>
+                  <path d={`M${sx} ${sy} C${mx} ${sy} ${mx} ${ty} ${tx} ${ty}`} fill="none" stroke={color} strokeWidth={2.5}
+                    strokeLinecap="round" strokeDasharray={reached(a) ? undefined : '5 5'} />
+                  <path d={`M${tx - 6} ${ty - 5} L${tx} ${ty} L${tx - 6} ${ty + 5}`} fill="none" stroke={color} strokeWidth={2.5}
+                    strokeLinecap="round" strokeLinejoin="round" />
+                </g>
+              )
+            })}
+          </svg>
+          {nodes.map(n => {
+            const p = pos(n)
+            const state = states?.get(n.id) ?? (n.skipped ? 'skipped' : null)
+            const stage = labels.stage(n.stageKey)
+            const doer = doerLine(n, labels)
+            const colors = items.filter(i => n.itemIds.includes(i.id)).map(i => i.color)
+            const single = colors.length === 1 ? colors[0] : null
+            const look = nodeLook(state, single)
+            const done = state === 'done'
+            const now = state === 'now'
+            // "Mark done" sits under the doer, in place of the state.
+            const doneBtn = !onNode && now && onDone && canDone?.(n) ? (
+              <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
+                aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
+                className="w-full min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
+                {t('flow.done')}
+              </button>
+            ) : null
+            const body = (
+              <>
+                {!single && colors.length > 1 && <Strip colors={colors} />}
                 <span className="flex items-center gap-1.5 min-w-0">
-                  <span aria-hidden="true" className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-bg-sidebar text-ink-soft text-[10px] font-bold flex items-center justify-center">
-                    {doer.first?.named ? initials(doer.first.name) : '·'}
-                  </span>
-                  <span className="truncate text-[12.5px] text-ink">{doer.text}</span>
+                  {stage.icon && <WivoIcon name={stage.icon} size={16} style={{ color: stage.hex ?? undefined }} className="flex-shrink-0" />}
+                  <span className="truncate text-[13px] font-bold text-ink">{stage.label}</span>
                 </span>
-                {state && !doneBtn && (
-                  <span className={`flex-shrink-0 text-xs font-bold ${done ? 'text-emerald-700' : now ? 'text-accent' : 'text-ink-muted'}`}>
-                    {done && <Check size={12} className="inline -mt-0.5 mr-0.5" aria-hidden="true" />}{t(STATE_KEY[state])}
+                <span className="truncate text-[11.5px] text-ink-soft">{itemsLine(n, items)}</span>
+                <span className="flex items-center justify-between gap-1 min-w-0">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <span aria-hidden="true" className="w-5 h-5 flex-shrink-0 rounded-full bg-bg-card/80 border border-ink-faint/30 text-ink-soft text-[9px] font-bold flex items-center justify-center">
+                      {doer.first?.named ? initials(doer.first.name) : '·'}
+                    </span>
+                    <span className="truncate text-[12px] text-ink">{doer.text}</span>
                   </span>
-                )}
-              </span>
-              {doneBtn}
-            </>
-          )
-          const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH }
-          const cls = `absolute rounded-2xl px-3 py-2.5 flex flex-col ${nodeH > NODE_H ? 'gap-2.5' : 'justify-between'} text-left ${tone} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
-          if (onNode) {
-            return (
+                  {state && !doneBtn && (
+                    <span className={`flex-shrink-0 text-[11px] font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>
+                  )}
+                </span>
+                {doneBtn}
+                {done && <DoneTick />}
+              </>
+            )
+            const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH, background: look.background }
+            const cls = `absolute rounded-xl px-2.5 pt-2 pb-1.5 flex flex-col ${nodeH > NODE_H ? 'gap-1' : 'justify-between'} text-left ${look.border} ${!single && state !== 'skipped' ? 'bg-bg-card' : ''} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
+            const node = onNode ? (
               <button key={n.id} type="button" data-node={n.stageKey} style={box} aria-haspopup="dialog" aria-expanded={selectedId === n.id}
                 aria-label={t('flow.editNode', { step: stage.label, items: itemsLine(n, items) })}
                 className={`${cls} hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                 onClick={e => onNode(n, e.currentTarget.getBoundingClientRect())}>
                 {body}
               </button>
+            ) : (
+              <div key={n.id} data-node={n.stageKey} style={box} className={cls}>{body}</div>
             )
-          }
-          return (
-            <div key={n.id} data-node={n.stageKey} style={box} className={cls}>
-              {body}
-            </div>
-          )
-        })}
+            if (!(onSplit && n.itemIds.length > 1 && !n.doneAt)) return node
+            return [
+              node,
+              <button key={`${n.id}-split`} type="button" className={`absolute ${PILL}`} style={{ left: p.x + NODE_W - 62, top: p.y - 12 }}
+                title={t('flow.splitNode', { step: stage.label })} aria-label={t('flow.splitNode', { step: stage.label })}
+                onClick={() => onSplit(n)}>
+                <Unlink size={12} aria-hidden="true" /> {t('flow.splitShort')}
+              </button>,
+            ]
+          })}
+          {pairs.map(([a, b]) => {
+            const pa = pos(a), pb = pos(b)
+            const label = t('flow.doTogether', { step: labels.stage(a.stageKey).label })
+            return (
+              <button key={`${a.id}+${b.id}`} type="button" data-together={a.stageKey} className={`absolute ${PILL}`}
+                style={{ left: pa.x + NODE_W / 2 - 22, top: (pa.y + nodeH + pb.y) / 2 - 12 }}
+                title={label} aria-label={label} onClick={() => onMerge?.(a, b)}>
+                <Link2 size={12} aria-hidden="true" />+
+              </button>
+            )
+          })}
+        </div>
       </div>
     </div>
   )
 }
 
-/** The flow as a list, top to bottom: the phone. Nodes of one column stand side by side. */
+/** The flow as a list, top to bottom: the phone. Nodes of one column stand side by side, in lane order. */
 export function FlowList({
-  nodes, items, labels, states, onDone, canDone, busyId, onNode,
+  nodes, items, labels, states, onDone, canDone, busyId, onNode, onMerge, onSplit,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -187,6 +266,8 @@ export function FlowList({
   canDone?: (node: FlowNode) => boolean
   busyId?: string | null
   onNode?: (node: FlowNode, at: DOMRect) => void
+  onMerge?: (a: FlowNode, b: FlowNode) => void
+  onSplit?: (node: FlowNode) => void
 }) {
   const layout = layoutFlow(nodes, items.map(i => i.id))
   const cols: FlowNode[][] = []
@@ -194,48 +275,64 @@ export function FlowList({
     const c = layout.at.get(n.id)!.col
     ;(cols[c] ??= []).push(n)
   }
+  for (const c of cols) c?.sort((a, b) => layout.at.get(a.id)!.row - layout.at.get(b.id)!.row)
   return (
     <ol className="flex flex-col gap-2" aria-label={t('flow.title')}>
       {cols.map((col, ci) => (
         <li key={ci} className="flex flex-col gap-2">
           {ci > 0 && <span aria-hidden="true" className="self-center text-ink-faint leading-none">↓</span>}
-          <div className={`grid gap-2 ${col.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className={`grid gap-2 ${col.length >= 3 ? 'grid-cols-3' : col.length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {col.map(n => {
               const state = states?.get(n.id) ?? (n.skipped ? 'skipped' : null)
               const stage = labels.stage(n.stageKey)
               const now = state === 'now'
-              const dots = items.filter(i => n.itemIds.includes(i.id))
+              const colors = items.filter(i => n.itemIds.includes(i.id)).map(i => i.color)
+              const single = colors.length === 1 ? colors[0] : null
+              const look = nodeLook(state, single)
               const inner = (
                 <>
+                  {!single && colors.length > 1 && <Strip colors={colors} />}
                   <span className="flex items-center gap-2">
-                    {stage.icon && <WivoIcon name={stage.icon} size={18} />}
-                    <span className={`font-bold text-[15px] ${state === 'skipped' ? 'line-through text-ink-muted' : 'text-ink'}`}>{stage.label}</span>
-                    {state && <span className={`ml-auto text-xs font-bold ${state === 'done' ? 'text-emerald-700' : now ? 'text-accent' : 'text-ink-muted'}`}>{t(STATE_KEY[state])}</span>}
+                    {stage.icon && <WivoIcon name={stage.icon} size={18} style={{ color: stage.hex ?? undefined }} />}
+                    <span className="font-bold text-[15px] text-ink">{stage.label}</span>
+                    {state && <span className={`ml-auto text-xs font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>}
                   </span>
-                  <span className="flex items-center gap-1.5 text-sm text-ink-soft">
-                    {dots.map(d => <span key={d.id} aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ background: d.color }} />)}
-                    <span className="truncate">{itemsLine(n, items)}</span>
-                  </span>
+                  <span className="truncate text-sm text-ink-soft">{itemsLine(n, items)}</span>
                   <span className="text-sm text-ink">{doerLine(n, labels).text}</span>
+                  {state === 'done' && <DoneTick />}
                 </>
               )
-              const cls = `rounded-xl p-3 flex flex-col gap-1 text-left ${state === 'done' ? 'border border-emerald-300 bg-emerald-50'
-                : now ? 'border-2 border-accent bg-bg-card' : 'border border-ink-faint/30 bg-bg-card'}`
-              return onNode ? (
-                <button key={n.id} type="button" className={`${cls} min-h-[44px]`} onClick={e => onNode(n, e.currentTarget.getBoundingClientRect())}>{inner}</button>
-              ) : (
-                <div key={n.id} className={cls}>
-                  {inner}
-                  {now && onDone && canDone?.(n) && (
-                    <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-                      className="mt-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
-                      {t('flow.done')}
+              const cls = `relative overflow-visible rounded-xl p-3 pt-3.5 flex flex-col gap-1 text-left ${look.border} ${!single && state !== 'skipped' ? 'bg-bg-card' : ''}`
+              return (
+                <div key={n.id} className="flex flex-col gap-1.5">
+                  {onNode ? (
+                    <button type="button" className={`${cls} min-h-[44px]`} style={{ background: look.background }}
+                      onClick={e => onNode(n, e.currentTarget.getBoundingClientRect())}>{inner}</button>
+                  ) : (
+                    <div className={cls} style={{ background: look.background }}>
+                      {inner}
+                      {now && onDone && canDone?.(n) && (
+                        <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
+                          className="mt-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
+                          {t('flow.done')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {onSplit && n.itemIds.length > 1 && !n.doneAt && (
+                    <button type="button" className={`${PILL} self-start h-9`} onClick={() => onSplit(n)}>
+                      <Unlink size={14} aria-hidden="true" /> {t('flow.splitNode', { step: stage.label })}
                     </button>
                   )}
                 </div>
               )
             })}
           </div>
+          {onMerge && col.slice(1).map((b, i) => offerTogether(col[i], b) && (
+            <button key={`${col[i].id}+${b.id}`} type="button" className={`${PILL} self-center h-9`} onClick={() => onMerge(col[i], b)}>
+              <Link2 size={14} aria-hidden="true" /> {t('flow.doTogether', { step: labels.stage(b.stageKey).label })}
+            </button>
+          ))}
         </li>
       ))}
     </ol>

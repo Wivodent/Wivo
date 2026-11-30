@@ -36,7 +36,7 @@ import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
 import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CasePanel'
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { flowForCreate } from '../components/NewJobWizard/case/useCaseFlow'
-import { QuickJobs } from '../components/NewJobWizard/case/QuickJobs'
+import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
 import { describeError } from '../components/Patients/errors'
@@ -147,7 +147,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
 
       {/* The case: brushes, the chart, quick jobs. */}
       <div className="card p-3 space-y-3">
-        <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} />
+        <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} sheet />} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.upper)}>{t('caseEditor.upper')}</button>
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.lower)}>{t('caseEditor.lower')}</button>
@@ -159,7 +159,6 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
-        <QuickJobs editor={editor} />
       </div>
 
       {/* The Case list. */}

@@ -25,7 +25,7 @@ import {
 } from '@shared/case'
 import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
 import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
-import { buildFlow, nodeStates, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
+import { buildFlow, mergeNodes, nodeStates, setNodeSkipped, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
 interface Preview {
   title: string
@@ -42,7 +42,7 @@ interface Preview {
   /** The ridge lines, tooth centres and number anchors drawn over the map. */
   debug?: boolean
   /** A case flow instead of the chart (docs/WORK-STEPS-PLAN.md §13). */
-  flow?: { nodes: FlowNode[]; items: FlowItemInfo[]; progress?: boolean; phone?: boolean }
+  flow?: { nodes: FlowNode[]; items: FlowItemInfo[]; progress?: boolean; phone?: boolean; edit?: boolean }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -61,14 +61,15 @@ const altMissing = (mode: 28 | 32) => {
 
 // ─── The case flow ──────────────────────────────────────────────────────────
 const FLOW_ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
-const FLOW_STAGES: Record<string, { label: string; icon: 'design' | 'printing' | 'cleaning' | 'layering' | 'milling' | 'glazing' | 'done' }> = {
-  disain: { label: 'Design', icon: 'design' }, print: { label: 'Printing', icon: 'printing' },
-  puhastus: { label: 'Cleaning', icon: 'cleaning' }, kihtimine: { label: 'Layering', icon: 'layering' },
-  freesimine: { label: 'Milling', icon: 'milling' }, glasuur: { label: 'Glazing', icon: 'glazing' }, valmis: { label: 'Done', icon: 'done' },
+const FLOW_STAGES: Record<string, { label: string; icon: 'design' | 'printing' | 'cleaning' | 'layering' | 'milling' | 'glazing' | 'done'; hex: string }> = {
+  disain: { label: 'Design', icon: 'design', hex: '#6366F1' }, print: { label: 'Printing', icon: 'printing', hex: '#0EA5E9' },
+  puhastus: { label: 'Cleaning', icon: 'cleaning', hex: '#14B8A6' }, kihtimine: { label: 'Layering', icon: 'layering', hex: '#D946EF' },
+  freesimine: { label: 'Milling', icon: 'milling', hex: '#F97316' }, glasuur: { label: 'Glazing', icon: 'glazing', hex: '#EAB308' },
+  valmis: { label: 'Done', icon: 'done', hex: '#22C55E' },
 }
 const FLOW_PEOPLE: Record<string, string> = { mari: 'Mari Tamm', jaan: 'Jaan Kask', tehnik: 'Tehnik', anna: 'Anna Lepp', luks: 'Dr. Luks' }
 const flowLabels: FlowLabels = {
-  stage: k => ({ label: FLOW_STAGES[k]?.label ?? k, icon: (FLOW_STAGES[k]?.icon ?? null) as never }),
+  stage: k => ({ label: FLOW_STAGES[k]?.label ?? k, icon: (FLOW_STAGES[k]?.icon ?? null) as never, hex: FLOW_STAGES[k]?.hex }),
   person: id => (FLOW_PEOPLE[id] ? { name: FLOW_PEOPLE[id], named: true } : null),
 }
 const VENEERS: FlowItemInfo = { id: 'V', color: ITEM_COLORS[0], label: 'Veneers 13–11' }
@@ -78,11 +79,22 @@ const boardSteps: FlowSteps = {
   V: { type: 'Laminaat', steps: steps([['disain', 'mari'], ['print', 'tehnik'], ['puhastus', 'tehnik'], ['kihtimine', 'anna'], ['glasuur', 'tehnik'], ['valmis', 'luks']]) },
   C: { type: 'Kroon', steps: steps([['disain', 'jaan'], ['print', 'tehnik'], ['puhastus', 'tehnik'], ['freesimine', 'tehnik'], ['glasuur', 'tehnik'], ['valmis', 'luks']]) },
 }
-const boardFlow = buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER)
+/** The board as drawn: printing, cleaning, glazing and the last step done together (split is the default). */
+const sharedSteps = (() => {
+  let st = boardSteps
+  for (const key of ['print', 'puhastus', 'glasuur', 'valmis']) {
+    const [a, b] = buildFlow(st, ['V', 'C'], FLOW_ORDER).filter(n => n.stageKey === key)
+    st = mergeNodes(st, a, b)
+  }
+  return st
+})()
+const boardFlow = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER)
 const doneUpTo = (nodes: FlowNode[], n: number) => nodes.map((x, i) => (i < n ? { ...x, doneAt: '2026-11-30' } : x))
 
 export const PREVIEWS: Record<string, Preview> = {
-  'flow-plan': { title: 'Case flow, Add Job: veneers and a crown (two designs, a branch, merged at glazing)', kase: EMPTY_CASE, mode: 28, flow: { nodes: boardFlow, items: [VENEERS, CROWN] } },
+  'flow-split': { title: 'Case flow, Add Job, as built: every item its own lane; same step, same doer: "Do together"', kase: EMPTY_CASE, mode: 28, flow: { nodes: buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN], edit: true } },
+  'flow-plan': { title: 'Case flow, Add Job: put together by hand (two designs, a branch, merged at glazing), one skipped', kase: EMPTY_CASE, mode: 28,
+    flow: { nodes: (() => { const n = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER); return buildFlow(setNodeSkipped(sharedSteps, n.find(x => x.stageKey === 'freesimine')!, true), ['V', 'C'], FLOW_ORDER) })(), items: [VENEERS, CROWN], edit: true } },
   'flow-progress': { title: 'Case flow, job page: 3 of 8 done, cleaning now', kase: EMPTY_CASE, mode: 28, flow: { nodes: doneUpTo(boardFlow, 3), items: [VENEERS, CROWN], progress: true } },
   'flow-parallel': { title: 'Case flow, job page: layering and milling at once', kase: EMPTY_CASE, mode: 28, flow: { nodes: doneUpTo(boardFlow, 4), items: [VENEERS, CROWN], progress: true } },
   'flow-shared': {
@@ -90,6 +102,7 @@ export const PREVIEWS: Record<string, Preview> = {
     kase: EMPTY_CASE, mode: 28,
     flow: { nodes: buildFlow({ V: { ...boardSteps.V, steps: boardSteps.V.steps.map(x => (x.key === 'disain' ? { ...x, people: ['jaan'] } : x.key === 'glasuur' ? { ...x, skipped: true } : x)) }, C: { ...boardSteps.C, steps: boardSteps.C.steps.map(x => (x.key === 'glasuur' ? { ...x, skipped: true } : x)) } }, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN] },
   },
+  'flow-fit': { title: 'Case flow in a narrow card (900 px): scaled to fit, no sideways scroll', kase: EMPTY_CASE, mode: 28, width: 900, flow: { nodes: doneUpTo(boardFlow, 4), items: [VENEERS, CROWN], progress: true } },
   'flow-phone': { title: 'Case flow on the phone: a list, branches side by side', kase: EMPTY_CASE, mode: 28, width: 360, flow: { nodes: doneUpTo(boardFlow, 4), items: [VENEERS, CROWN], progress: true, phone: true } },
 
   'empty-28': { title: 'Empty, 28 teeth', kase: EMPTY_CASE, mode: 28 },
@@ -164,7 +177,8 @@ function Page() {
         {p.flow ? (p.flow.phone
           ? <FlowList nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined} onDone={() => {}} canDone={() => true} />
           : <FlowGraph nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined}
-              onDone={() => {}} canDone={n => n.people.includes('tehnik')} onNode={p.flow.progress ? undefined : () => {}} />) : <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
+              onDone={() => {}} canDone={n => n.people.includes('tehnik')} onNode={p.flow.progress ? undefined : () => {}}
+              onMerge={p.flow.edit ? () => {} : undefined} onSplit={p.flow.edit ? () => {} : undefined} />) : <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
           activeId={p.editing != null ? p.kase.items[p.editing]?.id ?? null : null} mirror={!!p.mirror}
           chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />}
       </div>
