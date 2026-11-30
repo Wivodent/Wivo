@@ -1027,17 +1027,15 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
         {/* Read-only view of an existing job — the form is one click away */}
         {job && !editing ? (
           <>
-            {/* The flow (or the Simple bar), with Mark done, always in view (§14.1 7): outside the
-                scrolling body. Its own scroll past 45 % of the window, so a tall flow never hides the rest. */}
-            <div className="flex-shrink-0 max-h-[45vh] overflow-y-auto bg-nav-bg pb-3 border-b border-ink-faint/15">
+            {/* One scroll for the whole page (Kevin, 2026-11-30): the flow (or the Simple bar) at the top,
+                at its full height, scrolls away with the rest; nothing is pinned, nothing overlaps. */}
+            <div className="flex-1 overflow-y-auto bg-nav-bg">
               <JobTimeline
                 job={job}
                 status={activeRev?.status ?? job.status}
                 isRevision={!!activeRev}
                 finishedAt={activeRev ? (activeRev.deadline ?? null) : undefined}
               />
-            </div>
-            <div className="flex-1 overflow-y-auto bg-nav-bg">
               {/* The chosen options and who makes each (sql/130). */}
               {!activeRev && <OptionDoers job={job} className="mx-5 mt-3 px-5 py-3 bg-bg-card rounded-xl" />}
               {/* At the last stage and still at the lab: send it (and tell the client, if it is an order). */}

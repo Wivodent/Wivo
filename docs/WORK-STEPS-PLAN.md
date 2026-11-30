@@ -978,3 +978,31 @@ Commits on `testing`.
    - `viewers_off_clinic` = 0.
    `viewers` stays 0 until someone uses Give access; `viewers_who_left`,
    `waiting_mentions` and `files_by_doers` may be any number.
+
+### 14.8 From testing (Kevin, 2026-11-30)
+
+1. **Step 3:** "Who makes what" (technician / designer) is gone for a case.
+   - The job's `assigned_to` and `designed_by` are filled from the flow
+     (`flowDoers`): the design steps' doer is the designer, the other steps'
+     doer the technician; with several, the one on a current node, else the
+     first.
+   - They are set at creation, and again whenever Edit flow is saved.
+   - Production details on the job page shows the flow's people.
+2. **"Same for all items" in the item editor** also covers shade, material,
+   method and machine (`CaseItem.own`; `setSharedField`, `setFieldOwn`).
+   - An edit reaches every item of the same kind that shares the field, and
+     each picks its work type again unless it was chosen by hand.
+   - Unticking keeps this item's value as its own; ticking again takes the
+     shared value.
+3. **The job page scrolls as one page:** the flow is no longer pinned and
+   has no height cap; it scrolls away with the rest. The same goes for Add
+   Job steps 2 and 3.
+4. **Nodes are larger,** and a step's name and a person's name may take two
+   lines each: nothing is cut.
+5. **The Conversation looks like a messenger:**
+   - mine on the right in the accent colour, others on the left with face
+     and name;
+   - bubbles at most 70 % wide, the time under each;
+   - one person's consecutive messages grouped;
+   - a small step chip in the bubble;
+   - handovers stay full-width system cards.

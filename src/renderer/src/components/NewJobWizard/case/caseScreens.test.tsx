@@ -229,13 +229,25 @@ describe('the panel', () => {
     expect(html).toContain(t('caseEditor.designIndividual'))
   })
 
+  it('shade, material, method and machine are "Same for all items" (ticked) while another item shares them; an item keeping its own: unticked', async () => {
+    const { setFieldOwn } = await import('@shared/case')
+    const ticked = (html: string) => (html.match(/<input type="checkbox" class="h-4 w-4" checked=""/g) ?? []).length
+    expect(ticked(renderToStaticMarkup(<CasePanel editor={editor(0)} catalog={catalog} types={TYPES} colorOf={colorOf} />))).toBe(4)
+    const own = setFieldOwn(c, c.items[0].id, 'material', true)
+    const ed = { ...(editor(0) as unknown as Record<string, unknown>), kase: own, active: own.items[0] } as never
+    const html = renderToStaticMarkup(<CasePanel editor={ed} catalog={catalog} types={TYPES} colorOf={colorOf} />)
+    expect(ticked(html)).toBe(3)
+    expect(html.split(t('caseEditor.sameForAllItems')).length - 1).toBe(4)
+  })
+
   const job = { dieShade: 'ND2', glaze: 'Matt', texture: null }
   const jobFinish = { value: job, onChange: () => {} }
 
   it('the item editor has More, closed: stump shade, glaze and texture are behind it', () => {
     const html = renderToStaticMarkup(<CasePanel editor={editor(0)} catalog={catalog} types={TYPES} colorOf={colorOf} jobFinish={jobFinish} />)
     expect(html).toMatch(new RegExp(`aria-expanded="false"[^>]*>(?:(?!</button>).)*${t('caseEditor.more')}`, 's'))
-    expect(html).not.toContain(t('caseEditor.sameForAllItems'))
+    // Closed: its own "Same for all items" is not drawn; the four of material, method, machine and shade are.
+    expect(html.split(t('caseEditor.sameForAllItems')).length - 1).toBe(4)
     expect(html).not.toContain('data-die-shade')
     // Closed, it says what is set: the job's values while the item follows the job.
     expect(html).toContain(`ND2 · ${t('wizard.matte')}`)
@@ -347,5 +359,16 @@ describe('quick jobs on their own (the phone, the Network form)', () => {
     const wax = html.split('data-quick-job="wax_up"')[1].split('</li>')[0]
     expect(wax).not.toContain('disabled=""')
     expect(renderToStaticMarkup(<QuickJobs editor={editor} showTitle={false} />)).not.toContain('<h3')
+  })
+})
+
+describe('the technician and designer of a new case job come from its flow', () => {
+  it('the design steps\' doer is the designer, the other steps\' the technician', async () => {
+    const { doersForCreate } = await import('./useCaseFlow')
+    const c = sampleCase()
+    const flowSteps = Object.fromEntries(c.items.map(i => [i.id, { type: 'x', steps: [{ key: 'disain', people: ['anna'] }, { key: 'freesimine', people: ['jaan'] }] }]))
+    const stages = [{ key: 'disain', label: 'Disain' }, { key: 'freesimine', label: 'Freesimine' }]
+    expect(doersForCreate({ case: c, flowSteps }, stages)).toEqual({ assigned_to: 'jaan', designed_by: 'anna' })
+    expect(doersForCreate({ case: EMPTY_CASE, flowSteps }, stages)).toEqual({})
   })
 })

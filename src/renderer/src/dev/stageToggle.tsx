@@ -39,14 +39,17 @@ const chat = q.get('chat') === '1'
 if (q.get('theme') === 'contrast') document.documentElement.dataset.theme = 'contrast'
 /** ?chat=1: a few messages on the job, its steps and a handover (the Conversation and the step bubbles, to look at). */
 const MESSAGES = chat ? [
-  { id: 'm1', body: 'Patient wants it a bit brighter than A2.', author_id: 'p-te', author_name: 'Tehnik', author_org: null, is_question: false,
-    resolved_at: null, created_at: '2026-11-30T09:12:00Z', edited_at: null, mine: false, file_id: null, file_name: null, file_type: null, mentions: [] },
+  { id: 'm1', body: 'Patient wants it a bit brighter than A2.', author_id: 'p-me', author_name: 'Me', author_org: null, is_question: false,
+    resolved_at: null, created_at: '2026-11-30T09:12:00Z', edited_at: null, mine: true, file_id: null, file_name: null, file_type: null, mentions: [] },
   { id: 'm2', body: 'Design done. @Mari-Liis margin on 12 is thin, print it slow.', author_id: 'p-te', author_name: 'Tehnik', author_org: null,
     is_question: false, resolved_at: null, created_at: '2026-11-30T11:40:00Z', edited_at: null, mine: false, file_id: 'f1', file_name: 'FUL-26-0135_veneers.stl',
     file_type: 'design', job_stage_id: 'row-disain-i1', stage_key: 'disain', kind: 'comment', mentions: ['p-ma'] },
   { id: 'm3', body: 'Margin on 12 is thin, print it slow.', author_id: 'p-te', author_name: 'Tehnik', author_org: null, is_question: false,
     resolved_at: null, created_at: '2026-11-30T11:41:00Z', edited_at: null, mine: false, file_id: null, file_name: null, file_type: null,
     job_stage_id: 'row-print-i1', stage_key: 'print', kind: 'handover', handover_from: 'row-disain-i1', handover_from_key: 'disain', mentions: [] },
+  { id: 'm2b', body: 'And the 21 a touch more translucent.', author_id: 'p-te', author_name: 'Tehnik', author_org: null, is_question: false,
+    resolved_at: null, created_at: '2026-11-30T11:42:00Z', edited_at: null, mine: false, file_id: null, file_name: null, file_type: null,
+    job_stage_id: 'row-disain-i1', stage_key: 'disain', kind: 'comment', mentions: [] },
   { id: 'm4', body: 'Glaze glossy or natural on the crown?', author_id: 'p-ma', author_name: 'Mari-Liis', author_org: null, is_question: true,
     resolved_at: null, created_at: '2026-11-30T14:20:00Z', edited_at: null, mine: false, file_id: null, file_name: null, file_type: null,
     job_stage_id: 'row-print-i2', stage_key: 'print', kind: 'comment', mentions: [] },

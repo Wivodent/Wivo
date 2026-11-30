@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   EMPTY_CASE, applyRestoration, togglePontic, toggleImplant, markMissing, resetTeeth, removeItemsAt, sameAsTooth, copyItemSettings, canCopySettings,
+  sharingItems, setSharedField, setFieldOwn, ownsField,
   caseProblems, ownerOf, teethOf, ponticsOf, implantsOf, hasScrewAccess, updateItem,
   span, spansByArch, teethLabel, isContiguous, chartOrder,
   quickJobSteps, quickJobAsks, quickJobArches, ownFinish, shareFinish, finishOf, hasFinish, takesFinish, workTypeFor, restorationOfType, normaliseCatalog, DEFAULT_CATALOG, materialLabel, newCatalogId,
@@ -281,5 +282,39 @@ describe('catalog', () => {
     expect(materialLabel({ manufacturer: 'Ivoclar', product: 'IPS e.max CAD' })).toBe('Ivoclar IPS e.max CAD')
     expect(materialLabel({ manufacturer: 'Generic', product: 'PMMA' })).toBe('PMMA')
     expect(newCatalogId('IPS e.max CAD', ['ips-e-max-cad'])).toBe('ips-e-max-cad-2')
+  })
+})
+
+describe('"Same for all items": shade, material, method, machine', () => {
+  const sample = () => {
+    let s = apply(EMPTY_CASE, [11, 21], 'crown', { too: 'Kroon', shade: { base: 'A2' } })
+    s = apply(s, [24, 25, 26], 'bridge', { too: 'Sild', shade: { base: 'A2' } })
+    return apply(s, [16], 'night_guard', { too: 'Öökaitse' })
+  }
+
+  it('an edit reaches every item of the same kind sharing it, never a night guard', () => {
+    const s = sample()
+    const [crown, bridge, guard] = s.items
+    expect(sharingItems(s, crown, 'shade').map(i => i.id)).toEqual([bridge.id])
+    const r = setSharedField(s, crown.id, 'shade', { shade: { base: 'B1', incisal: 'I1' } })
+    expect(r.ids).toEqual([crown.id, bridge.id])
+    expect(r.state.items.map(i => i.shade)).toEqual([{ base: 'B1', incisal: 'I1' }, { base: 'B1', incisal: 'I1' }, guard.shade])
+    const m = setSharedField(s, bridge.id, 'machine', { masina: 'Ceramill Motion' }).state
+    expect(m.items.map(i => i.masina)).toEqual(['Ceramill Motion', 'Ceramill Motion', undefined])
+  })
+
+  it('turning it off keeps the item\'s own value; others no longer reach it; on again it takes the shared one', () => {
+    let s = sample()
+    const [crown, bridge] = s.items
+    s = setFieldOwn(s, bridge.id, 'material', true)
+    expect(ownsField(s.items[1], 'material')).toBe(true)
+    s = setSharedField(s, crown.id, 'material', { materialId: 'katana', materjal: 'KATANA' }).state
+    expect(s.items[1].materjal).toBeUndefined()
+    // Its own edit stays its own.
+    s = setSharedField(s, bridge.id, 'material', { materialId: 'emax', materjal: 'e.max' }).state
+    expect([s.items[0].materjal, s.items[1].materjal]).toEqual(['KATANA', 'e.max'])
+    s = setFieldOwn(s, bridge.id, 'material', false)
+    expect(s.items[1]).toMatchObject({ materialId: 'katana', materjal: 'KATANA' })
+    expect(s.items[1].own).toBeUndefined()
   })
 })

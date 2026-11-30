@@ -13,7 +13,7 @@ import { X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { caseOfJob, type CaseItem } from '@shared/case'
 import {
-  buildFlow, flowPayload, flowProgress, isFlowJob, mergeNodes, nodeStates, splitNode, stepsFromNodes, withProgress,
+  buildFlow, flowDoers, flowPayload, flowProgress, isFlowJob, mergeNodes, nodeStates, splitNode, stepsFromNodes, withProgress,
   type FlowNode, type FlowSteps,
 } from '@shared/workflow/flow'
 import type { Job } from '@/types/job'
@@ -21,6 +21,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWorkTypes } from '@/stores/useSettings'
+import { useUpdateJob } from '@/hooks/useJobs'
 import { jobStagesUnavailable, useJobStages, useRefreshJobStages } from '@/lib/jobStages'
 import { flowRowsOf, jobNodes, saveJobFlow } from '@/lib/jobFlow'
 import { describeError } from '../Patients/errors'
@@ -40,7 +41,7 @@ type View = 'flow' | 'simple'
 const TAB = (on: boolean) => `min-h-[34px] px-3.5 rounded-lg text-sm ${on ? 'bg-bg-card shadow-card font-bold text-accent' : 'text-ink-soft hover:text-ink'}`
 
 export function JobSteps({ job, phone = false }: {
-  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & { case_meta?: Job['case_meta'] }
+  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
 }) {
@@ -49,6 +50,7 @@ export function JobSteps({ job, phone = false }: {
   const { types } = useWorkTypes()
   const { data: stages = [] } = useJobStages(job.id)
   const refresh = useRefreshJobStages()
+  const updateJob = useUpdateJob()
   const { labels, people, stageKeys } = useFlowLabels()
   const items: CaseItem[] = useMemo(() => caseOfJob(job, types).items, [job, types])
   const order = useMemo(() => items.map(i => i.id), [items])
@@ -104,6 +106,13 @@ export function JobSteps({ job, phone = false }: {
   const done = (n: FlowNode) => setHandover(n)
   const save = () => run('save', async () => {
     await saveJobFlow(job.id, flowPayload(shown))
+    // The job's own technician and designer follow the flow (pay rules, older screens).
+    const d = flowDoers(shown, k => labels.stage(k).icon === 'design')
+    const patch = {
+      ...(d.technician && d.technician !== job.assigned_to ? { assigned_to: d.technician } : {}),
+      ...(d.designer && d.designer !== job.designed_by ? { designed_by: d.designer } : {}),
+    }
+    if (Object.keys(patch).length && 'updated_at' in job) await updateJob.mutateAsync({ id: job.id, base: job as Job, ...patch })
     setEditing(null)
     setOpen(null)
   })

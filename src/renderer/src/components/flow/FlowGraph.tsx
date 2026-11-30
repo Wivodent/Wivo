@@ -38,8 +38,9 @@ export interface FlowLabels {
   person: (id: string) => FlowPersonInfo | null
 }
 
-export const NODE_W = 156
-export const NODE_H = 80
+// Room for a step's name and a person's name on two lines each: nothing is cut (2026-11-30).
+export const NODE_W = 176
+export const NODE_H = 112
 const GAP_X = 30
 const GAP_Y = 30
 const PAD = 14
@@ -144,7 +145,7 @@ export function FlowGraph({
   const layout = layoutFlow(nodes, order)
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
   // With "Mark done" on the current nodes, every node is a little taller: the button runs full width under the doer.
-  const nodeH = onDone && states ? NODE_H + 40 : NODE_H
+  const nodeH = onDone && states ? NODE_H + 36 : NODE_H
   const height = Math.max(1, layout.rows) * (nodeH + GAP_Y) - GAP_Y + PAD * 2
   const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
   const scale = avail ? Math.max(MIN_SCALE, Math.min(1, avail / width)) : 1
@@ -208,29 +209,28 @@ export function FlowGraph({
             const body = (
               <>
                 {!single && colors.length > 1 && <Strip colors={colors} />}
-                <span className={`flex items-center gap-1.5 min-w-0 ${counts ? 'pr-9' : ''}`}>
-                  {stage.icon && <WivoIcon name={stage.icon} size={16} style={{ color: stage.hex ?? undefined }} className="flex-shrink-0" />}
-                  <span className="truncate text-[13px] font-bold text-ink">{stage.label}</span>
+                {/* The step's name and the doer's may take two lines each: never cut off. */}
+                <span className={`flex items-start gap-1.5 min-w-0 ${counts ? 'pr-9' : ''}`}>
+                  {stage.icon && <WivoIcon name={stage.icon} size={16} style={{ color: stage.hex ?? undefined }} className="mt-0.5 flex-shrink-0" />}
+                  <span className="line-clamp-2 break-words text-[13px] font-bold leading-tight text-ink" title={stage.label}>{stage.label}</span>
                 </span>
-                <span className="truncate text-[11.5px] text-ink-soft">{itemsLine(n, items)}</span>
-                <span className="flex items-center justify-between gap-1 min-w-0">
-                  <span className="flex items-center gap-1 min-w-0">
-                    <span aria-hidden="true" className="w-5 h-5 flex-shrink-0 rounded-full bg-bg-card/80 border border-ink-faint/30 text-ink-soft text-[9px] font-bold flex items-center justify-center">
-                      {doer.first?.named ? initials(doer.first.name) : '·'}
-                    </span>
-                    <span className="truncate text-[12px] text-ink">{doer.text}</span>
+                <span className="truncate text-[11.5px] text-ink-soft" title={itemsLine(n, items)}>{itemsLine(n, items)}</span>
+                <span className="flex items-start gap-1 min-w-0">
+                  <span aria-hidden="true" className="w-5 h-5 flex-shrink-0 rounded-full bg-bg-card/80 border border-ink-faint/30 text-ink-soft text-[9px] font-bold flex items-center justify-center">
+                    {doer.first?.named ? initials(doer.first.name) : '·'}
                   </span>
-                  {state && !doneBtn && (
-                    <span className={`flex-shrink-0 text-[11px] font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>
-                  )}
+                  <span className="line-clamp-2 break-words text-[12px] leading-tight text-ink" title={doer.text}>{doer.text}</span>
                 </span>
-                {doneBtn}
+                {state && !doneBtn && (
+                  <span className={`mt-auto text-[11px] font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>
+                )}
+                {doneBtn && <span className="mt-auto">{doneBtn}</span>}
                 {done && <DoneTick />}
                 {counts && <Bubble n={counts.get(n.rowId ?? n.id) ?? 0} />}
               </>
             )
             const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH, background: look.background }
-            const cls = `absolute rounded-xl px-2.5 pt-2 pb-1.5 flex flex-col ${nodeH > NODE_H ? 'gap-1' : 'justify-between'} text-left ${look.border} ${!single && state !== 'skipped' ? 'bg-bg-card' : ''} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
+            const cls = `absolute rounded-xl px-2.5 pt-2 pb-1.5 flex flex-col gap-1 text-left ${look.border} ${!single && state !== 'skipped' ? 'bg-bg-card' : ''} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
             const node = onNode ? (
               <button key={n.id} type="button" data-node={n.stageKey} style={box} aria-haspopup="dialog" aria-expanded={selectedId === n.id}
                 aria-label={t('flow.editNode', { step: stage.label, items: itemsLine(n, items) })}

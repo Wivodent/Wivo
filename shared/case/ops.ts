@@ -9,7 +9,7 @@
  */
 import {
   CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS,
-  type CaseItem, type CaseSpec, type CaseState, type Finish, type ImplantSpec, type Restoration,
+  type CaseItem, type CaseSpec, type CaseState, type Finish, type ImplantSpec, type Restoration, type SharedField,
 } from './types'
 import { archOf, chartOrder, csv, isContiguous, parseTeeth, rowOf, span, spansByArch } from './teeth'
 
@@ -189,6 +189,56 @@ export function shareFinish(state: CaseState, id: string): CaseState {
       return rest
     }),
   }
+}
+
+// ─── "Same for all items": shade, material, method, machine ─────────────────
+
+const FIELD_KEYS: Record<SharedField, (keyof CaseItem)[]> = {
+  shade: ['shade'], material: ['materialId', 'materjal'], method: ['method'], machine: ['masina'],
+}
+const fieldApplies = (field: SharedField, item: CaseItem) => field !== 'shade' || takesFinish(item.restoration ?? 'other')
+
+/** Does this item keep the field as its own? */
+export const ownsField = (item: CaseItem, field: SharedField): boolean => (item.own ?? []).includes(field)
+
+/**
+ * The other items that share this item's field: of the same kind of work
+ * (canCopySettings: a crown with a bridge, never with a night guard), the
+ * field applies to them, and they do not keep it as their own.
+ */
+export function sharingItems(state: CaseState, item: CaseItem, field: SharedField): CaseItem[] {
+  if (!fieldApplies(field, item)) return []
+  return state.items.filter(o => o.id !== item.id && canCopySettings(item, o) && fieldApplies(field, o) && !ownsField(o, field))
+}
+
+/** An edit of a shared field: this item and every item sharing it get it; an item keeping its own, only itself. Returns the state and the items changed. */
+export function setSharedField(state: CaseState, id: string, field: SharedField, patch: Partial<CaseItem>): { state: CaseState; ids: string[] } {
+  const item = state.items.find(i => i.id === id)
+  if (!item) return { state, ids: [] }
+  const ids = [id, ...(ownsField(item, field) ? [] : sharingItems(state, item, field).map(o => o.id))]
+  const set = new Set(ids)
+  return { state: { ...state, items: state.items.map(i => (set.has(i.id) ? { ...i, ...patch } : i)) }, ids }
+}
+
+/**
+ * "Same for all items" off (`own`): the item keeps its value as its own. On:
+ * it takes the shared value again, from the first item sharing it.
+ */
+export function setFieldOwn(state: CaseState, id: string, field: SharedField, own: boolean): CaseState {
+  const item = state.items.find(i => i.id === id)
+  if (!item || ownsField(item, field) === own) return state
+  const list = own ? [...(item.own ?? []), field] : (item.own ?? []).filter(f => f !== field)
+  const next: CaseItem = { ...item }
+  if (list.length) next.own = list
+  else delete next.own
+  if (!own) {
+    const from = sharingItems(state, item, field)[0]
+    if (from) for (const k of FIELD_KEYS[field]) {
+      if (from[k] === undefined) delete (next as Partial<CaseItem>)[k]
+      else (next as unknown as Record<string, unknown>)[k] = from[k]
+    }
+  }
+  return { ...state, items: state.items.map(i => (i.id === id ? next : i)) }
 }
 
 /** The same implant settings on every implant tooth of an item. */

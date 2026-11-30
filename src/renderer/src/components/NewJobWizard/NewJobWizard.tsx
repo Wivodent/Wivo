@@ -14,7 +14,7 @@
  * initialises to its READ view for a non-null job, so the user lands on the
  * finished job rather than back in another form.
  */
-import { flowForCreate } from './case/useCaseFlow'
+import { flowForCreate, doersForCreate } from './case/useCaseFlow'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { quoteJob } from '@shared/pricing/quote'
@@ -137,11 +137,12 @@ export function NewJobWizard({
       // default one when none was chosen). A clinic with no templates sends none.
       const template = templates.find(x => x.id === wizard.state.templateId) ?? templates.find(x => x.isDefault) ?? null
       const job = await createJob.mutateAsync({
-        input: toJobInput(wizard.state, {
+        // With a case, the technician and designer come from its flow (no pickers on step 3).
+        input: { ...toJobInput(wizard.state, {
           defaultStatus: (stages[0]?.key ?? 'disain') as StageKey,
           quote,
           types,
-        }),
+        }), ...doersForCreate(wizard.state, stages) },
         switches: template ? switchesToSend(template.stages, wizard.state.switches) : {},
         // The case flow (sql/159): each item's steps as nodes. A database without it: the template and stageEdits.
         flow: flowForCreate(wizard.state, stages.map(s => s.key)),

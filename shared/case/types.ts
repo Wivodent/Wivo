@@ -112,6 +112,13 @@ export interface CaseFields {
    * editor's More.
    */
   finish?: Finish
+  /**
+   * The settings this item keeps as its own (Kevin, 2026-11-30): with several
+   * items, shade, material, method and machine are "Same for all items" by
+   * default, and an edit reaches every item of the same kind that shares it.
+   * A field listed here is this item's alone.
+   */
+  own?: SharedField[]
 }
 
 /**
@@ -173,3 +180,7 @@ export interface CaseMeta {
 
 /** Colours for case items, in order; each tells apart from the others and reads white text (≥ 4.5:1). */
 export const ITEM_COLORS = ['#6d4fd8', '#b8580f', '#2563c4', '#0f7a5c', '#c0336d', '#7a5b18', '#0b7487', '#9b3fa8'] as const
+
+/** The item settings that are "Same for all items" unless an item keeps its own (CaseFields.own). */
+export const SHARED_FIELDS = ['shade', 'material', 'method', 'machine'] as const
+export type SharedField = (typeof SHARED_FIELDS)[number]

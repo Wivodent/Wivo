@@ -33,6 +33,7 @@ import { mentionParts, type MentionPerson } from '@/lib/mentions'
 import { useHoldRestart } from '@/lib/restartGuard'
 import { t, dateLocale } from '@/lib/i18n'
 import { doerLine } from '../flow/FlowGraph'
+import { initials } from '@/lib/stageAssign'
 import { neighbourNodes, type JobNodesView } from '../JobDetail/useJobNodes'
 import { MentionInput } from './MentionInput'
 import { useMentionPeople, mentionsToSend } from '@/hooks/useMentionPeople'
@@ -196,56 +197,89 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
       ) : shown.length === 0 ? (
         <p className="text-sm text-ink-muted">{node ? t('chat.noStepMessages') : t('partners.noCommentsYet')}</p>
       ) : (
-        <ul ref={listRef} className="flex flex-col gap-2">
-          {shown.map(m => {
+        <ul ref={listRef} className="flex flex-col">
+          {shown.map((m, idx) => {
             const on = nodeOf(m, view)
             const handover = m.kind === 'handover'
             const fromNode = m.handover_from ? view.nodes.find(n => (n.rowId ?? n.id) === m.handover_from) ?? null : null
             const fromName = fromNode ? view.labels.stage(fromNode.stageKey).label : (m.handover_from_key ? view.labels.stage(m.handover_from_key).label : '')
             const openQ = m.is_question && !m.resolved_at
-            return (
-              <li key={m.id} className={`rounded-xl px-3 py-2 text-sm ${handover
-                ? 'border border-accent/40 bg-accent/5'
-                : openQ ? 'border border-amber-400/60 bg-amber-400/10' : 'bg-bg-sidebar'}`}>
-                {handover && (
-                  <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent-dark">
+            const time = <time dateTime={m.created_at}>{format(new Date(m.created_at), 'd MMM HH:mm', { locale: dateLocale })}</time>
+            const body = (
+              <p className="whitespace-pre-wrap break-words">
+                {mentionParts(m.body, named(m.mentions)).map((p, i) => p.mention
+                  ? <mark key={i} className={`rounded px-0.5 font-semibold ${m.mine ? 'bg-white/25 text-white' : p.mention === me ? 'bg-amber-200 text-ink' : 'bg-accent/15 text-ink'}`}>{p.text}</mark>
+                  : <span key={i}>{p.text}</span>)}
+              </p>
+            )
+            const file = m.file_id && m.file_name ? (
+              <button type="button" onClick={() => open(m.file_id!, m.file_name!)}
+                className={`mt-1 flex items-center gap-1 text-xs font-mono hover:underline ${m.mine ? 'text-white underline-offset-2' : 'text-accent-dark'}`}>
+                <Paperclip size={11} aria-hidden="true" /> {m.file_name}
+              </button>
+            ) : null
+            const chip = !stageId ? (
+              onStep(m) ? (
+                <button type="button" disabled={!on || !onOpenStep} onClick={() => on && onOpenStep?.(on.rowId ?? on.id)}
+                  className={`mb-1 inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-semibold ${m.mine && !handover
+                    ? 'bg-white/20 text-white hover:bg-white/30' : 'border border-ink-faint/40 bg-bg-card text-ink-soft hover:border-accent'}`}>
+                  {on && <Dots node={on} view={view} />}
+                  <span className="truncate">{on ? view.nodeName(on) : view.labels.stage(m.stage_key ?? '').label}</span>
+                </button>
+              ) : null
+            ) : null
+
+            // A handover is the system's card, full width: not a bubble.
+            if (handover) {
+              return (
+                <li key={m.id} className="my-2 rounded-xl border border-accent/40 bg-accent/5 px-3 py-2.5 text-sm text-ink">
+                  <p className="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-accent-dark">
                     <ArrowRightLeft size={13} aria-hidden="true" /> {t('chat.handoverFrom', { step: fromName })}
+                    <span className="font-normal normal-case tracking-normal text-ink-muted">· {m.author_name || '—'} · {time}</span>
                   </p>
+                  {chip}
+                  {body}
+                  {file}
+                </li>
+              )
+            }
+
+            // Consecutive messages from one person are one group: the name and the face once.
+            const prev = shown[idx - 1]
+            const first = !prev || prev.kind === 'handover' || prev.author_id !== m.author_id || prev.mine !== m.mine
+            const next = shown[idx + 1]
+            const last = !next || next.kind === 'handover' || next.author_id !== m.author_id || next.mine !== m.mine
+            return (
+              <li key={m.id} className={`flex items-end gap-2 ${m.mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-1'}`}>
+                {!m.mine && (
+                  <span aria-hidden="true" className={`mb-5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-bg-sidebar text-[11px] font-bold text-ink-soft ${last ? '' : 'invisible'}`}>
+                    {initials(m.author_name || '?')}
+                  </span>
                 )}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-muted">
-                  {m.is_question && (m.resolved_at
-                    ? <CheckCircle2 size={12} className="text-emerald-600" aria-label={t('partners.answered')} />
-                    : <HelpCircle size={12} className="text-amber-600" aria-label={t('partners.openQuestion')} />)}
-                  <span className="font-semibold text-ink-soft">{m.author_name || '—'}</span>
-                  <time dateTime={m.created_at}>{format(new Date(m.created_at), 'd MMM HH:mm', { locale: dateLocale })}</time>
-                  {!stageId && (
-                    onStep(m) ? (
-                      <button type="button" disabled={!on || !onOpenStep} onClick={() => on && onOpenStep?.(on.rowId ?? on.id)}
-                        className="ml-auto inline-flex items-center gap-1 rounded-full border border-ink-faint/40 bg-bg-card px-2 py-0.5 text-[11px] font-semibold text-ink-soft hover:border-accent disabled:hover:border-ink-faint/40">
-                        {on && <Dots node={on} view={view} />}
-                        {on ? view.nodeName(on) : view.labels.stage(m.stage_key ?? '').label}
+                <div className={`flex max-w-[70%] flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
+                  {!m.mine && first && <span className="mb-0.5 px-1 text-xs font-semibold text-ink-soft">{m.author_name || '—'}</span>}
+                  <div className={`rounded-2xl px-3 py-2 text-sm ${m.mine
+                    ? 'bg-accent text-white rounded-br-md'
+                    : 'bg-bg-sidebar text-ink rounded-bl-md'} ${openQ ? 'ring-2 ring-amber-400' : ''}`}>
+                    {m.is_question && (
+                      <span className={`mb-1 flex items-center gap-1 text-[11px] font-bold ${m.mine ? 'text-white' : m.resolved_at ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {m.resolved_at ? <CheckCircle2 size={12} aria-hidden="true" /> : <HelpCircle size={12} aria-hidden="true" />}
+                        {m.resolved_at ? t('partners.answered') : t('partners.openQuestion')}
+                      </span>
+                    )}
+                    {chip}
+                    {body}
+                    {file}
+                  </div>
+                  <span className="mt-0.5 flex items-center gap-2 px-1 text-[11px] text-ink-muted">
+                    {time}
+                    {openQ && (
+                      <button type="button" onClick={() => resolve.mutate(m.id)} className="font-semibold text-accent-dark hover:underline">
+                        {t('partners.markAnswered')}
                       </button>
-                    ) : (
-                      <span className="ml-auto rounded-full border border-ink-faint/30 px-2 py-0.5 text-[11px] font-semibold text-ink-muted">{t('chat.wholeJob')}</span>
-                    )
-                  )}
+                    )}
+                  </span>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap break-words text-ink">
-                  {mentionParts(m.body, named(m.mentions)).map((p, i) => p.mention
-                    ? <mark key={i} className={`rounded px-0.5 font-semibold ${p.mention === me ? 'bg-amber-200 text-ink' : 'bg-accent/15 text-ink'}`}>{p.text}</mark>
-                    : <span key={i}>{p.text}</span>)}
-                </p>
-                {m.file_id && m.file_name && (
-                  <button type="button" onClick={() => open(m.file_id!, m.file_name!)}
-                    className="mt-1 flex items-center gap-1 text-xs font-mono text-accent-dark hover:underline">
-                    <Paperclip size={11} aria-hidden="true" /> {m.file_name}
-                  </button>
-                )}
-                {openQ && (
-                  <button type="button" onClick={() => resolve.mutate(m.id)} className="mt-1 text-xs font-semibold text-accent-dark hover:underline">
-                    {t('partners.markAnswered')}
-                  </button>
-                )}
               </li>
             )
           })}

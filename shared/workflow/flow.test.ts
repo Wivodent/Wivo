@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
   mergeCandidates, offerTogether, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
-  layoutFlow, isFlowJob, sameFlow, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
+  layoutFlow, isFlowJob, sameFlow, flowDoers, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
 } from './flow'
 
 const ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
@@ -279,5 +279,23 @@ describe('the job rows', () => {
     const old: FlowRow[] = [{ id: 'a', stageKey: 'disain', position: 0, itemIds: null, people: [], skipped: false, doneAt: null }]
     expect(isFlowJob(old)).toBe(false)
     expect(nodesFromRows(old, ['V', 'C'])[0].itemIds).toEqual(['V', 'C'])
+  })
+})
+
+describe('the technician and designer, from the flow', () => {
+  const isDesign = (k: string) => k === 'disain'
+  it('the designer from the design steps, the technician from the others; the current one first, else the first', () => {
+    const nodes = buildFlow(board(), ['V', 'C'], ORDER)
+    let d = flowDoers(nodes, isDesign)
+    expect([d.designer, d.technician]).toEqual([MARI, TEHNIK])
+    expect(d.designers).toEqual([MARI, JAAN])
+    expect(d.makers).toEqual([TEHNIK, ANNA, LUKS])
+    // Mari's design done: Jaan's is the current one.
+    d = flowDoers(nodes.map((n, i) => (i === 0 ? { ...n, doneAt: 'x' } : n)), isDesign)
+    expect(d.designer).toBe(JAAN)
+  })
+  it('a skipped step counts for nobody; a flow without design: no designer', () => {
+    const nodes = buildFlow({ V: { type: 'x', steps: [{ key: 'disain', people: [MARI], skipped: true }, { key: 'print', people: [TEHNIK] }] } }, ['V'], ORDER)
+    expect(flowDoers(nodes, isDesign)).toEqual({ designer: null, technician: TEHNIK, designers: [], makers: [TEHNIK] })
   })
 })

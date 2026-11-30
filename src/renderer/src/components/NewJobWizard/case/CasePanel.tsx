@@ -11,7 +11,8 @@ import { Trash2, X, Copy, ChevronDown } from 'lucide-react'
 import {
   CATEGORY_OF, RESTORATIONS_OF, JOINED, OVERLAY, WHOLE_ARCH,
   updateItem, removeItem, setImplantSpec, markMissing, implantsOf, teethOf, ponticsOf, teethLabel, chartOrder, archOf,
-  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf, takesFinish, ownFinish, shareFinish, cleanFinish,
+  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf,
+  ownsField, sharingItems, setSharedField, setFieldOwn, type SharedField, takesFinish, ownFinish, shareFinish, cleanFinish,
   type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
 } from '@shared/case'
 import { DIE_SHADES, dieShadeOf } from '@/config/dieShades'
@@ -237,6 +238,37 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
 
   const kindChoices = RESTORATIONS_OF[CATEGORY_OF[r]]
 
+  /**
+   * Shade, material, method and machine are "Same for all items" by default
+   * (Kevin, 2026-11-30): an edit reaches every item of the same kind sharing
+   * it (each picks its work type again, unless chosen by hand). An item that
+   * keeps its own changes alone.
+   */
+  const changeShared = (field: SharedField, p: Partial<CaseItem>, retype = false) => {
+    const r0 = setSharedField(editor.kase, item.id, field, p)
+    let next = r0.state
+    if (retype) {
+      for (const id of r0.ids) {
+        const updated = next.items.find(i => i.id === id)
+        if (updated) next = updateItem(next, id, resolveItem(updated, catalog, types, editor.typeLocked.has(id)))
+      }
+    }
+    editor.commit(next)
+  }
+  /** The toggle under a shared field: shown while another item shares it, or this one keeps its own. */
+  // A render function, not a component: a new component type each render would lose the checkbox's focus.
+  const sameToggle = (field: SharedField) => {
+    const own = ownsField(item, field)
+    if (!own && sharingItems(editor.kase, item, field).length === 0) return null
+    return (
+      <label className="flex items-center gap-2 text-sm text-ink-soft">
+        <input type="checkbox" className="h-4 w-4" checked={!own}
+          onChange={e => editor.commit(setFieldOwn(editor.kase, item.id, field, !e.target.checked))} />
+        {t('caseEditor.sameForAllItems')}
+      </label>
+    )
+  }
+
   return (
     <div className="card p-5 flex flex-col gap-4" aria-label={t('caseEditor.editing')}>
       <div className="flex items-start justify-between gap-2">
@@ -281,11 +313,25 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
         )}
       </div>
 
-      <MaterialField catalog={catalog} restoration={r} value={item.materialId} label={item.materjal}
-        onChange={(materialId, method) => change({ materialId, ...(method ? { method } : {}), ...(materialId ? {} : { materjal: undefined }) }, true)} />
-      <MethodField catalog={catalog} materialId={item.materialId} value={item.method} onChange={method => change({ method }, true)} />
-      <MachineField machines={settings.masinad} value={item.masina} onChange={masina => change({ masina: masina ?? undefined })} />
-      {takesShade(r) && <ShadeField value={item.shade} onChange={shade => change({ shade: Object.keys(shade).length ? shade : undefined })} />}
+      <div className="flex flex-col gap-1">
+        <MaterialField catalog={catalog} restoration={r} value={item.materialId} label={item.materjal}
+          onChange={(materialId, method) => changeShared('material', { materialId, ...(method ? { method } : {}), ...(materialId ? {} : { materjal: undefined }) }, true)} />
+        {sameToggle('material')}
+      </div>
+      <div className="flex flex-col gap-1">
+        <MethodField catalog={catalog} materialId={item.materialId} value={item.method} onChange={method => changeShared('method', { method }, true)} />
+        {sameToggle('method')}
+      </div>
+      <div className="flex flex-col gap-1">
+        <MachineField machines={settings.masinad} value={item.masina} onChange={masina => changeShared('machine', { masina: masina ?? undefined })} />
+        {sameToggle('machine')}
+      </div>
+      {takesShade(r) && (
+        <div className="flex flex-col gap-1">
+          <ShadeField value={item.shade} onChange={shade => changeShared('shade', { shade: Object.keys(shade).length ? shade : undefined })} />
+          {sameToggle('shade')}
+        </div>
+      )}
 
       {JOINED.has(r) && r !== 'bar' && (
         <>

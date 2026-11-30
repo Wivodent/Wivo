@@ -3,6 +3,7 @@ import { describeError } from '../Patients/errors'
 import { useState, useRef, useEffect, useId } from 'react'
 import { JobPageTabs, useJobPageTab } from './JobPageTabs'
 import { useJobNodes } from './useJobNodes'
+import { flowDoers } from '@shared/workflow/flow'
 import { JobConversation } from '../Conversation/JobConversation'
 import { useConversation, useConversationUnread } from '@/hooks/useJobConversation'
 import { openStepThread } from '@/lib/stepThread'
@@ -72,6 +73,13 @@ export function JobReadView({
   const { data: conversation = [] } = useConversation(job.id)
   const unread = useConversationUnread(job.id, conversation)
   const { data: files = [] } = useJobFileList(job.id)
+  // The flow's people, for Production details: names, in order (flowDoers).
+  const flowPeople = (() => {
+    if (!nodesView.flow) return null
+    const d = flowDoers(nodesView.nodes, k => nodesView.labels.stage(k).icon === 'design')
+    const names = (ids: string[]) => ids.map(id => nodesView.labels.person(id)?.name).filter(Boolean).join(', ')
+    return { makers: names(d.makers), designers: names(d.designers) }
+  })()
   const { markSeen } = unread
   useEffect(() => { if (tab === 'conversation') markSeen() }, [tab, markSeen])
   // Opening a job is a `view` in the audit log (sql/078). Fire and forget:
@@ -378,7 +386,15 @@ export function JobReadView({
                   reached anybody's payslip. Missing is drawn in amber rather
                   than as an em dash, because on a finished job it is a finding,
                   not a blank. */}
-              {!rev && (
+              {/* A flow job: the flow's people (its design steps' doers and the others'). The job's own
+                  technician and designer are filled from it, for pay rules and older screens. */}
+              {!rev && flowPeople && (
+                <>
+                  <Cell label={t('jobDetail.doneBy')} value={flowPeople.makers || '—'} strong />
+                  <Cell label={t('jobDetail.designer2')} value={flowPeople.designers || '—'} strong />
+                </>
+              )}
+              {!rev && !flowPeople && (
                 <>
                   <WorkerCell label={t('jobDetail.doneBy')} id={job.assigned_to} staff={staff} done={isDone} />
                   <WorkerCell label={t('jobDetail.designer2')} id={job.designed_by} staff={staff} done={isDone} />

@@ -21,7 +21,7 @@
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
 import {
-  applyRebuild, buildFlow, flowPayload, reconcileFlow,
+  applyRebuild, buildFlow, flowDoers, flowPayload, reconcileFlow,
   type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep, type LostEdit,
 } from '@shared/workflow/flow'
 import type { CaseItem } from '@shared/case'
@@ -164,4 +164,25 @@ export function itemPlanSteps(
     const makes = icon === 'milling' || icon === 'printing'
     return { key: n.id, label, hex: st?.hex ?? '#94A3B8', icon, machine: makes && item?.masina?.trim() ? item.masina.trim() : null }
   })
+}
+
+/** Is this step a design step (its icon, as Settings → Job stages gives it or its name says)? */
+export const designStage = (stages: readonly { key: string; label: string; icon?: string | null }[]) => (key: string): boolean => {
+  const s = stages.find(x => x.key === key)
+  return stageIconOf({ key, label: s?.label ?? key, icon: s?.icon }) === 'design'
+}
+
+/**
+ * A new job's technician and designer from its flow (Kevin, 2026-11-30: the
+ * step 3 pickers are gone for a case): the doer of the design steps and of
+ * the others (flowDoers). Null fields keep what the form had.
+ */
+export function doersForCreate(
+  state: Pick<NewJobState, 'case' | 'flowSteps'>,
+  stages: readonly { key: string; label: string; icon?: string | null }[],
+): { assigned_to?: string; designed_by?: string } {
+  const items = state.case?.items ?? []
+  if (items.length === 0 || !state.flowSteps) return {}
+  const d = flowDoers(buildFlow(state.flowSteps, items.map(i => i.id).filter(id => state.flowSteps![id]), stages.map(s => s.key)), designStage(stages))
+  return { ...(d.technician ? { assigned_to: d.technician } : {}), ...(d.designer ? { designed_by: d.designer } : {}) }
 }

@@ -106,6 +106,14 @@ export const StepProduction: WizardStepComponent = ({ state, patch, rules, error
 
   return (
     <div className="space-y-6">
+      {/* A case (2.3.2+): who does what is its flow (step 2, read on the card below); the job's
+          technician and designer are filled from it (doersForCreate). No pickers here. */}
+      {hasCase(state) ? (
+        <div className="space-y-4 empty:hidden">
+          <DesignSplit state={state} patch={patch} toothTypes={rules.toothTypes} />
+          <PartnerShare />
+        </div>
+      ) : (
       <SectionCard
         title={t('wizard.whoMakesWhat')}
         subtitle={t('wizard.whoMakesWhatSub')}
@@ -139,6 +147,7 @@ export const StepProduction: WizardStepComponent = ({ state, patch, rules, error
         <DesignSplit state={state} patch={patch} toothTypes={rules.toothTypes} />
         <PartnerShare />
       </SectionCard>
+      )}
 
       {/* The stages: its own card, rendered only when the clinic has a template. */}
       <WorkflowSection state={state} patch={patch} asCard />

@@ -63,11 +63,11 @@ const altMissing = (mode: 28 | 32) => {
 const FLOW_ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
 const FLOW_STAGES: Record<string, { label: string; icon: 'design' | 'printing' | 'cleaning' | 'layering' | 'milling' | 'glazing' | 'done'; hex: string }> = {
   disain: { label: 'Design', icon: 'design', hex: '#6366F1' }, print: { label: 'Printing', icon: 'printing', hex: '#0EA5E9' },
-  puhastus: { label: 'Cleaning', icon: 'cleaning', hex: '#14B8A6' }, kihtimine: { label: 'Layering', icon: 'layering', hex: '#D946EF' },
+  puhastus: { label: 'Puhastamine', icon: 'cleaning', hex: '#14B8A6' }, kihtimine: { label: 'Layering', icon: 'layering', hex: '#D946EF' },
   freesimine: { label: 'Milling', icon: 'milling', hex: '#F97316' }, glasuur: { label: 'Glazing', icon: 'glazing', hex: '#EAB308' },
   valmis: { label: 'Done', icon: 'done', hex: '#22C55E' },
 }
-const FLOW_PEOPLE: Record<string, string> = { mari: 'Mari Tamm', jaan: 'Jaan Kask', tehnik: 'Tehnik', anna: 'Anna Lepp', luks: 'Dr. Luks' }
+const FLOW_PEOPLE: Record<string, string> = { mari: 'Mari Tamm', jaan: 'Jaan Kask', tehnik: 'testkasutaja Tehnik', anna: 'Anna Lepp', luks: 'Dr. Meeme Luks' }
 const flowLabels: FlowLabels = {
   stage: k => ({ label: FLOW_STAGES[k]?.label ?? k, icon: (FLOW_STAGES[k]?.icon ?? null) as never, hex: FLOW_STAGES[k]?.hex }),
   person: id => (FLOW_PEOPLE[id] ? { name: FLOW_PEOPLE[id], named: true } : null),

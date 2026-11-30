@@ -505,3 +505,28 @@ export function sameFlow(a: readonly FlowNode[], b: readonly FlowNode[]): boolea
   return a.every((n, i) => n.stageKey === b[i].stageKey && sameSet(n.itemIds, b[i].itemIds)
     && sameSet(n.people, b[i].people) && n.skipped === b[i].skipped)
 }
+
+// ─── The job's technician and designer, from the flow ───────────────────────
+
+/**
+ * The job's own technician and designer (`jobs.assigned_to`, `designed_by`:
+ * pay rules, Production details and older screens read them), worked out
+ * from the flow (Kevin, 2026-11-30): the designer is the doer of the design
+ * steps, the technician the doer of the other steps. With several, the one
+ * on a current node, else the first by position. Skipped nodes count for
+ * nobody. `designers` / `makers`: everyone, in order, for Production details.
+ */
+export function flowDoers(nodes: readonly FlowNode[], isDesign: (stageKey: string) => boolean): {
+  designer: string | null; technician: string | null; designers: string[]; makers: string[]
+} {
+  const ordered = [...nodes].sort((a, b) => a.position - b.position).filter(n => !n.skipped)
+  const states = nodeStates(ordered)
+  const pick = (list: FlowNode[]) => {
+    const withPeople = list.filter(n => n.people.length > 0)
+    return (withPeople.find(n => states.get(n.id) === 'now') ?? withPeople[0])?.people[0] ?? null
+  }
+  const design = ordered.filter(n => isDesign(n.stageKey))
+  const other = ordered.filter(n => !isDesign(n.stageKey))
+  const everyone = (list: FlowNode[]) => [...new Set(list.flatMap(n => n.people))]
+  return { designer: pick(design), technician: pick(other), designers: everyone(design), makers: everyone(other) }
+}
