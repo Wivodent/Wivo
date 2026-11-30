@@ -34,6 +34,8 @@ const rpc = async (fn: string, args: Record<string, unknown>) => {
 
 export const markJobNodeDone = (stageId: string) => rpc('mark_job_node_done', { p_stage: stageId })
 export const startJobNode = (stageId: string) => rpc('start_job_node', { p_stage: stageId })
+export const setJobNodePeople = (stageId: string, people: readonly string[]) => rpc('set_job_node_people', { p_stage: stageId, p_people: people })
+export const setJobNodeSkipped = (stageId: string, skipped: boolean) => rpc('set_job_node_skipped', { p_stage: stageId, p_skipped: skipped })
 export const saveJobFlow = (jobId: string, nodes: readonly FlowNodePayload[]) => rpc('save_job_flow', { p_job: jobId, p_nodes: nodes })
 
 // ─── The board ──────────────────────────────────────────────────────────────

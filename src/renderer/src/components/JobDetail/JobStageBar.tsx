@@ -22,6 +22,7 @@ import {
 } from '../../lib/jobStages'
 import { StageBar, type StageBarItem } from './StageBar'
 import { explainStageMove } from '../../lib/stageMoveError'
+import { setJobNodePeople, setJobNodeSkipped } from '../../lib/jobFlow'
 import { stagePeopleOf } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
 import { stageIconOf } from '@/components/icons/WivoIcon'
@@ -95,8 +96,11 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
     const icon = stageIconOf({ key, label: label(key), icon: stageMap[key]?.icon })
     return { icon, machine: (icon === 'milling' || icon === 'printing') && machines.length ? machines.join(', ') : null }
   }
+  // A flow job (sql/159) holds a step once per item: each is its own entry, named by its row.
+  const flow = stages.some(s => (s.itemIds ?? null) !== null)
   const items: StageBarItem[] = shownLines.map(l => ({
     key: l.stageKey,
+    id: l.id,
     label: label(l.stageKey),
     hex: stageMap[l.stageKey]?.hex ?? '#94A3B8',
     ...stepLook(l.stageKey),
@@ -148,8 +152,17 @@ export function JobStageBar({ job, size = 'md', canAddStage = true }: {
         editable={mayEdit}
         size={size}
         busy={busy}
-        onPeople={(key, people) => void run(() => setJobStagePeople(job.id, key, people))}
-        onSkip={(key, skipped) => void run(() => skipped ? skipStage(job.id, lines, key) : setJobStageSkipped(job.id, key, false))}
+        onPeople={(ref, people) => void run(() => {
+          const line = lines.find(l => l.id === ref)
+          if (!line) return Promise.resolve()
+          return flow ? setJobNodePeople(line.id, people) : setJobStagePeople(job.id, line.stageKey, people)
+        })}
+        onSkip={(ref, skipped) => void run(() => {
+          const line = lines.find(l => l.id === ref)
+          if (!line) return Promise.resolve()
+          if (flow) return setJobNodeSkipped(line.id, skipped)
+          return skipped ? skipStage(job.id, lines, line.stageKey) : setJobStageSkipped(job.id, line.stageKey, false)
+        })}
       />
 
       {mayEdit && skippedCount > 0 && (

@@ -22,6 +22,12 @@ export type StageBarState = 'done' | 'current' | 'upcoming' | 'skipped'
 
 export interface StageBarItem {
   key: string
+  /**
+   * The step's row (job_stage.id). A flow job (sql/159) holds a step once per
+   * item ("Printimine" three times): the bar tells them apart by this, never
+   * by `key`, and its callbacks name it. Absent (the wizard's plan): `key`.
+   */
+  id?: string
   label: string
   hex: string
   state: StageBarState
@@ -45,9 +51,13 @@ export interface StageBarProps {
   /** 'lg': thumb-sized circles, a bottom sheet instead of a popup, scrolls sideways. */
   size?: 'md' | 'lg'
   busy?: boolean
-  onPeople: (stageKey: string, people: string[]) => void
-  onSkip: (stageKey: string, skipped: boolean) => void
+  /** `ref`: the item's `id`, else its `key` (stageRef). */
+  onPeople: (ref: string, people: string[]) => void
+  onSkip: (ref: string, skipped: boolean) => void
 }
+
+/** What names one item of the bar: its row when it has one (a step can repeat), else its step. */
+export const stageRef = (s: Pick<StageBarItem, 'id' | 'key'>): string => s.id ?? s.key
 
 export function StageBar({ items, everyone, editable, size = 'md', busy = false, onPeople, onSkip }: StageBarProps) {
   const [open, setOpen] = useState<string | null>(null)
@@ -64,9 +74,9 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
           const grey = s.state === 'skipped'
           const faces = stageFaces(s.people, everyone)
           const { shown, more } = visiblePeople(faces)
-          const isOpen = open === s.key
+          const isOpen = open === stageRef(s)
           return (
-            <li key={s.key} className={`relative flex min-w-0 flex-1 flex-col items-center ${grey ? 'opacity-50' : ''}`}>
+            <li key={stageRef(s)} data-stage-ref={stageRef(s)} className={`relative flex min-w-0 flex-1 flex-col items-center ${grey ? 'opacity-50' : ''}`}>
               <div className="flex w-full items-center">
                 <span className={`h-[2px] flex-1 ${i === 0 ? 'opacity-0' : ''}`}
                   style={{ backgroundColor: reached ? s.hex : '#E2E8EC' }} />
@@ -102,14 +112,14 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
               <div className="mt-1.5 flex min-h-[28px] items-center justify-center">
                 {faces.length === 0 ? (
                   editable ? (
-                    <button type="button" onClick={() => setOpen(isOpen ? null : s.key)}
+                    <button type="button" onClick={() => setOpen(isOpen ? null : stageRef(s))}
                       aria-label={t('workflow.addPerson')} title={t('workflow.addPerson')}
                       className={`${circle} flex items-center justify-center rounded-full border border-dashed border-ink-faint/60 text-ink-muted hover:border-accent hover:text-accent`}>
                       <UserPlus size={lg ? 18 : 13} aria-hidden="true" />
                     </button>
                   ) : <span className="text-[11px] text-ink-faint">—</span>
                 ) : (
-                  <button type="button" disabled={!editable} onClick={() => setOpen(isOpen ? null : s.key)}
+                  <button type="button" disabled={!editable} onClick={() => setOpen(isOpen ? null : stageRef(s))}
                     aria-label={faces.map(nameOf).join(', ')}
                     className="flex items-center -space-x-1.5 disabled:cursor-default">
                     {shown.map(id => (
@@ -181,7 +191,7 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
   }, [onClose])
 
   // Stages a person can still be put on: not done, not skipped.
-  const others = items.filter(x => x.key !== stage.key && x.state !== 'done' && x.state !== 'skipped')
+  const others = items.filter(x => stageRef(x) !== stageRef(stage) && x.state !== 'done' && x.state !== 'skipped')
   const box = sheet ? 'h-6 w-6' : 'h-4 w-4'
 
   return (
@@ -202,7 +212,7 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
               <div className={`flex items-center gap-2 rounded-lg px-1 ${sheet ? 'min-h-[44px]' : 'min-h-[30px]'}`}>
                 <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink">
                   <input type="checkbox" className={box} checked={on} disabled={busy}
-                    onChange={e => onPeople(stage.key, withPerson(stageFaces(stage.people, everyone), p.id, e.target.checked))} />
+                    onChange={e => onPeople(stageRef(stage), withPerson(stageFaces(stage.people, everyone), p.id, e.target.checked))} />
                   <span className="truncate">{p.name}</span>
                 </label>
                 {on && others.length > 0 && (
@@ -215,9 +225,9 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
               {more === p.id && on && (
                 <div className="mb-1 ml-6 space-y-0.5 rounded-lg bg-bg-sidebar p-2">
                   {others.map(o => (
-                    <label key={o.key} className={`flex items-center gap-2 text-sm text-ink ${sheet ? 'min-h-[40px]' : 'min-h-[26px]'}`}>
+                    <label key={stageRef(o)} className={`flex items-center gap-2 text-sm text-ink ${sheet ? 'min-h-[40px]' : 'min-h-[26px]'}`}>
                       <input type="checkbox" className={box} disabled={busy} checked={o.people.includes(p.id)}
-                        onChange={e => onPeople(o.key, withPerson(stageFaces(o.people, everyone), p.id, e.target.checked))} />
+                        onChange={e => onPeople(stageRef(o), withPerson(stageFaces(o.people, everyone), p.id, e.target.checked))} />
                       {o.label}
                     </label>
                   ))}
@@ -228,7 +238,7 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
         })}
       </ul>
       {stage.canSkip && (
-        <button type="button" disabled={busy} onClick={() => onSkip(stage.key, stage.state !== 'skipped')}
+        <button type="button" disabled={busy} onClick={() => onSkip(stageRef(stage), stage.state !== 'skipped')}
           className={`mt-2 w-full rounded-lg border border-ink-faint/30 text-sm text-ink hover:bg-bg-sidebar ${sheet ? 'py-3' : 'py-1.5'}`}>
           {stage.state === 'skipped' ? t('workflow.unskip') : t('workflow.skip')}
         </button>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stage toggle check (dev only)</title>
+    <script>
+      // DEV ONLY (src/renderer/src/dev/stageToggle.tsx): every request the page
+      // makes is answered here and recorded, before any module loads.
+      window.__requests = []
+      window.__answers = {}
+      const realFetch = window.fetch.bind(window)
+      window.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.url
+        if (!url.startsWith('http://127.0.0.1:59999')) return realFetch(input, init)
+        const method = (init && init.method) || (typeof input === 'string' ? 'GET' : input.method) || 'GET'
+        const path = new URL(url).pathname
+        window.__requests.push({ method, path })
+        const hit = Object.keys(window.__answers).find(k => path.endsWith(k))
+        const body = hit ? window.__answers[hit] : (method === 'GET' ? [] : null)
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/dev/stageToggle.tsx"></script>
+  </body>
+</html>

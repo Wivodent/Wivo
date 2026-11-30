@@ -505,3 +505,49 @@ describe('the read-only check (sql/maintenance/check-case-flow.sql)', () => {
     expect(Number(riga.repeated_steps)).toBeGreaterThan(0)
   })
 })
+
+describe('step writes are idempotent (FUL-26-0135, 2026-11-30)', () => {
+  const snapshot = async (job: string) => (await nodes(job)).map(n => [n.id, n.stage_key, n.position, n.items, n.people, n.skipped])
+
+  it('skip and take back, the same people, the same flow saved again, 20 times: the same rows', async () => {
+    const job = (await createFlowJob(CASE())).id
+    const before = await snapshot(job)
+    const m = await nodes(job)
+    const waiting = m.find(n => n.stage_key === 'kihtimine')!
+    const list = m.map(x => ({ id: x.id, stage_key: x.stage_key, items: x.items, people: x.people, skipped: x.skipped }))
+    for (let i = 0; i < 20; i++) {
+      expect(await errorAs(db, { id: doctor }, `select public.set_job_node_skipped($1, true)`, [waiting.id])).toBeNull()
+      expect(await errorAs(db, { id: doctor }, `select public.set_job_node_skipped($1, false)`, [waiting.id])).toBeNull()
+      expect(await errorAs(db, { id: doctor }, `select public.set_job_node_people($1, $2)`, [waiting.id, waiting.people])).toBeNull()
+      expect(await errorAs(db, { id: doctor }, `select public.save_job_flow($1, $2::jsonb)`, [job, JSON.stringify(list)])).toBeNull()
+      // Adding a step the job has is refused, never a second row.
+      expect(await errorAs(db, { id: doctor }, `select public.add_job_stage($1, 'kihtimine', null)`, [job])).not.toBeNull()
+    }
+    expect(await snapshot(job)).toEqual(before)
+  })
+
+  it('a job of today\'s rules: skip and take back by step name, 20 times: the same rows', async () => {
+    const job = (await createPlainJob()).id
+    const before = await snapshot(job)
+    for (let i = 0; i < 20; i++) {
+      expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_skipped($1, 'kihtimine', true)`, [job])).toBeNull()
+      expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_skipped($1, 'kihtimine', false)`, [job])).toBeNull()
+    }
+    expect(await snapshot(job)).toEqual(before)
+  })
+
+  it('the read-only duplicate check (sql/maintenance/check-stage-duplicates.sql) finds none, and finds one made by hand', async () => {
+    const check = readFileSync(join(SQL_DIR, 'maintenance', 'check-stage-duplicates.sql'), 'utf8')
+    expect((await db.query(check)).rows).toEqual([])
+    // A second Printing for the same item (what the bar seemed to show), made by hand.
+    const job = (await createFlowJob(CASE())).id
+    const first = (await nodes(job)).find(n => n.stage_key === 'kihtimine')!
+    const extra = (await db.query<{ id: string }>(
+      `insert into public.job_stage (org_id, job_id, stage_key, position, work_item_ids) values ($1, $2, 'kihtimine', 99, array['a']) returning id`,
+      [A.clinicId, job])).rows[0].id
+    const found = (await db.query<{ kept: string; extra: string; pay_lines: string }>(check)).rows
+    expect(found.map(r => [r.kept, r.extra])).toEqual([[first.id, extra]])
+    await db.query(`delete from public.job_stage where id = $1`, [extra])
+    expect((await db.query(check)).rows).toEqual([])
+  })
+})
