@@ -544,3 +544,192 @@ docs/ROADMAP-2.5.md block B is renumbered: these come first, and its old
 | 6 | Board | B, with A as a view |
 | 7 | `network.orders` | Owner, admin, secretary; others when granted; list who loses access |
 | 8 | Order | Before ROADMAP 2.3.x (renumbered); H to 3.0 |
+
+---
+
+## 13. Add Job step 2 bottom and the case flow (Kevin, 2026-11-30)
+
+Canvas boards: **AddJobBottom** (quick-job tiles) and **JobFlow** (the flow
+view). This section adds to the plan above; it builds on its step model (§2:
+`job_stage` with `work_item_ids`, step pay per row) and does not start a
+second one.
+
+### 13.1 What is asked
+
+- **A. Add Job, step 2, below the chart:**
+  1. Quick jobs as **tiles**: icon, name, one-line hint; a jaw-specific job
+     has Upper / Lower inside its tile.
+  2. **"Whole case" goes.** Stump shade (ND1–ND9, a compact swatch row),
+     glaze and texture move into the item editor, under a collapsed
+     **More**. With several items, "Same for all items" is on by default.
+  3. In its place, **the case flow**, built from the items as they are
+     added. Each item follows its work type's steps and default doers. Steps
+     that several items share with the same doer are one node; where the
+     steps or the doers differ it branches, and it merges at a shared step.
+     It is edited in place: click a node to change the doer, skip it, add a
+     step after it, "Do together with…" (merge) or "Split". It follows every
+     change to the items.
+  4. **Step 3 (Review)** shows the same flow, read only, with the due date.
+- **B. The job page:**
+  1. A **Flow** view (default for a job with several items) beside
+     **Simple** (today's bar, default for one item). A node shows the step's
+     icon and name, its items' colour dots, its doer, and its state (done,
+     now, waiting, skipped), with **Done** on the current nodes. Connectors
+     take the item's colour, solid where reached and dashed where not. Above
+     it: "3 of 8 steps done", a progress bar, Now / Next.
+  2. **Edit flow**, with the same editing as Add Job.
+  3. **The phone:** a vertical list with its branches side by side.
+  4. **The board:** the job stands in the column of its earliest unfinished
+     node; the card shows parallel progress ("Milling 1/2"), and its chips are
+     grouped ("Laminaat ×2 · Kroon").
+- **C. Pay:** the existing job steps with item coverage. Each node pays its
+  doer for the teeth / units of the items it covers. Single-item totals do
+  not change (tested). Room is left for a Network partner as a node's doer
+  (3.0), not built.
+
+### 13.2 The decision: a node is a step row (Kevin, 2026-11-30)
+
+A job may now hold **the same step more than once** (Design for the veneers
+by Mari, Design for the crown by Jaan), and **several steps can be current at
+once** (Layering and Milling). Asked as hard to undo, answered: **nodes are
+`job_stage` rows.**
+
+- A **node** is one `job_stage` row: its step (`stage_key`), its place
+  (`position`), the items it covers (`work_item_ids`), its people
+  (`job_stage_person`), and its own skipped / started / done.
+- **Nothing stores the lines between nodes.** Each item's path is the nodes
+  that cover it, in position order. Where two items' paths share a node they
+  run together; where they part, the flow branches; where they meet again, it
+  merges.
+- A **flow job** is a job whose rows carry `work_item_ids`; every job made
+  before this has none and keeps today's rules exactly.
+- **Now:** a node that is not done or skipped, and whose earlier nodes on
+  every covered item's path are done or skipped. There can be several.
+- **`jobs.status`** stays, and always names the step of the **earliest
+  unfinished node** (or the last node when all are done). The board columns,
+  the notifications, the reports and older screens keep reading it.
+- **Older builds** can read a flow job but cannot move it: the database
+  refuses a move by step name on a flow job, with a clear message. The
+  minimum version is raised when this ships (docs/MIN-VERSION.md).
+
+### 13.3 Building the flow (shared/workflow/flow.ts, pure)
+
+**Each item's steps:**
+- the item's work type's workflow (`WorkType.workflowId`), else the job's
+  template (chosen in the wizard, else the clinic's default);
+- worked out with **the item's own facts**: its method (milled → "mill",
+  printed → "print") and its implants, with the job's impression and model;
+- the doers as today (`materialiseTemplate`): the template's people, the
+  orderer on an orderer step, else the clinic's default people for the step.
+
+**From items to nodes:**
+1. The steps are put in one order: each item's own order is kept, and the
+   clinic's step order breaks ties.
+2. For each step, its items are grouped by their doers. Each group is one
+   node. "Split" and "Do together with…" set a group by hand.
+3. Positions follow that order.
+
+**Edits are kept per item** (`flowSteps[itemId]`): the item's work type and
+its steps, each with its doers, skipped, and an optional group. So:
+- a new item gets its work type's steps and joins the shared nodes;
+- a removed item leaves;
+- an item whose work type changes gets the new type's steps;
+- every other edit stays.
+
+**The edits, on a node:**
+- **Doer:** every covered item's step gets the new people. If that makes it
+  equal to a neighbouring group, they join (the rule: same step, same doer,
+  one node).
+- **Skip / Take back:** marks the step skipped on the covered items.
+- **Add a step after:** the step goes into each covered item's list after
+  this one, with its default doers.
+- **Do together with…:** another node of the same step: one group, this
+  node's doers.
+- **Split:** one node per item.
+
+**Layout:** a node's column is one more than the furthest column of the
+nodes before it on any of its items' paths. Nodes in one column stack. A
+connector joins consecutive nodes of an item's path, in the item's colour;
+one shared by several items is grey. It is solid when the earlier node is
+done or skipped, dashed when not.
+
+### 13.4 Database: sql/159_case_flow.sql
+
+- `job_stage_key_unique` is **dropped**. In its place, an index on
+  `(job_id, stage_key)` and a check that `work_item_ids` is null or not
+  empty.
+- **`create_job(p_job, p_switches, p_flow)`:** a third argument with the
+  flow's nodes in order: `[{stage_key, items[], people[], skipped}]`. The
+  insert trigger writes these nodes instead of the template's plan. The
+  two-argument form stays.
+- **Node functions, by row id:**
+  - `start_job_node(p_stage)`;
+  - `mark_job_node_done(p_stage)`, for the node's people or the owner; on a
+    job with nobody on its steps, `jobs.write`. Only a node that is now;
+  - `set_job_node_people(p_stage, p_people)`;
+  - `set_job_node_skipped(p_stage, p_skipped)`;
+  - `save_job_flow(p_job, p_nodes)`: Edit flow. Nodes not yet done are
+    rewritten in one go (kept by id, new ones added, removed ones dropped).
+    Done nodes stay exactly as they are; a list that leaves one out is
+    refused. Allowed for whoever may edit the job's steps
+    (`may_edit_job_stages`).
+- **Status:** after any of these, `jobs.status` is set to the earliest
+  unfinished node, under a flag the move trigger and the move guard accept.
+- **The step-name functions on a flow job:**
+  - `mark_job_stage_done` and `start_job_stage` act on the earliest
+    unfinished node of the job's step, so an older build's Done still works;
+  - `move_job_stage`, and a direct change of `status`, are refused;
+  - `set_job_stage_people`, `set_job_stage_skipped` and `add_job_stage`
+    refuse a step the job holds twice.
+- **Notifications:** a node that becomes current tells its people "your
+  turn", as a move does today.
+- **Pay:** unchanged. Each node is a row, and `step_pay_amount` already pays
+  only the items in `work_item_ids`.
+- **Read-only check:** `sql/maintenance/check-case-flow.sql`.
+- Each function ends with `lock_anon_functions()`, and the schema check is
+  regenerated.
+
+### 13.5 Screens
+
+| | Where | What |
+|---|---|---|
+| A1 | `case/QuickJobs.tsx` | A tile grid. A jaw job shows Upper / Lower (and Both) as buttons inside its tile; partial denture asks for teeth as now. |
+| A2 | `case/CasePanel.tsx` ItemEditor | **More** (closed by default): stump shade as an ND1–ND9 swatch row with "Not needed", glaze, texture. With several items, "Same for all items" (on) edits the job's values. Off, the item keeps its own (`finish` on the work item), shown in Case details and added to the job's description. The "Whole case" card goes. |
+| A3 | `case/CaseFlow.tsx` (new) | Below the chart: the flow, built live. A node opens a small editor: doer, Skip, Add step after, Do together with…, Split. |
+| A4 | Review | The same flow, read only, with the due date above it. |
+| B1–B2 | `JobDetail/JobFlowView.tsx` (new) | Flow / Simple switch. Simple is today's `JobStageBar`. Done on current nodes (`mark_job_node_done`). Edit flow saves with `save_job_flow`. |
+| B3 | `mobile/MobileJob.tsx` | A vertical list; nodes of one column side by side. |
+| B4 | Board `JobCard` | Grouped chips; "Milling 1/2" when the job's step has several nodes. A flow job's card is not dragged (its nodes are marked done). |
+
+**Preview:** flow states on the dev chart preview page (two items with a
+branch, all shared, one done and one now, the phone list).
+
+### 13.6 Tests
+
+- **`shared/workflow/flow.test.ts`:** building (shared, branch, merge, the
+  same step with two doers), every edit, the live rebuild when items change,
+  now / next / progress, the layout columns.
+- **`sql/test/caseFlow.test.ts`:**
+  - `create_job` with a flow;
+  - two nodes of one step;
+  - only a current node can be marked done;
+  - status follows the earliest node;
+  - `save_job_flow` keeps done nodes and refuses dropping one;
+  - the old functions on a flow job;
+  - permissions and RLS;
+  - pay: each node pays its own items' teeth, and a one-item job created with
+    a flow pays exactly what it pays without one.
+- **The screens:** server-rendered smoke tests for tiles, More and the flow.
+
+### 13.7 Building order
+
+1. This plan.
+2. Tiles and More (A1, A2).
+3. `flow.ts` and its tests.
+4. sql/159 and its tests.
+5. The flow in Add Job and the review (A3, A4); `create_job` with the flow.
+6. The job page, the phone and the board (B).
+7. The preview states, What's new.
+
+Each step is a commit on `testing`. Kevin runs sql/159 on the test copy (the
+steps in 13.8, written when it is done).
