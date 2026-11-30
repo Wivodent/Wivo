@@ -322,6 +322,58 @@ describe('the menu and Case details', () => {
     expect(html).toContain(t('caseChart.removeItem'))
   })
 
+  const noop = { make: () => {}, missing: () => {}, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {}, edit: () => {}, removeItem: () => {}, clear: () => {} }
+  const at = (html: string, text: string) => { const i = html.indexOf(text); expect(i, text).toBeGreaterThan(-1); return i }
+
+  it('a tooth in an item: the item\'s own actions first (Pontic, Missing, its options, Remove from item, Copy from…), then Change to…', () => {
+    const c = sampleCase()
+    const options = {
+      of: () => [{ group: { key: 'g', nimi: 'Frame', valikud: ['ti'], mitu: true }, chosen: ['ti'], options: [{ id: 'ti', nimi: 'Titanium mesh' }] }] as never,
+      set: () => {},
+    }
+    const html = renderToStaticMarkup(<ToothMenu kase={c} tooth={24} teeth={[24]} x={10} y={10} onClose={() => {}} actions={{ ...noop, options }} />)
+    const order = [t('icon.pontic'), t('case.r.missing'), 'Titanium mesh', t('caseChart.removeFromItem'), t('caseChart.copyFrom'), t('caseChart.changeTo'), t('case.r.crown'), t('caseChart.removeItem')]
+    const places = order.map(x => at(html, x))
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+    // The option is a toggle, on.
+    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="true"[^>]*><span class="truncate">Titanium mesh/)
+    // The middle of a bridge cannot be taken out: only its ends.
+    const middle = renderToStaticMarkup(<ToothMenu kase={c} tooth={25} teeth={[25]} x={10} y={10} onClose={() => {}} actions={noop} />)
+    expect(middle).toMatch(new RegExp(`disabled=""[^>]*>${t('caseChart.removeFromItem')}`))
+  })
+
+  it('an implant bridge: "Implant on this tooth" before Pontic', () => {
+    const c = applyRestoration(EMPTY_CASE, [34, 35, 36], { restoration: 'implant_bridge', too: 'Sild' }).state
+    const html = renderToStaticMarkup(<ToothMenu kase={c} tooth={35} teeth={[35]} x={10} y={10} onClose={() => {}} actions={noop} />)
+    expect(at(html, t('caseChart.implantHere'))).toBeLessThan(at(html, t('icon.pontic')))
+    expect(at(html, t('icon.pontic'))).toBeLessThan(at(html, t('caseChart.changeTo')))
+  })
+
+  it('a tooth without an item keeps the list: what to make of it first', () => {
+    const html = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={14} teeth={[14]} x={10} y={10} onClose={() => {}} actions={noop} />)
+    expect(at(html, t('case.r.crown'))).toBeLessThan(at(html, t('case.r.missing')))
+    expect(html).not.toContain(t('caseChart.changeTo'))
+    expect(html).not.toContain(t('caseChart.removeFromItem'))
+  })
+
+  it('the panel: a selected tooth in an item opens that item\'s editor with the tooth\'s options on top, not "What are they?"', async () => {
+    const { CasePanel } = await import('./CasePanel')
+    const c = sampleCase()
+    const ed = (selection: number[]) => ({
+      kase: c, active: null, activeId: null, brush: 'select', selection, anchor: null, typeLocked: new Set<string>(),
+      specs: {}, commit: () => c, setActiveId: () => {}, setSelection: () => {}, setBrushSpec: () => {}, applyTo: () => null, applyMany: () => {}, lockType: () => {},
+    }) as never
+    const html = renderToStaticMarkup(<CasePanel editor={ed([24])} catalog={catalog} types={TYPES} colorOf={() => '#6d4fd8'} />)
+    expect(html).toContain(t('caseEditor.editing'))
+    expect(html).not.toContain(t('caseEditor.makeWhat'))
+    // The tooth's own options come before the item's fields.
+    expect(at(html, t('icon.pontic'))).toBeLessThan(at(html, t('caseEditor.workType')))
+    expect(at(html, t('caseChart.removeFromItem'))).toBeLessThan(at(html, t('caseEditor.workType')))
+    // A tooth without an item, or teeth of two items: today's list.
+    expect(renderToStaticMarkup(<CasePanel editor={ed([14])} catalog={catalog} types={TYPES} colorOf={() => '#000'} />)).toContain(t('caseEditor.makeWhat'))
+    expect(renderToStaticMarkup(<CasePanel editor={ed([11, 24])} catalog={catalog} types={TYPES} colorOf={() => '#000'} />)).toContain(t('caseEditor.makeWhat'))
+  })
+
   it('Case details: "Copy from…" on an item that has another of its shape; the copy prices as its new work type', () => {
     let c = applyRestoration(EMPTY_CASE, [13, 12, 11], { restoration: 'veneer', too: 'Laminaat' }).state
     c = applyRestoration(c, [21], { restoration: 'crown', too: 'Kroon', materjal: 'KATANA' }).state

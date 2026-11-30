@@ -543,7 +543,7 @@ export function JobReadView({
       )}
       {tab === 'files' && (
         <div id={`${tabsId}-panel-files`} role="tabpanel" aria-labelledby={`${tabsId}-tab-files`} className="card p-4">
-          <JobFiles jobId={job.id} />
+          <JobFiles jobId={job.id} steps={{ view: nodesView, onOpenConversation: () => setTab('conversation') }} />
         </div>
       )}
       {tab === 'history' && (

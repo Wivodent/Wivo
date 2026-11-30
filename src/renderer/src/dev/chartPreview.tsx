@@ -8,7 +8,10 @@
  * name their pages, and this page (chart-preview.html) is not one of them
  * (src/renderer/src/dev/chartPreview.test.ts checks).
  *
- *   ?state=<name>&theme=hele|contrast[&debug=1]
+ *   ?state=<name>&theme=hele|contrast[&debug=1][&onPage=1]
+ *
+ * onPage=1 draws the chart straight on the page, with no card around it (the
+ * mouth map has no card of its own: its numbers, legend and sides on navy).
  *
  * debug=1 (and the debug-* states) draws, over the mouth map, each gum's ridge
  * centre line as fitted (red dashes: it should run under the blue dots), each
@@ -152,6 +155,7 @@ function Page() {
   const name = q.get('state') ?? ''
   const p = PREVIEWS[name]
   const debug = !!p?.debug || q.get('debug') === '1'
+  const onPage = q.get('onPage') === '1'
   const colors = useMemo(() => new Map((p?.kase.items ?? []).map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [p])
   if (!p) {
     return (
@@ -172,8 +176,8 @@ function Page() {
   }
   return (
     <main className="theme-page min-h-screen bg-bg p-4">
-      <div className="card mx-auto p-4" style={{ width: p.width ? p.width + 34 : p.flow ? 1420 : 820 }}>
-        <p className="mb-2 text-sm font-semibold text-ink">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}</p>
+      <div className={`${onPage ? '' : 'card '}mx-auto p-4`} style={{ width: p.width ? p.width + 34 : p.flow ? 1420 : 820 }}>
+        <p className={`mb-2 text-sm font-semibold ${onPage ? 'text-page-ink' : 'text-ink'}`}>{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}</p>
         {p.flow ? (p.flow.phone
           ? <FlowList nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined} onDone={() => {}} canDone={() => true} />
           : <FlowGraph nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined}

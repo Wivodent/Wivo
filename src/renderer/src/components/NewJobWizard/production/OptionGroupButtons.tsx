@@ -15,6 +15,7 @@ import type { WorkType } from '@shared/pricing/workTypes'
 import { useSettings, useWorkTypes } from '@/stores/useSettings'
 import { workOptionImage } from '@/lib/workOptionImages'
 import { FOCUS_RING } from '../wizardTheme'
+import { offeredOptions, pressOption, type OfferedOptions } from './optionChoice'
 import { t } from '@/lib/i18n'
 
 export function OptionGroupButtons({ typeKey, state, patch }: {
@@ -31,6 +32,14 @@ export function OptionGroupButtons({ typeKey, state, patch }: {
   )
 }
 
+/** offeredOptions for a case item, from the clinic's work types and options (the tooth menu's toggles). */
+export function useItemOptions(): (item: { too: string; valikud?: Record<string, string[]> | null }) => OfferedOptions {
+  const { settings } = useSettings()
+  const { types } = useWorkTypes()
+  const library = new Map((settings.tooValikud ?? []).map(o => [o.id, o]))
+  return item => offeredOptions(types.find(w => w.nimi === item.too), library, item.valikud)
+}
+
 /** The same buttons, controlled: a case item's `valikud` (Add Job's item editor). */
 export function OptionGroupsPicker({ typeName, value, onChange }: {
   typeName: string
@@ -40,28 +49,19 @@ export function OptionGroupsPicker({ typeName, value, onChange }: {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
   const type = types.find(x => x.nimi === typeName)
-  const groups = (type?.valikuGrupid ?? []).filter(g => g.valikud.length > 0)
+  // Archived options are not offered, unless this job already has one.
+  const groups = offeredOptions(type, new Map((settings.tooValikud ?? []).map(o => [o.id, o])), value)
   if (groups.length === 0) return null
 
-  const library = new Map(settings.tooValikud.map(o => [o.id, o]))
-  const chosenFor = (g: WorkOptionGroup): string[] => value?.[g.key] ?? []
-
-  function set(g: WorkOptionGroup, ids: string[]) {
+  function clear(g: WorkOptionGroup) {
     const forType = { ...(value ?? {}) }
-    if (ids.length > 0) forType[g.key] = ids
-    else delete forType[g.key]
+    delete forType[g.key]
     onChange(forType)
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {groups.map(g => {
-        const chosen = chosenFor(g)
-        // Archived options are not offered, unless this job already has one.
-        const offered = g.valikud
-          .map(id => library.get(id))
-          .filter((o): o is WorkOption => !!o && (!o.arhiivis || chosen.includes(o.id)))
-        if (offered.length === 0) return null
+      {groups.map(({ group: g, chosen, options: offered }) => {
         return (
           <div key={g.key} className="flex flex-col gap-2">
             <span className="text-base font-semibold text-ink-soft">
@@ -71,15 +71,14 @@ export function OptionGroupsPicker({ typeName, value, onChange }: {
             <div role={g.mitu ? 'group' : 'radiogroup'} aria-label={g.nimi} className="flex flex-wrap gap-2">
               {offered.map(o => {
                 const on = chosen.includes(o.id)
-                const toggle = () => set(g, g.mitu ? (on ? chosen.filter(x => x !== o.id) : [...chosen, o.id]) : (on ? [] : [o.id]))
-                return <OptionButton key={o.id} option={o} type={type} on={on} multi={g.mitu} onClick={toggle} />
+                return <OptionButton key={o.id} option={o} type={type} on={on} multi={g.mitu} onClick={() => onChange(pressOption(value, g, o.id))} />
               })}
               {!g.mitu && (
                 <button
                   type="button"
                   role="radio"
                   aria-checked={chosen.length === 0}
-                  onClick={() => set(g, [])}
+                  onClick={() => clear(g)}
                   className={buttonClass(chosen.length === 0)}
                 >
                   {t('wizard.optionNone')}

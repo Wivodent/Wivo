@@ -1006,3 +1006,43 @@ Commits on `testing`.
    - one person's consecutive messages grouped;
    - a small step chip in the bubble;
    - handovers stay full-width system cards.
+
+### 14.9 From testing, second round (Kevin, 2026-11-30)
+
+1. **The job page has the flow only:** the Simple view and its switch are
+   gone (JobStageBar removed). A job whose items are not split is one line
+   of steps. "Hide skipped steps (n)" is a checkbox on the flow while it has
+   skipped nodes; Edit flow always shows every node.
+   - A job made before the flow keeps Mark done on the step it is at; it is
+     moved on from the board as before. Its old Next / Back, "I started" and
+     Add stage buttons were on the Simple bar and went with it.
+2. **Files say where each came from** (team only, never a partner):
+   - a chip for the step in that item's colour ("Disain · Veneer 13–11"),
+     or Whole job;
+   - "from the Disain thread", which opens that thread: the thread of the
+     message that brought the file (a handover's file is on the step done,
+     its message in the next step's thread); "from the Conversation" for a
+     Whole job message;
+   - filter chips by step, as in Conversation, beside the type filter.
+3. **The board in Contrast:** the columns grow with their cards (an inner
+   row as tall as the tallest column, at least the window); the column
+   background no longer stops at the window's height.
+4. **3D teeth are off** (`SHOW_3D_TEETH` in config/features.ts): no 2D/3D
+   switch anywhere, a stored 3D choice is drawn as 2D. The code stays.
+5. **The mouth map has no white card:** it sits on what is behind it. Its
+   numbers, legend and Right / Left use the `--c-map-*` tokens: dark on a
+   light page, card or panel, light on Contrast's navy page (≥ 4.5:1 on
+   all of them).
+6. **A tooth in an item, its own actions first:**
+   - the menu: Implant on this tooth (implant bridge, bar) and Pontic,
+     Missing, the work type's options as toggles, Remove from item (a bridge
+     only from its ends), Copy from…; a divider; Change to… with the
+     restoration types; then Edit / Remove this item. A tooth without an
+     item keeps the list as before.
+   - the right panel: Select with teeth all in one item opens that item's
+     editor with their options on top (Pontic / Implant on this tooth,
+     Missing, Remove from item), not "What are they?". Done editing lets go
+     of the teeth too.
+   - A plain bridge has no "Implant on this tooth": its abutments are
+     natural teeth, so an implant there would need an implant bridge
+     (Change to… → Implant bridge).

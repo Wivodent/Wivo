@@ -4,13 +4,17 @@
  *   - an item is open ("editing now"): the item editor, every field of it;
  *   - a brush is on: the brush's options (what the next teeth get) and how to
  *     use it;
- *   - Select with teeth selected: what to make of them.
+ *   - Select with teeth selected that are all in one item: that item's editor,
+ *     with the teeth's own options on top (Pontic / Implant on this tooth,
+ *     Missing, Remove from item; Kevin, 2026-11-30);
+ *   - Select with other teeth selected: what to make of them.
  */
 import { useId, useState } from 'react'
 import { Trash2, X, Copy, ChevronDown } from 'lucide-react'
 import {
   CATEGORY_OF, RESTORATIONS_OF, JOINED, OVERLAY, WHOLE_ARCH,
   updateItem, removeItem, setImplantSpec, markMissing, implantsOf, teethOf, ponticsOf, teethLabel, chartOrder, archOf,
+  ownerOf, shrinkItem, togglePontic, toggleImplant, type CaseState,
   restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf,
   ownsField, sharingItems, setSharedField, setFieldOwn, type SharedField, takesFinish, ownFinish, shareFinish, cleanFinish,
   type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
@@ -25,7 +29,7 @@ import { WIZARD_INPUT, WIZARD_LABEL, FOCUS_RING } from '../wizardTheme'
 import { t } from '@/lib/i18n'
 import type { MessageKey } from '@shared/i18n'
 import type { CaseEditor, BrushSpec } from './useCaseEditor'
-import { MENU_RESTORATIONS } from './ToothMenu'
+import { MENU_RESTORATIONS, toothToggles, canTakeOut } from './ToothMenu'
 import { RESTORATION_ICON } from './restorationIcons'
 import { brushLabel } from './CaseRail'
 import {
@@ -75,7 +79,15 @@ export function CasePanel({ editor, catalog, types, colorOf, jobFinish }: {
 }) {
   if (editor.active) return <ItemEditor editor={editor} item={editor.active} catalog={catalog} types={types} color={colorOf(editor.active.id)} jobFinish={jobFinish} />
   if (editor.brush !== 'select') return <BrushPanel editor={editor} catalog={catalog} types={types} category={editor.brush} />
+  const owner = selectionOwner(editor.kase, editor.selection)
+  if (owner) return <ItemEditor editor={editor} item={owner} catalog={catalog} types={types} color={colorOf(owner.id)} jobFinish={jobFinish} />
   return <SelectionPanel editor={editor} />
+}
+
+/** The item every selected tooth is in, if they are all in one; else null (none selected, a tooth without an item, two items). */
+export function selectionOwner(kase: CaseState, selection: readonly number[]): CaseItem | null {
+  const first = selection.length ? ownerOf(kase, selection[0]) : null
+  return first && selection.every(tt => ownerOf(kase, tt)?.id === first.id) ? first : null
 }
 
 // ─── Select: what to make of the selected teeth ─────────────────────────────
@@ -225,6 +237,8 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
   const locked = editor.typeLocked.has(item.id)
   const implants = implantsOf(item)
   const active = types.filter(w => !w.arhiivis || w.nimi === item.too)
+  // The selected teeth that are this item's: their own options go on top.
+  const here = chartOrder(editor.selection.filter(tt => teethOf(item).includes(tt)))
 
   /** Change the item; a change of kind, material or method picks the work type again unless it was chosen by hand. */
   const change = (p: Partial<CaseItem>, retype = false) => {
@@ -281,11 +295,35 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
             <h3 className="text-lg font-bold text-ink truncate">{restorationLabel(r)} · {teethLabel(teethOf(item)) || '—'}</h3>
           </div>
         </div>
-        <button type="button" onClick={() => editor.setActiveId(null)} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
+        {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. */}
+        <button type="button" onClick={() => { editor.setActiveId(null); editor.setSelection([]) }} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
           aria-label={t('caseEditor.doneEditing')} title={t('caseEditor.doneEditing')}>
           <X size={18} />
         </button>
       </div>
+
+      {here.length > 0 && (
+        <div role="group" aria-label={t('caseChart.teethHeading', { teeth: teethLabel(here) })} className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3">
+          <span className="text-base font-semibold text-ink">{t('caseChart.teethHeading', { teeth: teethLabel(here) })}</span>
+          <div className="flex flex-wrap gap-2">
+            {here.length === 1 && toothToggles(item, here[0]).map(x => (
+              <button key={x.key} type="button" aria-pressed={x.on} className={CHIP(x.on)}
+                onClick={() => editor.commit(x.key === 'implant' ? toggleImplant(editor.kase, here[0]) : togglePontic(editor.kase, here[0]))}>
+                <WivoIcon name={x.key === 'implant' ? 'implant_crown' : 'pontic'} size={18} />
+                {x.key === 'implant' ? t('caseChart.implantHere') : t('icon.pontic')}
+              </button>
+            ))}
+            <button type="button" className={CHIP(false)} onClick={() => { editor.commit(markMissing(editor.kase, here)); editor.setSelection([]) }}>
+              <WivoIcon name="missing" size={18} /> {t('case.r.missing')}
+            </button>
+            <button type="button" className={`${CHIP(false)} disabled:opacity-40`} disabled={!canTakeOut(editor.kase, item, here)}
+              title={canTakeOut(editor.kase, item, here) ? undefined : t('caseChart.bridgeEndsOnly')}
+              onClick={() => { editor.commit(shrinkItem(editor.kase, item.id, here)); editor.setSelection([]) }}>
+              {t('caseChart.removeFromItem')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {kindChoices.length > 1 && (
         <div role="radiogroup" aria-label={t('caseEditor.kind')} className="flex flex-wrap gap-2">

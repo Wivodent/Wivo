@@ -22,10 +22,15 @@
  * number is on the arch's outward normal at its tooth (all from layout.json:
  * scripts/mouth-map.py). `debug` (the chart preview only) draws each gum's
  * ridge line, the tooth centres and the number anchors.
+ *
+ * No card of its own (2026-11-30): the map sits on whatever is behind it. The
+ * numbers, the legend and Right / Left take their colours from the map tokens
+ * (styles/index.css, --c-map-*): dark on a light page or card, light on
+ * Contrast's navy page, each at least 4.5:1.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ChartTeeth } from '@shared/case'
-import { MAP_LAYOUTS, mapImage, toothGroup, GROUP_COLOR, type MapTooth, type ToothGroup } from '@/lib/mouthMap'
+import { MAP_LAYOUTS, mapImage, toothGroup, type MapTooth, type ToothGroup } from '@/lib/mouthMap'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
@@ -33,6 +38,10 @@ import { chartModel, connectorColor, toothLabel, type ToothState } from './chart
 
 const SELECTED = '#2563eb'
 const ACCENT = 'rgb(var(--c-accent))'
+/** A tooth group's number colour, the number's halo and the words beside the map: theme tokens (styles/index.css). */
+const groupColor = (g: ToothGroup) => `rgb(var(--c-map-${g}))`
+const HALO = 'rgb(var(--c-map-halo))'
+const MAP_TEXT = 'rgb(var(--c-map-text))'
 
 /** The picture's url at full size (the canvas scales it). */
 const fullSize = (name: string): string => {
@@ -243,8 +252,8 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const GROUP_KEY = { incisor: 'mouthMap.incisors', canine: 'mouthMap.canines', premolar: 'mouthMap.premolars', molar: 'mouthMap.molars' } as const
 
   return (
-    <div className="space-y-2">
-      <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: `${W} / ${H}`, maxWidth: maxHeight ? Math.min(MAX_WIDTH, (maxHeight * W) / H) : MAX_WIDTH }}>
+    <div className="mouth-map space-y-2">
+      <div ref={rootRef} className="relative mx-auto w-full select-none" style={{ aspectRatio: `${W} / ${H}`, maxWidth: maxHeight ? Math.min(MAX_WIDTH, (maxHeight * W) / H) : MAX_WIDTH }}>
         {/* The pictures the canvas draws; loading them holds the page's load event. */}
         <div hidden>
           {names.map(name => (
@@ -273,7 +282,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
             return (
               <g key={`n${fdi}`}>
                 <text x={x} y={box.ly} textAnchor="middle" dominantBaseline="central" fontSize="30" fontWeight="700"
-                  fill={GROUP_COLOR[toothGroup(fdi)]} stroke="#ffffff" strokeWidth="6" paintOrder="stroke" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  strokeWidth="6" paintOrder="stroke" style={{ fill: groupColor(toothGroup(fdi)), stroke: HALO, fontVariantNumeric: 'tabular-nums' }}>
                   {fdi}
                 </text>
                 {s.overlays.slice(0, 2).map((o, i) => (
@@ -305,17 +314,17 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
         <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>
         <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
 
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500" aria-hidden="true">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
           {mirror ? t('caseChart.left') : t('caseChart.right')}
         </span>
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500" aria-hidden="true">
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
           {mirror ? t('caseChart.right') : t('caseChart.left')}
         </span>
       </div>
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm" aria-label={t('mouthMap.legend')}>
         {groups.map(g => (
-          <li key={g} className="flex items-center gap-1.5 text-ink-soft">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: GROUP_COLOR[g] }} aria-hidden="true" />
+          <li key={g} className="flex items-center gap-1.5" style={{ color: MAP_TEXT }}>
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: groupColor(g) }} aria-hidden="true" />
             {t(GROUP_KEY[g])}
           </li>
         ))}

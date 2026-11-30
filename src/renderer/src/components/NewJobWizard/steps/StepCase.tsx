@@ -11,13 +11,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
 import {
   ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
-  resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings,
+  resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
 } from '@shared/case'
 import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
 import { useOdontogramView, setOdontogramView } from '@/stores/useUiPrefs'
 import { useOdontogramMirrorToggle } from '@/components/JobDetail/MultiOdontogramPicker'
 import { ToothPicker } from '@/components/teeth/ToothPicker'
 import { webglAvailable } from '@/components/teeth/odontogram3dCore'
+import { SHOW_3D_TEETH } from '@/config/features'
 import type { WorkItem } from '@/types/job'
 import type { WizardStepComponent } from '../types'
 import { fieldErrors } from '../types'
@@ -36,9 +37,11 @@ import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
 import { CaseFlow } from '../case/CaseFlow'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWizardPriceBook } from '../case/useWizardPriceBook'
+import { useItemOptions } from '../production/OptionGroupButtons'
 
 let probed3d: boolean | null = null
-const canDraw3d = (): boolean => (probed3d ??= webglAvailable())
+// Off by the flag (config/features): no 2D/3D switch here and no 3D chart.
+const canDraw3d = (): boolean => SHOW_3D_TEETH && (probed3d ??= webglAvailable())
 
 const TOOL = `min-h-[40px] px-3 rounded-xl border border-ink-faint/40 bg-bg-card text-[15px] text-ink-soft hover:text-ink flex items-center gap-1.5 disabled:opacity-40 ${FOCUS_RING}`
 const TOOL_ON = `min-h-[40px] px-3 rounded-xl border-2 border-accent bg-accent/10 text-[15px] font-semibold text-ink flex items-center gap-1.5 ${FOCUS_RING}`
@@ -96,6 +99,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
   }, [editor.anchor, editor.brush])
 
   const menuTeeth = menu ? (editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]) : []
+  const itemOptions = useItemOptions()
 
   const actions: ToothMenuActions = {
     make: (teeth, r) => { editor.applyTo(teeth, r); setSaid(t('caseEditor.made', { what: restorationLabel(r), teeth: teethLabel(teeth) })) },
@@ -111,6 +115,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.setSelection([]) },
+    options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
 

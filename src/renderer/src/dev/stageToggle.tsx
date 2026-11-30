@@ -1,9 +1,9 @@
 /**
- * DEV ONLY: a flow job's steps on the job page (JobSteps: Simple and Flow),
- * with no database. stage-toggle.html answers every request itself and
- * records it; stageToggle.browser.test.ts drives the page in a headless
- * browser (hide / show skipped, Simple / Flow, many times) and checks that the
- * steps drawn never change and that nothing is written.
+ * DEV ONLY: a flow job's steps on the job page (JobSteps: the flow), with no
+ * database. stage-toggle.html answers every request itself and records it;
+ * stageToggle.browser.test.ts drives the page in a headless browser (hide /
+ * show skipped steps, many times) and checks that the steps drawn never
+ * change and that nothing is written.
  *
  * The job is shaped like FUL-26-0135 (test copy, 2026-11-30): three items,
  * each with its own Design, Printing, Cleaning, Glazing and Done (a flow job

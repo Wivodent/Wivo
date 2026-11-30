@@ -146,7 +146,7 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
       {!canEdit && <p className="text-xs text-page-muted">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>}
       {shooting && <PhoneCamera onFile={f => enqueueUpload(job.id, f, 'photo')} onClose={() => setShooting(false)} />}
 
-      <div className="card p-3"><JobFiles jobId={job.id} /></div>
+      <div className="card p-3"><JobFiles jobId={job.id} steps={{ view: nodesView, onOpenConversation: () => setTab('conversation') }} /></div>
       </div>
       )}
 

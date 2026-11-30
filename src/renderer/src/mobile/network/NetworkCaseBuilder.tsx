@@ -12,7 +12,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Undo2, Redo2, Trash2 } from 'lucide-react'
 import {
   ITEM_COLORS, RESTORATIONS_OF, normaliseCatalog, materialLabel, teethOf, implantsOf, teethLabel, restorationLabel,
-  togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing, updateItem,
+  togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing, updateItem, shrinkItem,
   type CaseItem, type CaseState,
 } from '@shared/case'
 import { createEmptyNewJobState, type NewJobState } from '@shared/wizard'
@@ -58,6 +58,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(k, id)),
     clear: teeth => { editor.commit(resetTeeth(k, teeth)); editor.setSelection([]) },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(k, id, teeth)); editor.setSelection([]) },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
   const change = (id: string, p: Partial<CaseItem>) => editor.commit(updateItem(k, id, p))

@@ -6,6 +6,11 @@
  * through the background queue. A partner may add only print and design files
  * and never delete — the same rule the database enforces; the screen only
  * avoids offering what would be refused.
+ *
+ * The job's own team (`steps`) sees where each file came from (sql/160): a
+ * chip for its step in that item's colour ("Disain · Veneer 13–11", or Whole
+ * job), a link to the thread whose message brought it ("from the Disain
+ * thread"), and filter chips by step, as in Conversation.
  */
 import { usePipeline } from '../../context/PipelineContext'
 import { useRealtimeInvalidate } from '../../hooks/useRealtimeInvalidate'
@@ -27,6 +32,11 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { t, dateLocale } from '@/lib/i18n'
 import { confirmDialog } from '../../lib/confirm'
 import { effectiveFilter, shownFiles, typeCounts, type FileFilter } from '../../lib/fileTypeFilter'
+import type { FlowNode } from '@shared/workflow/flow'
+import { useConversation, type ConversationMessage } from '@/hooks/useJobConversation'
+import { openStepThread } from '@/lib/stepThread'
+import type { JobNodesView } from '../JobDetail/useJobNodes'
+import { ItemDots, tint } from '../flow/FlowGraph'
 
 interface JobFileRow {
   id: string
@@ -72,9 +82,50 @@ export function useJobFileList(jobId: string) {
   })
 }
 
-export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: boolean }) {
+/** Where a file came from: the step it is on, and the thread whose message brought it. */
+export interface FileOrigin {
+  /** Its step's node; null on the Whole job (or a node removed since). */
+  node: FlowNode | null
+  /** The thread of the message that brought it: a node row, 'job' for the Whole job; null when no message brought it. */
+  thread: string | null
+  /** That thread's step, in words. */
+  threadStep: string | null
+}
+
+/** Pure: a file's origin from the job's nodes and messages (a handover's file is on the step done, its message on the next). */
+export function fileOrigin(f: { id: string; job_stage_id?: string | null }, view: JobNodesView, messages: readonly ConversationMessage[]): FileOrigin {
+  const nodeAt = (row: string | null | undefined) => (row ? view.nodes.find(n => (n.rowId ?? n.id) === row) ?? null : null)
+  const m = messages.find(x => x.file_id === f.id) ?? null
+  const threadNode = nodeAt(m?.job_stage_id)
+  return {
+    node: nodeAt(f.job_stage_id),
+    // A message whose node was removed since (stage_key kept, no row) has no thread to open.
+    thread: !m ? null : m.job_stage_id ? (threadNode ? m.job_stage_id : null) : m.stage_key ? null : 'job',
+    threadStep: threadNode ? view.labels.stage(threadNode.stageKey).label : null,
+  }
+}
+
+/** The step filter chips: each node that has files, in flow order, with its count. */
+export function fileStepChips(files: readonly { job_stage_id?: string | null }[], view: JobNodesView): { node: FlowNode; n: number }[] {
+  const n = new Map<string, number>()
+  for (const f of files) if (f.job_stage_id) n.set(f.job_stage_id, (n.get(f.job_stage_id) ?? 0) + 1)
+  return view.nodes.filter(x => n.has(x.rowId ?? x.id)).sort((a, b) => a.position - b.position).map(node => ({ node, n: n.get(node.rowId ?? node.id)! }))
+}
+
+const STEP_CHIP = (on: boolean) => `min-h-[28px] rounded-full border px-2 py-0.5 text-[11px] flex items-center gap-1 ${on
+  ? 'border-accent bg-accent/10 text-ink font-semibold'
+  : 'border-ink-faint/30 text-ink-soft hover:border-accent/50'}`
+
+export function JobFiles({ jobId, partner = false, steps }: {
+  jobId: string
+  partner?: boolean
+  /** The job's own team: each file's step and thread, and the step filter. */
+  steps?: { view: JobNodesView; onOpenConversation?: () => void }
+}) {
   const qc = useQueryClient()
   const { data: files = [], error } = useJobFileList(jobId)
+  // The messages that brought the files (the same query as Conversation's): only for the team.
+  const { data: messages = [] } = useConversation(steps && !partner ? jobId : null)
   // A file added, replaced or removed on another computer shows here at once
   // (2.2.4). Not on a partner's screen: the lab's file rows are not theirs to
   // read, so no event would come; their list is the job_files function's.
@@ -100,6 +151,7 @@ export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: 
   // The type NEW files get. Showing one type is `shown`, below.
   const [type, setType] = useState<JobFileType | 'auto'>('auto')
   const [shown, setShown] = useState<FileFilter>('all')
+  const [step, setStep] = useState<'all' | 'job' | string>('all')
   const [actionError, setActionError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
@@ -157,7 +209,13 @@ export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: 
   const older = files.filter(f => !f.is_active && f.completed)
   const counts = typeCounts(allActive, ALL_TYPES)
   const filter = effectiveFilter(shown, allActive)
+  const team = !partner ? steps?.view ?? null : null
+  const stepChips = team ? fileStepChips(allActive, team) : []
+  const wholeJob = allActive.filter(f => !f.job_stage_id).length
+  // A step no file is on any more (deleted, replaced) shows every file again.
+  const stepFilter = step === 'all' || (step === 'job' ? wholeJob > 0 : stepChips.some(c => (c.node.rowId ?? c.node.id) === step)) ? step : 'all'
   const active = shownFiles(allActive, filter)
+    .filter(f => stepFilter === 'all' || (stepFilter === 'job' ? !f.job_stage_id : f.job_stage_id === stepFilter))
 
   return (
     <section className="space-y-3"
@@ -238,12 +296,34 @@ export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: 
         </div>
       )}
 
+      {team && stepChips.length > 0 && (
+        <div role="group" aria-label={t('files.showStep')} className="flex flex-wrap items-center gap-1">
+          <button type="button" aria-pressed={stepFilter === 'all'} onClick={() => setStep('all')} className={STEP_CHIP(stepFilter === 'all')}>
+            {t('chat.all')} <span className="tabular-nums text-ink-muted">{allActive.length}</span>
+          </button>
+          {wholeJob > 0 && (
+            <button type="button" aria-pressed={stepFilter === 'job'} onClick={() => setStep('job')} className={STEP_CHIP(stepFilter === 'job')}>
+              {t('chat.wholeJob')} <span className="tabular-nums text-ink-muted">{wholeJob}</span>
+            </button>
+          )}
+          {stepChips.map(c => {
+            const id = c.node.rowId ?? c.node.id
+            return (
+              <button key={id} type="button" aria-pressed={stepFilter === id} onClick={() => setStep(id)} className={STEP_CHIP(stepFilter === id)}>
+                <ItemDots node={c.node} items={team.items} /> {team.labels.stage(c.node.stageKey).label} <span className="tabular-nums text-ink-muted">{c.n}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {active.length === 0 && uploads.length === 0
         ? <p className="text-sm text-ink-muted">{t('files.noFilesYet')}</p>
         : (
           <ul className="space-y-1">
             {active.map(f => (
               <FileRow key={f.id} f={f} preview={previews?.get(f.id)} history={older.filter(o => chainOf(o, files).includes(f.id))}
+                origin={team ? { ...fileOrigin(f, team, messages), view: team, jobId, onOpenConversation: steps?.onOpenConversation } : undefined}
                 canDelete={!partner && editJobs} canVersion={(editJobs || partner) && types.includes(f.type)}
                 onDownload={download} onDelete={remove} onView={view}
                 onVersion={() => { versionOf.current = f.id; input.current?.click() }} />
@@ -265,9 +345,11 @@ function chainOf(f: JobFileRow, all: JobFileRow[]): string[] {
   return out
 }
 
-function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDelete, onVersion, onView }: {
+function FileRow({ f, preview, history, origin, canDelete, canVersion, onDownload, onDelete, onVersion, onView }: {
   f: JobFileRow
   preview?: string
+  /** The team: the file's step and the thread it came from. */
+  origin?: FileOrigin & { view: JobNodesView; jobId: string; onOpenConversation?: () => void }
   history: JobFileRow[]
   canDelete: boolean
   canVersion: boolean
@@ -295,7 +377,7 @@ function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDel
           </>
         )}
         <span className="rounded bg-bg-sidebar px-1.5 py-0.5 text-ink-soft">{fileTypeLabel(f.type)}</span>
-        {f.stage_key && (
+        {origin ? <StepChip origin={origin} /> : f.stage_key && (
           <span className="rounded-full border border-accent/40 px-1.5 py-0.5 font-semibold text-accent-dark" title={t('files.sentOnStep')}>
             {stageMap[f.stage_key]?.label ?? f.stage_key}
           </span>
@@ -325,6 +407,18 @@ function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDel
           who: [f.uploaded_by_name, f.uploaded_by_org_name].filter(Boolean).join(' · ') || '—',
           when: format(new Date(f.uploaded_at), 'd MMM yyyy HH:mm', { locale: dateLocale }),
         })}
+        {origin?.thread && origin.thread !== 'job' && (
+          <> · <button type="button" onClick={() => openStepThread(origin.jobId, origin.thread!)}
+            className="font-semibold text-accent-dark underline-offset-2 hover:underline">
+            {t('files.fromThread', { step: origin.threadStep ?? '' })}
+          </button></>
+        )}
+        {origin?.thread === 'job' && origin.onOpenConversation && (
+          <> · <button type="button" onClick={origin.onOpenConversation}
+            className="font-semibold text-accent-dark underline-offset-2 hover:underline">
+            {t('files.fromConversation')}
+          </button></>
+        )}
       </p>
       {open && history.map(h => (
         <div key={h.id} className="mt-1 flex items-center gap-2 text-ink-muted">
@@ -337,5 +431,22 @@ function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDel
         </div>
       ))}
     </li>
+  )
+}
+
+/** A file's step in its item's colour (one item: tinted, with its colour's border; several: their dots), or Whole job. */
+function StepChip({ origin }: { origin: FileOrigin & { view: JobNodesView } }) {
+  const { node, view } = origin
+  if (!node) {
+    return <span className="rounded-full border border-ink-faint/40 px-1.5 py-0.5 font-semibold text-ink-soft">{t('chat.wholeJob')}</span>
+  }
+  const colors = view.items.filter(i => node.itemIds.includes(i.id)).map(i => i.color)
+  const single = colors.length === 1 ? colors[0] : null
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-ink-faint/40 px-1.5 py-0.5 font-semibold text-ink" title={t('files.sentOnStep')}
+      style={single ? { background: tint(single), borderColor: single } : undefined}>
+      <ItemDots node={node} items={view.items} />
+      <span className="truncate">{view.nodeName(node)}</span>
+    </span>
   )
 }

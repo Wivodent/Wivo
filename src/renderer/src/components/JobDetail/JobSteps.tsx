@@ -1,11 +1,12 @@
 /**
- * A job's steps on the job page (docs/WORK-STEPS-PLAN.md §13.1 B): the Flow
- * view (the case flow: nodes per item, Done on the current ones, Edit flow)
- * beside the Simple view (today's step bar). Flow is the default for a job
- * with several items, Simple for one.
+ * A job's steps on the job page (docs/WORK-STEPS-PLAN.md §13.1 B): the flow
+ * (nodes per item, Done on the current ones, Edit flow). It is the only view
+ * (Kevin, 2026-11-30: the Simple bar and its switch are gone); a job whose
+ * items are not split is one line of steps. "Hide skipped steps" leaves the
+ * skipped nodes out of the drawing (never while editing).
  *
- * A job made before the flow (its steps cover every item) is drawn as a line
- * in the Flow view, with the step bar's own rules; Edit flow is for flow jobs.
+ * A job made before the flow (its steps cover every item) is drawn as a line,
+ * with the step bar's own rules; Edit flow is for flow jobs.
  * Every change asks the database (sql/159); an error is shown as it is.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -28,17 +29,12 @@ import { describeError } from '../Patients/errors'
 import { FlowGraph, FlowList, doerLine } from '../flow/FlowGraph'
 import { FlowNodeEditor } from '../flow/FlowNodeEditor'
 import { useFlowLabels, flowItemsOf } from '../flow/useFlowLabels'
-import { JobStageBar } from './JobStageBar'
 import { useJobNodes } from './useJobNodes'
 import { JobConversation, messageCounts } from '../Conversation/JobConversation'
 import { HandoverDialog } from '../Conversation/HandoverDialog'
 import { useConversation } from '@/hooks/useJobConversation'
 import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
-
-type View = 'flow' | 'simple'
-
-const TAB = (on: boolean) => `min-h-[34px] px-3.5 rounded-lg text-sm ${on ? 'bg-bg-card shadow-card font-bold text-accent' : 'text-ink-soft hover:text-ink'}`
 
 export function JobSteps({ job, phone = false }: {
   job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at'>> & { case_meta?: Job['case_meta'] }
@@ -56,8 +52,7 @@ export function JobSteps({ job, phone = false }: {
   const order = useMemo(() => items.map(i => i.id), [items])
   const flowItems = useMemo(() => flowItemsOf(items), [items])
   const flow = isFlowJob(flowRowsOf(stages))
-  const [chosen, setChosen] = useState<View | null>(null)
-  const view: View = chosen ?? (items.length > 1 ? 'flow' : 'simple')
+  const [hideSkipped, setHideSkipped] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<FlowSteps | null>(null)
@@ -92,6 +87,9 @@ export function JobSteps({ job, phone = false }: {
   if (stages.length === 0) return null
 
   const states = nodeStates(shown)
+  const skippedCount = shown.filter(n => states.get(n.id) === 'skipped').length
+  // Hidden only while looking: Edit flow always shows every node, skipped ones too (to take a skip back).
+  const drawn = hideSkipped && !editing ? shown.filter(n => states.get(n.id) !== 'skipped') : shown
   const progress = flowProgress(saved)
   const anyPeople = stages.some(s => s.people.length > 0)
   // A job made before the flow is marked done by its step bar's rule: only the step it is at.
@@ -121,67 +119,62 @@ export function JobSteps({ job, phone = false }: {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label={t('flow.view')} className="flex gap-1 rounded-xl bg-bg-sidebar p-1">
-          <button type="button" role="tab" aria-selected={view === 'simple'} className={TAB(view === 'simple')}
-            onClick={() => { setChosen('simple'); setEditing(null) }}>{t('flow.simple')}</button>
-          <button type="button" role="tab" aria-selected={view === 'flow'} className={TAB(view === 'flow')}
-            onClick={() => setChosen('flow')}>{t('flow.flow')}</button>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="flex flex-col">
+          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('flow.overall')}</span>
+          <span className="text-base font-bold text-ink">{t('flow.stepsDone', { done: progress.done, total: progress.total })}</span>
         </div>
-        {view === 'flow' && flow && mayEdit && (
-          editing ? (
-            <span className="flex gap-2">
-              <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink" onClick={() => { setEditing(null); setOpen(null) }}>
-                {t('flow.cancel')}
-              </button>
-              <button type="button" disabled={busy === 'save'} className="min-h-[36px] px-3 rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50" onClick={save}>
-                {t('flow.save')}
-              </button>
-            </span>
-          ) : (
-            <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent"
-              onClick={() => setEditing(stepsFromNodes(saved, typed))}>
-              {t('flow.edit')}
-            </button>
-          )
-        )}
+        <div className="flex-1 min-w-[160px] h-2.5 rounded-full bg-bg-sidebar overflow-hidden" role="progressbar"
+          aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label={t('flow.overall')}>
+          <div className="h-full bg-accent" style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} />
+        </div>
+        <div className="flex flex-col text-sm">
+          {progress.now.length > 0 && <span><b>{t('flow.now')}:</b> {named(progress.now)}</span>}
+          {progress.next.length > 0 && <span className="text-ink-soft">{t('flow.next')}: {named(progress.next)}</span>}
+        </div>
+        {(skippedCount > 0 && !editing) || (flow && mayEdit) ? (
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            {skippedCount > 0 && !editing && (
+              <label className="flex min-h-[36px] items-center gap-2 text-sm text-ink-soft cursor-pointer">
+                <input type="checkbox" className="h-4 w-4 accent-accent" checked={hideSkipped} onChange={e => setHideSkipped(e.target.checked)} />
+                {t('flow.hideSkipped', { n: skippedCount })}
+              </label>
+            )}
+            {flow && mayEdit && (
+              editing ? (
+                <span className="flex gap-2">
+                  <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink" onClick={() => { setEditing(null); setOpen(null) }}>
+                    {t('flow.cancel')}
+                  </button>
+                  <button type="button" disabled={busy === 'save'} className="min-h-[36px] px-3 rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50" onClick={save}>
+                    {t('flow.save')}
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent"
+                  onClick={() => setEditing(stepsFromNodes(saved, typed))}>
+                  {t('flow.edit')}
+                </button>
+              )
+            )}
+          </span>
+        ) : null}
       </div>
-
-      {view === 'simple' ? (
-        <JobStageBar job={job} size={phone ? 'lg' : 'md'} canAddStage={!phone} />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex flex-col">
-              <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('flow.overall')}</span>
-              <span className="text-base font-bold text-ink">{t('flow.stepsDone', { done: progress.done, total: progress.total })}</span>
-            </div>
-            <div className="flex-1 min-w-[160px] h-2.5 rounded-full bg-bg-sidebar overflow-hidden" role="progressbar"
-              aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label={t('flow.overall')}>
-              <div className="h-full bg-accent" style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} />
-            </div>
-            <div className="flex flex-col text-sm">
-              {progress.now.length > 0 && <span><b>{t('flow.now')}:</b> {named(progress.now)}</span>}
-              {progress.next.length > 0 && <span className="text-ink-soft">{t('flow.next')}: {named(progress.next)}</span>}
-            </div>
-          </div>
-          {phone
-            ? <FlowList nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
-                onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
-                onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
-                onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
-                onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
-            : <FlowGraph nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
-                selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
-                onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
-                onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
-                onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />}
-          {editing && <p className="text-sm text-ink-muted">{t('flow.editHelp')}</p>}
-          {editing && node && (
-            <FlowNodeEditor node={node} nodes={shown} steps={editing} items={flowItems} labels={labels} people={people}
-              stageKeys={stageKeys} at={open!.at} onChange={setEditing} onClose={() => setOpen(null)} />
-          )}
-        </>
+      {phone
+        ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+            onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
+            onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
+            onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
+            onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
+        : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+            selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
+            onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
+            onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
+            onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />}
+      {editing && <p className="text-sm text-ink-muted">{t('flow.editHelp')}</p>}
+      {editing && node && (
+        <FlowNodeEditor node={node} nodes={shown} steps={editing} items={flowItems} labels={labels} people={people}
+          stageKeys={stageKeys} at={open!.at} onChange={setEditing} onClose={() => setOpen(null)} />
       )}
       {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
       {thread && (

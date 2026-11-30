@@ -19,7 +19,7 @@ import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
 import {
-  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, copyItemSettings, removeItem, resetTeeth, markMissing,
+  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem, updateItem,
 } from '@shared/case'
 import { useSettings, useWorkTypes, useCaseCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
@@ -38,6 +38,7 @@ import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { flowForCreate, doersForCreate } from '../components/NewJobWizard/case/useCaseFlow'
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
+import { useItemOptions } from '../components/NewJobWizard/production/OptionGroupButtons'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
 import { describeError } from '../components/Patients/errors'
 import type { StageKey } from '../types/job'
@@ -80,6 +81,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const sheetFor = editor.active ? `item:${editor.active.id}` : editor.brush !== 'select' ? `brush:${editor.brush}` : editor.selection.length ? `sel:${editor.selection.join()}` : null
   const sheetOpen = sheetFor !== null && closedFor !== sheetFor
 
+  const itemOptions = useItemOptions()
   const actions: ToothMenuActions = {
     make: (teeth, r) => editor.applyTo(teeth, r),
     missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.setSelection([]) },
@@ -89,6 +91,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.setSelection([]) },
+    options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
 

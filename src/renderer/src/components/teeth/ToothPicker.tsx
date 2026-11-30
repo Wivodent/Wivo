@@ -42,6 +42,7 @@ import { Bolt, Plus } from 'lucide-react'
 import { implantTeeth } from '../../types/job'
 import type { ToothPickerProps } from './toothPickerProps'
 import { t } from '@/lib/i18n'
+import { SHOW_3D_TEETH } from '@/config/features'
 
 const Odontogram3D = lazy(() =>
   import('./Odontogram3D').then(m => ({ default: m.Odontogram3D })),
@@ -81,7 +82,8 @@ export function ToothPicker({ allow3d = true, toolbar, ...props }: ToothPickerWr
   const stored = useOdontogramView()
   const [unavailable, setUnavailable] = useState(false)
 
-  const offer3d = allow3d && !unavailable && machineCanDraw3d()
+  // Off by the flag (config/features): no switch, and a stored 3D is drawn as 2D.
+  const offer3d = SHOW_3D_TEETH && allow3d && !unavailable && machineCanDraw3d()
   const show3d = offer3d && stored === '3d'
 
   // Deliberately does not call `setOdontogramView('flat')` — see the header.

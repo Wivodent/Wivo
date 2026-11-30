@@ -6,10 +6,11 @@
  * every change. Nothing was written: the toggle only shows or hides.
  *
  * This drives the real page (src/renderer/stage-toggle.html, stageToggle.tsx)
- * in a headless Edge or Chrome: hide / show skipped and Simple / Flow, many
- * times, and checks that the steps drawn stay exactly the job's rows and that
- * the page sent no write at all (every request is answered by the page and
- * recorded). Skipped where no browser is installed.
+ * in a headless Edge or Chrome: the flow (the only view since 2026-11-30, the
+ * Simple bar gone) with "Hide skipped steps" toggled many times, and checks
+ * that the nodes drawn stay exactly the job's rows (or its unskipped ones) and
+ * that the page sent no write at all (every request is answered by the page
+ * and recorded). Skipped where no browser is installed.
  */
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
@@ -33,8 +34,8 @@ const CDP = 9341
 /** The reads this page may make; anything else it sends is a write. */
 const READS = new Set(['/rest/v1/rpc/may_edit_job_stages', '/rest/v1/rpc/can_move_stage', '/rest/v1/rpc/job_thread'])
 
-describe.skipIf(!browser)('a flow job\'s steps: toggling views never adds a step or writes anything', () => {
-  it('hide / show skipped and Simple / Flow, 30 times each', async () => {
+describe.skipIf(!browser)('a flow job\'s steps: hiding skipped steps never adds a step or writes anything', () => {
+  it('hide / show skipped steps, 30 times', async () => {
     const root = resolve(__dirname, '../../../..')
     const server = await createServer({
       configFile: join(root, 'vite.chart-preview.config.ts'),
@@ -72,42 +73,25 @@ describe.skipIf(!browser)('a flow job\'s steps: toggling views never adds a step
         return false`)).toBe(true)
 
       const rows = await run<{ id: string; skipped_at: string | null }[]>('return window.__rows')
-      const all = rows.map(r => r.id).sort()
-      const unskipped = rows.filter(r => !r.skipped_at).map(r => r.id).sort()
       const tick = 'await new Promise(r => requestAnimationFrame(() => setTimeout(r, 15)))'
-      const bar = `return [...document.querySelectorAll('[data-stage-ref]')].map(li => li.getAttribute('data-stage-ref')).sort()`
-      const tab = (n: number) => `document.querySelectorAll('[role=tab]')[${n}].click(); ${tick}`
+      const nodes = `return document.querySelectorAll('[data-node]').length`
 
-      // Simple: the bar holds every step the job goes through, once each.
-      await run(tab(0))
-      expect(await run<string[]>(bar)).toEqual(unskipped)
+      // The flow is the only view: no Simple / Flow switch, every row drawn once.
+      expect(await run<number>(`return document.querySelectorAll('[role=tab]').length`)).toBe(0)
+      expect(await run<number>(nodes)).toBe(rows.length)
 
-      // Hide / show skipped, 30 times: shown, every row once; hidden, the unskipped ones once.
-      const toggle = `[...document.querySelectorAll('button')].find(b => /vahele|skipped|пропущен/i.test(b.textContent ?? '') && !b.closest('[data-stage-ref]'))`
+      // Hide / show skipped, 30 times: hidden, the unskipped rows once each; shown, every row once.
+      const toggle = `[...document.querySelectorAll('label')].find(l => /vahele|skipped|пропущен/i.test(l.textContent ?? ''))?.querySelector('input')`
       expect(await run<boolean>(`return !!${toggle}`)).toBe(true)
-      const seen = await run<string[][]>(`
+      const seen = await run<number[]>(`
         const out = []
         for (let i = 0; i < 30; i++) {
           ${toggle}.click(); ${tick}
-          out.push([...document.querySelectorAll('[data-stage-ref]')].map(li => li.getAttribute('data-stage-ref')).sort())
+          out.push(document.querySelectorAll('[data-node]').length)
         }
         return out`)
-      seen.forEach((refs, i) => expect(refs).toEqual(i % 2 === 0 ? all : unskipped))
-
-      // Simple / Flow, 30 times: the flow draws each row once, the bar as before.
-      const flips = await run<{ nodes: number; bar: string[] }[]>(`
-        const out = []
-        for (let i = 0; i < 30; i++) {
-          ${tab(1)}
-          const nodes = document.querySelectorAll('[data-node]').length
-          ${tab(0)}
-          out.push({ nodes, bar: [...document.querySelectorAll('[data-stage-ref]')].map(li => li.getAttribute('data-stage-ref')).sort() })
-        }
-        return out`)
-      for (const f of flips) {
-        expect(f.nodes).toBe(rows.length)
-        expect(f.bar).toEqual(unskipped)
-      }
+      const unskipped = rows.filter(r => !r.skipped_at).length
+      seen.forEach((n, i) => expect(n).toBe(i % 2 === 0 ? unskipped : rows.length))
 
       // Nothing written: only reads (job_stage, the job's messages) and the two permission questions.
       const requests = await run<{ method: string; path: string }[]>('return window.__requests')

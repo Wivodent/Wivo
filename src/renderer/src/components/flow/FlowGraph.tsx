@@ -77,6 +77,17 @@ export function nodeLook(state: NodeState | null, color: string | null) {
   }
 }
 
+/** A node's items as small dots in their colours (the step chips in Conversation and Files). Decoration. */
+export function ItemDots({ node, items }: { node: Pick<FlowNode, 'itemIds'>; items: readonly FlowItemInfo[] }) {
+  return (
+    <span className="flex" aria-hidden="true">
+      {items.filter(i => node.itemIds.includes(i.id)).map((i, k) => (
+        <span key={i.id} className="h-2 w-2 rounded-full" style={{ background: i.color, marginLeft: k ? -3 : 0 }} />
+      ))}
+    </span>
+  )
+}
+
 /** The colours of a shared node's items, as a thin strip along its top. */
 function Strip({ colors }: { colors: string[] }) {
   return (

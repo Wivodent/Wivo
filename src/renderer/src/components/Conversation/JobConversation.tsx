@@ -32,7 +32,7 @@ import { PhoneCamera } from '@/mobile/PhoneCamera'
 import { mentionParts, type MentionPerson } from '@/lib/mentions'
 import { useHoldRestart } from '@/lib/restartGuard'
 import { t, dateLocale } from '@/lib/i18n'
-import { doerLine } from '../flow/FlowGraph'
+import { doerLine, ItemDots } from '../flow/FlowGraph'
 import { initials } from '@/lib/stageAssign'
 import { neighbourNodes, type JobNodesView } from '../JobDetail/useJobNodes'
 import { MentionInput } from './MentionInput'
@@ -181,7 +181,7 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
           </button>
           {stepChips.map(c => (
             <button key={c.id} type="button" aria-pressed={filter === c.id} className={CHIP(filter === c.id)} onClick={() => setFilter(c.id)}>
-              {c.node && <Dots node={c.node} view={view} />}
+              {c.node && <ItemDots node={c.node} items={view.items} />}
               {c.node ? view.labels.stage(c.node.stageKey).label : messages.find(m => m.job_stage_id === c.id)?.stage_key}
               <span className="tabular-nums text-ink-muted">{c.n}</span>
             </button>
@@ -223,7 +223,7 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
                 <button type="button" disabled={!on || !onOpenStep} onClick={() => on && onOpenStep?.(on.rowId ?? on.id)}
                   className={`mb-1 inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-semibold ${m.mine && !handover
                     ? 'bg-white/20 text-white hover:bg-white/30' : 'border border-ink-faint/40 bg-bg-card text-ink-soft hover:border-accent'}`}>
-                  {on && <Dots node={on} view={view} />}
+                  {on && <ItemDots node={on} items={view.items} />}
                   <span className="truncate">{on ? view.nodeName(on) : view.labels.stage(m.stage_key ?? '').label}</span>
                 </button>
               ) : null
@@ -338,16 +338,6 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
       {shooting && <PhoneCamera single onFile={f => void attach(f, true)} onClose={() => setShooting(false)} />}
       {viewing && <FileViewer files={viewing.files} start={viewing.start} onClose={() => setViewing(null)} onDownload={f => void download(f)} />}
     </section>
-  )
-}
-
-function Dots({ node, view }: { node: FlowNode; view: JobNodesView }) {
-  return (
-    <span className="flex" aria-hidden="true">
-      {view.items.filter(i => node.itemIds.includes(i.id)).map((i, k) => (
-        <span key={i.id} className="h-2 w-2 rounded-full" style={{ background: i.color, marginLeft: k ? -3 : 0 }} />
-      ))}
-    </span>
   )
 }
 

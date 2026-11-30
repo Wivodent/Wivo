@@ -1027,7 +1027,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
         {/* Read-only view of an existing job — the form is one click away */}
         {job && !editing ? (
           <>
-            {/* One scroll for the whole page (Kevin, 2026-11-30): the flow (or the Simple bar) at the top,
+            {/* One scroll for the whole page (Kevin, 2026-11-30): the flow at the top,
                 at its full height, scrolls away with the rest; nothing is pinned, nothing overlaps. */}
             <div className="flex-1 overflow-y-auto bg-nav-bg">
               <JobTimeline

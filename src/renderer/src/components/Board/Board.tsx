@@ -122,7 +122,12 @@ export function Board({
   }
 
   return (
-    <div className="flex gap-3 h-full overflow-x-auto pb-4 px-4 pt-2">
+    // The board scrolls; the row inside it is as tall as its tallest column (at
+    // least the window), and every column stretches to that row: a column's
+    // background reaches the bottom of its cards (Contrast, 2026-11-30: it
+    // stopped at the window's height while the cards went on below it).
+    <div className="h-full overflow-auto pb-4 px-4 pt-2">
+      <div className="flex gap-3 min-h-full w-max min-w-full" data-board-row>
       {stages.map((stage) => (
         <BoardColumn
           key={stage.key}
@@ -145,6 +150,7 @@ export function Board({
           onThisWeek={stage.key === doneStageKey ? () => setWeekOffset(0) : undefined}
         />
       ))}
+      </div>
     </div>
   )
 }
