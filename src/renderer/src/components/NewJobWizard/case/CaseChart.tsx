@@ -29,7 +29,7 @@ export interface CaseChartProps {
   chart?: ChartTeeth
   /** Shown, not edited (the job page): no buttons to press. */
   readOnly?: boolean
-  /** DEV ONLY (the chart preview): the mouth map draws each socket, tooth centre and number's place. */
+  /** DEV ONLY (the chart preview): the mouth map draws each gum's ridge line, tooth centre and number's place. */
   debug?: boolean
 }
 

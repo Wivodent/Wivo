@@ -10,9 +10,9 @@
  *
  *   ?state=<name>&theme=hele|contrast[&debug=1]
  *
- * debug=1 (and the debug-* states) draws, over the mouth map, each socket the
- * script found in the gum (red ring, red dot), each tooth's centre (blue: on
- * the red dot when the tooth sits on its socket), and where its number goes
+ * debug=1 (and the debug-* states) draws, over the mouth map, each gum's ridge
+ * centre line as fitted (red dashes: it should run under the blue dots), each
+ * tooth's centre (blue), and where its number goes
  * (green dot and box, on a green line along the arch's outward normal).
  */
 import { StrictMode, useMemo } from 'react'
@@ -37,7 +37,7 @@ interface Preview {
   showWisdom?: boolean
   /** The chart's width in px (the square fallback below 300). */
   width?: number
-  /** Sockets, tooth centres and number anchors drawn as dots. */
+  /** The ridge lines, tooth centres and number anchors drawn over the map. */
   debug?: boolean
 }
 
@@ -85,8 +85,8 @@ export const PREVIEWS: Record<string, Preview> = {
     kase: build([[[24, 25, 26], spec('bridge')], [[36], spec('implant_crown', { implant: { connection: 'screw_crown' } })]], [25, 46]),
     mode: 28, mirror: true, editing: 0,
   },
-  'debug-28': { title: 'Debug, 28 teeth: sockets (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 28, debug: true },
-  'debug-32': { title: 'Debug, 32 teeth: sockets (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 32, debug: true },
+  'debug-28': { title: 'Debug, 28 teeth: ridge line (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 28, debug: true },
+  'debug-32': { title: 'Debug, 32 teeth: ridge line (red), tooth centres (blue), number anchors (green)', kase: EMPTY_CASE, mode: 32, debug: true },
   'debug-alternate-28': { title: 'Debug, 28 teeth, every other tooth missing', kase: altMissing(28), mode: 28, debug: true },
   'debug-alternate-32': { title: 'Debug, 32 teeth, every other tooth missing', kase: altMissing(32), mode: 32, debug: true },
   'missing-all-28': { title: 'Every tooth missing, 28 teeth', kase: allMissing(28), mode: 28 },

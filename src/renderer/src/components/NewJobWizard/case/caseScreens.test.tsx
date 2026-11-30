@@ -65,7 +65,7 @@ describe('step 2 — Teeth & work', () => {
     expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(28)
     expect(html).not.toContain('data-case-fdi="18"')
     expect(html).toContain('data-chart="mouth-map"')
-    expect(html).toMatch(/mouthmap\/gum\/28@/)
+    expect(html).toMatch(/mouthmap\/gum\/upper@/)
     expect(html).toMatch(/mouthmap\/teeth\/11@2x/)
     expect(html).toContain(t('mouthMap.molars'))
     expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
@@ -76,7 +76,6 @@ describe('step 2 — Teeth & work', () => {
     const c = applyRestoration(EMPTY_CASE, [38], { restoration: 'crown', too: 'Kroon' }).state
     const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(c))} />)
     expect((html.match(/data-case-fdi=/g) ?? []).length).toBe(32)
-    expect(html).toMatch(/mouthmap\/gum\/32@/)
     expect(html).toMatch(/mouthmap\/teeth\/38@2x/)
   })
 

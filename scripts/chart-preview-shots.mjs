@@ -45,7 +45,7 @@ for (const state of states) {
     const file = join(OUT, `${state}-${theme === 'hele' ? 'light' : 'contrast'}.png`)
     await run([
       '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars',
-      '--window-size=880,1000', `--screenshot=${file}`,
+      '--window-size=880,1500', `--screenshot=${file}`,
       `${base}?state=${state}&theme=${theme}`,
     ])
     console.log(file)

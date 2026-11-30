@@ -17,10 +17,11 @@
  *      for every input (useChartInput).
  * Dentist view mirrors all three.
  *
- * Every tooth sits on its socket in the gum, and a missing tooth's ghost is
- * drawn on the socket; each number is on the arch's outward normal at its
- * tooth (all from layout.json: scripts/mouth-map.py). `debug` (the chart
- * preview only) draws the sockets, tooth centres and number anchors.
+ * Each arch's smooth gum is fitted under its teeth; a missing tooth shows the
+ * gum, with the tooth's own faded ghost and dashed outline where it was. Each
+ * number is on the arch's outward normal at its tooth (all from layout.json:
+ * scripts/mouth-map.py). `debug` (the chart preview only) draws each gum's
+ * ridge line, the tooth centres and the number anchors.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChartTeeth } from '@shared/case'
@@ -34,8 +35,8 @@ const SELECTED = '#2563eb'
 const ACCENT = 'rgb(var(--c-accent))'
 
 /** The picture's url at full size (the canvas scales it). */
-const fullSize = (layout: 28 | 32, name: string): string => {
-  const img = mapImage(layout, name)
+const fullSize = (name: string): string => {
+  const img = mapImage(name)
   const two = img.srcSet.split(',').map(s => s.trim()).find(s => s.endsWith(' 2x'))
   return two ? two.slice(0, -3) : img.src
 }
@@ -62,7 +63,8 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
   const layout = MAP_LAYOUTS[String(chart.layout) as '28' | '32']
-  const S = layout.size
+  const W = layout.width
+  const H = layout.height
   const upperDrawn = mirror ? [...chart.upper].reverse() : chart.upper
   const lowerDrawn = mirror ? [...chart.lower].reverse() : chart.lower
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
@@ -70,9 +72,10 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const [hover, setHover] = useState<number | null>(null)
   const [focusRing, setFocusRing] = useState<number | null>(null)
 
-  const mx = (x: number) => (mirror ? S - x : x)
-  const pct = (v: number) => `${(v / S) * 100}%`
-  const names = useMemo(() => ['gum', ...chart.all.map(String)], [chart])
+  const mx = (x: number) => (mirror ? W - x : x)
+  const pctX = (v: number) => `${(v / W) * 100}%`
+  const pctY = (v: number) => `${(v / H) * 100}%`
+  const names = useMemo(() => ['gum-upper', 'gum-lower', ...chart.all.map(String)], [chart])
 
   // ── The canvas ────────────────────────────────────────────────────────────
   const draw = useCallback(() => {
@@ -83,29 +86,32 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
     if (!ctx) return
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
     const px = Math.max(1, Math.round(root.clientWidth * dpr))
-    if (canvas.width !== px) { canvas.width = px; canvas.height = px }
-    const k = px / S
+    const py = Math.max(1, Math.round((px * H) / W))
+    if (canvas.width !== px || canvas.height !== py) { canvas.width = px; canvas.height = py }
+    const k = px / W
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, px, px)
+    ctx.clearRect(0, 0, px, py)
     ctx.setTransform(mirror ? -k : k, 0, 0, k, mirror ? px : 0, 0)
     ctx.imageSmoothingQuality = 'high'
     const pic = (name: string) => {
       const img = pictures.current.get(name)
       return img && img.complete && img.naturalWidth > 0 ? img : null
     }
-    const gum = pic('gum')
-    if (gum) ctx.drawImage(gum, ...layout.gum)
+    for (const arch of ['upper', 'lower'] as const) {
+      const gum = pic(`gum-${arch}`)
+      if (gum) ctx.drawImage(gum, ...layout.gums[arch])
+    }
     for (const fdi of chart.all) {
       const box = layout.teeth[String(fdi)]
       const img = pic(String(fdi))
       if (!box || !img) continue
       const s = model.get(fdi)!
       if (s.missing && !s.owner) {
-        // The ghost centred on the socket itself (the tooth is too, to the pixel: scripts/mouth-map.py).
+        // The tooth's own faded ghost where it was, the smooth gum showing through.
         ctx.save()
         ctx.globalAlpha = 0.3
         ctx.filter = 'grayscale(1)'
-        ctx.drawImage(img, box.x + box.sx - box.cx, box.y + box.sy - box.cy, box.w, box.h)
+        ctx.drawImage(img, box.x, box.y, box.w, box.h)
         ctx.restore()
       } else if (s.owner && s.color) {
         ctx.drawImage(tinted(img, s.color, s.pontic ? 0.3 : 0.55), box.x, box.y, box.w, box.h)
@@ -113,7 +119,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
         ctx.drawImage(img, box.x, box.y, box.w, box.h)
       }
     }
-  }, [chart, layout, model, mirror, S])
+  }, [chart, layout, model, mirror, W, H])
   const drawRef = useRef(draw)
   drawRef.current = draw
   useLayoutEffect(() => { draw() }, [draw])
@@ -193,18 +199,18 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
 
   return (
     <div className="space-y-2">
-      <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: '1 / 1', maxWidth: 760 }}>
+      <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: `${W} / ${H}`, maxWidth: 760 }}>
         {/* The pictures the canvas draws; loading them holds the page's load event. */}
         <div hidden>
           {names.map(name => (
-            <img key={`${chart.layout}/${name}`} src={fullSize(chart.layout, name)} alt=""
+            <img key={name} src={fullSize(name)} alt=""
               ref={el => { if (el) pictures.current.set(name, el); else pictures.current.delete(name) }}
               onLoad={() => drawRef.current()} />
           ))}
         </div>
         <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
 
-        <svg aria-hidden="true" viewBox={`0 0 ${S} ${S}`} className="pointer-events-none absolute inset-0 h-full w-full">
+        <svg aria-hidden="true" viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full">
           {chart.all.map(fdi => outlines(fdi, model.get(fdi)!))}
           {pairs.map(([a, b]) => {
             const c = connectorColor(model, a, b)
@@ -233,15 +239,17 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
           })}
           {/* The ticks last: on top of everything, inside the arch. */}
           {chart.all.map(badge)}
+          {debug && (['upper', 'lower'] as const).map(arch => (
+            <polyline key={`r${arch}`} data-debug={`ridge-${arch}`} points={layout.ridge[arch].map(([x, y]) => `${mx(x)},${y}`).join(' ')}
+              fill="none" stroke="#dc2626" strokeWidth="3" strokeDasharray="10 6" />
+          ))}
           {debug && chart.all.map(fdi => {
             const box = layout.teeth[String(fdi)]
             if (!box) return null
             return (
               <g key={`d${fdi}`} data-debug={fdi}>
-                <circle cx={mx(box.sx)} cy={box.sy} r={box.sr} fill="none" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
                 <line x1={mx(box.cx)} y1={box.cy} x2={mx(box.lx)} y2={box.ly} stroke="#16a34a" strokeWidth="2" />
-                <circle cx={mx(box.sx)} cy={box.sy} r="9" fill="#dc2626" />
-                <circle cx={mx(box.cx)} cy={box.cy} r="5" fill="#2563eb" stroke="#ffffff" strokeWidth="2" />
+                <circle cx={mx(box.cx)} cy={box.cy} r="7" fill="#2563eb" stroke="#ffffff" strokeWidth="2" />
                 <circle cx={mx(box.lx)} cy={box.ly} r="6" fill="#16a34a" stroke="#ffffff" strokeWidth="2" />
                 <rect x={mx(box.lx) - 22} y={box.ly - 16} width="44" height="32" fill="none" stroke="#16a34a" strokeWidth="1.5" />
               </g>
@@ -276,7 +284,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
     const box = layout.teeth[String(fdi)]
     if (!box) return null
     const s = model.get(fdi)!
-    const left = mirror ? S - box.x - box.w : box.x
+    const left = mirror ? W - box.x - box.w : box.x
     const clip = `polygon(${box.poly.map(([u, v]) => `${((mirror ? 1 - u : u) * 100).toFixed(1)}% ${(v * 100).toFixed(1)}%`).join(', ')})`
     const label = toothLabel(fdi, s, selection.includes(fdi))
     const props = toothProps(fdi)
@@ -295,7 +303,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
         onBlur={() => setFocusRing(f => (f === fdi ? null : f))}
         className="absolute cursor-pointer outline-none disabled:cursor-default"
         style={{
-          left: pct(left), top: pct(box.y), width: pct(box.w), height: pct(box.h),
+          left: pctX(left), top: pctY(box.y), width: pctX(box.w), height: pctY(box.h),
           clipPath: clip, WebkitClipPath: clip, touchAction: 'none', background: 'transparent',
         }}
       />

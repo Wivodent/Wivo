@@ -1,16 +1,15 @@
 /**
  * The mouth map's artwork (scripts/mouth-map.py cuts it from docs/design/):
- * the gum (gum/32: every socket; gum/28: the wisdom teeth's sockets filled)
- * and every tooth (teeth/<fdi>, the same in both) as transparent PNGs, @1x
- * and @2x, and
- * layout.json, which says where each tooth sits on the map (centred on its
- * socket in the gum), its outline (for the hit area and the drawn outlines),
- * its socket, where its FDI number goes (on the arch's outward normal), and
- * where neighbouring teeth meet (bridge connectors).
+ * every tooth (teeth/<fdi>) at its own size and place in the designer's
+ * arches, each arch's smooth gum (gum/upper, gum/lower) fitted under its
+ * teeth, as transparent PNGs, @1x and @2x, and layout.json: where each tooth
+ * and each gum goes on the map, each tooth's outline (for the hit area and
+ * the drawn outlines), where its FDI number goes (on the arch's outward
+ * normal), and where neighbouring teeth meet (bridge connectors).
  *
  * Two layouts: 28 (no wisdom teeth) and 32 (shared/case/teeth chartTeeth).
- * 28 is 32 without 18, 28, 38, 48: every other tooth is where it is in 32,
- * the same size, so showing the wisdom teeth moves nothing.
+ * 28 is 32 without 18, 28, 38, 48: every other tooth and both gums are where
+ * they are in 32, so showing the wisdom teeth moves nothing.
  */
 import layoutJson from '../assets/mouthmap/layout.json'
 
@@ -18,23 +17,26 @@ const urls = import.meta.glob('../assets/mouthmap/*/*.png', { eager: true, query
 
 export interface MapTooth {
   x: number; y: number; w: number; h: number
-  /** Its centre: on its socket's centre (the script moves every tooth there). */
+  /** Its centre. */
   cx: number; cy: number
   /** The outline in the tooth's own box, 0–1. */
   poly: [number, number][]
-  /** Its socket in the gum, found in the picture: centre and radius. */
-  sx: number; sy: number; sr: number
   /** The arch's outward normal at the tooth (unit). */
   nx: number; ny: number
   /** Where its number goes: on that normal, outside the tooth. */
   lx: number; ly: number
 }
 
+export type Arch = 'upper' | 'lower'
+
 export interface MapLayout {
-  /** The canvas: the artwork with a margin round it for the numbers. */
-  size: number
-  /** Where the gum goes: [x, y, w, h]. */
-  gum: [number, number, number, number]
+  /** The map: gums, teeth and numbers with a margin round them. */
+  width: number
+  height: number
+  /** Where each arch's gum goes: [x, y, w, h]. */
+  gums: Record<Arch, [number, number, number, number]>
+  /** Each gum's ridge centre line as fitted (the preview's debug view, the tests). */
+  ridge: Record<Arch, [number, number][]>
   teeth: Record<string, MapTooth>
   /** "a-b" (a < b) → where those two teeth meet. */
   contacts: Record<string, [number, number]>
@@ -42,13 +44,14 @@ export interface MapLayout {
 
 export const MAP_LAYOUTS = layoutJson as unknown as Record<'28' | '32', MapLayout>
 
-const url = (layout: 28 | 32, name: string, scale: 1 | 2): string =>
-  urls[name === 'gum' ? `../assets/mouthmap/gum/${layout}@${scale}x.png` : `../assets/mouthmap/teeth/${name}@${scale}x.png`] ?? ''
+/** "gum-upper", "gum-lower" or a tooth's number. */
+const url = (name: string, scale: 1 | 2): string =>
+  urls[name.startsWith('gum-') ? `../assets/mouthmap/gum/${name.slice(4)}@${scale}x.png` : `../assets/mouthmap/teeth/${name}@${scale}x.png`] ?? ''
 
-/** A picture of the layout's gum or a tooth, with its @2x for sharp screens. */
-export function mapImage(layout: 28 | 32, name: string): { src: string; srcSet: string } {
-  const one = url(layout, name, 1)
-  const two = url(layout, name, 2)
+/** A picture of a gum ("gum-upper", "gum-lower") or a tooth ("11"), with its @2x for sharp screens. */
+export function mapImage(name: string): { src: string; srcSet: string } {
+  const one = url(name, 1)
+  const two = url(name, 2)
   return { src: two || one, srcSet: one && two ? `${one} 1x, ${two} 2x` : '' }
 }
 
