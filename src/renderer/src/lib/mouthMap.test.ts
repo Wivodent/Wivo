@@ -32,16 +32,26 @@ describe('the two layouts', () => {
   it('every tooth has its picture @1x and @2x, inside the canvas, with an outline', () => {
     for (const layout of [28, 32] as const) {
       const L = MAP_LAYOUTS[String(layout) as '28' | '32']
-      expect(existsSync(join(DIR, String(layout), 'gum@1x.png')) && existsSync(join(DIR, String(layout), 'gum@2x.png'))).toBe(true)
+      expect(existsSync(join(DIR, 'gum', `${layout}@1x.png`)) && existsSync(join(DIR, 'gum', `${layout}@2x.png`))).toBe(true)
       for (const [fdi, t] of Object.entries(L.teeth)) {
-        expect(existsSync(join(DIR, String(layout), `${fdi}@1x.png`)), `${layout}/${fdi}`).toBe(true)
-        expect(existsSync(join(DIR, String(layout), `${fdi}@2x.png`)), `${layout}/${fdi}`).toBe(true)
+        expect(existsSync(join(DIR, 'teeth', `${fdi}@1x.png`)), `${layout}/${fdi}`).toBe(true)
+        expect(existsSync(join(DIR, 'teeth', `${fdi}@2x.png`)), `${layout}/${fdi}`).toBe(true)
         expect(t.x >= 0 && t.y >= 0 && t.x + t.w <= L.size && t.y + t.h <= L.size).toBe(true)
         expect(t.poly.length).toBeGreaterThanOrEqual(24)
         expect(t.poly.every(([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1)).toBe(true)
         expect(mapImage(layout, fdi).src).not.toBe('')
       }
     }
+  })
+
+  it('28 is 32 without the wisdom teeth: every other tooth in the same place, the same size', () => {
+    const { teeth: t28, contacts: c28 } = MAP_LAYOUTS['28']
+    const { teeth: t32, contacts: c32 } = MAP_LAYOUTS['32']
+    expect(MAP_LAYOUTS['28'].size).toBe(MAP_LAYOUTS['32'].size)
+    for (const [fdi, t] of Object.entries(t28)) expect(t, fdi).toEqual(t32[fdi])
+    for (const [pair, at] of Object.entries(c28)) expect(at, pair).toEqual(c32[pair])
+    expect(mapImage(28, 'gum').src).not.toBe(mapImage(32, 'gum').src)
+    expect(mapImage(28, '11').src).toBe(mapImage(32, '11').src)
   })
 
   it('every tooth sits on its socket in the gum', () => {

@@ -1,12 +1,16 @@
 /**
  * The mouth map's artwork (scripts/mouth-map.py cuts it from docs/design/):
- * the gum and every tooth as its own transparent PNG, @1x and @2x, and
+ * the gum (gum/32: every socket; gum/28: the wisdom teeth's sockets filled)
+ * and every tooth (teeth/<fdi>, the same in both) as transparent PNGs, @1x
+ * and @2x, and
  * layout.json, which says where each tooth sits on the map (centred on its
  * socket in the gum), its outline (for the hit area and the drawn outlines),
  * its socket, where its FDI number goes (on the arch's outward normal), and
  * where neighbouring teeth meet (bridge connectors).
  *
  * Two layouts: 28 (no wisdom teeth) and 32 (shared/case/teeth chartTeeth).
+ * 28 is 32 without 18, 28, 38, 48: every other tooth is where it is in 32,
+ * the same size, so showing the wisdom teeth moves nothing.
  */
 import layoutJson from '../assets/mouthmap/layout.json'
 
@@ -39,7 +43,7 @@ export interface MapLayout {
 export const MAP_LAYOUTS = layoutJson as unknown as Record<'28' | '32', MapLayout>
 
 const url = (layout: 28 | 32, name: string, scale: 1 | 2): string =>
-  urls[`../assets/mouthmap/${layout}/${name}@${scale}x.png`] ?? ''
+  urls[name === 'gum' ? `../assets/mouthmap/gum/${layout}@${scale}x.png` : `../assets/mouthmap/teeth/${name}@${scale}x.png`] ?? ''
 
 /** A picture of the layout's gum or a tooth, with its @2x for sharp screens. */
 export function mapImage(layout: 28 | 32, name: string): { src: string; srcSet: string } {

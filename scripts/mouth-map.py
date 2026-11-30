@@ -3,32 +3,41 @@ The mouth map's artwork (Add Job's tooth chart, docs/ADD-JOB-PLAN.md): cuts the
 designer's PNGs in docs/design/ into the app's assets.
 
     python scripts/mouth-map.py            (Pillow + numpy; docs/design/ is not in git)
+    python scripts/mouth-map.py --sockets  only draws the sockets it finds on the gum
+                                           (docs/design/mouthmap-sockets.png)
 
 Out, in src/renderer/src/assets/mouthmap/:
-  28/gum@1x.png, 28/gum@2x.png, 28/<fdi>@1x.png, 28/<fdi>@2x.png   28 teeth, no wisdom teeth
-  32/…                                                            32 teeth
-  layout.json                                                     where everything goes
+  gum/32@1x.png, gum/32@2x.png     the gum, every socket open
+  gum/28@1x.png, gum/28@2x.png     the same gum, the four wisdom sockets filled
+  teeth/<fdi>@1x.png, @2x.png      every tooth, the same in both modes
+  layout.json                      where everything goes: "32", and "28" (the
+                                   same places, without 18, 28, 38, 48)
 
-Two layouts, as Settings -> Case setup -> Tooth chart offers them:
-  28  Mouthmap_gum1416.png + Mouthmap_teeth1416.png: 14 per arch, they match.
-  32  Mouthmap_gum1616.png (1246 x 1262: centred on the 1254 canvas, offset 4, -4)
-      + the upper arch of Mouthmap_teeth1616.png. Its LOWER arch is not used: it
-      has six incisor-shaped teeth at the front and two molars a side. The lower
-      32 is built here from the single teeth of Mouthmap_teeth_separate1416.png
-      (rows: 18->11, 21->28, 48->41, 31->38, checked against the shapes),
-      each scaled and turned to the gum's socket.
+The artwork used:
+  Mouthmap_gum1616.png (1246 x 1262: centred on the 1254 canvas, offset 4, -4):
+    16 sockets per arch, in both modes.
+  Mouthmap_teeth_separate1416.png: 32 single teeth, anatomically right (rows
+    18->11, 21->28, 48->41, 31->38, checked against the shapes). Every tooth
+    comes from here, in both modes, so a tooth is the same size in both.
+  Not used: Mouthmap_teeth1616.png and Mouthmap_teeth_separate1616.png (their
+  lower front has six incisor-shaped teeth and two molars a side), and the
+  1416 gum and arch (their lower arch has 16 sockets for 14 teeth).
 
-Every tooth sits on its socket. The designer's teeth do not quite match their
-gum (each tooth 5-35 px outward of its socket, spaced ~10 % wider), so the
-sockets are found in the gum picture (detect_sockets: a circle Hough transform
-on the socket walls, then a circle fitted to each wall) and every tooth is
-moved so its centre is its socket's centre, scaled by how much closer its
-sockets are than its teeth were (neighbours still meet as drawn), and turned
-by how much the arch of sockets turns there against the arch of teeth.
-The 28 gum's LOWER arch has 16 sockets for 14 teeth (the designer drew it like
-the 32's): the teeth take the front 14, and the two back ones, where the wisdom
-teeth would be, are filled with smooth gum (heal), as an empty socket on a
-tooth chart reads as a missing tooth.
+Every tooth sits on its socket. The sockets are found in the gum picture
+(detect_sockets: a circle Hough transform on the socket walls, then a circle
+fitted to each wall); each single tooth is put on its socket's centre, turned
+along the arch of sockets there (a parabola through the five sockets round it),
+and as wide as its sockets are apart (x 1.04, so neighbours meet). Where two
+neighbours then overlap, they are cut apart at their contact: the darkest point
+on the line between the two centres, cut square to that line. The cut moves a
+tooth's centre a little: it is put back on its socket's centre (whole pixels,
+no second resampling).
+
+28 teeth (Settings -> Case setup -> Tooth chart): the 32 layout without the
+wisdom teeth, on a gum whose four back sockets are filled with smooth gum
+(heal), as an empty socket on a tooth chart reads as a missing tooth. "Show
+wisdom teeth" and a job with a wisdom tooth switch to the 32 layout: they show
+in their own sockets, and nothing else moves.
 
 Each tooth's FDI number sits on the arch's outward normal at the tooth's own
 centre (the normal of the line of sockets there), a fixed gap outside the
@@ -39,15 +48,6 @@ alpha 1-60 (specks around everything) and edge pixels still mixed with white.
 Cleaning: alpha below 60 is 0, only the large shapes are kept, and the colour
 of every edge pixel is taken from the opaque enamel / gum next to it, so no
 light halo shows on a dark page.
-
-Each tooth is cut from its arch image where it meets its neighbours: the
-darkest point (the contact) on the line between the two teeth's centres, cut
-square to that line. Tooth centres in the arch images are given below by hand
-(read off the artwork once; the image's teeth touch, so they cannot be told
-apart by shape); only the cutting uses them.
-
-    python scripts/mouth-map.py --sockets   draws the found sockets on each gum
-                                            (docs/design/mouthmap-sockets-*.png)
 """
 import json
 import math
@@ -67,17 +67,6 @@ UPPER = [18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28]
 LOWER = [48, 47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37, 38]
 WISDOM = {18, 28, 38, 48}
 
-# Tooth centres in the arch images on the 1254 canvas, read off the artwork, for cutting (see the header).
-CENTRES_28 = {
-    17: (300, 533), 16: (330, 419), 15: (355, 318), 14: (386, 243), 13: (433, 172), 12: (499, 129), 11: (580, 110),
-    21: (675, 110), 22: (755, 132), 23: (820, 173), 24: (867, 243), 25: (897, 318), 26: (923, 418), 27: (952, 533),
-    47: (311, 718), 46: (336, 834), 45: (375, 932), 44: (410, 1011), 43: (459, 1082), 42: (521, 1117), 41: (590, 1129),
-    31: (660, 1129), 32: (730, 1118), 33: (793, 1083), 34: (842, 1012), 35: (877, 933), 36: (915, 835), 37: (940, 718),
-}
-CENTRES_32_UPPER = {
-    18: (285, 557), 17: (300, 466), 16: (323, 377), 15: (350, 292), 14: (382, 224), 13: (427, 162), 12: (491, 118), 11: (578, 95),
-    21: (678, 95), 22: (762, 118), 23: (828, 163), 24: (870, 224), 25: (904, 292), 26: (931, 377), 27: (955, 466), 28: (971, 557),
-}
 GUM_32_OFFSET = (4, -4)
 ARCH_SPLIT = 635
 # The map's margin round the artwork (for the numbers).
@@ -269,16 +258,13 @@ def detect_sockets(gum, rmin=14, rmax=60):
     return {'upper': upper, 'lower': lower}
 
 
-def socket_map(sockets, chains):
-    """FDI -> socket, and the sockets no tooth takes. A 16-socket arch under 14 teeth leaves its two back ones free."""
-    out, free = {}, []
-    for chain, found in zip(chains, (sockets['upper'], sockets['lower'])):
-        if len(found) == len(chain) + 2:
-            free += [found[0], found[-1]]
-            found = found[1:-1]
+def socket_map(sockets):
+    """FDI -> socket: 16 per arch, in chart order."""
+    out = {}
+    for chain, found in ((UPPER, sockets['upper']), (LOWER, sockets['lower'])):
         assert len(found) == len(chain), f'{len(found)} sockets for {len(chain)} teeth'
         out.update(zip(chain, found))
-    return out, free
+    return out
 
 
 def draw_sockets(gum, sockets, path):
@@ -296,10 +282,9 @@ def draw_sockets(gum, sockets, path):
 
 def heal(gum, free):
     """
-    The sockets no tooth takes, filled with smooth gum (a harmonic fill from the
-    gum round them, feathered in): the 28 gum's lower arch has two more sockets
-    than the 28 chart has teeth, and an empty socket on a tooth chart reads as
-    a missing tooth.
+    Sockets filled with smooth gum (a harmonic fill from the gum round them,
+    feathered in): the 28-tooth chart's gum, without the wisdom teeth's sockets,
+    as an empty socket on a tooth chart reads as a missing tooth.
     """
     out = gum.astype(np.float32)
     H, W = gum.shape[:2]
@@ -334,10 +319,10 @@ def arch_turn(pts, i):
     return math.atan2(dy, dx)
 
 
-# ── The lower 32, built from single teeth ──────────────────────────────────
+# ── The teeth: single teeth on the sockets ──────────────────────────────────
 
 def single_teeth():
-    """The 32 single teeth of the separate sheet, by FDI: (rgba crop, mask)."""
+    """The 32 single teeth of the separate sheet, by FDI: rgba crop."""
     sheet = clean(load('Mouthmap_teeth_separate1416.png'), 3000)
     mask = sheet[..., 3] >= 128
     lab, sizes = label(mask)
@@ -364,26 +349,28 @@ def single_teeth():
     return out
 
 
-def lower_32(singles, sockets):
-    """The lower arch on the 32 gum: each single tooth turned along the arch and scaled to its socket."""
+def place_singles(singles, sock):
+    """
+    Both arches on the gum's canvas: each single tooth's centre on its socket's
+    centre, turned along the arch of sockets, as wide as its sockets are apart
+    (x 1.04, so neighbours meet). One resampling per tooth.
+    """
     canvas = Image.new('RGBA', (CANVAS, CANVAS), (0, 0, 0, 0))
-    pts = [(round(x), round(y)) for x, y, _ in sockets]
-    centres = {}
-    for i, fdi in enumerate(LOWER):
-        prev_p = pts[max(0, i - 1)]
-        next_p = pts[min(len(pts) - 1, i + 1)]
-        tx, ty = next_p[0] - prev_p[0], next_p[1] - prev_p[1]
-        phi = math.degrees(math.atan2(ty, tx))  # along the arch, 48 -> 38
-        spacing = (math.dist(pts[i], prev_p) + math.dist(pts[i], next_p)) / (2 if 0 < i < len(pts) - 1 else 1)
-        tooth = Image.fromarray(singles[fdi])
-        scale = spacing * 1.04 / tooth.width
-        tooth = tooth.resize((max(1, round(tooth.width * scale)), max(1, round(tooth.height * scale))), Image.LANCZOS)
-        # PIL turns counter-clockwise for a positive angle: the image's y points down.
-        tooth = tooth.rotate(-phi, resample=Image.BICUBIC, expand=True)
-        cx, cy = pts[i]
-        canvas.alpha_composite(tooth, (round(cx - tooth.width / 2), round(cy - tooth.height / 2)))
-        centres[fdi] = pts[i]
-    return np.array(canvas), centres
+    for chain in (UPPER, LOWER):
+        P = [sock[f][:2] for f in chain]
+        for i, fdi in enumerate(chain):
+            near = [j for j in (i - 1, i + 1) if 0 <= j < len(P)]
+            spacing = sum(math.dist(P[i], P[j]) for j in near) / len(near)
+            crop = singles[fdi]
+            shape = crop[..., 3] >= 128
+            ys, xs = np.nonzero(shape)
+            # The sheet's rows run along the arch (the cheek side up on the upper rows,
+            # down on the lower): turned by the arch's direction, each faces outwards.
+            pic, _, X0, Y0 = calibrate(crop, shape, 0, 0, (float(xs.mean()), float(ys.mean())), P[i],
+                                       spacing * 1.04 / crop.shape[1], arch_turn(P, i))
+            assert X0 >= 0 and Y0 >= 0, f'{fdi} off the canvas'
+            canvas.alpha_composite(Image.fromarray(pic), (X0, Y0))
+    return np.array(canvas)
 
 
 # ── Cutting the arch into teeth ─────────────────────────────────────────────
@@ -493,27 +480,6 @@ def outline(mask, c, n=72):
     return [(c[0] + math.cos(2 * math.pi * i / n) * r, c[1] + math.sin(2 * math.pi * i / n) * r) for i, r in enumerate(sm)]
 
 
-def outline_old(mask, c, n=48):
-    """The tooth's outline as a polygon (rays from its centre): for hit areas and drawn outlines."""
-    pts = []
-    h, w = mask.shape
-    for k in range(n):
-        ang = 2 * math.pi * k / n
-        dx, dy = math.cos(ang), math.sin(ang)
-        r, last = 0.0, 0.0
-        while True:
-            r += 1
-            x, y = int(round(c[0] + dx * r)), int(round(c[1] + dy * r))
-            if not (0 <= x < w and 0 <= y < h):
-                break
-            if mask[y, x]:
-                last = r
-            elif r - last > 6:
-                break
-        pts.append((c[0] + dx * last, c[1] + dy * last))
-    return pts
-
-
 def save_png(img, path, scale):
     im = Image.fromarray(img)
     if scale != 1:
@@ -604,25 +570,21 @@ def place_labels(teeth, chains, sock):
         del t['_reach']
 
 
-def build(name, gum, arch, centres, sockets, out):
-    """One layout: the gum, each tooth's image on its socket, and where it all goes."""
-    chains = [[f for f in UPPER if f in centres], [f for f in LOWER if f in centres]]
-    sock, free = socket_map(sockets, chains)
-    if free:
-        print(name, 'free sockets filled:', [(round(x), round(y)) for x, y, _ in free])
-        gum = heal(gum, free)
-    save_png(gum, os.path.join(OUT, name, 'gum@2x.png'), 0.8)
-    save_png(gum, os.path.join(OUT, name, 'gum@1x.png'), 0.4)
-    # 1. Each tooth cut from the arch image, where the designer drew it.
-    cuts = {}
-    for chain in chains:
-        # Each arch on its own: the gap between them is around y 620-650 in both layouts.
+def build(arch, sock):
+    """
+    The 32 layout: each tooth cut from the arch of placed single teeth, put
+    back on its socket's centre, its outline, where neighbours meet, its number.
+    Writes teeth/<fdi>@1x/@2x.png.
+    """
+    teeth, placed = {}, {}
+    for chain in (UPPER, LOWER):
+        # Each arch on its own: the gap between them is around y 620-650.
         half = arch.copy()
-        if chain[0] in UPPER:
+        if chain is UPPER:
             half[ARCH_SPLIT:] = 0
         else:
             half[:ARCH_SPLIT] = 0
-        masks, _ = cut(half, centres, chain)
+        masks, _ = cut(half, {f: sock[f][:2] for f in chain}, chain)
         for fdi, m in masks.items():
             m = m & (half[..., 3] >= 128)
             ys, xs = np.nonzero(m)
@@ -634,39 +596,22 @@ def build(name, gum, arch, centres, sockets, out):
             keep = np.array(Image.fromarray((shape * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.7)))
             img = half[y0:y1, x0:x1].copy()
             img[..., 3] = np.minimum(img[..., 3], keep).astype(np.uint8)
-            img[~m[y0:y1, x0:x1] & (keep < 255)] = img[~m[y0:y1, x0:x1] & (keep < 255)] * 0
+            img[~m[y0:y1, x0:x1] & (keep < 255)] = 0
+            # The cut moved its centre a little: back onto the socket, by whole pixels.
             ys2, xs2 = np.nonzero(shape)
-            cuts[fdi] = (img, shape, int(x0), int(y0), (float(xs2.mean() + x0), float(ys2.mean() + y0)))
-    # 2. Each tooth onto its socket (see the header).
-    teeth, placed = {}, {}
-    for chain in chains:
-        C = [cuts[f][4] for f in chain]
-        S = [sock[f][:2] for f in chain]
-        # Scale: how much closer the sockets are than the teeth were, on either side, then 1-2-1 smoothed.
-        raw = []
-        for i in range(len(chain)):
-            near = [j for j in (i - 1, i + 1) if 0 <= j < len(chain)]
-            raw.append(sum(math.dist(S[i], S[j]) / math.dist(C[i], C[j]) for j in near) / len(near))
-        scales = [(raw[max(0, i - 1)] + 2 * raw[i] + raw[min(len(raw) - 1, i + 1)]) / 4 for i in range(len(raw))]
-        for i, fdi in enumerate(chain):
-            s = scales[i]
-            turn = (arch_turn(S, i) - arch_turn(C, i) + math.pi) % (2 * math.pi) - math.pi
-            assert 0.6 < s < 1.3 and abs(turn) < 0.5, f'{name}/{fdi}: scale {s:.2f}, turn {math.degrees(turn):.0f} deg'
-            img, shape, x0, y0, c = cuts[fdi]
-            pic, m, X0, Y0 = calibrate(img, shape, x0, y0, c, S[i], s, turn)
-            H, W = m.shape
-            assert X0 >= 0 and Y0 >= 0 and X0 + W <= CANVAS and Y0 + H <= CANVAS, f'{name}/{fdi} off the canvas'
-            save_png(pic, os.path.join(OUT, name, f'{fdi}@2x.png'), 0.8)
-            save_png(pic, os.path.join(OUT, name, f'{fdi}@1x.png'), 0.4)
-            full = np.zeros((CANVAS, CANVAS), bool)
-            full[Y0:Y0 + H, X0:X0 + W] = m
-            placed[fdi] = full
-            ys, xs = np.nonzero(m)
-            cx, cy = float(xs.mean() + X0), float(ys.mean() + Y0)
-            assert math.dist((cx, cy), S[i]) < 1.5, f'{name}/{fdi}: centre {cx:.1f},{cy:.1f} is not on its socket {S[i]}'
-            print(f'{name}/{fdi}: moved {math.dist(c, S[i]):5.1f} px, scale {s:.3f}, turn {math.degrees(turn):+5.1f} deg')
-            poly = outline(full, (cx, cy))
             sx, sy, sr = sock[fdi]
+            dx, dy = round(sx - (xs2.mean() + x0)), round(sy - (ys2.mean() + y0))
+            X0, Y0 = int(x0 + dx), int(y0 + dy)
+            H, W = shape.shape
+            assert X0 >= 0 and Y0 >= 0 and X0 + W <= CANVAS and Y0 + H <= CANVAS, f'{fdi} off the canvas'
+            cx, cy = float(xs2.mean() + X0), float(ys2.mean() + Y0)
+            assert math.dist((cx, cy), (sx, sy)) < 1, f'{fdi}: centre {cx:.1f},{cy:.1f} is not on its socket'
+            save_png(img, os.path.join(OUT, 'teeth', f'{fdi}@2x.png'), 0.8)
+            save_png(img, os.path.join(OUT, 'teeth', f'{fdi}@1x.png'), 0.4)
+            full = np.zeros((CANVAS, CANVAS), bool)
+            full[Y0:Y0 + H, X0:X0 + W] = shape
+            placed[fdi] = full
+            poly = outline(full, (cx, cy))
             teeth[str(fdi)] = {
                 'x': X0, 'y': Y0, 'w': W, 'h': H,
                 'cx': round(cx, 1), 'cy': round(cy, 1),
@@ -675,14 +620,13 @@ def build(name, gum, arch, centres, sockets, out):
                 # Its socket in the gum: centre and radius.
                 'sx': round(sx, 1), 'sy': round(sy, 1), 'sr': round(sr, 1),
             }
-    # 3. Where neighbours meet (bridge connectors), as they now stand.
+    # Where neighbours meet (bridge connectors).
     contacts = {}
-    for chain in chains:
+    for chain in (UPPER, LOWER):
         for a, b in zip(chain, chain[1:]):
             ta, tb = teeth[str(a)], teeth[str(b)]
             contacts[tuple(sorted((a, b)))] = meet(placed[a], placed[b], (ta['cx'], ta['cy']), (tb['cx'], tb['cy']))
-    # 4. The numbers.
-    place_labels(teeth, chains, sock)
+    place_labels(teeth, (UPPER, LOWER), sock)
     # A margin all round, so no number is cut at the edge: everything moves in by PAD.
     size = CANVAS + 2 * PAD
     for fdi, t in teeth.items():
@@ -690,8 +634,8 @@ def build(name, gum, arch, centres, sockets, out):
             t[k] += PAD
         for k in ('cx', 'cy', 'lx', 'ly', 'sx', 'sy'):
             t[k] = round(t[k] + PAD, 1)
-        assert LABEL_W / 2 <= t['lx'] <= size - LABEL_W / 2 and LABEL_H / 2 <= t['ly'] <= size - LABEL_H / 2, f'{name}/{fdi}: its number is off the map'
-    out[name] = {
+        assert LABEL_W / 2 <= t['lx'] <= size - LABEL_W / 2 and LABEL_H / 2 <= t['ly'] <= size - LABEL_H / 2, f'{fdi}: its number is off the map'
+    return {
         'size': size,
         'gum': [PAD, PAD, CANVAS, CANVAS],
         'teeth': teeth,
@@ -700,37 +644,34 @@ def build(name, gum, arch, centres, sockets, out):
 
 
 def main():
-    gum28 = clean(load('Mouthmap_gum1416.png'))
-    gum32 = place(clean(load('Mouthmap_gum1616.png')), offset=GUM_32_OFFSET)
-    sockets28, sockets32 = detect_sockets(gum28), detect_sockets(gum32)
-    for name, gum, sockets in (('28', gum28, sockets28), ('32', gum32, sockets32)):
-        print(name, 'sockets', {k: len(v) for k, v in sockets.items()})
-        if '--sockets' in sys.argv:
-            draw_sockets(gum, sockets, os.path.join(SRC, f'mouthmap-sockets-{name}.png'))
+    gum = place(clean(load('Mouthmap_gum1616.png')), offset=GUM_32_OFFSET)
+    sockets = detect_sockets(gum)
+    print('sockets', {k: len(v) for k, v in sockets.items()})
     if '--sockets' in sys.argv:
+        draw_sockets(gum, sockets, os.path.join(SRC, 'mouthmap-sockets.png'))
         return
-    layouts = {}
-    # 28: the artwork's teeth, each on its socket.
-    teeth28 = clean(load('Mouthmap_teeth1416.png'), 20000)
-    build('28', gum28, teeth28, CENTRES_28, sockets28, layouts)
-    # 32: the 16-socket gum, its upper teeth, a lower arch built from single teeth.
-    teeth32 = clean(load('Mouthmap_teeth1616.png'), 20000)
-    teeth32[640:] = 0  # its lower arch is not used (see the header)
-    lower, lower_centres = lower_32(single_teeth(), sockets32['lower'])
-    arch32 = Image.fromarray(teeth32)
-    arch32.alpha_composite(Image.fromarray(lower))
-    build('32', gum32, np.array(arch32), {**CENTRES_32_UPPER, **lower_centres}, sockets32, layouts)
+    sock = socket_map(sockets)
+    l32 = build(place_singles(single_teeth(), sock), sock)
+    # 28: the same places without the wisdom teeth, on a gum with their sockets filled.
+    l28 = {
+        **l32,
+        'teeth': {f: t for f, t in l32['teeth'].items() if int(f) not in WISDOM},
+        'contacts': {k: v for k, v in l32['contacts'].items() if not any(int(f) in WISDOM for f in k.split('-'))},
+    }
+    for name, g in (('32', gum), ('28', heal(gum, [sock[f] for f in sorted(WISDOM)]))):
+        save_png(g, os.path.join(OUT, 'gum', f'{name}@2x.png'), 0.8)
+        save_png(g, os.path.join(OUT, 'gum', f'{name}@1x.png'), 0.4)
+    layouts = {'28': l28, '32': l32}
     with open(os.path.join(OUT, 'layout.json'), 'w', encoding='utf-8') as f:
         json.dump(layouts, f, separators=(',', ':'))
     # A preview of each layout, to look at (not used by the app).
-    for name in layouts:
-        size = layouts[name]['size']
-        prev = Image.new('RGBA', (size, size), (255, 255, 255, 255))
-        prev.alpha_composite(Image.open(os.path.join(OUT, name, 'gum@2x.png')).resize((CANVAS, CANVAS)), (PAD, PAD))
-        for fdi, t in layouts[name]['teeth'].items():
-            im = Image.open(os.path.join(OUT, name, f'{fdi}@2x.png')).resize((t['w'], t['h']))
+    for name, L in layouts.items():
+        prev = Image.new('RGBA', (L['size'], L['size']), (255, 255, 255, 255))
+        prev.alpha_composite(Image.open(os.path.join(OUT, 'gum', f'{name}@2x.png')).resize((CANVAS, CANVAS)), (PAD, PAD))
+        for fdi, t in L['teeth'].items():
+            im = Image.open(os.path.join(OUT, 'teeth', f'{fdi}@2x.png')).resize((t['w'], t['h']))
             prev.alpha_composite(im, (t['x'], t['y']))
-        prev.convert('RGB').save(os.path.join(ROOT, 'docs', 'design', f'mouthmap-preview-{name}.png'))
+        prev.convert('RGB').save(os.path.join(SRC, f'mouthmap-preview-{name}.png'))
     print('ok', {k: len(v['teeth']) for k, v in layouts.items()})
 
 
