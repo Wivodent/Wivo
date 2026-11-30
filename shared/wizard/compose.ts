@@ -1,8 +1,9 @@
 /**
  * The fields with nowhere to live.
  *
- * Glaze, texture, the free-text note and any material beyond the first have no
- * column on `jobs`. Rather than a migration plus a JobDetailPanel change for
+ * Glaze, texture, the free-text note, any material beyond the first and an
+ * item's own stump shade / glaze / texture have no column on `jobs` (the
+ * item's own also travel on its work item, `finish`). Rather than a migration plus a JobDetailPanel change for
  * four strings, they are folded into `kirjeldus` — one deterministic function,
  * so the text always reads the same way and the user can see and edit it on the
  * Edit page.
@@ -13,6 +14,7 @@
  */
 import type { NewJobState } from './types'
 import { baseTypeName } from './types'
+import { parseTeeth, teethLabel } from '../case/teeth'
 
 /**
  * The words in front of each folded line. The wizard passes them in the
@@ -24,12 +26,14 @@ export interface KirjeldusLabels {
   glaze: string
   texture: string
   note: string
+  /** In front of an item's own stump shade. Default: the Estonian. */
+  stump?: string
   /** A stored glaze or texture value as shown (the stored value is Estonian). */
   finish?: (value: string) => string
 }
 
 export const ESTONIAN_KIRJELDUS_LABELS: KirjeldusLabels = {
-  materials: 'Materjalid', glaze: 'Glasuur', texture: 'Tekstuur', note: 'Märkus',
+  materials: 'Materjalid', glaze: 'Glasuur', texture: 'Tekstuur', note: 'Märkus', stump: 'Köndivärv',
 }
 
 export function composeKirjeldus(state: NewJobState, labels: KirjeldusLabels = ESTONIAN_KIRJELDUS_LABELS): string | null {
@@ -56,6 +60,21 @@ export function composeKirjeldus(state: NewJobState, labels: KirjeldusLabels = E
 
   const texture = state.texture?.trim()
   if (texture) lines.push(`${L.texture}: ${finish(texture)}`)
+
+  // An item with its own stump shade, glaze or texture ("Same for all items"
+  // off in its More): one line each, naming its work and its teeth. The lines
+  // above stay the job's, for every other item.
+  for (const item of state.case?.items ?? []) {
+    const f = item.finish
+    const parts = [
+      f?.dieShade?.trim() ? `${L.stump ?? 'Köndivärv'}: ${f.dieShade.trim()}` : null,
+      f?.glaze?.trim() ? `${L.glaze}: ${finish(f.glaze.trim())}` : null,
+      f?.texture?.trim() ? `${L.texture}: ${finish(f.texture.trim())}` : null,
+    ].filter(Boolean)
+    if (parts.length === 0) continue
+    const what = [(item.too ?? '').trim(), teethLabel(parseTeeth(item.hambad))].filter(Boolean).join(' ')
+    lines.push(`${what ? `${what} — ` : ''}${parts.join(', ')}`)
+  }
 
   const notes = state.notes.trim()
   if (notes) lines.push(`${L.note}: ${notes}`)

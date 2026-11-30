@@ -63,3 +63,30 @@ describe('composeKirjeldus in the clinic language', () => {
       .toBe('Glaze: Matte\nTexture: Smooth\nNote: Friday')
   })
 })
+
+describe('composeKirjeldus: an item\'s own stump shade, glaze and texture', () => {
+  const kase = {
+    missing: [],
+    items: [
+      { id: 'a', too: 'Kroon', hambad: '11,21', restoration: 'crown' as const, finish: { dieShade: 'ND3', glaze: 'Läikiv', texture: 'Loomulik' } },
+      { id: 'b', too: 'Laminaat', hambad: '13,12', restoration: 'veneer' as const },
+      { id: 'c', too: 'Kroon', hambad: '36', restoration: 'crown' as const, finish: {} },
+    ],
+  }
+
+  it('one line per item that has its own, naming its work and teeth; the job\'s lines unchanged', () => {
+    expect(composeKirjeldus(state({ glaze: 'Matt', notes: 'Reedel', case: kase }))).toBe([
+      'Glasuur: Matt',
+      'Kroon 11, 21 — Köndivärv: ND3, Glasuur: Läikiv, Tekstuur: Loomulik',
+      'Märkus: Reedel',
+    ].join('\n'))
+  })
+
+  it('in the clinic language', () => {
+    const en = {
+      materials: 'Materials', glaze: 'Glaze', texture: 'Texture', note: 'Note', stump: 'Stump shade',
+      finish: (v: string) => ({ Läikiv: 'Glossy', Loomulik: 'Natural' } as Record<string, string>)[v] ?? v,
+    }
+    expect(composeKirjeldus(state({ case: kase }), en)).toBe('Kroon 11, 21 — Stump shade: ND3, Glaze: Glossy, Texture: Natural')
+  })
+})

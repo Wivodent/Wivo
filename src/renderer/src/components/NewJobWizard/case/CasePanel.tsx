@@ -6,14 +6,16 @@
  *     use it;
  *   - Select with teeth selected: what to make of them.
  */
-import { useId } from 'react'
-import { Trash2, X, Copy } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Trash2, X, Copy, ChevronDown } from 'lucide-react'
 import {
   CATEGORY_OF, RESTORATIONS_OF, JOINED, OVERLAY, WHOLE_ARCH,
   updateItem, removeItem, setImplantSpec, markMissing, implantsOf, teethOf, ponticsOf, teethLabel, chartOrder, archOf,
-  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf,
-  type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch,
+  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf, takesFinish, ownFinish, shareFinish, cleanFinish,
+  type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
 } from '@shared/case'
+import { DIE_SHADES, dieShadeOf } from '@/config/dieShades'
+import { GLAZE_OPTIONS, TEXTURE_OPTIONS, finishLabel } from '../steps/StepMaterial'
 import type { WorkType } from '@shared/pricing/workTypes'
 import { useSettings } from '@/stores/useSettings'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
@@ -49,16 +51,28 @@ function kindPatch(item: CaseItem, v: Restoration): Partial<CaseItem> {
   return { restoration: v }
 }
 
-/** Does this kind take a shade? Appliances and models do not. */
-const takesShade = (r: Restoration) => !OVERLAY.has(r) && r !== 'bar'
+/** Does this kind take a shade (and a stump shade, glaze and texture)? Appliances and models do not. */
+const takesShade = takesFinish
 
-export function CasePanel({ editor, catalog, types, colorOf }: {
+/**
+ * The job's stump shade, glaze and texture (state.dieShade / glaze /
+ * texture) and the wizard's way of changing them: what the item editor's
+ * More edits while "Same for all items" is on.
+ */
+export interface JobFinish {
+  value: Finish
+  onChange: (patch: Finish) => void
+}
+
+export function CasePanel({ editor, catalog, types, colorOf, jobFinish }: {
   editor: CaseEditor
   catalog: CaseCatalog
   types: readonly WorkType[]
   colorOf: (id: string) => string
+  /** Without it the item editor has no More (stump shade, glaze, texture). */
+  jobFinish?: JobFinish
 }) {
-  if (editor.active) return <ItemEditor editor={editor} item={editor.active} catalog={catalog} types={types} color={colorOf(editor.active.id)} />
+  if (editor.active) return <ItemEditor editor={editor} item={editor.active} catalog={catalog} types={types} color={colorOf(editor.active.id)} jobFinish={jobFinish} />
   if (editor.brush !== 'select') return <BrushPanel editor={editor} catalog={catalog} types={types} category={editor.brush} />
   return <SelectionPanel editor={editor} />
 }
@@ -201,8 +215,8 @@ function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; 
 
 // ─── The item editor ────────────────────────────────────────────────────────
 
-function ItemEditor({ editor, item, catalog, types, color }: {
-  editor: CaseEditor; item: CaseItem; catalog: CaseCatalog; types: readonly WorkType[]; color: string
+function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
+  editor: CaseEditor; item: CaseItem; catalog: CaseCatalog; types: readonly WorkType[]; color: string; jobFinish?: JobFinish
 }) {
   const { settings } = useSettings()
   const noteId = useId(); const typeId = useId()
@@ -309,6 +323,14 @@ function ItemEditor({ editor, item, catalog, types, color }: {
           onChange={e => change({ note: e.target.value || undefined })} />
       </div>
 
+      {jobFinish && takesFinish(r) && (
+        <ItemMore key={item.id} item={item} job={jobFinish.value}
+          many={editor.kase.items.filter(i => takesFinish(i.restoration ?? 'other')).length > 1}
+          onJob={jobFinish.onChange}
+          onItem={finish => change({ finish })}
+          onShare={same => editor.commit(same ? shareFinish(editor.kase, item.id) : ownFinish(editor.kase, item.id, jobFinish.value))} />
+      )}
+
       <button type="button" onClick={() => { editor.commit(removeItem(editor.kase, item.id)); editor.setActiveId(null) }}
         className={`self-start min-h-[40px] px-3 rounded-xl border border-red-300 text-red-700 hover:bg-red-50 flex items-center gap-1.5 ${FOCUS_RING}`}>
         <Trash2 size={16} aria-hidden="true" /> {t('caseChart.removeItem')}
@@ -317,3 +339,114 @@ function ItemEditor({ editor, item, catalog, types, color }: {
   )
 }
 
+
+// ─── More: stump shade, glaze, texture ──────────────────────────────────────
+
+/**
+ * The item editor's More (docs/WORK-STEPS-PLAN.md §13, A2), closed until
+ * opened: the stump shade (ND1–ND9, a compact swatch row, or Not needed), the
+ * glaze and the texture.
+ *
+ * "Same for all items" is on while the item has no `finish` of its own: the
+ * controls then change the job's values. Turning it off gives the item a copy
+ * of the job's values to change on its own; on again drops the item's own.
+ * With one item there is nothing to share with and no checkbox (an item that
+ * still has its own values keeps it, so they can be given back to the job).
+ */
+export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen = false }: {
+  item: CaseItem
+  /** The job's values. */
+  job: Finish
+  /** Does the case have more than one item that takes these? */
+  many: boolean
+  onJob: (patch: Finish) => void
+  onItem: (finish: Finish) => void
+  /** true: "Same for all items" on (the item drops its own); false: off (the item copies the job's). */
+  onShare: (same: boolean) => void
+  initialOpen?: boolean
+}) {
+  const [open, setOpen] = useState(initialOpen)
+  const panelId = useId(); const sameId = useId()
+  const same = !item.finish
+  const value: Finish = item.finish ?? job
+  const set = (p: Finish) => (same ? onJob(p) : onItem(cleanFinish({ ...item.finish, ...p })))
+  const summary = [value.dieShade, value.glaze ? finishLabel(value.glaze) : null, value.texture ? finishLabel(value.texture) : null]
+    .filter(Boolean).join(' · ')
+
+  return (
+    <div className="rounded-xl border border-ink-faint/30">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(o => !o)}
+        className={`w-full min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-left ${FOCUS_RING}`}>
+        <ChevronDown size={18} aria-hidden="true" className={`flex-shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="text-base font-semibold text-ink">{t('caseEditor.more')}</span>
+        {summary && <span className="ml-auto truncate text-sm text-ink-muted tabular-nums">{summary}</span>}
+      </button>
+      {open && (
+        <div id={panelId} className="flex flex-col gap-4 px-3 pb-3">
+          {(many || !same) && (
+            <div>
+              <label htmlFor={sameId} className="flex items-center gap-2.5 min-h-[44px] text-base text-ink cursor-pointer">
+                <input id={sameId} type="checkbox" className="h-5 w-5 accent-accent" checked={same} onChange={e => onShare(e.target.checked)} />
+                {t('caseEditor.sameForAllItems')}
+              </label>
+              <p className="text-sm text-ink-muted">{t('caseEditor.sameForAllItemsHelp')}</p>
+            </div>
+          )}
+          <StumpShadeRow value={value.dieShade ?? null} onChange={dieShade => set({ dieShade })} />
+          <FinishChips label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={value.glaze ?? null} onChange={glaze => set({ glaze })} />
+          <FinishChips label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={value.texture ?? null} onChange={texture => set({ texture })} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** ND1–ND9 as one compact row of round swatches (light to dark, never re-sorted), and Not needed. */
+function StumpShadeRow({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const label = t('wizard.stumpShade')
+  const known = dieShadeOf(value)
+  return (
+    <div>
+      <span className={WIZARD_LABEL}>{label}</span>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap items-start gap-1">
+        {DIE_SHADES.map(s => {
+          const on = known?.code === s.code
+          return (
+            <button key={s.code} type="button" role="radio" aria-checked={on} title={s.note} data-die-shade={s.code}
+              onClick={() => onChange(on ? null : s.code)}
+              className={`w-11 min-h-[44px] flex flex-col items-center gap-0.5 rounded-lg py-1 ${FOCUS_RING} ${on ? 'bg-accent/10' : 'hover:bg-bg-sidebar'}`}>
+              <span aria-hidden="true" className={`block w-7 h-7 rounded-full border ${on ? 'border-2 border-accent ring-2 ring-accent/30' : 'border-ink-faint/50'}`}
+                style={{ backgroundColor: s.hex }} />
+              <span className={`text-xs tabular-nums ${on ? 'font-bold text-ink' : 'text-ink-muted'}`}>{s.code}</span>
+            </button>
+          )
+        })}
+        <button type="button" role="radio" aria-checked={value == null} onClick={() => onChange(null)}
+          className={`${CHIP(value == null)} self-center`}>
+          {t('caseEditor.notNeeded')}
+        </button>
+      </div>
+      {/* A stump shade typed in words on an older draft: still said, never lost by looking. */}
+      {value && !known && <p className="mt-1 text-sm text-ink-soft">{value}</p>}
+    </div>
+  )
+}
+
+/** Glaze or texture: one of the list, or none (pressing the chosen one again). */
+function FinishChips({ label, options, value, onChange }: {
+  label: string; options: readonly string[]; value: string | null; onChange: (v: string | null) => void
+}) {
+  return (
+    <div>
+      <span className={WIZARD_LABEL}>{label}</span>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+        {options.map(o => (
+          <button key={o} type="button" role="radio" aria-checked={value === o} className={CHIP(value === o)}
+            onClick={() => onChange(value === o ? null : o)}>
+            {finishLabel(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}

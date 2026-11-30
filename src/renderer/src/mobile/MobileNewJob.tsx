@@ -33,7 +33,7 @@ import { toJobInput } from '../components/NewJobWizard/state/toJobInput'
 import { useCaseEditor } from '../components/NewJobWizard/case/useCaseEditor'
 import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
 import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
-import { CasePanel } from '../components/NewJobWizard/case/CasePanel'
+import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CasePanel'
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { QuickJobs } from '../components/NewJobWizard/case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
@@ -69,6 +69,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const book = useWizardPriceBook(state)
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
   const colorOf = (id: string) => colors.get(id) ?? '#64748b'
+  /** The job's stump shade, glaze and texture, as on the desk: the item's More edits them while "Same for all items" is on. */
+  const jobFinish: JobFinish = { value: { dieShade: state.dieShade, glaze: state.glaze, texture: state.texture }, onChange: patch }
 
   const quote = useMemo(() => quoteJob(wizardQuoteInput(state, types), book), [state, types, book])
   const problems = useMemo(() => validateAll(state, types).filter(e => e.severity === 'error'), [state, types])
@@ -223,7 +225,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
             </button>
           </div>
           <div className="px-2 pb-4 [&>.card]:shadow-none [&>.card]:border-0">
-            <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} />
+            <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />
           </div>
         </div>
       )}

@@ -106,6 +106,22 @@ export interface CaseFields {
   implantSpecs?: Record<string, ImplantSpec>
   /** Biogeneric individual / copy / copy & mirror, or free text. */
   designMode?: string | null
+  /**
+   * The item's OWN stump shade, glaze and texture. Absent: the job's
+   * (`kondivarv` and the description), "Same for all items" in the item
+   * editor's More.
+   */
+  finish?: Finish
+}
+
+/**
+ * Stump shade (VITA ND code or free text), glaze and texture (the stored
+ * words of the wizard's lists): the job's, or an item's own.
+ */
+export interface Finish {
+  dieShade?: string | null
+  glaze?: string | null
+  texture?: string | null
 }
 
 /** A case item: the work-item fields the case reads, plus CaseFields. */

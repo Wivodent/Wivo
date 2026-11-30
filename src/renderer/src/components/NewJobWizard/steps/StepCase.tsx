@@ -19,17 +19,15 @@ import { useOdontogramMirrorToggle } from '@/components/JobDetail/MultiOdontogra
 import { ToothPicker } from '@/components/teeth/ToothPicker'
 import { webglAvailable } from '@/components/teeth/odontogram3dCore'
 import type { WorkItem } from '@/types/job'
-import { WizardDieShadePicker } from '../material/WizardDieShadePicker'
-import { GLAZE_OPTIONS, TEXTURE_OPTIONS, finishLabel } from './StepMaterial'
 import type { WizardStepComponent } from '../types'
 import { fieldErrors } from '../types'
-import { FOCUS_RING, WIZARD_LABEL } from '../wizardTheme'
+import { FOCUS_RING } from '../wizardTheme'
 import { SectionCard } from '../../ui/SectionCard'
 import { t } from '@/lib/i18n'
 import { useCaseEditor, type Brush } from '../case/useCaseEditor'
 import { CaseChart } from '../case/CaseChart'
 import { CaseRail, RAIL, brushLabel } from '../case/CaseRail'
-import { CasePanel } from '../case/CasePanel'
+import { CasePanel, type JobFinish } from '../case/CasePanel'
 import { CaseDetails } from '../case/CaseDetails'
 import { QuickJobs } from '../case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../case/ToothMenu'
@@ -116,6 +114,12 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     // The work type came from the source: chosen by hand there, chosen by hand here.
     editor.lockType(id, editor.typeLocked.has(sourceId))
     editor.commit(next)
+  }
+
+  /** The job's stump shade, glaze and texture: the item editor's More edits them while "Same for all items" is on. */
+  const jobFinish: JobFinish = {
+    value: { dieShade: state.dieShade, glaze: state.glaze, texture: state.texture },
+    onChange: patch,
   }
 
   const caseErrors = showErrors ? fieldErrors(errors, 'case') : []
@@ -211,23 +215,12 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
           )}
 
           <SectionCard title={t('quickJob.title')} subtitle={t('quickJob.sub')}>
-            <QuickJobs editor={editor} />
-          </SectionCard>
-
-          <SectionCard title={t('caseEditor.wholeCase')} subtitle={t('caseEditor.wholeCaseSub')}>
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div>
-                <span className={WIZARD_LABEL}>{t('wizard.stumpShade')}</span>
-                <WizardDieShadePicker value={state.dieShade} onChange={dieShade => patch({ dieShade })} />
-              </div>
-              <FinishPicker label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={state.glaze} onChange={glaze => patch({ glaze })} />
-              <FinishPicker label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={state.texture} onChange={texture => patch({ texture })} />
-            </div>
+            <QuickJobs editor={editor} showTitle={false} />
           </SectionCard>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} />
+          <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />
           <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
             <CaseDetails
               items={kase.items}
@@ -258,24 +251,6 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
             requestAnimationFrame(() => rootRef.current?.querySelector<HTMLButtonElement>(`[data-case-fdi="${tooth}"]`)?.focus())
           }} />
       )}
-    </div>
-  )
-}
-
-function FinishPicker({ label, options, value, onChange }: {
-  label: string; options: readonly string[]; value: string | null; onChange: (v: string | null) => void
-}) {
-  return (
-    <div>
-      <span className={WIZARD_LABEL}>{label}</span>
-      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-        {options.map(o => (
-          <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(value === o ? null : o)}
-            className={value === o ? TOOL_ON : TOOL}>
-            {finishLabel(o)}
-          </button>
-        ))}
-      </div>
     </div>
   )
 }

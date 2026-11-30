@@ -1,6 +1,6 @@
 /**
  * Case details (must-have 6): every item with its teeth, kind, material,
- * shade, implants, the steps that will follow and its price from the client's
+ * shade, implants, its own stump shade / glaze / texture, the steps that will follow and its price from the client's
  * price list. In the wizard each row has Edit, "Copy from…" and Remove; on
  * the job page and in the review it is read only.
  *
@@ -21,6 +21,7 @@ import { FOCUS_RING } from '../wizardTheme'
 import { intlLocale, t } from '@/lib/i18n'
 import { RESTORATION_ICON } from './restorationIcons'
 import { designModeLabel } from './ItemFields'
+import { finishLabel } from '../steps/StepMaterial'
 import type { PlanStep } from './usePlanSteps'
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(n)
@@ -108,6 +109,10 @@ export function CaseDetails({
                       firstImplant?.connection ? connectionLabel(firstImplant.connection) : null,
                       item.designMode ? designModeLabel(item.designMode) : null,
                       item.cantilever ? t('caseEditor.cantilever') : null,
+                      // Its own stump shade, glaze and texture (the item editor's More, "Same for all items" off).
+                      item.finish?.dieShade ? t('caseDetails.stump', { shade: item.finish.dieShade }) : null,
+                      item.finish?.glaze ? finishLabel(item.finish.glaze) : null,
+                      item.finish?.texture ? finishLabel(item.finish.texture) : null,
                     ].filter(Boolean).join(' · ')}
                   </p>
                   {item.note && <p className="text-sm text-ink-soft italic">{item.note}</p>}

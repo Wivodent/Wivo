@@ -39,7 +39,7 @@ const FINISH_KEYS = {
 function kirjeldusLabels(): KirjeldusLabels {
   return {
     materials: t('wizard.materialsLine'), glaze: t('wizard.glaze'),
-    texture: t('wizard.texture'), note: t('wizard.noteLine'),
+    texture: t('wizard.texture'), note: t('wizard.noteLine'), stump: t('wizard.stumpShade'),
     finish: v => (v in FINISH_KEYS ? t(FINISH_KEYS[v as keyof typeof FINISH_KEYS]) : v),
   }
 }

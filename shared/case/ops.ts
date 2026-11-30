@@ -9,7 +9,7 @@
  */
 import {
   CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS,
-  type CaseItem, type CaseSpec, type CaseState, type ImplantSpec, type Restoration,
+  type CaseItem, type CaseSpec, type CaseState, type Finish, type ImplantSpec, type Restoration,
 } from './types'
 import { archOf, chartOrder, csv, isContiguous, parseTeeth, rowOf, span, spansByArch } from './teeth'
 
@@ -156,6 +156,41 @@ export function updateItem(state: CaseState, id: string, patch: Partial<CaseItem
   return { ...state, items: state.items.map(i => (i.id === id ? { ...i, ...patch } : i)) }
 }
 
+// ─── Stump shade, glaze and texture ("More" in the item editor) ─────────────
+
+/** Does this kind take a stump shade, glaze and texture (and a tooth shade)? Appliances and bars do not. */
+export const takesFinish = (r: Restoration): boolean => !OVERLAY.has(r) && r !== 'bar'
+
+/** Is anything said in it? */
+export const hasFinish = (f: Finish | null | undefined): boolean => !!(f?.dieShade || f?.glaze || f?.texture)
+
+/** Only what is said: a null or empty value is left out. */
+export function cleanFinish(f: Finish): Finish {
+  const out: Finish = {}
+  if (f.dieShade?.trim()) out.dieShade = f.dieShade
+  if (f.glaze?.trim()) out.glaze = f.glaze
+  if (f.texture?.trim()) out.texture = f.texture
+  return out
+}
+
+/** An item's stump shade, glaze and texture: its own when it has them, else the job's ("Same for all items"). */
+export const finishOf = (item: Pick<CaseItem, 'finish'>, job: Finish): Finish => item.finish ?? job
+
+/** "Same for all items" off: the item takes the job's values as its own, and from now on keeps its own. */
+export const ownFinish = (state: CaseState, id: string, job: Finish): CaseState => updateItem(state, id, { finish: cleanFinish(job) })
+
+/** "Same for all items" on again: the item follows the job. */
+export function shareFinish(state: CaseState, id: string): CaseState {
+  return {
+    ...state,
+    items: state.items.map(i => {
+      if (i.id !== id || !('finish' in i)) return i
+      const { finish: _f, ...rest } = i
+      return rest
+    }),
+  }
+}
+
 /** The same implant settings on every implant tooth of an item. */
 export function setImplantSpec(state: CaseState, id: string, tooth: number | 'all', spec: ImplantSpec): CaseState {
   return {
@@ -268,12 +303,14 @@ export const canCopySettings = (target: CaseItem, source: CaseItem): boolean =>
   target.id !== source.id && copyShape(target.restoration ?? 'other') === copyShape(source.restoration ?? 'other')
 
 /** The settings "Copy from…" carries over; everything else (the teeth, the design split) stays the item's own. */
-const COPIED = ['restoration', 'too', 'materialId', 'materjal', 'method', 'masina', 'shade', 'designMode', 'valikud', 'valikuTegijad', 'note'] as const
+const COPIED = ['restoration', 'too', 'materialId', 'materjal', 'method', 'masina', 'shade', 'designMode', 'finish', 'valikud', 'valikuTegijad', 'note'] as const
 
 /**
  * "Copy from…": this item takes another item's settings and keeps its own
  * teeth (and its id, its place in the list and its colour): the kind, work
- * type, material, method, machine, shade, design mode, options and note, the
+ * type, material, method, machine, shade, design mode, its own stump shade,
+ * glaze and texture (or "Same for all items" when the source has none),
+ * options and note, the
  * bridge settings when both are bridges, and the implant details on each of
  * its implant teeth. A change of kind reshapes the item on its own teeth as
  * the item editor does: an implant crown has an implant under every tooth,

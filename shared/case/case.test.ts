@@ -3,7 +3,7 @@ import {
   EMPTY_CASE, applyRestoration, togglePontic, toggleImplant, markMissing, resetTeeth, removeItemsAt, sameAsTooth, copyItemSettings, canCopySettings,
   caseProblems, ownerOf, teethOf, ponticsOf, implantsOf, hasScrewAccess, updateItem,
   span, spansByArch, teethLabel, isContiguous, chartOrder,
-  quickJobSteps, workTypeFor, restorationOfType, normaliseCatalog, DEFAULT_CATALOG, materialLabel, newCatalogId,
+  quickJobSteps, quickJobAsks, quickJobArches, ownFinish, shareFinish, finishOf, hasFinish, takesFinish, workTypeFor, restorationOfType, normaliseCatalog, DEFAULT_CATALOG, materialLabel, newCatalogId,
   type CaseState,
 } from './index'
 import type { WorkType } from '../pricing/workTypes'
@@ -101,6 +101,51 @@ describe('implants', () => {
   })
 })
 
+describe('quick job tiles', () => {
+  it('a jaw job offers Upper / Lower / Both; a partial denture, a guide and a wax-up go on marked teeth', () => {
+    expect(quickJobAsks('all_on_4')).toBe('jaw')
+    expect(quickJobAsks('night_guard')).toBe('jaw')
+    expect(quickJobAsks('smile_design')).toBe('jaw')
+    expect(quickJobAsks('partial_denture')).toBe('teeth')
+    expect(quickJobAsks('surgical_guide')).toBe('teeth')
+    expect(quickJobAsks('wax_up')).toBe('teeth')
+  })
+
+  it('a teeth job goes on the jaws of the selected teeth; a partial denture also on the missing ones', () => {
+    expect(quickJobArches('surgical_guide', [], [])).toEqual([])
+    expect(quickJobArches('surgical_guide', [], [36])).toEqual([])
+    expect(quickJobArches('wax_up', [12, 11, 21], [])).toEqual(['upper'])
+    expect(quickJobArches('partial_denture', [], [36, 46])).toEqual(['lower'])
+    expect(quickJobArches('partial_denture', [14], [36])).toEqual(['upper', 'lower'])
+  })
+})
+
+describe('stump shade, glaze and texture of an item', () => {
+  const job = { dieShade: 'ND2', glaze: 'Matt', texture: null }
+  it('follows the job until it has its own; its own is a copy of the job’s, and given back on Same again', () => {
+    let s = apply(EMPTY_CASE, [11], 'crown')
+    s = apply(s, [21], 'crown', { too: 'Kroon 2' })
+    const id = s.items[0].id
+    expect(finishOf(s.items[0], job)).toBe(job)
+    const own = ownFinish(s, id, job)
+    expect(own.items[0].finish).toEqual({ dieShade: 'ND2', glaze: 'Matt' })
+    expect(own.items[1]).toBe(s.items[1])
+    expect(finishOf(own.items[0], job)).toEqual({ dieShade: 'ND2', glaze: 'Matt' })
+    const back = shareFinish(own, id)
+    expect('finish' in back.items[0]).toBe(false)
+    expect(shareFinish(back, id).items[0]).toBe(back.items[0])
+    expect(hasFinish(own.items[0].finish)).toBe(true)
+    expect(hasFinish(ownFinish(s, id, {}).items[0].finish)).toBe(false)
+  })
+
+  it('restorations take it; appliances and bars do not', () => {
+    expect(takesFinish('crown')).toBe(true)
+    expect(takesFinish('veneer')).toBe(true)
+    expect(takesFinish('night_guard')).toBe(false)
+    expect(takesFinish('bar')).toBe(false)
+  })
+})
+
 describe('missing, reset, remove, same as tooth', () => {
   it('reset takes the teeth out of everything; remove takes whole items', () => {
     let s = apply(EMPTY_CASE, [11, 12], 'crown')
@@ -124,10 +169,13 @@ describe('copy from another item', () => {
     masina: 'Ceramill Motion', shade: { base: 'A2', incisal: 'I1', cervical: 'C3' }, designMode: 'copy',
     valikud: { Pind: ['Glasuur'] }, note: 'Natural contacts',
   }
+  /** The crown's own stump shade, glaze and texture ("Same for all items" off). */
+  const crownFinish = { dieShade: 'ND3', glaze: 'Läikiv', texture: 'Loomulik' }
   /** Veneers 13–11, a crown on 21 with everything said, a night guard over the upper jaw. */
   const sample = () => {
     let s = apply(EMPTY_CASE, [13, 12, 11], 'veneer', { too: 'Laminaat', materjal: 'Feldspar', shade: { base: 'B1' }, note: 'Thin' })
     s = applyRestoration(s, [21], crown21).state
+    s = updateItem(s, s.items[1].id, { finish: crownFinish })
     return apply(s, [11], 'night_guard', { too: 'Öökaitse' })
   }
 
@@ -136,7 +184,7 @@ describe('copy from another item', () => {
     const [veneer, crown] = s.items
     const out = copyItemSettings(s, veneer.id, crown.id)
     expect(out.items.map(i => i.id)).toEqual(s.items.map(i => i.id))
-    expect(out.items[0]).toEqual({ id: veneer.id, hambad: '13,12,11', ...crown21 })
+    expect(out.items[0]).toEqual({ id: veneer.id, hambad: '13,12,11', ...crown21, finish: crownFinish })
     // The source and everything else unchanged.
     expect(out.items[1]).toBe(crown)
     expect(out.items[2]).toBe(s.items[2])
@@ -146,6 +194,8 @@ describe('copy from another item', () => {
   it('what the source does not say is cleared, not kept', () => {
     let s = apply(EMPTY_CASE, [21], 'crown', { too: 'Kroon' })
     s = apply(s, [11], 'veneer', { too: 'Laminaat', materjal: 'Feldspar', shade: { base: 'B1' }, note: 'Thin', masina: 'X' })
+    // The veneer's own stump shade goes too: the crown follows the job ("Same for all items").
+    s = updateItem(s, s.items[1].id, { finish: { dieShade: 'ND8' } })
     const out = copyItemSettings(s, s.items[1].id, s.items[0].id)
     expect(out.items[1]).toEqual({ id: s.items[1].id, hambad: '11', restoration: 'crown', too: 'Kroon' })
   })

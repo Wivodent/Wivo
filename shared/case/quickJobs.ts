@@ -77,3 +77,19 @@ export function quickJobSteps(
 
 /** Does this quick job need teeth chosen first? (A partial denture replaces chosen or missing teeth.) */
 export const quickJobNeedsTeeth = (job: QuickJob): boolean => job === 'partial_denture'
+
+/** The quick jobs that go on teeth the person marks, not on a jaw they pick. */
+const ON_TEETH: ReadonlySet<QuickJob> = new Set<QuickJob>(['partial_denture', 'surgical_guide', 'wax_up'])
+
+/**
+ * How a quick job's tile asks where: 'jaw' offers Upper / Lower / Both in the
+ * tile; 'teeth' is one button that goes on the teeth selected on the chart
+ * (a partial denture: or marked missing), in their jaws (quickJobArches).
+ */
+export const quickJobAsks = (job: QuickJob): 'jaw' | 'teeth' => (ON_TEETH.has(job) ? 'teeth' : 'jaw')
+
+/** The jaws a 'teeth' quick job goes on: those of the selected teeth (a partial denture: and the missing ones). None: it cannot start yet. */
+export function quickJobArches(job: QuickJob, selected: readonly number[], missing: readonly number[]): Arch[] {
+  const teeth = quickJobNeedsTeeth(job) ? [...selected, ...missing] : [...selected]
+  return (['upper', 'lower'] as Arch[]).filter(a => teeth.some(t => archOf(t) === a))
+}

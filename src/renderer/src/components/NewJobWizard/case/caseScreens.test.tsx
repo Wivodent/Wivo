@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  EMPTY_CASE, applyRestoration, markMissing, copyItemSettings, normaliseCatalog, DEFAULT_CATALOG, teethLabel, type CaseState,
+  EMPTY_CASE, applyRestoration, markMissing, copyItemSettings, normaliseCatalog, DEFAULT_CATALOG, teethLabel, updateItem, type CaseState,
 } from '@shared/case'
 import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -39,7 +39,8 @@ vi.mock('./usePlanSteps', () => ({
 vi.mock('./useWizardPriceBook', () => ({ useWizardPriceBook: () => book }))
 
 const { StepCase } = await import('../steps/StepCase')
-const { CasePanel } = await import('./CasePanel')
+const { CasePanel, ItemMore } = await import('./CasePanel')
+const { QuickJobs } = await import('./QuickJobs')
 const { CaseDetails, itemPrice } = await import('./CaseDetails')
 const { ToothMenu } = await import('./ToothMenu')
 
@@ -70,6 +71,38 @@ describe('step 2 — Teeth & work', () => {
     expect(html).toContain(t('mouthMap.molars'))
     expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
     expect(html).toContain('All-on-4')
+    // "Whole case" is gone from step 2: its stump shade, glaze and texture are in the item editor's More.
+    expect(html).not.toContain(t('caseEditor.wholeCase'))
+    // The SectionCard titles quick jobs; the tiles do not title them again.
+    expect(html).not.toContain(`<h3 class="text-base font-bold text-ink">${t('quickJob.title')}</h3>`)
+  })
+
+  it('quick jobs are tiles: a name and a hint each; a jaw job has Upper / Lower / Both inside its tile', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    const tile = (job: string) => html.split(`data-quick-job="${job}"`)[1]?.split('</li>')[0] ?? ''
+    for (const [job, name, hint] of [
+      ['all_on_4', 'All-on-4', t('quickJob.hint.all_on_4')], ['all_on_6', 'All-on-6', t('quickJob.hint.all_on_6')],
+      ['full_denture', t('case.r.denture_full'), t('quickJob.hint.full_denture')], ['night_guard', t('case.r.night_guard'), t('quickJob.hint.night_guard')],
+      ['splint', t('case.r.splint'), t('quickJob.hint.splint')], ['tray', t('case.r.tray'), t('quickJob.hint.tray')],
+      ['smile_design', t('case.r.smile_design'), t('quickJob.hint.smile_design')],
+    ]) {
+      const one = tile(job)
+      expect(one).toContain(name)
+      expect(one).toContain(hint)
+      for (const jaw of ['quickJob.upper', 'quickJob.lower', 'quickJob.both'] as const) expect(one).toContain(`>${t(jaw)}</button>`)
+      expect(one).toMatch(/<h4 id=/)
+    }
+    // A job on marked teeth is one button, waiting for teeth; no jaw buttons.
+    for (const [job, hint] of [['partial_denture', 'quickJob.hint.partial_denture'], ['surgical_guide', 'quickJob.hint.surgical_guide'], ['wax_up', 'quickJob.hint.wax_up']] as const) {
+      const one = tile(job)
+      expect(one).toContain(t(hint))
+      expect(one).toContain('disabled=""')
+      expect(one).not.toContain(t('quickJob.upper'))
+    }
+    expect(tile('partial_denture')).toContain(t('quickJob.needsTeeth'))
+    expect(tile('wax_up')).toContain(t('quickJob.selectTeeth'))
+    // No button inside a button anywhere on the step.
+    expect(html).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s)
   })
 
   it('a case with a wisdom tooth shows all 32 on the 32-tooth art, even on a 28-tooth chart', () => {
@@ -117,6 +150,46 @@ describe('the panel', () => {
     expect(html).toContain('KATANA')
     expect(html).toContain('Ceramill Motion')
     expect(html).toContain(t('caseEditor.designIndividual'))
+  })
+
+  const job = { dieShade: 'ND2', glaze: 'Matt', texture: null }
+  const jobFinish = { value: job, onChange: () => {} }
+
+  it('the item editor has More, closed: stump shade, glaze and texture are behind it', () => {
+    const html = renderToStaticMarkup(<CasePanel editor={editor(0)} catalog={catalog} types={TYPES} colorOf={colorOf} jobFinish={jobFinish} />)
+    expect(html).toMatch(new RegExp(`aria-expanded="false"[^>]*>(?:(?!</button>).)*${t('caseEditor.more')}`, 's'))
+    expect(html).not.toContain(t('caseEditor.sameForAllItems'))
+    expect(html).not.toContain('data-die-shade')
+    // Closed, it says what is set: the job's values while the item follows the job.
+    expect(html).toContain(`ND2 · ${t('wizard.matte')}`)
+    // More sits before Remove this item.
+    expect(html.indexOf(t('caseEditor.more'))).toBeLessThan(html.indexOf(t('caseChart.removeItem')))
+    // An appliance has none.
+    expect(renderToStaticMarkup(<CasePanel editor={editor(3)} catalog={catalog} types={TYPES} colorOf={colorOf} jobFinish={jobFinish} />))
+      .not.toContain(t('caseEditor.more'))
+  })
+
+  it('More, open, with several items: "Same for all items" on edits the job; off, the item has its own', () => {
+    const c = sampleCase()
+    const props = { job, many: true, onJob: () => {}, onItem: () => {}, onShare: () => {}, initialOpen: true }
+    const same = renderToStaticMarkup(<ItemMore item={c.items[0]} {...props} />)
+    expect(same).toContain(t('caseEditor.sameForAllItems'))
+    expect(same).toMatch(/type="checkbox"[^>]*checked=""/)
+    for (let n = 1; n <= 9; n++) expect(same).toContain(`data-die-shade="ND${n}"`)
+    expect(same).toMatch(/aria-checked="true"[^>]*data-die-shade="ND2"/)
+    expect(same).toContain(t('caseEditor.notNeeded'))
+    expect(same).toContain(t('wizard.glossy'))
+    expect(same).toContain(t('wizard.pronounced'))
+    // The item's own: unticked, its values shown.
+    const own = updateItem(c, c.items[0].id, { finish: { dieShade: 'ND7', texture: 'Tugev' } }).items[0]
+    const html = renderToStaticMarkup(<ItemMore item={own} {...props} />)
+    expect(html).not.toMatch(/type="checkbox"[^>]*checked=""/)
+    expect(html).toMatch(/aria-checked="true"[^>]*data-die-shade="ND7"/)
+    expect(html).not.toMatch(/aria-checked="true"[^>]*data-die-shade="ND2"/)
+    // One item: nothing to share with, no checkbox; the controls are the job's.
+    const one = renderToStaticMarkup(<ItemMore item={c.items[0]} {...props} many={false} />)
+    expect(one).not.toContain(t('caseEditor.sameForAllItems'))
+    expect(one).toContain('data-die-shade="ND1"')
   })
 
   it('editing a bridge: pontics, connector, cantilever', () => {
@@ -174,10 +247,28 @@ describe('the menu and Case details', () => {
     expect(itemPrice(copied.items[0], book)).toBeGreaterThan(0)
   })
 
+  it('an item with its own stump shade, glaze and texture says them in its details line', () => {
+    const c = sampleCase()
+    const items = updateItem(c, c.items[0].id, { finish: { dieShade: 'ND3', glaze: 'Läikiv', texture: 'Loomulik' } }).items
+    const html = renderToStaticMarkup(<CaseDetails items={items} missing={c.missing} colorOf={() => '#000'} readOnly />)
+    expect(html).toContain(`${t('caseDetails.stump', { shade: 'ND3' })} · ${t('wizard.glossy')} · ${t('wizard.natural')}`)
+  })
+
   it('read only: no buttons', () => {
     const c = sampleCase()
     const html = renderToStaticMarkup(<CaseDetails items={c.items} missing={c.missing} colorOf={() => '#000'} readOnly />)
     expect(html).not.toContain('<button')
     expect(html).toContain(t('case.r.bridge'))
+  })
+})
+
+describe('quick jobs on their own (the phone, the Network form)', () => {
+  it('keeps its heading; a job on teeth is ready once teeth are selected', () => {
+    const editor = { kase: EMPTY_CASE, selection: [12, 11], chart: { row: () => [] }, applyMany: () => {} } as never
+    const html = renderToStaticMarkup(<QuickJobs editor={editor} />)
+    expect(html).toContain(`<h3 class="text-base font-bold text-ink">${t('quickJob.title')}</h3>`)
+    const wax = html.split('data-quick-job="wax_up"')[1].split('</li>')[0]
+    expect(wax).not.toContain('disabled=""')
+    expect(renderToStaticMarkup(<QuickJobs editor={editor} showTitle={false} />)).not.toContain('<h3')
   })
 })
