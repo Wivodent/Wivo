@@ -241,6 +241,8 @@ function stageEditText(d: Record<string, unknown>): string {
     case 'skipped': return t('audit.stageEditSkipped', { stage })
     case 'unskipped': return t('audit.stageEditUnskipped', { stage })
     case 'added': return t('audit.stageEditAdded', { stage })
+    // sql/159: Edit flow saved the job's whole flow at once.
+    case 'flow': return t('audit.stageEditFlow', { n: Number(d.nodes ?? 0) })
     default: return stage
   }
 }

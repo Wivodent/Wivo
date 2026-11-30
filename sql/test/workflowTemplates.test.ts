@@ -45,7 +45,9 @@ describe('the backfill keeps every existing job as it was', () => {
       before[id] = (await db.query<Record<string, unknown>>(`select * from public.jobs where id = $1`, [id])).rows[0]
     }
     auditBefore = (await db.query<{ n: number }>(`select count(*)::int as n from public.audit_log`)).rows[0].n
-    await applyMigrations(db, migrationFiles().filter(f => f >= '122'))
+    // Up to sql/158: sql/159 drops the unique (job_id, stage_key) that 122's
+    // backfill names (ON CONFLICT), so 122 runs again only on a database before it.
+    await applyMigrations(db, migrationFiles().filter(f => f >= '122' && f < '159'))
   }, 180_000)
 
   it('each clinic has one default template, from its own stages or the built-in list', async () => {

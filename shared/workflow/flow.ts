@@ -325,10 +325,11 @@ export function flowProgress(nodes: readonly FlowNode[]): FlowProgress {
   }
 }
 
-/** The step a job with this flow is at: its earliest unfinished node (the last one when all are). Mirrors sql/159 sync_flow_status. */
+/** The step a job with this flow is at: its earliest unfinished node (the last one not skipped when all are). Mirrors sql/159 sync_flow_status. */
 export function flowStatus(nodes: readonly FlowNode[]): string | null {
   const ordered = [...nodes].sort((a, b) => a.position - b.position)
-  return (ordered.find(n => !finished(n)) ?? ordered[ordered.length - 1])?.stageKey ?? null
+  const open = ordered.filter(n => !n.skipped)
+  return (ordered.find(n => !finished(n)) ?? open[open.length - 1] ?? ordered[ordered.length - 1])?.stageKey ?? null
 }
 
 // ─── Layout ─────────────────────────────────────────────────────────────────

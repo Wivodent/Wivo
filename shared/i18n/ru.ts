@@ -2673,6 +2673,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'caseSetup.chart28': "28 зубов (без зубов мудрости)",
   'caseSetup.chart32': "32 зуба (с зубами мудрости)",
   'caseEditor.finishTitle': "Цвет культи, глазурь и текстура",
+  'audit.stageEditFlow': "Этапы изменены (этапов: {n})",
   'flow.title': "Этапы",
   'flow.sub': "Строится по позициям: каждая проходит этапы своего типа работы.",
   'flow.allItems': "Все позиции",

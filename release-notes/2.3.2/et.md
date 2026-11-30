@@ -33,6 +33,26 @@
   juures, tahvlil ja töötasudes.
 - **Wivo Network:** kliendid saavad tellida terve töö samal kaardil.
 
+## Etapid kogu tööle
+
+- **Kiirtööd on kaardid**, igaühel lühike vihje; ühe lõualuu tööl on
+  ülemine, alumine ja mõlemad otse kaardil.
+- **Köndivärv, glasuur ja tekstuur** on töö muutmise paneelis, **Veel** all.
+  Mitme töö puhul on need kõigil samad, kui sa ühel neist **Kõigile töödele sama**
+  linnukest ära ei võta.
+- **Töö etapid joonistatakse kaardi alla**, kui töid lisad. Iga töö läbib
+  oma tööliigi etapid (**Seaded → Töö seadistus → Sammud tööliigi kaupa**);
+  etapp, mida töödel teeb sama inimene, on üks kast, ja kus need erinevad,
+  lähevad etapid kõrvuti. Klõpsa etapil, et muuta tegijat, jätta vahele,
+  lisada etapp, teha koos teisega või jagada.
+- **Töö juures: Voog või Lihtne.** Voog näitab kõiki etappe, mis on tehtud
+  ja mis käsil (neid võib olla mitu), praegustel on **Tehtud** ja **Muuda
+  voogu**. Lihtne on tuttav etapiriba.
+- **Tahvlil** on töö oma esimese lõpetamata etapi juures ja ütleb, mis
+  käib ("Disain 1/2"); töö liigid on rühmitatud ("Laminaat ×2 · Kroon").
+- **Tasu:** iga etapp maksab tegijale nende tööde hammaste eest, mida see
+  katab.
+
 ## Tasu etapi kaupa
 
 - **Igal tootmisetapil võib olla oma tasu.** Töötasud → **Tasumäärad** on

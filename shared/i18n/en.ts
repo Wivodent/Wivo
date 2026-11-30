@@ -5509,6 +5509,7 @@ export const en = {
   'caseSetup.chart28': "28 teeth (no wisdom teeth)",
   'caseSetup.chart32': "32 teeth (with wisdom teeth)",
   'caseEditor.finishTitle': "Stump shade, glaze and texture",
+  'audit.stageEditFlow': "Steps edited ({n} steps)",
   'flow.title': "Steps",
   'flow.sub': "Built from the items: each follows its work type's steps.",
   'flow.allItems': "All items",

@@ -732,4 +732,44 @@ branch, all shared, one done and one now, the phone list).
 7. The preview states, What's new.
 
 Each step is a commit on `testing`. Kevin runs sql/159 on the test copy (the
-steps in 13.8, written when it is done).
+steps in 13.8).
+
+### 13.8 Built (2026-11-30, on `testing`, not released)
+
+- **Built:** every step of 13.7 is done.
+- **What the database does differently from 13.4:**
+  - **Audit:** Edit flow is logged as `stage_edit` with
+    `{change: 'flow', nodes: n}`; the log reads "Steps edited (n steps)".
+  - **Status when all is done:** the last node not skipped.
+  - **More refusals:**
+    - an item with the same step twice;
+    - more than 200 nodes;
+    - an id listed twice, or one from another job;
+    - skipping a job's last unskipped node.
+  - **Done nodes in Edit flow:** a done node keeps its people; only its place
+    can change.
+  - **Pay snapshot:** a node's `step_pay` is fixed when the row is made, and
+    is not worked out again when Edit flow changes its items.
+  - **Node functions on old jobs:** they also work on an old job, with
+    today's rules.
+- **A move refused on a flow job:** errcode `55000`, "This job's steps are
+  marked done one by one". The app says to open the job and press Done on the
+  step.
+- **Not yet built:**
+  - Undo in Add Job covers the case, not flow edits.
+  - "Do together with…" across different steps.
+  - Moving a flow job back to an earlier step (a redo after a try-in) is not
+    there yet; it belongs with try-ins (§2.6).
+
+**Kevin's steps for sql/159 (test copy only):**
+1. In the SQL Editor, run `sql/159_case_flow.sql` whole, once.
+2. As a separate query: `notify pgrst, 'reload schema';`.
+3. Run `sql/maintenance/check-case-flow.sql` whole (read only). It gives one
+   row per clinic, and every row must show:
+   - `one_step_once_gone` = true and `items_check` = true;
+   - `flow_functions` = 9;
+   - `status_off` = 0 and `steps_on_lost_items` = 0;
+   - `flow_jobs` and `repeated_steps` = 0 until the app makes flow jobs;
+     after that they may be above 0, but `status_off` stays 0.
+4. When the release with the flow ships, raise the minimum version
+   (docs/MIN-VERSION.md): older builds cannot move a flow job.

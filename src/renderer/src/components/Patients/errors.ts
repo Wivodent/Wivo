@@ -26,6 +26,10 @@ export function describeError(err: unknown): string {
   if (e?.code === 'WV002') {
     return t('stock.expiredCannotUse')
   }
+  // sql/159: a flow job moves by its steps being marked done, never by a move to a step.
+  if (e?.code === '55000' && /one by one/i.test(msg)) {
+    return t('flow.oneByOne')
+  }
   // Refused by the database's rules: since sql/102 that is what a missing
   // permission looks like, but the same code also says "the job is gone", "the
   // stage rules don't allow it", "sign in again" (lib/refusal). Never "run this

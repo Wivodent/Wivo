@@ -3,15 +3,15 @@
 ## [2.3.2] — 2026-11-29
 
 **Adding a job, redone (the case: chart, brushes, implants, materials,
-quick jobs, Case details); pay per step, Payroll in three tabs, Done on a
+quick jobs, Case details, the case flow); pay per step, Payroll in three tabs, Done on a
 step, Convert to step, the Contrast theme; Wivo Network in four languages,
 its terms pages, and whole-case orders**
 
 "What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
 here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
 
-Database: migrations 154, 155, 156, 157 and 158, each on its own, in order,
-after 153.
+Database: migrations 154, 155, 156, 157, 158 and 159, each on its own, in
+order, after 153.
 - **154** a Network client's language for its e-mails (from 2.3.1).
 - **155** step pay. With no table rate set, it makes no row, and every
   existing pay total stays the same. Then run `notify pgrst, 'reload
@@ -35,6 +35,14 @@ after 153.
   one-work form and v2 orders. A clinic with 158 whose network-client is not
   deployed again refuses v3: the form sends a one-item case as v2 and asks
   for one work per order.
+- **159** the case flow (docs/WORK-STEPS-PLAN.md §13): a job may hold a
+  step more than once, each step row covering some items, and several steps
+  can be current at once. New: `create_job` with a third argument (the
+  flow), and the node functions `start_job_node`, `mark_job_node_done`,
+  `set_job_node_people`, `set_job_node_skipped`, `save_job_flow`. A job made
+  before it keeps today's rules. Older builds cannot move a flow job (55000):
+  raise the minimum version with this release. Then run `notify pgrst,
+  'reload schema';` and `sql/maintenance/check-case-flow.sql` (read only).
 - **Network project:** network/sql 005 (terms acceptance), then 006
   (preferred language). Deploy network-token again.
 - **Clinic functions** deployed again: network-client, send-notifications.

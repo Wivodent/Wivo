@@ -5495,6 +5495,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'caseSetup.chart28': "28 hammast (tarkusehammasteta)",
   'caseSetup.chart32': "32 hammast (tarkusehammastega)",
   'caseEditor.finishTitle': "Köndivärv, glasuur ja tekstuur",
+  'audit.stageEditFlow': "Samme muudeti ({n} sammu)",
   'flow.title': "Sammud",
   'flow.sub': "Tehakse töödest: igaüks läbib oma tööliigi sammud.",
   'flow.allItems': "Kõik tööd",
