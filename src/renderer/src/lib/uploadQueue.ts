@@ -45,6 +45,24 @@ export interface UploadTask {
   built?: { blob: Blob; sha256: string; size: number }
   /** Called with the stored file's id once it is confirmed (a comment attaching it waits for this). */
   onStored?: (fileId: string) => void
+  /**
+   * The step it is sent on (a step thread or a handover, sql/161): the step's
+   * own doer may add it without the general add-files permission, and the
+   * file carries the step.
+   */
+  stageId?: string | null
+}
+
+/**
+ * register_job_file, with the step when there is one. A database without
+ * sql/161 has no `p_stage`: the same call without it (the old rights).
+ */
+async function registerFile(task: UploadTask, args: Record<string, unknown>) {
+  if (task.stageId) {
+    const r = await supabase.rpc('register_job_file', { ...args, p_stage: task.stageId })
+    if (!r.error || (r.error.code !== 'PGRST202' && r.error.code !== '42883')) return r
+  }
+  return supabase.rpc('register_job_file', args)
 }
 
 let tasks: UploadTask[] = []
@@ -85,7 +103,7 @@ async function runFolder(task: UploadTask): Promise<void> {
     patch(task.id, { built: { blob: z.blob, sha256: z.sha256, size: z.size }, folder: undefined })
   }
   const { blob, sha256, size } = task.built!
-  const { data: row, error } = await supabase.rpc('register_job_file', {
+  const { data: row, error } = await registerFile(task, {
     p_job: task.jobId, p_type: task.type, p_sha256: sha256, p_size: size,
     p_mime: 'application/zip', p_extension: 'zip', p_supersedes: null,
   })
@@ -120,7 +138,7 @@ async function runOne(task: UploadTask): Promise<void> {
   patch(task.id, { status: 'preparing', error: undefined })
   const bytes = cleanForUpload(new Uint8Array(await task.file.arrayBuffer()), task.file.name)
   const sha = await sha256Hex(bytes)
-  const { data: row, error } = await supabase.rpc('register_job_file', {
+  const { data: row, error } = await registerFile(task, {
     p_job: task.jobId, p_type: task.type, p_sha256: sha, p_size: bytes.length,
     p_mime: task.file.type || null, p_extension: extensionOf(task.file.name), p_supersedes: task.supersedes ?? null,
   })
@@ -182,11 +200,13 @@ async function pump(): Promise<void> {
 export function enqueueUpload(
   jobId: string, file: File, type: JobFileType, supersedes: string | null = null,
   onStored?: (fileId: string) => void,
+  /** The step it is sent on (sql/161): see UploadTask.stageId. */
+  stageId: string | null = null,
 ): string {
   const id = crypto.randomUUID()
   tasks.push({
     id, jobId, type, name: file.name, size: file.size, sent: 0,
-    status: 'queued', supersedes, file, onStored,
+    status: 'queued', supersedes, file, onStored, stageId,
   })
   emit()
   void pump()

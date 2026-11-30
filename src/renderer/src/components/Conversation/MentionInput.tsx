@@ -4,13 +4,20 @@
  * people chosen are kept with their ids (`onMentions`); a name deleted from
  * the text is no longer mentioned (lib/mentions mentionedIds). An "@" button
  * starts a mention for a mouse or a finger.
+ *
+ * Only people who can open the job are offered (`people`). Someone in the team
+ * who cannot (`blocked`), typed or named, is said apart: "X can't see this
+ * job", with "Give access" for whoever may grant it (sql/161). They are told
+ * of the mention only once they have access.
  */
 import { useId, useRef, useState } from 'react'
 import { mentionMatches, mentionQuery, insertMention, mentionedIds, type MentionPerson } from '@/lib/mentions'
 import { t } from '@/lib/i18n'
+import { describeError } from '../Patients/errors'
 
 export function MentionInput({
   value, onChange, people, mentions, onMentions, placeholder, ariaLabel, rows = 2, onSubmit, className = '',
+  blocked = [], canGrant = false, onGrant,
 }: {
   value: string
   onChange: (v: string) => void
@@ -25,6 +32,11 @@ export function MentionInput({
   /** Ctrl+Enter / ⌘+Enter. */
   onSubmit?: () => void
   className?: string
+  /** In the team, but cannot open the job: never offered, said apart when typed. */
+  blocked?: readonly MentionPerson[]
+  /** May this person give access to the job? */
+  canGrant?: boolean
+  onGrant?: (p: MentionPerson) => Promise<void>
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const listId = useId()
@@ -32,6 +44,17 @@ export function MentionInput({
   const [active, setActive] = useState(0)
   const matches = at ? mentionMatches(people, at.query) : []
   const open = !!at && matches.length > 0
+  // Who cannot see the job, named in the text or being typed now (two letters at least).
+  const cannot = blocked.filter(p => mentionedIds(value, [p]).length > 0
+    || (!!at && at.query.trim().length >= 2 && mentionMatches([p], at.query).length > 0))
+  const [granting, setGranting] = useState<string | null>(null)
+  const [grantError, setGrantError] = useState<string | null>(null)
+  const give = async (p: MentionPerson) => {
+    if (!onGrant) return
+    setGranting(p.id)
+    setGrantError(null)
+    try { await onGrant(p) } catch (e) { setGrantError(describeError(e)) } finally { setGranting(null) }
+  }
 
   const update = (text: string, caret: number) => {
     onChange(text)
@@ -87,6 +110,24 @@ export function MentionInput({
           @
         </button>
       </div>
+      {cannot.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-1" aria-live="polite">
+          {cannot.map(p => (
+            <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-400/10 px-2.5 py-1.5 text-sm text-ink">
+              <span>{t('chat.cannotSee', { name: p.name })}</span>
+              {canGrant && onGrant ? (
+                <button type="button" disabled={granting === p.id} onClick={() => void give(p)}
+                  className="ml-auto min-h-[32px] rounded-lg border border-ink-faint/40 bg-bg-card px-2.5 text-xs font-semibold text-ink hover:border-accent disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                  {t('chat.giveAccess')}
+                </button>
+              ) : (
+                <span className="ml-auto text-xs text-ink-muted">{t('chat.askForAccess')}</span>
+              )}
+            </li>
+          ))}
+          {grantError && <li role="alert" className="text-xs text-rose-600">{grantError}</li>}
+        </ul>
+      )}
       {open && (
         <ul id={listId} role="listbox" aria-label={t('chat.mentionSomeone')}
           className="absolute z-40 left-0 bottom-full mb-1 card p-1 shadow-panel min-w-[220px] max-w-[320px]">

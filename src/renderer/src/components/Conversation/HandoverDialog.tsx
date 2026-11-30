@@ -19,6 +19,7 @@ import { describeError } from '../Patients/errors'
 import { t } from '@/lib/i18n'
 import { neighbourNodes, type JobNodesView } from '../JobDetail/useJobNodes'
 import { MentionInput } from './MentionInput'
+import { useMentionPeople, mentionsToSend } from '@/hooks/useMentionPeople'
 
 export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClose }: {
   jobId: string
@@ -43,6 +44,7 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
   useEffect(() => { ref.current?.querySelector<HTMLElement>('textarea')?.focus() }, [])
 
   const { after } = neighbourNodes(view.nodes, node)
+  const mentionable = useMentionPeople(jobId, view.people)
   const nextNames = after.map(n => view.labels.stage(n.stageKey).label).join(', ')
 
   async function attach(file: File | undefined, confirmed = false) {
@@ -50,7 +52,8 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
     const type = guessFileType(file.name)
     if (!confirmed && !(await confirmSharedUpload(jobId, [{ name: file.name, type, mime: file.type }]))) return
     let taskId = ''
-    taskId = enqueueUpload(jobId, file, type, null, id => setAttachment(a => (a && a.taskId === taskId ? { ...a, id } : a)))
+    // On the step being marked done: its doer adds it without the general add-files permission (sql/161).
+    taskId = enqueueUpload(jobId, file, type, null, id => setAttachment(a => (a && a.taskId === taskId ? { ...a, id } : a)), node.rowId ?? node.id)
     setAttachment({ name: file.name, id: null, taskId })
   }
   function removeAttachment() {
@@ -62,7 +65,8 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
     setBusy(true)
     setError(null)
     try {
-      await markDoneWithHandover(node.rowId ?? node.id, note, attachment?.id ?? null, mentions.map(m => m.id))
+      await markDoneWithHandover(node.rowId ?? node.id, note, attachment?.id ?? null,
+        [...new Set([...mentions.map(m => m.id), ...mentionsToSend(note, mentionable)])])
       onDone()
     } catch (e) {
       setError(describeError(e))
@@ -90,7 +94,8 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
         </div>
         <p id={noteId} className="text-sm font-semibold text-ink-soft">{t('chat.noteForNext')}</p>
         <div>
-          <MentionInput value={note} onChange={setNote} people={view.people} mentions={mentions} onMentions={setMentions}
+          <MentionInput value={note} onChange={setNote} people={mentionable.openers} mentions={mentions} onMentions={setMentions}
+            blocked={mentionable.blocked} canGrant={mentionable.canGrant} onGrant={p => mentionable.grant(p.id)}
             ariaLabel={t('chat.noteForNext')} placeholder={t('chat.noteExample')} rows={3} onSubmit={() => void done()} />
         </div>
         <div className="flex flex-wrap items-center gap-3">

@@ -10,7 +10,7 @@ its terms pages, and whole-case orders**
 "What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
 here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
 
-Database: migrations 154 to 160, each on its own, in order, after 153.
+Database: migrations 154 to 161, each on its own, in order, after 153.
 - **154** a Network client's language for its e-mails (from 2.3.1).
 - **155** step pay. With no table rate set, it makes no row, and every
   existing pay total stays the same. Then run `notify pgrst, 'reload
@@ -50,6 +50,13 @@ Database: migrations 154 to 160, each on its own, in order, after 153.
   pgrst, 'reload schema';` and `sql/maintenance/check-step-threads.sql`
   (read only). **Deploy send-notifications again after 160** (the e-mail
   subjects of the new notices).
+- **161** files by a step's doer, and job access for mentions: a step's own
+  doer may attach files to its thread and handover without the add-files
+  permission (`register_job_file` takes the step). `job_viewer`, with
+  `grant_job_access`: access to one job. @mentions offer only people who can
+  open the job, and someone mentioned without access is told once given it.
+  Then run `notify pgrst, 'reload schema';` and
+  `sql/maintenance/check-mention-access.sql` (read only).
 - Read only, for the step bar report (FUL-26-0135):
   `sql/maintenance/check-stage-duplicates.sql` should return no rows.
 - **Network project:** network/sql 005 (terms acceptance), then 006

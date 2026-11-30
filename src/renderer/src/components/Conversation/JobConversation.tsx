@@ -35,6 +35,7 @@ import { t, dateLocale } from '@/lib/i18n'
 import { doerLine } from '../flow/FlowGraph'
 import { neighbourNodes, type JobNodesView } from '../JobDetail/useJobNodes'
 import { MentionInput } from './MentionInput'
+import { useMentionPeople, mentionsToSend } from '@/hooks/useMentionPeople'
 
 type Filter = 'all' | 'job' | 'me' | string
 
@@ -69,12 +70,18 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
   const { user } = useAuth()
   const me = user?.id ?? ''
   const perms = usePermissions()
-  const canAttach = perms.can('jobs.write') || perms.can('files.write')
   const node = stageId ? view.nodes.find(n => (n.rowId ?? n.id) === stageId) ?? null : null
 
+  // Who may be mentioned: those who can open the job (sql/161); the rest said apart.
+  const mentionable = useMentionPeople(jobId, view.people)
   const [filter, setFilter] = useState<Filter>('all')
   const [target, setTarget] = useState<string>(stageId ?? '')
   useEffect(() => { setTarget(stageId ?? '') }, [stageId])
+  // The step it posts to: a file sent there is that step's, and the step's own doer may add it
+  // without the general add-files permission (Kevin, 2026-11-30; sql/161).
+  const postTo = (stageId ?? target) || null
+  const postNode = postTo ? view.nodes.find(n => (n.rowId ?? n.id) === postTo) ?? null : null
+  const canAttach = perms.can('jobs.write') || perms.can('files.write') || (!!postNode && postNode.people.includes(me))
   const [body, setBody] = useState('')
   useHoldRestart(body.trim().length > 0)
   const [mentions, setMentions] = useState<MentionPerson[]>([])
@@ -94,7 +101,7 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
     const type = guessFileType(file.name)
     if (!confirmed && !(await confirmSharedUpload(jobId, [{ name: file.name, type, mime: file.type }]))) return
     let taskId = ''
-    taskId = enqueueUpload(jobId, file, type, null, id => setAttachment(a => (a && a.taskId === taskId ? { ...a, id } : a)))
+    taskId = enqueueUpload(jobId, file, type, null, id => setAttachment(a => (a && a.taskId === taskId ? { ...a, id } : a)), postTo)
     setAttachment({ name: file.name, id: null, taskId })
   }
   function removeAttachment() {
@@ -130,8 +137,8 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
     setError(null)
     try {
       await post.mutateAsync({
-        body, isQuestion: asQuestion, fileId: attachment?.id ?? null, stageId: (stageId ?? target) || null,
-        mentions: mentions.map(m => m.id),
+        body, isQuestion: asQuestion, fileId: attachment?.id ?? null, stageId: postTo,
+        mentions: [...new Set([...mentions.map(m => m.id), ...mentionsToSend(body, mentionable)])],
       })
       setBody('')
       setMentions([])
@@ -256,7 +263,8 @@ export function JobConversation({ jobId, view, stageId = null, camera = false, o
             <span className="text-xs text-ink-muted">· {t('chat.typeAt')}</span>
           </label>
         )}
-        <MentionInput value={body} onChange={setBody} people={view.people} mentions={mentions} onMentions={setMentions}
+        <MentionInput value={body} onChange={setBody} people={mentionable.openers} mentions={mentions} onMentions={setMentions}
+          blocked={mentionable.blocked} canGrant={mentionable.canGrant} onGrant={p => mentionable.grant(p.id)}
           placeholder={stageId ? t('chat.messageOnStep') : t('chat.writeMessage')}
           ariaLabel={stageId ? t('chat.messageOnStep') : t('chat.writeMessage')} onSubmit={() => void send()} />
         <div className="flex flex-wrap items-center gap-3">

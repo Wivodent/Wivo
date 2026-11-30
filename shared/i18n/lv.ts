@@ -668,4 +668,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'notifications.mentionOnStep': "Tevi atzīmēja darbā {code} · {stage}",
   'notifications.stepMessage': "Jauna ziņa darbā {code} · {stage}",
   'notifications.stepHandover': "Nodošana darbā {code}: {from} → {to}",
+  'chat.cannotSee': "{name} neredz šo darbu",
+  'chat.giveAccess': "Piešķirt piekļuvi",
+  'chat.askForAccess': "Viņam paziņos, kad kāds piešķirs piekļuvi",
 }

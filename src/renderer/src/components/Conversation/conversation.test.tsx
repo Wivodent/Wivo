@@ -23,6 +23,10 @@ vi.mock('@/hooks/useJobConversation', () => ({
   usePostJobMessage: () => ({ mutateAsync: async () => {}, isPending: false }),
 }))
 vi.mock('@/hooks/usePartners', () => ({ useResolveQuestion: () => ({ mutate: () => {} }) }))
+vi.mock('@/hooks/useMentionPeople', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/useMentionPeople')>()),
+  useMentionPeople: () => ({ openers: [{ id: 'ml', name: 'Mari-Liis Tamm' }, { id: 'te', name: 'Tehnik' }], blocked: [{ id: 'an', name: 'Anna Lepp' }], canGrant: true, grant: async () => {}, granting: false }),
+}))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'ml' } }) }))
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ can: () => true }) }))
 vi.mock('@/lib/uploadQueue', () => ({ useUploadTask: () => null, pendingAttachment: () => null, enqueueUpload: () => '', dismissUpload: () => {} }))
@@ -32,6 +36,8 @@ vi.mock('@/stores/useSettings', () => ({ useWorkTypes: () => ({ types: [] }), us
 
 const { JobConversation, messageCounts } = await import('./JobConversation')
 const { JobPageTabs } = await import('../JobDetail/JobPageTabs')
+const { MentionInput } = await import('./MentionInput')
+const { mentionsToSend } = await import('@/hooks/useMentionPeople')
 
 const node = (id: string, stageKey: string, position: number, people: string[], itemIds = ['V']) =>
   ({ id, rowId: id, stageKey, position, people, itemIds, skipped: false, doneAt: position === 0 ? 'x' : null })
@@ -84,5 +90,36 @@ describe('the job page tabs', () => {
     expect(html).toContain(`aria-label="${t('jobTabs.unread', { n: 3 })}"`)
     expect(html).toContain(`aria-label="${t('jobTabs.mentioned', { n: 1 })}"`)
     expect(html).toContain('>5</span>')
+  })
+})
+
+describe('mentions only of people who can open the job (sql/161)', () => {
+  const openers = [{ id: 'ml', name: 'Mari-Liis Tamm' }]
+  const blocked = [{ id: 'an', name: 'Anna Lepp' }]
+
+  it('someone who cannot see the job, named: said apart, with Give access for whoever may grant it', () => {
+    const html = renderToStaticMarkup(<MentionInput value="@Anna Lepp can you check?" onChange={() => {}} people={openers} mentions={[]} onMentions={() => {}}
+      ariaLabel="m" blocked={blocked} canGrant onGrant={async () => {}} />)
+    expect(html).toContain(t('chat.cannotSee', { name: 'Anna Lepp' }))
+    expect(html).toContain(t('chat.giveAccess'))
+  })
+
+  it('without the right to grant: no button, the mention waits for access', () => {
+    const html = renderToStaticMarkup(<MentionInput value="@Anna Lepp" onChange={() => {}} people={openers} mentions={[]} onMentions={() => {}}
+      ariaLabel="m" blocked={blocked} canGrant={false} />)
+    expect(html).toContain(t('chat.cannotSee', { name: 'Anna Lepp' }))
+    expect(html).not.toContain(t('chat.giveAccess'))
+    expect(html).toContain(t('chat.askForAccess'))
+  })
+
+  it('nobody is said apart when the message names only people who can see the job', () => {
+    const html = renderToStaticMarkup(<MentionInput value="@Mari-Liis Tamm hi" onChange={() => {}} people={openers} mentions={[]} onMentions={() => {}}
+      ariaLabel="m" blocked={blocked} canGrant />)
+    expect(html).not.toContain(t('chat.cannotSee', { name: 'Anna Lepp' }))
+  })
+
+  it('a message mentions everyone it names: the database tells those who can see it, the others once given access', () => {
+    expect(mentionsToSend('@Mari-Liis Tamm and @Anna Lepp, see', { openers, blocked }).sort()).toEqual(['an', 'ml'])
+    expect(mentionsToSend('nobody', { openers, blocked })).toEqual([])
   })
 })

@@ -133,6 +133,8 @@ const PERMISSION_LABELS: Record<string, MessageKey> = {
   'pipeline.write': 'usePermissions.editStages', 'payroll.manage': 'usePermissions.managePayroll',
   'stock.read': 'usePermissions.viewStock', 'stock.write': 'usePermissions.manageStock',
   'updates.install': 'usePermissions.installUpdates',
+  // sql/161: "Give access" to one job (a mention of someone who could not see it).
+  job_access: 'audit.jobAccess',
 }
 
 const ROLE_LABELS: Record<string, MessageKey> = {

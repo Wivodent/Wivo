@@ -946,3 +946,35 @@ Commits on `testing`.
   `sql/maintenance/check-stage-duplicates.sql` (read only). It should return
   no rows. If it returns any, nothing is removed until they are looked at; a
   cleanup migration would follow.
+
+### 14.7 Files by the doer, and mentions only of people who can see the job (Kevin, 2026-11-30)
+
+1. **The doer of a step may attach files to their own step's thread and
+   handover**, even without the general add-files permission.
+   - The upload names its step (`register_job_file(..., p_stage)`), and the
+     file carries that step.
+   - A done step is allowed (the handover file lands right after Mark done);
+     a skipped one is not.
+   - A partner can never name a step.
+   - A new version of a file still needs Edit jobs.
+2. **@mentions offer only people who can open the job.**
+   - Someone in the team who cannot is said apart: "X can't see this job",
+     with **Give access** for whoever may grant it (the owner, an admin, or
+     whoever may edit the job's steps).
+   - Access is to that one job (`job_viewer`): it can be read, never changed.
+   - The mention is kept on the message, but nobody is told until they have
+     access. Giving access then delivers their waiting mentions, once each.
+   - There is no "remove access" yet.
+
+**Kevin's steps for sql/161 (test copy only, after 160):**
+1. In the SQL Editor, run `sql/161_step_files_and_mention_access.sql` whole,
+   once.
+2. As a separate query: `notify pgrst, 'reload schema';`.
+3. Run `sql/maintenance/check-mention-access.sql` whole (read only). Every
+   row must show:
+   - `viewer_table`, `viewers_open_jobs`, `slots_follow_steps` and
+     `only_openers_told` = true;
+   - `functions_161` = 11 and `register_file_forms` = 1;
+   - `viewers_off_clinic` = 0.
+   `viewers` stays 0 until someone uses Give access; `viewers_who_left`,
+   `waiting_mentions` and `files_by_doers` may be any number.
