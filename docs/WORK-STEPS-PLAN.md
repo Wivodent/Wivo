@@ -633,7 +633,14 @@ once** (Layering and Milling). Asked as hard to undo, answered: **nodes are
 its steps, each with its doers, skipped, and an optional group. So:
 - a new item gets its work type's steps and joins the shared nodes;
 - a removed item leaves;
-- an item whose work type changes gets the new type's steps;
+- an item whose steps were made from something that changed (its work type
+  or method, the template, a switch, an answer on step 3) is made again from
+  its new defaults, and every edit made by hand (the item keeps the defaults
+  it was made from, so an edit is what differs) is carried over where its
+  step still is;
+- an edit whose step the new defaults do not have is never dropped silently:
+  the item keeps its steps, and the flow names what would be lost and asks
+  **Keep my edits** / **Rebuild** (Kevin, 2026-11-30);
 - every other edit stays.
 
 **The edits, on a node:**

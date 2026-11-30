@@ -160,6 +160,22 @@ describe('step 2 — Teeth & work', () => {
     expect(html).not.toContain(t('caseEditor.wholeCase'))
   })
 
+  it('a rebuild that would drop edits asks first, naming what would go', async () => {
+    const { CaseFlow } = await import('./CaseFlow')
+    const { buildFlow } = await import('@shared/workflow/flow')
+    const c = sampleCase()
+    const steps = { [c.items[0].id]: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] } }
+    const html = renderToStaticMarkup(<CaseFlow items={c.items} nodes={buildFlow(steps, [c.items[0].id], ['disain'])} steps={steps} onSteps={() => {}}
+      rebuild={{ lost: [{ itemId: c.items[0].id, key: 'freesimine', change: 'skipped' }, { itemId: c.items[0].id, key: 'disain', change: 'people', people: ['p1'] }], keep: () => {}, rebuild: () => {} }} />)
+    expect(html).toContain('role="alertdialog"')
+    expect(html).toContain(t('flow.rebuild.title'))
+    expect(html).toContain(`Freesimine · ${t('case.r.crown')} 11, 21: ${t('flow.lost.skipped')}`)
+    expect(html).toContain('Disain · ')
+    expect(html).toContain('Anna Lepp')
+    expect(html).toContain(t('flow.rebuild.keep'))
+    expect(html).toContain(t('flow.rebuild.rebuild'))
+  })
+
   it('an empty case: the flow says it fills as work is added', () => {
     const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
     expect(html).toContain(t('flow.empty'))

@@ -227,7 +227,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
 
           {/* The case flow: where "Whole case" was (§13.1 A3). */}
           <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
-            <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} />
+            <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} />
           </SectionCard>
         </div>
 

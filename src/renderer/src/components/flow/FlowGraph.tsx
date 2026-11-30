@@ -65,16 +65,18 @@ export function FlowGraph({
 }) {
   const order = items.map(i => i.id)
   const layout = layoutFlow(nodes, order)
+  // With Done on the current nodes, every node is a little taller: the button runs full width under the doer.
+  const nodeH = onDone && states ? NODE_H + 34 : NODE_H
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
-  const height = Math.max(1, layout.rows) * (NODE_H + GAP_Y) - GAP_Y + PAD * 2
+  const height = Math.max(1, layout.rows) * (nodeH + GAP_Y) - GAP_Y + PAD * 2
   const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
   const perCol = new Map<number, number>()
   for (const n of nodes) { const c = layout.at.get(n.id)!.col; perCol.set(c, (perCol.get(c) ?? 0) + 1) }
   const pos = (n: FlowNode) => {
     const { col, row } = layout.at.get(n.id)!
     const k = perCol.get(col) ?? 1
-    const top = PAD + ((layout.rows - k) * (NODE_H + GAP_Y)) / 2
-    return { x: PAD + col * (NODE_W + GAP_X), y: top + row * (NODE_H + GAP_Y) }
+    const top = PAD + ((layout.rows - k) * (nodeH + GAP_Y)) / 2
+    return { x: PAD + col * (NODE_W + GAP_X), y: top + row * (nodeH + GAP_Y) }
   }
   const byId = new Map(nodes.map(n => [n.id, n]))
   const reached = (n: FlowNode) => !states || states.get(n.id) === 'done' || states.get(n.id) === 'skipped'
@@ -86,7 +88,7 @@ export function FlowGraph({
           {layout.edges.map(e => {
             const a = byId.get(e.from)!, b = byId.get(e.to)!
             const pa = pos(a), pb = pos(b)
-            const sx = pa.x + NODE_W, sy = pa.y + NODE_H / 2, tx = pb.x - 4, ty = pb.y + NODE_H / 2
+            const sx = pa.x + NODE_W, sy = pa.y + nodeH / 2, tx = pb.x - 4, ty = pb.y + nodeH / 2
             const mx = (sx + tx) / 2
             const color = e.itemIds.length > 1 ? SHARED : colorOf(e.itemIds[0])
             return (
@@ -112,6 +114,14 @@ export function FlowGraph({
             : now ? 'border-2 border-accent bg-bg-card shadow-panel'
               : state === 'skipped' ? 'border border-dashed border-ink-faint/50 bg-bg-card opacity-70'
                 : 'border border-ink-faint/30 bg-bg-card'
+          // Done sits in the footer, in place of the state (it says what it does: "Mark done").
+          const doneBtn = !onNode && now && onDone && canDone?.(n) ? (
+            <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
+              aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
+              className="w-full min-h-[30px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
+              {t('flow.done')}
+            </button>
+          ) : null
           const body = (
             <>
               <span className="flex items-center gap-2 min-w-0">
@@ -133,16 +143,17 @@ export function FlowGraph({
                   </span>
                   <span className="truncate text-[12.5px] text-ink">{doer.text}</span>
                 </span>
-                {state && !(now && onDone && canDone?.(n)) && (
+                {state && !doneBtn && (
                   <span className={`flex-shrink-0 text-xs font-bold ${done ? 'text-emerald-700' : now ? 'text-accent' : 'text-ink-muted'}`}>
                     {done && <Check size={12} className="inline -mt-0.5 mr-0.5" aria-hidden="true" />}{t(STATE_KEY[state])}
                   </span>
                 )}
               </span>
+              {doneBtn}
             </>
           )
-          const box = { left: p.x, top: p.y, width: NODE_W, height: NODE_H }
-          const cls = `absolute rounded-2xl px-3 py-2.5 flex flex-col justify-between text-left ${tone} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
+          const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH }
+          const cls = `absolute rounded-2xl px-3 py-2.5 flex flex-col ${nodeH > NODE_H ? 'gap-2.5' : 'justify-between'} text-left ${tone} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
           if (onNode) {
             return (
               <button key={n.id} type="button" data-node={n.stageKey} style={box} aria-haspopup="dialog" aria-expanded={selectedId === n.id}
@@ -156,13 +167,6 @@ export function FlowGraph({
           return (
             <div key={n.id} data-node={n.stageKey} style={box} className={cls}>
               {body}
-              {now && onDone && canDone?.(n) && (
-                <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-                  aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-                  className="absolute right-2.5 bottom-2 min-h-[28px] px-2.5 rounded-lg bg-accent text-white text-xs font-bold disabled:opacity-50">
-                  {t('flow.done')}
-                </button>
-              )}
             </div>
           )
         })}

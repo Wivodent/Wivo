@@ -5,17 +5,25 @@
  *
  * An item's steps start as its workflow worked out for that item: its work
  * type's template (Settings → Case setup), else the job's (chosen in the
- * wizard, else the clinic's default), with the item's
- * own facts (its method decides milling or printing, its implants) and the
- * doers as a new job gets them (the template's people, the orderer, the
- * clinic's defaults, or the people chosen for the step in the form). A step
- * switched off in the form is skipped. The steps
- * follow the case: a new item gets its own, a removed one goes, an item whose
- * work type, method or template changes starts again; every other edit stays.
+ * wizard, else the clinic's default), with the item's own facts (its method
+ * decides milling or printing, its implants) and the doers as a new job gets
+ * them (the template's people, the orderer, the clinic's defaults, or the
+ * people chosen for the step in the form). A step switched off in the form is
+ * skipped. The steps follow the case: a new item gets its own, a removed one
+ * goes.
+ *
+ * When what an item's steps were made from changes (the template, a switch,
+ * an answer on step 3, its work type or method), they are made again and
+ * every edit made by hand is carried over where its step still is. An edit
+ * whose step the new workflow does not have is never dropped without asking:
+ * the item keeps its steps, and the flow asks Keep my edits / Rebuild.
  */
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
-import { buildFlow, flowPayload, reconcileFlow, type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep } from '@shared/workflow/flow'
+import {
+  applyRebuild, buildFlow, flowPayload, reconcileFlow,
+  type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep, type LostEdit,
+} from '@shared/workflow/flow'
 import type { CaseItem } from '@shared/case'
 import type { NewJobState } from '@shared/wizard'
 import type { WorkItem } from '@/types/job'
@@ -34,6 +42,13 @@ export function itemFacts(state: Parameters<typeof jobFactsOf>[0], item: CaseIte
   return { ...facts, productionMethod: method }
 }
 
+/** "Keep my edits" or "Rebuild", asked when a rebuild of the flow would drop edits made by hand. */
+export interface FlowRebuildOffer {
+  lost: LostEdit[]
+  keep: () => void
+  rebuild: () => void
+}
+
 export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>) => void, items: readonly CaseItem[]): {
   nodes: FlowNode[]
   steps: FlowSteps
@@ -42,6 +57,8 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
   ready: boolean
   /** Who a step added by hand gets: the clinic's default people for it. */
   defaultPeople: (stageKey: string) => string[]
+  /** A rebuild that would drop edits made by hand: what would go, and the two answers. */
+  rebuild: FlowRebuildOffer | null
 } {
   const { data: templates, isLoading } = useWorkflowTemplates()
   const { data: clinicDefaults = {} } = useStageDefaults()
@@ -79,20 +96,44 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
 
   const current = state.flowSteps ?? {}
   const keyed = items.map(i => ({ id: i.id, type: madeFrom(i) }))
-  const next = ready ? reconcileFlow(current, keyed, defaults) : current
+  const r = ready ? reconcileFlow(current, keyed, defaults) : { steps: current, lost: [], pending: {} }
+  const next = r.steps
 
   useEffect(() => {
-    if (ready && next !== current) patch({ flowSteps: next })
+    if (!ready || next === current) return
+    // An item whose rebuild would drop an edit keeps its steps; the edits that
+    // would go are offered (Keep my edits / Rebuild), with any offer still open
+    // for other items.
+    const ids = Object.keys(r.pending)
+    const open = state.flowRebuild
+    const offer = ids.length === 0 ? open : {
+      lost: [...(open?.lost ?? []).filter(l => !ids.includes(l.itemId)), ...r.lost],
+      pending: { ...(open?.pending ?? {}), ...r.pending },
+    }
+    // An offer about items no longer in the case goes with them.
+    const live = offer && Object.keys(offer.pending).filter(id => next[id])
+    patch({
+      flowSteps: next,
+      flowRebuild: offer && live && live.length > 0
+        ? { lost: offer.lost.filter(l => live.includes(l.itemId)), pending: Object.fromEntries(live.map(id => [id, offer.pending[id]])) }
+        : undefined,
+    })
     // `next` is new only when something changed (reconcileFlow keeps the same object otherwise).
-  }, [ready, next, current, patch])
+  }, [ready, next, current, patch, r.lost, r.pending, state.flowRebuild])
 
   const nodes = useMemo(() => buildFlow(next, items.map(i => i.id), stageOrder), [next, items, stageOrder])
+  const offer = state.flowRebuild && state.flowRebuild.lost.length > 0 ? state.flowRebuild : null
   return {
     nodes,
     steps: next,
     setSteps: steps => patch({ flowSteps: steps }),
     ready,
     defaultPeople: key => [...(clinicDefaults[key] ?? [])],
+    rebuild: offer ? {
+      lost: offer.lost,
+      keep: () => patch({ flowRebuild: undefined }),
+      rebuild: () => patch({ flowSteps: applyRebuild(next, offer.pending), flowRebuild: undefined }),
+    } : null,
   }
 }
 

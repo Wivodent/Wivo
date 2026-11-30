@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  orderKeys, buildFlow, reconcileFlow, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
+  orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
   mergeCandidates, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
-  layoutFlow, isFlowJob, sameFlow, type FlowSteps, type FlowNode, type FlowRow,
+  layoutFlow, isFlowJob, sameFlow, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
 } from './flow'
 
 const ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
@@ -98,16 +98,64 @@ describe('following the items', () => {
   const defaults = (item: { id: string; type: string }) =>
     item.type === 'Kroon' ? board().C.steps : board().V.steps
 
-  it('a new item gets its defaults, a removed one goes, a changed type starts again, edits stay', () => {
-    let s = reconcileFlow({}, [{ id: 'V', type: 'Laminaat' }], defaults)
-    s = { ...s, V: { ...s.V, steps: s.V.steps.map(x => (x.key === 'glasuur' ? { ...x, skipped: true } : x)) } }
-    const two = reconcileFlow(s, [{ id: 'V', type: 'Laminaat' }, { id: 'C', type: 'Kroon' }], defaults)
-    expect(two.V).toBe(s.V)
-    expect(two.C.type).toBe('Kroon')
-    expect(reconcileFlow(two, [{ id: 'V', type: 'Laminaat' }, { id: 'C', type: 'Kroon' }], defaults)).toBe(two)
-    const retyped = reconcileFlow(two, [{ id: 'V', type: 'Kroon' }], defaults)
-    expect(Object.keys(retyped)).toEqual(['V'])
-    expect(retyped.V.steps.find(x => x.key === 'glasuur')?.skipped).toBeUndefined()
+  it('a new item gets its defaults, a removed one goes; nothing changed is the same object', () => {
+    const one = reconcileFlow({}, [{ id: 'V', type: 'Laminaat' }], defaults).steps
+    expect(one.V.steps.map(x => x.key)).toEqual(board().V.steps.map(x => x.key))
+    const two = reconcileFlow(one, [{ id: 'V', type: 'Laminaat' }, { id: 'C', type: 'Kroon' }], defaults).steps
+    expect(two.V).toBe(one.V)
+    expect(reconcileFlow(two, [{ id: 'V', type: 'Laminaat' }, { id: 'C', type: 'Kroon' }], defaults).steps).toBe(two)
+    expect(Object.keys(reconcileFlow(two, [{ id: 'C', type: 'Kroon' }], defaults).steps)).toEqual(['C'])
+  })
+})
+
+describe('a rebuild keeps the edits made by hand', () => {
+  // The veneers, edited: Jaan designs, glazing skipped, a Polishing step added after layering.
+  const edited = (): FlowSteps => {
+    const base = board().V.steps
+    let s: FlowSteps = { V: { type: 'A', steps: base, base } }
+    const nodes = buildFlow(s, ['V'], ORDER)
+    s = setNodePeople(s, nodes[0], [JAAN])
+    s = setNodeSkipped(s, nodes.find(n => n.stageKey === 'glasuur')!, true)
+    s = addStepAfter(s, nodes.find(n => n.stageKey === 'kihtimine')!, 'poleerimine', [ANNA])
+    return s
+  }
+
+  it('a new template that still has the steps: every edit carried, nothing asked', () => {
+    // Template B: no printing and no cleaning; Design and Glazing are still there.
+    const b = (): ItemStep[] => [
+      { key: 'disain', people: [MARI] }, { key: 'kihtimine', people: [ANNA] }, { key: 'glasuur', people: [TEHNIK] }, { key: 'valmis', people: [LUKS] },
+    ]
+    const r = reconcileFlow(edited(), [{ id: 'V', type: 'B' }], b)
+    expect(r.lost).toEqual([])
+    expect(r.steps.V.steps).toEqual([
+      { key: 'disain', people: [JAAN] }, { key: 'kihtimine', people: [ANNA] }, { key: 'poleerimine', people: [ANNA] },
+      { key: 'glasuur', people: [TEHNIK], skipped: true }, { key: 'valmis', people: [LUKS] },
+    ])
+    expect(r.steps.V.base).toEqual(b())
+  })
+
+  it('a new template without an edited step: the item keeps its steps, the loss is named; Rebuild drops only that', () => {
+    // Template C: no Glazing (which was skipped by hand).
+    const c = (): ItemStep[] => [{ key: 'disain', people: [MARI] }, { key: 'kihtimine', people: [ANNA] }, { key: 'valmis', people: [LUKS] }]
+    const before = edited()
+    const r = reconcileFlow(before, [{ id: 'V', type: 'C' }], c)
+    expect(r.lost).toEqual([{ itemId: 'V', key: 'glasuur', change: 'skipped' }])
+    expect(r.steps.V.steps).toBe(before.V.steps) // nothing dropped yet
+    expect(r.steps.V.type).toBe('C') // and not asked again for the same change
+    expect(reconcileFlow(r.steps, [{ id: 'V', type: 'C' }], c).lost).toEqual([])
+    const rebuilt = applyRebuild(r.steps, r.pending)
+    expect(rebuilt.V.steps).toEqual([
+      { key: 'disain', people: [JAAN] }, { key: 'kihtimine', people: [ANNA] }, { key: 'poleerimine', people: [ANNA] }, { key: 'valmis', people: [LUKS] },
+    ])
+  })
+
+  it('a doer changed on a step the new workflow lacks is named with the people; a draft without defaults loses nothing', () => {
+    let s = edited()
+    const nodes = buildFlow(s, ['V'], ORDER)
+    s = setNodePeople(s, nodes.find(n => n.stageKey === 'print')!, [ANNA])
+    const lost = rebaseItem('V', s.V, 'D', [{ key: 'disain', people: [MARI] }]).lost
+    expect(lost).toContainEqual({ itemId: 'V', key: 'print', change: 'people', people: [ANNA] })
+    expect(rebaseItem('V', { type: 'x', steps: board().V.steps }, 'D', [{ key: 'disain', people: [MARI] }]).lost).toEqual([])
   })
 })
 

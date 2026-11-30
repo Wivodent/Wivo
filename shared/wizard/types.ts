@@ -62,7 +62,7 @@ export interface WizardPricing {
  *  - glaze/texture/notes/materials[1..] have no column and compose into
  *    kirjeldus via composeKirjeldus()
  */
-import type { FlowSteps } from '../workflow/flow'
+import type { FlowSteps, ItemStep, LostEdit } from '../workflow/flow'
 
 /** Who ordered a job: our clinic, another clinic, or a dentist / technician (sql/128). */
 export type OrderSource = 'own' | 'clinic' | 'person'
@@ -183,6 +183,13 @@ export interface NewJobState {
    * create_job as the job's nodes. Absent: built when the case step opens.
    */
   flowSteps?: FlowSteps
+  /**
+   * A rebuild of the flow that would drop edits made by hand (the template, a
+   * switch or an answer changed): what would be lost, and each item's new
+   * defaults. Until the person chooses (Keep my edits / Rebuild), the items
+   * keep their steps as they were.
+   */
+  flowRebuild?: { lost: LostEdit[]; pending: Record<string, ItemStep[]> }
   /**
    * The workflow template this job is made from (workflow_template.id), or
    * null for the clinic's default one. docs/WORKFLOW-STAGES.md §2.4.

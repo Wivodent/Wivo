@@ -26,10 +26,17 @@ export interface ItemStep {
   group?: string | null
 }
 
-/** One item's steps, with the work type they were made for (a new type starts again from its defaults). */
+/** One item's steps, with what they were made from. */
 export interface ItemFlow {
+  /** What the steps were made from (work type, method, template, the job's answers): a change rebuilds them. */
   type: string
   steps: ItemStep[]
+  /**
+   * The defaults the steps were made from: whatever differs from them is an
+   * edit made by hand, carried into a rebuild where it still applies. Absent
+   * (a draft from before): every step counts as a default.
+   */
+  base?: ItemStep[]
 }
 
 /** Every item's steps, by item id. */
@@ -134,24 +141,104 @@ export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageO
   return nodes
 }
 
+/** An edit made by hand that a rebuild cannot keep: its step is not in the new workflow. */
+export interface LostEdit {
+  itemId: string
+  key: string
+  change: 'people' | 'skipped' | 'unskipped' | 'together'
+  people?: string[]
+}
+
 /**
- * Every item's steps kept in step with the case: an item that is new, or whose
- * work type changed, gets `defaults(item)`; an item no longer in the case
- * goes; the rest stay as edited. Returns `steps` itself when nothing changed.
+ * One item's steps made again from new defaults, with every edit made by hand
+ * (against the old defaults, `base`) carried over where its step still is:
+ * the people, a skip, a group, a step added by hand (it goes after the step it
+ * followed). An edit to a step the new defaults do not have is `lost`.
+ */
+export function rebaseItem(itemId: string, old: ItemFlow, type: string, defaults: readonly ItemStep[]): { rebuilt: ItemFlow; lost: LostEdit[] } {
+  const base = new Map((old.base ?? old.steps).map(b => [b.key, b]))
+  const steps: ItemStep[] = defaults.map(d => ({ ...d, people: [...d.people] }))
+  const lost: LostEdit[] = []
+  old.steps.forEach((s, i) => {
+    const b = base.get(s.key)
+    const at = steps.find(x => x.key === s.key)
+    if (!b) {
+      // Added by hand: kept, after the step it followed (or merged into the new one of the same step).
+      if (at) { at.people = [...s.people]; if (s.skipped) at.skipped = true; if (s.group) at.group = s.group; return }
+      const before = old.steps.slice(0, i).reverse().find(p => steps.some(x => x.key === p.key))
+      const pos = before ? steps.findIndex(x => x.key === before.key) + 1 : 0
+      steps.splice(pos, 0, { ...s, people: [...s.people] })
+      return
+    }
+    const people = !sameSet(s.people, b.people)
+    const skip = !!s.skipped !== !!b.skipped
+    const group = (s.group ?? null) !== (b.group ?? null) && !!s.group
+    if (!people && !skip && !group) return
+    if (!at) {
+      if (people) lost.push({ itemId, key: s.key, change: 'people', people: [...s.people] })
+      if (skip) lost.push({ itemId, key: s.key, change: s.skipped ? 'skipped' : 'unskipped' })
+      if (group) lost.push({ itemId, key: s.key, change: 'together' })
+      return
+    }
+    if (people) at.people = [...s.people]
+    if (skip) { if (s.skipped) at.skipped = true; else delete at.skipped }
+    if (group) at.group = s.group
+  })
+  return { rebuilt: { type, steps, base: defaults.map(d => ({ ...d, people: [...d.people] })) }, lost }
+}
+
+export interface Reconciled {
+  /** What the wizard keeps now: nothing made by hand is dropped. */
+  steps: FlowSteps
+  /** Edits a rebuild would drop (their items keep their steps in `steps` until it is asked). */
+  lost: LostEdit[]
+  /** The new defaults of each item whose rebuild would drop something: what "Rebuild" applies. */
+  pending: Record<string, ItemStep[]>
+}
+
+/**
+ * Every item's steps kept in step with the case. A new item gets
+ * `defaults(item)`; an item no longer in the case goes; an item whose steps
+ * were made from something else (its work type, method, template, the job's
+ * answers) is made again from its new defaults with its edits carried over
+ * (rebaseItem). Where that would drop an edit, the item keeps its steps as
+ * they are and the edits are named in `lost`, for the person to choose
+ * (Keep my edits / Rebuild: applyRebuild). `steps` is the same object when
+ * nothing changed.
  */
 export function reconcileFlow(
   steps: FlowSteps,
   items: readonly { id: string; type: string }[],
   defaults: (item: { id: string; type: string }) => ItemStep[],
-): FlowSteps {
+): Reconciled {
   let changed = Object.keys(steps).some(id => !items.some(i => i.id === id))
   const out: FlowSteps = {}
+  const lost: LostEdit[] = []
+  const pending: Record<string, ItemStep[]> = {}
   for (const item of items) {
     const had = steps[item.id]
-    if (had && had.type === item.type) out[item.id] = had
-    else { out[item.id] = { type: item.type, steps: defaults(item) }; changed = true }
+    if (had && had.type === item.type) { out[item.id] = had; continue }
+    changed = true
+    const fresh = defaults(item)
+    if (!had) { out[item.id] = { type: item.type, steps: fresh, base: fresh }; continue }
+    const r = rebaseItem(item.id, had, item.type, fresh)
+    if (r.lost.length === 0) { out[item.id] = r.rebuilt; continue }
+    // Kept as it is, against its old defaults, until the person chooses.
+    out[item.id] = { ...had, type: item.type }
+    lost.push(...r.lost)
+    pending[item.id] = fresh
   }
-  return changed ? out : steps
+  return { steps: changed ? out : steps, lost, pending }
+}
+
+/** "Rebuild": each pending item made again from its new defaults, its edits kept where they still apply. */
+export function applyRebuild(steps: FlowSteps, pending: Readonly<Record<string, readonly ItemStep[]>>): FlowSteps {
+  const out: FlowSteps = { ...steps }
+  for (const [id, fresh] of Object.entries(pending)) {
+    const had = out[id]
+    if (had) out[id] = rebaseItem(id, had, had.type, fresh).rebuilt
+  }
+  return out
 }
 
 // ─── Edits (all on a node of the built flow) ────────────────────────────────

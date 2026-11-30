@@ -167,7 +167,8 @@ export function WorkflowSection({ state, patch, isPhone = false, asCard = false 
           </p>
           {/* The phone has no step 2 of its own: the flow is edited here. */}
           <CaseFlow items={caseItems} nodes={caseFlow.nodes} steps={caseFlow.steps} list={isPhone} readOnly={!isPhone}
-            onSteps={isPhone ? caseFlow.setSteps : undefined} defaultPeople={caseFlow.defaultPeople} />
+            onSteps={isPhone ? caseFlow.setSteps : undefined} defaultPeople={caseFlow.defaultPeople}
+            rebuild={caseFlow.rebuild} />
           {!isPhone && <p className={WIZARD_HELP}>{t('flow.changeOnStep2')}</p>}
         </div>
       ) : (
