@@ -790,3 +790,110 @@ steps in 13.8).
      after that they may be above 0, but `status_off` stays 0.
 4. When the release with the flow ships, raise the minimum version
    (docs/MIN-VERSION.md): older builds cannot move a flow job.
+
+
+---
+
+## 14. Talk per step, and the job page in tabs (Kevin, 2026-11-30)
+
+Canvas board **JobChat**. This builds on the job's conversation as it is
+today (`JobThread`: the job's channel in `messages`, `job_thread` /
+`post_job_comment`, a question as a card flag) and on the flow (§13). It is
+not a second chat.
+
+### 14.1 What is asked
+
+1. **A thread per step.** Every flow node shows a speech bubble with its
+   message count. Clicking a node opens its **step thread** in a panel on the
+   right:
+   - a header: the step, its items, its state and its doer;
+   - **People on this step:** the doer, the previous step's doer and the next
+     step's doer, notified on their own;
+   - the **handover card** from the previous step;
+   - the messages, and a composer.
+2. **@mentions** everywhere (the job conversation and the step threads): the
+   team in an autocomplete. The person mentioned is notified (desktop and
+   phone, through today's notifications), and the mention is highlighted.
+3. **Mark done with a handover:** Mark done offers an optional note and a
+   photo or file for the next person. It lands as "Handover from <step>" at
+   the top of the next node's thread, and that node's doer is told. The phone
+   too. Skipping is still one click.
+4. **Files sent in a step thread belong to that step,** and still show in the
+   job's Files, with a step tag.
+5. **"Comments and questions" becomes "Conversation":**
+   - every message, each with a chip for its step;
+   - filter chips: All · Whole job · each step · @ Me;
+   - the composer says "Posting to: Whole job / <step>";
+   - "Ask as a question" keeps its card flag.
+6. **Team only.** Step messages are never shown to a partner on a shared job,
+   nor to Network clients (they keep their own Messages). Every existing
+   comment reads as a Whole job message, with no change to its row.
+7. **The job page** (from the FUL-26-0135 report):
+   - the flow (or the Simple bar), with Mark done, always at the top;
+   - beside "Add revision", the tabs **Details · Conversation · Files ·
+     History**:
+     - Details is today's job details, production, price, payment and cost;
+     - Conversation has an unread count, and an @ badge when I am mentioned;
+     - Files and History show their counts;
+   - the tab chosen is remembered per person;
+   - on the phone, the same tabs as a segmented control.
+
+### 14.2 Database: sql/160_step_threads.sql (Kevin runs it)
+
+- **`messages`**, every column added is optional, so no existing row
+  changes:
+  - `job_stage_id` (the node; `on delete set null`) and `stage_key` (the
+    step, kept for the tag even if Edit flow removes the node);
+  - `mentions uuid[]`, the team members named;
+  - `kind`: 'comment' or 'handover'; and `handover_from`, the node it was
+    handed from, with its step key.
+- **`job_file.job_stage_id`:** the step a file was sent on.
+- **New notification kinds:** `mention`, `step_message`, `step_handover`.
+- **`post_job_message(job, body, question, file, stage, mentions)`:**
+  - A step message is the clinic's own: a partner's call is refused, and
+    a partner never reads one.
+  - The people mentioned are told (`mention`). On a step, the step's
+    people and the doers of the step before and after it on its items'
+    paths are told too (`step_message`), each person once and never the
+    author.
+  - `post_job_comment` stays as it is, for older builds.
+- **`mark_job_node_done_handover(stage, note, file, mentions)`:** marks the
+  node done (`mark_job_node_done`), then puts the handover on each node that
+  comes next on its items' paths and is not skipped, and tells their people
+  (`step_handover`).
+- **`job_thread`** also returns each message's step, kind, handover and
+  mentions. A partner gets only Whole job messages, as before.
+- A read-only check, and the tests: partner visibility, the right people
+  told, the handover on the right nodes, files tagged, refusals, and the old
+  functions unchanged.
+
+### 14.3 Screens
+
+- **`JobSteps` at the top of the job page**, above the tabs, always shown.
+  Flow nodes show their message count; a click opens the step thread.
+- **Tabs** (`JobPageTabs`): Details · Conversation · Files · History. The
+  last tab is kept per person and device. On the phone, a segmented control.
+- **Conversation** (`JobConversation`):
+  - filter chips;
+  - each message shows its step chip, its handover card and its mentions
+    highlighted;
+  - a composer with a "Posting to" picker, @ autocomplete, attach, and "Ask
+    as a question";
+  - the step thread is the same component, held to one node, in a side panel.
+- **Unread:** messages from others since I last opened the Conversation tab.
+  It is kept per person and device; the @ badge counts the mentions of me
+  among them.
+- **Mark done** (the flow and the step bar) opens a small form, with a note
+  and a file for the next person. Skip stays one click.
+- **Files:** a step chip on files sent on a step.
+
+### 14.4 Order
+
+1. sql/160 and its tests.
+2. The tabs and the top bar.
+3. Conversation, the step thread, mentions.
+4. The handover.
+5. Files tags.
+6. Light / Contrast, the four languages, keyboard.
+
+Commits on `testing`.
