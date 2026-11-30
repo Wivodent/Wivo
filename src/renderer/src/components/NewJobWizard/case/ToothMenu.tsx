@@ -4,7 +4,7 @@
  * tooth alone.
  *
  * A real menu (role="menu"): arrows move, Enter chooses, Escape closes and
- * gives focus back to the tooth. "Same as tooth…" opens in place rather than
+ * gives focus back to the tooth. "Copy from…" opens in place rather than
  * as a flyout, so it works the same with a finger and a keyboard.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -128,7 +128,7 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
       {sources.length > 0 && (
         <>
           <button type="button" role="menuitem" aria-expanded={sameOpen} className={itemCls} onClick={() => setSameOpen(o => !o)}>
-            {sameOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />} {t('caseChart.sameAsTooth')}
+            {sameOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />} {t('caseChart.copyFrom')}
           </button>
           {sameOpen && sources.map(s => (
             <button key={s.tooth} type="button" role="menuitem" className={`${itemCls} pl-9`} onClick={run(() => actions.sameAs(s.tooth, teeth))}>

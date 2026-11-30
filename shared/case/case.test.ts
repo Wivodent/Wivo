@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  EMPTY_CASE, applyRestoration, togglePontic, toggleImplant, markMissing, resetTeeth, removeItemsAt, sameAsTooth,
+  EMPTY_CASE, applyRestoration, togglePontic, toggleImplant, markMissing, resetTeeth, removeItemsAt, sameAsTooth, copyItemSettings, canCopySettings,
   caseProblems, ownerOf, teethOf, ponticsOf, implantsOf, hasScrewAccess, updateItem,
   span, spansByArch, teethLabel, isContiguous, chartOrder,
   quickJobSteps, workTypeFor, restorationOfType, normaliseCatalog, DEFAULT_CATALOG, materialLabel, newCatalogId,
@@ -115,6 +115,77 @@ describe('missing, reset, remove, same as tooth', () => {
     let s = applyRestoration(EMPTY_CASE, [11], { restoration: 'crown', too: 'Crown', materialId: 'ivoclar-emax-cad', materjal: 'Ivoclar IPS e.max CAD', method: 'milled', shade: { base: 'A2' } }).state
     s = sameAsTooth(s, 11, [21, 22]).state
     expect(s.items[1]).toMatchObject({ restoration: 'crown', too: 'Crown', materialId: 'ivoclar-emax-cad', shade: { base: 'A2' }, hambad: '21,22' })
+  })
+})
+
+describe('copy from another item', () => {
+  const crown21 = {
+    restoration: 'crown' as const, too: 'Kroon', materialId: 'ivoclar-zircad-prime', materjal: 'Ivoclar IPS e.max ZirCAD', method: 'milled' as const,
+    masina: 'Ceramill Motion', shade: { base: 'A2', incisal: 'I1', cervical: 'C3' }, designMode: 'copy',
+    valikud: { Pind: ['Glasuur'] }, note: 'Natural contacts',
+  }
+  /** Veneers 13–11, a crown on 21 with everything said, a night guard over the upper jaw. */
+  const sample = () => {
+    let s = apply(EMPTY_CASE, [13, 12, 11], 'veneer', { too: 'Laminaat', materjal: 'Feldspar', shade: { base: 'B1' }, note: 'Thin' })
+    s = applyRestoration(s, [21], crown21).state
+    return apply(s, [11], 'night_guard', { too: 'Öökaitse' })
+  }
+
+  it('the veneer 13–11 takes the crown on 21: every setting, its own teeth, id and place', () => {
+    const s = sample()
+    const [veneer, crown] = s.items
+    const out = copyItemSettings(s, veneer.id, crown.id)
+    expect(out.items.map(i => i.id)).toEqual(s.items.map(i => i.id))
+    expect(out.items[0]).toEqual({ id: veneer.id, hambad: '13,12,11', ...crown21 })
+    // The source and everything else unchanged.
+    expect(out.items[1]).toBe(crown)
+    expect(out.items[2]).toBe(s.items[2])
+    expect(out.missing).toEqual(s.missing)
+  })
+
+  it('what the source does not say is cleared, not kept', () => {
+    let s = apply(EMPTY_CASE, [21], 'crown', { too: 'Kroon' })
+    s = apply(s, [11], 'veneer', { too: 'Laminaat', materjal: 'Feldspar', shade: { base: 'B1' }, note: 'Thin', masina: 'X' })
+    const out = copyItemSettings(s, s.items[1].id, s.items[0].id)
+    expect(out.items[1]).toEqual({ id: s.items[1].id, hambad: '11', restoration: 'crown', too: 'Kroon' })
+  })
+
+  it('only from an item of the same shape: a crown never becomes a night guard', () => {
+    const s = sample()
+    const [veneer, crown, guard] = s.items
+    expect(canCopySettings(veneer, crown)).toBe(true)
+    expect(canCopySettings(veneer, guard)).toBe(false)
+    expect(canCopySettings(veneer, veneer)).toBe(false)
+    expect(copyItemSettings(s, veneer.id, guard.id)).toBe(s)
+  })
+
+  it('a kind with implants: an implant under each of its own teeth, with the source implant', () => {
+    let s = applyRestoration(EMPTY_CASE, [36], { restoration: 'implant_crown', too: 'Implantaadikroon', implant: { manufacturer: 'Straumann', line: 'BLX', platform: 'RC', connection: 'ti_base' } }).state
+    s = apply(s, [45, 46], 'crown', { too: 'Kroon' })
+    const out = copyItemSettings(s, s.items[1].id, s.items[0].id)
+    const item = out.items[1]
+    expect(item).toMatchObject({ restoration: 'implant_crown', too: 'Implantaadikroon', hambad: '46,45', implantaadid: '46,45' })
+    expect(item.implantSpecs).toEqual({
+      45: { manufacturer: 'Straumann', line: 'BLX', platform: 'RC', connection: 'ti_base' },
+      46: { manufacturer: 'Straumann', line: 'BLX', platform: 'RC', connection: 'ti_base' },
+    })
+    // And back to a crown: the implants go.
+    const back = copyItemSettings(out, item.id, s.items.find(i => i.restoration === 'crown')?.id ?? '')
+    expect(back).toBe(out) // no crown is left to copy from
+    const s2 = apply(out, [14], 'crown', { too: 'Kroon' })
+    const plain = copyItemSettings(s2, item.id, s2.items[2].id).items[1]
+    expect(plain).toEqual({ id: item.id, hambad: '46,45', restoration: 'crown', too: 'Kroon' })
+  })
+
+  it('a bridge: its missing teeth are pontics, the bridge settings come along', () => {
+    // Crowns on 16 and 14 with 15 missing between them (a case typed before the bridge was chosen).
+    let s = apply(EMPTY_CASE, [24, 25, 26], 'bridge', { too: 'Sild', connector: 'intersection' })
+    s = markMissing(apply(s, [16, 14], 'crown', { too: 'Kroon' }), [15])
+    const target = s.items[1]
+    const withGap = updateItem(s, target.id, { hambad: '16,15,14' })
+    const out = copyItemSettings(withGap, target.id, s.items[0].id).items[1]
+    expect(out).toMatchObject({ restoration: 'bridge', too: 'Sild', hambad: '16,15,14', bridge: true, pontics: '15', connector: 'intersection' })
+    expect(caseProblems({ ...withGap, items: [s.items[0], out] })).toEqual([])
   })
 })
 

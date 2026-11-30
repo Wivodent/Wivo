@@ -285,7 +285,7 @@ once.
   selected at once;
 - right-click (desktop) or long-press (phone) on the selection opens a menu:
   Crowns, Bridge from selection, Veneers, Implant crowns, Mark as pontic,
-  Mark as missing, Same as tooth…, Remove from case, Reset these teeth.
+  Mark as missing, Copy from…, Remove from case, Reset these teeth.
 
 **What is done:** Crown · Bridge (mark the pontics) · Veneer · Inlay/Onlay ·
 Implant crown (screw-retained or abutment, Ti base) · Missing tooth.

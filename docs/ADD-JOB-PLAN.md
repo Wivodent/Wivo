@@ -83,7 +83,7 @@ changes.
     shade, implant per tooth, bridge connector / cantilever, design mode,
     note, options, work type);
   - Case details (every item with teeth, type, material, shade, implant,
-    steps, price; edit / Same as tooth… / remove).
+    steps, price; edit / Copy from… / remove).
 - **Phone:** the same state and logic: the chart on top, a bottom sheet for
   type and material, the case list.
 - **Settings → Case setup:** materials, implant systems, Ti bases, scan

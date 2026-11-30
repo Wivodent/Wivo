@@ -1,13 +1,17 @@
 /**
  * Case details (must-have 6): every item with its teeth, kind, material,
  * shade, implants, the steps that will follow and its price from the client's
- * price list. In the wizard each row has Edit, "Same as tooth…" and Remove;
- * on the job page and in the review it is read only.
+ * price list. In the wizard each row has Edit, "Copy from…" and Remove; on
+ * the job page and in the review it is read only.
+ *
+ * "Copy from…" lists the case's other items of the same shape (shared/case
+ * canCopySettings): the one chosen gives this item its settings, and this
+ * item keeps its own teeth (copyItemSettings). The row says what it copied.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pencil, Trash2, Copy } from 'lucide-react'
 import {
-  teethOf, ponticsOf, implantsOf, teethLabel, restorationLabel, methodLabel, connectionLabel, materialOf,
+  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, methodLabel, connectionLabel, materialOf,
   type CaseCatalog, type CaseItem,
 } from '@shared/case'
 import { quoteJob } from '@shared/pricing/quote'
@@ -28,7 +32,7 @@ export function itemPrice(item: CaseItem, book: PriceBook): number | null {
 }
 
 export function CaseDetails({
-  items, missing, colorOf, catalog, book, steps, activeId, readOnly, onEdit, onSameAs, onRemove,
+  items, missing, colorOf, catalog, book, steps, activeId, readOnly, onEdit, onCopyFrom, onRemove,
 }: {
   items: CaseItem[]
   missing: number[]
@@ -39,10 +43,26 @@ export function CaseDetails({
   activeId?: string | null
   readOnly?: boolean
   onEdit?: (id: string) => void
-  onSameAs?: (id: string, sourceTooth: number) => void
+  /** "Copy from…": item `id` takes the settings of item `sourceId`, keeping its own teeth. One Undo step. */
+  onCopyFrom?: (id: string, sourceId: string) => void
   onRemove?: (id: string) => void
 }) {
-  const [sameFor, setSameFor] = useState<string | null>(null)
+  const [copyFor, setCopyFor] = useState<string | null>(null)
+  /** What the last copy did, said on its row ("Copied from 21 · Crown") for a few seconds. */
+  const [copied, setCopied] = useState<{ id: string; text: string } | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // The open menu closes on a press anywhere else.
+  useEffect(() => {
+    if (!copyFor) return
+    const away = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as Node)) setCopyFor(null) }
+    window.addEventListener('pointerdown', away)
+    return () => window.removeEventListener('pointerdown', away)
+  }, [copyFor])
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(null), 5000)
+    return () => clearTimeout(timer)
+  }, [copied])
   if (items.length === 0 && missing.length === 0) {
     return <p className="text-base text-ink-muted">{t('caseDetails.empty')}</p>
   }
@@ -61,7 +81,7 @@ export function CaseDetails({
           const price = book ? itemPrice(item, book) : null
           const material = catalog ? materialOf(catalog, item.materialId) : null
           const firstImplant = implants.length ? item.implantSpecs?.[String(implants[0])] : undefined
-          const others = items.filter(o => o.id !== item.id && teethOf(o).length > 0)
+          const sources = items.filter(o => canCopySettings(item, o))
           return (
             <li key={item.id}
               className={`rounded-xl border bg-bg-card p-3 flex flex-col gap-2 ${editing ? 'border-2' : 'border-ink-faint/30'}`}
@@ -115,24 +135,31 @@ export function CaseDetails({
                     className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
                     <Pencil size={14} aria-hidden="true" /> {t('caseDetails.edit')}
                   </button>
-                  {others.length > 0 && (
-                    <div className="relative">
-                      <button type="button" aria-expanded={sameFor === item.id} onClick={() => setSameFor(s => (s === item.id ? null : item.id))}
+                  {sources.length > 0 && (
+                    <div className="relative" ref={copyFor === item.id ? menuRef : undefined}>
+                      <button type="button" aria-haspopup="menu" aria-expanded={copyFor === item.id} onClick={() => setCopyFor(s => (s === item.id ? null : item.id))}
                         className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
-                        <Copy size={14} aria-hidden="true" /> {t('caseChart.sameAsTooth')}
+                        <Copy size={14} aria-hidden="true" /> {t('caseChart.copyFrom')}
                       </button>
-                      {sameFor === item.id && (
-                        <div role="menu" className="absolute z-30 mt-1 card p-1.5 min-w-[240px] shadow-panel"
-                          onKeyDown={e => { if (e.key === 'Escape') setSameFor(null) }}>
-                          {others.map(o => (
-                            <button key={o.id} type="button" role="menuitem"
-                              onClick={() => { onSameAs?.(item.id, teethOf(o)[0]); setSameFor(null) }}
-                              className="w-full min-h-[36px] px-3 flex items-center gap-2 rounded-lg text-left text-sm text-ink hover:bg-bg-sidebar focus:bg-bg-sidebar outline-none">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ background: colorOf(o.id) }} aria-hidden="true" />
-                              <span className="tabular-nums font-semibold">{teethLabel(teethOf(o))}</span>
-                              <span className="truncate text-ink-muted">{restorationLabel(o.restoration ?? 'other')}{o.materjal ? `, ${o.materjal}` : ''}</span>
-                            </button>
-                          ))}
+                      {copyFor === item.id && (
+                        <div role="menu" aria-label={t('caseChart.copyFrom')} className="absolute z-30 mt-1 card p-1.5 min-w-[240px] shadow-panel"
+                          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setCopyFor(null) } }}>
+                          {sources.map(o => {
+                            const what = `${teethLabel(teethOf(o)) || '—'} · ${restorationLabel(o.restoration ?? 'other')}`
+                            return (
+                              <button key={o.id} type="button" role="menuitem" data-copy-from={o.id}
+                                onClick={() => {
+                                  onCopyFrom?.(item.id, o.id)
+                                  setCopyFor(null)
+                                  setCopied({ id: item.id, text: t('caseDetails.copied', { from: what }) })
+                                }}
+                                className="w-full min-h-[36px] px-3 flex items-center gap-2 rounded-lg text-left text-sm text-ink hover:bg-bg-sidebar focus:bg-bg-sidebar outline-none">
+                                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: colorOf(o.id) }} aria-hidden="true" />
+                                <span className="tabular-nums font-semibold">{teethLabel(teethOf(o)) || '—'}</span>
+                                <span className="truncate text-ink-muted">{restorationLabel(o.restoration ?? 'other')}{o.materjal ? `, ${o.materjal}` : ''}</span>
+                              </button>
+                            )
+                          })}
                         </div>
                       )}
                     </div>
@@ -142,6 +169,11 @@ export function CaseDetails({
                     <Trash2 size={14} aria-hidden="true" /> {t('caseDetails.remove')}
                   </button>
                 </div>
+              )}
+              {!readOnly && (
+                <p role="status" aria-live="polite" className="text-sm font-semibold text-emerald-700 empty:hidden">
+                  {copied?.id === item.id ? copied.text : ''}
+                </p>
               )}
             </li>
           )

@@ -251,6 +251,84 @@ export function sameAsTooth(state: CaseState, source: number, teeth: readonly nu
   return applyRestoration(state, teeth.filter(t => t !== source), specOf(from))
 }
 
+/**
+ * What an item is shaped like, for "Copy from…": an item copies only from one
+ * of the same shape (a crown from a bridge or an implant crown, a night guard
+ * from a splint), so its own teeth still make sense afterwards.
+ */
+function copyShape(r: Restoration): string {
+  if (r === 'bar') return 'bar'
+  const c = CATEGORY_OF[r]
+  if (c === 'guard' || c === 'denture') return c
+  return OVERLAY.has(r) ? 'overlay' : 'tooth'
+}
+
+/** Can `target` take `source`'s settings ("Copy from…")? */
+export const canCopySettings = (target: CaseItem, source: CaseItem): boolean =>
+  target.id !== source.id && copyShape(target.restoration ?? 'other') === copyShape(source.restoration ?? 'other')
+
+/** The settings "Copy from…" carries over; everything else (the teeth, the design split) stays the item's own. */
+const COPIED = ['restoration', 'too', 'materialId', 'materjal', 'method', 'masina', 'shade', 'designMode', 'valikud', 'valikuTegijad', 'note'] as const
+
+/**
+ * "Copy from…": this item takes another item's settings and keeps its own
+ * teeth (and its id, its place in the list and its colour): the kind, work
+ * type, material, method, machine, shade, design mode, options and note, the
+ * bridge settings when both are bridges, and the implant details on each of
+ * its implant teeth. A change of kind reshapes the item on its own teeth as
+ * the item editor does: an implant crown has an implant under every tooth,
+ * an implant bridge on its two ends, a bridge's missing teeth are pontics.
+ */
+export function copyItemSettings(state: CaseState, targetId: string, sourceId: string): CaseState {
+  const target = state.items.find(i => i.id === targetId)
+  const source = state.items.find(i => i.id === sourceId)
+  if (!target || !source || !canCopySettings(target, source)) return state
+  const r = source.restoration ?? 'other'
+  const was = target.restoration ?? 'other'
+  const teeth = chartOrder(teethOf(target))
+
+  const out: CaseItem = { ...target }
+  for (const k of COPIED) {
+    const v = source[k]
+    // Shared, not cloned: a case is never changed in place.
+    if (v === undefined) delete (out as Partial<CaseItem>)[k]
+    else (out as unknown as Record<string, unknown>)[k] = v
+  }
+
+  // The shape on its own teeth.
+  let implants: number[] = []
+  let pontics: number[] | null = null
+  if (r === 'implant_crown') implants = teeth
+  else if (r === 'implant_bridge') {
+    if (was === 'implant_bridge') { implants = implantsOf(target); pontics = ponticsOf(target) } else {
+      implants = [...new Set([teeth[0], teeth[teeth.length - 1]])].filter(t => t !== undefined)
+      pontics = teeth.filter(t => !implants.includes(t))
+    }
+  } else if (r === 'bar') { implants = implantsOf(target); pontics = ponticsOf(target) }
+  else if (r === 'bridge') pontics = JOINED.has(was) ? ponticsOf(target) : teeth.filter(t => state.missing.includes(t))
+
+  delete out.bridge; delete out.pontics; delete out.connector; delete out.cantilever
+  delete out.implantaadid; delete out.implantSpecs; delete out.kruvid; delete out.kruvi
+  if (JOINED.has(r)) {
+    out.bridge = true
+    out.pontics = csv(pontics ?? [])
+    if (source.connector) out.connector = source.connector
+    if (r === 'bridge' && source.cantilever) out.cantilever = true
+  }
+  if (implants.length > 0) {
+    const from = implantsOf(source).map(t => source.implantSpecs?.[String(t)]).find(Boolean)
+    out.implantaadid = csv(implants)
+    out.implantSpecs = Object.fromEntries(implants.map(t => [String(t), { ...(from ?? target.implantSpecs?.[String(t)] ?? {}) }]))
+    if (!from) {
+      // Nothing said on the source: the item keeps the codes it had for these teeth.
+      const kept = Object.fromEntries(Object.entries(target.kruvid ?? {}).filter(([k]) => implants.includes(Number(k))))
+      if (Object.keys(kept).length) out.kruvid = kept
+    }
+    if (source.kruvi) out.kruvi = source.kruvi
+  }
+  return { ...state, items: state.items.map(i => (i.id === targetId ? out : i)) }
+}
+
 /** Item problems the case cannot be sent with, and those only worth a word. */
 export type CaseProblem =
   | { code: 'no_teeth'; itemId: string }

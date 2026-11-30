@@ -6,7 +6,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  EMPTY_CASE, applyRestoration, markMissing, normaliseCatalog, DEFAULT_CATALOG, teethLabel, type CaseState,
+  EMPTY_CASE, applyRestoration, markMissing, copyItemSettings, normaliseCatalog, DEFAULT_CATALOG, teethLabel, type CaseState,
 } from '@shared/case'
 import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -40,7 +40,7 @@ vi.mock('./useWizardPriceBook', () => ({ useWizardPriceBook: () => book }))
 
 const { StepCase } = await import('../steps/StepCase')
 const { CasePanel } = await import('./CasePanel')
-const { CaseDetails } = await import('./CaseDetails')
+const { CaseDetails, itemPrice } = await import('./CaseDetails')
 const { ToothMenu } = await import('./ToothMenu')
 
 function sampleCase(): CaseState {
@@ -150,14 +150,28 @@ describe('the panel', () => {
 })
 
 describe('the menu and Case details', () => {
-  it('the menu on a bridge tooth offers Pontic; Same as tooth lists the other items', () => {
+  it('the menu on a bridge tooth offers Pontic; Copy from lists the other items', () => {
     const c = sampleCase()
     const html = renderToStaticMarkup(<ToothMenu kase={c} tooth={25} teeth={[25]} x={10} y={10} onClose={() => {}}
       actions={{ make: () => {}, missing: () => {}, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {}, edit: () => {}, removeItem: () => {}, clear: () => {} }} />)
     expect(html).toContain('role="menu"')
     expect(html).toContain(t('icon.pontic'))
-    expect(html).toContain(t('caseChart.sameAsTooth'))
+    expect(html).toContain(t('caseChart.copyFrom'))
     expect(html).toContain(t('caseChart.removeItem'))
+  })
+
+  it('Case details: "Copy from…" on an item that has another of its shape; the copy prices as its new work type', () => {
+    let c = applyRestoration(EMPTY_CASE, [13, 12, 11], { restoration: 'veneer', too: 'Laminaat' }).state
+    c = applyRestoration(c, [21], { restoration: 'crown', too: 'Kroon', materjal: 'KATANA' }).state
+    c = applyRestoration(c, [16], { restoration: 'night_guard', too: 'Öökaitse' }).state
+    const html = renderToStaticMarkup(<CaseDetails items={c.items} missing={c.missing} colorOf={() => '#000'} book={book} onCopyFrom={() => {}} />)
+    // The veneer and the crown can copy from each other; the night guard has nothing of its shape.
+    expect(html.split(t('caseChart.copyFrom')).length - 1).toBe(2)
+    expect(itemPrice(c.items[0], book)).toBeNull() // Laminaat is not on this price list
+    const copied = copyItemSettings(c, c.items[0].id, c.items[1].id)
+    const fresh = applyRestoration(EMPTY_CASE, [13, 12, 11], { restoration: 'crown', too: 'Kroon', materjal: 'KATANA' }).state.items[0]
+    expect(itemPrice(copied.items[0], book)).toBe(itemPrice(fresh, book))
+    expect(itemPrice(copied.items[0], book)).toBeGreaterThan(0)
   })
 
   it('read only: no buttons', () => {

@@ -19,7 +19,7 @@ import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
 import {
-  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing,
+  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, copyItemSettings, removeItem, resetTeeth, markMissing,
 } from '@shared/case'
 import { useSettings, useWorkTypes, useCaseCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
@@ -163,11 +163,11 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         <h2 className="text-base font-bold text-ink">{t('caseDetails.title')}</h2>
         <CaseDetails items={kase.items} missing={kase.missing} colorOf={colorOf} catalog={catalog} book={book}
           activeId={editor.activeId} onEdit={id => editor.setActiveId(id)} onRemove={id => editor.commit(removeItem(kase, id))}
-          onSameAs={(id, source) => {
-            const item = kase.items.find(i => i.id === id)
-            if (!item) return
-            const r = sameAsTooth(kase, source, item.hambad.split(',').map(Number).filter(Boolean))
-            editor.commit(r.state, r.made)
+          onCopyFrom={(id, sourceId) => {
+            const next = copyItemSettings(kase, id, sourceId)
+            if (next === kase) return
+            editor.lockType(id, editor.typeLocked.has(sourceId))
+            editor.commit(next)
           }} />
       </div>
 

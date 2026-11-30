@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
 import {
   ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
-  resetTeeth, markMissing, teethLabel, restorationLabel, specOf, applyRestoration, ownerOf,
+  resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings,
 } from '@shared/case'
 import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
 import { useOdontogramView, setOdontogramView } from '@/stores/useUiPrefs'
@@ -109,14 +109,13 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
   }
 
-  /** Case details' "Same as tooth…": this item's teeth get what that tooth's item has. */
-  const sameAsForItem = (id: string, source: number) => {
-    const item = kase.items.find(i => i.id === id)
-    const from = ownerOf(kase, source) ?? kase.items.find(i => teethOf(i).includes(source))
-    if (!item || !from) return
-    const r = applyRestoration(kase, teethOf(item), specOf(from))
-    editor.commit(r.state, r.made)
-    if (r.made[0]) editor.setActiveId(r.made[0])
+  /** Case details' "Copy from…": this item takes that item's settings and keeps its teeth; one Undo step. */
+  const copyFrom = (id: string, sourceId: string) => {
+    const next = copyItemSettings(kase, id, sourceId)
+    if (next === kase) return
+    // The work type came from the source: chosen by hand there, chosen by hand here.
+    editor.lockType(id, editor.typeLocked.has(sourceId))
+    editor.commit(next)
   }
 
   const caseErrors = showErrors ? fieldErrors(errors, 'case') : []
@@ -239,7 +238,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
               steps={steps}
               activeId={editor.activeId}
               onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
-              onSameAs={sameAsForItem}
+              onCopyFrom={copyFrom}
               onRemove={id => editor.commit(removeItem(kase, id))}
             />
             {warnings.length > 0 && (
