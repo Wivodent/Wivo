@@ -64,6 +64,8 @@ SOCKETS_32_LOWER = [
 ]
 GUM_32_OFFSET = (4, -4)
 ARCH_SPLIT = 635
+# The map's margin round the artwork (for the numbers).
+PAD = 48
 
 
 # ── Cleaning ────────────────────────────────────────────────────────────────
@@ -99,6 +101,11 @@ def clean(rgba, min_part=4000):
     a = rgba.astype(np.float32)
     alpha = a[..., 3]
     alpha[alpha < 60] = 0
+    # Leftovers of the white background: pale, grey-white and not quite opaque.
+    # Enamel is cream and gum pink, so neither is this pale AND this colourless.
+    rgbf = a[..., :3]
+    pale = (rgbf.min(-1) > 205) & ((rgbf.max(-1) - rgbf.min(-1)) < 28) & (alpha < 235)
+    alpha[pale] = 0
     keep = alpha > 0
     lab, sizes = label(keep)
     big = np.zeros(len(sizes) + 1, bool)
@@ -260,7 +267,48 @@ def cut(arch, centres, chain):
     return {fdi: owner == fdi for fdi in teeth}, contacts
 
 
-def outline(mask, c, n=48):
+def tooth_shape(m):
+    """The tooth's own shape: specks off, the largest part, holes filled, the edge smoothed."""
+    im = Image.fromarray((m * 255).astype(np.uint8))
+    im = im.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(5))   # open: specks and hairs off
+    im = im.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5))   # close: small dents in
+    sm = np.array(im) > 127
+    lab, sizes = label(sm)
+    if not sizes:
+        return m
+    biggest = lab == (int(np.argmax(sizes)) + 1)
+    # Holes: what the outside cannot reach.
+    outside, _ = label(~biggest)
+    edge_labels = set(np.unique(np.concatenate([outside[0], outside[-1], outside[:, 0], outside[:, -1]]))) - {0}
+    filled = biggest | ~np.isin(outside, list(edge_labels))
+    soft = np.array(Image.fromarray((filled * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))) > 127
+    return soft
+
+
+def outline(mask, c, n=72):
+    """The outline of a clean shape, smoothed: rays from the centre to where the tooth ends."""
+    h, w = mask.shape
+    radii = []
+    for k in range(n):
+        ang = 2 * math.pi * k / n
+        dx, dy = math.cos(ang), math.sin(ang)
+        r = 0.0
+        while True:
+            x, y = int(round(c[0] + dx * (r + 1))), int(round(c[1] + dy * (r + 1)))
+            if not (0 <= x < w and 0 <= y < h) or not mask[y, x]:
+                break
+            r += 1
+        radii.append(r)
+    # A circular moving average: no corner or spike survives.
+    rr = np.array(radii, dtype=float)
+    k = np.array([1, 2, 3, 2, 1], dtype=float)
+    k /= k.sum()
+    pad = np.concatenate([rr[-2:], rr, rr[:2]])
+    sm = np.convolve(pad, k, mode='valid')
+    return [(c[0] + math.cos(2 * math.pi * i / n) * r, c[1] + math.sin(2 * math.pi * i / n) * r) for i, r in enumerate(sm)]
+
+
+def outline_old(mask, c, n=48):
     """The tooth's outline as a polygon (rays from its centre): for hit areas and drawn outlines."""
     pts = []
     h, w = mask.shape
@@ -305,21 +353,34 @@ def build(name, gum, arch, centres, chains, out):
         masks, contacts = cut(half, centres, chain)
         all_contacts.update(contacts)
         for fdi, m in masks.items():
+            m = m & (half[..., 3] >= 128)
             ys, xs = np.nonzero(m)
-            x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+            pad = 4
+            x0, x1 = max(0, xs.min() - pad), min(CANVAS, xs.max() + 1 + pad)
+            y0, y1 = max(0, ys.min() - pad), min(CANVAS, ys.max() + 1 + pad)
+            shape = tooth_shape(m[y0:y1, x0:x1])
+            # The picture: the tooth's own pixels, with a 1 px soft edge from its clean shape.
+            keep = np.array(Image.fromarray((shape * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.7)))
             img = half[y0:y1, x0:x1].copy()
-            img[~m[y0:y1, x0:x1]] = 0
+            img[..., 3] = np.minimum(img[..., 3], keep).astype(np.uint8)
+            img[~m[y0:y1, x0:x1] & (keep < 255)] = img[~m[y0:y1, x0:x1] & (keep < 255)] * 0
+            ys2, xs2 = np.nonzero(shape)
+            xs, ys = xs2 + x0, ys2 + y0
+            full = np.zeros_like(m)
+            full[y0:y1, x0:x1] = shape
             save_png(img, os.path.join(OUT, name, f'{fdi}@2x.png'), 0.8)
             save_png(img, os.path.join(OUT, name, f'{fdi}@1x.png'), 0.4)
             cx, cy = float(xs.mean()), float(ys.mean())
-            poly = outline(m, (cx, cy))
+            poly = outline(full, (cx, cy))
             teeth[str(fdi)] = {
                 'x': int(x0), 'y': int(y0), 'w': int(x1 - x0), 'h': int(y1 - y0),
                 'cx': round(cx, 1), 'cy': round(cy, 1),
                 # Outline in the tooth's own box, 0-1.
                 'poly': [[round(min(1, max(0, (px - x0) / (x1 - x0))), 3), round(min(1, max(0, (py - y0) / (y1 - y0))), 3)] for px, py in poly],
             }
-    # FDI numbers: outside the arch, along the line from the arch's middle through the tooth.
+    # FDI numbers: just outside the tooth's own outline, along the line from the
+    # arch's middle through the tooth; the back teeth's to the side, so the last
+    # molars of the two arches (18 / 48, 28 / 38) do not meet where the arches do.
     for chain in chains:
         here = [teeth[str(f)] for f in chain if str(f) in teeth]
         mx = sum(t['cx'] for t in here) / len(here)
@@ -329,14 +390,26 @@ def build(name, gum, arch, centres, chains, out):
             if not t:
                 continue
             vx, vy = t['cx'] - mx, t['cy'] - my
+            if f % 10 >= 4:
+                vy *= 0.25
             norm = math.hypot(vx, vy) or 1
-            reach = max(t['w'], t['h']) / 2 + 26
-            t['lx'] = round(t['cx'] + vx / norm * reach, 1)
-            t['ly'] = round(t['cy'] + vy / norm * reach, 1)
+            ux, uy = vx / norm, vy / norm
+            # How far the tooth reaches that way: its outline's farthest point.
+            far = max(((t['x'] + px * t['w']) - t['cx']) * ux + ((t['y'] + py * t['h']) - t['cy']) * uy for px, py in t['poly'])
+            reach = far + 28
+            t['lx'] = round(t['cx'] + ux * reach, 1)
+            t['ly'] = round(t['cy'] + uy * reach, 1)
+    # A margin all round, so no number is cut at the edge: everything moves in by PAD.
+    for t in teeth.values():
+        for k in ('x', 'y'):
+            t[k] += PAD
+        for k in ('cx', 'cy', 'lx', 'ly'):
+            t[k] = round(t[k] + PAD, 1)
     out[name] = {
-        'size': CANVAS,
+        'size': CANVAS + 2 * PAD,
+        'gum': [PAD, PAD, CANVAS, CANVAS],
         'teeth': teeth,
-        'contacts': {f'{a}-{b}': [round(p[0], 1), round(p[1], 1)] for (a, b), p in all_contacts.items()},
+        'contacts': {f'{a}-{b}': [round(p[0] + PAD, 1), round(p[1] + PAD, 1)] for (a, b), p in all_contacts.items()},
     }
 
 
@@ -358,8 +431,9 @@ def main():
         json.dump(layouts, f, separators=(',', ':'))
     # A preview of each layout, to look at (not used by the app).
     for name in layouts:
-        prev = Image.new('RGBA', (CANVAS, CANVAS), (255, 255, 255, 255))
-        prev.alpha_composite(Image.open(os.path.join(OUT, name, 'gum@2x.png')).resize((CANVAS, CANVAS)))
+        size = layouts[name]['size']
+        prev = Image.new('RGBA', (size, size), (255, 255, 255, 255))
+        prev.alpha_composite(Image.open(os.path.join(OUT, name, 'gum@2x.png')).resize((CANVAS, CANVAS)), (PAD, PAD))
         for fdi, t in layouts[name]['teeth'].items():
             im = Image.open(os.path.join(OUT, name, f'{fdi}@2x.png')).resize((t['w'], t['h']))
             prev.alpha_composite(im, (t['x'], t['y']))

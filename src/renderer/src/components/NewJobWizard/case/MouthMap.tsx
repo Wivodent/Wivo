@@ -1,115 +1,189 @@
 /**
  * The mouth map: the case's tooth chart drawn as both arches, the gum and every
- * tooth from the designer's artwork (lib/mouthMap, scripts/mouth-map.py),
- * each tooth a real button shaped like the tooth.
+ * tooth from the designer's artwork (lib/mouthMap, scripts/mouth-map.py).
  *
- * On a tooth:
- *   - the colour of its item as a tint over the enamel (the detail stays);
- *   - a pontic: a lighter tint and a dashed outline;
- *   - missing: a faded ghost of the tooth;
- *   - an implant: a screw mark; screw access (screw-retained): a ring;
- *   - selected: a blue outline and a tick; "editing now": the accent outline;
- *   - an appliance lying over it (a guard, a guide): a bar by its number.
- * FDI numbers around the arches, coloured by group (incisors, canines,
- * premolars, molars), with a small legend. Dentist view mirrors the map.
- * Input as on every case chart (useChartInput).
+ * Three layers, on purpose few:
+ *   1. ONE canvas: the gum, every tooth's enamel, an item's colour as a tint
+ *      over the enamel (the detail stays: multiply, then cut back to the
+ *      tooth's own shape), a pontic's lighter tint, a missing tooth's ghost.
+ *      Drawn in software from the loaded pictures. (2.3.2 first drew each
+ *      tooth as its own masked, blended layer: on a graphics card those layers
+ *      could drop or blank out, taking the gum with them.)
+ *   2. ONE svg over it: outlines (selected, editing now, pontic, missing,
+ *      hover, focus), bridge connectors, implant screws, screw access, FDI
+ *      numbers by tooth group, appliance bars, and the selected ticks on top,
+ *      toward the inside of the arch, never over a number.
+ *   3. The buttons: one per tooth, transparent, clipped to the tooth's outline,
+ *      for every input (useChartInput).
+ * Dentist view mirrors all three.
  */
-import { useMemo, useRef } from 'react'
-import { Check } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ChartTeeth } from '@shared/case'
-import { MAP_LAYOUTS, mapImage, toothGroup, GROUP_COLOR, type ToothGroup } from '@/lib/mouthMap'
+import { MAP_LAYOUTS, mapImage, toothGroup, GROUP_COLOR, type MapTooth, type ToothGroup } from '@/lib/mouthMap'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { chartModel, connectorColor, toothLabel } from './chartModel'
+import { chartModel, connectorColor, toothLabel, type ToothState } from './chartModel'
 
 const SELECTED = '#2563eb'
+const ACCENT = 'rgb(var(--c-accent))'
+
+/** The picture's url at full size (the canvas scales it). */
+const fullSize = (layout: 28 | 32, name: string): string => {
+  const img = mapImage(layout, name)
+  const two = img.srcSet.split(',').map(s => s.trim()).find(s => s.endsWith(' 2x'))
+  return two ? two.slice(0, -3) : img.src
+}
+
+/** A tooth's colour over its enamel, cut back to the tooth's shape. */
+function tinted(img: HTMLImageElement, color: string, strength: number): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = img.naturalWidth
+  c.height = img.naturalHeight
+  const x = c.getContext('2d')!
+  x.drawImage(img, 0, 0)
+  x.globalCompositeOperation = 'multiply'
+  x.globalAlpha = strength
+  x.fillStyle = color
+  x.fillRect(0, 0, c.width, c.height)
+  x.globalAlpha = 1
+  x.globalCompositeOperation = 'destination-in'
+  x.drawImage(img, 0, 0)
+  return c
+}
 
 export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const pictures = useRef(new Map<string, HTMLImageElement>())
   const layout = MAP_LAYOUTS[String(chart.layout) as '28' | '32']
   const S = layout.size
   const upperDrawn = mirror ? [...chart.upper].reverse() : chart.upper
   const lowerDrawn = mirror ? [...chart.lower].reverse() : chart.lower
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
   const { preview, toothProps } = useChartInput({ rootRef, upper: upperDrawn, lower: lowerDrawn, disabled: disabled || readOnly, onTooth, onSweep, onMenu })
-  const gum = mapImage(chart.layout, 'gum')
-  const mx = (x: number, w = 0) => (mirror ? S - x - w : x)
-  const pct = (v: number) => `${(v / S) * 100}%`
+  const [hover, setHover] = useState<number | null>(null)
+  const [focusRing, setFocusRing] = useState<number | null>(null)
 
-  /** Neighbours drawn side by side in an arch, for bridge connectors. */
+  const mx = (x: number) => (mirror ? S - x : x)
+  const pct = (v: number) => `${(v / S) * 100}%`
+  const names = useMemo(() => ['gum', ...chart.all.map(String)], [chart])
+
+  // ── The canvas ────────────────────────────────────────────────────────────
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current
+    const root = rootRef.current
+    if (!canvas || !root) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+    const px = Math.max(1, Math.round(root.clientWidth * dpr))
+    if (canvas.width !== px) { canvas.width = px; canvas.height = px }
+    const k = px / S
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, px, px)
+    ctx.setTransform(mirror ? -k : k, 0, 0, k, mirror ? px : 0, 0)
+    ctx.imageSmoothingQuality = 'high'
+    const pic = (name: string) => {
+      const img = pictures.current.get(name)
+      return img && img.complete && img.naturalWidth > 0 ? img : null
+    }
+    const gum = pic('gum')
+    if (gum) ctx.drawImage(gum, ...layout.gum)
+    for (const fdi of chart.all) {
+      const box = layout.teeth[String(fdi)]
+      const img = pic(String(fdi))
+      if (!box || !img) continue
+      const s = model.get(fdi)!
+      if (s.missing && !s.owner) {
+        ctx.save()
+        ctx.globalAlpha = 0.3
+        ctx.filter = 'grayscale(1)'
+        ctx.drawImage(img, box.x, box.y, box.w, box.h)
+        ctx.restore()
+      } else if (s.owner && s.color) {
+        ctx.drawImage(tinted(img, s.color, s.pontic ? 0.3 : 0.55), box.x, box.y, box.w, box.h)
+      } else {
+        ctx.drawImage(img, box.x, box.y, box.w, box.h)
+      }
+    }
+  }, [chart, layout, model, mirror, S])
+  const drawRef = useRef(draw)
+  drawRef.current = draw
+  useLayoutEffect(() => { draw() }, [draw])
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => drawRef.current())
+    ro.observe(root)
+    return () => ro.disconnect()
+  }, [])
+
+  // ── The overlay ───────────────────────────────────────────────────────────
+  /** A tooth's outline in map coordinates (mirrored as drawn). */
+  const outlinePoints = (box: MapTooth) =>
+    box.poly.map(([u, v]) => `${mx(box.x + u * box.w).toFixed(1)},${(box.y + v * box.h).toFixed(1)}`).join(' ')
+  /** Toward the inside of the arch: away from the tooth's number. */
+  const inward = (box: MapTooth): [number, number] => {
+    const vx = box.cx - box.lx
+    const vy = box.cy - box.ly
+    const n = Math.hypot(vx, vy) || 1
+    return [vx / n, vy / n]
+  }
   const pairs: [number, number][] = []
   for (const row of [chart.upper, chart.lower]) for (let i = 0; i < row.length - 1; i++) pairs.push([row[i], row[i + 1]])
 
-  function renderTooth(fdi: number) {
+  function outlines(fdi: number, s: ToothState) {
     const box = layout.teeth[String(fdi)]
     if (!box) return null
-    const s = model.get(fdi)!
-    const img = mapImage(chart.layout, String(fdi))
-    const selected = selection.includes(fdi)
-    const previewed = preview.includes(fdi)
+    const pts = outlinePoints(box)
+    const selected = selection.includes(fdi) || preview.includes(fdi)
     const editing = !!s.owner && s.owner.id === activeId
-    const isAnchor = anchor === fdi
-    const poly = box.poly.map(([x, y]) => `${(mirror ? 1 - x : x) * 100},${y * 100}`).join(' ')
-    const clip = `polygon(${box.poly.map(([x, y]) => `${(mirror ? 1 - x : x) * 100}% ${y * 100}%`).join(', ')})`
-    const flip = mirror ? { transform: 'scaleX(-1)' } : undefined
-    const label = toothLabel(fdi, s, selected)
-    const tint = s.owner && s.color
-    const mask = { WebkitMaskImage: `url(${img.src})`, maskImage: `url(${img.src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } as React.CSSProperties
-    const outline = (stroke: string, width: number, dash?: string, extra = '') => (
-      <polygon points={poly} fill="none" style={{ stroke }} strokeWidth={width} strokeDasharray={dash} vectorEffect="non-scaling-stroke"
-        strokeLinejoin="round" className={extra} />
+    const line = (stroke: string, width: number, dash?: string, cls?: string) => (
+      <polygon points={pts} fill="none" style={{ stroke }} strokeWidth={width} strokeDasharray={dash} strokeLinejoin="round" className={cls} />
     )
-
     return (
-      <div key={fdi} className="group absolute" style={{ left: pct(mx(box.x, box.w)), top: pct(box.y), width: pct(box.w), height: pct(box.h) }}>
-        <img src={img.src} srcSet={img.srcSet || undefined} alt="" draggable={false}
-          className={`pointer-events-none absolute inset-0 h-full w-full select-none transition-[filter,opacity] duration-100 ${
-            s.missing && !s.owner ? 'opacity-25 grayscale' : 'group-hover:brightness-105'}`}
-          style={flip} />
-        {/* The item's colour over the enamel; the detail shows through (multiply). */}
-        {tint && (
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0"
-            style={{ ...mask, ...flip, background: s.color!, mixBlendMode: 'multiply', opacity: s.pontic ? 0.32 : 0.58 }} />
+      <g key={`o${fdi}`}>
+        {s.pontic && s.color && line(s.color, 4, '12 8')}
+        {s.missing && !s.owner && line('#64748b', 3, '8 8')}
+        {hover === fdi && !readOnly && line(ACCENT, 3, undefined, 'opacity-60')}
+        {editing && line(ACCENT, 6)}
+        {selected && line(SELECTED, 6)}
+        {anchor === fdi && line('#d97706', 6, '10 6', 'animate-pulse')}
+        {focusRing === fdi && line(ACCENT, 9, undefined, 'opacity-50')}
+      </g>
+    )
+  }
+
+  function marks(fdi: number, s: ToothState) {
+    const box = layout.teeth[String(fdi)]
+    if (!box || (!s.implant && !s.screw)) return null
+    const x = mx(box.cx)
+    return (
+      <g key={`m${fdi}`}>
+        {s.screw && <circle cx={x} cy={box.cy} r="22" fill="none" stroke="#0f172a" strokeWidth="5" />}
+        {s.implant && (
+          <g>
+            <circle cx={x} cy={box.cy} r="14" fill="#0f172a" stroke="#ffffff" strokeWidth="3" />
+            <path d={`M${x - 7} ${box.cy} H${x + 7} M${x} ${box.cy - 7} V${box.cy + 7}`} stroke="#ffffff" strokeWidth="3" />
+          </g>
         )}
-        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
-          {s.pontic && s.color && outline(s.color, 2.5, '6 4')}
-          {s.missing && !s.owner && outline('#64748b', 1.5, '4 4')}
-          {!readOnly && outline('rgb(var(--c-accent))', 1.5, undefined, 'opacity-0 group-hover:opacity-60')}
-          {(selected || previewed) && outline(SELECTED, 3)}
-          {isAnchor && outline('#d97706', 3, '5 3', 'animate-pulse')}
-          {editing && outline('rgb(var(--c-accent))', 3.5)}
-          {/* Implant: a screw (circle with a slot). Screw access: a ring through the crown. */}
-          {s.implant && (
-            <g>
-              <circle cx="50" cy="50" r="11" fill="#0f172a" stroke="#ffffff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-              <path d="M44 50 H56 M50 44 V56" stroke="#ffffff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-            </g>
-          )}
-          {s.screw && <circle cx="50" cy="50" r="17" fill="none" stroke="#0f172a" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
-        </svg>
-        {selected && (
-          <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-white" style={{ background: SELECTED }}>
-            <Check size={11} strokeWidth={3} />
-          </span>
-        )}
-        <button
-          type="button"
-          {...toothProps(fdi)}
-          {...(readOnly ? { tabIndex: -1, disabled: true } : {})}
-          aria-pressed={readOnly ? undefined : selected}
-          aria-label={label}
-          title={label}
-          className="peer absolute inset-0 cursor-pointer outline-none disabled:cursor-default"
-          style={{ clipPath: clip, WebkitClipPath: clip, touchAction: 'none', background: 'transparent' }}
-        />
-        {/* The focus ring, outside the tooth (the button itself is clipped to it). */}
-        <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
-          className="pointer-events-none absolute -inset-[6%] h-[112%] w-[112%] overflow-visible opacity-0 peer-focus-visible:opacity-100">
-          <polygon points={box.poly.map(([x, y]) => `${(((mirror ? 1 - x : x) * 100) + 6) / 1.12},${((y * 100) + 6) / 1.12}`).join(' ')}
-            fill="none" style={{ stroke: 'rgb(var(--c-accent))' }} strokeWidth="4" strokeOpacity="0.7" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
+      </g>
+    )
+  }
+
+  function badge(fdi: number) {
+    const box = layout.teeth[String(fdi)]
+    if (!box || !selection.includes(fdi)) return null
+    const [ix, iy] = inward(box)
+    const reach = Math.min(box.w, box.h) * 0.3
+    const x = mx(box.cx + ix * reach)
+    const y = box.cy + iy * reach
+    return (
+      <g key={`b${fdi}`}>
+        <circle cx={x} cy={y} r="17" fill={SELECTED} stroke="#ffffff" strokeWidth="4" />
+        <path d={`M${x - 8} ${y} l5.5 6 l10 -11`} fill="none" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
     )
   }
 
@@ -119,24 +193,31 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   return (
     <div className="space-y-2">
       <div ref={rootRef} className="relative mx-auto w-full select-none rounded-2xl bg-white" style={{ aspectRatio: '1 / 1', maxWidth: 760 }}>
-        <img src={gum.src} srcSet={gum.srcSet || undefined} alt="" draggable={false}
-          className="pointer-events-none absolute inset-0 h-full w-full select-none" style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
-        <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderTooth)}</div>
-        <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderTooth)}</div>
-        {/* Numbers, bridge connectors and appliances, over the art. */}
+        {/* The pictures the canvas draws; loading them holds the page's load event. */}
+        <div hidden>
+          {names.map(name => (
+            <img key={`${chart.layout}/${name}`} src={fullSize(chart.layout, name)} alt=""
+              ref={el => { if (el) pictures.current.set(name, el); else pictures.current.delete(name) }}
+              onLoad={() => drawRef.current()} />
+          ))}
+        </div>
+        <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
+
         <svg aria-hidden="true" viewBox={`0 0 ${S} ${S}`} className="pointer-events-none absolute inset-0 h-full w-full">
+          {chart.all.map(fdi => outlines(fdi, model.get(fdi)!))}
           {pairs.map(([a, b]) => {
             const c = connectorColor(model, a, b)
             const at = layout.contacts[a < b ? `${a}-${b}` : `${b}-${a}`]
-            return c && at ? <circle key={`${a}-${b}`} cx={mx(at[0])} cy={at[1]} r="11" fill={c} stroke="#ffffff" strokeWidth="3" /> : null
+            return c && at ? <circle key={`c${a}-${b}`} cx={mx(at[0])} cy={at[1]} r="11" fill={c} stroke="#ffffff" strokeWidth="3" /> : null
           })}
+          {chart.all.map(fdi => marks(fdi, model.get(fdi)!))}
           {chart.all.map(fdi => {
             const box = layout.teeth[String(fdi)]
             if (!box) return null
             const s = model.get(fdi)!
             const x = mx(box.lx)
             return (
-              <g key={fdi}>
+              <g key={`n${fdi}`}>
                 <text x={x} y={box.ly} textAnchor="middle" dominantBaseline="central" fontSize="30" fontWeight="700"
                   fill={GROUP_COLOR[toothGroup(fdi)]} stroke="#ffffff" strokeWidth="6" paintOrder="stroke" style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {fdi}
@@ -147,7 +228,13 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
               </g>
             )
           })}
+          {/* The ticks last: on top of everything, inside the arch. */}
+          {chart.all.map(badge)}
         </svg>
+
+        <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>
+        <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
+
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500" aria-hidden="true">
           {mirror ? t('caseChart.left') : t('caseChart.right')}
         </span>
@@ -165,4 +252,36 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
       </ul>
     </div>
   )
+
+  // A function per tooth, not a component: a component declared in here would
+  // be a new type each render, remounting the buttons and losing focus.
+  function renderButton(fdi: number) {
+    const box = layout.teeth[String(fdi)]
+    if (!box) return null
+    const s = model.get(fdi)!
+    const left = mirror ? S - box.x - box.w : box.x
+    const clip = `polygon(${box.poly.map(([u, v]) => `${((mirror ? 1 - u : u) * 100).toFixed(1)}% ${(v * 100).toFixed(1)}%`).join(', ')})`
+    const label = toothLabel(fdi, s, selection.includes(fdi))
+    const props = toothProps(fdi)
+    return (
+      <button
+        key={fdi}
+        type="button"
+        {...props}
+        {...(readOnly ? { tabIndex: -1, disabled: true } : {})}
+        aria-pressed={readOnly ? undefined : selection.includes(fdi)}
+        aria-label={label}
+        title={label}
+        onPointerEnter={() => setHover(fdi)}
+        onPointerLeave={() => setHover(h => (h === fdi ? null : h))}
+        onFocus={e => { props.onFocus(); setFocusRing(e.currentTarget.matches(':focus-visible') ? fdi : null) }}
+        onBlur={() => setFocusRing(f => (f === fdi ? null : f))}
+        className="absolute cursor-pointer outline-none disabled:cursor-default"
+        style={{
+          left: pct(left), top: pct(box.y), width: pct(box.w), height: pct(box.h),
+          clipPath: clip, WebkitClipPath: clip, touchAction: 'none', background: 'transparent',
+        }}
+      />
+    )
+  }
 }

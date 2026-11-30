@@ -21,7 +21,10 @@ export interface MapTooth {
 }
 
 export interface MapLayout {
+  /** The canvas: the artwork with a margin round it for the numbers. */
   size: number
+  /** Where the gum goes: [x, y, w, h]. */
+  gum: [number, number, number, number]
   teeth: Record<string, MapTooth>
   /** "a-b" (a < b) → where those two teeth meet. */
   contacts: Record<string, [number, number]>
