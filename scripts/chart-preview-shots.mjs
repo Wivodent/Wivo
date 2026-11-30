@@ -5,6 +5,7 @@
  *
  *   npm run chart:shots [-- out-folder]   (also three at a 1440 x 900 window: *-laptop.png)
  *   CHROME=/path/to/browser npm run chart:shots   (when Edge / Chrome is elsewhere)
+ *   STATES=flow-plan,flow-progress npm run chart:shots   (only these states, no laptop shots)
  */
 import { createServer } from 'vite'
 import { execFile } from 'child_process'
@@ -27,7 +28,9 @@ if (!browser) { console.error('No Edge or Chrome found: set CHROME=/path/to/brow
 
 // The state names, read from the page itself (one list).
 const src = readFileSync(resolve('src/renderer/src/dev/chartPreview.tsx'), 'utf8')
+const only = process.env.STATES ? process.env.STATES.split(',').map(x => x.trim()) : null
 const states = [...src.slice(src.indexOf('export const PREVIEWS')).matchAll(/^  '([a-z0-9-]+)': \{/gm)].map(m => m[1])
+  .filter(s => !only || only.includes(s))
 
 // Async: the Vite server runs in this same process and must keep answering the browser.
 const run = (args) => promisify(execFile)(browser, args, { timeout: 120000 })
@@ -45,14 +48,14 @@ for (const state of states) {
     const file = join(OUT, `${state}-${theme === 'hele' ? 'light' : 'contrast'}.png`)
     await run([
       '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars',
-      '--window-size=880,1500', `--screenshot=${file}`,
+      `--window-size=${state.startsWith('flow-') && state !== 'flow-phone' ? '1480,700' : state === 'flow-phone' ? '440,1300' : '880,1500'}`, `--screenshot=${file}`,
       `${base}?state=${state}&theme=${theme}`,
     ])
     console.log(file)
   }
 }
 // At a laptop's window: the map fits the height it has (MouthMap useAvailableHeight).
-for (const state of ['empty-28', 'empty-32', 'missing-alternate-32']) {
+for (const state of only ? [] : ['empty-28', 'empty-32', 'missing-alternate-32']) {
   const file = join(OUT, `${state}-laptop.png`)
   await run([
     '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars',

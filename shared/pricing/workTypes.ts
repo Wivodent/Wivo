@@ -131,6 +131,12 @@ export interface WorkType {
   klientidele?: boolean
   /** How its price shows to clients: the price, "from" its lowest price, or "on request" (quoted). Absent: the price. */
   kliendiHind?: 'exact' | 'from' | 'request'
+  /**
+   * The workflow template its items follow in the case flow (Settings → Case
+   * setup → Steps per work type; docs/WORK-STEPS-PLAN.md §13.3). Absent, or a
+   * template no longer there: the job's template.
+   */
+  workflowId?: string
 }
 
 /** A work type's kind on the new-job form (WorkType.liik). */

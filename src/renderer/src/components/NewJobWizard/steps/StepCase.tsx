@@ -32,6 +32,9 @@ import { CaseDetails } from '../case/CaseDetails'
 import { QuickJobs } from '../case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../case/ToothMenu'
 import { usePlanSteps } from '../case/usePlanSteps'
+import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
+import { CaseFlow } from '../case/CaseFlow'
+import { usePipeline } from '@/context/PipelineContext'
 import { useWizardPriceBook } from '../case/useWizardPriceBook'
 
 let probed3d: boolean | null = null
@@ -58,6 +61,10 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
   const colorOf = useCallback((id: string) => colors.get(id) ?? '#64748b', [colors])
   const steps = usePlanSteps(state, kase.items as WorkItem[])
+  // The case flow (docs/WORK-STEPS-PLAN.md §13): each item's steps, built as items are added, edited below the chart.
+  const flow = useCaseFlow(state, patch, kase.items)
+  const { stageMap } = usePipeline()
+  const stepsOf = (itemId: string) => itemPlanSteps(flow.nodes, kase.items, stageMap, itemId)
 
   // ── Step-wide keys: Undo / Redo, brushes 1–7, Escape ──────────────────────
   useEffect(() => {
@@ -217,6 +224,11 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
           <SectionCard title={t('quickJob.title')} subtitle={t('quickJob.sub')}>
             <QuickJobs editor={editor} showTitle={false} />
           </SectionCard>
+
+          {/* The case flow: where "Whole case" was (§13.1 A3). */}
+          <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
+            <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} />
+          </SectionCard>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -229,6 +241,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
               catalog={catalog}
               book={book}
               steps={steps}
+              stepsOf={flow.ready ? stepsOf : undefined}
               activeId={editor.activeId}
               onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
               onCopyFrom={copyFrom}

@@ -14,7 +14,10 @@ import { WizardField } from '../ui/WizardField'
 import { WizardSelect } from '../ui/WizardSelect'
 import { WIZARD_HELP, FOCUS_RING } from '../wizardTheme'
 import { SectionCard } from '../../ui/SectionCard'
-import { t } from '@/lib/i18n'
+import { t, intlLocale } from '@/lib/i18n'
+import { hasCase } from '@shared/wizard'
+import { useCaseFlow } from '../case/useCaseFlow'
+import { CaseFlow } from '../case/CaseFlow'
 
 /** Which rule fields a template reads: ask only those questions. */
 export function rulesUsed(stages: readonly { onlyIf: readonly OnlyIfRule[] }[]): Set<OnlyIfRule> {
@@ -45,6 +48,10 @@ export function WorkflowSection({ state, patch, isPhone = false, asCard = false 
   const items = useMemo(() => wizardWorkItems(state, types), [state, types])
   const used = useMemo(() => rulesUsed(active?.stages ?? []), [active])
   const switchStages = (active?.stages ?? []).filter(s => s.optional)
+
+  // A case (2.3.2+): its steps are the case flow, edited on step 2 and shown here read only (§13.1 A4).
+  const caseItems = state.case?.items ?? []
+  const caseFlow = useCaseFlow(state, patch, caseItems)
 
   const plan = useMemo(() => active ? materialiseTemplate({
     stages: active.stages,
@@ -150,6 +157,20 @@ export function WorkflowSection({ state, patch, isPhone = false, asCard = false 
         </fieldset>
       )}
 
+      {hasCase(state) ? (
+        <div className="space-y-2">
+          <p className="text-base font-semibold text-ink-soft">{t('workflow.plan')}</p>
+          <p className="text-base text-ink">
+            {state.deadline
+              ? t('flow.due', { date: new Date(`${state.deadline}T12:00:00`).toLocaleDateString(intlLocale, { day: 'numeric', month: 'long', year: 'numeric' }) })
+              : t('flow.noDue')}
+          </p>
+          {/* The phone has no step 2 of its own: the flow is edited here. */}
+          <CaseFlow items={caseItems} nodes={caseFlow.nodes} steps={caseFlow.steps} list={isPhone} readOnly={!isPhone}
+            onSteps={isPhone ? caseFlow.setSteps : undefined} defaultPeople={caseFlow.defaultPeople} />
+          {!isPhone && <p className={WIZARD_HELP}>{t('flow.changeOnStep2')}</p>}
+        </div>
+      ) : (
       <div className="space-y-2">
         <p className="text-base font-semibold text-ink-soft">{t('workflow.plan')}</p>
         {plan.length === 0 ? (
@@ -170,6 +191,7 @@ export function WorkflowSection({ state, patch, isPhone = false, asCard = false 
           </>
         )}
       </div>
+      )}
     </>
   )
 

@@ -23,6 +23,7 @@ import {
   type MaterialCategory, type Method, type Restoration,
 } from '@shared/case'
 import { t } from '@/lib/i18n'
+import { useWorkflowTemplates } from '@/hooks/useWorkflowTemplates'
 
 const FIELD = 'w-full min-h-[40px] rounded-lg border border-ink-faint/30 bg-bg-card px-3 text-base text-ink focus:border-accent outline-none disabled:opacity-60'
 const ROW = 'grid gap-2 items-center py-2 border-t border-ink-faint/15 first:border-t-0'
@@ -45,6 +46,7 @@ export function CaseSetupSection({ canEdit }: { canEdit: boolean }) {
       <ImplantSystemsCard catalog={catalog} save={save} canEdit={canEdit} />
       <PartsCard catalog={catalog} save={save} canEdit={canEdit} />
       <MappingCard catalog={catalog} save={save} canEdit={canEdit} />
+      <WorkflowsCard canEdit={canEdit} />
     </div>
   )
 }
@@ -68,6 +70,39 @@ function ToothChartCard({ canEdit }: { canEdit: boolean }) {
       <div role="radiogroup" aria-label={t('caseSetup.chartTitle')} className="flex flex-col gap-2 sm:flex-row">
         {option(28, t('caseSetup.chart28'))}
         {option(32, t('caseSetup.chart32'))}
+      </div>
+    </SectionCard>
+  )
+}
+
+/**
+ * Settings → Case setup → Steps per work type (docs/WORK-STEPS-PLAN.md §13.3):
+ * the workflow each work type's items follow in a new job's case flow.
+ * "The job's workflow" (no choice) is the template the job is made from.
+ */
+function WorkflowsCard({ canEdit }: { canEdit: boolean }) {
+  const { types } = useWorkTypes()
+  const { updateWorkType } = useSettings()
+  const { data: templates = [] } = useWorkflowTemplates()
+  const live = templates.filter(x => !x.archived)
+  if (live.length < 2) return null
+  const active = types.filter(w => !w.arhiivis)
+  return (
+    <SectionCard title={t('caseSetup.workflowsTitle')} subtitle={t('caseSetup.workflowsSub')}>
+      <div className="flex flex-col">
+        {active.map(w => (
+          <label key={w.nimi} className={`${ROW} grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]`}>
+            <span className="flex items-center gap-2 text-base text-ink">
+              <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: w.hex }} aria-hidden="true" />{w.nimi}
+            </span>
+            <select className={FIELD} disabled={!canEdit} value={live.some(x => x.id === w.workflowId) ? w.workflowId : ''}
+              aria-label={t('caseSetup.workflowFor', { type: w.nimi })}
+              onChange={e => updateWorkType(w.nimi, { workflowId: e.target.value || undefined })}>
+              <option value="">{t('caseSetup.workflowJob')}</option>
+              {live.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+        ))}
       </div>
     </SectionCard>
   )

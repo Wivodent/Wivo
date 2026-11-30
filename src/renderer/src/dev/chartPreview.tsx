@@ -24,6 +24,8 @@ import {
   type CaseState, type CaseSpec, type Restoration,
 } from '@shared/case'
 import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
+import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
+import { buildFlow, nodeStates, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
 interface Preview {
   title: string
@@ -39,6 +41,8 @@ interface Preview {
   width?: number
   /** The ridge lines, tooth centres and number anchors drawn over the map. */
   debug?: boolean
+  /** A case flow instead of the chart (docs/WORK-STEPS-PLAN.md §13). */
+  flow?: { nodes: FlowNode[]; items: FlowItemInfo[]; progress?: boolean; phone?: boolean }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -55,7 +59,39 @@ const altMissing = (mode: 28 | 32) => {
   return markMissing(EMPTY_CASE, [...c.upper, ...c.lower].filter((_, i) => i % 2 === 0))
 }
 
+// ─── The case flow ──────────────────────────────────────────────────────────
+const FLOW_ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
+const FLOW_STAGES: Record<string, { label: string; icon: 'design' | 'printing' | 'cleaning' | 'layering' | 'milling' | 'glazing' | 'done' }> = {
+  disain: { label: 'Design', icon: 'design' }, print: { label: 'Printing', icon: 'printing' },
+  puhastus: { label: 'Cleaning', icon: 'cleaning' }, kihtimine: { label: 'Layering', icon: 'layering' },
+  freesimine: { label: 'Milling', icon: 'milling' }, glasuur: { label: 'Glazing', icon: 'glazing' }, valmis: { label: 'Done', icon: 'done' },
+}
+const FLOW_PEOPLE: Record<string, string> = { mari: 'Mari Tamm', jaan: 'Jaan Kask', tehnik: 'Tehnik', anna: 'Anna Lepp', luks: 'Dr. Luks' }
+const flowLabels: FlowLabels = {
+  stage: k => ({ label: FLOW_STAGES[k]?.label ?? k, icon: (FLOW_STAGES[k]?.icon ?? null) as never }),
+  person: id => (FLOW_PEOPLE[id] ? { name: FLOW_PEOPLE[id], named: true } : null),
+}
+const VENEERS: FlowItemInfo = { id: 'V', color: ITEM_COLORS[0], label: 'Veneers 13–11' }
+const CROWN: FlowItemInfo = { id: 'C', color: ITEM_COLORS[1], label: 'Crown 21' }
+const steps = (pairs: [string, string][]) => pairs.map(([key, who]) => ({ key, people: [who] }))
+const boardSteps: FlowSteps = {
+  V: { type: 'Laminaat', steps: steps([['disain', 'mari'], ['print', 'tehnik'], ['puhastus', 'tehnik'], ['kihtimine', 'anna'], ['glasuur', 'tehnik'], ['valmis', 'luks']]) },
+  C: { type: 'Kroon', steps: steps([['disain', 'jaan'], ['print', 'tehnik'], ['puhastus', 'tehnik'], ['freesimine', 'tehnik'], ['glasuur', 'tehnik'], ['valmis', 'luks']]) },
+}
+const boardFlow = buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER)
+const doneUpTo = (nodes: FlowNode[], n: number) => nodes.map((x, i) => (i < n ? { ...x, doneAt: '2026-11-30' } : x))
+
 export const PREVIEWS: Record<string, Preview> = {
+  'flow-plan': { title: 'Case flow, Add Job: veneers and a crown (two designs, a branch, merged at glazing)', kase: EMPTY_CASE, mode: 28, flow: { nodes: boardFlow, items: [VENEERS, CROWN] } },
+  'flow-progress': { title: 'Case flow, job page: 3 of 8 done, cleaning now', kase: EMPTY_CASE, mode: 28, flow: { nodes: doneUpTo(boardFlow, 3), items: [VENEERS, CROWN], progress: true } },
+  'flow-parallel': { title: 'Case flow, job page: layering and milling at once', kase: EMPTY_CASE, mode: 28, flow: { nodes: doneUpTo(boardFlow, 4), items: [VENEERS, CROWN], progress: true } },
+  'flow-shared': {
+    title: 'Case flow: one designer for both, glazing skipped',
+    kase: EMPTY_CASE, mode: 28,
+    flow: { nodes: buildFlow({ V: { ...boardSteps.V, steps: boardSteps.V.steps.map(x => (x.key === 'disain' ? { ...x, people: ['jaan'] } : x.key === 'glasuur' ? { ...x, skipped: true } : x)) }, C: { ...boardSteps.C, steps: boardSteps.C.steps.map(x => (x.key === 'glasuur' ? { ...x, skipped: true } : x)) } }, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN] },
+  },
+  'flow-phone': { title: 'Case flow on the phone: a list, branches side by side', kase: EMPTY_CASE, mode: 28, width: 360, flow: { nodes: doneUpTo(boardFlow, 4), items: [VENEERS, CROWN], progress: true, phone: true } },
+
   'empty-28': { title: 'Empty, 28 teeth', kase: EMPTY_CASE, mode: 28 },
   'empty-32': { title: 'Empty, 32 teeth', kase: EMPTY_CASE, mode: 32 },
   'crowns': {
@@ -123,11 +159,14 @@ function Page() {
   }
   return (
     <main className="theme-page min-h-screen bg-bg p-4">
-      <div className="card mx-auto p-4" style={{ width: p.width ? p.width + 34 : 820 }}>
+      <div className="card mx-auto p-4" style={{ width: p.width ? p.width + 34 : p.flow ? 1420 : 820 }}>
         <p className="mb-2 text-sm font-semibold text-ink">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}{debug ? ' · debug' : ''}</p>
-        <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
+        {p.flow ? (p.flow.phone
+          ? <FlowList nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined} onDone={() => {}} canDone={() => true} />
+          : <FlowGraph nodes={p.flow.nodes} items={p.flow.items} labels={flowLabels} states={p.flow.progress ? nodeStates(p.flow.nodes) : undefined}
+              onDone={() => {}} canDone={n => n.people.includes('tehnik')} onNode={p.flow.progress ? undefined : () => {}} />) : <CaseChart kase={p.kase} colors={colors} selection={p.selection ?? []} anchor={null}
           activeId={p.editing != null ? p.kase.items[p.editing]?.id ?? null : null} mirror={!!p.mirror}
-          chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />
+          chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />}
       </div>
     </main>
   )

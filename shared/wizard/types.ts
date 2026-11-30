@@ -62,6 +62,8 @@ export interface WizardPricing {
  *  - glaze/texture/notes/materials[1..] have no column and compose into
  *    kirjeldus via composeKirjeldus()
  */
+import type { FlowSteps } from '../workflow/flow'
+
 /** Who ordered a job: our clinic, another clinic, or a dentist / technician (sql/128). */
 export type OrderSource = 'own' | 'clinic' | 'person'
 
@@ -174,6 +176,13 @@ export interface NewJobState {
   stagePeople: Record<string, string[]>
   /** Stage keys the user skipped in the form. */
   stageSkipped: string[]
+  /**
+   * The case flow (docs/WORK-STEPS-PLAN.md §13): each item's steps with their
+   * doers, skips and groups, by item id (shared/workflow/flow). Built from the
+   * items as they are added (case/useCaseFlow) and edited in place; sent to
+   * create_job as the job's nodes. Absent: built when the case step opens.
+   */
+  flowSteps?: FlowSteps
   /**
    * The workflow template this job is made from (workflow_template.id), or
    * null for the clinic's default one. docs/WORKFLOW-STAGES.md §2.4.

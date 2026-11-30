@@ -3,7 +3,7 @@ import { format, parseISO, isValid } from 'date-fns'
 import type { Job } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
 import { useJobStages } from '../../lib/jobStages'
-import { JobStageBar } from './JobStageBar'
+import { JobSteps } from './JobSteps'
 import { t } from '@/lib/i18n'
 
 interface JobTimelineProps {
@@ -43,7 +43,7 @@ export function JobTimeline({ job, status, finishedAt: finishedAtProp, isRevisio
   if (jobStages.length > 0 && !isRevision) {
     return (
       <div className="mx-5 mt-4 px-5 py-4 bg-bg-card rounded-xl flex-shrink-0">
-        <JobStageBar job={job} />
+        <JobSteps job={job} />
       </div>
     )
   }

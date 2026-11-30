@@ -17,7 +17,7 @@ import { enqueueUpload } from '../lib/uploadQueue'
 import { confirmSharedUpload } from '../lib/sharedUpload'
 import { StatusPill } from '../components/ui/StatusPill'
 import { JobFiles } from '../components/Files/JobFiles'
-import { JobStageBar } from '../components/JobDetail/JobStageBar'
+import { JobSteps } from '../components/JobDetail/JobSteps'
 import { OptionDoers } from '../components/JobDetail/OptionDoers'
 import { JobThread } from '../components/Partners/JobThread'
 import { PartnerJobPanel } from '../components/Partners/PartnerJobsView'
@@ -98,7 +98,7 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
       {/* The stage bar: people on each stage, "I started", forward and back, as on the
           desk, with thumb-sized circles (docs/WORKFLOW-STAGES.md §13). */}
       <section className="rounded-xl border border-ink-faint/20 bg-bg-card p-3">
-        <JobStageBar job={job} size="lg" canAddStage={false} />
+        <JobSteps job={job} phone />
       </section>
 
       {/* At the last stage and still at the lab: send it, as on the desk. */}

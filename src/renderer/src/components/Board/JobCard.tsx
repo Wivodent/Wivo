@@ -16,6 +16,8 @@ import { useOpenQuestions } from '../../hooks/usePartners'
 import { useJobActivity } from '../../hooks/useJobActivity'
 import { JobActivityBadge } from '../ui/JobActivityBadge'
 import { cardNeighbours } from '../../lib/jobStages'
+import { flowCardSteps, groupedChips } from '../../lib/jobFlow'
+import type { FlowRow } from '@shared/workflow/flow'
 import { t } from '@/lib/i18n'
 
 interface JobCardProps {
@@ -24,17 +26,19 @@ interface JobCardProps {
   onStageChange?: (job: Job, stage: StageKey) => void
   /** Stages switched off on this job: the arrows step over them (the board reads them for every card at once). */
   skippedStages?: ReadonlySet<string>
+  /** A flow job's step rows (sql/159): the card names its current steps ("Milling 1/2"). */
+  flow?: readonly FlowRow[]
   isDragging?: boolean
 }
 
-export function JobCard({ job, onClick, onStageChange, skippedStages, isDragging }: JobCardProps) {
+export function JobCard({ job, onClick, onStageChange, skippedStages, flow, isDragging }: JobCardProps) {
   // Price and payment: payments.read only (sql/102).
   const money = usePermissions().can('payments.read')
   const { data: questions } = useOpenQuestions()
   const openQuestions = questions?.get(job.id) ?? 0
   // Something someone else did since I last opened it (sql/136).
   const activity = useJobActivity().get(job.id)
-  const { stages } = usePipeline()
+  const { stages, stageMap } = usePipeline()
   const wt = useWorkTypes()
   const { data: allPayments = [] } = usePayments()
   // Invoices too: a job settled through an invoice has no payment row of its
@@ -132,15 +136,22 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, isDragging
         </div>
       </div>
 
-      {/* Töö type(s) — a chip each, however many there are. */}
+      {/* Work types: one chip per kind, with a count ("Laminaat ×2 · Kroon"). */}
       {workItems.length > 0 && (
         <div className="flex items-center gap-1 flex-wrap mb-2">
-          {workItems.map(item => (
-            <span key={item.id} className="text-[10px] font-medium px-1.5 py-0.5 rounded-md" style={{ backgroundColor: `${wt.hex(item.too)}20`, color: wt.hex(item.too) }}>
-              {item.too}{item.bridge ? t('board.bridge') : ''}
+          {groupedChips(workItems, t('board.bridge')).map(c => (
+            <span key={c.label} className="text-[10px] font-medium px-1.5 py-0.5 rounded-md" style={{ backgroundColor: `${wt.hex(c.too)}20`, color: wt.hex(c.too) }}>
+              {c.label}{c.n > 1 ? ` ×${c.n}` : ''}
             </span>
           ))}
         </div>
+      )}
+
+      {/* A flow job: the steps running now, with how many of each step's nodes are done. */}
+      {flow && flow.length > 0 && (
+        <p className="text-[11px] font-semibold text-ink-soft mb-2">
+          {flowCardSteps(flow).map(s => `${stageMap[s.stageKey]?.label ?? s.stageKey}${s.total > 1 ? ` ${s.done}/${s.total}` : ''}`).join(' · ')}
+        </p>
       )}
 
       {/* The chosen options and who makes each (sql/130). */}

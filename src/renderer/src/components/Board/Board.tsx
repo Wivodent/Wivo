@@ -9,6 +9,7 @@ import { BoardColumn } from './BoardColumn'
 import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivityLive } from '../../hooks/useJobActivity'
 import { closedStagesFor, useSkippedStages } from '../../lib/jobStages'
+import { useFlowRows } from '../../lib/jobFlow'
 
 // ── Discriminated union for board entries ─────────────────────────────────────
 export type BoardEntry =
@@ -107,6 +108,8 @@ export function Board({
   // read for someone who moves nothing here.
   const cardJobIds = Object.values(byStage).flatMap(list => list.flatMap(e => e.type === 'job' ? [e.job.id] : []))
   const { data: skipped } = useSkippedStages(onStageChange ? cardJobIds : [])
+  // Flow jobs (sql/159): their card names its current steps and is not dragged (its nodes are marked done).
+  const { data: flows } = useFlowRows(cardJobIds)
   const draggingJob = draggingId ? jobs.find(j => j.id === draggingId) : undefined
   const closed = draggingJob ? closedStagesFor(skipped?.get(draggingJob.id), draggingJob.status) : new Set<string>()
 
@@ -131,6 +134,7 @@ export function Board({
           onRevisionClick={onRevisionClick}
           onJobDrag={onStageChange ? setDraggingId : undefined}
           skipped={skipped}
+          flows={flows}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}

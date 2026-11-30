@@ -8,6 +8,7 @@ import type { PipelineStage } from '../../config/pipeline'
 import type { BoardEntry } from './Board'
 import { usePipeline } from '../../context/PipelineContext'
 import { JobCard } from './JobCard'
+import type { FlowRow } from '@shared/workflow/flow'
 import { RevisionBoardCard } from './RevisionBoardCard'
 import { MergedValmisCard } from './MergedValmisCard'
 import { t } from '@/lib/i18n'
@@ -26,6 +27,8 @@ interface BoardColumnProps {
   closed?: boolean
   /** The stages each job has switched off: its card's arrows step over them. */
   skipped?: ReadonlyMap<string, ReadonlySet<string>>
+  /** The flow jobs (sql/159) with their step rows: their cards are not dragged. */
+  flows?: ReadonlyMap<string, FlowRow[]>
   wide?: boolean
   totalCount?: number
   // Valmis week navigation
@@ -38,7 +41,7 @@ interface BoardColumnProps {
 
 export function BoardColumn({
   stage, entries, onJobClick, onStageChange,
-  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped,
+  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows,
   wide, totalCount, weekLabel, isCurrentWeek, onPrevWeek, onNextWeek, onThisWeek,
 }: BoardColumnProps) {
   const { doneStageKey } = usePipeline()
@@ -205,14 +208,15 @@ export function BoardColumn({
             return (
               <div
                 key={entry.job.id}
-                draggable={!!onStageChange}
+                draggable={!!onStageChange && !flows?.has(entry.job.id)}
                 onDragStart={e => handleDragStart(e, entry.job.id)}
                 onDragEnd={handleDragEnd}
               >
                 <JobCard
                   job={entry.job}
                   onClick={onJobClick}
-                  onStageChange={onStageChange ? (j, s) => onStageChange(j.id, s) : undefined}
+                  flow={flows?.get(entry.job.id)}
+                  onStageChange={onStageChange && !flows?.has(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
                   skippedStages={skipped?.get(entry.job.id)}
                   isDragging={draggingId === entry.job.id}
                 />

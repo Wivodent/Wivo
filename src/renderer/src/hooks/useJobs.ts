@@ -1,3 +1,4 @@
+import type { FlowNodePayload } from '@shared/workflow/flow'
 import { useEffect, useId } from 'react'
 import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { supabase, getActiveClinicId } from '../lib/supabase'
@@ -187,6 +188,12 @@ export function withoutOrderColumns<T extends object>(row: T): T {
   return out as T
 }
 
+/** The database has no create_job taking a flow (older than sql/159). Pure. */
+export function lacksFlow(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false
+  return error.code === 'PGRST202' || (error.code === '42883' && /create_job/.test(error.message ?? ''))
+}
+
 /** The job as the older insert takes it: without the workflow columns. Pure. */
 export function withoutWorkflowColumns<T extends object>(row: T): T {
   const out: Record<string, unknown> = { ...(row as Record<string, unknown>) }
@@ -205,16 +212,31 @@ export function withoutWorkflowColumns<T extends object>(row: T): T {
 export function useCreateWorkflowJob() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ input, switches, stageEdits, onStageEditsFailed }: {
+    mutationFn: async ({ input, switches, flow, stageEdits, onStageEditsFailed }: {
       input: JobInput
       switches: Record<string, boolean>
+      /**
+       * The case flow's nodes (sql/159, docs/WORK-STEPS-PLAN.md §13): the job
+       * gets exactly these steps, each for its items, with its people and
+       * skips; `stageEdits` is then not applied. A database without sql/159
+       * gets the job from its template, with `stageEdits`, as before.
+       */
+      flow?: FlowNodePayload[]
       /** People and skips chosen in the form: applied once the job exists. */
       stageEdits?: { people: Record<string, string[]>; skipped: string[] }
       onStageEditsFailed?: (e: unknown) => void
     }) => {
       let row = { ...withoutDbOwned(input), clinic_id: getActiveClinicId() }
       const { status: _status, ...withoutStatus } = row
-      let { data, error } = await supabase.rpc('create_job', { p_job: withoutStatus, p_switches: switches })
+      const withFlow = !!flow && flow.length > 0
+      let { data, error } = withFlow
+        ? await supabase.rpc('create_job', { p_job: withoutStatus, p_switches: switches, p_flow: flow })
+        : await supabase.rpc('create_job', { p_job: withoutStatus, p_switches: switches })
+      let flowUsed = withFlow
+      if (withFlow && lacksFlow(error)) {
+        flowUsed = false
+        ;({ data, error } = await supabase.rpc('create_job', { p_job: withoutStatus, p_switches: switches }))
+      }
       // A database without sql/128 names the unknown fields: the same job without them.
       if (lacksOrderColumns(error)) {
         row = withoutOrderColumns(row)
@@ -222,7 +244,7 @@ export function useCreateWorkflowJob() {
       }
       if (!error) {
         const created = data as unknown as Job
-        if (stageEdits) {
+        if (stageEdits && !flowUsed) {
           try { await applyStageEdits(created.id, stageEdits) } catch (e) { onStageEditsFailed?.(e) }
         }
         return created

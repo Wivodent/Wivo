@@ -35,6 +35,7 @@ import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
 import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
 import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CasePanel'
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
+import { flowForCreate } from '../components/NewJobWizard/case/useCaseFlow'
 import { QuickJobs } from '../components/NewJobWizard/case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
@@ -101,6 +102,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       const job = await createJob.mutateAsync({
         input: toJobInput(state, { defaultStatus: (stages[0]?.key ?? 'disain') as StageKey, quote, types }),
         switches: template ? switchesToSend(template.stages, state.switches) : {},
+        flow: flowForCreate(state, stages.map(s => s.key)),
         stageEdits: { people: state.stagePeople, skipped: state.stageSkipped },
         onStageEditsFailed: e => window.alert(t('workflow.couldNotApplyStages', { e: describeError(e) })),
       })

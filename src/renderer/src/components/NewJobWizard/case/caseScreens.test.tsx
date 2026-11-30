@@ -37,6 +37,30 @@ vi.mock('./usePlanSteps', () => ({
   ],
 }))
 vi.mock('./useWizardPriceBook', () => ({ useWizardPriceBook: () => book }))
+// The case flow (docs/WORK-STEPS-PLAN.md §13): every item through Design and Milling, by one person.
+vi.mock('./useCaseFlow', async importOriginal => {
+  const real = await importOriginal<typeof import('./useCaseFlow')>()
+  const { buildFlow } = await import('@shared/workflow/flow')
+  return {
+    ...real,
+    useCaseFlow: (state: NewJobState) => {
+      const ids = (state.case?.items ?? []).map(i => i.id)
+      const steps = Object.fromEntries(ids.map(id => [id, { type: 'x', steps: [{ key: 'disain', people: ['p1'] }, { key: 'freesimine', people: ['p1'] }] }]))
+      return { nodes: buildFlow(steps, ids, ['disain', 'freesimine']), steps, setSteps: () => {}, ready: false, defaultPeople: () => [] }
+    },
+  }
+})
+vi.mock('@/context/PipelineContext', () => ({
+  usePipeline: () => ({ stages: [{ key: 'disain', label: 'Disain', hex: '#6366F1' }, { key: 'freesimine', label: 'Freesimine', hex: '#F97316' }],
+    stageMap: { disain: { key: 'disain', label: 'Disain', hex: '#6366F1' }, freesimine: { key: 'freesimine', label: 'Freesimine', hex: '#F97316' } } }),
+}))
+vi.mock('@/components/flow/useFlowLabels', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/flow/useFlowLabels')>()),
+  useFlowLabels: () => ({
+    labels: { stage: (k: string) => ({ label: k === 'disain' ? 'Disain' : 'Freesimine', icon: null }), person: () => ({ name: 'Anna Lepp', named: true }) },
+    people: [{ id: 'p1', name: 'Anna Lepp' }], stageKeys: ['disain', 'freesimine'],
+  }),
+}))
 
 const { StepCase } = await import('../steps/StepCase')
 const { CasePanel, ItemMore } = await import('./CasePanel')
@@ -123,6 +147,22 @@ describe('step 2 — Teeth & work', () => {
     // Each item at its type's price from the book; the total under them.
     for (const p of ['300,00', '250,00', '900,00', '120,00', '1570,00']) expect(html).toContain(p)
     expect(html).toContain(t('caseDetails.missing', { teeth: '25' }))
+  })
+
+  it('the case flow below the chart: one shared node per step, each a button that opens its editor', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(sampleCase()))} />)
+    expect(html).toContain(t('flow.title'))
+    expect(html.match(/data-node="disain"/g)).toHaveLength(1)
+    expect(html.match(/data-node="freesimine"/g)).toHaveLength(1)
+    expect(html).toContain(t('flow.allItems'))
+    expect(html).toContain('Anna Lepp')
+    expect(html).toContain(t('flow.editNode', { step: 'Disain', items: t('flow.allItems') }))
+    expect(html).not.toContain(t('caseEditor.wholeCase'))
+  })
+
+  it('an empty case: the flow says it fills as work is added', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    expect(html).toContain(t('flow.empty'))
   })
 })
 

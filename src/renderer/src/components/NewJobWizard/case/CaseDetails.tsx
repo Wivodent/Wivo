@@ -33,7 +33,7 @@ export function itemPrice(item: CaseItem, book: PriceBook): number | null {
 }
 
 export function CaseDetails({
-  items, missing, colorOf, catalog, book, steps, activeId, readOnly, onEdit, onCopyFrom, onRemove,
+  items, missing, colorOf, catalog, book, steps, stepsOf, activeId, readOnly, onEdit, onCopyFrom, onRemove,
 }: {
   items: CaseItem[]
   missing: number[]
@@ -41,6 +41,8 @@ export function CaseDetails({
   catalog?: CaseCatalog
   book?: PriceBook
   steps?: PlanStep[]
+  /** Each item's own steps (the case flow); wins over `steps`. */
+  stepsOf?: (itemId: string) => PlanStep[]
   activeId?: string | null
   readOnly?: boolean
   onEdit?: (id: string) => void
@@ -121,9 +123,9 @@ export function CaseDetails({
                   <span className="text-base font-bold tabular-nums text-ink whitespace-nowrap">{price != null ? money(price) : '—'}</span>
                 )}
               </div>
-              {steps && steps.length > 0 && (
+              {(stepsOf?.(item.id) ?? steps ?? []).length > 0 && (
                 <ol className="flex flex-wrap items-center gap-1" aria-label={t('caseDetails.steps')}>
-                  {steps.map((s, i) => (
+                  {(stepsOf?.(item.id) ?? steps ?? []).map((s, i) => (
                     <li key={s.key} className="flex items-center gap-1 text-xs text-ink-soft">
                       {i > 0 && <span aria-hidden="true" className="text-ink-faint">›</span>}
                       <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 border border-ink-faint/25" title={s.machine ? `${s.label}: ${s.machine}` : s.label}>

@@ -22,6 +22,8 @@ import { wizardQuoteInput } from '../state/workItems'
 import { SectionCard } from '../../ui/SectionCard'
 import { CaseDetails } from '../case/CaseDetails'
 import { usePlanSteps } from '../case/usePlanSteps'
+import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
+import { usePipeline } from '@/context/PipelineContext'
 import { useWizardPriceBook } from '../case/useWizardPriceBook'
 import { FOCUS_RING } from '../wizardTheme'
 import { t } from '@/lib/i18n'
@@ -46,6 +48,8 @@ export const StepFinish: WizardStepComponent = props => {
   const kase = state.case ?? EMPTY_CASE
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
   const steps = usePlanSteps(state, kase.items as WorkItem[])
+  const flow = useCaseFlow(state, patch, kase.items)
+  const { stageMap } = usePipeline()
 
   // One builder for the number shown and the number saved (state/workItems), priced from the client's book.
   const quote = useMemo(() => quoteJob(wizardQuoteInput(state, types), book), [state, types, book])
@@ -91,7 +95,7 @@ export const StepFinish: WizardStepComponent = props => {
           )}
         </SectionCard>
 
-        <SectionCard title={t('caseEditor.wholeCase')} action={<EditButton step={2} onEdit={goToStep} />}>
+        <SectionCard title={t('caseEditor.finishTitle')} action={<EditButton step={2} onEdit={goToStep} />}>
           <WizardSummaryRow label={t('wizard.stumpShade')} value={state.dieShade ?? ''} empty={!state.dieShade} />
           <WizardSummaryRow label={t('wizard.glaze')} value={state.glaze ? finishLabel(state.glaze) : ''} empty={!state.glaze} />
           <WizardSummaryRow label={t('wizard.texture')} value={state.texture ? finishLabel(state.texture) : ''} empty={!state.texture} />
@@ -100,7 +104,8 @@ export const StepFinish: WizardStepComponent = props => {
 
       <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.reviewSub')} action={<EditButton step={2} onEdit={goToStep} />}>
         <CaseDetails items={kase.items} missing={kase.missing} colorOf={id => colors.get(id) ?? '#64748b'}
-          catalog={catalog} book={book} steps={steps} readOnly />
+          catalog={catalog} book={book} steps={steps} readOnly
+          stepsOf={flow.ready ? id => itemPlanSteps(flow.nodes, kase.items, stageMap, id) : undefined} />
       </SectionCard>
 
       <PriceSummary quote={quote} pricing={state.pricing} onChange={pricing => patch({ pricing })} discountAvailable={discountAvailable} />
