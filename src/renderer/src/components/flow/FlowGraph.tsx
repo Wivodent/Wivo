@@ -23,7 +23,7 @@
  * database.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Check, Link2, Unlink } from 'lucide-react'
+import { Check, Link2, MessageCircle, Unlink } from 'lucide-react'
 import { layoutFlow, offerTogether, type FlowNode, type NodeState } from '@shared/workflow/flow'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { initials } from '@/lib/stageAssign'
@@ -85,6 +85,15 @@ function Strip({ colors }: { colors: string[] }) {
   )
 }
 
+/** A node's messages (its step thread): a speech bubble with their count. Decoration: the count is in the node's name. */
+function Bubble({ n }: { n: number }) {
+  return (
+    <span aria-hidden="true" className={`absolute right-1.5 top-1.5 z-[2] flex items-center gap-0.5 rounded-full px-1.5 h-5 text-[10px] font-bold ${n > 0 ? 'bg-accent text-white' : 'bg-bg-card/90 text-ink-muted border border-ink-faint/30'}`}>
+      <MessageCircle size={11} aria-hidden="true" />{n}
+    </span>
+  )
+}
+
 /** The green tick on a done node. */
 function DoneTick() {
   return (
@@ -97,7 +106,7 @@ function DoneTick() {
 const PILL = 'flex items-center gap-1 h-6 px-2 rounded-full border border-ink-faint/50 bg-bg-card text-[11px] font-semibold text-ink shadow-card hover:border-accent hover:text-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 export function FlowGraph({
-  nodes, items, labels, states, onNode, onDone, canDone, onMerge, onSplit, busyId, selectedId, ariaLabel,
+  nodes, items, labels, states, onNode, onDone, canDone, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -113,6 +122,10 @@ export function FlowGraph({
   onMerge?: (a: FlowNode, b: FlowNode) => void
   /** Edit: "Split" on a node for several items. */
   onSplit?: (node: FlowNode) => void
+  /** The job page: a node opens its step thread. */
+  onOpenThread?: (node: FlowNode) => void
+  /** Messages per node (row id): a speech bubble on each. */
+  counts?: ReadonlyMap<string, number>
   busyId?: string | null
   selectedId?: string | null
   ariaLabel?: string
@@ -188,14 +201,14 @@ export function FlowGraph({
             const doneBtn = !onNode && now && onDone && canDone?.(n) ? (
               <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
                 aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-                className="w-full min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
+                className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
                 {t('flow.done')}
               </button>
             ) : null
             const body = (
               <>
                 {!single && colors.length > 1 && <Strip colors={colors} />}
-                <span className="flex items-center gap-1.5 min-w-0">
+                <span className={`flex items-center gap-1.5 min-w-0 ${counts ? 'pr-9' : ''}`}>
                   {stage.icon && <WivoIcon name={stage.icon} size={16} style={{ color: stage.hex ?? undefined }} className="flex-shrink-0" />}
                   <span className="truncate text-[13px] font-bold text-ink">{stage.label}</span>
                 </span>
@@ -213,6 +226,7 @@ export function FlowGraph({
                 </span>
                 {doneBtn}
                 {done && <DoneTick />}
+                {counts && <Bubble n={counts.get(n.rowId ?? n.id) ?? 0} />}
               </>
             )
             const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH, background: look.background }
@@ -225,7 +239,15 @@ export function FlowGraph({
                 {body}
               </button>
             ) : (
-              <div key={n.id} data-node={n.stageKey} style={box} className={cls}>{body}</div>
+              <div key={n.id} data-node={n.stageKey} style={box} className={cls}>
+                {/* The whole node opens its step thread; Mark done sits above it. */}
+                {onOpenThread && (
+                  <button type="button" className="absolute inset-0 z-[1] rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    aria-label={t('chat.openThread', { step: stage.label, items: itemsLine(n, items), n: counts?.get(n.rowId ?? n.id) ?? 0 })}
+                    onClick={() => onOpenThread(n)} />
+                )}
+                <span className={onOpenThread ? 'contents pointer-events-none' : 'contents'}>{body}</span>
+              </div>
             )
             if (!(onSplit && n.itemIds.length > 1 && !n.doneAt)) return node
             return [
@@ -256,7 +278,7 @@ export function FlowGraph({
 
 /** The flow as a list, top to bottom: the phone. Nodes of one column stand side by side, in lane order. */
 export function FlowList({
-  nodes, items, labels, states, onDone, canDone, busyId, onNode, onMerge, onSplit,
+  nodes, items, labels, states, onDone, canDone, busyId, onNode, onMerge, onSplit, onOpenThread, counts,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -268,6 +290,8 @@ export function FlowList({
   onNode?: (node: FlowNode, at: DOMRect) => void
   onMerge?: (a: FlowNode, b: FlowNode) => void
   onSplit?: (node: FlowNode) => void
+  onOpenThread?: (node: FlowNode) => void
+  counts?: ReadonlyMap<string, number>
 }) {
   const layout = layoutFlow(nodes, items.map(i => i.id))
   const cols: FlowNode[][] = []
@@ -296,6 +320,11 @@ export function FlowList({
                     {stage.icon && <WivoIcon name={stage.icon} size={18} style={{ color: stage.hex ?? undefined }} />}
                     <span className="font-bold text-[15px] text-ink">{stage.label}</span>
                     {state && <span className={`ml-auto text-xs font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>}
+                    {counts && (
+                      <span aria-hidden="true" className={`flex items-center gap-0.5 rounded-full px-1.5 h-5 text-[11px] font-bold ${state ? '' : 'ml-auto'} ${(counts.get(n.rowId ?? n.id) ?? 0) > 0 ? 'bg-accent text-white' : 'border border-ink-faint/30 text-ink-muted'}`}>
+                        <MessageCircle size={12} aria-hidden="true" />{counts.get(n.rowId ?? n.id) ?? 0}
+                      </span>
+                    )}
                   </span>
                   <span className="truncate text-sm text-ink-soft">{itemsLine(n, items)}</span>
                   <span className="text-sm text-ink">{doerLine(n, labels).text}</span>
@@ -310,10 +339,15 @@ export function FlowList({
                       onClick={e => onNode(n, e.currentTarget.getBoundingClientRect())}>{inner}</button>
                   ) : (
                     <div className={cls} style={{ background: look.background }}>
-                      {inner}
+                      {onOpenThread && (
+                        <button type="button" className="absolute inset-0 z-[1] rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          aria-label={t('chat.openThread', { step: stage.label, items: itemsLine(n, items), n: counts?.get(n.rowId ?? n.id) ?? 0 })}
+                          onClick={() => onOpenThread(n)} />
+                      )}
+                      <span className={onOpenThread ? 'contents pointer-events-none' : 'contents'}>{inner}</span>
                       {now && onDone && canDone?.(n) && (
                         <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
-                          className="mt-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
+                          className="relative z-[2] mt-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
                           {t('flow.done')}
                         </button>
                       )}

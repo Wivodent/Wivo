@@ -54,6 +54,20 @@
 - **Tasu:** iga etapp maksab tegijale nende tööde hammaste eest, mida see
   katab.
 
+## Vestlus etapi kaupa
+
+- **Töö lehel on vahelehed:** Üksikasjad, Vestlus, Failid ja Ajalugu, kõrval
+  „Lisa muudatus“. Etapid koos **Märgi tehtuks** nupuga jäävad üles.
+- **Vestluses** on töö kommentaarid ja iga etapi vestlus. Filtreeri: kogu
+  töö, etapp või need, kus sind on märgitud. Kirjuta **@**, et kedagi
+  märkida: talle antakse teada arvutis ja telefonis.
+- **Igal etapil on oma vestlus.** Klõpsa etapil: selle tegijatele ja
+  eelmise ning järgmise etapi tegijatele antakse sõnumitest teada.
+- **Märgi tehtuks** juurde saab jätta märkuse ja foto järgmisele. See tuleb
+  järgmise etapi vestluse algusesse üleandmisena.
+- Etapi juures saadetud failidel on Failides see etapp näha. Kliendid ja
+  partnerid etappide vestlusi ei näe.
+
 ## Tasu etapi kaupa
 
 - **Igal tootmisetapil võib olla oma tasu.** Töötasud → **Tasumäärad** on

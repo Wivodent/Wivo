@@ -17,6 +17,8 @@ export interface AppNotification {
     | 'update_installed' | 'update_failed' | 'update_stale'
     // sql/123: the job moved, told to everyone on it who asked; put on a stage (the bell only).
     | 'stage_progress' | 'stage_assigned'
+    // sql/160: named in a message (@mention); a message on a step I am on, or next to; a handover to my step.
+    | 'mention' | 'step_message' | 'step_handover'
     // sql/125: Resend's sending limit was reached (owners; the bell and the phone, never e-mail).
     | 'mail_quota'
     // sql/130: made the one who makes an option of a job (the bell only).
@@ -76,7 +78,8 @@ export function useNotifications() {
           // With the bell's badge — never instead of it.
           const kind = (payload.new as { kind?: string } | undefined)?.kind
           playSound(kind === 'job_shared' || kind === 'files_added' || kind === 'assigned' || kind === 'stage_assigned' || kind === 'option_assigned' ? 'notify-new-work'
-            : kind === 'stage_handover' || kind === 'stage_reached' ? 'notify-handoff' : 'notify-message')
+            : kind === 'stage_handover' || kind === 'stage_reached' || kind === 'step_handover' ? 'notify-handoff'
+              : kind === 'mention' ? 'notify-mention' : 'notify-message')
         })
       // sql/126: a later stage is added to a notification that is already
       // there ("stages A, B, C"): the list refreshes, without a second sound.

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Settings, ChevronLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { showConversation } from '../components/JobDetail/JobPageTabs'
 import { usePermissions } from '../hooks/usePermissions'
 import { NotificationBell } from '../components/NotificationBell'
 import { notificationTarget } from '../lib/notificationTarget'
@@ -21,7 +22,7 @@ import { useWhatsNew } from '../components/WhatsNew'
 import { t } from '@/lib/i18n'
 
 export function MobileApp() {
-  const { clinic } = useAuth()
+  const { clinic, user } = useAuth()
   // The desktop menu's rule (menuAllows): every member has their own jobs; jobs.read shows all.
   const seesJobs = usePermissions().sees('board')
   const [route, setRoute] = useState<Route>(() => parseRoute(location.pathname))
@@ -61,7 +62,10 @@ export function MobileApp() {
           <NotificationBell onOpen={n => {
             // The desktop's answer (lib/notificationTarget). The phone has no "Shared with us".
             const target = notificationTarget(n, { isOwnJob: () => true, partnersOn: false })
-            if (target?.to === 'job') go({ name: 'job', id: target.jobId })
+            if (target?.to === 'job') {
+              if (target.conversation) showConversation(user?.id, target.jobId, target.stageId)
+              go({ name: 'job', id: target.jobId })
+            }
             else if (target?.to === 'settings') go({ name: 'settings' })
             else if (target?.to === 'order') go({ name: 'orders', orderId: target.orderId })
             else if (target?.to === 'requests') go({ name: 'orders', requests: true })

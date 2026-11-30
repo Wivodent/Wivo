@@ -4,7 +4,7 @@
  * panel (same limited view, same RLS) — and no camera: a partner adds design
  * and print files only.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { format } from 'date-fns'
 import { Camera, Loader2, Zap } from 'lucide-react'
 import { useFreshJobOnOpen, useJobs } from '../hooks/useJobs'
@@ -16,10 +16,14 @@ import { supabase } from '../lib/supabase'
 import { enqueueUpload } from '../lib/uploadQueue'
 import { confirmSharedUpload } from '../lib/sharedUpload'
 import { StatusPill } from '../components/ui/StatusPill'
-import { JobFiles } from '../components/Files/JobFiles'
+import { JobFiles, useJobFileList } from '../components/Files/JobFiles'
+import { JobPageTabs, useJobPageTab } from '../components/JobDetail/JobPageTabs'
+import { useJobNodes } from '../components/JobDetail/useJobNodes'
+import { JobConversation } from '../components/Conversation/JobConversation'
+import { useConversation, useConversationUnread } from '../hooks/useJobConversation'
+import { openStepThread } from '../lib/stepThread'
 import { JobSteps } from '../components/JobDetail/JobSteps'
 import { OptionDoers } from '../components/JobDetail/OptionDoers'
-import { JobThread } from '../components/Partners/JobThread'
 import { PartnerJobPanel } from '../components/Partners/PartnerJobsView'
 import { PhoneCamera } from './PhoneCamera'
 import { MobileDeleteJob } from './MobileDeleteJob'
@@ -66,6 +70,15 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
   useEffect(() => { void supabase.rpc('log_job_view', { p_job: job.id }).then(() => {}, () => {}) }, [job.id])
 
   const items = (job.work_items ?? []).filter(w => w.too)
+  // The tabs (§14.1 7): kept per person, as on the desk.
+  const [tab, setTab] = useJobPageTab()
+  const tabsId = useId()
+  const nodesView = useJobNodes(job)
+  const { data: conversation = [] } = useConversation(job.id)
+  const unread = useConversationUnread(job.id, conversation)
+  const { markSeen } = unread
+  useEffect(() => { if (tab === 'conversation') markSeen() }, [tab, markSeen])
+  const { data: files = [] } = useJobFileList(job.id)
   const due = job.valmis_aeg ? new Date(job.valmis_aeg) : null
 
   return (
@@ -101,6 +114,12 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
         <JobSteps job={job} phone />
       </section>
 
+      {/* Details · Conversation · Files · History, as on the desk (§14.1 7). */}
+      <JobPageTabs tab={tab} onTab={setTab} idBase={tabsId} segmented
+        counts={{ unread: unread.unread, mentions: unread.mentions, files: files.length, history: (job.revisions?.length ?? 0) + 2 }} />
+
+      {tab === 'details' && (
+      <div id={`${tabsId}-panel-details`} role="tabpanel" aria-labelledby={`${tabsId}-tab-details`} className="space-y-5">
       {/* At the last stage and still at the lab: send it, as on the desk. */}
       <div className="flex empty:hidden"><MarkSentButton job={job} className="h-12 w-full text-base" /></div>
       {/* Sent: Received, or a delivery problem (sql/145), as on the desk. */}
@@ -112,7 +131,11 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
 
       {/* The chosen options and who makes each (sql/130), thumb-sized. */}
       <OptionDoers job={job} size="lg" className="rounded-xl border border-ink-faint/20 bg-bg-card p-3" />
+      </div>
+      )}
 
+      {tab === 'files' && (
+      <div id={`${tabsId}-panel-files`} role="tabpanel" aria-labelledby={`${tabsId}-tab-files`} className="space-y-3">
       {canEdit && (
         <button type="button"
           onClick={async () => { if (await confirmSharedUpload(job.id, [{ name: 'photo.jpg', type: 'photo' }])) setShooting(true) }}
@@ -123,9 +146,31 @@ function OwnJob({ job, onClose }: { job: Job; onClose: () => void }) {
       {!canEdit && <p className="text-xs text-page-muted">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>}
       {shooting && <PhoneCamera onFile={f => enqueueUpload(job.id, f, 'photo')} onClose={() => setShooting(false)} />}
 
-      {/* Each in its own card on the page (Contrast, 2.3.2). */}
       <div className="card p-3"><JobFiles jobId={job.id} /></div>
-      <div className="card p-3"><JobThread jobId={job.id} camera /></div>
+      </div>
+      )}
+
+      {tab === 'conversation' && (
+        <div id={`${tabsId}-panel-conversation`} role="tabpanel" aria-labelledby={`${tabsId}-tab-conversation`} className="card p-3">
+          <JobConversation jobId={job.id} view={nodesView} camera onOpenStep={stageId => openStepThread(job.id, stageId)} />
+        </div>
+      )}
+
+      {tab === 'history' && (
+        <ol id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`} className="card space-y-2 p-3">
+          {[...(job.revisions ?? [])].sort((a, b) => (b.ts ?? '').localeCompare(a.ts ?? '')).map((r, i, all) => (
+            <li key={r.id} className="text-sm">
+              <span className="font-semibold text-ink">{t('jobDetail.revision3', { n: all.length - i })}</span>
+              <span className="text-ink-muted"> · {r.ts ? format(new Date(r.ts), 'd MMM yyyy HH:mm', { locale: dateLocale }) : '—'}</span>
+              {r.note?.trim() && <p className="text-ink-soft whitespace-pre-wrap">{r.note}</p>}
+            </li>
+          ))}
+          <li className="text-sm"><span className="font-semibold text-ink">{t('jobDetail.lastEdited')}</span>
+            <span className="text-ink-muted"> · {job.updated_at ? format(new Date(job.updated_at), 'd MMM yyyy HH:mm', { locale: dateLocale }) : '—'}</span></li>
+          <li className="text-sm"><span className="font-semibold text-ink">{t('jobDetail.jobCreated')}</span>
+            <span className="text-ink-muted"> · {job.created_at ? format(new Date(job.created_at), 'd MMM yyyy HH:mm', { locale: dateLocale }) : '—'}</span></li>
+        </ol>
+      )}
 
       {/* Last, away from the thumb's usual path: as on the desk, Delete jobs and "Delete? Yes". */}
       <MobileDeleteJob jobId={job.id} jobCode={job.job_code} onDeleted={onClose} />

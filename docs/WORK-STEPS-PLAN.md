@@ -897,3 +897,52 @@ not a second chat.
 6. Light / Contrast, the four languages, keyboard.
 
 Commits on `testing`.
+
+### 14.5 Built (2026-11-30, on `testing`, not released)
+
+- **Built:** everything in 14.1 and the FUL-26-0135 fix (§14.6).
+- **What the database decided** (sql/160):
+  - A partner is refused when it posts on a step or mentions anyone (42501).
+  - "Previous" and "next" pass over skipped steps. A handover's next step
+    is neither done nor skipped.
+  - On the last step, the handover stays on that step's own thread, and only
+    the people mentioned are told.
+  - Pressing Mark done again on a done step hands nothing over a second time.
+  - A step message's step, kind and mentions can't be changed afterwards.
+  - The next step's people get both "your turn" and "handover".
+- **Kept as they are, for now:**
+  - A doer who may not add files (no `jobs.write`, `files.write` or a step
+    on the job) can't attach a file to a handover.
+  - A mention can name anyone in the clinic, even someone who can't open the
+    job.
+  - Unread is counted per person and device (local), not across devices.
+
+**Kevin's steps for sql/160 (test copy only, after 159):**
+1. In the SQL Editor, run `sql/160_step_threads.sql` whole, once.
+2. As a separate query: `notify pgrst, 'reload schema';`.
+3. Run `sql/maintenance/check-step-threads.sql` whole (read only). Every row
+   must show:
+   - `columns_present`, `kinds_allowed` and `reads_steps` = true;
+   - `step_functions` = 5;
+   - `partner_can_see_step_messages` = 0 and `step_off_job` = 0.
+   `step_messages`, `handovers` and `files_on_steps` stay 0 until the app
+   posts on steps; `messages_node_gone` may be any number.
+4. Deploy the send-notifications Edge Function again: it has the e-mail
+   subjects for the three new notices.
+
+### 14.6 FUL-26-0135: the step bar grew on every toggle (2026-11-30)
+
+- **On screen only, nothing written.** A flow job holds a step once per item.
+  The Simple view's bar keyed its entries by the step's name, so React kept
+  stale copies each time the list changed. "Hide skipped stages" only shows
+  or hides; it never called the database.
+- **Fixed:** the bar names each entry by its row. On a flow job, people and
+  skips go to the node.
+- **Tests:**
+  - a browser test toggles hide / show and Simple / Flow 30 times each, and
+    checks that the steps stay the same and nothing is written;
+  - SQL tests repeat every step write 20 times, and the rows stay the same.
+- **To confirm on the test copy:** run
+  `sql/maintenance/check-stage-duplicates.sql` (read only). It should return
+  no rows. If it returns any, nothing is removed until they are looked at; a
+  cleanup migration would follow.

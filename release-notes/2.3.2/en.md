@@ -53,6 +53,20 @@
   Crown").
 - **Pay:** each step pays its doer for the teeth of the items it covers.
 
+## Talk per step
+
+- **The job page has tabs:** Details, Conversation, Files and History, next
+  to Add revision. The steps, with **Mark done**, stay at the top.
+- **Conversation** holds the job's comments and every step's thread. Filter
+  by Whole job, a step, or the ones that name you. Type **@** to tag someone:
+  they are told on the computer and the phone.
+- **Every step on the flow has its own thread.** Click it: the step's people
+  and the steps before and after it are told of its messages.
+- **Mark done** can leave a note and a photo for the next person. It shows
+  as a handover at the top of the next step's thread.
+- Files sent on a step show that step in Files. Clients and partners never
+  see the step threads.
+
 ## Pay per step
 
 - **Each production step can have its own pay.** Payroll → **Pay rates**

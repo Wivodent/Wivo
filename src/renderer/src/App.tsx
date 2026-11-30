@@ -42,7 +42,8 @@ import { usePermissions } from './hooks/usePermissions'
 import type { PaidDetails } from './components/JobDetail/MarkPaidDialog'
 import { PipelineProvider, usePipeline } from './context/PipelineContext'
 import { useSettings } from './stores/useSettings'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { showConversation } from './components/JobDetail/JobPageTabs'
 import { AuthGuard } from './components/Auth/AuthGuard'
 import { ClinicSettingsSync } from './components/ClinicSettingsSync'
 import { UiPrefsSync } from './components/UiPrefsSync'
@@ -83,6 +84,7 @@ focusManager.setEventListener(handleFocus => {
 })
 
 function AppContent() {
+  const { user } = useAuth()
   const [view, setView] = useState<ViewMode>('overview')
   // Which settings tab to open; `n` remounts the page when it is already open.
   // `workType`: the Prices card to show (the new job's "Not a bridge? Change type").
@@ -481,6 +483,7 @@ function AppContent() {
               setView('settings')
             } else if (target.to === 'job') {
               const own = jobs.find(j => j.id === target.jobId)
+              if (own && target.conversation) showConversation(user?.id, own.id, target.stageId)
               if (own) openEdit(own)
             } else if (target.to === 'order') {
               setOrdersFocus(f => ({ orderId: target.orderId, n: f.n + 1 })); setView('orders')

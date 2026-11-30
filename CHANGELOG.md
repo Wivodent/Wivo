@@ -10,8 +10,7 @@ its terms pages, and whole-case orders**
 "What's new": release-notes/2.3.2. 2.3.1 was never released; its work ships
 here. The plan and its decisions: docs/WORK-STEPS-PLAN.md.
 
-Database: migrations 154, 155, 156, 157, 158 and 159, each on its own, in
-order, after 153.
+Database: migrations 154 to 160, each on its own, in order, after 153.
 - **154** a Network client's language for its e-mails (from 2.3.1).
 - **155** step pay. With no table rate set, it makes no row, and every
   existing pay total stays the same. Then run `notify pgrst, 'reload
@@ -43,6 +42,16 @@ order, after 153.
   before it keeps today's rules. Older builds cannot move a flow job (55000):
   raise the minimum version with this release. Then run `notify pgrst,
   'reload schema';` and `sql/maintenance/check-case-flow.sql` (read only).
+- **160** talk per step (docs/WORK-STEPS-PLAN.md §14): a message can be on
+  a step of the flow, name people (@mentions), or be a handover. New:
+  `post_job_message`, `mark_job_node_done_handover`. `job_thread` and
+  `job_files` also return the step. A partner never reads a step message.
+  Existing comments are Whole job messages, unchanged. Then run `notify
+  pgrst, 'reload schema';` and `sql/maintenance/check-step-threads.sql`
+  (read only). **Deploy send-notifications again after 160** (the e-mail
+  subjects of the new notices).
+- Read only, for the step bar report (FUL-26-0135):
+  `sql/maintenance/check-stage-duplicates.sql` should return no rows.
 - **Network project:** network/sql 005 (terms acceptance), then 006
   (preferred language). Deploy network-token again.
 - **Clinic functions** deployed again: network-client, send-notifications.

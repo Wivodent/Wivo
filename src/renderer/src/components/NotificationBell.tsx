@@ -35,6 +35,14 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
     const stage = stageLabel(String(n.detail.to ?? ''))
     return n.detail.revision ? t('notifications.remakeReachedStage', { code, stage }) : t('notifications.reachedStage', { code, stage })
   }
+  // sql/160: an @mention, a message on a step, a handover to my step.
+  if (n.kind === 'mention') {
+    return n.detail.stage_key ? t('notifications.mentionOnStep', { code, stage: stageLabel(String(n.detail.stage_key)) }) : t('notifications.mention', { code })
+  }
+  if (n.kind === 'step_message') return t('notifications.stepMessage', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  if (n.kind === 'step_handover') {
+    return t('notifications.stepHandover', { code, from: stageLabel(String(n.detail.from_key ?? '')), to: stageLabel(String(n.detail.to_key ?? '')) })
+  }
   // sql/123: the job moved (for someone else on it who asked); put on one of its stages.
   if (n.kind === 'stage_progress') return t('notifications.stageProgress', { code, stage: stageLabel(String(n.detail.to ?? '')) })
   if (n.kind === 'stage_assigned') {

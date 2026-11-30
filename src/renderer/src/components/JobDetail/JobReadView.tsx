@@ -1,6 +1,11 @@
 import { printJobSheet } from '../../lib/printSheet'
 import { describeError } from '../Patients/errors'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useId } from 'react'
+import { JobPageTabs, useJobPageTab } from './JobPageTabs'
+import { useJobNodes } from './useJobNodes'
+import { JobConversation } from '../Conversation/JobConversation'
+import { useConversation, useConversationUnread } from '@/hooks/useJobConversation'
+import { openStepThread } from '@/lib/stepThread'
 import { ArrowUpRight, Clock, Cpu, Euro, FileText, History, UserRound, Zap, Trash2, Plus, Copy, Printer, Pencil, Bolt } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { format, parseISO, isValid } from 'date-fns'
@@ -22,8 +27,7 @@ import { CostBreakdown } from './CostBreakdown'
 import { ShadeChip } from '../ui/ShadeChip'
 import { ToothBadges } from '../ui/ToothBadges'
 import { JobNotesPanel } from './JobNotesPanel'
-import { JobThread } from '../Partners/JobThread'
-import { JobFiles } from '../Files/JobFiles'
+import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
 import { t } from '@/lib/i18n'
 
@@ -61,6 +65,15 @@ export function JobReadView({
   job, isBottom, activeRevisionId, onSelectVariant, onMarkPaid,
   onAddRevision, onDuplicate, highlightNoteId, onOpenPatient
 }: JobReadViewProps) {
+  // The tabs (§14.1 7): the one chosen is kept per person; Conversation's unread and @ counts, Files' count.
+  const [tab, setTab] = useJobPageTab()
+  const tabsId = useId()
+  const nodesView = useJobNodes(job)
+  const { data: conversation = [] } = useConversation(job.id)
+  const unread = useConversationUnread(job.id, conversation)
+  const { data: files = [] } = useJobFileList(job.id)
+  const { markSeen } = unread
+  useEffect(() => { if (tab === 'conversation') markSeen() }, [tab, markSeen])
   // Opening a job is a `view` in the audit log (sql/078). Fire and forget:
   // a failed log line must never stop someone reading their job.
   useEffect(() => { void supabase.rpc('log_job_view', { p_job: job.id }).then(() => {}, () => {}) }, [job.id])
@@ -200,6 +213,10 @@ export function JobReadView({
           )}
         </div>
 
+        {/* Details · Conversation · Files · History (§14.1 7), beside Add revision. */}
+        <JobPageTabs tab={tab} onTab={setTab} idBase={tabsId}
+          counts={{ unread: unread.unread, mentions: unread.mentions, files: files.length, history: revisions.length + 2 }} />
+
         {/* Other actions */}
         <div className="flex items-center gap-1 ml-auto">
           {onDuplicate && (
@@ -233,7 +250,9 @@ export function JobReadView({
           and what it costs on the right. In one column the column wrappers
           dissolve (`contents`) and `order` puts the production data straight
           under the job's details again, ahead of the notes and the thread. */}
-      <div ref={printRef} className={isBottom ? 'grid grid-cols-2 gap-3 items-start' : 'flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start'}>
+      {/* Details stays drawn (hidden) under the other tabs: Print prints it. */}
+      <div ref={printRef} id={`${tabsId}-panel-details`} role="tabpanel" aria-labelledby={`${tabsId}-tab-details`} hidden={tab !== 'details'}
+        className={tab !== 'details' ? '' : isBottom ? 'grid grid-cols-2 gap-3 items-start' : 'flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start'}>
         {/* ─── Left: the job, notes, files, thread ───────────────────────── */}
         <div className={isBottom ? 'job-col space-y-3' : 'job-col contents xl:block xl:space-y-3'}>
           <Card className="order-1" title={rev ? t('jobDetail.rEVISIONDETAILS') : t('jobDetail.jOBDETAILS')} icon={FileText}>
@@ -330,16 +349,6 @@ export function JobReadView({
             {/* Notes belong to the job as a whole, not to the selected variant —
                 they stay put when you switch between original and revisions. */}
             <JobNotesPanel job={job} highlightNoteId={highlightNoteId} />
-
-            {/* Comments and questions — the same thread a partner sees when the
-                job is shared. Notes above stay this clinic's own. */}
-            <div className="card p-4">
-              <JobFiles jobId={job.id} />
-            </div>
-
-            <div className="card p-4">
-              <JobThread jobId={job.id} />
-            </div>
           </div>
         </div>
 
@@ -506,6 +515,23 @@ export function JobReadView({
               <p role="alert" className="text-xs text-rose-500">{describeError(updateJob.error)}</p>
             )}
 
+          </div>
+        </div>
+      </div>
+
+      {tab === 'conversation' && (
+        <div id={`${tabsId}-panel-conversation`} role="tabpanel" aria-labelledby={`${tabsId}-tab-conversation`} className="card p-4">
+          {/* The whole job's conversation and every step's (team only; a partner keeps the plain thread). */}
+          <JobConversation jobId={job.id} view={nodesView} onOpenStep={stageId => openStepThread(job.id, stageId)} />
+        </div>
+      )}
+      {tab === 'files' && (
+        <div id={`${tabsId}-panel-files`} role="tabpanel" aria-labelledby={`${tabsId}-tab-files`} className="card p-4">
+          <JobFiles jobId={job.id} />
+        </div>
+      )}
+      {tab === 'history' && (
+        <div id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`}>
             <Card title={t('jobDetail.jOBHISTORY')} icon={History}>
               {/* Derived from the timestamps the job already carries — there is no
                   audit log table, so this is every event we can honestly show. */}
@@ -533,9 +559,8 @@ export function JobReadView({
                 />
               </ol>
             </Card>
-          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

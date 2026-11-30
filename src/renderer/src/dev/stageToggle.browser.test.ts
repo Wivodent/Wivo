@@ -31,7 +31,7 @@ const PORT = 5181
 const CDP = 9341
 
 /** The reads this page may make; anything else it sends is a write. */
-const READS = new Set(['/rest/v1/rpc/may_edit_job_stages', '/rest/v1/rpc/can_move_stage'])
+const READS = new Set(['/rest/v1/rpc/may_edit_job_stages', '/rest/v1/rpc/can_move_stage', '/rest/v1/rpc/job_thread'])
 
 describe.skipIf(!browser)('a flow job\'s steps: toggling views never adds a step or writes anything', () => {
   it('hide / show skipped and Simple / Flow, 30 times each', async () => {
@@ -109,7 +109,7 @@ describe.skipIf(!browser)('a flow job\'s steps: toggling views never adds a step
         expect(f.bar).toEqual(unskipped)
       }
 
-      // Nothing written: only reads of job_stage and the two permission questions.
+      // Nothing written: only reads (job_stage, the job's messages) and the two permission questions.
       const requests = await run<{ method: string; path: string }[]>('return window.__requests')
       const writes = requests.filter(r => !(r.method === 'GET' || (r.method === 'POST' && READS.has(r.path)) || r.method === 'HEAD'))
       expect(writes).toEqual([])

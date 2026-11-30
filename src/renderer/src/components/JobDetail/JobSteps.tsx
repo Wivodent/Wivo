@@ -8,7 +8,8 @@
  * in the Flow view, with the step bar's own rules; Edit flow is for flow jobs.
  * Every change asks the database (sql/159); an error is shown as it is.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { caseOfJob, type CaseItem } from '@shared/case'
 import {
@@ -20,13 +21,18 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWorkTypes } from '@/stores/useSettings'
-import { jobStagesUnavailable, markJobStageDone, useJobStages, useRefreshJobStages } from '@/lib/jobStages'
-import { flowRowsOf, jobNodes, markJobNodeDone, saveJobFlow } from '@/lib/jobFlow'
+import { jobStagesUnavailable, useJobStages, useRefreshJobStages } from '@/lib/jobStages'
+import { flowRowsOf, jobNodes, saveJobFlow } from '@/lib/jobFlow'
 import { describeError } from '../Patients/errors'
 import { FlowGraph, FlowList, doerLine } from '../flow/FlowGraph'
 import { FlowNodeEditor } from '../flow/FlowNodeEditor'
 import { useFlowLabels, flowItemsOf } from '../flow/useFlowLabels'
 import { JobStageBar } from './JobStageBar'
+import { useJobNodes } from './useJobNodes'
+import { JobConversation, messageCounts } from '../Conversation/JobConversation'
+import { HandoverDialog } from '../Conversation/HandoverDialog'
+import { useConversation } from '@/hooks/useJobConversation'
+import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
 
 type View = 'flow' | 'simple'
@@ -54,6 +60,13 @@ export function JobSteps({ job, phone = false }: {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<FlowSteps | null>(null)
   const [open, setOpen] = useState<{ id: string; at: DOMRect } | null>(null)
+  // A step thread open in the side panel (its row), and the node being marked done (with a handover).
+  const thread = useOpenStepThread(job.id)
+  const setThread = (stageId: string | null) => (stageId ? openStepThread(job.id, stageId) : closeStepThread())
+  const [handover, setHandover] = useState<FlowNode | null>(null)
+  const nodesView = useJobNodes(job)
+  const { data: messages = [] } = useConversation(job.id)
+  const counts = useMemo(() => messageCounts(messages), [messages])
 
   const { data: mayEdit = false } = useQuery<boolean>({
     queryKey: ['may_edit_job_stages', job.id],
@@ -87,7 +100,8 @@ export function JobSteps({ job, phone = false }: {
     setError(null)
     try { await fn(); refresh(job.id) } catch (e) { setError(describeError(e)) } finally { setBusy(null) }
   }
-  const done = (n: FlowNode) => run(n.id, () => (flow ? markJobNodeDone(n.rowId ?? n.id) : markJobStageDone(job.id)))
+  // Mark done offers a handover note and file for the next person (§14.1 3); without them it is Mark done.
+  const done = (n: FlowNode) => setHandover(n)
   const save = () => run('save', async () => {
     await saveJobFlow(job.id, flowPayload(shown))
     setEditing(null)
@@ -145,10 +159,12 @@ export function JobSteps({ job, phone = false }: {
           {phone
             ? <FlowList nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
                 onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
+                onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
                 onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
                 onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
             : <FlowGraph nodes={shown} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
                 selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
+                onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
                 onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
                 onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />}
           {editing && <p className="text-sm text-ink-muted">{t('flow.editHelp')}</p>}
@@ -159,6 +175,45 @@ export function JobSteps({ job, phone = false }: {
         </>
       )}
       {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
+      {thread && (
+        <StepThreadPanel jobId={job.id} stageId={thread} view={nodesView} phone={phone} onClose={() => setThread(null)} />
+      )}
+      {handover && (
+        <HandoverDialog jobId={job.id} node={handover} view={nodesView} phone={phone}
+          onDone={() => { setHandover(null); refresh(job.id) }} onClose={() => setHandover(null)} />
+      )}
     </div>
+  )
+}
+
+/**
+ * A step's thread in a panel on the right (the phone: the whole screen):
+ * JobConversation held to one node. Escape or the close button closes it, and
+ * focus goes back to where it was.
+ */
+function StepThreadPanel({ jobId, stageId, view, phone, onClose }: {
+  jobId: string; stageId: string; view: ReturnType<typeof useJobNodes>; phone: boolean; onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    ref.current?.querySelector<HTMLElement>('button')?.focus()
+    return () => { back?.focus?.() }
+  }, [])
+  return (
+    <aside ref={ref} role="dialog" aria-modal="false" aria-label={t('chat.stepThread')}
+      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
+      className={`fixed z-[75] flex flex-col bg-bg-card shadow-panel ${phone ? 'inset-0' : 'inset-y-0 right-0 w-[min(440px,100vw)] border-l border-ink-faint/25'}`}>
+      <div className="flex items-center justify-between gap-2 border-b border-ink-faint/20 px-4 py-3">
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('chat.stepThread')}</p>
+        <button type="button" onClick={onClose} aria-label={t('chat.closeThread')}
+          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <X size={18} />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto p-4">
+        <JobConversation jobId={jobId} view={view} stageId={stageId} camera={phone} compact />
+      </div>
+    </aside>
   )
 }

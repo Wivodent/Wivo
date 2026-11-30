@@ -16,7 +16,8 @@ import type { AppNotification } from '../hooks/useNotifications'
 import { isSecurityNotice, isUpdateNotice } from '../hooks/useNotifications'
 
 export type NotificationTarget =
-  | { to: 'job'; jobId: string }
+  /** `conversation`: open its Conversation tab; `stageId`: and that step's thread (sql/160). */
+  | { to: 'job'; jobId: string; conversation?: boolean; stageId?: string }
   | { to: 'order'; orderId: string }
   | { to: 'requests' }
   | { to: 'settings'; group?: 'turvalisus' }
@@ -28,6 +29,9 @@ export type NotificationTarget =
 const PARTNER_KINDS = new Set(['job_shared', 'stage_handover', 'files_added', 'question'])
 /** The Network's notices about one order. */
 const ORDER_KINDS = new Set(['client_order', 'client_message', 'client_review', 'client_fit', 'delivery_problem', 'client_price'])
+
+/** The team's own talk on a job (sql/160): never a partner's. */
+const CONVERSATION_KINDS = new Set(['mention', 'step_message', 'step_handover'])
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -48,6 +52,11 @@ export function notificationTarget(
   if (n.kind === 'invoice_ready') {
     const invoice = n.detail?.invoice
     return typeof invoice === 'string' && UUID.test(invoice) ? { to: 'invoice', invoiceId: invoice } : null
+  }
+  // sql/160: a mention, a step message or a handover opens the job at its conversation (and the step's thread).
+  if (CONVERSATION_KINDS.has(n.kind) && n.job_id && ctx.isOwnJob(n.job_id)) {
+    const stage = n.detail?.stage
+    return { to: 'job', jobId: n.job_id, conversation: true, ...(typeof stage === 'string' && UUID.test(stage) ? { stageId: stage } : {}) }
   }
   if (n.job_id && ctx.isOwnJob(n.job_id)) return { to: 'job', jobId: n.job_id }
   if (PARTNER_KINDS.has(n.kind) && n.job_id && ctx.partnersOn) return { to: 'partner' }

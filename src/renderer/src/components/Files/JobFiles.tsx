@@ -7,6 +7,7 @@
  * and never delete — the same rule the database enforces; the screen only
  * avoids offering what would be refused.
  */
+import { usePipeline } from '../../context/PipelineContext'
 import { useRealtimeInvalidate } from '../../hooks/useRealtimeInvalidate'
 import { useEffect, useRef, useState } from 'react'
 import { format } from 'date-fns'
@@ -39,6 +40,9 @@ interface JobFileRow {
   uploaded_by_org_name: string | null
   supersedes: string | null
   completed: boolean
+  /** The step it was sent on (a step thread or a handover, sql/160); absent before it. */
+  job_stage_id?: string | null
+  stage_key?: string | null
 }
 
 const ALL_TYPES: JobFileType[] = ['scan', 'photo', 'xray', 'print', 'design', 'other', 'ct', 'project']
@@ -53,9 +57,9 @@ export const fileTypeLabel = (type: JobFileType): string => ({
 const sizeText = (n: number): string =>
   n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
 
-export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: boolean }) {
-  const qc = useQueryClient()
-  const { data: files = [], error } = useQuery<JobFileRow[]>({
+/** A job's files (job_files, sql/072; with the step each was sent on from sql/160). One query, shared with the Files tab's count. */
+export function useJobFileList(jobId: string) {
+  return useQuery<JobFileRow[]>({
     queryKey: ['job_files', jobId],
     queryFn: async () => {
       const { data, error: err } = await supabase.rpc('job_files', { p_job: jobId })
@@ -66,6 +70,11 @@ export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: 
       return (data ?? []) as JobFileRow[]
     },
   })
+}
+
+export function JobFiles({ jobId, partner = false }: { jobId: string; partner?: boolean }) {
+  const qc = useQueryClient()
+  const { data: files = [], error } = useJobFileList(jobId)
   // A file added, replaced or removed on another computer shows here at once
   // (2.2.4). Not on a partner's screen: the lab's file rows are not theirs to
   // read, so no event would come; their list is the job_files function's.
@@ -269,6 +278,7 @@ function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDel
 }) {
   const viewable = viewKind(f.file_name) !== null
   const [open, setOpen] = useState(false)
+  const { stageMap } = usePipeline()
   return (
     <li className="rounded-lg border border-ink-faint/15 px-3 py-2 text-xs">
       <div className="flex items-center gap-2">
@@ -285,6 +295,11 @@ function FileRow({ f, preview, history, canDelete, canVersion, onDownload, onDel
           </>
         )}
         <span className="rounded bg-bg-sidebar px-1.5 py-0.5 text-ink-soft">{fileTypeLabel(f.type)}</span>
+        {f.stage_key && (
+          <span className="rounded-full border border-accent/40 px-1.5 py-0.5 font-semibold text-accent-dark" title={t('files.sentOnStep')}>
+            {stageMap[f.stage_key]?.label ?? f.stage_key}
+          </span>
+        )}
         <span className="text-ink-muted">{sizeText(f.size)}</span>
         <span className="ml-auto flex items-center gap-2 text-ink-muted">
           {history.length > 0 && (

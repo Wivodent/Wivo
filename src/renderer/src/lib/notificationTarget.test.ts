@@ -22,6 +22,14 @@ describe('where a bell notice goes', () => {
     expect(notificationTarget(n('problem_resolved', JOB), own)).toEqual({ to: 'job', jobId: JOB })
     expect(notificationTarget(n('received_reminder', JOB), own)).toEqual({ to: 'job', jobId: JOB })
   })
+  it('a mention, a step message or a handover opens the job at its Conversation, and the step thread (sql/160)', () => {
+    const STAGE = '33333333-3333-4333-8333-333333333333'
+    expect(notificationTarget(n('mention', JOB, { message: 'm' }), own)).toEqual({ to: 'job', jobId: JOB, conversation: true })
+    expect(notificationTarget(n('step_message', JOB, { stage: STAGE, stage_key: 'disain' }), own)).toEqual({ to: 'job', jobId: JOB, conversation: true, stageId: STAGE })
+    expect(notificationTarget(n('step_handover', JOB, { stage: STAGE, from_key: 'a', to_key: 'b' }), own)).toEqual({ to: 'job', jobId: JOB, conversation: true, stageId: STAGE })
+    // Never a partner's: a job not ours goes nowhere.
+    expect(notificationTarget(n('mention', 'not-ours'), own)).toBeNull()
+  })
   it('a request to connect opens Orders at "Asking to connect"', () => {
     expect(notificationTarget(n('client_request', null, { client: 'x' }), own)).toEqual({ to: 'requests' })
   })
