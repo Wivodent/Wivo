@@ -216,7 +216,7 @@ describe('leak test: nothing that identifies the patient reaches a partner, thro
   /** Every function a partner can call that reads or acts on a shared job. */
   const COVERED = [
     'confirm_job_file', 'confirm_job_file_preview', 'job_file_name', 'job_files', 'job_thread', 'move_job_stage',
-    'move_revision_stage', 'open_partner_job', 'partner_jobs', 'post_job_comment', 'preview_slot_open',
+    'move_revision_stage', 'open_partner_job', 'partner_jobs', 'post_job_comment', 'post_job_message', 'preview_slot_open',
     'register_job_file', 'request_file_download', 'request_job_previews', 'resolve_question', 'set_job_file_preview',
     'share_job', 'unshare_job', 'upload_slot_open',
   ]
@@ -270,6 +270,7 @@ describe('leak test: nothing that identifies the patient reaches a partner, thro
       await run(`select * from public.request_job_previews($1)`, [j])
       await run(`select public.resolve_question($1)`, [q.id])
       await run(`select public.post_job_comment($1, 'design attached', false)`, [j])
+      await run(`select public.post_job_message($1, 'design attached', false, null, null, '{}')`, [j])
       await run(`select * from public.register_job_file($1, 'design', $2, 10, 'model/stl', 'stl')`, [j, SHA])
       await run(`select public.confirm_job_file($1)`, [f.id])
       await run(`select public.set_job_file_preview($1)`, [f.id])
