@@ -18,7 +18,7 @@ import { flowForCreate, doersForCreate } from './case/useCaseFlow'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { quoteJob } from '@shared/pricing/quote'
-import { todayISO, type NewJobStateInit } from '@shared/wizard'
+import { todayISO, type NewJobStateInit, type WizardPatient } from '@shared/wizard'
 import type { Job, StageKey } from '@/types/job'
 import { useSettings, useWorkTypes } from '@/stores/useSettings'
 import { useWizardPriceBook } from './case/useWizardPriceBook'
@@ -53,10 +53,13 @@ export interface NewJobWizardProps {
    * type"). The job is kept as a draft first, and comes back on the next open.
    */
   onOpenWorkType?: (nimi: string) => void
+  /** The patient card's "New job" / "New job on 21": the patient, linked, and the teeth to select. */
+  initialPatient?: WizardPatient
+  initialTeeth?: number[]
 }
 
 export function NewJobWizard({
-  open, initialDate, onClose, onCreated, onOpenWorkType,
+  open, initialDate, onClose, onCreated, onOpenWorkType, initialPatient, initialTeeth,
 }: NewJobWizardProps): JSX.Element | null {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
@@ -81,11 +84,12 @@ export function NewJobWizard({
       time: time ? time.slice(0, 5) : undefined,
       date: backdated ? deadline : undefined,
       machine: settings.defaultMachine || null,
+      ...(initialPatient ? { patient: initialPatient, teeth: initialTeeth } : {}),
     }
     // Only the values the wizard is SEEDED with. Re-running this on a settings
     // change would reset a machine the user had already picked by hand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialDate])
+  }, [initialDate, initialPatient, initialTeeth])
 
   const wizard = useNewJobWizard(init)
   // An update restart waits for typed-in work (lib/restartGuard).

@@ -38,7 +38,7 @@ import { openStepThread } from '@/lib/stepThread'
 import type { JobNodesView } from '../JobDetail/useJobNodes'
 import { ItemDots, tint } from '../flow/FlowGraph'
 
-interface JobFileRow {
+export interface JobFileRow {
   id: string
   type: JobFileType
   version: number
@@ -71,9 +71,14 @@ const sizeText = (n: number): string =>
 
 /** A job's files (job_files, sql/072; with the step each was sent on from sql/160). One query, shared with the Files tab's count. */
 export function useJobFileList(jobId: string) {
-  return useQuery<JobFileRow[]>({
+  return useQuery<JobFileRow[]>(jobFileListQuery(jobId))
+}
+
+/** The same query, for many jobs at once (the patient card's files: useQueries). */
+export function jobFileListQuery(jobId: string) {
+  return {
     queryKey: ['job_files', jobId],
-    queryFn: async () => {
+    queryFn: async (): Promise<JobFileRow[]> => {
       const { data, error: err } = await supabase.rpc('job_files', { p_job: jobId })
       if (err) {
         if (err.code === 'PGRST202' || err.code === '42883') return [] // sql/072 not applied yet
@@ -81,7 +86,7 @@ export function useJobFileList(jobId: string) {
       }
       return (data ?? []) as JobFileRow[]
     },
-  })
+  }
 }
 
 /** Where a file came from: the step it is on, and the thread whose message brought it. */

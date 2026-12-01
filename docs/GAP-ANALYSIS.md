@@ -119,7 +119,7 @@ names in `sql/070`.
 | Signed note immutable; amendments with reason (`visit_note_amendment`) | missing | — | — |
 | Share one entry with a job (`visit_note_share`) | missing | — | Also an open follow-up of the 2.1 privacy work. |
 | `job_file.teeth` | missing | `sql/072` has no `teeth` column | Column + tagging UI. |
-| Tooth chart in two layers (crown, root) | partial | `patient_teeth` with one 4-state status per tooth (`sql/003`), `Patients/ToothStatusPanel.tsx`, derived from jobs (`Patients/derive.ts`) | Two layers, new states. |
+| Tooth chart in two layers (crown, root) | partial | `patient_teeth` with one 4-state status per tooth (`sql/003`), the patient card's mouth map built from every job (`Patients/mouthToday.ts`, `PatientMouthTab.tsx`), hand marks on the selected tooth | Two layers, new states. |
 | `patient_component` (implant, abutment, bone; maker, system, size, lot) | missing | — | All. |
 | Component created automatically from stock use | missing | — | Needs Phase 2. |
 | "Done elsewhere" manual entries | missing | — | — |

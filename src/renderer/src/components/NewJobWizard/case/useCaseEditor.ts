@@ -15,7 +15,7 @@
  *   - A BRUSH: set its options, then click or sweep teeth to paint. The brush
  *     stays until another is chosen.
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { NewJobState } from '@shared/wizard'
 import { wizardFieldsFromCase, keepDesignSplit } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -66,7 +66,13 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   const kase: CaseState = state.case ?? EMPTY_CASE
   const [past, setPast] = useState<CaseState[]>([])
   const [future, setFuture] = useState<CaseState[]>([])
-  const [selection, setSelection] = useState<number[]>([])
+  // "New job on 21" from the patient card: that tooth selected when the step opens, read once.
+  const [selection, setSelection] = useState<number[]>(() => state.selectTeeth ?? [])
+  useEffect(() => {
+    if (state.selectTeeth) patch({ selectTeeth: undefined })
+    // Once, on opening: the seed is cleared so a later return to the step starts empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [anchor, setAnchor] = useState<number | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [brush, setBrushState] = useState<Brush>('select')

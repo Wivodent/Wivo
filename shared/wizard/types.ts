@@ -224,6 +224,12 @@ export interface NewJobState {
   pricing: WizardPricing
   currentStep: StepId
   status: WizardStatus
+  /**
+   * Teeth to have selected when the case step opens ("New job on 21" on the
+   * patient card, Kevin 2026-12-01). Read once by the case step, then
+   * cleared; not user data (the wizard's dirty check leaves it out).
+   */
+  selectTeeth?: number[]
 }
 
 export interface NewJobStateInit {
@@ -235,6 +241,10 @@ export interface NewJobStateInit {
   time?: string
   /** settings.defaultMachine. */
   machine?: string | null
+  /** The patient card's "New job": this patient, already linked. */
+  patient?: WizardPatient
+  /** With `patient`: the teeth to have selected on the case step. */
+  teeth?: number[]
 }
 
 /**
@@ -334,7 +344,8 @@ export function createEmptyNewJobState(init: NewJobStateInit = {}): NewJobState 
     impressionType: null,
     productionMethod: null,
     switches: {},
-    patient: null,
+    patient: init.patient ?? null,
+    ...(init.teeth?.length ? { selectTeeth: [...init.teeth] } : {}),
     orderSource: null,
     orderDoctor: null,
     optionsByType: {},

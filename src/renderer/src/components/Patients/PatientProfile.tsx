@@ -11,8 +11,9 @@ import { PatientHeaderCard } from './PatientHeaderCard'
 import { PatientExport } from './PatientExport'
 import { PatientStatStrip } from './PatientStatStrip'
 import { RavikaartPanel } from './RavikaartPanel'
-import { ToothStatusPanel } from './ToothStatusPanel'
-import { JobHistoryPanel } from './JobHistoryPanel'
+import { PatientMouthTab } from './PatientMouthTab'
+import { PatientTabs, type PatientTab } from './PatientTabs'
+import { PatientFilesPanel } from './PatientFilesPanel'
 import { InvoicesPanel } from './InvoicesPanel'
 import { NotesPanel } from './NotesPanel'
 import { LastModifiedPanel } from './LastModifiedPanel'
@@ -33,6 +34,8 @@ interface PatientProfileProps {
   // Reported upward so switching patients mid-edit can warn instead of silently
   // discarding a half-written ravikaart entry.
   onDirtyChange?: (dirty: boolean) => void
+  /** Add Job for this patient, with these teeth selected; absent without jobs.write. */
+  onNewJob?: (teeth: number[]) => void
   onBack: () => void
   actionError?: string | null
   onDismissError?: () => void
@@ -81,9 +84,12 @@ function formFromPatient(p: Patient): PatientInput {
  * re-seeding on that echo would wipe whatever the user was typing.
  */
 export function PatientProfile({
-  patient, jobs, onJobClick, onRevisionClick, onJobNoteClick, onDeleted, onError, onDirtyChange, onBack,
+  patient, jobs, onJobClick, onRevisionClick, onJobNoteClick, onDeleted, onError, onDirtyChange, onNewJob, onBack,
   actionError, onDismissError
 }: PatientProfileProps) {
+  // Two tabs (the boards PatientMouth and PatientInfo, Kevin 2026-12-01): the
+  // mouth and its history first, then the details and visits.
+  const [tab, setTab] = useState<PatientTab>('mouth')
   const updatePatient = useUpdatePatient()
   const deletePatient = useDeletePatient()
 
@@ -109,7 +115,11 @@ export function PatientProfile({
   const orderRefs = useMemo(() => buildOrderRefs(patient, patientJobs), [patient, patientJobs])
   const { data: payments = [] } = usePayments()
   // Invoices and payments: payments.read only (sql/102).
-  const money = usePermissions().can('payments.read')
+  const perms = usePermissions()
+  const money = perms.can('payments.read')
+  // The patient's visits: visits.read to see them, visits.write to book or change one.
+  const canVisits = perms.can('visits.read')
+  const canBook = perms.can('visits.write')
   const { data: invoices = [] } = useInvoices()
 
   // A payment belongs to this patient if it settles one of their jobs or one of
@@ -238,41 +248,44 @@ export function PatientProfile({
 
         <PatientExport patient={patient} jobs={jobs} />
 
-        {/* The three working surfaces, side by side: medical | production |
-            anatomy — 30/40/30. Job history gets the widest column because that
-            is where the technician actually spends their time. Dropping the
-            patient list freed the width that makes this fit; below xl there is
-            not enough for three, so they stack. */}
-        <div className="grid grid-cols-1 xl:grid-cols-10 gap-4 items-start">
-          <div className="xl:col-span-3">
-            <RavikaartPanel patient={patient} editing={editing} form={form} onField={onField} />
-          </div>
-          <div className="xl:col-span-4">
-            <JobHistoryPanel
-              jobs={patientJobs}
-              orderRefs={orderRefs}
-              onJobClick={onJobClick}
-              onRevisionClick={onRevisionClick}
-            />
-          </div>
-          <div className="xl:col-span-3">
-            <ToothStatusPanel patient={patient} patientJobs={patientJobs} onError={onError} />
-          </div>
+        <PatientTabs tab={tab} onTab={setTab} />
+
+        {/* Mouth & history: the mouth today from every job, a tooth's history, all jobs. */}
+        <div role="tabpanel" id="patient-tab-mouth" aria-labelledby="patient-tab-mouth-btn" hidden={tab !== 'mouth'}>
+          {tab === 'mouth' && (
+            <PatientMouthTab patient={patient} patientJobs={patientJobs} orderRefs={orderRefs}
+              onJobClick={onJobClick} onRevisionClick={onRevisionClick} onNewJob={onNewJob} onError={onError} />
+          )}
         </div>
 
-        {/* Bottom row 50 / 25 / 25 */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
-          <div className="lg:col-span-2">
-            <NotesPanel
-              patient={patient}
-              patientJobs={patientJobs}
-              orderRefs={orderRefs}
-              onError={onError}
-              onOpenJobNote={onJobNoteClick}
-            />
-          </div>
-          {money && <InvoicesPanel stats={stats} payments={patientPayments} />}
-          <LastModifiedPanel patient={patient} patientJobs={patientJobs} />
+        {/* Details & visits: health (Art. 9), notes, visits, money, files, last change. The
+            identity and contact fields are in the header above, where they are edited. */}
+        <div role="tabpanel" id="patient-tab-details" aria-labelledby="patient-tab-details-btn" hidden={tab !== 'details'}
+          className="space-y-4">
+          {tab === 'details' && (
+            <>
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+                <RavikaartPanel patient={patient} editing={editing} form={form} onField={onField} />
+                {canVisits && (
+                  <VisitsPanel patient={patient}
+                    onVisitClick={v => { if (canBook) setVisitForm({ visit: v }) }}
+                    onAddVisit={canBook ? () => setVisitForm({ visit: null }) : undefined} />
+                )}
+                <NotesPanel
+                  patient={patient}
+                  patientJobs={patientJobs}
+                  orderRefs={orderRefs}
+                  onError={onError}
+                  onOpenJobNote={onJobNoteClick}
+                />
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                {money && <InvoicesPanel stats={stats} payments={patientPayments} />}
+                <PatientFilesPanel jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick} />
+                <LastModifiedPanel patient={patient} patientJobs={patientJobs} />
+              </div>
+            </>
+          )}
         </div>
       </div>
 

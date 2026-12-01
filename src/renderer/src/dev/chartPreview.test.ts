@@ -24,7 +24,7 @@ describe('the chart preview stays out of every build', () => {
 
   it('no app code imports the preview', () => {
     const src = join(ROOT, 'src/renderer/src')
-    const importers = files(src).filter(f => !f.includes(`${join('src', 'dev')}`) && /dev\/(chartPreview|networkPreview|previewNetwork|previewSettings)/.test(readFileSync(f, 'utf8')))
+    const importers = files(src).filter(f => !f.includes(`${join('src', 'dev')}`) && /dev\/(chartPreview|networkPreview|previewNetwork|previewSettings|previewPatient)/.test(readFileSync(f, 'utf8')))
     expect(importers).toEqual([])
   })
 })

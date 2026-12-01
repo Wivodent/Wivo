@@ -148,6 +148,13 @@ function sanitize(
     seededDeadline = init.deadline
   }
 
+  // The patient card's "New job on 21": its patient and tooth, unless the
+  // draft is another patient's (that draft is not overwritten; it opens as it was).
+  if (init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {
+    merged.patient = init.patient
+    if (init.teeth?.length) merged.selectTeeth = [...init.teeth]
+  }
+
   // A draft saved before 2.3.2 carries its work in the per-type fields only:
   // read into a case (shared/case/legacy), so step 2 shows what it said, and
   // its step number (one of six) starts again at 1.
@@ -174,7 +181,7 @@ function sanitize(
 /** Navigation and status are not user data — moving between steps is not an
  *  unsaved change, and the close dialog must not claim it is. */
 const dataOf = (s: NewJobState): string => {
-  const { currentStep: _step, status: _status, ...data } = s
+  const { currentStep: _step, status: _status, selectTeeth: _select, ...data } = s
   return JSON.stringify(data)
 }
 

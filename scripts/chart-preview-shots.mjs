@@ -37,6 +37,7 @@ function windowFor(state) {
   if (state === 'addjob-narrow') return '1100,1900'
   if (state === 'addjob-full-hd') return '1920,1200'
   if (state.startsWith('addjob-')) return '1440,1250'
+  if (state.startsWith('patient-')) return '1440,1500'
   if (state === 'flow-phone') return '440,1500'
   if (state === 'flow-fit') return '980,620'
   return state.startsWith('flow-') ? '1480,620' : '880,1500'

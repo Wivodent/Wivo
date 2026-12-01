@@ -12,7 +12,8 @@ import { t } from '@/lib/i18n'
 interface VisitsPanelProps {
   patient: Patient
   onVisitClick: (visit: Visit) => void
-  onAddVisit: () => void
+  /** Absent without visits.write: no button. */
+  onAddVisit?: () => void
 }
 
 export function VisitsPanel({ patient, onVisitClick, onAddVisit }: VisitsPanelProps) {
@@ -39,7 +40,7 @@ export function VisitsPanel({ patient, onVisitClick, onAddVisit }: VisitsPanelPr
     <PanelCard
       title={t('patients.vISITS')}
       icon={CalendarClock}
-      action={
+      action={onAddVisit && (
         <button
           onClick={onAddVisit}
           className="flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
@@ -47,7 +48,7 @@ export function VisitsPanel({ patient, onVisitClick, onAddVisit }: VisitsPanelPr
           <Plus size={11} />
           {t('patients.addVisit')}
         </button>
-      }
+      )}
     >
       {isError ? (
         <p className="text-[11px] text-orange-700 bg-orange-50 border border-orange-200 rounded-lg p-2">

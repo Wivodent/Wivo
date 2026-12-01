@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react'
+import type { WizardPatient } from '@shared/wizard'
 import { isMenuPlace } from '@shared/permissions'
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
 import { AnimatePresence } from 'framer-motion'
@@ -111,6 +112,8 @@ function AppContent() {
   // six-step state, its own draft and its own insert.
   const [wizardOpen, setWizardOpen] = useState(false)
   const [wizardDate, setWizardDate] = useState<string | undefined>()
+  // The patient card's "New job on 21": the patient and the teeth Add Job starts with.
+  const [wizardSeed, setWizardSeed] = useState<{ patient: WizardPatient; teeth: number[] } | undefined>()
   const [bottomJob, setBottomJob] = useState<Job | null>(null)
   const [bottomRevisionId, setBottomRevisionId] = useState<string | undefined>()
   // One search box in the top bar, shared by the views that filter (R7) — each
@@ -188,7 +191,11 @@ function AppContent() {
   // means the user is filling a form on top of another form.
   const openNew = useCallback(() => {
     setPanelJob(null); setPanelRevisionId(undefined); setPanelNoteId(undefined); setNewJobDate(undefined)
-    setWizardDate(undefined); setWizardOpen(true)
+    setWizardDate(undefined); setWizardSeed(undefined); setWizardOpen(true)
+  }, [])
+  const openNewForPatient = useCallback((patient: { id: string; nimi: string }, teeth: number[]) => {
+    setPanelJob(null); setPanelRevisionId(undefined); setPanelNoteId(undefined); setNewJobDate(undefined)
+    setWizardDate(undefined); setWizardSeed({ patient: { name: patient.nimi, patientId: patient.id }, teeth }); setWizardOpen(true)
   }, [])
   const openEdit = useCallback((job: Job) => { setPanelJob(job); setPanelRevisionId(undefined); setPanelNoteId(undefined) }, [])
   // A search result opens in the panel, from any view. The box is emptied once
@@ -205,12 +212,12 @@ function AppContent() {
   // job's DEADLINE, which is what the wizard seeds from it.
   const openNewOnDate = useCallback((isoDatetime: string) => {
     setPanelJob(null); setPanelRevisionId(undefined); setPanelNoteId(undefined); setNewJobDate(undefined)
-    setWizardDate(isoDatetime); setWizardOpen(true)
+    setWizardDate(isoDatetime); setWizardSeed(undefined); setWizardOpen(true)
   }, [])
 
   const closeWizard = useCallback(() => {
     // The wizard has already cleared the unsaved-changes dialog by this point.
-    setWizardOpen(false); setWizardDate(undefined)
+    setWizardOpen(false); setWizardDate(undefined); setWizardSeed(undefined)
   }, [])
 
   // "Not a bridge? Change type": the wizard has kept the job as a draft; open
@@ -587,6 +594,7 @@ function AppContent() {
               onJobClick={openEdit}
               onRevisionClick={openEditWithRevision}
               onJobNoteClick={openJobNote}
+              onNewJob={can('jobs.write') ? openNewForPatient : undefined}
               search={search}
               onSearchChange={setSearch}
               focusPatientId={focusPatientId}
@@ -636,6 +644,8 @@ function AppContent() {
           <NewJobWizard
             open
             initialDate={wizardDate}
+            initialPatient={wizardSeed?.patient}
+            initialTeeth={wizardSeed?.teeth}
             onClose={closeWizard}
             onCreated={handleWizardCreated}
             onOpenWorkType={openWorkTypeSettings}

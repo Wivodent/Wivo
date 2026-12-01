@@ -14,6 +14,8 @@ interface PatientsViewProps {
   onJobClick: (job: Job) => void
   onRevisionClick?: (job: Job, revisionId: string) => void
   onJobNoteClick?: (job: Job, noteId: string) => void
+  /** Add Job for this patient, with these teeth selected (the patient card). */
+  onNewJob?: (patient: { id: string; nimi: string }, teeth: number[]) => void
   // Set when another view asked to open a specific patient (a visit, a job).
   // Cleared through onFocusHandled so returning to Patsiendid later does not
   // force the same patient open again.
@@ -32,7 +34,7 @@ interface PatientsViewProps {
  * already finished using — they picked a patient, so the page belongs to them.
  */
 export function PatientsView({
-  jobs, onJobClick, onRevisionClick, onJobNoteClick, search, onSearchChange,
+  jobs, onJobClick, onRevisionClick, onJobNoteClick, onNewJob, search, onSearchChange,
   focusPatientId, onFocusHandled
 }: PatientsViewProps) {
   const { data: patients = [], isLoading, isError, error } = usePatients()
@@ -130,6 +132,7 @@ export function PatientsView({
       jobs={jobs}
       onJobClick={onJobClick}
       onRevisionClick={onRevisionClick}
+      onNewJob={onNewJob ? (teeth: number[]) => onNewJob(selected, teeth) : undefined}
       onJobNoteClick={onJobNoteClick}
       onBack={goBack}
       onDeleted={() => { setProfileDirty(false); setSelectedId(null) }}

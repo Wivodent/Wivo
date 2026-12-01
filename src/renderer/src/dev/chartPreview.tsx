@@ -38,6 +38,13 @@ import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
 import { useCaseCatalog, useWorkTypes } from '@/stores/useSettings'
 import { t } from '@/lib/i18n'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { PipelineProvider } from '../context/PipelineContext'
+import { PatientMouthTab } from '../components/Patients/PatientMouthTab'
+import { PatientTabs } from '../components/Patients/PatientTabs'
+import { buildOrderRefs } from '../components/Patients/derive'
+import type { Patient } from '../types/patient'
+import { PREVIEW_JOBS, PREVIEW_PATIENT_ID } from './previewPatient'
 import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
 import { buildFlow, mergeNodes, nodeStates, setNodeSkipped, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
@@ -63,6 +70,8 @@ interface Preview {
    * Not drawn: the chart's toolbar and legend, and the flow under it.
    */
   addJob?: { brush?: Brush }
+  /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open. */
+  patient?: { tooth?: number }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -128,6 +137,8 @@ export const PREVIEWS: Record<string, Preview> = {
   'addjob-brush': { title: 'Add Job, wide: the bridge brush: its kinds on the left, material and shade on the right', kase: TEST_JOB, mode: 28, addJob: { brush: 'bridge' } },
   'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
+  'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
+  'patient-tooth': { title: 'Patient card, Mouth & history: tooth 21 (the 2019 crown, the bridge in production), its files and New job', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
   'flow-split': { title: 'Case flow, Add Job, as built: every item its own lane; same step, same doer: "Do together"', kase: EMPTY_CASE, mode: 28, flow: { nodes: buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN], edit: true } },
   'flow-plan': { title: 'Case flow, Add Job: put together by hand (two designs, a branch, merged at glazing), one skipped', kase: EMPTY_CASE, mode: 28,
     flow: { nodes: (() => { const n = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER); return buildFlow(setNodeSkipped(sharedSteps, n.find(x => x.stageKey === 'freesimine')!, true), ['V', 'C'], FLOW_ORDER) })(), items: [VENEERS, CROWN], edit: true } },
@@ -207,6 +218,16 @@ function Page() {
       </main>
     )
   }
+  if (p.patient) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page min-h-screen space-y-4 px-6 py-5">
+          <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <PatientPreview tooth={p.patient.tooth} />
+        </div>
+      </main>
+    )
+  }
   if (p.addJob) {
     return (
       <main className="theme-page min-h-screen bg-bg">
@@ -234,6 +255,21 @@ function Page() {
           chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />}
       </div>
     </main>
+  )
+}
+
+/** The patient card's tabs and its Mouth & history tab, on made-up jobs (dev/previewPatient). */
+function PatientPreview({ tooth }: { tooth?: number }) {
+  const [client] = useState(() => new QueryClient())
+  const patient = { id: PREVIEW_PATIENT_ID, nimi: 'Anna Sample' } as Patient
+  const refs = useMemo(() => buildOrderRefs(patient, PREVIEW_JOBS), [])
+  return (
+    <QueryClientProvider client={client}>
+      <PipelineProvider>
+        <PatientTabs tab="mouth" onTab={() => {}} />
+        <PatientMouthTab patient={patient} patientJobs={PREVIEW_JOBS} orderRefs={refs} onJobClick={() => {}} onNewJob={() => {}} onError={() => {}} initialTooth={tooth} />
+      </PipelineProvider>
+    </QueryClientProvider>
   )
 }
 
