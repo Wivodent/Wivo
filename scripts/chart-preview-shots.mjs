@@ -32,6 +32,16 @@ const only = process.env.STATES ? process.env.STATES.split(',').map(x => x.trim(
 const states = [...src.slice(src.indexOf('export const PREVIEWS')).matchAll(/^  '([a-z0-9-]+)': \{/gm)].map(m => m[1])
   .filter(s => !only || only.includes(s))
 
+/** The window per state: Add Job at a laptop's 1440 (wide from 1280), a full HD screen, and below 1280 (one column). */
+function windowFor(state) {
+  if (state === 'addjob-narrow') return '1100,1900'
+  if (state === 'addjob-full-hd') return '1920,1200'
+  if (state.startsWith('addjob-')) return '1440,1250'
+  if (state === 'flow-phone') return '440,1500'
+  if (state === 'flow-fit') return '980,620'
+  return state.startsWith('flow-') ? '1480,620' : '880,1500'
+}
+
 // Async: the Vite server runs in this same process and must keep answering the browser.
 const run = (args) => promisify(execFile)(browser, args, { timeout: 120000 })
 
@@ -48,7 +58,7 @@ for (const state of states) {
     const file = join(OUT, `${state}-${theme === 'hele' ? 'light' : 'contrast'}.png`)
     await run([
       '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars',
-      `--window-size=${state === 'flow-phone' ? '440,1500' : state === 'flow-fit' ? '980,620' : state.startsWith('flow-') ? '1480,620' : '880,1500'}`, `--screenshot=${file}`,
+      `--window-size=${windowFor(state)}`, `--screenshot=${file}`,
       `${base}?state=${state}&theme=${theme}`,
     ])
     console.log(file)

@@ -16,11 +16,13 @@ export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify('preview') },
   resolve: {
-    alias: {
-      '@renderer': resolve('src/renderer/src'),
-      '@': resolve('src/renderer/src'),
-      '@shared': resolve('shared'),
-    },
+    alias: [
+      // No database here: the settings store's hooks with the defaults (the Add Job states' panel reads them).
+      { find: /^(?:@\/|@renderer\/|(?:\.\.?\/)+)stores\/useSettings$/, replacement: resolve('src/renderer/src/dev/previewSettings.ts') },
+      { find: '@renderer', replacement: resolve('src/renderer/src') },
+      { find: '@shared', replacement: resolve('shared') },
+      { find: '@', replacement: resolve('src/renderer/src') },
+    ],
   },
   css: { postcss: resolve('postcss.config.cjs') },
   server: { port: 5180, strictPort: true, open: false },

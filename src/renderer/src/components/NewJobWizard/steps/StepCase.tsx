@@ -1,7 +1,9 @@
 /**
  * Step 2 — Teeth & work (docs/ADD-JOB-PLAN.md §2): the case.
  *
- *   rail of brushes │ the chart, its toolbar, quick jobs, Case details │ panel
+ *   brushes │ what is made, Case details │ the chart and its toolbar │ how it is made
+ *
+ * on a wide screen; one column on a narrower one (CaseColumns).
  *
  * Both ways work on the same screen: select teeth and say what they are, or
  * choose a brush and paint. Every change is one Undo step. The case is saved
@@ -29,6 +31,8 @@ import { useCaseEditor, type Brush } from '../case/useCaseEditor'
 import { CaseChart } from '../case/CaseChart'
 import { CaseRail, RAIL, brushLabel } from '../case/CaseRail'
 import { CasePanel, type JobFinish } from '../case/CasePanel'
+import { CaseColumns } from '../case/CaseColumns'
+import { useWideScreen } from '@/hooks/useWideScreen'
 import { CaseDetails } from '../case/CaseDetails'
 import { QuickJobsButton } from '../case/QuickJobs'
 import { ToothMenu, type ToothMenuActions } from '../case/ToothMenu'
@@ -54,6 +58,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
   const book = useWizardPriceBook(state)
   const [mirror, toggleMirror] = useOdontogramMirrorToggle()
   const view = useOdontogramView()
+  const wide = useWideScreen()
   const show3d = view === '3d' && canDraw3d()
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
   const [said, setSaid] = useState('')
@@ -141,19 +146,42 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
   const selectRow = (row: readonly number[]) => editor.setSelection([...row])
   const brushHelp = (b: Brush) => b === 'select' ? t('caseEditor.selectHint') : t('caseEditor.brushOn', { brush: brushLabel(b) })
 
+  const details = (
+    <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
+      <CaseDetails
+        items={kase.items}
+        missing={kase.missing}
+        colorOf={colorOf}
+        catalog={catalog}
+        book={book}
+        steps={steps}
+        stepsOf={flow.ready ? stepsOf : undefined}
+        activeId={editor.activeId}
+        onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
+        onCopyFrom={copyFrom}
+        onRemove={id => editor.commit(removeItem(kase, id))}
+      />
+      {warnings.length > 0 && (
+        <ul className="space-y-1">
+          {warnings.map((w, i) => <li key={i} className="text-sm text-amber-700">{w.message}</li>)}
+        </ul>
+      )}
+    </SectionCard>
+  )
+
   return (
     <div ref={rootRef} className="flex flex-col gap-5">
-      {/* The chart gets most of the width: the brushes on its left, the help or the item and Case details on its right. */}
-      <div className="grid gap-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(360px,460px)] items-start">
-        {/* The rail: vertical beside the chart on a wide screen, a row above it otherwise. */}
-        <div className="hidden xl:block sticky top-0">
-          <CaseRail brush={editor.brush} onBrush={editor.setBrush} footer={<QuickJobsButton editor={editor} />} />
-        </div>
-        <div className="xl:hidden">
-          <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} />} />
-        </div>
-
-        <div className="flex flex-col gap-3 min-w-0">
+      {/* Wide: brushes │ what is made, Case details │ the chart │ how it is made. Narrower: one column (CaseColumns). */}
+      <CaseColumns
+        wide={wide}
+        rail={vertical => (
+          <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={vertical} footer={<QuickJobsButton editor={editor} vertical={vertical} />} />
+        )}
+        what={<CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} part="what" />}
+        how={<CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} part="how" />}
+        panel={<CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />}
+        details={details}
+        chart={<>
           {/* Toolbar */}
           <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('caseEditor.chartTools')}>
             <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.upper)}>{t('caseEditor.upper')}</button>
@@ -230,34 +258,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
               {caseErrors.map((e, i) => <li key={i} className="text-base font-medium text-rose-600">{e.message}</li>)}
             </ul>
           )}
-
-
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4">
-          <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />
-          <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
-            <CaseDetails
-              items={kase.items}
-              missing={kase.missing}
-              colorOf={colorOf}
-              catalog={catalog}
-              book={book}
-              steps={steps}
-              stepsOf={flow.ready ? stepsOf : undefined}
-              activeId={editor.activeId}
-              onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
-              onCopyFrom={copyFrom}
-              onRemove={id => editor.commit(removeItem(kase, id))}
-            />
-            {warnings.length > 0 && (
-              <ul className="space-y-1">
-                {warnings.map((w, i) => <li key={i} className="text-sm text-amber-700">{w.message}</li>)}
-              </ul>
-            )}
-          </SectionCard>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* The case flow, full width under the chart and the panel (§13.1 A3): it fits the width it has. */}
       <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>

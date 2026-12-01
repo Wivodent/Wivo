@@ -8,6 +8,13 @@
  *     with the teeth's own options on top (Pontic / Implant on this tooth,
  *     Missing, Remove from item; Kevin, 2026-11-30);
  *   - Select with other teeth selected: what to make of them.
+ *
+ * On a wide screen the panel is two halves (`part`; Kevin, 2026-12-01, the
+ * way CEREC does it): WHAT is made (the teeth's own options, the kind, the
+ * work type, what to make of selected teeth, a brush's kinds) left of the
+ * chart, HOW it is made (material, method, machine, shade, bridge, implants,
+ * design, options, note, More) right of it. Without `part`, one panel, top to
+ * bottom, in the same order as always (the phone, a narrow window).
  */
 import { useId, useState } from 'react'
 import { Trash2, X, Copy, ChevronDown } from 'lucide-react'
@@ -69,19 +76,25 @@ export interface JobFinish {
   onChange: (patch: Finish) => void
 }
 
-export function CasePanel({ editor, catalog, types, colorOf, jobFinish }: {
+/** Which half of the panel: what is made (left of the chart) or how it is made (right of it). */
+export type PanelPart = 'what' | 'how'
+
+export function CasePanel({ editor, catalog, types, colorOf, jobFinish, part }: {
   editor: CaseEditor
   catalog: CaseCatalog
   types: readonly WorkType[]
   colorOf: (id: string) => string
   /** Without it the item editor has no More (stump shade, glaze, texture). */
   jobFinish?: JobFinish
+  /** Only this half (a wide screen); without it, the whole panel. */
+  part?: PanelPart
 }) {
-  if (editor.active) return <ItemEditor editor={editor} item={editor.active} catalog={catalog} types={types} color={colorOf(editor.active.id)} jobFinish={jobFinish} />
-  if (editor.brush !== 'select') return <BrushPanel editor={editor} catalog={catalog} types={types} category={editor.brush} />
+  if (editor.active) return <ItemEditor editor={editor} item={editor.active} catalog={catalog} types={types} color={colorOf(editor.active.id)} jobFinish={jobFinish} part={part} />
+  if (editor.brush !== 'select') return <BrushPanel editor={editor} catalog={catalog} types={types} category={editor.brush} part={part} />
   const owner = selectionOwner(editor.kase, editor.selection)
-  if (owner) return <ItemEditor editor={editor} item={owner} catalog={catalog} types={types} color={colorOf(owner.id)} jobFinish={jobFinish} />
-  return <SelectionPanel editor={editor} />
+  if (owner) return <ItemEditor editor={editor} item={owner} catalog={catalog} types={types} color={colorOf(owner.id)} jobFinish={jobFinish} part={part} />
+  // The start help and what to make of the selected teeth are all What.
+  return part === 'how' ? null : <SelectionPanel editor={editor} narrow={part === 'what'} />
 }
 
 /** The item every selected tooth is in, if they are all in one; else null (none selected, a tooth without an item, two items). */
@@ -92,7 +105,11 @@ export function selectionOwner(kase: CaseState, selection: readonly number[]): C
 
 // ─── Select: what to make of the selected teeth ─────────────────────────────
 
-function SelectionPanel({ editor }: { editor: CaseEditor }) {
+function SelectionPanel({ editor, narrow }: {
+  editor: CaseEditor
+  /** In the narrow What column: the choices wrap by their length (two columns would cut "Implantaadikroon"). */
+  narrow?: boolean
+}) {
   const sel = editor.selection
   if (sel.length === 0) {
     return (
@@ -119,7 +136,7 @@ function SelectionPanel({ editor }: { editor: CaseEditor }) {
         </button>
       </div>
       <p className="text-base text-ink-muted">{t('caseEditor.makeWhat')}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={narrow ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 gap-2'}>
         {MENU_RESTORATIONS.map(m => (
           <button key={m.r} type="button" className={CHIP(false)} onClick={() => editor.applyTo(sel, m.r)}>
             <WivoIcon name={m.icon} size={20} /> {restorationLabel(m.r)}
@@ -152,7 +169,9 @@ const BRUSH_HELP: Record<Category, MessageKey> = {
   bar: 'caseEditor.helpBar', guard: 'caseEditor.helpGuard', denture: 'caseEditor.helpDenture',
 }
 
-function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; catalog: CaseCatalog; types: readonly WorkType[]; category: Category }) {
+function BrushPanel({ editor, catalog, types, category, part }: {
+  editor: CaseEditor; catalog: CaseCatalog; types: readonly WorkType[]; category: Category; part?: PanelPart
+}) {
   const { settings } = useSettings()
   const b = editor.specs[category]
   const set = (p: Partial<BrushSpec>) => editor.setBrushSpec(category, p)
@@ -161,13 +180,16 @@ function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; 
   const autoType = workTypeFor(r, { category: material?.category ?? null, method: b.method }, catalog, types)
   const variants = RESTORATIONS_OF[category]
   const pending = category === 'bar' ? editor.selection : []
+  const what = part !== 'how'
+  const how = part !== 'what'
 
   return (
-    <div className="card p-5 flex flex-col gap-4">
+    <div className="card p-5 flex flex-col gap-4" data-panel-part={part}>
       <div className="flex items-center gap-2">
         <span className="w-9 h-9 rounded-xl bg-accent text-white flex items-center justify-center"><WivoIcon name={RESTORATION_ICON[r]} size={22} /></span>
         <h3 className="text-lg font-bold text-ink">{t('caseEditor.brushTitle', { brush: brushLabel(category) })}</h3>
       </div>
+      {what && <>
       <p className="text-base text-ink-muted">{t(BRUSH_HELP[category])}</p>
 
       {variants.length > 1 && (
@@ -203,7 +225,9 @@ function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; 
           </div>
         </div>
       )}
+      </>}
 
+      {how && <>
       {(category === 'implant' || category === 'bar') && (
         <ImplantField catalog={catalog} value={b.implant} onChange={implant => set({ implant })} heading={t('caseEditor.implantForBrush')} />
       )}
@@ -222,14 +246,15 @@ function BrushPanel({ editor, catalog, types, category }: { editor: CaseEditor; 
           onChange={p => set(p)} />
       )}
       {!OVERLAY.has(r) && <DesignModeField value={b.designMode} onChange={designMode => set({ designMode })} />}
+      </>}
     </div>
   )
 }
 
 // ─── The item editor ────────────────────────────────────────────────────────
 
-function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
-  editor: CaseEditor; item: CaseItem; catalog: CaseCatalog; types: readonly WorkType[]; color: string; jobFinish?: JobFinish
+function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
+  editor: CaseEditor; item: CaseItem; catalog: CaseCatalog; types: readonly WorkType[]; color: string; jobFinish?: JobFinish; part?: PanelPart
 }) {
   const { settings } = useSettings()
   const noteId = useId(); const typeId = useId()
@@ -283,8 +308,11 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
     )
   }
 
+  const what = part !== 'how'
+  const how = part !== 'what'
+
   return (
-    <div className="card p-5 flex flex-col gap-4" aria-label={t('caseEditor.editing')}>
+    <div className="card p-5 flex flex-col gap-4" aria-label={t('caseEditor.editing')} data-panel-part={part}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{ background: color }}>
@@ -292,15 +320,20 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-ink-muted">{t('caseEditor.editing')}</p>
-            <h3 className="text-lg font-bold text-ink truncate">{restorationLabel(r)} · {teethLabel(teethOf(item)) || '—'}</h3>
+            {/* A half is narrow: the name wraps there rather than losing its teeth. */}
+            <h3 className={`text-lg font-bold text-ink ${part ? 'break-words' : 'truncate'}`}>{restorationLabel(r)} · {teethLabel(teethOf(item)) || '—'}</h3>
           </div>
         </div>
-        {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. */}
-        <button type="button" onClick={() => { editor.setActiveId(null); editor.setSelection([]) }} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
-          aria-label={t('caseEditor.doneEditing')} title={t('caseEditor.doneEditing')}>
-          <X size={18} />
-        </button>
+        {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. Once: on the What half. */}
+        {what && (
+          <button type="button" onClick={() => { editor.setActiveId(null); editor.setSelection([]) }} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
+            aria-label={t('caseEditor.doneEditing')} title={t('caseEditor.doneEditing')}>
+            <X size={18} />
+          </button>
+        )}
       </div>
+
+      {what && <>
 
       {here.length > 0 && (
         <div role="group" aria-label={t('caseChart.teethHeading', { teeth: teethLabel(here) })} className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3">
@@ -350,6 +383,9 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
           </button>
         )}
       </div>
+      </>}
+
+      {how && <>
 
       <div className="flex flex-col gap-1">
         <MaterialField catalog={catalog} restoration={r} value={item.materialId} label={item.materjal}
@@ -414,11 +450,14 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish }: {
           onItem={finish => change({ finish })}
           onShare={same => editor.commit(same ? shareFinish(editor.kase, item.id) : ownFinish(editor.kase, item.id, jobFinish.value))} />
       )}
+      </>}
 
-      <button type="button" onClick={() => { editor.commit(removeItem(editor.kase, item.id)); editor.setActiveId(null) }}
-        className={`self-start min-h-[40px] px-3 rounded-xl border border-red-300 text-red-700 hover:bg-red-50 flex items-center gap-1.5 ${FOCUS_RING}`}>
-        <Trash2 size={16} aria-hidden="true" /> {t('caseChart.removeItem')}
-      </button>
+      {what && (
+        <button type="button" onClick={() => { editor.commit(removeItem(editor.kase, item.id)); editor.setActiveId(null) }}
+          className={`self-start min-h-[40px] px-3 rounded-xl border border-red-300 text-red-700 hover:bg-red-50 flex items-center gap-1.5 ${FOCUS_RING}`}>
+          <Trash2 size={16} aria-hidden="true" /> {t('caseChart.removeItem')}
+        </button>
+      )}
     </div>
   )
 }

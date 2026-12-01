@@ -26,6 +26,9 @@ vi.mock('@/stores/useSettings', () => ({
   useSettings: () => ({ settings: { masinad: ['Ceramill Motion', 'SprintRay Pro'], tooValikud: [] } }),
 }))
 vi.mock('@/stores/useUiPrefs', () => ({ useOdontogramView: () => 'flat', setOdontogramView: () => {} }))
+// The window's width: narrow (one column) unless a test says wide.
+const screen = vi.hoisted(() => ({ wide: false }))
+vi.mock('@/hooks/useWideScreen', () => ({ useWideScreen: () => screen.wide }))
 vi.mock('@/components/JobDetail/MultiOdontogramPicker', () => ({ useOdontogramMirrorToggle: () => [false, () => {}] }))
 vi.mock('@/components/teeth/ToothPicker', () => ({ ToothPicker: () => null }))
 vi.mock('@/components/teeth/odontogram3dCore', () => ({ webglAvailable: () => false }))
@@ -94,8 +97,8 @@ describe('step 2 — Teeth & work', () => {
     expect(html).toMatch(/mouthmap\/teeth\/11@2x/)
     expect(html).toContain(t('mouthMap.molars'))
     expect(html).toContain(`aria-label="${t('caseEditor.brushes')}"`)
-    // Quick jobs: a button at the foot of the rail (both rails: the wide screen's and the narrow one's), the tiles behind it.
-    expect(html.match(new RegExp(`aria-haspopup="dialog" aria-expanded="false" title="${t('quickJob.title')}"`, 'g'))).toHaveLength(2)
+    // Quick jobs: a button at the foot of the rail (one rail: the row above the chart here, without a window), the tiles behind it.
+    expect(html.match(new RegExp(`aria-haspopup="dialog" aria-expanded="false" title="${t('quickJob.title')}"`, 'g'))).toHaveLength(1)
     expect(html).not.toContain('All-on-4')
     // "Whole case" is gone from step 2: its stump shade, glaze and texture are in the item editor's More.
     expect(html).not.toContain(t('caseEditor.wholeCase'))
@@ -334,6 +337,110 @@ describe('the panel', () => {
     expect(html).toContain(t('caseChart.teethHeading', { teeth: teethLabel([13, 12]) }))
     expect(html).toContain(t('case.r.veneer'))
     expect(html).toContain(t('case.r.missing'))
+  })
+})
+
+// Kevin, 2026-12-01, the way CEREC does it: what is made left of the chart, how it is made right of it.
+describe('the panel in two halves (a wide screen)', () => {
+  const c = sampleCase()
+  const editor = (activeIdx: number | null, brush: 'select' | 'bar' = 'select', selection: number[] = []) => ({
+    kase: c, active: activeIdx == null ? null : c.items[activeIdx], activeId: activeIdx == null ? null : c.items[activeIdx].id,
+    brush, selection, anchor: null, typeLocked: new Set<string>(),
+    specs: { bar: { restoration: 'bar', materialId: null, method: null, shade: {}, masina: null, implant: { connection: 'multi_unit' }, designMode: null } },
+    commit: () => c, setActiveId: () => {}, setSelection: () => {}, setBrushSpec: () => {}, applyTo: () => null, applyMany: () => {}, lockType: () => {},
+  }) as never
+  const colorOf = () => '#6d4fd8'
+  const jobFinish = { value: { dieShade: 'ND2', glaze: null, texture: null }, onChange: () => {} }
+  const render = (ed: never, part?: 'what' | 'how') =>
+    // Without React's markers between text pieces ("Crown<!-- --> · <!-- -->11, 21").
+    renderToStaticMarkup(<CasePanel editor={ed} catalog={catalog} types={TYPES} colorOf={colorOf} jobFinish={jobFinish} part={part} />).replace(/<!-- -->/g, '')
+
+  it('an item: What has its teeth\'s options, the kind, the work type and Remove; How has material, method, machine, shade, design, note and More', () => {
+    const ed = editor(0, 'select', [11])
+    const what = render(ed, 'what')
+    const how = render(ed, 'how')
+    // Both say which item they are about.
+    for (const html of [what, how]) expect(html).toContain(`${t('case.r.crown')} · 11, 21`)
+    // What.
+    expect(what).toContain(t('caseChart.teethHeading', { teeth: '11' }))
+    expect(what).toContain(t('case.r.partial_crown'))
+    expect(what).toContain(t('caseEditor.workType'))
+    expect(what).toContain(t('caseChart.removeItem'))
+    expect(what).toContain(`aria-label="${t('caseEditor.doneEditing')}"`)
+    for (const s of ['KATANA', 'Ceramill Motion', t('caseEditor.designIndividual'), t('caseEditor.note'), t('caseEditor.more'), t('caseEditor.sameForAllItems')]) {
+      expect(what).not.toContain(s)
+    }
+    // How.
+    for (const s of ['KATANA', 'Ceramill Motion', t('caseEditor.designIndividual'), t('caseEditor.note'), t('caseEditor.more')]) expect(how).toContain(s)
+    expect(how.split(t('caseEditor.sameForAllItems')).length - 1).toBe(4)
+    for (const s of [t('caseEditor.workType'), t('caseChart.removeItem'), t('case.r.partial_crown'), t('caseChart.teethHeading', { teeth: '11' }), `aria-label="${t('caseEditor.doneEditing')}"`]) {
+      expect(how).not.toContain(s)
+    }
+  })
+
+  it('the two halves hold everything the whole panel does, in the same order, nothing twice', () => {
+    const text = (html: string) => html.replace(/<[^>]+>/g, '\n').split('\n').map(s => s.trim()).filter(Boolean)
+    for (const ed of [editor(0, 'select', [11]), editor(1), editor(2), editor(null, 'bar', [15, 12, 22, 25])]) {
+      const whole = text(render(ed))
+      const what = text(render(ed, 'what'))
+      const how = text(render(ed, 'how'))
+      // The How half repeats the heading (the item or the brush) so it says what it is about.
+      const heading = how.slice(0, how.findIndex(s => !what.includes(s)))
+      // Remove this item ends the What half (it ends the whole panel).
+      const remove = t('caseChart.removeItem')
+      if (whole.includes(remove)) expect(what.at(-1)).toBe(remove)
+      const less = (xs: string[]) => xs.filter(s => s !== remove)
+      expect([...less(what), ...how.slice(heading.length)]).toEqual(less(whole))
+    }
+  })
+
+  it('teeth selected, or nothing: all of it is What; How is empty', () => {
+    for (const ed of [editor(null, 'select', [13, 12]), editor(null)]) {
+      // The same, except that in the narrow column the choices wrap by their length instead of two columns.
+      expect(render(ed, 'what').replace('flex flex-wrap gap-2', 'grid grid-cols-2 gap-2')).toBe(render(ed))
+      expect(render(ed, 'how')).toBe('')
+    }
+    expect(render(editor(null, 'select', [13, 12]), 'what')).toContain('class="flex flex-wrap gap-2"')
+  })
+
+  it('a brush: its kinds and the bar\'s implant positions are What; the implant, material and design are How', () => {
+    const ed = editor(null, 'bar', [15, 12, 22, 25])
+    const what = render(ed, 'what')
+    const how = render(ed, 'how')
+    expect(what).toContain(t('caseEditor.implantPositions', { teeth: '15, 12, 22, 25' }))
+    expect(what).toContain('All-on-6')
+    expect(how).not.toContain('All-on-6')
+    expect(how).toContain(t('caseEditor.implantForBrush'))
+    expect(what).not.toContain(t('caseEditor.implantForBrush'))
+  })
+
+  it('step 2, wide: brushes │ What and Case details │ the chart │ How; the flow under them all', () => {
+    screen.wide = true
+    try {
+      const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(sampleCase()))} />)
+      expect(html).toContain('data-case-layout="wide"')
+      const at = (s: string) => html.indexOf(s)
+      expect(at('aria-orientation="vertical"')).toBeGreaterThan(-1)
+      expect(at('data-case-column="what"')).toBeLessThan(at('data-case-column="chart"'))
+      expect(at('data-case-column="chart"')).toBeLessThan(at('data-case-column="how"'))
+      // Case details under What, before the chart.
+      expect(at(t('caseDetails.title'))).toBeGreaterThan(at('data-case-column="what"'))
+      expect(at(t('caseDetails.title'))).toBeLessThan(at('data-case-column="chart"'))
+      expect(at(t('flow.title'))).toBeGreaterThan(at('data-case-column="how"'))
+      // One rail, one chart.
+      expect(html.match(/role="toolbar" aria-label="[^"]*" aria-orientation/g)).toHaveLength(1)
+      expect((html.match(/data-case-fdi="11"/g) ?? []).length).toBe(1)
+    } finally {
+      screen.wide = false
+    }
+  })
+
+  it('step 2, narrow (and without a window): one column, the brushes in a row, the whole panel under the chart', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(sampleCase()))} />)
+    expect(html).toContain('data-case-layout="stacked"')
+    expect(html).toContain('aria-orientation="horizontal"')
+    expect(html).not.toContain('data-case-column="what"')
+    expect(html).not.toContain('data-panel-part')
   })
 })
 

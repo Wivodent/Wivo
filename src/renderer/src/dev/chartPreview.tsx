@@ -18,15 +18,26 @@
  * tooth's centre (blue), and where its number goes
  * (green dot and box, on a green line along the arch's outward normal).
  */
-import { StrictMode, useMemo } from 'react'
+import { StrictMode, useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import '../styles/index.css'
 import {
-  EMPTY_CASE, ITEM_COLORS, applyRestoration, markMissing, chartTeeth, quickJobSteps,
+  EMPTY_CASE, ITEM_COLORS, DEFAULT_CATALOG, applyRestoration, markMissing, chartTeeth, quickJobSteps,
   type CaseState, type CaseSpec, type Restoration,
 } from '@shared/case'
+import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
 import { CaseChart } from '../components/NewJobWizard/case/CaseChart'
+import { CaseColumns } from '../components/NewJobWizard/case/CaseColumns'
+import { CasePanel } from '../components/NewJobWizard/case/CasePanel'
+import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
+import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
+import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
+import { useCaseEditor, type Brush } from '../components/NewJobWizard/case/useCaseEditor'
+import { SectionCard } from '../components/ui/SectionCard'
+import { useWideScreen } from '../hooks/useWideScreen'
+import { useCaseCatalog, useWorkTypes } from '@/stores/useSettings'
+import { t } from '@/lib/i18n'
 import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
 import { buildFlow, mergeNodes, nodeStates, setNodeSkipped, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
@@ -46,6 +57,12 @@ interface Preview {
   debug?: boolean
   /** A case flow instead of the chart (docs/WORK-STEPS-PLAN.md §13). */
   flow?: { nodes: FlowNode[]; items: FlowItemInfo[]; progress?: boolean; phone?: boolean; edit?: boolean }
+  /**
+   * Add Job step 2 as laid out (CaseColumns): the rail, the real panel and
+   * Case details around the chart, at the window's width (wide from 1280 px).
+   * Not drawn: the chart's toolbar and legend, and the flow under it.
+   */
+  addJob?: { brush?: Brush }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -94,7 +111,23 @@ const sharedSteps = (() => {
 const boardFlow = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER)
 const doneUpTo = (nodes: FlowNode[], n: number) => nodes.map((x, i) => (i < n ? { ...x, doneAt: '2026-11-30' } : x))
 
+// ─── Add Job step 2 ─────────────────────────────────────────────────────────
+const ZIRCONIA = DEFAULT_CATALOG.materials.find(m => m.category === 'zirconia')!
+const ZIRCONIA_LABEL = `${ZIRCONIA.manufacturer} ${ZIRCONIA.product}`
+/** The job from the test copy: a crown on 13 and an implant bridge 12–21, zirconia, A2. */
+const TEST_JOB = build([
+  [[13], spec('crown', { too: 'Kroon', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+  [[12, 11, 21], spec('implant_bridge', { too: 'Implantaadisild', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+])
+
 export const PREVIEWS: Record<string, Preview> = {
+  'addjob-start': { title: 'Add Job, wide: nothing picked yet (the help on the left)', kase: EMPTY_CASE, mode: 28, addJob: {} },
+  'addjob-teeth': { title: 'Add Job, wide: teeth picked, what to make of them on the left', kase: TEST_JOB, mode: 28, selection: [23, 24], addJob: {} },
+  'addjob-item': { title: 'Add Job, wide: the crown open: what on the left, how on the right', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
+  'addjob-tooth': { title: 'Add Job, wide: tooth 11 of the implant bridge: its options and the kind on the left', kase: TEST_JOB, mode: 28, selection: [11], addJob: {} },
+  'addjob-brush': { title: 'Add Job, wide: the bridge brush: its kinds on the left, material and shade on the right', kase: TEST_JOB, mode: 28, addJob: { brush: 'bridge' } },
+  'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
+  'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'flow-split': { title: 'Case flow, Add Job, as built: every item its own lane; same step, same doer: "Do together"', kase: EMPTY_CASE, mode: 28, flow: { nodes: buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN], edit: true } },
   'flow-plan': { title: 'Case flow, Add Job: put together by hand (two designs, a branch, merged at glazing), one skipped', kase: EMPTY_CASE, mode: 28,
     flow: { nodes: (() => { const n = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER); return buildFlow(setNodeSkipped(sharedSteps, n.find(x => x.stageKey === 'freesimine')!, true), ['V', 'C'], FLOW_ORDER) })(), items: [VENEERS, CROWN], edit: true } },
@@ -174,6 +207,17 @@ function Page() {
       </main>
     )
   }
+  if (p.addJob) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        {/* As in the wizard (WizardShell): its scroll area is bg-sidebar, light in both themes. */}
+        <div className="min-h-screen bg-bg-sidebar px-8 py-4">
+          <p className="mb-2 text-sm font-semibold text-ink-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <AddJobPreview p={p} />
+        </div>
+      </main>
+    )
+  }
   return (
     <main className="theme-page min-h-screen bg-bg p-4">
       {/* The title is on the page; the picture in a card unless onPage. */}
@@ -190,6 +234,47 @@ function Page() {
           chart={chartTeeth(p.mode, p.kase, p.showWisdom)} onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} debug={debug} />}
       </div>
     </main>
+  )
+}
+
+/** Add Job step 2 with the real editor, panel and Case details (no database: dev/previewSettings). */
+function AddJobPreview({ p }: { p: Preview }) {
+  const { types } = useWorkTypes()
+  const catalog = useCaseCatalog()
+  const [state, setState] = useState<NewJobState>(() => ({ ...createEmptyNewJobState({ date: '2026-12-01' }), case: p.kase, ...wizardFieldsFromCase(p.kase) }))
+  const patch = useCallback((x: Partial<NewJobState>) => setState(s => ({ ...s, ...x })), [])
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart: p.mode })
+  const wide = useWideScreen()
+  // The state's selection, open item and brush, before the first paint.
+  useLayoutEffect(() => {
+    if (p.addJob?.brush) editor.setBrush(p.addJob.brush)
+    if (p.selection) editor.setSelection(p.selection)
+    if (p.editing != null) editor.setActiveId(p.kase.items[p.editing]?.id ?? null)
+  }, [])
+  const kase = editor.kase
+  const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
+  const colorOf = (id: string) => colors.get(id) ?? '#64748b'
+  const jobFinish = { value: { dieShade: state.dieShade, glaze: state.glaze, texture: state.texture }, onChange: patch }
+  const panel = (part?: 'what' | 'how') => <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} part={part} />
+  return (
+    <CaseColumns
+      wide={wide}
+      rail={vertical => <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={vertical} footer={<QuickJobsButton editor={editor} vertical={vertical} />} />}
+      what={panel('what')}
+      how={panel('how')}
+      panel={panel()}
+      details={
+        <SectionCard title={t('caseDetails.title')} subtitle={t('caseDetails.sub')}>
+          <CaseDetails items={kase.items} missing={kase.missing} colorOf={colorOf} catalog={catalog} activeId={editor.activeId}
+            onEdit={id => editor.setActiveId(id)} onRemove={() => {}} onCopyFrom={() => {}} />
+        </SectionCard>
+      }
+      chart={<>
+        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId} mirror={false}
+          chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep} onMenu={() => {}} />
+        <p className="min-h-[1.5rem] text-base text-ink-soft">{t('caseEditor.selectHint')}</p>
+      </>}
+    />
   )
 }
 
