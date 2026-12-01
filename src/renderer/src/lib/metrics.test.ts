@@ -351,11 +351,12 @@ describe('funFacts', () => {
     expect(f.rushPct).toBe(50)
   })
 
-  it('names the favourite shade and the most loyal patient', () => {
+  it('names the favourite shade and the most loyal patient (by patient id: two Maris are two patients)', () => {
     const f = funFacts([
-      job({ varv: 'A2', patsient: 'Mari' }),
-      job({ varv: 'A2', patsient: 'Mari' }),
-      job({ varv: 'B1', patsient: 'Jüri' }),
+      job({ varv: 'A2', patsient: 'Mari', patient_id: 'p-mari' }),
+      job({ varv: 'A2', patsient: 'Mari', patient_id: 'p-mari' }),
+      job({ varv: 'B1', patsient: 'Mari', patient_id: 'p-mari-2' }),
+      job({ varv: 'B1', patsient: 'Mari', patient_id: null }),
     ], DONE)
     expect(f.favouriteShade).toEqual({ label: 'A2', value: 2 })
     expect(f.loyalPatient!.value).toBe(2)

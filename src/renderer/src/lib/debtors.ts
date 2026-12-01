@@ -122,7 +122,9 @@ export function debtors(input: DebtorsInput): DebtorStats {
     if (pay.outstanding <= 0.005) continue
 
     const customerId = job.customer_id ?? null
-    const key = customerId ? `klient:${customerId}` : `patsient:${(job.patsient ?? '').trim().toLowerCase()}`
+    // A patient by id (Kevin, 2026-12-01: never two people of the same name in one row);
+    // a job linked to nobody is a row of its own, under its written name.
+    const key = customerId ? `klient:${customerId}` : job.patient_id ? `patsient:${job.patient_id}` : `job:${job.id}`
     const nimi = customerId
       ? (nameOf.get(customerId) ?? t('debtors.unknownClient'))
       : ((job.patsient ?? '').trim() || t('debtors.unnamed'))

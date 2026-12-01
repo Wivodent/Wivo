@@ -340,11 +340,10 @@ export function useDashboardStats(
     // ─── Referring doctors ────────────────────────────────────────────────
     // Who actually sends the work. Resolved through the patient record, since
     // the doctor lives there and not on the job.
+    // By id only (Kevin, 2026-12-01): a job linked to nobody counts as unassigned.
     const patientById = new Map(patients.map(p => [p.id, p]))
-    const patientByName = new Map(patients.map(p => [p.nimi.trim().toLowerCase(), p]))
     const doctorOf = (j: Job): string => {
-      const p = (j.patient_id ? patientById.get(j.patient_id) : undefined)
-        ?? patientByName.get((j.patsient ?? '').trim().toLowerCase())
+      const p = j.patient_id ? patientById.get(j.patient_id) : undefined
       return p?.arst?.trim() || p?.kliinik?.trim() || t('dashboard.unassigned')
     }
     const doctorBuckets = new Map<string, { jobs: number; revenue: number }>()
@@ -404,8 +403,9 @@ export function useDashboardStats(
       ? patients.filter(p => inWindow(p.created_at)).length
       : patients.length
     const jobCountByPatient = new Map<string, number>()
+    // A returning patient by id: two people of the same name are two patients; a job linked to nobody counts for no one.
     filtered.forEach(j => {
-      const k = (j.patsient ?? '').trim().toLowerCase()
+      const k = j.patient_id
       if (k) jobCountByPatient.set(k, (jobCountByPatient.get(k) ?? 0) + 1)
     })
     const repeatPatients = [...jobCountByPatient.values()].filter(n => n > 1).length

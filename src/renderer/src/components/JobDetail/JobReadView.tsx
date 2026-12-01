@@ -90,11 +90,10 @@ export function JobReadView({
   useEffect(() => { void supabase.rpc('log_job_view', { p_job: job.id }).then(() => {}, () => {}) }, [job.id])
   const printRef = useRef<HTMLDivElement>(null)
   const { data: patients = [] } = usePatients()
-  // Imported jobs still have patient_id = null, so fall back to the name — the
-  // same match the patient page uses to attribute their job history.
-  const linkedPatientId = job.patient_id
-    ?? patients.find(p => p.nimi.trim().toLowerCase() === (job.patsient ?? '').trim().toLowerCase())?.id
-    ?? null
+  // By id only (Kevin, 2026-12-01): a job linked to nobody opens no patient; a
+  // name could open someone else of the same name. It is linked on the
+  // patient card ("Link old jobs").
+  const linkedPatientId = job.patient_id && patients.some(p => p.id === job.patient_id) ? job.patient_id : null
   const revisions = job.revisions ?? []
   const { data: allPayments = [] } = usePayments()
   const deletePayment = useDeletePayment()

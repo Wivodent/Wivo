@@ -90,3 +90,14 @@ describe('old jobs are never linked by name on their own (decision 1)', async ()
     expect(read('components/Patients/LinkOldJobs.tsx')).toContain('useState<Set<string>>(new Set())')
   })
 })
+
+describe('the remaining name matches go by id (decision 2)', () => {
+  const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
+  it('"Open patient" on the job page, the dashboard, the day timeline and fun facts: no patient found by name', () => {
+    expect(read('components/JobDetail/JobReadView.tsx')).toContain('const linkedPatientId = job.patient_id && patients.some(p => p.id === job.patient_id) ? job.patient_id : null')
+    for (const f of ['components/JobDetail/JobReadView.tsx', 'components/Dashboard/useDashboardStats.ts', 'components/Overview/DayTimeline.tsx', 'lib/funFacts.ts', 'lib/debtors.ts']) {
+      expect(read(f), f).not.toMatch(/nimi\.trim\(\)\.toLowerCase\(\)|byName|patientByName/)
+    }
+    expect(read('lib/debtors.ts')).toContain("job.patient_id ? `patsient:${job.patient_id}` : `job:${job.id}`")
+  })
+})

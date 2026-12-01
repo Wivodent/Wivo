@@ -67,14 +67,11 @@ export function DayTimeline({
     Math.min(100, Math.max(0, ((minutes - START_HOUR * 60) / SPAN) * 100))
 
 
-  // patient name → referring doctor. Linked by id when the job has one, by name
-  // otherwise (imported rows still have patient_id = null).
+  // The job's patient → their referring doctor, by id only (Kevin, 2026-12-01).
   const doctorOf = useMemo(() => {
     const byId = new Map(patients.map(p => [p.id, p]))
-    const byName = new Map(patients.map(p => [p.nimi.trim().toLowerCase(), p]))
     return (job: Job): string => {
-      const p = (job.patient_id ? byId.get(job.patient_id) : undefined)
-        ?? byName.get((job.patsient ?? '').trim().toLowerCase())
+      const p = job.patient_id ? byId.get(job.patient_id) : undefined
       return p?.arst?.trim() || p?.kliinik?.trim() || t('overview.noDentistSet')
     }
   }, [patients])

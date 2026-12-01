@@ -103,7 +103,8 @@ export function funFacts(jobs: Job[], doneStageKey: string): FunFacts {
       if (item.too?.trim()) materials.add(item.too.trim())
     }
 
-    const patient = (j.patsient ?? '').trim().toLowerCase()
+    // By id (Kevin, 2026-12-01): two people of the same name are two patients.
+    const patient = j.patient_id
     if (patient) perPatient.set(patient, (perPatient.get(patient) ?? 0) + 1)
 
     if (j.kuupaev && (!firstDate || j.kuupaev < firstDate)) firstDate = j.kuupaev

@@ -154,9 +154,9 @@ describe('debtors — the three ages of debt', () => {
   it('splits one debtor’s balance across all three ages', () => {
     const r = run({
       jobs: [
-        job({ id: 'a', patsient: 'Mari', hind: 100 }),
-        job({ id: 'b', patsient: 'Mari', hind: 200 }),
-        job({ id: 'c', patsient: 'Mari', hind: 300 }),
+        job({ id: 'a', patsient: 'Mari', patient_id: 'p-mari', hind: 100 }),
+        job({ id: 'b', patsient: 'Mari', patient_id: 'p-mari', hind: 200 }),
+        job({ id: 'c', patsient: 'Mari', patient_id: 'p-mari', hind: 300 }),
       ],
       invoices: [
         invoice({ id: 'i1', lines: [line('a', 100)], due_date: '2026-08-01' }),
@@ -168,6 +168,19 @@ describe('debtors — the three ages of debt', () => {
     expect(row.notYetDue).toBe(200)
     expect(row.uninvoiced).toBe(300)
     expect(row.outstanding).toBe(600)
+  })
+
+  // Kevin, 2026-12-01: a patient by id; two people of the same name are never one row.
+  it('two patients of the same name are two debtors; a job linked to nobody is a row of its own', () => {
+    const r = run({
+      jobs: [
+        job({ id: 'a', patsient: 'Mari', patient_id: 'p1', hind: 100 }),
+        job({ id: 'b', patsient: 'Mari', patient_id: 'p2', hind: 200 }),
+        job({ id: 'c', patsient: 'Mari', patient_id: null, hind: 300 }),
+        job({ id: 'd', patsient: 'Mari', patient_id: null, hind: 400 }),
+      ],
+    })
+    expect(r.rows.map(x => x.outstanding).sort((x, y) => x - y)).toEqual([100, 200, 300, 400])
   })
 })
 
