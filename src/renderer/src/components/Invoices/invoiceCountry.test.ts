@@ -61,8 +61,8 @@ describe('Latvian invoices on the screens', () => {
   })
   it('the Settings home has an Invoices tile in Money; the Invoices page’s gear opens the same page', () => {
     const home = read('src/renderer/src/components/Settings/SettingsHome.tsx')
-    const money = home.slice(home.indexOf('const moneyTiles'), home.indexOf('const requestHref'))
-    expect(money).toContain("g('arved', t('settingsHome.invoices'), t('settingsHome.invoicesDesc'))")
+    // The board SettingsHome (2026-12-01): one list of tiles, each with its section.
+    expect(home).toContain("g('arved', t('settingsHome.invoices'), t('settingsHome.invoicesDesc'), { section: 'money',")
     expect(read('src/renderer/src/components/Invoices/InvoicesView.tsx')).toContain("<button type=\"button\" onClick={onOpenSettings} className=\"btn-on-page p-1.5 border-0\" title={t('invoices.settings')}")
     expect(read('src/renderer/src/App.tsx')).toContain("<InvoicesView jobs={jobs} focus={invoicesFocus} onOpenCustomer={id => { setCustomersFocus(f => ({ customerId: id, n: f.n + 1 })); setView('kliendid') }} onOpenSettings={() => { setSettingsAt(a => ({ group: 'arved', n: a.n + 1 })); setView('settings') }} />")
   })

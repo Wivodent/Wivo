@@ -35,6 +35,9 @@ const SHOTS = [
   { name: 'details-contrast', query: '?theme=contrast', steps: [/^Conversation ·/] },
   { name: 'conversation-light', query: '?theme=hele', steps: [/^Conversation[0-9]*$/] },
   { name: 'conversation-contrast', query: '?theme=contrast', steps: [/^Conversation[0-9]*$/] },
+  { name: 'settings-light', query: '?page=settings&theme=hele', steps: [], scroll: 'main .overflow-y-auto' },
+  { name: 'settings-contrast', query: '?page=settings&theme=contrast', steps: [], scroll: 'main .overflow-y-auto' },
+  { name: 'settings-search', query: '?page=settings&theme=contrast', steps: [], type: ['input[type=search]', 'vat'], scroll: 'main .overflow-y-auto' },
 ]
 
 const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
@@ -86,12 +89,16 @@ try {
     const [w, h] = [1280, 900]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
     await send('Page.navigate', { url: `${base}${shot.query}` })
-    await run(`for (let i = 0; i < 100; i++) { if (document.querySelector('aside')?.textContent?.length > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    await run(`for (let i = 0; i < 100; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await settle()
     for (const step of shot.steps) await click(step)
+    // Typed into a field, as a person would (the search).
+    if (shot.type) await run(`const el = document.querySelector(${JSON.stringify(shot.type[0])}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(shot.type[1])}); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return true`)
+    if (shot.dialog) await run(`for (let i = 0; i < 60; i++) { if (document.querySelector('[role=dialog]')) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
     // The whole page, not only the window: the window made as tall as the page.
-    const height = Math.max(h, Math.ceil(Number(await run('const s = document.querySelector(".job-page"); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : document.documentElement.scrollHeight')) || h))
+    const area = JSON.stringify(shot.scroll ?? '.job-page')
+    const height = Math.max(h, Math.ceil(Number(await run(`const s = document.querySelector(${area}); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : document.documentElement.scrollHeight`)) || h))
     await send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false })
     await settle()
     const png = await send('Page.captureScreenshot', { format: 'png' })

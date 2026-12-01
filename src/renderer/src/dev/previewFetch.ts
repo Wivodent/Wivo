@@ -29,7 +29,19 @@ const JOB = {
 const ROWS: Record<string, Record<string, unknown>[]> = {
   jobs: [JOB],
   client_order: [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
-  network_client: [{ id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) }],
+  network_client: [
+    { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
+    { id: 'client-new', display_name: 'Dr. Anna Lepp', company_name: null, state: 'requested', requested_at: day(6) },
+    { id: 'client-new2', display_name: 'Lab Nord', company_name: 'Lab Nord OÜ', state: 'requested', requested_at: day(6) },
+  ],
+  profiles: ['Kevin', 'Mari-Liis', 'Jaan', 'Tehnik', 'Anna', 'Luks', 'Kristi'].map((n, i) => ({
+    id: i === 0 ? 'preview-user' : `p${i}`, full_name: n, nimi: n, role: i === 0 ? 'owner' : 'worker', clinic_id: 'preview-clinic', created_at: day(-200),
+  })),
+  stock_levels: [
+    { id: 's1', category: 'Zirconia', manufacturer: 'Ivoclar', product: 'IPS e.max ZirCAD', lot: 'L-2201', qty: 3, expiry_date: '2026-12-20', consignment_due: null, archived_at: null, product_key: 'zr', owner_org: 'preview-clinic', owner_supplier: null, system: null, size: null, created_at: day(-60) },
+    { id: 's2', category: 'Resin', manufacturer: 'SprintRay', product: 'Crown', lot: 'C-17', qty: 1, expiry_date: '2026-12-15', consignment_due: null, archived_at: null, product_key: 'rs', owner_org: 'preview-clinic', owner_supplier: null, system: null, size: null, created_at: day(-60) },
+  ],
+  stock_product_levels: [],
   client_order_message: [
     { id: 'm1', order_id: ORDER_ID, from_client: true, body: 'Please keep the contact on 14 light; the patient is sensitive there.', created_at: day(0, 9, 12), author_id: null },
     { id: 'm2', order_id: ORDER_ID, from_client: false, body: 'Noted. The design is ready, please approve the bridge shape.', created_at: day(2, 14, 3), author_id: 'preview-user', needs_review: true },

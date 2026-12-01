@@ -5,6 +5,10 @@
  * computer's choice (localStorage).
  *
  * "Phones for staff" has no done state: it opens a short how-to.
+ *
+ * `compact` (the board SettingsHome, Kevin 2026-12-01): a small ring with
+ * "n of N", what is left and the next step's button; "All N steps" opens the
+ * whole list.
  */
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
@@ -39,7 +43,9 @@ function usePayDone(enabled: boolean): boolean {
   return enabled && data.length > 0
 }
 
-export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHide }: {
+export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHide, compact = false }: {
+  /** The small ring with the next step; the whole list on "All steps". */
+  compact?: boolean
   onOpenGroup: (k: GroupKey) => void
   onOpenView: (v: ViewMode) => void
   /** Prices with the work type catalogue open. */
@@ -54,6 +60,7 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
   const payroll = moduleOn('payroll')
   const payDone = usePayDone(payroll)
   const [phones, setPhones] = useState(false)
+  const [all, setAll] = useState(false)
 
   const jobs = moduleOn('jobs')
   const steps: Step[] = [
@@ -82,6 +89,34 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
   const counted = steps.filter(s => s.done !== null)
   const doneCount = counted.filter(s => s.done).length
   const pct = counted.length ? Math.round(doneCount / counted.length * 100) : 100
+  const next = steps.find(s => s.done === false) ?? steps.find(s => s.done === null) ?? null
+  const left = counted.length - doneCount
+
+  if (compact && !all) {
+    const R = 20
+    const C = 2 * Math.PI * R
+    return (
+      <section className="card flex flex-wrap items-center gap-4 p-4" aria-label={t('setup.title')} data-setup-ring>
+        <svg width="52" height="52" viewBox="0 0 52 52" role="img" aria-label={t('setup.progress', { done: doneCount, total: counted.length })}>
+          <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" className="stroke-bg-sidebar" />
+          <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-accent"
+            strokeDasharray={`${(C * pct) / 100} ${C}`} transform="rotate(-90 26 26)" />
+          <text x="26" y="30" textAnchor="middle" className="fill-ink text-[12px] font-bold">{doneCount}/{counted.length}</text>
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-ink">{left === 0 ? t('setup.allDone') : left === 1 ? t('setup.oneLeft') : t('setup.nLeft', { n: left })}</p>
+          {next && <p className="text-sm text-ink-muted">{next.label}</p>}
+        </div>
+        {next && (
+          <button type="button" onClick={next.go} className="min-h-[40px] rounded-xl bg-accent px-4 text-sm font-bold text-white hover:opacity-90">{next.action}</button>
+        )}
+        <button type="button" onClick={() => setAll(true)} className="min-h-[40px] rounded-xl border border-ink-faint/30 px-3 text-sm font-semibold text-ink-soft hover:text-ink">
+          {t('setup.allSteps', { n: counted.length })}
+        </button>
+        {phones && <PhonesDialog onClose={() => setPhones(false)} />}
+      </section>
+    )
+  }
 
   return (
     <section className="card p-6 flex flex-col gap-4">
@@ -90,13 +125,18 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
           <h2 className="text-2xl font-bold text-ink">{t('setup.title')}</h2>
           <p className="text-base text-ink-muted mt-1">{t('setup.progress', { done: doneCount, total: counted.length })}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => { try { localStorage.setItem(hiddenKey(clinicId), '1') } catch { /* private mode */ } onHide() }}
-          className="min-h-[40px] px-3 text-base text-ink-muted hover:text-ink"
-        >
-          {t('setup.hide')}
-        </button>
+        <span className="flex items-center gap-1">
+          {compact && (
+            <button type="button" onClick={() => setAll(false)} className="min-h-[40px] px-3 text-base text-ink-muted hover:text-ink">{t('setup.fewer')}</button>
+          )}
+          <button
+            type="button"
+            onClick={() => { try { localStorage.setItem(hiddenKey(clinicId), '1') } catch { /* private mode */ } onHide() }}
+            className="min-h-[40px] px-3 text-base text-ink-muted hover:text-ink"
+          >
+            {t('setup.hide')}
+          </button>
+        </span>
       </div>
       <div className="h-2.5 rounded-full bg-bg-sidebar overflow-hidden" aria-hidden="true">
         <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
@@ -125,31 +165,36 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
         ))}
       </ul>
 
-      {phones && (
-        <div role="dialog" aria-modal="true" aria-labelledby="setup-phones-h"
-          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-          onClick={() => setPhones(false)}>
-          <div className="card p-6 max-w-lg w-full space-y-4" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start justify-between gap-3">
-              <h3 id="setup-phones-h" className="text-xl font-bold text-ink">{t('setup.phonesTitle')}</h3>
-              <button type="button" onClick={() => setPhones(false)} aria-label={t('setup.close')}
-                className="w-9 h-9 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink">
-                <X size={18} />
-              </button>
-            </div>
-            <p className="text-base text-ink-soft">{t('setup.phonesIntro', { url: phoneUrl() })}</p>
-            <ol className="list-decimal pl-5 space-y-2 text-base text-ink">
-              <li>{t('setup.phonesIphone')}</li>
-              <li>{t('setup.phonesAndroid')}</li>
-              <li>{t('setup.phonesNotify')}</li>
-            </ol>
-            <button type="button" onClick={() => setPhones(false)}
-              className="min-h-[48px] px-6 rounded-xl bg-accent text-white text-base font-bold">
-              {t('setup.close')}
-            </button>
-          </div>
-        </div>
-      )}
+      {phones && <PhonesDialog onClose={() => setPhones(false)} />}
     </section>
+  )
+}
+
+/** "Phones for staff": how to put Wivo on a phone (the setup list and the Settings tile). */
+export function PhonesDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="setup-phones-h"
+      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+      onClick={onClose}>
+      <div className="card p-6 max-w-lg w-full space-y-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <h3 id="setup-phones-h" className="text-xl font-bold text-ink">{t('setup.phonesTitle')}</h3>
+          <button type="button" onClick={onClose} aria-label={t('setup.close')}
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink">
+            <X size={18} />
+          </button>
+        </div>
+        <p className="text-base text-ink-soft">{t('setup.phonesIntro', { url: phoneUrl() })}</p>
+        <ol className="list-decimal pl-5 space-y-2 text-base text-ink">
+          <li>{t('setup.phonesIphone')}</li>
+          <li>{t('setup.phonesAndroid')}</li>
+          <li>{t('setup.phonesNotify')}</li>
+        </ol>
+        <button type="button" onClick={onClose}
+          className="min-h-[48px] px-6 rounded-xl bg-accent text-white text-base font-bold">
+          {t('setup.close')}
+        </button>
+      </div>
+    </div>
   )
 }
