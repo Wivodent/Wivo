@@ -29,6 +29,13 @@ export function jobMapRow(item: CaseItem): CaseMapRow {
   }
 }
 
+/**
+ * A button that looks like one in every theme (Kevin, 2026-12-01): an accent
+ * outline on a pale accent fill, as Add revision beside it, never bare text.
+ */
+export const MOUTH_MAP_BUTTON =
+  'flex min-h-[28px] items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent/15 transition-colors'
+
 export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too' | 'hambad'> & { case_meta?: Job['case_meta'] } }) {
   const { types } = useWorkTypes()
   const toothChart = useToothChart()
@@ -37,8 +44,7 @@ export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too'
   if (kase.items.length === 0 && kase.missing.length === 0) return null
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog"
-        className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-bg-sidebar transition-colors">
+      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={MOUTH_MAP_BUTTON}>
         <Smile size={12} aria-hidden="true" />
         {t('jobDetail.mouthMap')}
       </button>

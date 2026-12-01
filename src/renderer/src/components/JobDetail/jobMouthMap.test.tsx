@@ -12,7 +12,7 @@ vi.mock('@/stores/useSettings', () => ({
   useToothChart: () => 28,
 }))
 
-const { JobMouthMapButton, jobMapRow } = await import('./JobMouthMap')
+const { JobMouthMapButton, jobMapRow, MOUTH_MAP_BUTTON } = await import('./JobMouthMap')
 const { CaseMapView } = await import('../Network/CaseMapView')
 
 /** The job from the test copy: a crown on 13 and an implant bridge 12–21. */
@@ -48,5 +48,14 @@ describe('Mouth map on the job page', () => {
     expect(caseOfJob(job as never, []).items).toHaveLength(2)
     expect(renderToStaticMarkup(<JobMouthMapButton job={job as never} />)).toContain(t('jobDetail.mouthMap'))
     expect(renderToStaticMarkup(<JobMouthMapButton job={{ work_items: [], too: '', hambad: '' } as never} />)).toBe('')
+  })
+
+  // Kevin, 2026-12-01: it looks like a button in both themes, as Add revision beside it, not bare grey text.
+  it('the button has an outline and a fill, in the accent of whichever theme', () => {
+    const job = { work_items: testJob().items, too: 'Kroon', hambad: '13,12,11,21' }
+    const html = renderToStaticMarkup(<JobMouthMapButton job={job as never} />)
+    expect(html).toContain(`class="${MOUTH_MAP_BUTTON}"`)
+    for (const c of ['border', 'border-accent/40', 'bg-accent/10', 'text-accent']) expect(MOUTH_MAP_BUTTON.split(' ')).toContain(c)
+    expect(MOUTH_MAP_BUTTON).not.toMatch(/text-ink-muted|#[0-9a-f]{3,6}/i)
   })
 })
