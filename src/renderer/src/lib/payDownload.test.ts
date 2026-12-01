@@ -85,8 +85,11 @@ describe('the audit log first, then the file', () => {
     const dialog = readFileSync(join(__dirname, '../components/Workers/PayDownloadDialog.tsx'), 'utf8')
     const at = dialog.indexOf('await recordExport(')
     expect(at).toBeGreaterThan(0)
-    for (const make of ['payPdfHtml(', 'toXlsx(', 'exportCsv(']) expect(dialog.indexOf(make, dialog.indexOf('async function download'))).toBeGreaterThan(at)
-    expect(dialog).toContain("what === 'slips' ? 'pay_lines' : 'pay_people'")
+    for (const make of ['payPdfHtml(', 'toXlsx(']) expect(dialog.indexOf(make, dialog.indexOf('async function download'))).toBeGreaterThan(at)
+    // A CSV goes through auditedCsvExport, as every CSV in the app (lib/exportAudit.test).
+    expect(dialog).toContain('await auditedCsvExport(kind, base, slips, slipColumns(uiLang), filters, fail)')
+    expect(dialog).not.toContain('exportCsv(')
+    expect(dialog).toContain("const kind = what === 'slips' ? 'pay_lines' : 'pay_people'")
   })
 })
 

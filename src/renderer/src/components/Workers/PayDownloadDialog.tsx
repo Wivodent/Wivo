@@ -9,8 +9,8 @@ import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { Download, X } from 'lucide-react'
 import type { WorkerPayout } from '../../hooks/useWorkerPay'
-import { recordExport } from '../../lib/exportAudit'
-import { downloadFile, exportCsv } from '../../lib/exports'
+import { auditedCsvExport, recordExport } from '../../lib/exportAudit'
+import { downloadFile } from '../../lib/exports'
 import { describeError } from '../Patients/errors'
 import { toXlsx } from '@shared/export/xlsx'
 import { csvFileName } from '@shared/export/csv'
@@ -70,12 +70,23 @@ export function PayDownloadDialog({ payouts, jobs, nameOf, contractor, clinicNam
       const summary = what === 'summary' ? summaryRows(chosen, nameOf) : []
       const accountant = what === 'accountant' ? accountantRows(chosen, nameOf, contractor) : []
       const rows = what === 'slips' ? slips.length : what === 'summary' ? summary.length : accountant.length
-      // The audit entry first: which export, how many rows, the choices (never a name).
-      await recordExport(what === 'slips' ? 'pay_lines' : 'pay_people', rows, {
+      const kind = what === 'slips' ? 'pay_lines' : 'pay_people'
+      const filters = {
         what, format: fmt, who: who.kind, period: period.kind === 'month' ? period.month : period.kind === 'payout' ? 'payout' : `${from}..${to}`,
         names: !codes,
-      })
+      }
       const base = `${t('payDownload.fileBase')}-${period.kind === 'month' ? period.month : period.kind === 'payout' ? (pick?.period_start.slice(0, 7) ?? 'payout') : `${from}_${to}`}`
+      // A CSV as every CSV in the app: auditedCsvExport writes the audit entry, then the file.
+      if (fmt === 'csv') {
+        const fail = (m: string) => setError(m)
+        const ok = what === 'slips' ? await auditedCsvExport(kind, base, slips, slipColumns(uiLang), filters, fail)
+          : what === 'summary' ? await auditedCsvExport(kind, base, summary, summaryColumns(uiLang), filters, fail)
+          : await auditedCsvExport(kind, base, accountant, accountantColumns(uiLang), filters, fail)
+        if (ok) onClose()
+        return
+      }
+      // A PDF or an Excel file: the audit entry first (which export, how many rows, the choices, never a name).
+      await recordExport(kind, rows, filters)
       if (fmt === 'pdf') {
         const html = payPdfHtml(uiLang, { what, clinic: clinicName, periodLabel, slips, summary, accountant })
         const pdf = await window.wivo?.htmlToPdf?.(html)
@@ -86,9 +97,7 @@ export function PayDownloadDialog({ payouts, jobs, nameOf, contractor, clinicNam
           : what === 'summary' ? toXlsx(summary, summaryColumns(uiLang), t('payDownload.sheet'))
           : toXlsx(accountant, accountantColumns(uiLang), t('payDownload.sheet'))
         downloadFile(csvFileName(base, new Date()).replace(/\.csv$/, '.xlsx'), data, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      } else if (what === 'slips') exportCsv(base, slips, slipColumns(uiLang))
-      else if (what === 'summary') exportCsv(base, summary, summaryColumns(uiLang))
-      else exportCsv(base, accountant, accountantColumns(uiLang))
+      }
       onClose()
     } catch (e) {
       setError(describeError(e))
