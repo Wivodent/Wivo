@@ -18,13 +18,13 @@ describe('the chart preview stays out of every build', () => {
     expect(read('electron.vite.config.ts')).not.toMatch(/chart-preview/)
     expect(read('vite.mobile.config.ts')).not.toMatch(/chart-preview/)
     // The Network preview (made-up data, no server) too.
-    for (const cfg of ['electron.vite.config.ts', 'vite.mobile.config.ts']) expect(read(cfg)).not.toMatch(/network-preview|previewNetwork/)
+    for (const cfg of ['electron.vite.config.ts', 'vite.mobile.config.ts']) expect(read(cfg)).not.toMatch(/network-preview|previewNetwork|job-preview|jobPreview|previewFetch|previewAuth/)
     expect(read('electron.vite.config.ts')).toMatch(/index: resolve\('src\/renderer\/index\.html'\)/)
   })
 
   it('no app code imports the preview', () => {
     const src = join(ROOT, 'src/renderer/src')
-    const importers = files(src).filter(f => !f.includes(`${join('src', 'dev')}`) && /dev\/(chartPreview|networkPreview|previewNetwork|previewSettings|previewPatient)/.test(readFileSync(f, 'utf8')))
+    const importers = files(src).filter(f => !f.includes(`${join('src', 'dev')}`) && /dev\/(chartPreview|networkPreview|previewNetwork|previewSettings|previewPatient|jobPreview|previewFetch|previewAuth)/.test(readFileSync(f, 'utf8')))
     expect(importers).toEqual([])
   })
 })

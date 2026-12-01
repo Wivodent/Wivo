@@ -60,65 +60,45 @@ export function OrderThread({ orderId, clientName, canWrite, showOrderFiles = tr
       <div className="space-y-2">
         <ThreadHeader count={messages.length} last={newestAt(messages)} unread={fold.unread} open={fold.open} onToggle={fold.toggle} />
         {fold.open && <>
-        <div className="space-y-2">
+        {/* A messenger (Kevin, 2026-12-01): ours right, navy, at most 70 % wide; the client's left, light;
+            what happened (received, fitted, a review answer, a problem) a small grey pill in the middle,
+            with the client's words, if any, in a bubble of theirs under it. */}
+        <ol className="space-y-2" data-order-messages>
           {items.map(m => {
-            // sql/145: Received, a delivery problem (red), the clinic's resolution.
-            if (m.delivery_state) {
-              const tone = m.delivery_state === 'problem' ? 'border-2 border-rose-300 bg-rose-500/10' : m.delivery_state === 'received' ? 'bg-emerald-500/10' : 'ml-auto bg-accent/10'
-              const title = m.delivery_state === 'problem' ? t('delivery.clientProblem', { reason: problemReasonText(m.delivery_reason ?? '') })
-                : m.delivery_state === 'received' ? t('delivery.clientReceived')
-                : t('delivery.weResolved', { resolution: resolutionText(m.delivery_reason ?? '') })
+            const event = orderEvent(m, clientName)
+            const words = m.body !== '✓' && m.body !== '📎' && m.body.trim() ? m.body : null
+            if (event) {
               return (
-                <div key={m.id} className={`max-w-[85%] space-y-2 rounded-xl px-3 py-2 text-base ${tone}`}>
-                  <p className="flex items-center gap-1 font-semibold">
-                    {m.delivery_state === 'problem' ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />} {title}
+                <li key={m.id} className="space-y-1.5">
+                  <p data-event className={`mx-auto flex w-fit max-w-[90%] items-center gap-1 rounded-full px-3 py-1 text-center text-xs font-semibold ${event.problem ? 'bg-rose-500/10 text-rose-800' : 'bg-bg-sidebar text-ink-soft'}`}>
+                    {event.problem ? <AlertTriangle size={12} aria-hidden="true" /> : <CheckCircle2 size={12} aria-hidden="true" />}
+                    {event.text} · {when(m.created_at)}
                   </p>
-                  {m.body !== '✓' && <p className="whitespace-pre-wrap">{m.body}</p>}
-                  {m.files.length > 0 && <FileList files={m.files} onError={setError} onOpenLarge={setLarge} />}
-                  <p className="text-xs text-ink-muted">{m.from_client ? clientName : t('orders.us')} · {when(m.created_at)}</p>
-                </div>
-              )
-            }
-            if (m.fit_state) {
-              return (
-                <div key={m.id} className={`max-w-[85%] space-y-2 rounded-xl px-3 py-2 text-base ${m.fit_state === 'fitted' ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
-                  <p className="flex items-center gap-1 font-semibold">
-                    {m.fit_state === 'fitted' ? <CheckCircle2 size={16} aria-hidden="true" /> : <PencilLine size={16} aria-hidden="true" />}
-                    {m.fit_state === 'fitted' ? t('feedback.clientFitted') : t('feedback.clientAdjust')}
-                  </p>
-                  {m.body !== '✓' && <p className="whitespace-pre-wrap">{m.body}</p>}
-                  {m.files.length > 0 && <FileList files={m.files} onError={setError} onOpenLarge={setLarge} />}
-                  <p className="text-xs text-ink-muted">{clientName} · {when(m.created_at)}</p>
-                </div>
-              )
-            }
-            if (m.review_of && m.review_state) {
-              return (
-                <div key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-base ${m.review_state === 'approved' ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
-                  <p className="flex items-center gap-1 font-semibold">
-                    {m.review_state === 'approved' ? <CheckCircle2 size={16} aria-hidden="true" /> : <PencilLine size={16} aria-hidden="true" />}
-                    {m.review_state === 'approved' ? t('orders.reviewApproved') : t('orders.reviewChanges')}
-                  </p>
-                  {m.body !== '✓' && <p className="whitespace-pre-wrap">{m.body}</p>}
-                  <p className="text-xs text-ink-muted">{clientName} · {when(m.created_at)}</p>
-                </div>
+                  {(words || m.files.length > 0) && (
+                    <Bubble mine={!m.from_client}>
+                      {words && <p className="whitespace-pre-wrap">{words}</p>}
+                      {m.files.length > 0 && <FileList files={m.files} onError={setError} onOpenLarge={setLarge} />}
+                    </Bubble>
+                  )}
+                </li>
               )
             }
             const answer = m.needs_review ? reviewAnswer(m.id, messages) : null
+            const mine = !m.from_client
             return (
-              <div key={m.id} className={`max-w-[85%] space-y-2 rounded-xl px-3 py-2 text-base ${m.from_client ? 'bg-bg-sidebar' : 'ml-auto bg-accent/10'}`}>
-                <p className="whitespace-pre-wrap">{m.body}</p>
-                {m.files.length > 0 && <FileList files={m.files} onError={setError} onOpenLarge={setLarge} />}
-                {m.needs_review && (
-                  <p className={`text-xs font-semibold ${answer ? (answer.review_state === 'approved' ? 'text-emerald-700' : 'text-amber-700') : 'text-sky-700'}`}>
-                    {answer ? (answer.review_state === 'approved' ? t('orders.reviewApproved') : t('orders.reviewChanges')) : t('orders.reviewWaiting')}
-                  </p>
-                )}
-                <p className="text-xs text-ink-muted">{m.from_client ? clientName : t('orders.us')} · {when(m.created_at)}</p>
-              </div>
+              <li key={m.id}>
+                <Bubble mine={mine} meta={`${mine ? t('orders.us') : clientName} · ${when(m.created_at)}`}>
+                  {words && <p className="whitespace-pre-wrap">{words}</p>}
+                  {m.files.length > 0 && <FileList files={m.files} onError={setError} onOpenLarge={setLarge} />}
+                  {/* Waiting for the client; their answer is the pill that follows. */}
+                  {m.needs_review && !answer && (
+                    <p className={`text-xs font-semibold ${mine ? 'text-white' : 'text-ink-soft'}`}>{t('orders.reviewWaiting')}</p>
+                  )}
+                </Bubble>
+              </li>
             )
           })}
-        </div>
+        </ol>
         {canWrite && <Compose orderId={orderId} onError={setError} />}
         </>}
       </div>
@@ -129,6 +109,29 @@ export function OrderThread({ orderId, clientName, canWrite, showOrderFiles = tr
           <button type="button" aria-label={t('orders.close')} className="absolute right-4 top-4 h-11 w-11 rounded-full bg-white/20 text-white"><X size={22} className="mx-auto" /></button>
         </div>
       )}
+    </div>
+  )
+}
+
+/** An event in the conversation (it says what happened, not a message): its words, and whether it is a problem. */
+export function orderEvent(m: Pick<ThreadMessage, 'delivery_state' | 'delivery_reason' | 'fit_state' | 'review_of' | 'review_state'>, clientName: string): { text: string; problem: boolean } | null {
+  if (m.delivery_state === 'problem') return { text: t('delivery.clientProblem', { reason: problemReasonText(m.delivery_reason ?? '') }), problem: true }
+  if (m.delivery_state === 'received') return { text: t('delivery.clientReceived'), problem: false }
+  if (m.delivery_state) return { text: t('delivery.weResolved', { resolution: resolutionText(m.delivery_reason ?? '') }), problem: false }
+  if (m.fit_state) return { text: m.fit_state === 'fitted' ? t('feedback.clientFitted') : t('feedback.clientAdjust'), problem: false }
+  // "Approved by the client" says who already.
+  if (m.review_of && m.review_state) return { text: m.review_state === 'approved' ? t('orders.reviewApproved') : t('orders.reviewChanges'), problem: false }
+  return null
+}
+
+/** One message: ours right, in the accent, at most 70 % wide; theirs left, light (as the step threads). */
+function Bubble({ mine, meta, children }: { mine: boolean; meta?: string; children: React.ReactNode }) {
+  return (
+    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+      <div data-bubble={mine ? 'ours' : 'theirs'} className={`max-w-[70%] space-y-2 rounded-2xl px-3 py-2 text-sm ${mine ? 'rounded-br-md bg-accent text-white' : 'rounded-bl-md bg-bg-sidebar text-ink'}`}>
+        {children}
+        {meta && <p className={`text-[11px] ${mine ? 'text-white/85' : 'text-ink-muted'}`}>{meta}</p>}
+      </div>
     </div>
   )
 }

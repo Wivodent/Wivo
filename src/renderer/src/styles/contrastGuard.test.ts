@@ -163,7 +163,7 @@ const INK = /(^|[\s])(text-ink|text-ink-soft|text-ink-muted|text-ink-faint)(\/\d
 /** A pale tint is solid pale in Contrast (index.css): a surface too. */
 const PALE = /(^|[\s])bg-(amber|yellow|red|rose|emerald|green|orange|sky|blue)-500\/\d+(?=\s|$)|(^|[\s])bg-(accent|bg-sidebar)\/\d+(?=\s|$)/
 /** Components that are a card themselves. */
-const CARD_COMPONENTS = new Set(['SectionCard', 'SelectableCard'])
+const CARD_COMPONENTS = new Set(['SectionCard', 'SelectableCard', 'Card'])
 
 /**
  * Ordinary ink written straight on a page, in one file: what the components
@@ -347,5 +347,39 @@ describe('Wivo Network looks like Contrast: navy page, navy bar, white cards', (
     // The screens whose top level sits on the page (the rest draw inside cards).
     const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'FindClinic', 'JoinClinic', 'LegalPage', 'Conversations']
     expect(inkOnPage(read('mobile/network/NetworkApp.tsx'), roots, constants)).toEqual([])
+  })
+})
+
+// ─── The job page in Contrast (Kevin, 2026-12-01) ───────────────────────────
+// Navy outside the cards, cards white, as every page: the flow card, Delivery,
+// the order conversation, the tabs, Details, Notes and Price.
+describe('the job page looks like every page in Contrast', () => {
+  const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+  it('its scroll area is a page (navy in Contrast), not the white panel or the nav colour', () => {
+    const panel = read('components/JobDetail/JobDetailPanel.tsx')
+    expect(panel).toMatch(/<div className="theme-page job-page flex-1 overflow-y-auto">/)
+    expect(panel).not.toMatch(/flex-1 overflow-y-auto bg-nav-bg/)
+    // Its old nav colour in the other themes, navy in Contrast (the .theme-page rule out-ranks it), light text on it there.
+    const css = read('styles/index.css')
+    expect(css).toMatch(/\.job-page\s*\{[^}]*background-color:\s*rgb\(var\(--c-nav-bg\)\)/)
+    expect(css).toMatch(/:root\[data-theme='contrast'\] \.job-page\s*\{[^}]*--c-page-ink:\s*255 255 255/)
+  })
+
+  it('nothing it draws straight on the page is in card ink: every part sits in a card', () => {
+    const problems: string[] = []
+    const files: [string, string[]][] = [
+      ['components/JobDetail/JobDetailPanel.tsx', []],
+      ['components/JobDetail/JobReadView.tsx', ['JobReadView']],
+      ['components/JobDetail/JobTimeline.tsx', ['JobTimeline']],
+      ['components/Delivery/JobDelivery.tsx', ['JobDelivery']],
+      ['components/Network/OrderThread.tsx', ['JobOrderThread']],
+      ['components/Network/MarkSent.tsx', ['MarkSentButton']],
+      ['components/JobDetail/JobNotesPanel.tsx', ['JobNotesPanel']],
+      ['components/Feedback/Feedback.tsx', ['JobFeedback']],
+    ]
+    for (const [file, root] of files) {
+      for (const f of inkOnPage(read(file), root)) problems.push(`${file}:${f.line}  ${f.cls}`)
+    }
+    expect(problems).toEqual([])
   })
 })

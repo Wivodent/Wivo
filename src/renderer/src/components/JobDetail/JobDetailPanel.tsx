@@ -1029,7 +1029,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
           <>
             {/* One scroll for the whole page (Kevin, 2026-11-30): the flow at the top,
                 at its full height, scrolls away with the rest; nothing is pinned, nothing overlaps. */}
-            <div className="flex-1 overflow-y-auto bg-nav-bg">
+            <div className="theme-page job-page flex-1 overflow-y-auto">
               <JobTimeline
                 job={job}
                 status={activeRev?.status ?? job.status}

@@ -213,7 +213,7 @@ export function JobReadView({
   return (
     <div className="px-5 py-4 space-y-3">
       {/* ─── Variant switcher + actions ───────────────────────────────── */}
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="card flex items-center gap-3 flex-wrap px-3 py-2">
         {/* Variants + Lisa muudatus inline */}
         <div className="flex flex-wrap items-center gap-1.5">
           {revisions.length > 0 && (

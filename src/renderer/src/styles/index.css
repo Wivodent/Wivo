@@ -226,6 +226,19 @@
   --c-page-ink-muted: 201 205 234;
 }
 
+/* The job page's scroll area (JobDetailPanel, also .theme-page), the same
+   way: in every theme but Contrast its old nav colour and the ordinary ink;
+   in Contrast navy outside the cards, cards white (Kevin, 2026-12-01). */
+.job-page {
+  background-color: rgb(var(--c-nav-bg));
+  --c-page-ink: var(--c-ink);
+  --c-page-ink-muted: var(--c-ink-muted);
+}
+:root[data-theme='contrast'] .job-page {
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 201 205 234;
+}
+
 /* Every surface states the dark set itself, so nothing inside a card,
    dialog, dropdown, popover, toast or field can inherit an on-background
    colour from above, whatever a future rule sets on the page. */

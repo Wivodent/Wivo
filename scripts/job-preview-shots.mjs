@@ -1,0 +1,106 @@
+/**
+ * DEV ONLY: screenshots of the job page (dev/jobPreview.tsx) in Light and
+ * Contrast, its Details and Conversation tabs, by a headless Edge or Chrome.
+ *
+ *   npm run job:shots            → docs/job-preview/*.png
+ *   NET_DEBUG=1 npm run job:shots → the page's errors too
+ */
+import { createServer } from 'vite'
+import { spawn } from 'child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'fs'
+import { join, resolve } from 'path'
+import { tmpdir } from 'os'
+
+const OUT = resolve(process.argv[2] ?? 'docs/job-preview')
+const BROWSERS = [
+  process.env.CHROME,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+].filter(Boolean)
+const browser = BROWSERS.find(p => existsSync(p))
+if (!browser) { console.error('No Edge or Chrome found: set CHROME=/path/to/browser'); process.exit(1) }
+
+const PORT = 5183
+const CDP = 9343
+const base = `http://localhost:${PORT}/job-preview.html`
+/** English, so the clicks below find their words. */
+const LANG = 'lang=en'
+
+/** Each screen: where it starts, the window, and the clicks that reach it (text or aria-label, in English). */
+const SHOTS = [
+  { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
+  { name: 'details-contrast', query: '?theme=contrast', steps: [/^Conversation ·/] },
+  { name: 'conversation-light', query: '?theme=hele', steps: [/^Conversation[0-9]*$/] },
+  { name: 'conversation-contrast', query: '?theme=contrast', steps: [/^Conversation[0-9]*$/] },
+]
+
+const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
+await server.listen()
+mkdirSync(OUT, { recursive: true })
+const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-job-preview')}`,
+  '--disable-gpu', '--hide-scrollbars', '--lang=en-US', 'about:blank'])
+let ws = null
+try {
+  let tabs = []
+  for (let i = 0; i < 100 && !tabs.length; i++) {
+    try { tabs = (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).filter(x => x.type === 'page') } catch { /* starting */ }
+    if (!tabs.length) await new Promise(r => setTimeout(r, 150))
+  }
+  ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
+  await new Promise(r => { ws.onopen = r })
+  let id = 0
+  const pending = new Map()
+  ws.onmessage = e => {
+    const m = JSON.parse(String(e.data))
+    // NET_DEBUG=1: the page's own errors, as they happen.
+    if (process.env.NET_DEBUG && (m.method === 'Runtime.exceptionThrown' || (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error'))) console.error('[page]', JSON.stringify(m.params).slice(0, 600))
+    pending.get(m.id)?.(m); pending.delete(m.id)
+  }
+  const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
+  const run = async expr => (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result?.result?.value
+  const settle = () => run('await new Promise(r => setTimeout(r, 400)); return true')
+
+  /** Click the first button or link whose text or aria-label matches. */
+  const click = async (what) => {
+    const test = what instanceof RegExp ? `new RegExp(${JSON.stringify(what.source)}, ${JSON.stringify(what.flags)})` : null
+    const ok = await run(`
+      const want = ${JSON.stringify(typeof what === 'string' ? what : '')}
+      const re = ${test ?? 'null'}
+      const hit = el => { const s = [(el.getAttribute('aria-label') ?? ''), (el.textContent ?? '').trim()]; return s.some(x => re ? re.test(x.trim()) : x.includes(want)) }
+      for (let i = 0; i < 40; i++) {
+        const el = [...document.querySelectorAll('button, a, [role=button]')].find(hit)
+        if (el) { el.click(); return true }
+        await new Promise(r => setTimeout(r, 100))
+      }
+      return false`)
+    if (!ok) throw new Error(`nothing to click: ${what}`)
+    await settle()
+  }
+
+  await send('Page.enable')
+  if (process.env.NET_DEBUG) await send('Runtime.enable')
+  for (const shot of SHOTS) {
+    const [w, h] = [1280, 900]
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+    await send('Page.navigate', { url: `${base}${shot.query}` })
+    await run(`for (let i = 0; i < 100; i++) { if (document.querySelector('aside')?.textContent?.length > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    await settle()
+    for (const step of shot.steps) await click(step)
+    if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
+    // The whole page, not only the window: the window made as tall as the page.
+    const height = Math.max(h, Math.ceil(Number(await run('const s = document.querySelector(".job-page"); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : document.documentElement.scrollHeight')) || h))
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false })
+    await settle()
+    const png = await send('Page.captureScreenshot', { format: 'png' })
+    const file = join(OUT, `${shot.name}.png`)
+    writeFileSync(file, Buffer.from(png.result.data, 'base64'))
+    console.log(file)
+  }
+} finally {
+  ws?.close()
+  proc.kill()
+  await server.close()
+}

@@ -26,6 +26,8 @@
     "chart:shots": "node scripts/chart-preview-shots.mjs",
     "network:preview": "vite --config vite.network-preview.config.ts",
     "network:shots": "node scripts/network-preview-shots.mjs",
+    "job:preview": "vite --config vite.job-preview.config.ts",
+    "job:shots": "node scripts/job-preview-shots.mjs",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {
