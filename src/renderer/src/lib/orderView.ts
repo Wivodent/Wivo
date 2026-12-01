@@ -141,14 +141,21 @@ export const networkConfigured = (row: { network_public_key: string | null; netw
   !!row?.network_public_key && !!row?.network_clinic_id
 
 /** The steps of the phone's New order form. Picking the clinic is a step only when it was really asked. */
-export type FormStep = 'clinic' | 'work' | 'details' | 'review'
+/**
+ * New order's three steps (the board NetworkPhone, 2026-11-30): the clinic and
+ * the patient's reference, then the teeth and the work, then the scans and
+ * Send. Picking a clinic, when there are several, is part of the first.
+ */
+export type FormStep = 'start' | 'work' | 'send'
+export const FORM_STEPS: readonly FormStep[] = ['start', 'work', 'send']
 
-/** The step's number and how many steps there are, counting only the ones the person sees. */
-export function stepNumber(step: FormStep, withClinicStep: boolean): { number: number; total: number } {
-  const visible: FormStep[] = withClinicStep ? ['clinic', 'work', 'details', 'review'] : ['work', 'details', 'review']
-  const i = visible.indexOf(step)
-  return { number: i < 0 ? 1 : i + 1, total: visible.length }
+/** The step's number and how many steps there are. */
+export function stepNumber(step: FormStep): { number: number; total: number } {
+  return { number: FORM_STEPS.indexOf(step) + 1, total: FORM_STEPS.length }
 }
+
+/** The order's problems the first step is about: the reference and the due date. */
+export const START_PROBLEMS: ReadonlySet<string> = new Set(['patient_ref', 'due'])
 
 /** Whether leaving the form would lose something the person filled in (and should be asked first). */
 export function orderTouched(o: { work_type: string; teeth: string; options: Record<string, string[]>; shade: string | null; due: string | null; patient_ref: string; notes: string | null }, files: number): boolean {

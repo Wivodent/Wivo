@@ -43,6 +43,47 @@ portal. The wider vision stays in docs/WIVO-NETWORK.md; this is part 1 only.
 | N12 | The client's screens are the phone app's Network mode, not a new app. | One web app, one build per clinic already exists; the mode needs only the Network's URL and anon key. |
 | N13 | Not in part 1: invoices and stock for clients, the Network's quick-job market, the work history records, Latvian names in the catalogue for clients. | The order flow first; the rest needs the lawyer and Gary's use. |
 
+## The phone screens (2026-11-30)
+
+From the canvas boards NetworkPhone, NetworkClient and NetworkInbox. No
+database change and no Edge Function change: everything below reads what the
+client's session already gives.
+
+- **app.wivodent.com is mobile first** (mobile/network/NetworkApp.tsx): tabs at
+  the bottom (My orders, Clinics, New order in the middle, Profile). My orders
+  lists every connected clinic's orders in one list, with a search over the
+  reference, the work and the clinic, and the tabs Open and Done.
+- **New order in three steps:** the clinic and the patient's reference (and
+  the due date), the teeth and the work, the scans and Send. On the mouth map a
+  finger taps a tooth, or holds it and slides for several; a swipe scrolls the
+  page (`holdToSelect`, useChartInput). Changing the clinic on the way keeps
+  what was filled in.
+- **An order:** a five-step bar on the phone (Sent, Accepted, Production,
+  Shipped, Fitted; six with Received on a wide screen), each step's date where
+  Wivo has one (the order's, the clinic's notices, the client's own answers).
+  The case on the mouth map with its items, and each item's price when the
+  clinic kept the catalogue's prices. The conversation is its own screen with
+  the order's events in it ("Order accepted", "Shipped"); on a wide screen it
+  sits beside the order.
+- **Order again:** the same case (items, teeth, options, implants, screws,
+  kinds, pontics, shades, materials, item notes) for a new patient reference.
+  Never the reference, due date, order notes or files of the earlier patient.
+- **The clinic's inbox** (components/Network/OrdersView.tsx): the case on the
+  mouth map with each item's price, the client's discount, "Price sent on
+  Accept", the flow Accept will create with its people, the client's files
+  that go to the job, and "Accept · price". Full screen on a phone.
+- **Installable (a PWA):** the manifest has 192, 512 and maskable icons and an
+  Apple touch icon; app.wivodent.com has its own service worker
+  (mobile-static/network-sw.js, served as /sw.js) that keeps only the app's
+  files. Profile → Install (Chrome, Edge, Android); on an iPhone, Share → Add to
+  Home Screen.
+- **Not built, a follow-up: push notifications to Network clients.** A
+  client's notices live in each clinic's database, so a push needs the
+  client's browser subscription kept on the Network, the clinic's database
+  asking the Network to send (a new Network Edge Function with its VAPID key,
+  called from each clinic's `network-client`), and the lawyer's view on the
+  lock-screen text. Until then: the bell in the app and the e-mails.
+
 ## Order of things for a clinic
 
 The Network project is made and deployed first (docs/NETWORK-SETUP.md); then a

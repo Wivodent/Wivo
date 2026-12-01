@@ -15,12 +15,12 @@ import { useMemo, useRef } from 'react'
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
-  const { preview, toothProps } = useChartInput({ rootRef, upper, lower, disabled, onTooth, onSweep, onMenu })
+  const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper, lower, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const cols = upper.length
 
   function curveOf(index: number): number {
@@ -65,7 +65,7 @@ export function SquareChart({ kase, colors, selection, anchor, activeId, mirror,
           aria-pressed={selected}
           aria-label={label}
           title={label}
-          style={{ touchAction: 'none', ...fill }}
+          style={{ touchAction, ...fill }}
           className={[
             'relative w-full aspect-[4/5] max-w-[46px] rounded-lg border-2 select-none transition-[box-shadow,transform] duration-100',
             'flex items-center justify-center text-[13px] font-bold tabular-nums',

@@ -80,7 +80,19 @@ describe('app.wivodent.com: the Wivo Network only', () => {
     const manifest = JSON.parse(files.find(f => f.name === 'manifest.webmanifest')!.text)
     expect(manifest).toMatchObject({ name: 'Wivo Network', short_name: 'Wivo Network', start_url: '/network' })
     expect(files.find(f => f.name === '_redirects')!.text.split('\n')[0]).toMatch(/^\/\s+\/network\s+302$/)
-    expect(files.some(f => f.name === 'sw.js')).toBe(false)
+  })
+
+  it('is installable as an app: its icons, its own worker (only the app files, no clinic push)', () => {
+    const manifest = JSON.parse(files.find(f => f.name === 'manifest.webmanifest')!.text) as { id: string; display: string; icons: { src: string; sizes: string; purpose: string }[] }
+    expect(manifest).toMatchObject({ id: '/network', display: 'standalone' })
+    expect(manifest.icons.map(i => `${i.sizes} ${i.purpose}`)).toEqual(expect.arrayContaining(['192x192 any', '512x512 any', '512x512 maskable']))
+    for (const icon of [...manifest.icons.map(i => i.src), '/apple-touch-icon.png']) expect(existsSync(join(out, icon.slice(1))), icon).toBe(true)
+    const sw = files.find(f => f.name === 'sw.js')!
+    expect(sw.text).toContain('wivo-network-shell')
+    expect(sw.text).not.toMatch(/addEventListener\('push'/)
+    expect(files.some(f => f.name === 'network-sw.js')).toBe(false)
+    expect(files.find(f => f.name === 'index.html')!.text).toContain('href="/apple-touch-icon.png"')
+    expect(readFileSync(join(ROOT, 'src/renderer/src/mobile/networkMain.tsx'), 'utf8')).toContain("navigator.serviceWorker.register('/sw.js')")
   })
 
   it('its CSP names no clinic of its own: the Network and any clinic a client connects to', () => {

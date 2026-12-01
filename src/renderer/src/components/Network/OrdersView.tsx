@@ -25,7 +25,9 @@ import { orderFlow } from '../../lib/orderFlow'
 import type { FlowNodePayload } from '@shared/workflow/flow'
 import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
-import { useSettings, useWorkTypes, priceBookOf } from '../../stores/useSettings'
+import { useSettings, useWorkTypes, priceBookOf, useToothChart } from '../../stores/useSettings'
+import { useClinicProfiles } from '../../hooks/useClinicProfiles'
+import { CaseOrderView } from './CaseOrderView'
 import { useCustomers } from '../../hooks/useCustomers'
 import { orderPriceFor, clientPricingOf, parsePrice, itemPricesFor, type OrderPriceSuggestion } from '../../lib/orderPrice'
 import { saveOrderFile } from '../../lib/fileLink'
@@ -176,7 +178,8 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
       </div>
 
       {open && <OrderDialog order={open} client={byId.get(open.client_id)} canDecide={can('network.orders')} canWrite={can('network.orders')}
-        job={open.job_id ? jobs?.get(open.job_id) : undefined} onClose={() => setOpenId(null)} />}
+        job={open.job_id ? jobs?.get(open.job_id) : undefined}
+        counts={counts ? { files: counts.files.get(open.id) ?? 0, messages: counts.messages.get(open.id) ?? 0 } : undefined} onClose={() => setOpenId(null)} />}
     </div>
   )
 }
@@ -547,7 +550,7 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
   )
 }
 
-function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { order: ClientOrderRow; client?: NetworkClientRow; canDecide: boolean; canWrite: boolean; job?: OrderJobState; onClose: () => void }) {
+function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose }: { order: ClientOrderRow; client?: NetworkClientRow; canDecide: boolean; canWrite: boolean; job?: OrderJobState; counts?: { files: number; messages: number }; onClose: () => void }) {
   const templates = (useWorkflowTemplates().data ?? []).filter(tpl => !tpl.archived)
   const accept = useAcceptOrder()
   const reject = useRejectOrder()
@@ -577,6 +580,11 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
   const items = p ? orderItems(p) : []
   const optionLabelsOf = useOptionLabels()
   const optionNames = items.length === 1 ? optionLabelsOf(items[0].options) : []
+  const toothChart = useToothChart()
+  const discount = useClientDiscount(order, client, suggestion)
+  // Each item's price as Accept writes it on the job (sql/163): only while the typed price is the engine's.
+  const itemPrices = order.status === 'received' ? itemPricesFor(typedPrice, suggestion.items) : null
+  const flow = order.status === 'received' && canDecide ? flowFor(order, template || null) : null
   // sql/146: only someone on the job (its technician or designer) or the owner rates the client.
   const { user } = useAuth()
   const { isOwner } = usePermissions()
@@ -584,10 +592,13 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="order-h" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card max-h-[92vh] w-full max-w-3xl overflow-y-auto p-6" onClick={e => e.stopPropagation()}>
+      <div className="card h-[100dvh] w-full max-w-4xl overflow-y-auto rounded-none p-4 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:p-6" onClick={e => e.stopPropagation()}>
         <div className="mb-4 flex items-start gap-3">
-          <div className="flex-1">
-            <h2 id="order-h" className="text-2xl font-bold text-ink">{order.work_type}</h2>
+          <div className="min-w-0 flex-1">
+            {order.status === 'received' && !order.cancelled_at && (
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{t('orders.kickerNew')}</p>
+            )}
+            <h2 id="order-h" className="text-xl font-bold text-ink sm:text-2xl">{order.work_type}</h2>
             <p className="text-base text-ink-muted">{clientName(client)} · {when(order.created_at)} · {statusText(order)}</p>
           </div>
           <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-11 w-11 rounded-xl text-ink-muted hover:bg-bg-sidebar"><X size={22} className="mx-auto" /></button>
@@ -607,29 +618,20 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
           {p?.notes && <div className="sm:col-span-2"><Field label={t('orders.notes')} value={p.notes} /></div>}
         </dl>
 
-        {/* A case order (v3, sql/158): its items, each as the job will get it. */}
+        {/* A case order (v3, sql/158): the case on the mouth map, each item as the job will get it, with its price (the board NetworkInbox). */}
         {p?.version === 3 && (
-          <ul className="mt-4 flex flex-col gap-2" aria-label={t('orders.caseItems')}>
-            {items.map((it, i) => (
-              <li key={i} className="rounded-xl border border-ink-faint/25 p-3 text-base">
-                <p className="font-bold text-ink">
-                  {it.restoration && isRestoration(it.restoration) ? `${restorationLabel(it.restoration)} · ` : ''}{it.work_type}
-                  <span className="font-semibold text-ink-soft tabular-nums"> · {teethLabel(it.teeth) || '—'}</span>
-                </p>
-                <p className="text-sm text-ink-muted">
-                  {[
-                    it.pontics ? t('caseDetails.pontics', { teeth: teethLabel(it.pontics) }) : null,
-                    it.implants ? t('caseDetails.implants', { teeth: teethLabel(it.implants) }) : null,
-                    it.abutment ? [it.abutment.all, ...Object.entries(it.abutment.teeth).map(([tooth, code]) => `${tooth}: ${code}`)].filter(Boolean).join('; ') : null,
-                    it.material || null,
-                    it.shade ? t('caseDetails.shade', { shade: it.shade }) : null,
-                    ...optionLabelsOf(it.options),
-                  ].filter(Boolean).join(' · ')}
-                </p>
-                {it.note && <p className="text-sm italic text-ink-soft">{it.note}</p>}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-4">
+            <CaseOrderView order={p} toothChart={toothChart} optionNames={it => optionLabelsOf(it.options)} prices={itemPrices} title={t('orders.caseItems')}
+              footer={order.status === 'received' && (discount || (priceOk && typedPrice != null)) ? (
+                <div className="space-y-1 border-t border-ink-faint/15 pt-2">
+                  {discount && <p className="flex justify-between text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>}
+                  {priceOk && typedPrice != null && <p className="flex justify-between text-base font-bold text-ink"><span>{quoteFlow ? t('orders.priceSentToApprove') : t('orders.priceSentOnAccept')}</span><span className="tabular-nums">{euros(typedPrice)}</span></p>}
+                </div>
+              ) : undefined} />
+          </div>
+        )}
+        {p && p.version !== 3 && discount && order.status === 'received' && (
+          <p className="mt-3 flex justify-between rounded-xl bg-bg-sidebar px-3 py-2 text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>
         )}
 
         {/* sql/153: accepted before prices: the job has none. Its price, once. */}
@@ -668,6 +670,9 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
             {!rejecting ? (
               <>
                 <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={priceOk} />
+                {/* The flow Accept gives the job (sql/163): from the work types' templates and their doers. The client never sees it. */}
+                {flow && <FlowPreview flow={flow} items={items} />}
+                {(counts?.files ?? 0) > 0 && <p className="text-sm text-ink-muted">{t('orders.clientFilesToJob', { n: counts!.files })}</p>}
                 <div>
                   <span className="label flex items-center gap-1">{t('orders.template')} <InfoButton label={t('orders.template')} text={t('orders.templateInfo')} /></span>
                   <select className="input h-12 text-base" value={template} onChange={e => setTemplate(e.target.value)}>
@@ -675,7 +680,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
                     {templates.map(tpl => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
                   </select>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-ink-faint/15 bg-bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
                   {quoteFlow ? (
                     <button type="button" disabled={quote.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
                       onClick={() => run(async () => {
@@ -691,7 +696,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
                           p_flow: flowFor(order, template || null), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
                         onClose()
                       })}>
-                      <Check size={18} aria-hidden="true" /> {t('orders.accept')}
+                      <Check size={18} aria-hidden="true" /> {priceOk && typedPrice != null ? t('orders.acceptPrice', { price: euros(typedPrice) }) : t('orders.accept')}
                     </button>
                   )}
                   <button type="button" className="btn-ghost h-12 px-5 text-base" onClick={() => setRejecting(true)}>
@@ -718,6 +723,65 @@ function OrderDialog({ order, client, canDecide, canWrite, job, onClose }: { ord
       </div>
     </div>
   )
+}
+
+/**
+ * The flow that Accept will create (the board NetworkInbox): each node's step,
+ * the items it is for and who does it, in order. Changed on the job after
+ * Accept, as any job's flow. The client never sees it.
+ */
+function FlowPreview({ flow, items }: { flow: FlowNodePayload[]; items: ReturnType<typeof orderItems> }) {
+  const { stages } = usePipeline()
+  const people = useClinicProfiles().data ?? []
+  const stageName = (key: string) => stages.find(s => s.key === key)?.label ?? key
+  const personName = (id: string) => { const p = people.find(x => x.id === id); return p?.full_name || p?.username || '' }
+  const itemName = (i: string) => {
+    const it = items[Number(i)]
+    if (!it) return ''
+    const kind = it.restoration && isRestoration(it.restoration) ? restorationLabel(it.restoration) : it.work_type
+    return it.teeth ? `${kind} ${teethLabel(it.teeth)}` : kind
+  }
+  const shown = flow.filter(n => !n.skipped)
+  return (
+    <section className="space-y-2 rounded-xl bg-bg-sidebar p-3" aria-label={t('orders.flowTitle')}>
+      <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('orders.flowTitle')}</p>
+      <ol className="flex flex-wrap items-center gap-1.5">
+        {shown.map((n, i) => {
+          const who = n.people.map(personName).filter(Boolean).join(', ')
+          const what = n.items.length === items.length && items.length > 1 ? t('orders.flowAllItems') : n.items.map(itemName).filter(Boolean).join(', ')
+          return (
+            <li key={`${n.stage_key}:${n.items.join(',')}:${i}`} className="flex items-center gap-1.5">
+              {i > 0 && <span aria-hidden="true" className="text-ink-muted">→</span>}
+              <span className="rounded-lg border border-ink-faint/30 bg-bg-card px-2 py-1 text-sm">
+                <span className="font-semibold">{stageName(n.stage_key)}</span>
+                {what && <span className="text-ink-soft"> · {what}</span>}
+                {who && <span className="text-ink-soft"> → {who}</span>}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="text-sm text-ink-soft">{t('orders.flowHelp')}</p>
+    </section>
+  )
+}
+
+/**
+ * The client's discount on this order (the board NetworkInbox): its card's
+ * percentage, and how much less the engine's price is than the list's. None
+ * without a discount, or where the list gives no price.
+ */
+function useClientDiscount(order: ClientOrderRow, client: NetworkClientRow | undefined, suggestion: OrderPriceSuggestion): { pct: number; amount: number } | null {
+  const { settings } = useSettings()
+  const customers = useCustomers().data ?? []
+  const customer = client?.customer_id ? customers.find(c => c.id === client.customer_id) : undefined
+  return useMemo(() => {
+    const pct = Number(customer?.discount_pct ?? 0)
+    if (!(pct > 0) || suggestion.amount == null) return null
+    const list = orderPriceFor(order, priceBookOf(settings), null).amount
+    const amount = list == null ? 0 : Math.round((list - suggestion.amount) * 100) / 100
+    return amount > 0 ? { pct, amount } : null
+  }, [customer, order, settings, suggestion.amount])
 }
 
 // ── Prices (sql/153) ────────────────────────────────────────────────────────

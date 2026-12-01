@@ -59,16 +59,25 @@ export function isNetworkOnly(mode: string): boolean {
   return env.VITE_NETWORK_ONLY === 'true'
 }
 
-/** The network-only build's own versions of the phone files. */
-function networkOnlyFile(name: string, source: Buffer): Buffer | null {
+/**
+ * The network-only build's own versions of the phone files. It is
+ * installable as an app (the board NetworkPhone, 2026-11-30): its manifest
+ * opens /network and its own service worker (network-sw.js, as /sw.js) keeps
+ * only the app's files; the clinic app's push worker is not in it.
+ */
+function networkOnlyFile(name: string, source: Buffer): [string, Buffer] | null {
   if (name === 'sw.js') return null  // the clinic app's push worker: nothing here uses it
+  if (name === 'network-sw.js') return ['sw.js', source]
   if (name === 'manifest.webmanifest') {
     const m = JSON.parse(source.toString('utf8')) as Record<string, unknown>
-    return Buffer.from(JSON.stringify({ ...m, name: 'Wivo Network', short_name: 'Wivo Network', start_url: '/network' }, null, 2) + '\n')
+    return [name, Buffer.from(JSON.stringify({
+      ...m, id: '/network', name: 'Wivo Network', short_name: 'Wivo Network', start_url: '/network', scope: '/',
+      description: 'Orders to dental labs and clinics on Wivo Network.',
+    }, null, 2) + '\n')]
   }
   // "/" goes to /network at the door; any other address the page itself sends there.
-  if (name === '_redirects') return Buffer.from(`/    /network   302\n${source.toString('utf8')}`)
-  return source
+  if (name === '_redirects') return [name, Buffer.from(`/    /network   302\n${source.toString('utf8')}`)]
+  return [name, source]
 }
 
 function mobileStatic(mode: string, networkOnly: boolean): Plugin {
@@ -78,10 +87,10 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
       ...readdirSync(STATIC_DIR).map(f => [f, readFileSync(join(STATIC_DIR, f))] as [string, Buffer]),
       ['icon-256.png', readFileSync(ICON)],
     ]
-    if (!networkOnly) return all
+    if (!networkOnly) return all.filter(([name]) => name !== 'network-sw.js')
     return all.flatMap(([name, source]) => {
       const next = networkOnlyFile(name, source)
-      return next ? [[name, next] as [string, Buffer]] : []
+      return next ? [next] : []
     })
   }
   return {

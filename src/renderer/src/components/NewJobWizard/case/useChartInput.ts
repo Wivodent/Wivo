@@ -4,6 +4,11 @@
  *     ctrl / cmd: add or take away); pressing and moving across teeth of one
  *     jaw sweeps a range, applied on release as ONE change (one Undo);
  *   - right-click, or a long press with a finger or pen, opens the menu;
+ *   - `holdToSelect` (the Network order form on a phone): a finger sweeps only
+ *     after holding a tooth, so a swipe over the chart scrolls the page; a tap
+ *     takes one tooth, hold and slide takes several, hold and let go opens
+ *     the menu. A mouse is as above;
+ *   - a chart that is only shown (disabled) never keeps the page from scrolling;
  *   - keyboard: arrows move along a jaw and Up / Down to the other, Home /
  *     End, Enter / Space is a click (with Shift: range), the context-menu key
  *     or Shift+F10 opens the menu.
@@ -14,20 +19,24 @@ import { archOf, span } from '@shared/case'
 import type { Mods } from './useCaseEditor'
 
 const LONG_PRESS_MS = 500
+/** How long a finger holds a tooth before sliding sweeps (holdToSelect). */
+export const HOLD_MS = 350
 
-export function useChartInput({ rootRef, upper, lower, disabled, onTooth, onSweep, onMenu }: {
+export function useChartInput({ rootRef, upper, lower, disabled, holdToSelect, onTooth, onSweep, onMenu }: {
   rootRef: RefObject<HTMLElement>
   /** The jaws' teeth in the order they are drawn, left to right (mirrored in dentist view). */
   upper: readonly number[]
   lower: readonly number[]
   disabled?: boolean
+  holdToSelect?: boolean
   onTooth: (tooth: number, mods: Mods) => void
   onSweep: (teeth: number[], start: number) => void
   onMenu: (tooth: number, x: number, y: number) => void
 }) {
   const [focusTooth, setFocusTooth] = useState<number>(11)
   const [preview, setPreview] = useState<number[]>([])
-  const press = useRef<{ tooth: number; mods: Mods; sweeping: boolean; long: boolean; timer: number | null; pointerId: number } | null>(null)
+  // `held`: holdToSelect, the finger has held the tooth long enough; sliding now sweeps, letting go opens the menu.
+  const press = useRef<{ tooth: number; mods: Mods; sweeping: boolean; long: boolean; timer: number | null; pointerId: number; hold: boolean; held: boolean } | null>(null)
 
   useEffect(() => {
     const toothAt = (x: number, y: number): number | null => {
@@ -39,6 +48,8 @@ export function useChartInput({ rootRef, upper, lower, disabled, onTooth, onSwee
     const move = (e: PointerEvent) => {
       const p = press.current
       if (!p || e.pointerId !== p.pointerId || p.long) return
+      // holdToSelect: before the hold a moving finger is the page's (it scrolls; the browser cancels this press).
+      if (p.hold && !p.held) return
       const over = toothAt(e.clientX, e.clientY)
       if (over == null || archOf(over) !== archOf(p.tooth)) return
       if (over !== p.tooth || p.sweeping) {
@@ -53,6 +64,14 @@ export function useChartInput({ rootRef, upper, lower, disabled, onTooth, onSwee
       if (p.timer) clearTimeout(p.timer)
       press.current = null
       if (p.long) return
+      // Held and let go where it began: the menu (as a long press is without holdToSelect).
+      if (p.held && !p.sweeping) {
+        setPreview([])
+        const el = rootRef.current?.querySelector(`[data-case-fdi="${p.tooth}"]`)
+        const r = el?.getBoundingClientRect()
+        onMenu(p.tooth, r ? r.left + r.width / 2 : e.clientX, r ? r.bottom : e.clientY)
+        return
+      }
       if (p.sweeping) {
         const over = toothAt(e.clientX, e.clientY)
         const end = over != null && archOf(over) === archOf(p.tooth) ? over : null
@@ -72,23 +91,35 @@ export function useChartInput({ rootRef, upper, lower, disabled, onTooth, onSwee
       press.current = null
       setPreview([])
     }
+    // holdToSelect: once held, the finger's moves are the sweep's, not the page's scroll.
+    const touchMove = (e: TouchEvent) => { if (press.current?.held && e.cancelable) e.preventDefault() }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', touchMove, { passive: false })
     return () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('touchmove', touchMove)
     }
-  }, [onTooth, onSweep, rootRef])
+  }, [onTooth, onSweep, onMenu, rootRef])
 
   function pointerDown(e: React.PointerEvent<HTMLButtonElement>, tooth: number) {
     if (disabled || e.button === 2) return
     if (e.pointerType === 'mouse') e.preventDefault()
     try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* not captured */ }
     const target = e.currentTarget
-    const p = { tooth, mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, sweeping: false, long: false, timer: null as number | null, pointerId: e.pointerId }
-    if (e.pointerType !== 'mouse') {
+    const hold = !!holdToSelect && e.pointerType !== 'mouse'
+    const p = { tooth, mods: { shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey }, sweeping: false, long: false, timer: null as number | null, pointerId: e.pointerId, hold, held: false }
+    if (hold) {
+      p.timer = window.setTimeout(() => {
+        p.held = true
+        p.timer = null
+        setPreview([tooth])
+        try { navigator.vibrate?.(10) } catch { /* not on this device */ }
+      }, HOLD_MS)
+    } else if (e.pointerType !== 'mouse') {
       p.timer = window.setTimeout(() => {
         p.long = true
         const r = target.getBoundingClientRect()
@@ -138,5 +169,11 @@ export function useChartInput({ rootRef, upper, lower, disabled, onTooth, onSwee
     onFocus: () => setFocusTooth(tooth),
   })
 
-  return { focusTooth, preview, toothProps }
+  /**
+   * The teeth's touch-action: a sweep may start at once ('none'), or the page
+   * scrolls until a tooth is held (holdToSelect), or the chart is only shown.
+   */
+  const touchAction: 'none' | 'pan-x pan-y' = disabled || holdToSelect ? 'pan-x pan-y' : 'none'
+
+  return { focusTooth, preview, toothProps, touchAction }
 }

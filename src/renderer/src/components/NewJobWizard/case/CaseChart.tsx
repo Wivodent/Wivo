@@ -29,6 +29,13 @@ export interface CaseChartProps {
   chart?: ChartTeeth
   /** Shown, not edited (the job page): no buttons to press. */
   readOnly?: boolean
+  /**
+   * A finger sweeps only after holding a tooth (the Network order form on a
+   * phone, the board NetworkPhone): a swipe over the chart scrolls the page,
+   * a tap takes a tooth, hold-and-slide takes several, hold-and-let-go opens
+   * the menu. A mouse is as always.
+   */
+  holdToSelect?: boolean
   /** DEV ONLY (the chart preview): the mouth map draws each gum's ridge line, tooth centre and number's place. */
   debug?: boolean
 }

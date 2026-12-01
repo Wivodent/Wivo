@@ -90,7 +90,8 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
         </div>
         <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
-          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
+          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect />
+        <p className="text-center text-sm text-ink-muted">{t('networkCase.holdHint')}</p>
         {editor.brush === 'select' && editor.selection.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-sm font-bold">{t('caseChart.teethHeading', { teeth: teethLabel(editor.selection) })}</p>

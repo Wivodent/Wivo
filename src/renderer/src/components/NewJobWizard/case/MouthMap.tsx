@@ -111,7 +111,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -121,7 +121,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const upperDrawn = mirror ? [...chart.upper].reverse() : chart.upper
   const lowerDrawn = mirror ? [...chart.lower].reverse() : chart.lower
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
-  const { preview, toothProps } = useChartInput({ rootRef, upper: upperDrawn, lower: lowerDrawn, disabled: disabled || readOnly, onTooth, onSweep, onMenu })
+  const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper: upperDrawn, lower: lowerDrawn, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const [hover, setHover] = useState<number | null>(null)
   const [focusRing, setFocusRing] = useState<number | null>(null)
 
@@ -358,7 +358,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
         className="absolute cursor-pointer outline-none disabled:cursor-default"
         style={{
           left: pctX(left), top: pctY(box.y), width: pctX(box.w), height: pctY(box.h),
-          clipPath: clip, WebkitClipPath: clip, touchAction: 'none', background: 'transparent',
+          clipPath: clip, WebkitClipPath: clip, touchAction, background: 'transparent',
         }}
       />
     )

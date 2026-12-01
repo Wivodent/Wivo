@@ -28,6 +28,11 @@ installErrorLog()
 const target = networkOnlyPath(location.pathname)
 if (target !== location.pathname) history.replaceState(null, '', target + location.search + location.hash)
 
+// Installable on the home screen (a PWA): the worker keeps only the app's own files (mobile-static/network-sw.js).
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => undefined) })
+}
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } })
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

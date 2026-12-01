@@ -87,12 +87,11 @@ describe('small things', () => {
 })
 
 describe('the phone\'s New order steps', () => {
-  it('counts only the steps the person sees: the clinic only when it was asked', () => {
-    expect(stepNumber('work', false)).toEqual({ number: 1, total: 3 })
-    expect(stepNumber('review', false)).toEqual({ number: 3, total: 3 })
-    expect(stepNumber('clinic', true)).toEqual({ number: 1, total: 4 })
-    expect(stepNumber('work', true)).toEqual({ number: 2, total: 4 })
-    expect(stepNumber('review', true)).toEqual({ number: 4, total: 4 })
+  it('three steps, the clinic part of the first', () => {
+    // Three steps (the board NetworkPhone): clinic & patient, teeth & work, scans & send.
+    expect(stepNumber('start')).toEqual({ number: 1, total: 3 })
+    expect(stepNumber('work')).toEqual({ number: 2, total: 3 })
+    expect(stepNumber('send')).toEqual({ number: 3, total: 3 })
   })
   it('a form is touched by anything filled in, or a file', () => {
     const empty = { work_type: '', teeth: '', options: {}, shade: null, due: null, patient_ref: '', notes: null }
