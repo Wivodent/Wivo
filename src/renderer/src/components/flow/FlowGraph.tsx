@@ -41,6 +41,9 @@ export interface FlowLabels {
 // Room for a step's name and a person's name on two lines each: nothing is cut (2026-11-30).
 export const NODE_W = 176
 export const NODE_H = 112
+/** Extra height for the buttons under the doer: Mark done alone, or Start above Mark done. */
+export const BUTTON_ROWS_1 = 36
+export const BUTTON_ROWS_2 = 68
 const GAP_X = 30
 const GAP_Y = 30
 const PAD = 14
@@ -169,7 +172,10 @@ export function FlowGraph({
   const layout = layoutFlow(nodes, order)
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
   // With "Mark done" on the current nodes, every node is a little taller: the button runs full width under the doer.
-  const nodeH = onDone && states ? NODE_H + 36 : NODE_H
+  // Start and Mark done together stack, each full width and never cut ("Mark d…", test copy 2026-12-01): taller again.
+  const both = !!onDone && !!states && !!onStart
+    && nodes.some(n => states.get(n.id) === 'now' && !n.startedAt && !!canStart?.(n) && !!canDone?.(n))
+  const nodeH = onDone && states ? NODE_H + (both ? BUTTON_ROWS_2 : BUTTON_ROWS_1) : NODE_H
   const height = Math.max(1, layout.rows) * (nodeH + GAP_Y) - GAP_Y + PAD * 2
   const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
   const scale = avail ? Math.max(MIN_SCALE, Math.min(1, avail / width)) : 1
@@ -228,18 +234,18 @@ export function FlowGraph({
             const mayUndo = !onNode && done && !!onUndo && !!canUndo?.(n)
             const started = startedLine(n, labels)
             const doneBtn = mayStart || mayDone ? (
-              <span className="flex gap-1">
+              <span className="flex flex-col gap-1">
                 {mayStart && (
                   <button type="button" disabled={busyId === n.id} onClick={() => onStart!(n)}
                     aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
-                    className="relative z-[2] pointer-events-auto flex-1 min-w-0 min-h-[28px] px-2 rounded-lg border border-accent bg-bg-card text-accent-dark text-xs font-bold truncate disabled:opacity-50">
+                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg border border-accent bg-bg-card text-accent-dark text-xs font-bold leading-tight break-words disabled:opacity-50">
                     {t('flow.start')}
                   </button>
                 )}
                 {mayDone && (
                   <button type="button" disabled={busyId === n.id} onClick={() => onDone!(n)} title={started ?? undefined}
                     aria-label={[t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) }), started].filter(Boolean).join('. ')}
-                    className="relative z-[2] pointer-events-auto flex-1 min-w-0 min-h-[28px] px-2 rounded-lg bg-accent text-white text-xs font-bold truncate disabled:opacity-50">
+                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg bg-accent text-white text-xs font-bold leading-tight break-words disabled:opacity-50">
                     {t('flow.done')}
                   </button>
                 )}
@@ -403,14 +409,14 @@ export function FlowList({
                           {onStart && canStart?.(n) && !n.startedAt && (
                             <button type="button" disabled={busyId === n.id} onClick={() => onStart(n)}
                               aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
-                              className="flex-1 min-h-[44px] rounded-lg border border-accent bg-bg-card text-accent-dark text-sm font-bold disabled:opacity-50">
+                              className="flex-1 min-h-[44px] px-2 rounded-lg border border-accent bg-bg-card text-accent-dark text-sm font-bold leading-tight disabled:opacity-50">
                               {t('flow.start')}
                             </button>
                           )}
                           {onDone && canDone?.(n) && (
                             <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
                               aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-                              className="flex-1 min-h-[44px] rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50">
+                              className="flex-1 min-h-[44px] px-2 rounded-lg bg-accent text-white text-sm font-bold leading-tight disabled:opacity-50">
                               {t('flow.done')}
                             </button>
                           )}

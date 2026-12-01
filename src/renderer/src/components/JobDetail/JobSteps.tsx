@@ -44,6 +44,15 @@ import { useConversation } from '@/hooks/useJobConversation'
 import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
 
+/**
+ * "Now" and "Next" above the flow: each step and doer once. Two nodes of one
+ * step with the same doer (Design split per item, nobody yet) read as one
+ * ("Disain · Nobody yet", not twice; test copy 2026-12-01). Pure.
+ */
+export function stepNames(list: readonly FlowNode[], name: (n: FlowNode) => string): string {
+  return [...new Set(list.map(name))].join(', ')
+}
+
 export function JobSteps({ job, phone = false }: {
   job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
@@ -94,6 +103,10 @@ export function JobSteps({ job, phone = false }: {
     [editing, order, stageOrder, saved],
   )
 
+  // One call at a time: `busy` disables the buttons only after the next render (a quick second click).
+  // A hook: before the return below.
+  const running = useRef(false)
+
   if (stages.length === 0) return null
 
   const states = nodeStates(shown)
@@ -114,9 +127,11 @@ export function JobSteps({ job, phone = false }: {
     && !shown.some(m => m.id !== n.id && m.position > n.position && m.doneAt && !m.skipped
       && m.itemIds.some(id => n.itemIds.includes(id)))
   const run = async (key: string, fn: () => Promise<unknown>) => {
+    if (running.current) return
+    running.current = true
     setBusy(key)
     setError(null)
-    try { await fn(); refresh(job.id) } catch (e) { setError(describeError(e)) } finally { setBusy(null) }
+    try { await fn(); refresh(job.id) } catch (e) { setError(describeError(e)) } finally { running.current = false; setBusy(null) }
   }
   // Mark done offers a handover note and file for the next person (§14.1 3); without them it is Mark done.
   const done = (n: FlowNode) => setHandover(n)
@@ -136,7 +151,7 @@ export function JobSteps({ job, phone = false }: {
     setOpen(null)
   })
   const node = open ? shown.find(n => n.id === open.id) ?? null : null
-  const named = (list: FlowNode[]) => list.map(n => `${labels.stage(n.stageKey).label} · ${doerLine(n, labels).text}`).join(', ')
+  const named = (list: FlowNode[]) => stepNames(list, n => `${labels.stage(n.stageKey).label} · ${doerLine(n, labels).text}`)
 
   return (
     <div className="flex flex-col gap-3">

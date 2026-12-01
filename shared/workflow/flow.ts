@@ -424,6 +424,25 @@ export function flowProgress(nodes: readonly FlowNode[]): FlowProgress {
   }
 }
 
+/**
+ * Is the work finished, so it may go out ("Mark as sent")? Every step on every
+ * item's path is done or skipped, the final one (Valmis) too: one done step,
+ * or one done branch, is not enough (test copy 2026-12-01). A flow job only;
+ * a job without steps is not finished. Pure.
+ */
+export function flowFinished(rows: readonly Pick<FlowRow, 'skipped' | 'doneAt'>[]): boolean {
+  const open = rows.filter(r => !r.skipped)
+  return open.length > 0 && open.every(r => !!r.doneAt)
+}
+
+/**
+ * Is the work ready to go out ("Mark as sent")? A flow job: flowFinished. A
+ * job made before the flow (no row says its items): it is at the last stage.
+ */
+export function readyToSend(status: string | null, doneStageKey: string, rows: readonly FlowRow[]): boolean {
+  return isFlowJob(rows) ? flowFinished(rows) : status === doneStageKey
+}
+
 /** The step a job with this flow is at: its earliest unfinished node (the last one not skipped when all are). Mirrors sql/159 sync_flow_status. */
 export function flowStatus(nodes: readonly FlowNode[]): string | null {
   const ordered = [...nodes].sort((a, b) => a.position - b.position)

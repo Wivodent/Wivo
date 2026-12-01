@@ -21,12 +21,12 @@ import {
   type NetworkClientRow, type ClientOrderRow, type CanSee, type OrderCounts, PORTAL_KEY,
 } from '../../hooks/useNetworkPortal'
 import { useWorkflowTemplates, useStageDefaults } from '../../hooks/useWorkflowTemplates'
-import { orderFlow } from '../../lib/orderFlow'
-import type { FlowNodePayload } from '@shared/workflow/flow'
+import { orderFlowSteps, flowToSend, orderFlowItems, type OrderFlowContext } from '../../lib/orderFlow'
+import { buildFlow, type FlowNodePayload, type FlowSteps } from '@shared/workflow/flow'
+import { CaseFlow } from '../NewJobWizard/case/CaseFlow'
 import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
 import { useSettings, useWorkTypes, priceBookOf, useToothChart } from '../../stores/useSettings'
-import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { CaseOrderView } from './CaseOrderView'
 import { useCustomers } from '../../hooks/useCustomers'
 import { orderPriceFor, clientPricingOf, parsePrice, itemPricesFor, type OrderPriceSuggestion } from '../../lib/orderPrice'
@@ -47,7 +47,6 @@ import { InfoButton } from '../ui/InfoButton'
 import { WorkTypeArt } from '../ui/WorkTypeArt'
 import { UNKNOWN_WORK_TYPE } from '@shared/pricing/workTypes'
 import { orderImplants, orderItems } from '@shared/network/order'
-import { isRestoration, restorationLabel } from '@shared/case'
 import { t, dateLocale } from '@/lib/i18n'
 
 const SEE_KEYS: (keyof CanSee)[] = ['status', 'messages', 'files', 'prices']
@@ -481,8 +480,6 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
   /** The job the order became, as the board has it (for Mark as sent, and the delivery: sql/145). */
   job?: OrderJobState
 }) {
-  const accept = useAcceptOrder()
-  const flowFor = useOrderFlowFor()
   const optionLabels = useOptionLabels()
   const days = reminderDays(useSettings().settings.vastuvotuPaevad)
   // sql/153: accepted here only with a price the engine could work out and nothing for the client to approve.
@@ -491,7 +488,6 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
   const quickAccept = tab === 'new' && canAccept && !waitsForPrice && suggestion.amount != null && suggestion.amount > 0
   const noPrice = order.status === 'accepted' && !!job && !(Number(job.hind ?? 0) > 0) && !order.cancelled_at
   const late = !!job && notConfirmed(job, !!job.problem, days)
-  const [error, setError] = useState<string | null>(null)
   const p = order.payload
   // Any version as items (shared/network/order orderItems): a case order (v3) has several.
   const items = p ? orderItems(p) : []
@@ -525,18 +521,11 @@ function OrderRow({ order, tab, client, counts, canAccept, onOpen, job }: {
         </div>
         {tab === 'rejected' && order.reject_reason && <p className="text-sm text-rose-700">{t('orders.rejectedBecause', { reason: order.reject_reason })}</p>}
         {tab === 'cancelled' && <p className="text-sm text-rose-700">{order.cancel_reason ? t('orders.cancelledBecause', { reason: order.cancel_reason }) : t('orders.statusCancelled')}</p>}
-        {error && <p className="text-sm text-rose-600">{error}</p>}
       </div>
       <div className="flex shrink-0 flex-col gap-2">
+        {/* Accept opens the order: the flow it will create is seen, and changed if need be, first (test copy 2026-12-01). */}
         {quickAccept && (
-          <button type="button" disabled={accept.isPending} className="btn-primary h-10 justify-center px-4 text-sm"
-            onClick={async () => {
-              setError(null)
-              try {
-                await accept.mutateAsync({ p_order: order.id, p_template: null, p_price: suggestion.amount,
-                  p_flow: flowFor(order, null), p_item_prices: itemPricesFor(suggestion.amount, suggestion.items) })
-              } catch (e) { setError(describeError(e)) }
-            }}>
+          <button type="button" onClick={onOpen} className="btn-primary h-10 justify-center px-4 text-sm">
             {t('orders.acceptForPrice', { price: euros(suggestion.amount!) })}
           </button>
         )}
@@ -555,7 +544,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
   const accept = useAcceptOrder()
   const reject = useRejectOrder()
   const quote = useQuoteOrder()
-  const flowFor = useOrderFlowFor()
+  const flowCtx = useOrderFlowContext()
   const setOrderPrice = useSetOrderPrice()
   const [template, setTemplate] = useState<string>('')
   // sql/153: the job's price: the engine's, with the client's prices; the clinic may change it, and must give one where there is none.
@@ -584,7 +573,20 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
   const discount = useClientDiscount(order, client, suggestion)
   // Each item's price as Accept writes it on the job (sql/163): only while the typed price is the engine's.
   const itemPrices = order.status === 'received' ? itemPricesFor(typedPrice, suggestion.items) : null
-  const flow = order.status === 'received' && canDecide ? flowFor(order, template || null) : null
+  // The flow Accept (or Quote) gives the job, edited here first (test copy 2026-12-01): built from the
+  // work types' steps and people; the clinic changes who does what (or leaves nobody), skips, adds a
+  // step, does steps together or splits them. Accept and Quote send exactly this; a quote keeps it
+  // for when the client approves (sql/163). Another template starts it again.
+  const deciding = order.status === 'received' && canDecide
+  const baseFlow = useMemo(() => (deciding ? orderFlowSteps(order, { ...flowCtx, templateId: template || null }) : null),
+    [deciding, order, flowCtx, template])
+  const [editedFlow, setEditedFlow] = useState<FlowSteps | null>(null)
+  useEffect(() => { setEditedFlow(null) }, [template])
+  const flowSteps = editedFlow ?? baseFlow?.steps ?? null
+  const flowItems = useMemo(() => orderFlowItems(order), [order])
+  const flowNodes = useMemo(() => (flowSteps && baseFlow ? buildFlow(flowSteps, baseFlow.ids, flowCtx.stageOrder) : []),
+    [flowSteps, baseFlow, flowCtx.stageOrder])
+  const sendFlow = (): FlowNodePayload[] | null => (flowSteps && baseFlow ? flowToSend(flowSteps, baseFlow.ids, flowCtx.stageOrder) : null)
   // sql/146: only someone on the job (its technician or designer) or the owner rates the client.
   const { user } = useAuth()
   const { isOwner } = usePermissions()
@@ -671,7 +673,14 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
               <>
                 <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={priceOk} />
                 {/* The flow Accept gives the job (sql/163): from the work types' templates and their doers. The client never sees it. */}
-                {flow && <FlowPreview flow={flow} items={items} />}
+                {flowSteps && (
+                  <section className="space-y-2 rounded-xl border border-ink-faint/25 p-3" aria-label={t('orders.flowTitle')} data-accept-flow="">
+                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('orders.flowTitle')}</p>
+                    <CaseFlow items={flowItems} nodes={flowNodes} steps={flowSteps} onSteps={setEditedFlow}
+                      defaultPeople={key => [...(flowCtx.clinicDefaults[key] ?? [])]} />
+                    <p className="text-sm text-ink-soft">{t('orders.flowHelp')}</p>
+                  </section>
+                )}
                 {(counts?.files ?? 0) > 0 && <p className="text-sm text-ink-muted">{t('orders.clientFilesToJob', { n: counts!.files })}</p>}
                 <div>
                   <span className="label flex items-center gap-1">{t('orders.template')} <InfoButton label={t('orders.template')} text={t('orders.templateInfo')} /></span>
@@ -684,7 +693,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
                   {quoteFlow ? (
                     <button type="button" disabled={quote.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
                       onClick={() => run(async () => {
-                        await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: flowFor(order, template || null) })
+                        await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: sendFlow() })
                         onClose()
                       })}>
                       <Send size={18} aria-hidden="true" /> {order.price_state === 'quoted' ? t('orders.sendNewPrice') : t('orders.sendPrice')}
@@ -693,7 +702,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
                     <button type="button" disabled={accept.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
                       onClick={() => run(async () => {
                         await accept.mutateAsync({ p_order: order.id, p_template: template || null, p_price: typedPrice,
-                          p_flow: flowFor(order, template || null), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
+                          p_flow: sendFlow(), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
                         onClose()
                       })}>
                       <Check size={18} aria-hidden="true" /> {priceOk && typedPrice != null ? t('orders.acceptPrice', { price: euros(typedPrice) }) : t('orders.accept')}
@@ -726,47 +735,6 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
 }
 
 /**
- * The flow that Accept will create (the board NetworkInbox): each node's step,
- * the items it is for and who does it, in order. Changed on the job after
- * Accept, as any job's flow. The client never sees it.
- */
-function FlowPreview({ flow, items }: { flow: FlowNodePayload[]; items: ReturnType<typeof orderItems> }) {
-  const { stages } = usePipeline()
-  const people = useClinicProfiles().data ?? []
-  const stageName = (key: string) => stages.find(s => s.key === key)?.label ?? key
-  const personName = (id: string) => { const p = people.find(x => x.id === id); return p?.full_name || p?.username || '' }
-  const itemName = (i: string) => {
-    const it = items[Number(i)]
-    if (!it) return ''
-    const kind = it.restoration && isRestoration(it.restoration) ? restorationLabel(it.restoration) : it.work_type
-    return it.teeth ? `${kind} ${teethLabel(it.teeth)}` : kind
-  }
-  const shown = flow.filter(n => !n.skipped)
-  return (
-    <section className="space-y-2 rounded-xl bg-bg-sidebar p-3" aria-label={t('orders.flowTitle')}>
-      <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('orders.flowTitle')}</p>
-      <ol className="flex flex-wrap items-center gap-1.5">
-        {shown.map((n, i) => {
-          const who = n.people.map(personName).filter(Boolean).join(', ')
-          const what = n.items.length === items.length && items.length > 1 ? t('orders.flowAllItems') : n.items.map(itemName).filter(Boolean).join(', ')
-          return (
-            <li key={`${n.stage_key}:${n.items.join(',')}:${i}`} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden="true" className="text-ink-muted">→</span>}
-              <span className="rounded-lg border border-ink-faint/30 bg-bg-card px-2 py-1 text-sm">
-                <span className="font-semibold">{stageName(n.stage_key)}</span>
-                {what && <span className="text-ink-soft"> · {what}</span>}
-                {who && <span className="text-ink-soft"> → {who}</span>}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      <p className="text-sm text-ink-soft">{t('orders.flowHelp')}</p>
-    </section>
-  )
-}
-
-/**
  * The client's discount on this order (the board NetworkInbox): its card's
  * percentage, and how much less the engine's price is than the list's. None
  * without a discount, or where the list gives no price.
@@ -791,15 +759,18 @@ const euros = (n: number): string => `${Number.isInteger(n) ? n : n.toFixed(2)} 
 const isQuoteState = (s: ClientOrderRow['price_state']): boolean => s === 'needs_quote' || s === 'quoted' || s === 'declined'
 
 /**
- * The flow accepting an order gives its job (sql/163): each item's steps from
- * its work type's template, as Add Job builds them (lib/orderFlow).
+ * What the flow accepting an order gives its job is built from (sql/163): each
+ * item's steps from its work type's template, as Add Job builds them
+ * (lib/orderFlow). Kept the same between renders, so the dialog's edits stay.
  */
-function useOrderFlowFor(): (order: ClientOrderRow, templateId: string | null) => FlowNodePayload[] | null {
-  const templates = useWorkflowTemplates().data ?? []
-  const clinicDefaults = useStageDefaults().data ?? {}
+function useOrderFlowContext(): Omit<OrderFlowContext, 'templateId'> {
+  const templates = useWorkflowTemplates().data
+  const clinicDefaults = useStageDefaults().data
   const { types } = useWorkTypes()
   const { stages } = usePipeline()
-  return (order, templateId) => orderFlow(order, { templates, types, clinicDefaults, stageOrder: stages.map(s => s.key), templateId })
+  return useMemo(() => ({
+    templates: templates ?? [], types, clinicDefaults: clinicDefaults ?? {}, stageOrder: stages.map(s => s.key),
+  }), [templates, types, clinicDefaults, stages])
 }
 
 /** What accepting this order would put on the job: the price engine with this client's prices. */

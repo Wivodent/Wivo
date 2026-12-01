@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
   mergeCandidates, offerTogether, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
-  layoutFlow, isFlowJob, sameFlow, flowDoers, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
+  layoutFlow, isFlowJob, sameFlow, flowDoers, flowFinished, readyToSend, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
 } from './flow'
 
 const ORDER = ['disain', 'print', 'puhastus', 'kihtimine', 'freesimine', 'glasuur', 'valmis']
@@ -302,5 +302,42 @@ describe('the technician and designer, from the flow', () => {
     const only = buildFlow({ V: { type: 'x', steps: [{ key: 'disain', people: [MARI] }, { key: 'valmis', people: [LUKS] }] } }, ['V'], ORDER)
     expect(flowDoers(only, isDesign, 'valmis')).toEqual({ designer: MARI, technician: null, designers: [MARI], makers: [] })
     expect(flowDoers(buildFlow(board(), ['V', 'C'], ORDER), isDesign, 'valmis').makers).toEqual([TEHNIK, ANNA])
+  })
+})
+
+// Test copy 2026-12-01 (TF-FO-261201-001: crown 13 + implant bridge 12–21, a
+// combined Design, then each item its own steps): "Mark as sent" showed after
+// the first step was done.
+describe('ready to go out (Mark as sent)', () => {
+  const row = (id: string, stageKey: string, position: number, itemIds: string[] | null, done = false, skipped = false) =>
+    ({ id, stageKey, position, itemIds, people: [], skipped, doneAt: done ? '2026-12-01' : null })
+  // Design for both; then the crown: milling, Valmis; the bridge: print, layering, Valmis.
+  const job = (done: string[], skipped: string[] = []) => [
+    row('d', 'disain', 0, ['C', 'B']),
+    row('m', 'freesimine', 1, ['C']), row('p', 'print', 2, ['B']), row('l', 'kihtimine', 3, ['B']),
+    row('vc', 'valmis', 4, ['C']), row('vb', 'valmis', 5, ['B']),
+  ].map(r => ({ ...r, doneAt: done.includes(r.id) ? '2026-12-01' : null, skipped: skipped.includes(r.id) }))
+
+  it('only when every step on every item\'s path is done or skipped, Valmis too', () => {
+    expect(flowFinished(job([]))).toBe(false)
+    expect(flowFinished(job(['d']))).toBe(false)
+    // One whole branch, Valmis included: the other is still at work.
+    expect(flowFinished(job(['d', 'm', 'vc']))).toBe(false)
+    // Every step but one Valmis.
+    expect(flowFinished(job(['d', 'm', 'p', 'l', 'vc']))).toBe(false)
+    expect(flowFinished(job(['d', 'm', 'p', 'l', 'vc', 'vb']))).toBe(true)
+    // A skipped step does not hold it.
+    expect(flowFinished(job(['d', 'm', 'p', 'vc', 'vb'], ['l']))).toBe(true)
+    expect(flowFinished([])).toBe(false)
+  })
+
+  it('a flow job by its steps, whatever its status says; a job made before the flow by its status', () => {
+    // The status already at the last stage after Design: not ready.
+    expect(readyToSend('valmis', 'valmis', job(['d']))).toBe(false)
+    expect(readyToSend('valmis', 'valmis', job(['d', 'm', 'p', 'l', 'vc', 'vb']))).toBe(true)
+    const old = [row('a', 'disain', 0, null, true), row('b', 'valmis', 1, null)]
+    expect(readyToSend('valmis', 'valmis', old)).toBe(true)
+    expect(readyToSend('disain', 'valmis', old)).toBe(false)
+    expect(readyToSend('valmis', 'valmis', [])).toBe(true)
   })
 })

@@ -271,3 +271,60 @@ describe('the Add Job wizard is a page in Contrast: navy outside its cards', () 
     expect(problems).toEqual([])
   })
 })
+
+// ─── A bar's own colours (the invisible bell, Contrast, 2026-12-01) ─────────
+// The desktop top bar is the nav bar (bg-nav-bg: light in Contrast) and takes
+// text-nav; a chrome bar (bg-chrome: navy in Contrast) takes text-chrome-*.
+// White chrome text on the light nav bar disappears.
+describe('a control takes the colours of the bar it sits on', () => {
+  const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+
+  /** In one file: chrome text inside a nav bar, or nav text inside a chrome bar. */
+  function wrongBarTokens(source: string): string[] {
+    const sf = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const found: string[] = []
+    const walk = (n: ts.Node, bar: 'nav' | 'chrome' | null): void => {
+      let opening: ts.JsxOpeningElement | ts.JsxSelfClosingElement | null = null
+      if (ts.isJsxElement(n)) opening = n.openingElement
+      else if (ts.isJsxSelfClosingElement(n)) opening = n
+      if (opening) {
+        const { cls, role } = attrsOf(opening)
+        const line = sf.getLineAndCharacterOfPosition(opening.getStart()).line + 1
+        if (bar === 'nav' && /(^|\s)(text|border)-chrome-/.test(cls)) found.push(`${line} chrome on nav: ${cls.trim()}`)
+        if (bar === 'chrome' && /(^|\s)(text|border)-nav(\/|\s|$)/.test(cls)) found.push(`${line} nav on chrome: ${cls.trim()}`)
+        // A dropdown or a card inside the bar has its own colours.
+        const own = SURFACE.test(cls) || SURFACE_ROLES.has(role)
+        const next = own ? null : /(^|\s)bg-nav-bg(\s|$)/.test(cls) ? 'nav' : /(^|\s)bg-chrome(\s|$)/.test(cls) ? 'chrome' : bar
+        if (ts.isJsxElement(n)) n.children.forEach(c => walk(c, next))
+        return
+      }
+      ts.forEachChild(n, c => walk(c, bar))
+    }
+    walk(sf, null)
+    return found
+  }
+
+  it('the checker finds chrome text on the nav bar and nav text on a chrome bar', () => {
+    expect(wrongBarTokens(`const A = () => <header className="bg-nav-bg"><button className="text-chrome-text">x</button><div className="bg-bg-card"><p className="text-chrome-muted">menu</p></div></header>`)).toHaveLength(1)
+    expect(wrongBarTokens(`const B = () => <header className="bg-chrome"><span className="text-nav/50">x</span></header>`)).toHaveLength(1)
+  })
+
+  it('holds in every component', () => {
+    const problems: string[] = []
+    for (const file of tsxFiles(ROOT)) for (const f of wrongBarTokens(readFileSync(file, 'utf8'))) problems.push(`${relative(ROOT, file)}:${f}`)
+    expect(problems).toEqual([])
+  })
+
+  it('the bell: nav colours on the desktop top bar, chrome colours in the phone header', async () => {
+    const { BELL_TONE } = await import('../components/NotificationBell')
+    expect(BELL_TONE.nav).not.toMatch(/chrome/)
+    expect(BELL_TONE.chrome).not.toMatch(/(^|\s)(text|border)-nav/)
+    const top = read('components/TopBar.tsx')
+    expect(top).toMatch(/<header className="[^"]*\bbg-nav-bg\b/)
+    expect(top).toMatch(/<NotificationBell tone="nav"/)
+    const phone = read('mobile/MobileApp.tsx')
+    expect(phone).toMatch(/<header className="[^"]*\bbg-chrome\b/)
+    expect(phone).toMatch(/<NotificationBell tone="chrome"/)
+    expect(read('components/NotificationBell.tsx')).not.toMatch(/className="[^"]*text-chrome-text/)
+  })
+})

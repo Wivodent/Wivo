@@ -59,7 +59,7 @@ export function MobileApp() {
           </button>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <NotificationBell onOpen={n => {
+          <NotificationBell tone="chrome" onOpen={n => {
             // The desktop's answer (lib/notificationTarget). The phone has no "Shared with us".
             const target = notificationTarget(n, { isOwnJob: () => true, partnersOn: false })
             if (target?.to === 'job') {

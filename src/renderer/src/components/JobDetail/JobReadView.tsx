@@ -30,7 +30,9 @@ import { ToothBadges } from '../ui/ToothBadges'
 import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
+import { JobMouthMapButton } from './JobMouthMap'
 import { t } from '@/lib/i18n'
+import { itemsValue, mixedTitle, type ItemsValue } from '@/lib/itemsValue'
 
 interface JobReadViewProps {
   job: Job
@@ -193,6 +195,19 @@ export function JobReadView({
         rush: job.kiirtoo
       }
 
+  // Production details on a job of several items: the items' own material, shade and machine
+  // (one value when they agree, "Mixed · see items" when not), never "—" while an item has one.
+  const many = !rev && shownItems.length > 1
+  const itemLabel = (i: WorkItem) => `${i.too} ${(i.hambad ?? '').split(',').filter(Boolean).join(', ')}`.trim()
+  const itemShade = (i: WorkItem) => (i.shade ? [i.shade.base, i.shade.incisal, i.shade.cervical].filter(Boolean).join(' / ') : null)
+  const fromItems = {
+    material: many ? itemsValue(shownItems as WorkItem[], i => i.materjal, itemLabel, v.material) : null,
+    shade: many ? itemsValue(shownItems as WorkItem[], itemShade, itemLabel, v.shade) : null,
+    machine: many ? itemsValue(shownItems as WorkItem[], i => i.masina, itemLabel, v.machine) : null,
+  }
+  const said = (x: ItemsValue | null, fallback: string): string =>
+    x?.kind === 'one' ? x.value : x?.kind === 'mixed' ? t('jobDetail.mixedSeeItems') : fallback
+
   const teeth = toothCount(v.teeth)
 
   return (
@@ -227,6 +242,8 @@ export function JobReadView({
 
         {/* Other actions */}
         <div className="flex items-center gap-1 ml-auto">
+          {/* The case on the mouth map, read only (the same view as a Network order's). */}
+          {!rev && <JobMouthMapButton job={job} />}
           {onDuplicate && (
             <button type="button" onClick={onDuplicate}
               className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-bg-sidebar transition-colors"
@@ -364,10 +381,13 @@ export function JobReadView({
         <div className={isBottom ? 'job-col space-y-3' : 'job-col contents xl:block xl:space-y-3'}>
           <Card className="order-2" title={t('jobDetail.pRODUCTIONDETAILS')} icon={Cpu}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-              <Cell label={t('jobDetail.material2')} value={v.material || '—'} strong />
+              <Cell label={t('jobDetail.material2')} value={said(fromItems.material, v.material || '—')} title={mixedTitle(fromItems.material ?? { kind: 'none' })} strong />
               <div>
                 <Label>{t('jobDetail.vITAShade')}</Label>
-                {v.shade ? <ShadeChip shade={v.shade} /> : <p className="text-sm text-ink-faint">—</p>}
+                {fromItems.shade?.kind === 'mixed'
+                  ? <p className="truncate text-sm font-semibold text-ink" title={mixedTitle(fromItems.shade)}>{t('jobDetail.mixedSeeItems')}</p>
+                  : fromItems.shade?.kind === 'one' ? <ShadeChip shade={fromItems.shade.value} />
+                  : v.shade ? <ShadeChip shade={v.shade} /> : <p className="text-sm text-ink-faint">—</p>}
               </div>
               {/* Only when answered. Plenty of work has no stump at all — a
                   splint, a denture — and an empty row on every one of those
@@ -378,7 +398,8 @@ export function JobReadView({
                   <ShadeChip shade={v.dieShade} />
                 </div>
               )}
-              <Cell label={t('jobDetail.machine')} value={v.machine || (rev ? t('jobDetail.sameAsJob') : '—')} strong />
+              <Cell label={t('jobDetail.machine')} value={said(fromItems.machine, v.machine || (rev ? t('jobDetail.sameAsJob') : '—'))}
+                title={mixedTitle(fromItems.machine ?? { kind: 'none' })} strong />
               {/* Who made it and who designed it. These were on the form and
                   NOWHERE on the read view, so a finished job with nobody
                   assigned looked exactly like one with two people on it — and
@@ -809,8 +830,10 @@ function Label({ children }: { children: React.ReactNode }) {
   return <p className="text-[10px] font-medium text-ink-muted mb-0.5">{children}</p>
 }
 
-function Cell({ label, value, strong, mono }: {
+function Cell({ label, value, strong, mono, title }: {
   label: string; value: string; strong?: boolean; mono?: boolean
+  /** The hover text; the value when not given (Mixed: each item's value). */
+  title?: string
 }) {
   return (
     <div className="min-w-0">
@@ -819,7 +842,7 @@ function Cell({ label, value, strong, mono }: {
         className={`truncate ${mono ? 'font-mono text-xs' : 'text-sm'} ${
           strong ? 'font-semibold text-ink' : 'text-ink-soft'
         }`}
-        title={value}
+        title={title || value}
       >
         {value}
       </p>

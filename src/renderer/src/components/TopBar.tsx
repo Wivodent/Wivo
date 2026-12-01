@@ -49,7 +49,7 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
       )}
 
       <div className="flex items-center gap-2 ml-auto">
-        {onOpenNotification && <NotificationBell onOpen={onOpenNotification} />}
+        {onOpenNotification && <NotificationBell tone="nav" onOpen={onOpenNotification} />}
         {onNewJob && <ImportCSVButton onSuccess={onImportDone} />}
         {onNewVisit && (
           <button onClick={onNewVisit} className="btn-ghost text-nav hover:text-nav border border-nav/20">

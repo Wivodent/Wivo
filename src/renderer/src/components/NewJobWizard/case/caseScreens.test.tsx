@@ -210,6 +210,38 @@ describe('step 2 — Teeth & work', () => {
     expect(none).not.toContain(t('flow.undo'))
   })
 
+  it('Start and Mark done are never cut ("Mark d…"): stacked, full width, no ellipsis; the nodes grow for two rows', async () => {
+    const { FlowGraph, NODE_H, BUTTON_ROWS_1, BUTTON_ROWS_2 } = await import('@/components/flow/FlowGraph')
+    const { buildFlow, nodeStates } = await import('@shared/workflow/flow')
+    const [d] = buildFlow({ A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] } }, ['A'], ['disain'])
+    const labels = { stage: () => ({ label: 'Disain', icon: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
+    const props = { items: [{ id: 'A', color: '#6d4fd8', label: 'Crown 21' }], labels, nodes: [d], states: nodeStates([d]), onDone: () => {}, canDone: () => true }
+    /** The opening tag of the button whose label starts with this. */
+    const button = (html: string, label: string) => {
+      const at = html.indexOf(`aria-label="${label}`)
+      return at < 0 ? '' : html.slice(html.lastIndexOf('<button', at), html.indexOf('>', at) + 1)
+    }
+    const both = renderToStaticMarkup(<FlowGraph {...props} onStart={() => {}} canStart={() => true} />)
+    for (const b of [button(both, t('flow.startOn', { step: 'Disain', items: 'Crown 21' })), button(both, t('flow.doneOn', { step: 'Disain', items: 'Crown 21' }))]) {
+      expect(b).not.toBe('')
+      expect(b).not.toMatch(/\btruncate\b/)
+      expect(b).toMatch(/\bw-full\b/)
+    }
+    expect(both).toContain('class="flex flex-col gap-1"')
+    expect(both).toContain(`height:${NODE_H + BUTTON_ROWS_2}px`)
+    // Mark done alone: one row.
+    expect(renderToStaticMarkup(<FlowGraph {...props} />)).toContain(`height:${NODE_H + BUTTON_ROWS_1}px`)
+  })
+
+  it('"Now" names each step and doer once: Design split per item with nobody yet is one "Disain · Nobody yet"', async () => {
+    const { stepNames } = await import('@/components/JobDetail/JobSteps')
+    const { buildFlow } = await import('@shared/workflow/flow')
+    const nodes = buildFlow({ A: { type: 'x', steps: [{ key: 'disain', people: [] }] }, B: { type: 'x', steps: [{ key: 'disain', people: [] }] } }, ['A', 'B'], ['disain'])
+    expect(nodes).toHaveLength(2)
+    expect(stepNames(nodes, () => 'Disain · Nobody yet')).toBe('Disain · Nobody yet')
+    expect(stepNames(nodes, n => `Disain · ${n.itemIds[0] === 'A' ? 'Anna' : 'Mari'}`)).toBe('Disain · Anna, Disain · Mari')
+  })
+
   it('a rebuild that would drop edits asks first, naming what would go', async () => {
     const { CaseFlow } = await import('./CaseFlow')
     const { buildFlow } = await import('@shared/workflow/flow')

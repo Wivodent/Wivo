@@ -342,6 +342,31 @@ describe('Mark done with a handover', () => {
     expect(t).toMatchObject({ kind: 'handover', handover_from: n[1].id, handover_from_key: 'disain', stage_key: 'freesimine' })
   })
 
+  // sql/164 (test copy 2026-12-01): Mark done on a combined step clicked again changes nothing.
+  it('Mark done twice on a combined step: done once, one handover per next node, one pay line, the same notices', async () => {
+    const job = await createFlowJob([
+      { stage_key: 'disain', items: ['a', 'b'], people: [anna] },
+      { stage_key: 'kihtimine', items: ['a'], people: [marta] },
+      { stage_key: 'glasuur', items: ['b'], people: [mari] },
+      { stage_key: 'valmis', items: ['a', 'b'], people: [jaan] },
+    ])
+    const n = await nodes(job)
+    const pay = async () => (await db.query<{ n: number }>(
+      `select count(*)::int as n from public.job_step_pay where job_stage_id = $1`, [n[0].id])).rows[0]?.n ?? 0
+    const notices = async () => (await db.query<{ n: number }>(
+      `select count(*)::int as n from public.notification where job_id = $1`, [job])).rows[0].n
+    expect(await handover(anna, n[0].id, 'Both designed')).toBeNull()
+    const doneAt = (await db.query<{ done_at: string }>(`select done_at from public.job_stage where id = $1`, [n[0].id])).rows[0].done_at
+    const once = { messages: (await messagesOn(job)).length, pay: await pay(), notices: await notices() }
+    expect(once.messages).toBe(2)
+    // Again, with the same note; then the plain Mark done.
+    expect(await handover(anna, n[0].id, 'Both designed')).toBeNull()
+    expect(await errorAs(db, { id: anna }, `select public.mark_job_node_done($1)`, [n[0].id])).toBeNull()
+    expect({ messages: (await messagesOn(job)).length, pay: await pay(), notices: await notices() }).toEqual(once)
+    expect((await db.query<{ done_at: string }>(`select done_at from public.job_stage where id = $1`, [n[0].id])).rows[0].done_at).toEqual(doneAt)
+    expect((await nodes(job)).filter(x => x.done).map(x => x.id)).toEqual([n[0].id])
+  })
+
   it('a node covering two items hands over to each next node once; a skipped one is passed over', async () => {
     const job = await createFlowJob([
       { stage_key: 'disain', items: ['a', 'b'], people: [anna] },

@@ -119,14 +119,19 @@ describe('the client’s side', () => {
 })
 
 describe('the clinic’s screens', () => {
-  it('Orders: quick Accept only with the engine’s price and nothing to approve; the dialog’s price is required; a quote instead for on request', () => {
+  it('Orders: Accept for the engine’s price only with nothing to approve, and it opens the order (its flow first); the dialog’s price is required; a quote instead for on request', () => {
     const v = read('src/renderer/src/components/Network/OrdersView.tsx')
     expect(v).toContain('const quickAccept = tab === \'new\' && canAccept && !waitsForPrice && suggestion.amount != null')
-    expect(v).toContain('p_price: suggestion.amount')
+    // The list's Accept opens the dialog: the flow is seen and edited before Accept (test copy 2026-12-01).
+    expect(v).toMatch(/\{quickAccept && \(\s*<button type="button" onClick=\{onOpen\}/)
+    expect(v).not.toContain('p_price: suggestion.amount')
     expect(v).toContain('disabled={accept.isPending || !priceOk}')
     // sql/163: a price above 0.
     expect(v).toContain('const priceOk = typedPrice != null && typedPrice > 0')
-    expect(v).toContain('quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: flowFor(order, template || null) })')
+    // Accept and Quote send the flow as edited in the dialog.
+    expect(v).toContain('quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: sendFlow() })')
+    expect(v).toContain('p_flow: sendFlow(), p_item_prices: itemPricesFor(typedPrice, suggestion.items)')
+    expect(v).toContain('<CaseFlow items={flowItems} nodes={flowNodes} steps={flowSteps} onSteps={setEditedFlow}')
     expect(v).toContain("setOrderPrice.mutateAsync({ p_order: order.id, p_price: typedPrice! })")
     expect(v).toContain("t('orders.noPrice')")
   })

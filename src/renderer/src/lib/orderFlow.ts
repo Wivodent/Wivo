@@ -14,7 +14,8 @@
 import { materialiseTemplate } from '@shared/workflow/workflow'
 import { buildFlow, flowPayload, type FlowNodePayload, type FlowSteps } from '@shared/workflow/flow'
 import { orderItems, type WivoOrder } from '@shared/network/order'
-import { parseTeeth } from '@shared/case'
+import { parseTeeth, type CaseItem } from '@shared/case'
+import { orderCase } from './orderView'
 import type { WorkType } from '@shared/pricing/workTypes'
 import type { TemplateRow } from './workflowTemplates'
 import { switchesToSend } from '../components/NewJobWizard/state/workflowFields'
@@ -36,6 +37,16 @@ export function orderJobItems(order: { work_type: string; payload: WivoOrder | n
 }
 
 export function orderFlow(order: { work_type: string; payload: WivoOrder | null }, ctx: OrderFlowContext): FlowNodePayload[] | null {
+  const built = orderFlowSteps(order, ctx)
+  return built ? flowToSend(built.steps, built.ids, ctx.stageOrder) : null
+}
+
+/**
+ * The flow as each item's steps (what the Accept dialog edits, Kevin
+ * 2026-12-01: people, skip, add a step, together, split), with the items'
+ * ids ("0", "1" …). Null when there is nothing to build from. Pure.
+ */
+export function orderFlowSteps(order: { work_type: string; payload: WivoOrder | null }, ctx: OrderFlowContext): { steps: FlowSteps; ids: string[] } | null {
   const live = ctx.templates.filter(x => !x.archived)
   const chosen = live.find(x => x.id === ctx.templateId) ?? live.find(x => x.isDefault) ?? live[0] ?? null
   const items = orderJobItems(order)
@@ -55,6 +66,25 @@ export function orderFlow(order: { work_type: string; payload: WivoOrder | null 
   }
   const ids = items.map((_, i) => String(i))
   if (ids.some(id => steps[id].steps.length === 0)) return null
-  const nodes = flowPayload(buildFlow(steps, ids, ctx.stageOrder))
+  return { steps, ids }
+}
+
+/**
+ * What Accept and Quote send: exactly these steps as nodes, in order, the
+ * edits made in the dialog kept (a step left with nobody stays nobody's).
+ * Null when every node is skipped: the database then uses the template. Pure.
+ */
+export function flowToSend(steps: FlowSteps, ids: readonly string[], stageOrder: readonly string[]): FlowNodePayload[] | null {
+  const nodes = flowPayload(buildFlow(steps, ids, stageOrder))
   return nodes.some(n => !n.skipped) ? nodes : null
+}
+
+/**
+ * The order's items as the flow names them ("Crown 13", in the chart's
+ * colours), with the flow's item ids ("0", "1" …). A v1 / v2 order: one item.
+ */
+export function orderFlowItems(order: { work_type: string; payload: WivoOrder | null }): CaseItem[] {
+  const p = order.payload
+  if (p?.version === 3) return orderCase(p).items.map((it, n) => ({ ...it, id: String(n) }))
+  return orderJobItems(order).map((it, n) => ({ id: String(n), too: it.work_type, hambad: it.teeth ?? '' }))
 }

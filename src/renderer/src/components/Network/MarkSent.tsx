@@ -19,6 +19,9 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
 import { usePostOrderMessage } from '../../hooks/useNetworkPortal'
 import { sentMessage } from '../../lib/orderView'
+import { useJobStages } from '../../lib/jobStages'
+import { flowRowsOf } from '../../lib/jobFlow'
+import { readyToSend } from '@shared/workflow/flow'
 import { describeError } from '../Patients/errors'
 import { t } from '@/lib/i18n'
 
@@ -36,8 +39,8 @@ export function useOrderOfJob(jobId: string, known?: string) {
 }
 
 /**
- * The button, shown only when the job is at the last stage, still at the lab,
- * and the person edits jobs.
+ * The button, shown only when the work is ready to go out (readyToSend),
+ * still at the lab, and the person edits jobs. Not while the steps load.
  */
 export function MarkSentButton({ job, orderId, className = '' }: {
   job: { id: string; status: string | null; delivery_status?: string | null }
@@ -47,8 +50,12 @@ export function MarkSentButton({ job, orderId, className = '' }: {
   const { can } = usePermissions()
   const { doneStageKey } = usePipeline()
   const [open, setOpen] = useState(false)
+  const { data: stages, isError } = useJobStages(job.id)
   const atLab = (job.delivery_status ?? 'labor') === 'labor'
-  if (!can('jobs.write') || job.status !== doneStageKey || !atLab) return null
+  // A database that cannot give the steps: the stage rule, as before.
+  const rows = stages ? flowRowsOf(stages) : []
+  if (!stages && !isError) return null
+  if (!can('jobs.write') || !readyToSend(job.status, doneStageKey, rows) || !atLab) return null
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`btn-primary h-10 justify-center px-4 text-sm ${className}`}>

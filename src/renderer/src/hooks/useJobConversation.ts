@@ -12,6 +12,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import { retryTransient } from '@/lib/retryTransient'
 import { useAuth } from '@/context/AuthContext'
 import { useJobThread, type ThreadMessage } from './usePartners'
 
@@ -62,19 +63,26 @@ export function usePostJobMessage(jobId: string) {
   })
 }
 
-/** Mark done, with an optional note and file for the next person (a handover). Without either: Mark done. */
+/**
+ * Mark done, with an optional note and file for the next person (a handover).
+ * Without either: Mark done. Tried once more when the first try timed out or
+ * lost its connection (retryTransient): the database counts it once (sql/162,
+ * sql/164), so one click always completes (test copy 2026-12-01).
+ */
 export async function markDoneWithHandover(stageId: string, note: string, fileId: string | null, mentions: string[]): Promise<void> {
   const plain = async () => {
     const { error } = await supabase.rpc('mark_job_node_done', { p_stage: stageId })
     if (error) throw error
   }
-  if (!note.trim() && !fileId) return plain()
-  const { error } = await supabase.rpc('mark_job_node_done_handover', {
-    p_stage: stageId, p_note: note.trim() || null, p_file: fileId, p_mentions: mentions,
+  if (!note.trim() && !fileId) return retryTransient(plain)
+  return retryTransient(async () => {
+    const { error } = await supabase.rpc('mark_job_node_done_handover', {
+      p_stage: stageId, p_note: note.trim() || null, p_file: fileId, p_mentions: mentions,
+    })
+    if (!error) return
+    if (missing(error.code)) throw new StepThreadsUnavailable()
+    throw error
   })
-  if (!error) return
-  if (missing(error.code)) throw new StepThreadsUnavailable()
-  throw error
 }
 
 // ─── Unread, kept per person and device ─────────────────────────────────────

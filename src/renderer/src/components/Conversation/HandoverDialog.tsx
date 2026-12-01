@@ -61,7 +61,12 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
     setAttachment(null)
   }
 
+  // One call per click: `busy` disables the button only after the next render, and a quick
+  // second click (or Enter in the note and a click) came in before it (test copy 2026-12-01).
+  const sending = useRef(false)
   async function done() {
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     setError(null)
     try {
@@ -71,6 +76,7 @@ export function HandoverDialog({ jobId, node, view, phone = false, onDone, onClo
     } catch (e) {
       setError(describeError(e))
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }

@@ -1045,7 +1045,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.mark_bug_reports_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 bd294034918ec5ef63b3e6af04092072'),
     ('function', 'public.mark_client_notifications_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 9d7cd4c971f6f40f8b7bd8c0e35ccda0'),
     ('function', 'public.mark_job_node_done(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 7e2ae8cb46dabc8e5ff07dd6cddd878c'),
-    ('function', 'public.mark_job_node_done_handover(p_stage uuid, p_note text, p_file uuid, p_mentions uuid[])', 'security definer, volatile, search_path=public, body md5 4b4c8315bdf1dc80d486c924d63c05fc'),
+    ('function', 'public.mark_job_node_done_handover(p_stage uuid, p_note text, p_file uuid, p_mentions uuid[])', 'security definer, volatile, search_path=public, body md5 686798e4a57c31697344c9be40482790'),
     ('function', 'public.mark_job_seen(p_job uuid)', 'security definer, volatile, search_path=public, body md5 f57ddaa1b464518d71db59acf4b3a4d5'),
     ('function', 'public.mark_job_stage_done(p_job uuid)', 'security definer, volatile, search_path=public, body md5 8a1518d91265e78415debe29ed9b677b'),
     ('function', 'public.mark_notifications_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 2d72aa4e05fa0e844c0896d9ab986509'),

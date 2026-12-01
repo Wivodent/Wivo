@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { orderFlow } from './orderFlow'
+import { orderFlow, orderFlowSteps, flowToSend, orderFlowItems } from './orderFlow'
+import { buildFlow, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes } from '@shared/workflow/flow'
 import { orderCase } from './orderView'
 import type { TemplateRow } from './workflowTemplates'
 import type { WivoOrderV3 } from '@shared/network/order'
@@ -77,5 +78,49 @@ describe('the client\'s case, read only', () => {
     expect(html).toContain('Light occlusion')
     expect(html).not.toMatch(/<button(?![^>]*disabled)/)
     expect(html).not.toMatch(/€|flow\.|data-node/)
+  })
+})
+
+// Test copy 2026-12-01: the clinic edits the flow BEFORE Accept; Accept (and Quote) send exactly that.
+describe('the flow edited in the Accept dialog', () => {
+  const ctx = {
+    templates: TEMPLATES, types: [{ nimi: 'Veneer', workflowId: 'veneer' }, { nimi: 'Zirconia crown' }],
+    clinicDefaults: { freesimine: ['janis'] }, stageOrder: ORDER, templateId: null,
+  }
+  const order = { work_type: 'Zirconia crown', payload: v3([item('Zirconia crown', '13'), item('Veneer', '12,22')]) }
+
+  it('unedited: the same nodes as before (orderFlow)', () => {
+    const built = orderFlowSteps(order, ctx)!
+    expect(built.ids).toEqual(['0', '1'])
+    expect(flowToSend(built.steps, built.ids, ORDER)).toEqual(orderFlow(order, ctx))
+  })
+
+  it('people changed, one left with nobody, a step skipped, a step added, Design done together: sent as edited', () => {
+    const built = orderFlowSteps(order, ctx)!
+    let steps = built.steps
+    const nodes = () => buildFlow(steps, built.ids, ORDER)
+    const at = (key: string, item: string) => nodes().find(n => n.stageKey === key && n.itemIds.includes(item))!
+    steps = setNodePeople(steps, at('disain', '0'), ['mari'])
+    steps = setNodePeople(steps, at('freesimine', '0'), [])
+    steps = setNodeSkipped(steps, at('kihtimine', '1'), true)
+    steps = addStepAfter(steps, at('disain', '1'), 'implant', ['anna'])
+    steps = mergeNodes(steps, at('disain', '0'), at('disain', '1'))
+    const sent = flowToSend(steps, built.ids, ORDER)!
+    expect(sent.map(n => [n.stage_key, n.items, n.people, n.skipped])).toEqual([
+      ['disain', ['0', '1'], ['mari'], false],
+      ['freesimine', ['0'], [], false],
+      // Added right after Design, before Layering.
+      ['implant', ['1'], ['anna'], false],
+      ['kihtimine', ['1'], ['anna'], true],
+      ['valmis', ['0'], [], false], ['valmis', ['1'], [], false],
+    ])
+  })
+
+  it('everything skipped: nothing sent (the database uses the template); the items named as the flow names them', () => {
+    const built = orderFlowSteps(order, ctx)!
+    let steps = built.steps
+    for (const n of buildFlow(steps, built.ids, ORDER)) steps = setNodeSkipped(steps, n, true)
+    expect(flowToSend(steps, built.ids, ORDER)).toBeNull()
+    expect(orderFlowItems(order).map(i => [i.id, i.too, i.hambad])).toEqual([['0', 'Zirconia crown', '13'], ['1', 'Veneer', '12,22']])
   })
 })

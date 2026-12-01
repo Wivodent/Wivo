@@ -111,7 +111,22 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
   return t('notifications.question', { code })
 }
 
-export function NotificationBell({ onOpen }: { onOpen: (n: AppNotification) => void }) {
+/**
+ * The bell takes the colours of the bar it sits on: the desktop top bar is
+ * the nav bar (light in Contrast, dark text), the phone header is the chrome
+ * bar (navy in Contrast, white text). White chrome text on the light nav bar
+ * was the invisible bell (Contrast, test copy 2026-12-01).
+ */
+export const BELL_TONE = {
+  nav: 'text-nav hover:text-nav border border-nav/20',
+  chrome: 'text-chrome-text hover:text-chrome-text border border-chrome-faint/40',
+} as const
+
+export function NotificationBell({ onOpen, tone }: {
+  onOpen: (n: AppNotification) => void
+  /** The bar it sits on: TopBar (nav) or the phone header (chrome). */
+  tone: keyof typeof BELL_TONE
+}) {
   const { items, unread, markRead } = useNotifications()
   const { stageMap } = usePipeline()
   const stageLabel = (key: string): string => stageMap[key]?.label ?? key
@@ -126,7 +141,7 @@ export function NotificationBell({ onOpen }: { onOpen: (n: AppNotification) => v
     <div className="relative">
       <button type="button" onClick={() => setOpen(o => !o)} aria-label={t('notifications.notifications')}
         title={t('notifications.notifications')}
-        className="relative btn-ghost text-chrome-text hover:text-chrome-text hover:bg-transparent border border-chrome-faint/40 px-2">
+        className={`relative btn-ghost hover:bg-transparent px-2 ${BELL_TONE[tone]}`}>
         <Bell size={14} />
         {unread > 0 && (
           <span className="absolute -top-1 -right-1 text-[10px] font-bold rounded-full bg-red-500 text-white min-w-[16px] h-[16px] px-1 flex items-center justify-center">
