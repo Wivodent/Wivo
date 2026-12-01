@@ -226,7 +226,7 @@ export function WizardShell({
           </header>
 
           {/* pb clears the sticky nav bar, which is out of flow below md. */}
-          <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto bg-bg-sidebar px-5 md:px-8 py-6 pb-44 md:pb-8">
+          <div ref={scrollRef} className="theme-page wizard-page flex-1 min-h-0 overflow-y-auto px-5 md:px-8 py-6 pb-44 md:pb-8">
             {bannerOpen && (
               <div className="mb-6 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-center gap-3">
                 <div className="flex-1 min-w-[220px] space-y-1">
@@ -299,11 +299,11 @@ export function WizardShell({
               <h2
                 ref={headingRef}
                 tabIndex={-1}
-                className={`text-2xl font-semibold text-ink outline-none ${FOCUS_RING}`}
+                className={`text-2xl font-semibold text-page-ink outline-none ${FOCUS_RING}`}
               >
                 {meta.title}
               </h2>
-              <p className="mt-1 text-base text-ink-muted">{meta.subtitle}</p>
+              <p className="mt-1 text-base text-page-muted">{meta.subtitle}</p>
             </div>
 
             <Step

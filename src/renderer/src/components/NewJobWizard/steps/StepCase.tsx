@@ -251,7 +251,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
             />
           )}
 
-          <p className="min-h-[1.5rem] text-base text-ink-soft" role="status" aria-live="polite">{said || brushHelp(editor.brush)}</p>
+          {/* aria-live without role="status": in Contrast a status is a surface (dark text), and this line is on the navy page. */}
+          <p className="min-h-[1.5rem] text-base text-page-muted" aria-live="polite" aria-atomic="true">{said || brushHelp(editor.brush)}</p>
 
           {caseErrors.length > 0 && (
             <ul className="rounded-xl border border-rose-400/70 bg-rose-500/10 p-3 space-y-1" role="alert">

@@ -209,6 +209,23 @@
   background-color: rgb(35 40 92);
 }
 
+/* The Add Job wizard's page (WizardShell's scroll area, also .theme-page):
+   a page inside the wizard's white panel. In every theme but Contrast it
+   keeps its sidebar colour and its on-background text is the ordinary ink
+   (the page tokens of Navy Cloud and Cloudy Navy are for their own page,
+   not this one). In Contrast it is navy like every page, and its
+   on-background text is light again: the panel above it, a surface, made it
+   dark. Cards on it reset it to dark, as everywhere (Kevin, 2026-12-01). */
+.wizard-page {
+  background-color: rgb(var(--c-bg-sidebar));
+  --c-page-ink: var(--c-ink);
+  --c-page-ink-muted: var(--c-ink-muted);
+}
+:root[data-theme='contrast'] .wizard-page {
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 201 205 234;
+}
+
 /* Every surface states the dark set itself, so nothing inside a card,
    dialog, dropdown, popover, toast or field can inherit an on-background
    colour from above, whatever a future rule sets on the page. */

@@ -42,7 +42,7 @@ export function PartnerShare(): JSX.Element | null {
   const update = (patch: Partial<ShareSpec>): void => { if (spec) setSpec({ ...spec, ...patch }) }
 
   return (
-    <section className="md:col-span-2 rounded-2xl border border-ink-faint/25 p-5 space-y-5">
+    <section className="md:col-span-2 rounded-2xl border border-ink-faint/25 bg-bg-card p-5 space-y-5">
       <label className="flex items-center gap-3 cursor-pointer">
         <input
           type="checkbox"

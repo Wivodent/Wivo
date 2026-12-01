@@ -82,7 +82,9 @@ export function onBackgroundInsideSurface(source: string, fileName = 'x.tsx'): {
         found.push({ line: sf.getLineAndCharacterOfPosition(opening.getStart()).line + 1, cls: cls.trim().slice(0, 120) })
       }
       const isSectionCard = sectionsAreCards && opening.tagName.getText() === 'section'
-      const inside = inSurface || isSectionCard || SURFACE.test(cls) || SURFACE_ROLES.has(role)
+      // A page inside a surface (the Add Job wizard's scroll area) is a page again.
+      const startsPage = /(^|\s)(wizard-page|theme-page)(\s|$)/.test(cls)
+      const inside = !startsPage && (inSurface || isSectionCard || SURFACE.test(cls) || SURFACE_ROLES.has(role))
       const childSections = SECTIONS_ARE_CARDS.test(cls)
       if (ts.isJsxElement(n)) n.children.forEach(c => walk(c, inside, childSections))
       return
@@ -149,5 +151,123 @@ describe('the Contrast stylesheet keeps the rule', () => {
     }
     expect(body).toMatch(/--c-ink:\s*17 20 38/)
     expect(body).toMatch(/--c-page-ink:/)
+  })
+})
+
+// ─── The Add Job wizard's page (Kevin, 2026-12-01) ──────────────────────────
+// Its scroll area is a page like every other: navy in Contrast, with white
+// cards on it. So text written straight on it uses the on-background tokens
+// (text-page-ink, text-page-muted), and ordinary ink only inside a surface.
+
+const INK = /(^|[\s])(text-ink|text-ink-soft|text-ink-muted|text-ink-faint)(\/\d+)?(?=\s|$)/
+/** A pale tint is solid pale in Contrast (index.css): a surface too. */
+const PALE = /(^|[\s])bg-(amber|yellow|red|rose|emerald|green|orange|sky|blue)-500\/\d+(?=\s|$)|(^|[\s])bg-(accent|bg-sidebar)\/\d+(?=\s|$)/
+/** Components that are a card themselves. */
+const CARD_COMPONENTS = new Set(['SectionCard', 'SelectableCard'])
+
+/**
+ * Ordinary ink written straight on a page, in one file: what the components
+ * named in `pageRoots` draw is on the page (a wizard step), what other
+ * components in the file draw is not looked at (a helper used in a card); an
+ * element with `wizard-page` or `theme-page` starts a page inside a surface.
+ * `constants` resolves class names kept in constants (wizardTheme).
+ */
+export function inkOnPage(source: string, pageRoots: string[], constants: Record<string, string> = {}): { line: number; cls: string }[] {
+  const sf = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  const found: { line: number; cls: string }[] = []
+  const text = (init: ts.JsxAttributeValue | undefined): string => {
+    if (!init) return ''
+    const parts: string[] = []
+    const visit = (n: ts.Node): void => {
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) parts.push(n.text)
+      else if (ts.isIdentifier(n) && constants[n.text]) parts.push(constants[n.text])
+      else if (ts.isTemplateExpression(n)) {
+        parts.push(n.head.text)
+        n.templateSpans.forEach(s => { visit(s.expression); parts.push(s.literal.text) })
+        return
+      }
+      ts.forEachChild(n, visit)
+    }
+    visit(init)
+    return parts.join(' ')
+  }
+  const walk = (n: ts.Node, onPage: boolean): void => {
+    let opening: ts.JsxOpeningElement | ts.JsxSelfClosingElement | null = null
+    if (ts.isJsxElement(n)) opening = n.openingElement
+    else if (ts.isJsxSelfClosingElement(n)) opening = n
+    if (opening) {
+      let cls = ''
+      let role = ''
+      for (const a of opening.attributes.properties) {
+        if (!ts.isJsxAttribute(a)) continue
+        if (a.name.getText() === 'className') cls = text(a.initializer)
+        if (a.name.getText() === 'role') role = text(a.initializer)
+      }
+      const page = /(^|\s)(wizard-page|theme-page)(\s|$)/.test(cls)
+      const surface = SURFACE.test(cls) || PALE.test(cls) || SURFACE_ROLES.has(role) || CARD_COMPONENTS.has(opening.tagName.getText())
+      if (onPage && !page && !surface && INK.test(cls)) {
+        found.push({ line: sf.getLineAndCharacterOfPosition(opening.getStart()).line + 1, cls: cls.trim().slice(0, 120) })
+      }
+      const childOnPage = page || (onPage && !surface)
+      // JSX handed over in a prop (chart={<>…</>}) is drawn where the element puts it: as its children.
+      for (const a of opening.attributes.properties) if (ts.isJsxAttribute(a) && a.initializer) walk(a.initializer, childOnPage)
+      if (ts.isJsxElement(n)) n.children.forEach(c => walk(c, childOnPage))
+      return
+    }
+    // A component of the file: on the page if it is one of the roots.
+    const name = (ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n)) && n.name && ts.isIdentifier(n.name) ? n.name.text : null
+    ts.forEachChild(n, c => walk(c, name ? pageRoots.includes(name) : onPage))
+  }
+  walk(sf, false)
+  return found
+}
+
+describe('the Add Job wizard is a page in Contrast: navy outside its cards', () => {
+  const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+  const css = readFileSync(join(ROOT, 'styles', 'index.css'), 'utf8')
+
+  it('the checker finds ink straight on the page, and leaves cards and tints alone', () => {
+    expect(inkOnPage(`
+      const A = () => <div><p className="text-ink-muted">on the page</p></div>
+      const B = () => <SectionCard><p className="text-ink">in a card</p></SectionCard>
+      const C = () => <div className="bg-rose-500/10"><p className="text-ink-soft">a pale tint</p></div>
+      const D = () => <button className="bg-bg-card text-ink-soft">its own surface</button>
+      const E = () => <p className={HELP}>from a constant</p>
+      const G = () => <Columns chart={<p className="text-ink-soft">in a prop</p>} />
+      function Helper() { return <p className="text-ink-muted">used in a card</p> }
+    `, ['A', 'B', 'C', 'D', 'E', 'G'], { HELP: 'text-base text-ink-muted' }).map(f => f.line)).toEqual([2, 6, 7])
+    expect(inkOnPage(`const F = () => <div className="bg-bg-card"><div className="wizard-page"><h2 className="text-ink">x</h2></div></div>`, [])).toHaveLength(1)
+  })
+
+  it('the wizard\'s scroll area is a page: navy in Contrast, with light on-background text again inside the white panel', () => {
+    const shell = read('components/NewJobWizard/WizardShell.tsx')
+    expect(shell).toMatch(/ref=\{scrollRef\} className="[^"]*\btheme-page wizard-page\b/)
+    expect(shell).not.toMatch(/ref=\{scrollRef\} className="[^"]*bg-bg-sidebar/)
+    // In the other themes it keeps its colour.
+    expect(css).toMatch(/\.wizard-page\s*\{[^}]*background-color:\s*rgb\(var\(--c-bg-sidebar\)\)/)
+    const contrast = css.match(/:root\[data-theme='contrast'\] \.wizard-page\s*\{([^}]*)\}/)
+    expect(contrast).not.toBeNull()
+    expect((contrast as RegExpMatchArray)[1]).toMatch(/--c-page-ink:\s*255 255 255/)
+    expect((contrast as RegExpMatchArray)[1]).toMatch(/--c-page-ink-muted:/)
+  })
+
+  it('nothing on the wizard\'s page is written in card ink: the shell, the three steps and what they put straight on the page', async () => {
+    const theme = await import('../components/NewJobWizard/wizardTheme')
+    const constants = Object.fromEntries(Object.entries(theme).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+    const problems: string[] = []
+    const files: [string, string[]][] = [
+      ['components/NewJobWizard/WizardShell.tsx', []],
+      ['components/NewJobWizard/steps/StepOrder.tsx', ['StepOrder']],
+      ['components/NewJobWizard/steps/StepCase.tsx', ['StepCase']],
+      ['components/NewJobWizard/steps/StepFinish.tsx', ['StepFinish']],
+      ['components/NewJobWizard/steps/StepProduction.tsx', ['StepProduction']],
+      ['components/NewJobWizard/case/CaseColumns.tsx', ['CaseColumns']],
+      // StepProduction puts these straight on the page on a case job.
+      ['components/NewJobWizard/production/PartnerShare.tsx', ['PartnerShare']],
+    ]
+    for (const [file, root] of files) {
+      for (const f of inkOnPage(read(file), root, constants)) problems.push(`${file}:${f.line}  ${f.cls}`)
+    }
+    expect(problems).toEqual([])
   })
 })

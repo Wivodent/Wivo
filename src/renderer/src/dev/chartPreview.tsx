@@ -210,9 +210,9 @@ function Page() {
   if (p.addJob) {
     return (
       <main className="theme-page min-h-screen bg-bg">
-        {/* As in the wizard (WizardShell): its scroll area is bg-sidebar, light in both themes. */}
-        <div className="min-h-screen bg-bg-sidebar px-8 py-4">
-          <p className="mb-2 text-sm font-semibold text-ink-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+        {/* As in the wizard (WizardShell): its scroll area is a page, navy in Contrast. */}
+        <div className="theme-page wizard-page min-h-screen px-8 py-4">
+          <p className="mb-2 text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
           <AddJobPreview p={p} />
         </div>
       </main>
@@ -272,7 +272,7 @@ function AddJobPreview({ p }: { p: Preview }) {
       chart={<>
         <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId} mirror={false}
           chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep} onMenu={() => {}} />
-        <p className="min-h-[1.5rem] text-base text-ink-soft">{t('caseEditor.selectHint')}</p>
+        <p className="min-h-[1.5rem] text-base text-page-muted">{t('caseEditor.selectHint')}</p>
       </>}
     />
   )

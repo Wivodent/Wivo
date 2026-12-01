@@ -110,7 +110,8 @@ export const StepProduction: WizardStepComponent = ({ state, patch, rules, error
           technician and designer are filled from it (doersForCreate). No pickers here. */}
       {hasCase(state) ? (
         <div className="space-y-4 empty:hidden">
-          <DesignSplit state={state} patch={patch} toothTypes={rules.toothTypes} />
+          {/* A card: this sits on the page (navy in Contrast). Hidden while it draws nothing. */}
+          <div className="card p-5 empty:hidden"><DesignSplit state={state} patch={patch} toothTypes={rules.toothTypes} /></div>
           <PartnerShare />
         </div>
       ) : (
