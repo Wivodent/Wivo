@@ -54,8 +54,39 @@ describe('id first wherever one patient is shown', () => {
     expect(cal).toContain('? j.patient_id === v.patient_id')
     expect(cal).toContain(": !j.patient_id && (j.patsient ?? '').trim().toLowerCase() === key)")
   })
-  it('jobsForPatient and the visits panel keep their guard (a name only when patient_id is null)', () => {
-    expect(read('components/Patients/derive.ts')).toContain('(!j.patient_id && j.patsient?.trim().toLowerCase() === key)')
+  it('the patient card goes by id only (decision 1); the visits panel keeps its guard (a name only when patient_id is null)', () => {
+    expect(read('components/Patients/derive.ts')).toContain('return jobs.filter(j => j.patient_id === p.id)')
     expect(read('components/Patients/VisitsPanel.tsx')).toContain('|| (!v.patient_id && v.patsient.trim().toLowerCase() === key))')
+  })
+})
+
+describe('old jobs are never linked by name on their own (decision 1)', async () => {
+  const { linkGroups, oldJobsFor } = await import('../components/Patients/linkJobs')
+  const j = (id: string, patsient: string, patient_id: string | null = null) => ({ id, patsient, patient_id, kuupaev: '2026-01-01' }) as unknown as Job
+  const jobs = [j('a', 'Anna Aavik'), j('b', ' anna aavik'), j('c', 'Mari Tamm'), j('d', 'Mari Tamm'), j('e', 'Juku'), j('f', 'Anna Aavik', 'p1')]
+  const patients = [{ id: 'p1', nimi: 'Anna Aavik' }, { id: 'm1', nimi: 'Mari Tamm' }, { id: 'm2', nimi: 'mari tamm' }]
+  const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
+
+  it('one patient with the name: a suggestion; none: make one; two or more: left unlinked', () => {
+    const g = Object.fromEntries(linkGroups(jobs, patients).map(x => [x.name.toLowerCase(), x]))
+    expect(g['anna aavik'].kind).toBe('one')
+    expect(g['anna aavik'].jobs.map(x => x.id)).toEqual(['a', 'b'])
+    expect(g['mari tamm'].kind).toBe('many')
+    expect(g['mari tamm'].candidates).toHaveLength(2)
+    expect(g['juku'].kind).toBe('none')
+  })
+
+  it('the card offers the unlinked jobs with its name, and says when another patient shares it', () => {
+    expect(oldJobsFor(patients[0], jobs, patients).sharedName).toBe(false)
+    expect(oldJobsFor(patients[0], jobs, patients).jobs.map(x => x.id).sort()).toEqual(['a', 'b'])
+    expect(oldJobsFor(patients[1], jobs, patients).sharedName).toBe(true)
+  })
+
+  it('the bulk "link to patients" is gone; linking is one RPC that takes the ticked jobs, none ticked to start', () => {
+    const hooks = read('hooks/usePatients.ts')
+    expect(hooks).not.toMatch(/useBackfillPatients/)
+    expect(hooks).not.toMatch(/from\('jobs'\)\.update\(\{ patient_id/)
+    expect(hooks).toContain("supabase.rpc('link_patient_jobs', { p_patient: patientId, p_jobs: jobIds })")
+    expect(read('components/Patients/LinkOldJobs.tsx')).toContain('useState<Set<string>>(new Set())')
   })
 })

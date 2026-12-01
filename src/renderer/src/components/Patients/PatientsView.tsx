@@ -2,7 +2,9 @@ import { useState, useMemo, useCallback, useEffect } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import type { Job } from '../../types/job'
 import { EMPTY_PATIENT } from '../../types/patient'
-import { usePatients, useCreatePatient, useBackfillPatients } from '../../hooks/usePatients'
+import { usePatients, useCreatePatient } from '../../hooks/usePatients'
+import { linkGroups } from './linkJobs'
+import { OldJobsReview } from './OldJobsReview'
 import { describeError } from './errors'
 import { PatientProfile } from './PatientProfile'
 import { PatientSearchPage } from './PatientSearchPage'
@@ -39,10 +41,10 @@ export function PatientsView({
 }: PatientsViewProps) {
   const { data: patients = [], isLoading, isError, error } = usePatients()
   const createPatient = useCreatePatient()
-  const backfill = useBackfillPatients()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [backfillMsg, setBackfillMsg] = useState<string | null>(null)
+  // Old jobs linked to no patient: reviewed, never linked by name on their own (Kevin, 2026-12-01).
+  const [reviewing, setReviewing] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   // Reported up from PatientProfile so leaving mid-edit can warn rather than
   // silently throwing away a half-written ravikaart entry.
@@ -70,10 +72,12 @@ export function PatientsView({
     setSelectedId(created.id)
   })
 
-  const handleBackfill = () => run(async () => {
-    setBackfillMsg(null)
-    const res = await backfill.mutateAsync()
-    setBackfillMsg(t('patients.createdLinkedPatientPatientsJobJobs', { res, created: res.created, linked: res.linked }))
+  const groups = useMemo(() => linkGroups(jobs, patients), [jobs, patients])
+  const openToLink = (id: string) => { setReviewing(false); setSelectedId(id) }
+  // A patient of that name, made by a person; their old jobs are then ticked on the new card.
+  const makeForName = (nimi: string) => run(async () => {
+    const created = await createPatient.mutateAsync({ ...EMPTY_PATIENT, nimi })
+    openToLink(created.id)
   })
 
   useEffect(() => {
@@ -104,6 +108,7 @@ export function PatientsView({
 
   if (!selected) {
     return (
+      <>
       <PatientSearchPage
         patients={patients}
         jobs={jobs}
@@ -114,12 +119,14 @@ export function PatientsView({
         onNew={handleNew}
         creating={createPatient.isPending}
         unlinkedCount={unlinkedCount}
-        onBackfill={handleBackfill}
-        backfilling={backfill.isPending}
-        backfillMsg={backfillMsg}
+        onBackfill={() => setReviewing(true)}
+        backfilling={false}
+        backfillMsg={null}
         actionError={actionError}
         onDismissError={() => setActionError(null)}
       />
+      {reviewing && <OldJobsReview groups={groups} onOpen={openToLink} onMake={makeForName} making={createPatient.isPending} onClose={() => setReviewing(false)} />}
+      </>
     )
   }
 

@@ -91,70 +91,25 @@ export function useDeletePatient() {
   })
 }
 
-export interface BackfillResult {
-  created: number   // new patient records created from job names
-  linked: number    // jobs that got a patient_id
-}
-
-// --- One-off backfill: turn every distinct `jobs.patsient` string into a real
-//     patient record and link the jobs to it. Safe to run repeatedly — jobs that
-//     already have a patient_id are skipped, and existing names are reused. ---
-export function useBackfillPatients() {
+/**
+ * "Link old jobs" (Kevin, 2026-12-01; sql/166): link exactly these jobs to
+ * this patient. Nothing is linked by name on its own; the database links only
+ * jobs that are unlinked, of this clinic and written with the patient's name,
+ * and logs it (audit: link_jobs). Returns how many were linked.
+ */
+export class LinkJobsUnavailable extends Error {}
+export function useLinkPatientJobs() {
   const qc = useQueryClient()
-  return useMutation<BackfillResult>({
-    mutationFn: async () => {
-      const [{ data: jobRows, error: jobErr }, { data: patRows, error: patErr }] = await Promise.all([
-        supabase.from('jobs').select('id, patsient, patient_id'),
-        supabase.from('patients').select('id, nimi')
-      ])
-      if (jobErr) throw jobErr
-      if (patErr) throw patErr
-
-      const key = (s: string) => s.trim().toLowerCase()
-      const byName = new Map<string, string>()  // lower(nimi) → patient id
-      ;(patRows ?? []).forEach((p: { id: string; nimi: string }) => byName.set(key(p.nimi), p.id))
-
-      const unlinked = (jobRows ?? []).filter(
-        (j: { patsient: string | null; patient_id: string | null }) => !j.patient_id && j.patsient?.trim()
-      ) as { id: string; patsient: string; patient_id: string | null }[]
-
-      // 1. Create a patient for every name that has no record yet.
-      //    Deduped on the folded key, not the raw string: "Katrin Mägi" and
-      //    "katrin mägi" are one patient, and inserting both would leave a
-      //    duplicate row with zero jobs attached (step 2 links every spelling to
-      //    whichever row was inserted last).
-      const missingByKey = new Map<string, string>()   // folded key → first spelling seen
-      unlinked.forEach(j => {
-        const nimi = j.patsient.trim()
-        const k = key(nimi)
-        if (!byName.has(k) && !missingByKey.has(k)) missingByKey.set(k, nimi)
-      })
-      const missing = [...missingByKey.values()]
-      let created = 0
-      if (missing.length > 0) {
-        const { data: inserted, error } = await supabase
-          .from('patients')
-          .insert(missing.map(nimi => ({ nimi, clinic_id: getActiveClinicId() })))
-          .select('id, nimi')
-        if (error) throw error
-        ;(inserted ?? []).forEach((p: { id: string; nimi: string }) => byName.set(key(p.nimi), p.id))
-        created = inserted?.length ?? 0
+  return useMutation<number, Error, { patientId: string; jobIds: string[] }>({
+    mutationFn: async ({ patientId, jobIds }) => {
+      const { data, error } = await supabase.rpc('link_patient_jobs', { p_patient: patientId, p_jobs: jobIds })
+      if (error) {
+        if (error.code === 'PGRST202' || error.code === '42883') throw new LinkJobsUnavailable()  // sql/166 not run yet
+        throw error
       }
-
-      // 2. Link each unlinked job to its patient record
-      let linked = 0
-      for (const job of unlinked) {
-        const pid = byName.get(key(job.patsient))
-        if (!pid) continue
-        const { error } = await supabase.from('jobs').update({ patient_id: pid }).eq('id', job.id)
-        if (error) throw error
-        linked++
-      }
-
-      return { created, linked }
+      return Number(data ?? 0)
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: QUERY_KEY })
       qc.invalidateQueries({ queryKey: JOBS_KEY })
     }
   })

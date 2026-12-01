@@ -212,10 +212,10 @@ export function PatientSearchPage({
           onClick={onBackfill}
           disabled={backfilling}
           className="btn-on-page text-xs border-dashed"
-          title={t('patients.createsPatientRecordsFromTheNames')}
+          title={t('patients.oldJobsHelp')}
         >
           {backfilling ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-          {t('patients.linkToPatientsJobJobs', { unlinkedCount })}
+          {t('patients.oldJobsButton', { n: unlinkedCount })}
         </button>
       )}
       {backfillMsg && <p className="text-xs text-page-ink font-medium">{backfillMsg}</p>}

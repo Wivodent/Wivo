@@ -35,6 +35,8 @@ export const AUDIT_ACTIONS = [
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
   'account_deleted', 'update', 'stage_start', 'stage_edit', 'password_set', 'purge', 'cancel', 'credit',
   'stage_done', 'step_pay_edit', 'convert_step',
+  // sql/166: old jobs a person linked to a patient.
+  'link_jobs',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -52,6 +54,7 @@ export function actionLabel(a: string): string {
     create: t('audit.create'), edit: t('audit.edit'), permission: t('audit.permission'), file_deleted: t('audit.fileDeleted'),
     update: t('audit.update'), stage_start: t('audit.stageStart'), stage_edit: t('audit.stageEdit'),
     stage_done: t('audit.stageDone'), step_pay_edit: t('audit.stepPayEdit'), convert_step: t('audit.convertStep'),
+    link_jobs: t('audit.linkJobs'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -262,6 +265,7 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.action === 'stage_done') return String(d.stage ?? '')
   if (e.action === 'step_pay_edit') return `${String(d.stage ?? '')} · ${String(d.change ?? '')}`
   if (e.action === 'convert_step') return String(d.stage ?? '')
+  if (e.action === 'link_jobs') return t('audit.linkJobsDetail', { n: Number(d.jobs ?? 0) })
   if (e.action === 'stage_edit') return stageEditText(d)
   if (e.action === 'partnership') return String(d.step ?? '')
   // A CSV export (sql/106): how many rows and with which filters.

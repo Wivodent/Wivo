@@ -21,12 +21,11 @@ export const toothCount = (s: string | null | undefined) =>
  */
 export const jobTotal = (j: Job): number => jobTotalValue(j)
 
-// Linked by id, or by name for rows the backfill has not touched yet. The name
-// fallback is REQUIRED because every CSV-imported row has patient_id = null.
+// Linked by id, and only by id (Kevin, 2026-12-01: never by name on its own).
+// An old job with only a written name is offered on the card ("Link old jobs",
+// linkJobs.ts); a person ticks it, and then it is this patient's.
 export function jobsForPatient(jobs: Job[], p: Patient): Job[] {
-  const key = p.nimi.trim().toLowerCase()
-  return jobs.filter(j =>
-    j.patient_id === p.id || (!j.patient_id && j.patsient?.trim().toLowerCase() === key))
+  return jobs.filter(j => j.patient_id === p.id)
 }
 
 export function patientInitials(nimi: string): string {

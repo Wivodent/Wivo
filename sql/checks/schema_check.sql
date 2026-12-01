@@ -26,14 +26,14 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3157.
+-- Expected rows: 3160.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
     ('constraint', 'public.app_min_version.app_min_version_min_version_check', 'CHECK ((min_version ~ ''^\d+\.\d+\.\d+$''::text))'),
     ('constraint', 'public.app_min_version.app_min_version_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.app_min_version.app_min_version_pkey', 'PRIMARY KEY (id)'),
-    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text])))'),
+    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text])))'),
     ('constraint', 'public.audit_log.audit_log_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.audit_log.audit_log_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.auto_invoice_item.auto_invoice_item_customer_id_fkey', 'FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE'),
@@ -1038,6 +1038,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.jobs_delivery_guard()', 'security invoker, volatile, search_path=public, body md5 6310214def5a3a92a727edca547eceba'),
     ('function', 'public.json_price(p jsonb)', 'security invoker, immutable, search_path=public, body md5 f13920410a9a01c5f22701ff8688d9c5'),
     ('function', 'public.json_strings(p jsonb)', 'security invoker, immutable, search_path=public, body md5 996d0cc88c417111c0e0c23a6e0b572a'),
+    ('function', 'public.link_patient_jobs(p_patient uuid, p_jobs uuid[])', 'security definer, volatile, search_path=public, body md5 61c5a86c3762c9cfe5be001458c8b029'),
     ('function', 'public.live_order_of_job(p_job uuid)', 'security definer, stable, search_path=public, body md5 4e00b35fe37f6ec7bb27f39d3c59efa1'),
     ('function', 'public.lock_anon_functions()', 'security invoker, volatile, search_path=public, body md5 249267a0d7f35b2493c5377bddcbbc9a'),
     ('function', 'public.log_job_view(p_job uuid)', 'security definer, volatile, search_path=public, body md5 9207357a79769a4e50f22c0219a0d1c8'),
@@ -1699,6 +1700,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.json_price(p jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.json_strings(p jsonb) to authenticated', 'EXECUTE'),
     ('grant', 'public.json_strings(p jsonb) to service_role', 'EXECUTE'),
+    ('grant', 'public.link_patient_jobs(p_patient uuid, p_jobs uuid[]) to authenticated', 'EXECUTE'),
+    ('grant', 'public.link_patient_jobs(p_patient uuid, p_jobs uuid[]) to service_role', 'EXECUTE'),
     ('grant', 'public.live_order_of_job(p_job uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.log_job_view(p_job uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.log_job_view(p_job uuid) to service_role', 'EXECUTE'),

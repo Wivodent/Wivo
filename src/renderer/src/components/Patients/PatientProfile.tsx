@@ -9,6 +9,7 @@ import { usePayments, useInvoices } from '../../hooks/useInvoices'
 import { usePermissions } from '../../hooks/usePermissions'
 import { PatientHeaderCard } from './PatientHeaderCard'
 import { PatientExport } from './PatientExport'
+import { LinkOldJobs } from './LinkOldJobs'
 import { PatientStatStrip } from './PatientStatStrip'
 import { RavikaartPanel } from './RavikaartPanel'
 import { PatientMouthTab } from './PatientMouthTab'
@@ -248,6 +249,9 @@ export function PatientProfile({
         </div>
 
         <PatientExport patient={patient} />
+
+        {/* Old jobs with this name, linked to nobody: a person ticks which are this patient's (sql/166). */}
+        <LinkOldJobs patient={patient} jobs={jobs} />
 
         <PatientTabs tab={tab} onTab={setTab} />
 
