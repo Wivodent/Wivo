@@ -95,6 +95,8 @@ export function patientStats(
     return s + revs.reduce((n, r) => n + toothCount(r.hambad), 0)
   }, 0)
   const totalTeeth = originalTeeth + revisionTeeth
+  /** Distinct teeth with any work on them (jobs and revisions): the patient card's "Teeth with work". */
+  const teethWithWork = derivedTeeth(patientJobs).size
 
   // Reads the payment ROWS, not just the `makstud` flag: since part payments
   // exist a job can be flagged unpaid and still be half settled, and a panel
@@ -115,6 +117,7 @@ export function patientStats(
     revisionCount,
     latestJobDate,
     totalTeeth,
+    teethWithWork,
     originalTeeth,
     revisionTeeth,
     totalInvoiced,

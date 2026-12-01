@@ -111,7 +111,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -321,14 +321,14 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
           {mirror ? t('caseChart.right') : t('caseChart.left')}
         </span>
       </div>
-      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm" aria-label={t('mouthMap.legend')}>
+      {!noGroupLegend && <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm" aria-label={t('mouthMap.legend')}>
         {groups.map(g => (
           <li key={g} className="flex items-center gap-1.5" style={{ color: MAP_TEXT }}>
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: groupColor(g) }} aria-hidden="true" />
             {t(GROUP_KEY[g])}
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   )
 

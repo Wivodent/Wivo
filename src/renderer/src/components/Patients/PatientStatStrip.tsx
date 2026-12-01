@@ -24,11 +24,8 @@ export function PatientStatStrip({ stats }: PatientStatStripProps) {
         value={String(stats.jobCount)}
         sub={t('patients.latest', { lastLabel })}
       />
-      <StatCard
-        label={t('patients.teethWorkedOn')}
-        value={String(stats.totalTeeth)}
-        sub={t('patients.originalRevisionRevisions', { stats, originalTeeth: stats.originalTeeth, revisionTeeth: stats.revisionTeeth })}
-      />
+      {/* Kevin, 2026-12-01: how many teeth have work, each counted once (not the sum over jobs and revisions). */}
+      <StatCard label={t('patients.teethWithWork')} value={String(stats.teethWithWork)} />
       <StatCard
         label={t('patients.invoiced')}
         value={`${stats.totalInvoiced.toFixed(2)} €`}

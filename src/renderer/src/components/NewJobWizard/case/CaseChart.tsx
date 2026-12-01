@@ -29,6 +29,8 @@ export interface CaseChartProps {
   chart?: ChartTeeth
   /** Shown, not edited (the job page): no buttons to press. */
   readOnly?: boolean
+  /** No incisor / canine / premolar / molar legend (the patient card shows a legend of the work instead). */
+  noGroupLegend?: boolean
   /**
    * A finger sweeps only after holding a tooth (the Network order form on a
    * phone, the board NetworkPhone): a swipe over the chart scrolls the page,

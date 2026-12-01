@@ -71,7 +71,7 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
         <PanelCard title={t('patients.mouthToday')} icon={Smile}>
           <div data-patient-mouth className="mx-auto w-full max-w-[560px]">
             <CaseChart kase={mouth.kase} colors={mouth.colors} selection={tooth != null ? [tooth] : []} anchor={null} activeId={null}
-              mirror={false} chart={chart} minWidth={320}
+              mirror={false} chart={chart} minWidth={320} noGroupLegend
               onTooth={n => setTooth(n)} onSweep={(_teeth, start) => setTooth(start)} onMenu={n => setTooth(n)} />
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1.5" aria-label={t('patients.mouthToday')}>

@@ -259,9 +259,11 @@ export function CalendarView({
   // patient, not directly, so a cancelled visit never touches production.
   const jobsForVisit = (v: Visit): Job[] => {
     const key = v.patsient.trim().toLowerCase()
-    return filteredJobs.filter(j =>
-      (v.patient_id && j.patient_id === v.patient_id) ||
-      (j.patsient ?? '').trim().toLowerCase() === key)
+    // By id when the visit is linked; by name only between rows linked to nobody
+    // (privacy, 2026-12-01: never another same-named patient's jobs).
+    return filteredJobs.filter(j => v.patient_id
+      ? j.patient_id === v.patient_id
+      : !j.patient_id && (j.patsient ?? '').trim().toLowerCase() === key)
   }
 
   const weekMode = mode === 'visiidid' && scale === 'nadal'

@@ -41,12 +41,14 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
     return patients.filter(p => p.nimi.toLowerCase().includes(query)).slice(0, 8)
   }, [patients, query])
 
-  const exact = patients.find(p => p.nimi.trim().toLowerCase() === query)
+  // A typed name links a record only when exactly one patient has it: with two of the
+  // same name, the person picks one from the list (privacy, 2026-12-01).
+  const exact = onlyOne(patients.filter(p => p.nimi.trim().toLowerCase() === query))
   const linked = patientId ? patients.find(p => p.id === patientId) : undefined
 
   function handleType(value: string) {
     // Typing a different name breaks the link unless it matches a record exactly
-    const hit = patients.find(p => p.nimi.trim().toLowerCase() === value.trim().toLowerCase())
+    const hit = onlyOne(patients.filter(p => p.nimi.trim().toLowerCase() === value.trim().toLowerCase()))
     onChange(value, hit?.id ?? null)
     setOpen(true)
   }
@@ -131,4 +133,9 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
       )}
     </div>
   )
+}
+
+/** The one match, or none when there are several (two patients of the same name are never guessed between). */
+export function onlyOne<T>(xs: readonly T[]): T | undefined {
+  return xs.length === 1 ? xs[0] : undefined
 }

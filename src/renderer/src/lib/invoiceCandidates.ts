@@ -137,7 +137,9 @@ export function unbilledCandidates(jobs: readonly Job[], who: { billTo: 'custome
   for (const j of jobs) {
     const mine = who.billTo === 'customer'
       ? j.customer_id === who.customerId
-      : (!!who.patientId && j.patient_id === who.patientId) || (!!name && (j.patsient ?? '').trim().toLowerCase() === name)
+      // By id; a name only for a job linked to nobody (privacy, 2026-12-01: a job linked to
+      // ANOTHER patient of the same name must never be billed to this one).
+      : (!!who.patientId && j.patient_id === who.patientId) || (!!name && !j.patient_id && (j.patsient ?? '').trim().toLowerCase() === name)
     if (!mine) continue
     const ref = who.billTo === 'customer' ? (j.customer_ref?.trim() || j.patsient?.trim() || null) : null
     const date = j.valmis_kuupaev ?? j.kuupaev ?? null

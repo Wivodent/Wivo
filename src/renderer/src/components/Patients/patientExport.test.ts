@@ -1,0 +1,119 @@
+/**
+ * "Export for the patient" holds ONLY that patient's records (privacy bug,
+ * test copy 2026-12-01: about 135 jobs of other patients, FUL-26-0001…0137,
+ * in one patient's PDF, because the export was handed the clinic's whole job
+ * list). These fail if any other patient's job, visit, file, invoice or
+ * payment can reach the copy, by id, by name or by reference.
+ */
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Job } from '../../types/job'
+import type { Patient } from '../../types/patient'
+import type { Visit } from '../../types/visit'
+import type { InvoiceFull, Payment } from '../../types/invoice'
+import { exportDocument, ownRecords, shadeCell, type ExportRecords } from './patientExportData'
+
+const ME = 'p-anna'
+const patient = {
+  id: ME, nimi: 'Anna Aavik', synniaeg: '1984-04-12', telefon: '+372 5555 0001', email: 'anna@example.com', arst: 'Dr. Kask', kliinik: null,
+  ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
+  turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'INTERNAL general note', markused: [{ id: 'n', ts: '', autor: 'X', tekst: 'INTERNAL dated note' }],
+  created_at: '', updated_at: '',
+} as Patient
+
+const job = (id: string, patient_id: string | null, code: string, extra: Partial<Job> = {}): Job => ({
+  id, patient_id, patsient: patient_id === ME ? 'Anna Aavik' : 'Someone Else', job_code: code, kuupaev: '2026-11-01', created_at: '2026-11-01', status: 'valmis',
+  delivery_status: 'yle_antud', fitted_at: null, too: 'Kroon', hambad: '21', materjal: 'Zirconia', varv: 'A2', kondivarv: null, hind: 300, disain_hind: 40,
+  extras: [], extra_costs: [{ nimi: 'LAB-COST-SCREW', summa: 55 }], kulu_yle: { tehnik: 999 }, assigned_to: 'worker-1', designed_by: 'worker-2',
+  markused: [{ id: 'm', ts: '', autor: 'Tech', tekst: 'INTERNAL STEP NOTE' }], revisions: [], work_items: [{ id: 'i', too: 'Kroon', hambad: '21', materjal: 'Zirconia' }],
+  ...extra,
+}) as unknown as Job
+
+// Anna's two jobs, and 135 of other patients (one of them with her name but not linked, one linked to nobody).
+const mine = [job('j1', ME, 'FUL-26-0136', { kuupaev: '2026-11-01' }), job('j2', ME, 'FUL-26-0137', { kuupaev: '2026-11-20', status: 'disain', delivery_status: 'labor' })]
+const others = Array.from({ length: 135 }, (_, i) => job(`o${i}`, `p-other-${i % 7}`, `FUL-26-${String(i + 1).padStart(4, '0')}`))
+others.push(job('same-name', null, 'FUL-26-9001', { patsient: 'Anna Aavik' }), job('nobody', null, 'FUL-26-9002'))
+
+const visit = (id: string, patient_id: string | null, note: string): Visit =>
+  ({ id, patient_id, patsient: '', arst: 'Dr. Kask', tyyp: 'Check-up', algus: '2026-11-12T10:00:00Z', kestus_min: 30, markus: note, staatus: 'toimunud', created_at: '', updated_at: '' })
+const invoice = (id: string, patient_id: string | null, number: string, payments: Payment[] = []): InvoiceFull =>
+  ({ id, patient_id, number, patsient: 'Anna Aavik', status: 'saadetud', issue_date: '2026-11-21', gross_total: 340, lines: [], payments } as unknown as InvoiceFull)
+const payment = (id: string, job_id: string | null, invoice_id: string | null, amount: number): Payment =>
+  ({ id, job_id, invoice_id, amount, method: 'kaart', paid_at: '2026-11-22', clinic_id: 'c', reference: null, note: 'INTERNAL payment note', recorded_by: null, created_at: '' })
+
+const raw: ExportRecords = {
+  jobs: [...others.slice(0, 70), ...mine, ...others.slice(70)],
+  visits: [visit('v1', ME, 'Mine: crown loose'), visit('v2', 'p-other-1', 'OTHER-VISIT-NOTE'), visit('v3', null, 'UNLINKED-VISIT-NOTE')],
+  invoices: [invoice('inv1', ME, 'A-0001', [payment('pay1', null, 'inv1', 100)]), invoice('inv2', 'p-other-2', 'B-OTHER'), invoice('inv3', null, 'C-NAME-ONLY')],
+  payments: [payment('pay2', 'j2', null, 50), payment('pay3', 'o5', null, 777.77), payment('pay1', null, 'inv1', 100)],
+  files: [{ file_id: 'f1', job_id: 'j1', file_name: 'mine_xray.jpg' }, { file_id: 'f2', job_id: 'o3', file_name: 'OTHER-FILE.stl' }],
+  shares: [{ job_id: 'j2', partner_name: 'Dentiks Lab' }, { job_id: 'o4', partner_name: 'OTHER-PARTNER' }],
+}
+const opts = { lang: 'en' as const, clinicName: 'Wivo Clinic', money: true, stageLabel: (k: string) => (k === 'disain' ? 'Design' : k), now: new Date('2026-12-01') }
+
+describe('only the patient\'s own records', () => {
+  it('ownRecords keeps her two jobs, her visit, her invoice, her payments and files; nothing of anyone else, by name or unlinked', () => {
+    const r = ownRecords(ME, raw)
+    expect(r.jobs.map(j => j.id).sort()).toEqual(['j1', 'j2'])
+    expect(r.visits.map(v => v.id)).toEqual(['v1'])
+    expect(r.invoices.map(i => i.id)).toEqual(['inv1'])
+    expect(r.payments.map(p => p.id)).toEqual(['pay2'])
+    expect(r.files.map(f => f.file_id)).toEqual(['f1'])
+    expect(r.shares.map(s => s.job_id)).toEqual(['j2'])
+    expect(ownRecords('', raw).jobs).toEqual([])
+  })
+
+  it('the document names none of the other 137 jobs, visits, invoices, payments, files or partners', () => {
+    const html = exportDocument(patient, raw, opts)
+    for (const j of others) expect(html, j.job_code ?? '').not.toContain(j.job_code!)
+    for (const s of ['OTHER-VISIT-NOTE', 'UNLINKED-VISIT-NOTE', 'B-OTHER', 'C-NAME-ONLY', '777.77', 'OTHER-FILE.stl', 'OTHER-PARTNER', 'Someone Else']) expect(html).not.toContain(s)
+    expect(html).toContain('FUL-26-0136')
+    expect(html).toContain('FUL-26-0137')
+    // Her two jobs, each with both references on one line.
+    const jobsTable = html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>'))
+    expect(jobsTable.match(/<tr>/g)).toHaveLength(2)
+    expect(jobsTable).toContain('<td class="nw">AA-2026-02 · FUL-26-0137</td>')
+    expect(jobsTable).toContain('<td class="nw">AA-2026-01 · FUL-26-0136</td>')
+  })
+
+  it('even when the caller passes the clinic\'s whole list, as the patient card did', () => {
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toContain('export function PatientExport({ patient }: { patient: Patient })')
+    expect(src).toContain("supabase.from('jobs').select('*').eq('patient_id', patientId)")
+    expect(src).toContain("supabase.from('visits').select('*').eq('patient_id', patientId)")
+    expect(src).toContain("payments(*)').eq('patient_id', patientId)")
+    expect(src).toContain('ownRecords(patient.id, {')
+    // Never matched by name: no jobsForPatient, no patsient comparison.
+    expect(src).not.toMatch(/jobsForPatient|patsient|toLowerCase/)
+    const profile = readFileSync(join(__dirname, 'PatientProfile.tsx'), 'utf8')
+    expect(profile).toContain('<PatientExport patient={patient} />')
+    expect(profile).not.toMatch(/<PatientExport[^>]*jobs=/)
+  })
+})
+
+describe('what the copy holds', () => {
+  const html = exportDocument(patient, raw, opts)
+
+  it('personal data, consents, health notes, visits, invoices and payments, files', () => {
+    for (const s of ['Anna Aavik', '12.04.1984', '+372 5555 0001', 'anna@example.com', 'Dr. Kask', 'Sensitive on 14', 'Latex',
+      'Mine: crown loose', 'A-0001', 'mine_xray.jpg', 'Dentiks Lab', 'Wivo Clinic', 'Design', 'Handed over', '340.00 €', '50.00 €', '100.00 €']) expect(html, s).toContain(s)
+    expect(html).toContain('14.10.2026')
+  })
+
+  it('never pay, costs, internal notes or who did the work inside the clinic', () => {
+    for (const s of ['LAB-COST-SCREW', '55.00', '999', 'worker-1', 'worker-2', 'INTERNAL']) expect(html, s).not.toContain(s)
+  })
+
+  it('without payments.read: no prices, invoices or payments, and it says so', () => {
+    const plain = exportDocument(patient, raw, { ...opts, money: false })
+    for (const s of ['340.00', 'A-0001', '100.00', '€']) expect(plain, s).not.toContain(s)
+    expect(plain).toContain('Prices, invoices and payments are left out')
+  })
+
+  it('one shade column, each shade labelled when there are two', () => {
+    expect(shadeCell('en', mine[0])).toBe('A2')
+    expect(shadeCell('en', { ...mine[0], kondivarv: 'ND3' })).toBe('A2 (tooth) · ND3 (stump)')
+    expect(shadeCell('en', { ...mine[0], varv: null, work_items: [], kondivarv: 'ND3' })).toBe('ND3 (stump)')
+  })
+})

@@ -129,8 +129,9 @@ export function PatientProfile({
     const jobIds = new Set(patientJobs.map(j => j.id))
     const invoiceIds = new Set(
       invoices
+        // By id; a name only for a patient invoice linked to nobody (never another patient's, never a client's).
         .filter(inv => inv.patient_id === patient.id
-          || inv.patsient.trim().toLowerCase() === patient.nimi.trim().toLowerCase())
+          || (!inv.patient_id && !inv.customer_id && inv.patsient.trim().toLowerCase() === patient.nimi.trim().toLowerCase()))
         .map(inv => inv.id)
     )
     return payments.filter(p =>
@@ -246,7 +247,7 @@ export function PatientProfile({
           </div>
         </div>
 
-        <PatientExport patient={patient} jobs={jobs} />
+        <PatientExport patient={patient} />
 
         <PatientTabs tab={tab} onTab={setTab} />
 

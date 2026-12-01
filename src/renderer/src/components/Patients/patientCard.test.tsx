@@ -141,3 +141,22 @@ describe('visits on the Details tab', () => {
     expect(src).toContain('onAddVisit={canBook ? () => setVisitForm({ visit: null }) : undefined}')
   })
 })
+
+describe('small fixes (2026-12-01)', () => {
+  it('only the work legend on the patient mouth map, not the tooth-type legend', () => {
+    const html = renderToStaticMarkup(<PatientMouthTab patient={patient} patientJobs={jobs} orderRefs={refs} onJobClick={() => {}} onError={() => {}} />)
+    expect(html).not.toContain(t('mouthMap.incisors'))
+    expect(html).not.toContain(t('mouthMap.legend'))
+    expect(html).toContain(t('patients.kindPlanned'))
+  })
+
+  it('"Teeth with work": each tooth once, whatever the jobs and revisions', async () => {
+    const { patientStats } = await import('./derive')
+    const a = { ...jobs[0], hambad: '21,22', revisions: [{ id: 'r', ts: '', note: '', hambad: '21' }] } as Job
+    const b = { ...jobs[1], hambad: '12,11,21', revisions: [] } as Job
+    expect(patientStats([a, b]).teethWithWork).toBe(4)
+    const strip = readFileSync(join(__dirname, 'PatientStatStrip.tsx'), 'utf8')
+    expect(strip).toContain("<StatCard label={t('patients.teethWithWork')} value={String(stats.teethWithWork)} />")
+    expect(strip).not.toContain('originalRevisionRevisions')
+  })
+})
