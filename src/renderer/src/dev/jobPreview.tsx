@@ -23,10 +23,22 @@ try {
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.
-const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }] = await Promise.all([
+const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }] = await Promise.all([
   import('react'), import('react-dom/client'), import('@tanstack/react-query'), import('../context/PipelineContext'),
   import('../components/JobDetail/JobDetailPanel'), import('../lib/supabase'), import('../components/SettingsPage'),
+  import('../components/Workers/PayDownloadDialog'),
 ])
+// "Download pay": October's payouts of three people (made up).
+const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
+const PAYOUTS = [
+  { id: 'po1', clinic_id: 'preview-clinic', profile_id: 'p3', period_start: '2026-10-01', period_end: '2026-10-31', total: 1692.5, status: 'makstud' as const, paid_at: '2026-11-02', note: null, created_by: null, created_at: '',
+    lines: Array.from({ length: 30 }, (_, i) => payLine(i, PREVIEW_JOB_ID, i === 0 ? 1257.5 : 15)) },
+  { id: 'po2', clinic_id: 'preview-clinic', profile_id: 'p1', period_start: '2026-10-01', period_end: '2026-10-31', total: 820, status: 'makstud' as const, paid_at: '2026-11-02', note: null, created_by: null, created_at: '',
+    lines: [payLine(40, PREVIEW_JOB_ID, 820)] },
+  { id: 'po3', clinic_id: 'preview-clinic', profile_id: 'p2', period_start: '2026-10-01', period_end: '2026-10-31', total: 410, status: 'kinnitatud' as const, paid_at: null, note: null, created_by: null, created_at: '',
+    lines: [payLine(41, PREVIEW_JOB_ID, 410)] },
+]
+const PAY_NAMES: Record<string, string> = { p1: 'Mari-Liis', p2: 'Jaan', p3: 'Tehnik' }
 const page = q.get('page')
 const { data } = await supabase.from('jobs').select('*').eq('id', PREVIEW_JOB_ID)
 const job = (data ?? [])[0]
@@ -36,7 +48,12 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <PipelineProvider>
-        {page === 'settings'
+        {page === 'payexport'
+          ? <main className="theme-page min-h-screen bg-bg">
+              <PayDownloadDialog payouts={PAYOUTS} jobs={job ? [job as never] : []} nameOf={id => PAY_NAMES[id] ?? id} contractor={() => false}
+                clinicName="Wivo Clinic" onClose={() => {}} now={new Date('2026-10-20T12:00:00')} />
+            </main>
+          : page === 'settings'
           ? <main className="theme-page flex h-screen flex-col overflow-hidden bg-bg"><SettingsPage onOpenView={() => {}} /></main>
           : <>
               <div className="min-h-screen bg-bg" />

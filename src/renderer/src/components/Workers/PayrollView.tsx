@@ -38,6 +38,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { describeError } from '../Patients/errors'
 import { payoutColumns, payoutLineColumns } from '../../lib/exports'
 import { auditedCsvExport, auditedZipExport } from '../../lib/exportAudit'
+import { PayDownloadDialog } from './PayDownloadDialog'
 import { clinicCountry, hasEstonianTax, payrollTaxSystem } from '../../lib/country'
 import { latviaRulesFor } from '@shared/payroll/countryTax'
 import { LatviaTaxProfilePicker, LatviaPayslipPanel, latviaSlipFor } from './LatviaPay'
@@ -134,6 +135,9 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   // Whose "More settings" is open (docs/design payroll.html): folded by default.
   const [openMore, setOpenMore] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  // "Download pay" (the board PayExport), and job codes instead of patient names in every pay file (on to start with).
+  const [downloading, setDownloading] = useState(false)
+  const [payCodes, setPayCodes] = useState(true)
   // Lines the user has unticked before confirming. Excluding rather than
   // editing afterwards: a frozen payout should stay frozen, and anything left
   // out simply stays unpaid and turns up in the next period.
@@ -426,6 +430,24 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const exportButtons = (
     <>
           <button
+            type="button"
+            onClick={() => setDownloading(true)}
+            disabled={payouts.length === 0}
+            className="btn-primary text-xs disabled:opacity-40"
+            data-download-pay
+          >
+            <Download size={13} /> {t('payDownload.open')}
+          </button>
+          {downloading && (
+            <PayDownloadDialog payouts={payouts} jobs={jobs} nameOf={nameOf}
+              contractor={id => workers.find(w => w.id === id)?.toosuhe === 'ettevote'}
+              clinicName={auth.clinic?.name ?? ''} onClose={() => setDownloading(false)} />
+          )}
+          <label className="flex items-center gap-1.5 text-xs text-ink-soft" title={t('payDownload.codesHelp')}>
+            <input type="checkbox" className="h-3.5 w-3.5" checked={payCodes} onChange={e => setPayCodes(e.target.checked)} />
+            {t('payDownload.codes')}
+          </label>
+          <button
             onClick={() => void auditedCsvExport('payouts', 'valjamaksed', payouts, payoutColumns(nameOf))}
             disabled={payouts.length === 0}
             className="btn-ghost text-xs border border-ink-faint/25 disabled:opacity-40"
@@ -437,7 +459,8 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
             onClick={() => void auditedCsvExport(
               'payout_lines', 'valjamaksed-read',
               payouts.flatMap(p => p.lines.map(line => ({ payout: p, line }))),
-              payoutLineColumns(nameOf),
+              payoutLineColumns(nameOf, { jobs, codes: payCodes }),
+              { names: !payCodes },
             )}
             disabled={payouts.length === 0}
             className="btn-ghost text-xs border border-ink-faint/25 disabled:opacity-40"

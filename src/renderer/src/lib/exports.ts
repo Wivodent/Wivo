@@ -11,7 +11,8 @@ import { toCsv, csvFileName, type CsvColumn } from '@shared/export/csv'
 // it loads, and node tests import this file. Same reason as types/invoice.ts.
 import { t } from '@shared/i18n'
 import type { Job } from '../types/job'
-import { jobDesigners } from '../types/job'
+import { jobDesigners, jobWorkItems } from '../types/job'
+import { jobLabel, type PayJob } from './payDownload'
 import type { InvoiceFull } from '../types/invoice'
 import type { Customer } from '../types/customer'
 import type { Patient } from '../types/patient'
@@ -133,16 +134,29 @@ export function payoutColumns(workerName: (id: string) => string): CsvColumn<Wor
   ]
 }
 
-/** One row per payout LINE — what the money was actually for. */
-export function payoutLineColumns(workerName: (id: string) => string): CsvColumn<{
+/**
+ * One row per payout LINE — what the money was actually for.
+ *
+ * `codes` (Kevin, 2026-12-01; on unless switched off): a job's line says its
+ * job code and work, never its own description, which names the patient.
+ * Lines with no job (hours, a salary) keep their description.
+ */
+export function payoutLineColumns(workerName: (id: string) => string, opts: { jobs?: readonly PayJob[]; codes?: boolean } = {}): CsvColumn<{
   payout: WorkerPayout
   line: WorkerPayout['lines'][number]
 }>[] {
+  const codes = opts.codes ?? true
+  const jobs = new Map((opts.jobs ?? []).map(j => [j.id, j]))
+  const describe = (line: WorkerPayout['lines'][number]): string => {
+    if (!line.job_id || !codes) return line.description
+    const job = jobs.get(line.job_id)
+    return job ? [jobLabel(job, true), [...new Set(jobWorkItems(job as Job).map(i => i.too).filter(Boolean))].join(' + ')].filter(Boolean).join(' · ') : ''
+  }
   return [
     { header: t('exports.worker'),       value: r => workerName(r.payout.profile_id) },
     { header: t('exports.periodStart'), value: r => r.payout.period_start },
     { header: t('exports.periodEnd'),  value: r => r.payout.period_end },
-    { header: t('exports.description'),     value: r => r.line.description },
+    { header: t('exports.description'),     value: r => describe(r.line) },
     { header: t('exports.kind'),          value: r => r.line.kind },
     { header: t('exports.quantity'),         value: r => r.line.qty },
     { header: t('exports.rate'),          value: r => Number(r.line.rate) },

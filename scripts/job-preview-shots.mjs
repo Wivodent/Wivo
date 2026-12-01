@@ -38,6 +38,8 @@ const SHOTS = [
   { name: 'settings-light', query: '?page=settings&theme=hele', steps: [], scroll: 'main .overflow-y-auto' },
   { name: 'settings-contrast', query: '?page=settings&theme=contrast', steps: [], scroll: 'main .overflow-y-auto' },
   { name: 'settings-search', query: '?page=settings&theme=contrast', steps: [], type: ['input[type=search]', 'vat'], scroll: 'main .overflow-y-auto' },
+  { name: 'payexport-light', query: '?page=payexport&theme=hele', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
+  { name: 'payexport-contrast', query: '?page=payexport&theme=contrast', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
 ]
 
 const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
