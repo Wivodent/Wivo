@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Network preview (dev only)</title>
+    <!-- ?lang=en|lv|ru|et: the language, set before the app reads it (shared/i18n NETWORK_LANG_KEY and LANG_KEY: this page is not under /network). -->
+    <script>try { const l = new URLSearchParams(location.search).get('lang'); if (l) { localStorage.setItem('wivo_network_lang', l); localStorage.setItem('wivo_lang', l) } } catch {}</script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/dev/networkPreview.tsx"></script>
+  </body>
+</html>

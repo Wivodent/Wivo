@@ -20,9 +20,12 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { ConfirmHost } from '../components/ui/ConfirmHost'
 import { NetworkApp } from './network/NetworkApp'
 import { networkOnlyPath } from './route'
+import { applyNetworkTheme } from './networkTheme'
 import '../styles/index.css'
 
 document.documentElement.classList.add('mobile')
+// The desktop's Contrast look, always: navy page, white cards, navy buttons (mobile/networkTheme).
+applyNetworkTheme()
 installErrorLog()
 
 const target = networkOnlyPath(location.pathname)

@@ -37,3 +37,4 @@ release-riga
 
 # Tooth chart preview screenshots (npm run chart:shots makes them again)
 docs/chart-preview/
+docs/network-preview/

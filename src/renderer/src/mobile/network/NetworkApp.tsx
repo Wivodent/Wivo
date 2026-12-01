@@ -67,6 +67,7 @@ import {
 } from '../../lib/clientOrderView'
 import { useInstallPrompt } from '../../lib/installPrompt'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
+import { tokenColor } from '../networkTheme'
 import { ClientCaseView } from './ClientCaseView'
 import { confirmDialog } from '../../lib/confirm'
 import { t, dateLocale, uiLang, NETWORK_LANGUAGES, setNetworkLang, networkLanguageChosenHere, networkLanguageDecision, type UiLang } from '@/lib/i18n'
@@ -100,7 +101,7 @@ export function NetworkApp() {
   const legal = legalDocOf(location.pathname)
   if (legal) return <LegalPage doc={legal} />
   if (!networkConfigured || !network) {
-    return <Shell><p className="py-10 text-center text-base text-ink-muted">{t('network.notConfigured')}</p></Shell>
+    return <Shell><p className="py-10 text-center text-base text-page-muted">{t('network.notConfigured')}</p></Shell>
   }
   return <SignedIn />
 }
@@ -109,22 +110,26 @@ export function NetworkApp() {
  * Every screen's frame: a bar with Back (or the app's name), the screen's
  * title and a line under it, the language; the bottom tabs on Home (`nav`).
  * `wide`: room for an order and its conversation side by side.
+ *
+ * The desktop's Contrast look (mobile/networkTheme): the page navy
+ * (theme-page), the bar navy chrome, everything else in white cards; text
+ * straight on the page in the page tokens.
  */
 function Shell({ children, onBack, title, subtitle, right, nav, wide }: {
   children: React.ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: React.ReactNode; nav?: React.ReactNode; wide?: boolean
 }) {
   return (
-    <div className="min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: nav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : 'env(safe-area-inset-bottom)' }}>
-      <header className="sticky top-0 z-40 flex min-h-14 items-center gap-1 border-b border-ink-faint/20 bg-bg-card px-2 py-1.5"
+    <div className="theme-page min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: nav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : 'env(safe-area-inset-bottom)' }}>
+      <header className="sticky top-0 z-40 flex min-h-14 items-center gap-1 border-b border-chrome-faint/20 bg-chrome px-2 py-1.5 text-chrome-text"
         style={{ paddingTop: 'max(0.375rem, env(safe-area-inset-top))' }}>
         {onBack && (
-          <button type="button" onClick={onBack} aria-label={t('mobile.back')} className="flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-full text-base text-accent hover:bg-bg-sidebar">
+          <button type="button" onClick={onBack} aria-label={t('mobile.back')} className="flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-full text-base text-chrome-text hover:bg-chrome-faint/15">
             <ChevronLeft size={24} aria-hidden="true" />{!title && <span className="pr-2">{t('mobile.back')}</span>}</button>
         )}
         {title
           ? <span className={`min-w-0 flex-1 ${onBack ? '' : 'pl-2'}`}>
               <span className="block truncate text-base font-bold leading-tight">{title}</span>
-              {subtitle && <span className="block truncate text-xs text-ink-muted">{subtitle}</span>}
+              {subtitle && <span className="block truncate text-xs text-chrome-muted">{subtitle}</span>}
             </span>
           : !onBack && <span className="pl-2 text-base font-bold">{t('network.title')}</span>}
         <span className="ml-auto flex shrink-0 items-center gap-1">
@@ -134,7 +139,7 @@ function Shell({ children, onBack, title, subtitle, right, nav, wide }: {
       </header>
       <main className={`mx-auto space-y-4 p-4 ${wide ? 'max-w-2xl lg:max-w-6xl' : 'max-w-2xl'}`}>{children}</main>
       {/* Which build this is: shown only (lib/buildInfo). */}
-      <footer className="space-y-1 pb-4 text-center text-[11px] text-ink-muted">
+      <footer className="space-y-1 pb-4 text-center text-[11px] text-page-muted">
         <LegalLinks />
         <p>{versionLine('Wivo Network', __APP_VERSION__)}</p>
       </footer>
@@ -158,7 +163,7 @@ function SignedIn() {
     const { data: sub } = n.auth.onAuthStateChange(() => { void check() })
     return () => sub.subscription.unsubscribe()
   }, [n])
-  if (stage === 'loading') return <Shell><p className="py-10 text-center text-ink-muted">…</p></Shell>
+  if (stage === 'loading') return <Shell><p className="py-10 text-center text-page-muted">…</p></Shell>
   if (stage === 'out') return <SignInForm />
   if (stage === 'mfa') return <SecondFactor onDone={() => setStage('in')} />
   return <Home />
@@ -187,7 +192,7 @@ function SignInForm() {
   }
   return (
     <Shell>
-      <p className="text-base text-ink-muted">{t('network.intro')}</p>
+      <p className="text-base text-page-muted">{t('network.intro')}</p>
       <form onSubmit={submit} className="card space-y-4 p-5">
         <h1 className="text-xl font-bold">{mode === 'in' ? t('network.signIn') : t('network.signUp')}</h1>
         <label className="block"><span className="label">{t('network.email')}</span>
@@ -242,7 +247,7 @@ function SecondFactor({ onDone }: { onDone: () => void }) {
         )}
         <label className="block"><span className="label">{t('network.code')}</span>
           <input className="input h-12 text-center font-mono text-xl tracking-widest" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
-        {error && <p className="text-base text-rose-600">{error}</p>}
+        {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
         <button type="submit" disabled={code.length !== 6} className={`btn-primary justify-center ${big}`}>{t('network.verify')}</button>
         <button type="button" className="btn-ghost w-full justify-center" onClick={() => void n.auth.signOut()}>{t('network.signOut')}</button>
       </form>
@@ -321,7 +326,7 @@ function ProfileForm({ account, onSaved }: { account: Account | null; onSaved: (
           <input type="email" className="input h-12 text-base" maxLength={254} value={billing} onChange={e => setBilling(e.target.value)} autoComplete="email" />
           <span className={`block text-sm ${billingOk ? 'text-ink-muted' : 'text-rose-600'}`}>{billingOk ? t('network.billingEmailHelp') : t('network.billingEmailBad')}</span></label>
       )}
-      {error && <p className="text-base text-rose-600">{error}</p>}
+      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
       <button type="submit" disabled={!name.trim() || !billingOk} className={`btn-primary justify-center ${big}`}>{t('network.saveProfile')}</button>
       <p className="text-center text-xs text-ink-faint">{versionLine('Wivo Network', __APP_VERSION__)}</p>
     </form>
@@ -377,7 +382,7 @@ function Home() {
 
   useAccountLanguage(account.data ?? null)
 
-  if (account.isLoading) return <Shell><p className="py-10 text-center text-ink-muted">…</p></Shell>
+  if (account.isLoading) return <Shell><p className="py-10 text-center text-page-muted">…</p></Shell>
   if (account.data && !editing && needsTermsAcceptance(account.data)) {
     return <Shell><TermsGate onAccepted={() => void qc.invalidateQueries({ queryKey: ['network', 'account'] })} /></Shell>
   }
@@ -439,7 +444,7 @@ function Home() {
     <div className="relative">
       <button type="button" onClick={() => setBell(b => !b)} aria-expanded={bell}
         aria-label={unread > 0 ? t('network.noticesUnread', { n: unread }) : t('network.notices')}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink-soft hover:bg-bg-sidebar">
+        className="relative flex h-11 w-11 items-center justify-center rounded-full text-chrome-text hover:bg-chrome-faint/15">
         <Bell size={20} aria-hidden="true" />
         {unread > 0 && <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
@@ -464,7 +469,7 @@ function Home() {
       {tab === 'clinics' && (
         <>
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-bold">{t('network.myClinics')}
+            <h2 className="flex items-center gap-2 text-lg font-bold text-page-ink">{t('network.myClinics')}
               <InfoButton label={t('network.myClinics')} text={t('network.myClinicsInfo')} /></h2>
             <button type="button" onClick={() => setScreen({ name: 'find' })} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-accent">
               <Search size={16} aria-hidden="true" /> {t('network.findClinic')}</button>
@@ -568,7 +573,7 @@ function OrderList({ rows, loading, withClinic }: { rows: OrderRow[]; loading?: 
       <div className="flex gap-2" role="tablist" aria-label={t('network.myOrders')}>
         {(['open', 'done'] as const).map(k => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 rounded-full px-4 text-sm ${tab === k ? 'bg-accent font-bold text-white' : 'border border-ink-faint/30 bg-bg-card'}`}>
+            className={`min-h-11 rounded-full px-4 text-sm ${tab === k ? 'bg-bg-card font-bold text-accent' : 'border border-page-muted/50 text-page-ink'}`}>
             {k === 'open' ? t('network.tabOpen') : t('network.tabDone')} · {count(k)}
           </button>
         ))}
@@ -691,9 +696,9 @@ function Steps({ number, total, label }: { number: number; total: number; label:
   return (
     <div className="space-y-2">
       <div className="flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < number ? 'bg-accent' : 'bg-ink-faint/30'}`} />)}
+        {Array.from({ length: total }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < number ? 'bg-page-ink' : 'bg-page-muted/30'}`} />)}
       </div>
-      <p className="text-sm font-semibold uppercase text-ink-muted">{t('network.stepOf', { n: number, total })} · {label}</p>
+      <p className="text-sm font-semibold uppercase text-page-muted">{t('network.stepOf', { n: number, total })} · {label}</p>
     </div>
   )
 }
@@ -737,9 +742,9 @@ function FindClinic({ onBack, onAsked }: { onBack: () => void; onAsked: () => vo
   return (
     <Shell onBack={onBack} title={t('network.findClinic')}>
       <input className="input h-12 text-base" type="search" autoFocus placeholder={t('network.searchClinic')} value={q} onChange={e => setQ(e.target.value)} />
-      <p className="text-sm text-ink-muted">{t('network.inviteHint')}</p>
+      <p className="text-sm text-page-muted">{t('network.inviteHint')}</p>
       {(found.data ?? []).map(c => <ClinicCard key={c.id} clinic={c} onAsk={async () => { await requestConnection(c.id); onAsked() }} />)}
-      {found.isFetched && (found.data ?? []).length === 0 && <p className="text-base text-ink-muted">{t('network.noneFound')}</p>}
+      {found.isFetched && (found.data ?? []).length === 0 && <p className="text-base text-page-muted">{t('network.noneFound')}</p>}
     </Shell>
   )
 }
@@ -749,7 +754,7 @@ function JoinClinic({ code, onBack, onAsked }: { code: string; onBack: () => voi
   return (
     <Shell onBack={onBack} title={t('network.invite')}>
       {clinic.data ? <ClinicCard clinic={clinic.data} onAsk={async () => { await requestConnection(clinic.data!.id); onAsked() }} />
-        : clinic.isFetched && <p className="text-base text-ink-muted">{t('network.inviteUnknown')}</p>}
+        : clinic.isFetched && <p className="text-base text-page-muted">{t('network.inviteUnknown')}</p>}
     </Shell>
   )
 }
@@ -848,7 +853,7 @@ function ClinicScreen({ conn, startNew, fromPick, startOrder, draft: startDraft,
   return (
     <Shell onBack={back} title={title} subtitle={subtitle} wide={!!openOrder && !messagesView}
       right={openOrder ? (detail.data && !messagesView ? <StatusBadge status={detail.data.status} /> : undefined) : menuButton}>
-      {error && <div className="card space-y-3 p-5"><p className="text-base text-rose-600">{error}</p>
+      {error && <div className="card space-y-3 p-5"><p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>
         <button type="button" className={`btn-primary justify-center ${big}`} onClick={() => void tryConnect()}>{t('network.tryAgain')}</button></div>}
       {state?.state === 'requested' && (
         <div className="card space-y-3 p-5">
@@ -869,7 +874,7 @@ function ClinicScreen({ conn, startNew, fromPick, startOrder, draft: startDraft,
             <Plus size={20} aria-hidden="true" /> {t('network.newOrder')}
           </button>
           {orders.error
-            ? <p className="text-base text-rose-600">{errorText(orders.error)}</p>
+            ? <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{errorText(orders.error)}</p>
             : <OrderList loading={orders.isLoading}
                 rows={(orders.data ?? []).map(o => ({ o, clinic: conn.clinic.name, key: o.id, open: () => { setView('order'); setOpenOrder(o.id) } }))} />}
         </>
@@ -1057,7 +1062,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
 
   const label = step === 'start' ? t('network.stepStart') : step === 'work' ? t('network.stepWork') : t('network.stepSend')
   const footer = (next: React.ReactNode) => (
-    <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-ink-faint/15 bg-bg px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+    <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-ink-faint/15 bg-bg-card px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
       <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
       {next}
     </div>
@@ -1095,7 +1100,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
             <label className="block"><span className="label">{t('network.due')}</span>
               <input className="input h-12 text-base" type="date" min={today} value={order.due ?? ''} onChange={e => set({ due: e.target.value || null })} /></label>
           </div>
-          {!startOk && order.patient_ref.trim() === '' && <p className="text-sm text-ink-muted">{t('network.fillIn')}</p>}
+          {!startOk && order.patient_ref.trim() === '' && <p className="text-sm text-page-muted">{t('network.fillIn')}</p>}
           {footer(<button type="button" disabled={!startOk} onClick={() => setStep('work')} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">{t('network.nextWork')}</button>)}
         </>
       )}
@@ -1107,7 +1112,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
           <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} />
           {caseTypesMissing && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.typeMissing')}</p>}
           {refusedV3 && kase.items.length > 1 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.oneItemOnly')}</p>}
-          {error && <p className="text-base text-rose-600">{error}</p>}
+          {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
           {/* sql/153: anything the catalogue does not have stays a custom request (order v2). */}
           <button type="button" onClick={() => { setCustom(true); set({ work_type: '', options: {} }); setImplants([]) }}
             className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-ink-faint/50 bg-bg-card text-sm">
@@ -1202,7 +1207,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
           {v2 && summary.implants.length > 0 && (
             <div className="card rounded-2xl p-3">
               <AbutmentPicker
-                types={[{ too: order.work_type, hex: ORDER_TOOTH_HEX, teeth: summary.implants }]}
+                types={[{ too: order.work_type, hex: orderToothColor(), teeth: summary.implants }]}
                 byType={{ [order.work_type]: abutmentAll }}
                 byTooth={abutmentTeeth}
                 onChangeType={(_too, code) => setAbutmentAll(code)}
@@ -1276,8 +1281,8 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
               ? <p className="rounded-xl bg-accent/10 p-3 text-sm text-ink">{t('network.priceToApprove')}</p>
               : estimate && <p className="text-base font-semibold">{estimate.from ? t('network.estimateFrom', { price: money(estimate.amount) }) : t('network.estimate', { price: money(estimate.amount) })}</p>}
           </div>
-          {!detailsOk && custom && !order.notes?.trim() && <p className="text-sm text-ink-muted">{t('network.fillIn')}</p>}
-          {error && <p className="text-base text-rose-600">{error}</p>}
+          {!detailsOk && custom && !order.notes?.trim() && <p className="text-sm text-page-muted">{t('network.fillIn')}</p>}
+          {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
           {footer(
             <button type="button" disabled={busy || !detailsOk} onClick={() => void send()} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">
               <Send size={18} aria-hidden="true" /> {busy ? t('network.sending') : t('network.sendOrder')}
@@ -1303,7 +1308,8 @@ function ClinicLine({ clinicName, onChange }: { clinicName: string; onChange?: (
 }
 
 /** The one colour of an order's teeth on the chart (the design's accent). */
-const ORDER_TOOTH_HEX = '#0a7f8a'
+/** The order's teeth: the theme's accent (navy), read from its token (mobile/networkTheme). */
+const orderToothColor = (): string => tokenColor('--c-accent')
 
 /**
  * Teeth on the same chart as Wivo's new-job form (components/teeth/ToothPicker),
@@ -1358,7 +1364,7 @@ function TeethPicker({ value, implants, arch, workType, canMarkImplants, autoImp
       <ToothPicker
         items={items}
         activeItemId="order"
-        colorMap={{ [workType]: ORDER_TOOTH_HEX }}
+        colorMap={{ [workType]: orderToothColor() }}
         onToggleTooth={tooth => setTeeth(applyPaint(current, [tooth], current.includes(tooth) ? 'remove' : 'add'))}
         onPaintTeeth={(teeth, paint) => setTeeth(applyPaint(current, teeth, paint))}
         onToggleImplant={canMarkImplants ? tooth => setMarks(applyPaint(implants, [tooth], implants.includes(tooth) ? 'remove' : 'add')) : undefined}
@@ -1371,7 +1377,7 @@ function TeethPicker({ value, implants, arch, workType, canMarkImplants, autoImp
             {canMarkImplants && (
               <button type="button" data-chrome="chart" aria-pressed={markMode === 'implant'} disabled={current.length === 0}
                 onClick={() => setMarkMode(m => (m === 'implant' ? null : 'implant'))}
-                className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold disabled:opacity-40 ${markMode === 'implant' ? 'border-slate-900 bg-slate-900 text-white' : 'border-ink-faint/30 bg-bg-card text-ink-soft'}`}>
+                className={`inline-flex min-h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold disabled:opacity-40 ${markMode === 'implant' ? 'border-accent bg-accent text-white' : 'border-ink-faint/30 bg-bg-card text-ink-soft'}`}>
                 <Bolt size={14} aria-hidden="true" /> {t('jobDetail.implants')}
               </button>
             )}
@@ -1551,7 +1557,7 @@ function ClientThread({ api, orderId, clinicName, detail, events, onError, stick
         <div ref={end} />
       </div>
       {d.messages && (
-        <div className={sticky ? 'sticky bottom-0 -mx-4 space-y-2 border-t border-ink-faint/15 bg-bg px-4 py-3' : 'space-y-2 border-t border-ink-faint/15 pt-3'}
+        <div className={sticky ? 'sticky bottom-0 -mx-4 space-y-2 border-t border-ink-faint/15 bg-bg-card px-4 py-3' : 'space-y-2 border-t border-ink-faint/15 pt-3'}
           style={sticky ? { paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' } : undefined}>
           {files.length > 0 && (
             <ul className="flex flex-wrap gap-2">
@@ -1615,8 +1621,9 @@ function OrderMessages({ api, clinicId, clinicName, orderId, detail }: {
   const [error, setError] = useState<string | null>(null)
   const events = useOrderEvents(api, clinicId, detail.data)
   return (
-    <div className="space-y-3">
-      {error && <p className="text-base text-rose-600" role="alert">{error}</p>}
+    // A white sheet under the navy bar: the client's own messages are navy, as on a wide screen's card.
+    <div className="card -mx-4 -mt-4 min-h-[70dvh] space-y-3 rounded-none px-4 pt-4">
+      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>}
       <ClientThread api={api} orderId={orderId} clinicName={clinicName} detail={detail} events={events} onError={setError} sticky />
     </div>
   )
@@ -1870,8 +1877,8 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
   const notices = useQuery<ClientNotice[]>({ queryKey: ['network', 'notices', clinicId], queryFn: () => api.notices(), staleTime: 30_000 })
   const [error, setError] = useState<string | null>(null)
   const d = detail.data
-  if (detail.error) return <p className="text-base text-rose-600">{errorText(detail.error)}</p>
-  if (!d) return <p className="py-10 text-center text-ink-muted">…</p>
+  if (detail.error) return <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{errorText(detail.error)}</p>
+  if (!d) return <p className="py-10 text-center text-page-muted">…</p>
   const p = d.payload
   // Any version as items: a case order (v3) names its first work and how many more.
   const items = orderItems(p)
@@ -1948,7 +1955,7 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
             <MessageCircle size={18} aria-hidden="true" /> {messages > 0 ? t('network.messagesN', { n: messages }) : t('network.messages')}</button>
         )}
       </div>
-      {error && <p className="text-base text-rose-600" role="alert">{error}</p>}
+      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>}
     </div>
   )
 
@@ -2058,7 +2065,7 @@ function TermsGate({ onAccepted }: { onAccepted: () => void }) {
       <h1 className="text-xl font-bold">{t('network.legalUpdatedTitle')}</h1>
       <p className="text-base text-ink-muted">{t('network.legalUpdatedIntro')}</p>
       <AgreeCheckbox checked={agreed} onChange={setAgreed} />
-      {error && <p className="text-base text-rose-600">{error}</p>}
+      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
       <button type="submit" disabled={!agreed || busy} className={`btn-primary justify-center ${big}`}>{t('network.legalContinue')}</button>
       <button type="button" className="btn-ghost w-full justify-center" onClick={() => void network!.auth.signOut()}>{t('network.signOut')}</button>
     </form>
@@ -2071,7 +2078,7 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
   const other: LegalDoc = doc === 'terms' ? 'privacy' : 'terms'
   return (
     <Shell onBack={() => location.assign('/network')}>
-      {uiLang !== 'en' && <p role="note" className="text-sm text-ink-muted">{t('network.legalTranslationComing')}</p>}
+      {uiLang !== 'en' && <p role="note" className="text-sm text-page-muted">{t('network.legalTranslationComing')}</p>}
       {!LEGAL_PUBLISHED && (
         <p role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-semibold text-ink">{t('network.legalDraft')}</p>
       )}
@@ -2102,7 +2109,8 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
  * on the account when signed in (Network 006), then on this device, and the
  * page reloads in it (the language is fixed per page load, shared/i18n).
  */
-function LanguagePicker({ onDark }: { onDark?: boolean }) {
+/** The language, in the navy bar of every screen. */
+function LanguagePicker() {
   const [busy, setBusy] = useState(false)
   async function choose(next: UiLang) {
     if (next === uiLang) return
@@ -2111,10 +2119,10 @@ function LanguagePicker({ onDark }: { onDark?: boolean }) {
     setNetworkLang(next)
   }
   return (
-    <label className={`flex items-center gap-1 rounded-full px-2 ${onDark ? 'bg-white/20' : 'bg-bg-sidebar'}`}>
+    <label className="flex items-center gap-1 rounded-full bg-chrome-faint/20 px-2 text-chrome-text">
       <Globe size={14} aria-hidden="true" />
       <select aria-label={t('network.language')} value={uiLang} disabled={busy} onChange={e => void choose(e.target.value as UiLang)}
-        className={`h-9 cursor-pointer appearance-none bg-transparent pr-1 text-sm font-semibold outline-none ${onDark ? 'text-white' : 'text-ink'}`}>
+        className="h-9 cursor-pointer appearance-none bg-transparent pr-1 text-sm font-semibold text-chrome-text outline-none">
         {NETWORK_LANGUAGES.map(l => <option key={l.key} value={l.key} className="text-ink">{l.label}</option>)}
       </select>
     </label>

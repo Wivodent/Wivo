@@ -328,3 +328,23 @@ describe('a control takes the colours of the bar it sits on', () => {
     expect(read('components/NotificationBell.tsx')).not.toMatch(/className="[^"]*text-chrome-text/)
   })
 })
+
+// ─── app.wivodent.com (Kevin, 2026-12-01): the Contrast look ────────────────
+describe('Wivo Network looks like Contrast: navy page, navy bar, white cards', () => {
+  const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
+
+  it('its frame: the page is a theme-page, the bar is the navy chrome bar with chrome text', () => {
+    const app = read('mobile/network/NetworkApp.tsx')
+    expect(app).toMatch(/<div className="theme-page min-h-\[100dvh\] bg-bg text-ink"/)
+    expect(app).toMatch(/<header className="[^"]*\bbg-chrome\b[^"]*\btext-chrome-text\b/)
+    expect(app).toContain('<label className="flex items-center gap-1 rounded-full bg-chrome-faint/20 px-2 text-chrome-text">')
+  })
+
+  it('nothing its screens write straight on the navy page is in card ink', async () => {
+    const theme = await import('../components/NewJobWizard/wizardTheme')
+    const constants = Object.fromEntries(Object.entries(theme).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+    // The screens whose top level sits on the page (the rest draw inside cards).
+    const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'FindClinic', 'JoinClinic', 'LegalPage']
+    expect(inkOnPage(read('mobile/network/NetworkApp.tsx'), roots, constants)).toEqual([])
+  })
+})

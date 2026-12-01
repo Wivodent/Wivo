@@ -77,6 +77,15 @@ client's session already gives.
   (mobile-static/network-sw.js, served as /sw.js) that keeps only the app's
   files. Profile → Install (Chrome, Edge, Android); on an iPhone, Share → Add to
   Home Screen.
+- **The look (Kevin, 2026-12-01):** the desktop's Contrast theme, always
+  (mobile/networkTheme): the navy page, a navy bar, white cards, navy buttons
+  and the client's own messages navy, the same tokens and fonts; the old cyan
+  is gone. Text straight on the page uses the page tokens, controls on the page
+  sit on white (the step bar, the conversation's sheet). The manifest's colours,
+  the theme-color and the icons (the tooth white on navy,
+  scripts/network-icons.mjs) take the navy from the tokens
+  (config/themeTokens.mjs). Screenshots with made-up data and no server:
+  `npm run network:shots` (docs/network-preview/).
 - **Not built, a follow-up: push notifications to Network clients.** A
   client's notices live in each clinic's database, so a push needs the
   client's browser subscription kept on the Network, the clinic's database

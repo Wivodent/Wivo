@@ -28,6 +28,7 @@ import { buildCommit } from './scripts/build-commit.mjs'
 process.env.VITE_APP_COMMIT = buildCommit()
 import react from '@vitejs/plugin-react'
 import { mobileCsp } from './config/csp'
+import { networkPageHex } from './config/themeTokens.mjs'
 
 const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf-8')) as { version: string }
 const STATIC_DIR = resolve('src/renderer/mobile-static')
@@ -64,15 +65,30 @@ export function isNetworkOnly(mode: string): boolean {
  * installable as an app (the board NetworkPhone, 2026-11-30): its manifest
  * opens /network and its own service worker (network-sw.js, as /sw.js) keeps
  * only the app's files; the clinic app's push worker is not in it.
+ *
+ * It looks like the desktop's Contrast theme (Kevin, 2026-12-01): its icons
+ * are network-*.png (the tooth white on navy, scripts/network-icons.mjs) under
+ * the usual names, and its theme and background colour are the Contrast
+ * page's navy, read from the tokens (config/themeTokens.mjs), never copied.
  */
-function networkOnlyFile(name: string, source: Buffer): [string, Buffer] | null {
+const NETWORK_ICONS: Record<string, string> = {
+  'network-icon-192.png': 'icon-192.png', 'network-icon-512.png': 'icon-512.png',
+  'network-icon-maskable-512.png': 'icon-maskable-512.png', 'network-apple-touch-icon.png': 'apple-touch-icon.png',
+}
+export function networkOnlyFile(name: string, source: Buffer): [string, Buffer] | null {
   if (name === 'sw.js') return null  // the clinic app's push worker: nothing here uses it
   if (name === 'network-sw.js') return ['sw.js', source]
+  if (NETWORK_ICONS[name]) return [NETWORK_ICONS[name], source]
+  // The clinic app's icons (and the cyan logo as icon-256): not this app's.
+  if (Object.values(NETWORK_ICONS).includes(name) || name === 'icon-256.png') return null
   if (name === 'manifest.webmanifest') {
-    const m = JSON.parse(source.toString('utf8')) as Record<string, unknown>
+    const m = JSON.parse(source.toString('utf8')) as Record<string, unknown> & { icons?: { src: string }[] }
+    const navy = networkPageHex()
     return [name, Buffer.from(JSON.stringify({
       ...m, id: '/network', name: 'Wivo Network', short_name: 'Wivo Network', start_url: '/network', scope: '/',
       description: 'Orders to dental labs and clinics on Wivo Network.',
+      theme_color: navy, background_color: navy,
+      icons: (m.icons ?? []).filter(i => i.src !== '/icon-256.png'),
     }, null, 2) + '\n')]
   }
   // "/" goes to /network at the door; any other address the page itself sends there.
@@ -87,7 +103,7 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
       ...readdirSync(STATIC_DIR).map(f => [f, readFileSync(join(STATIC_DIR, f))] as [string, Buffer]),
       ['icon-256.png', readFileSync(ICON)],
     ]
-    if (!networkOnly) return all.filter(([name]) => name !== 'network-sw.js')
+    if (!networkOnly) return all.filter(([name]) => name !== 'network-sw.js' && !name.startsWith('network-'))
     return all.flatMap(([name, source]) => {
       const next = networkOnlyFile(name, source)
       return next ? [next] : []
@@ -96,6 +112,10 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
   return {
     name: 'wivo-mobile-static',
     enforce: 'post', // after Vite's own HTML step, so the page exists to rename
+    // The network page's theme-color: the Contrast navy from the tokens, as its manifest.
+    transformIndexHtml(html) {
+      return networkOnly ? html.replace(/(<meta name="theme-color" content=")[^"]*(")/, `$1${networkPageHex()}$2`) : html
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const hit = files().find(([name]) => req.url === `/${name}`)
