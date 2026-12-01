@@ -69,6 +69,7 @@ import { useInstallPrompt } from '../../lib/installPrompt'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
 import { tokenColor } from '../networkTheme'
 import { ClientCaseView } from './ClientCaseView'
+import { conversationsOf, type Talk } from './conversations'
 import { confirmDialog } from '../../lib/confirm'
 // Kevin's logo (brand/network), the same file as the app's icon.
 import networkLogo from '../../../mobile-static/network-icon-192.png'
@@ -79,7 +80,7 @@ type Screen =
   | { name: 'find' }
   | { name: 'pick'; draft?: OrderDraft }
   | { name: 'join'; code: string }
-  | { name: 'clinic'; conn: Connection & { clinic: DirectoryClinic }; startNew?: boolean; fromPick?: boolean; orderId?: string; draft?: OrderDraft }
+  | { name: 'clinic'; conn: Connection & { clinic: DirectoryClinic }; startNew?: boolean; fromPick?: boolean; orderId?: string; draft?: OrderDraft; messages?: boolean }
 
 /** The invite code in /network/join/<code>, if this is one. */
 export function inviteCodeOf(pathname: string): string | null {
@@ -117,12 +118,17 @@ export function NetworkApp() {
  * (theme-page), the bar navy chrome, everything else in white cards; text
  * straight on the page in the page tokens.
  */
-function Shell({ children, onBack, title, subtitle, right, nav, wide }: {
+function Shell({ children, onBack, title, subtitle, right, nav, wide, fill, legal }: {
   children: React.ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: React.ReactNode; nav?: React.ReactNode; wide?: boolean
+  /** The screen is its content at full height (the conversation): only the content's own box scrolls, nothing under it. */
+  fill?: boolean
+  /** Terms · Privacy and the build line: only on sign-in and Profile (Kevin, 2026-12-01), never floating mid-screen. */
+  legal?: boolean
 }) {
   return (
-    <div className="theme-page min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: nav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : 'env(safe-area-inset-bottom)' }}>
-      <header className="sticky top-0 z-40 flex min-h-14 items-center gap-1 border-b border-chrome-faint/20 bg-chrome px-2 py-1.5 text-chrome-text"
+    <div className={`theme-page bg-bg text-ink ${fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'}`}
+      style={fill ? undefined : { paddingBottom: nav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : 'env(safe-area-inset-bottom)' }}>
+      <header className={`${fill ? 'shrink-0' : 'sticky top-0'} z-40 flex min-h-14 items-center gap-1 border-b border-chrome-faint/20 bg-chrome px-2 py-1.5 text-chrome-text`}
         style={{ paddingTop: 'max(0.375rem, env(safe-area-inset-top))' }}>
         {onBack && (
           <button type="button" onClick={onBack} aria-label={t('mobile.back')} className="flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-full text-base text-chrome-text hover:bg-chrome-faint/15">
@@ -139,12 +145,16 @@ function Shell({ children, onBack, title, subtitle, right, nav, wide }: {
           {right}
         </span>
       </header>
-      <main className={`mx-auto space-y-4 p-4 ${wide ? 'max-w-2xl lg:max-w-6xl' : 'max-w-2xl'}`}>{children}</main>
+      {fill
+        ? <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+        : <main className={`mx-auto space-y-4 p-4 ${wide ? 'max-w-2xl lg:max-w-6xl' : 'max-w-2xl'}`}>{children}</main>}
       {/* Which build this is: shown only (lib/buildInfo). */}
-      <footer className="space-y-1 pb-4 text-center text-[11px] text-page-muted">
-        <LegalLinks />
-        <p>{versionLine('Wivo Network', __APP_VERSION__)}</p>
-      </footer>
+      {legal && (
+        <footer className="space-y-1 pb-4 text-center text-[11px] text-page-muted">
+          <LegalLinks />
+          <p>{versionLine('Wivo Network', __APP_VERSION__)}</p>
+        </footer>
+      )}
       {nav}
     </div>
   )
@@ -193,7 +203,7 @@ function SignInForm() {
     else if (mode === 'up') setNote(t('network.checkEmail'))
   }
   return (
-    <Shell>
+    <Shell legal>
       <img src={networkLogo} alt="" width={72} height={72} className="mx-auto mt-2 h-[72px] w-[72px] rounded-2xl" />
       <p className="text-base text-page-muted">{t('network.intro')}</p>
       <form onSubmit={submit} className="card space-y-4 p-5">
@@ -361,8 +371,8 @@ function useClinicOverviews(conns: LiveConn[]) {
   })
 }
 
-/** The phone's tabs (the board NetworkPhone): orders first, as the person opens the app for them. */
-type HomeTab = 'orders' | 'clinics' | 'profile'
+/** The phone's tabs (the board NetworkPhone): orders first, as the person opens the app for them; then clinics, the conversations, the profile. */
+type HomeTab = 'orders' | 'clinics' | 'messages' | 'profile'
 
 function Home() {
   const qc = useQueryClient()
@@ -410,7 +420,7 @@ function Home() {
   if (screen.name === 'find') return <FindClinic onBack={home} onAsked={() => { void conns.refetch(); home() }} />
   if (screen.name === 'join') return <JoinClinic code={screen.code} onBack={home} onAsked={() => { void conns.refetch(); home() }} />
   if (screen.name === 'clinic') {
-    return <ClinicScreen key={`${screen.conn.id}:${screen.orderId ?? ''}:${screen.startNew ? 'new' : ''}`} conn={screen.conn} startNew={screen.startNew}
+    return <ClinicScreen key={`${screen.conn.id}:${screen.orderId ?? ''}:${screen.startNew ? 'new' : ''}`} conn={screen.conn} startNew={screen.startNew} startMessages={screen.messages}
       fromPick={screen.fromPick} startOrder={screen.orderId} draft={screen.draft} onChangeClinic={changeClinic}
       onBack={() => { void conns.refetch(); home() }} onBackToPick={() => setScreen({ name: 'pick', draft: screen.draft })} />
   }
@@ -438,10 +448,17 @@ function Home() {
   }
 
   const known = live.filter(c => overviewOf(c)?.orders)
-  const rows: OrderRow[] = known
-    .flatMap(c => overviewOf(c)!.orders!.map(o => ({ o, clinic: c.clinic.name, key: `${c.clinic_id}:${o.id}`, open: () => setScreen({ name: 'clinic', conn: c, orderId: o.id }) })))
+  const rows: (OrderRow & { talk: () => void })[] = known
+    .flatMap(c => overviewOf(c)!.orders!.map(o => ({ o, clinic: c.clinic.name, key: `${c.clinic_id}:${o.id}`,
+      open: () => setScreen({ name: 'clinic', conn: c, orderId: o.id }),
+      talk: () => setScreen({ name: 'clinic', conn: c, orderId: o.id, messages: true }) })))
     .sort((x, y) => y.o.created_at.localeCompare(x.o.created_at))
   const loadingOrders = overviews.some(q => q.isLoading)
+  const talk = conversationsOf(rows, allNotices)
+  const unreadMessages = talk.reduce((n, r) => n + r.unread, 0)
+  const canNew = ready.length > 0
+  // New order on the page: a white pill, as the navy page around it (the round "+" is beside it, bottom right).
+  const pill = 'flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-bg-card px-4 text-sm font-semibold text-accent disabled:opacity-60'
 
   const bellButton = (
     <div className="relative">
@@ -454,27 +471,39 @@ function Home() {
       {bell && <NoticeList notices={allNotices} onOpen={openNotice} onReadAll={readAll} />}
     </div>
   )
-  const title = tab === 'orders' ? t('network.myOrders') : tab === 'clinics' ? t('network.myClinics') : t('network.navProfile')
+  const title = tab === 'orders' ? t('network.myOrders') : tab === 'clinics' ? t('network.myClinics') : tab === 'messages' ? t('network.navMessages') : t('network.navProfile')
 
   return (
-    <Shell title={title} subtitle={t('network.title')} right={bellButton}
-      nav={<BottomNav tab={tab} onTab={t2 => { setTab(t2); setBell(false) }} onNew={() => newOrder()} canNew={ready.length > 0} />}>
+    <Shell title={title} subtitle={t('network.title')} right={bellButton} legal={tab === 'profile'}
+      nav={<BottomNav tab={tab} onTab={t2 => { setTab(t2); setBell(false) }} unreadMessages={unreadMessages} />}>
       {tab === 'orders' && (
-        live.length === 0 ? (
-          <div className="card space-y-3 rounded-2xl p-5">
-            <p className="text-base text-ink-muted">{t('network.noClinics')}</p>
-            <button type="button" onClick={() => setScreen({ name: 'find' })} className={`btn-primary justify-center ${big}`}>
-              <Search size={18} aria-hidden="true" /> {t('network.findClinic')}</button>
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-page-ink">{t('network.myOrders')}</h2>
+            {live.length > 0 && (
+              <button type="button" onClick={() => newOrder()} disabled={!canNew} title={canNew ? undefined : t('network.newOrderNeedsClinic')} className={pill}>
+                <Plus size={18} aria-hidden="true" /> {t('network.newOrder')}</button>
+            )}
           </div>
-        ) : <OrderList rows={rows} loading={loadingOrders} withClinic />
+          {live.length === 0 ? (
+            <div className="card space-y-3 rounded-2xl p-5">
+              <p className="text-base text-ink-muted">{t('network.noClinics')}</p>
+              <button type="button" onClick={() => setScreen({ name: 'find' })} className={`btn-primary justify-center ${big}`}>
+                <Search size={18} aria-hidden="true" /> {t('network.findClinic')}</button>
+            </div>
+          ) : <OrderList rows={rows} loading={loadingOrders} withClinic />}
+          <NewOrderFab onNew={() => newOrder()} canNew={canNew} />
+        </>
       )}
+
+      {tab === 'messages' && <Conversations rows={talk} loading={loadingOrders} />}
 
       {tab === 'clinics' && (
         <>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-lg font-bold text-page-ink">{t('network.myClinics')}
               <InfoButton label={t('network.myClinics')} text={t('network.myClinicsInfo')} /></h2>
-            <button type="button" onClick={() => setScreen({ name: 'find' })} className="flex min-h-11 items-center gap-1 text-sm font-semibold text-accent">
+            <button type="button" onClick={() => setScreen({ name: 'find' })} className={pill}>
               <Search size={16} aria-hidden="true" /> {t('network.findClinic')}</button>
           </div>
           {live.length === 0 && <p className="card p-5 text-base text-ink-muted">{t('network.noClinics')}</p>}
@@ -503,6 +532,7 @@ function Home() {
               </button>
             )
           })}
+          <NewOrderFab onNew={() => newOrder()} canNew={canNew} />
         </>
       )}
 
@@ -527,28 +557,81 @@ function Home() {
   )
 }
 
-/** The tabs at the bottom, and New order in the middle (the board NetworkPhone). */
-function BottomNav({ tab, onTab, onNew, canNew }: { tab: HomeTab; onTab: (t: HomeTab) => void; onNew: () => void; canNew: boolean }) {
-  const item = (key: HomeTab, Icon: typeof ClipboardList, label: string) => (
+/**
+ * The tabs at the bottom: four of the same width (Kevin, 2026-12-01). New
+ * order is not among them: it is the round "+" above them on Orders and
+ * Clinics, and "+ New order" at the top of Orders.
+ */
+function BottomNav({ tab, onTab, unreadMessages }: { tab: HomeTab; onTab: (t: HomeTab) => void; unreadMessages: number }) {
+  const item = (key: HomeTab, Icon: typeof ClipboardList, label: string, badge = 0) => (
     <button type="button" onClick={() => onTab(key)} aria-current={tab === key ? 'page' : undefined}
-      className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs ${tab === key ? 'font-bold text-accent' : 'text-ink-muted'}`}>
-      <Icon size={22} aria-hidden="true" /> {label}
+      aria-label={badge > 0 ? t('network.navMessagesUnread', { n: badge }) : undefined}
+      className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 text-xs ${tab === key ? 'font-bold text-accent' : 'text-ink-muted'}`}>
+      <span className="relative">
+        <Icon size={22} aria-hidden="true" />
+        {badge > 0 && <span aria-hidden="true" className="absolute -right-3 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{badge > 99 ? '99+' : badge}</span>}
+      </span>
+      <span className="max-w-full break-words text-center leading-tight">{label}</span>
     </button>
   )
   return (
     <nav aria-label={t('network.navLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-faint/20 bg-bg-card"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="mx-auto flex max-w-2xl items-center px-2">
+      <div className="mx-auto flex max-w-2xl items-stretch px-1">
         {item('orders', ClipboardList, t('network.navOrders'))}
         {item('clinics', Building2, t('network.navClinics'))}
-        <span className="flex flex-1 justify-center">
-          <button type="button" onClick={onNew} disabled={!canNew} aria-label={t('network.newOrder')} title={canNew ? undefined : t('network.newOrderNeedsClinic')}
-            className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-lg disabled:opacity-50">
-            <Plus size={28} aria-hidden="true" /></button>
-        </span>
+        {item('messages', MessageCircle, t('network.navMessages'), unreadMessages)}
         {item('profile', User, t('network.navProfile'))}
       </div>
     </nav>
+  )
+}
+
+/**
+ * New order as a round "+" bottom right, above the tabs (Orders and Clinics).
+ * White with a navy ring: it floats over the navy page and the white cards alike.
+ * Room is left under the list so it never covers the last order.
+ */
+function NewOrderFab({ onNew, canNew }: { onNew: () => void; canNew: boolean }) {
+  return (
+    <>
+      <div aria-hidden="true" className="h-14" />
+      <div className="pointer-events-none fixed inset-x-0 z-30" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto flex max-w-2xl justify-end px-4">
+          <button type="button" onClick={onNew} disabled={!canNew} aria-label={t('network.newOrder')} title={canNew ? t('network.newOrder') : t('network.newOrderNeedsClinic')}
+            data-new-order-fab
+            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-bg-card text-accent shadow-xl ring-2 ring-accent disabled:opacity-60">
+            <Plus size={28} aria-hidden="true" /></button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** One order's conversation in the Messages tab: when it was last written to, and what is new. */
+type TalkRow = Talk<OrderRow>
+
+function Conversations({ rows, loading }: { rows: TalkRow[]; loading: boolean }) {
+  if (loading && rows.length === 0) return <p className="py-6 text-center text-page-muted">…</p>
+  if (rows.length === 0) return <p className="card p-5 text-base text-ink-muted">{t('network.noConversations')}</p>
+  return (
+    <div className="space-y-3">
+      {rows.map(r => (
+        <button key={r.key} type="button" onClick={r.open} className="card flex w-full items-center gap-3 rounded-2xl p-3 text-left active:bg-bg-sidebar">
+          <TypeArt name={r.o.work_type} size={44} />
+          <span className="min-w-0 flex-1 space-y-0.5">
+            <span className="flex items-start justify-between gap-2">
+              <span className="min-w-0 truncate text-base font-bold">{r.o.work_type}</span>
+              <span className="shrink-0 text-xs text-ink-muted">{format(new Date(r.at), 'd MMM HH:mm', { locale: dateLocale })}</span>
+            </span>
+            <span className="block truncate text-sm text-ink-muted">{[r.o.patient_ref, r.clinic].filter(Boolean).join(' · ')}</span>
+            {r.unread > 0
+              ? <span className="inline-block rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{t('network.nNew', { n: r.unread })}</span>
+              : <span className="block text-sm text-ink-muted">{r.o.messages === 1 ? t('network.oneMessage') : t('network.nMessages', { n: r.o.messages })}</span>}
+          </span>
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -771,8 +854,8 @@ function JoinClinic({ code, onBack, onAsked }: { code: string; onBack: () => voi
  * leaving it goes back Home. `draft`: what the new order starts with ("Order
  * again", or the clinic changed on the way).
  */
-function ClinicScreen({ conn, startNew, fromPick, startOrder, draft: startDraft, onChangeClinic, onBack, onBackToPick }: {
-  conn: LiveConn; startNew?: boolean; fromPick?: boolean; startOrder?: string; draft?: OrderDraft
+function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, draft: startDraft, onChangeClinic, onBack, onBackToPick }: {
+  conn: LiveConn; startNew?: boolean; startMessages?: boolean; fromPick?: boolean; startOrder?: string; draft?: OrderDraft
   onChangeClinic?: (draft: OrderDraft) => void; onBack: () => void; onBackToPick?: () => void
 }) {
   const [state, setState] = useState<{ state: Connection['state']; session?: ClinicSession } | null>(null)
@@ -782,7 +865,8 @@ function ClinicScreen({ conn, startNew, fromPick, startOrder, draft: startDraft,
   // Where "Order again" was started: leaving the new order goes back to that order.
   const [againFrom, setAgainFrom] = useState<string | null>(null)
   const [openOrder, setOpenOrder] = useState<string | null>(startOrder ?? null)
-  const [view, setView] = useState<'order' | 'messages'>('order')
+  // From the Messages tab: the conversation first, and Back goes back there.
+  const [view, setView] = useState<'order' | 'messages'>(startMessages ? 'messages' : 'order')
   const [menu, setMenu] = useState(false)
   const wide = useWide()
   const tryConnect = async () => { setError(null); try { setState(await connect(conn)) } catch (e) { setError(errorText(e)) } }
@@ -850,11 +934,11 @@ function ClinicScreen({ conn, startNew, fromPick, startOrder, draft: startDraft,
   const title = !openOrder ? conn.clinic.name : messagesView ? conn.clinic.name : p ? orderTitleOf(p) : ''
   const subtitle = !openOrder ? undefined : p ? (messagesView ? t('network.orderRef', { ref: p.patient_ref }) : `${p.patient_ref} · ${conn.clinic.name}`) : undefined
   const back = openOrder
-    ? (messagesView ? () => setView('order') : () => (startOrder ? onBack() : setOpenOrder(null)))
+    ? (messagesView ? (startMessages ? onBack : () => setView('order')) : () => (startOrder ? onBack() : setOpenOrder(null)))
     : onBack
 
   return (
-    <Shell onBack={back} title={title} subtitle={subtitle} wide={!!openOrder && !messagesView}
+    <Shell onBack={back} title={title} subtitle={subtitle} wide={!!openOrder && !messagesView} fill={messagesView}
       right={openOrder ? (detail.data && !messagesView ? <StatusBadge status={detail.data.status} /> : undefined) : menuButton}>
       {error && <div className="card space-y-3 p-5"><p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>
         <button type="button" className={`btn-primary justify-center ${big}`} onClick={() => void tryConnect()}>{t('network.tryAgain')}</button></div>}
@@ -1064,11 +1148,17 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   }
 
   const label = step === 'start' ? t('network.stepStart') : step === 'work' ? t('network.stepWork') : t('network.stepSend')
+  // Back / Next pinned to the bottom of the screen (Kevin, 2026-12-01), however short the step; room left under the step for it.
   const footer = (next: React.ReactNode) => (
-    <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-ink-faint/15 bg-bg-card px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-      <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
-      {next}
-    </div>
+    <>
+      <div aria-hidden="true" className="h-20" />
+      <div data-order-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-faint/15 bg-bg-card" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="mx-auto flex max-w-2xl gap-2 px-4 py-3">
+          <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
+          {next}
+        </div>
+      </div>
+    </>
   )
   const estimateLine = quoted
     ? <p className="rounded-xl bg-accent/10 p-3 text-sm text-ink">{t('network.priceToApprove')}</p>
@@ -1437,9 +1527,10 @@ function abutmentText(implants: readonly number[], all: string, byTooth: Record<
  * accepted", "Shipped") as quiet lines. The box to write in stays at the
  * bottom. Never the clinic's steps or who does them.
  */
-function ClientThread({ api, orderId, clinicName, detail, events, onError, sticky }: {
+function ClientThread({ api, orderId, clinicName, detail, events, onError, fill }: {
   api: Api; orderId: string; clinicName: string; detail: UseQueryResult<ClientOrderDetail>; events: OrderEvent[]
-  onError: (e: string | null) => void; sticky?: boolean
+  /** The phone's own screen: the messages fill it and scroll, the box to write in is pinned under them. */
+  onError: (e: string | null) => void; fill?: boolean
 }) {
   const d = detail.data!
   const messages = (d.messages ?? []) as ThreadMessage[]
@@ -1451,13 +1542,11 @@ function ClientThread({ api, orderId, clinicName, detail, events, onError, stick
   const [busy, setBusy] = useState(false)
   const [changesFor, setChangesFor] = useState<string | null>(null)
   const [comment, setComment] = useState('')
-  const end = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  // The newest at the bottom, in view, as a messenger opens: the page on a phone, the box beside the order on a wide screen.
+  // The newest at the bottom, in view, as a messenger opens: the phone's screen, or the box beside the order on a wide screen.
   useEffect(() => {
-    if (sticky) end.current?.scrollIntoView?.({ block: 'end' })
-    else if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [sticky, rows.length])
+    if (box.current) box.current.scrollTop = box.current.scrollHeight
+  }, [rows.length])
   const open = async (f: ThreadFile) => {
     try {
       const { url } = await api.download(f.id, f.file_name)
@@ -1487,7 +1576,7 @@ function ClientThread({ api, orderId, clinicName, detail, events, onError, stick
 
   return (
     <>
-      <div ref={box} className={sticky ? 'space-y-2.5' : 'max-h-[60vh] space-y-2.5 overflow-y-auto pr-1'} aria-live="polite">
+      <div ref={box} data-thread className={fill ? 'min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-4' : 'max-h-[60vh] space-y-2.5 overflow-y-auto pr-1'} aria-live="polite">
         {rows.map(row => {
           if (row.type === 'event') {
             const e = row.event
@@ -1557,11 +1646,10 @@ function ClientThread({ api, orderId, clinicName, detail, events, onError, stick
           )
         })}
         {items.length === 0 && <p className="py-2 text-center text-sm text-ink-muted">{t('network.noMessagesYet', { clinic: clinicName })}</p>}
-        <div ref={end} />
       </div>
       {d.messages && (
-        <div className={sticky ? 'sticky bottom-0 -mx-4 space-y-2 border-t border-ink-faint/15 bg-bg-card px-4 py-3' : 'space-y-2 border-t border-ink-faint/15 pt-3'}
-          style={sticky ? { paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' } : undefined}>
+        <div data-composer className={fill ? 'shrink-0 space-y-2 border-t border-ink-faint/15 bg-bg-card px-4 pt-3' : 'space-y-2 border-t border-ink-faint/15 pt-3'}
+          style={fill ? { paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' } : undefined}>
           {files.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {files.map((f, i) => (
@@ -1624,10 +1712,11 @@ function OrderMessages({ api, clinicId, clinicName, orderId, detail }: {
   const [error, setError] = useState<string | null>(null)
   const events = useOrderEvents(api, clinicId, detail.data)
   return (
-    // A white sheet under the navy bar: the client's own messages are navy, as on a wide screen's card.
-    <div className="card -mx-4 -mt-4 min-h-[70dvh] space-y-3 rounded-none px-4 pt-4">
-      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>}
-      <ClientThread api={api} orderId={orderId} clinicName={clinicName} detail={detail} events={events} onError={setError} sticky />
+    // A white sheet the whole height under the navy bar (Kevin, 2026-12-01): the messages fill it, the box to
+    // write in pinned to its bottom, nothing navy under it. The client's own messages are navy, as on a wide screen's card.
+    <div data-messages-sheet className="flex min-h-0 flex-1 flex-col bg-bg-card">
+      {error && <p className="mx-4 mt-3 rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>}
+      <ClientThread api={api} orderId={orderId} clinicName={clinicName} detail={detail} events={events} onError={setError} fill />
     </div>
   )
 }

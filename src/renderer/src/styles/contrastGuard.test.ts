@@ -335,8 +335,9 @@ describe('Wivo Network looks like Contrast: navy page, navy bar, white cards', (
 
   it('its frame: the page is a theme-page, the bar is the navy chrome bar with chrome text', () => {
     const app = read('mobile/network/NetworkApp.tsx')
-    expect(app).toMatch(/<div className="theme-page min-h-\[100dvh\] bg-bg text-ink"/)
-    expect(app).toMatch(/<header className="[^"]*\bbg-chrome\b[^"]*\btext-chrome-text\b/)
+    // The page navy at any height; the conversation fills the screen (Kevin, 2026-12-01).
+    expect(app).toContain("<div className={`theme-page bg-bg text-ink ${fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'}`}")
+    expect(app).toMatch(/<header className=\{`[^`]*\bbg-chrome\b[^`]*\btext-chrome-text\b/)
     expect(app).toContain('<label className="flex items-center gap-1 rounded-full bg-chrome-faint/20 px-2 text-chrome-text">')
   })
 
@@ -344,7 +345,7 @@ describe('Wivo Network looks like Contrast: navy page, navy bar, white cards', (
     const theme = await import('../components/NewJobWizard/wizardTheme')
     const constants = Object.fromEntries(Object.entries(theme).filter(([, v]) => typeof v === 'string')) as Record<string, string>
     // The screens whose top level sits on the page (the rest draw inside cards).
-    const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'FindClinic', 'JoinClinic', 'LegalPage']
+    const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'FindClinic', 'JoinClinic', 'LegalPage', 'Conversations']
     expect(inkOnPage(read('mobile/network/NetworkApp.tsx'), roots, constants)).toEqual([])
   })
 })

@@ -39,6 +39,8 @@ const SHOTS = [
   { name: 'order', steps: ['OZ-2041'] },
   { name: 'conversation', steps: ['OZ-2041', /^(Messages|Conversation)/] },
   { name: 'new-order', steps: ['New order'] },
+  { name: 'messages', steps: [/^Messages/] },
+  { name: 'messages-open', steps: [/^Messages/, 'OZ-2041'] },
   { name: 'clinics', steps: [/^Clinics$/] },
   { name: 'profile', steps: [/^Profile$/] },
   { name: 'order-wide', wide: true, steps: ['OZ-2041'] },
