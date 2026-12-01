@@ -50,7 +50,7 @@ export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too'
       </button>
       {open && (
         <MouthMapDialog onClose={() => setOpen(false)}>
-          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={jobMapRow} />
+          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={jobMapRow} noGroupLegend />
         </MouthMapDialog>
       )}
     </>

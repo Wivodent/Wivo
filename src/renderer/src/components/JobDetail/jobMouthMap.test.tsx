@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { EMPTY_CASE, applyRestoration, caseOfJob, teethLabel, type CaseState } from '@shared/case'
+import { EMPTY_CASE, applyRestoration, caseOfJob, teethLabel, restorationLabel, type CaseState } from '@shared/case'
 import { t } from '@/lib/i18n'
 
 vi.mock('@/stores/useSettings', () => ({
@@ -57,5 +57,22 @@ describe('Mouth map on the job page', () => {
     expect(html).toContain(`class="${MOUTH_MAP_BUTTON}"`)
     for (const c of ['border', 'border-accent/40', 'bg-accent/10', 'text-accent']) expect(MOUTH_MAP_BUTTON.split(' ')).toContain(c)
     expect(MOUTH_MAP_BUTTON).not.toMatch(/text-ink-muted|#[0-9a-f]{3,6}/i)
+  })
+})
+
+// Release prep, 2026-12-01: the job page's map shows the work (its items, in their colours), not the tooth-type legend.
+describe('the Mouth map dialog\'s legend', () => {
+  it('no incisor / canine legend on the job page; a Network order\'s view keeps it', () => {
+    const job = renderToStaticMarkup(<CaseMapView kase={testJob()} toothChart={28} title="Mouth map" card={false} row={jobMapRow} noGroupLegend />)
+    expect(job).not.toContain(t('mouthMap.incisors'))
+    // The work is the legend: each item with its kind, in its colour.
+    expect(job).toContain(restorationLabel('crown'))
+    const order = renderToStaticMarkup(<CaseMapView kase={testJob()} toothChart={28} title="Order" row={jobMapRow} />)
+    expect(order).toContain(t('mouthMap.incisors'))
+  })
+  it('the job page passes it', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    expect(readFileSync(join(__dirname, 'JobMouthMap.tsx'), 'utf8')).toContain('row={jobMapRow} noGroupLegend />')
   })
 })

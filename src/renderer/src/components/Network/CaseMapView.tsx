@@ -26,7 +26,7 @@ export interface CaseMapRow {
   price?: number | null
 }
 
-export function CaseMapView({ kase, toothChart, row, title, footer, card = true }: {
+export function CaseMapView({ kase, toothChart, row, title, footer, card = true, noGroupLegend = false }: {
   kase: CaseState
   toothChart: 28 | 32
   row: (item: CaseItem, n: number) => CaseMapRow
@@ -35,6 +35,8 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true 
   footer?: ReactNode
   /** In a card of its own (an order page); false inside a dialog that is one. */
   card?: boolean
+  /** No incisor / canine legend under the map: the items beside it are the legend (the job page, as the patient card). */
+  noGroupLegend?: boolean
 }) {
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase])
   const chart = chartTeeth(toothChart, kase)
@@ -45,7 +47,7 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true 
       <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
         <div className="overflow-x-auto">
           <CaseChart kase={kase} colors={colors} selection={[]} anchor={null} activeId={null} mirror={false} readOnly
-            minWidth={320} chart={chart} onTooth={none} onSweep={none} onMenu={none} />
+            minWidth={320} chart={chart} onTooth={none} onSweep={none} onMenu={none} noGroupLegend={noGroupLegend} />
         </div>
         <ul className="mt-3 space-y-2 lg:mt-0">
           {kase.items.map((item, n) => {
