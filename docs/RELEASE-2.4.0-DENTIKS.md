@@ -1,0 +1,67 @@
+# 2.4.0 for Dentiks: database and Edge Functions
+
+For Kevin. Dentiks runs 2.3.2, built from `fb16315` with schema
+`156_step_rate_write.sql` (releases/dentiks/2.3.2/release.json). 2.4.0 needs
+migrations 157 to 167 on Dentiks's project (`fwsrnsdrlrlmjfkkkhvp`,
+clinics/dentiks.json) and two Edge Functions. Everything goes on the test
+copy first (docs/RELEASE.md §5).
+
+## Migrations, in order
+
+Run each file on its own in the SQL Editor, in this order. After each one,
+run `notify pgrst, 'reload schema';` as a separate query, then its read-only
+check if it has one (`sql/maintenance/…`; every row ok = true). At the end,
+run `sql/checks/schema_check.sql` and `sql/checks/trigger_check.sql`.
+
+| # | File | What | Read-only check |
+|---|---|---|---|
+| 157 | `sql/157_case.sql` | the case: `jobs.case_meta`, edit-log rules for case fields | `check-case-conversion.sql` |
+| 158 | `sql/158_order_cases.sql` | a Network order as a whole case (order v3) | `check-order-cases.sql` |
+| 159 | `sql/159_case_flow.sql` | the case flow: a job's steps per item, several at once | `check-case-flow.sql` |
+| 160 | `sql/160_step_threads.sql` | talk per step: step threads, @mentions, handovers | `check-step-threads.sql` |
+| 161 | `sql/161_step_files_and_mention_access.sql` | a step's doer adds files; mentions follow who can open the job | `check-mention-access.sql` |
+| 162 | `sql/162_undo_step_done.sql` | Undo done; every job's steps on the flow | `check-undo-step-done.sql` |
+| 163 | `sql/163_network_case_orders.sql` | Network orders permission (`network.orders`), the flow and prices on Accept, per-item invoice lines | `check-network-case-orders.sql` |
+| 164 | `sql/164_mark_done_once.sql` | Mark done counts once (no second handover note) | `check-mark-done-once.sql` (new, this release) |
+| 165 | `sql/165_patient_role_no_visits.sql` | a patient-role login sees no clinic visits | `check-patient-role-visits.sql` |
+| 166 | `sql/166_link_patient_jobs.sql` | "Link old jobs": `link_patient_jobs`, the audit action `link_jobs` | `check-link-patient-jobs.sql` |
+| 167 | `sql/167_partner_no_patient_age.sql` | a partner never gets the patient's age | `check-partner-no-age.sql` |
+
+**Before 163, read its check.** `network.orders` is a permission of its own
+now. Owners and admins have it without a grant. 163 grants it to every
+member whose grants are exactly the secretary preset (`jobs.read` only).
+Anyone else who used to see Network orders through `jobs.read` or
+`jobs.write` loses them until granted. `check-network-case-orders.sql`
+lists them by name, so Gary can tick them (docs/release-notes/2.4.0.md,
+"What you need to do").
+
+## Edge Functions to deploy (after 158, so the order check and the database agree)
+
+Only two changed since 2.3.2. Both bundle a shared module that changed
+(`_shared/generated/order.ts` for orders v3, `_shared/notifySender.ts` for
+the step thread notices):
+
+```
+npx supabase functions deploy network-client --no-verify-jwt --project-ref fwsrnsdrlrlmjfkkkhvp
+npx supabase functions deploy send-notifications --no-verify-jwt --project-ref fwsrnsdrlrlmjfkkkhvp
+```
+
+`verify_jwt = false` is set for both in `supabase/config.toml`; each checks
+its caller itself. No secrets change. Unchanged since 2.3.2:
+`account-security`, `file-link`, `network-directory`, `public-booking`,
+`send-invoice`, `send-invoices`, `team-account`, `wivo-update`. The central
+Wivo Network project (`network/`) is unchanged.
+
+## The phone
+
+Dentiks's phone app (Cloudflare `wivo-dentiks`) builds the `riga` branch.
+It gets 2.4.0 when `riga` is moved to the commit the 2.4.0 installer is
+built from (`npm run release -- --clinic dentiks` prints the command).
+
+## Then
+
+- `npm run release -- --clinic dentiks` should report schema
+  `167_partner_no_patient_age.sql` and new migrations 157–167.
+- `release:sign` asks to confirm they are applied.
+- What's new: `release-notes/2.4.0/` (en, et, ru). For Gary:
+  `docs/release-notes/2.4.0.md`.

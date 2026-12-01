@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.4.0] — 2026-12-01
+
+**For Dentiks, from 2.3.2. Add Job with the mouth map and the case; the
+case flow on the job page with talk per step, Start, Mark done and Undo;
+pay per step on the flow; Wivo Network whole-case orders and the new
+clients' app; the patient card in two tabs; a new Settings home; Download
+pay; privacy fixes (the patient export, same-named patients, partner age)**
+
+"What's new": release-notes/2.4.0. For Gary: docs/release-notes/2.4.0.md.
+
+Dentiks's 2.3.2 was built from fb16315 (schema 156). The [2.3.2] section
+below also lists work that came after that build (157 to 161 among it); it
+first reaches Dentiks here. release-notes/2.3.2 is back to the text that
+shipped; its later additions are in 2.4.0.
+
+Database: migrations 157 to 167, each on its own, in order, after 156, each
+followed by `notify pgrst, 'reload schema';` and its read-only check.
+The list, the checks and the Edge Functions: docs/RELEASE-2.4.0-DENTIKS.md.
+- **163** makes Network orders a permission of its own (network.orders):
+  owners, admins and the secretary preset have it; anyone else loses the
+  Orders page until granted (its check lists them).
+- **164** Mark done counts once; check sql/maintenance/check-mark-done-once.sql (new).
+- **165** a patient-role login sees no visits. **166** "Link old jobs"
+  (ticked jobs only, audit action link_jobs). **167** no patient age for
+  partners.
+
+Edge Functions: network-client and send-notifications (--no-verify-jwt).
+
 ## [2.3.2] — 2026-11-29
 
 **Adding a job, redone (the case: chart, brushes, implants, materials,
