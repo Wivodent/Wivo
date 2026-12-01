@@ -503,6 +503,8 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'patients.linkedN': "Связано: {n}. Записано в журнал аудита.",
   'patients.teethWithWork': "Зубов с работами",
   'patientExport.ref': "Номер",
+  'patientExport.notes': "Заметки",
+  'patientExport.generalNote': "Общие заметки",
   'patientExport.status': "Статус",
   'patientExport.madeByCol': "Изготовил",
   'patientExport.price': "Цена",

@@ -3375,6 +3375,8 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'patientExport.dateOfBirth': "Sünniaeg",
   'patientExport.details': "Andmed",
   'patientExport.madeBy': "Koostas {clinic}, {date}",
+  'patientExport.notes': "Märkused",
+  'patientExport.generalNote': "Üldised märkmed",
   'patientExport.ref': "Viide",
   'patientExport.status': "Olek",
   'patientExport.madeByCol': "Valmistaja",

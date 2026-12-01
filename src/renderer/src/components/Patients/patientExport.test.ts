@@ -18,7 +18,7 @@ const ME = 'p-anna'
 const patient = {
   id: ME, nimi: 'Anna Aavik', synniaeg: '1984-04-12', telefon: '+372 5555 0001', email: 'anna@example.com', arst: 'Dr. Kask', kliinik: null,
   ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
-  turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'INTERNAL general note', markused: [{ id: 'n', ts: '', autor: 'X', tekst: 'INTERNAL dated note' }],
+  turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'Prefers morning visits', markused: [{ id: 'n', ts: '2026-11-12T10:00:00Z', autor: 'NOTE-AUTHOR', tekst: 'Called about the crown, all fine' }],
   created_at: '', updated_at: '',
 } as Patient
 
@@ -103,6 +103,15 @@ describe('what the copy holds', () => {
 
   it('never pay, costs, internal notes or who did the work inside the clinic', () => {
     for (const s of ['LAB-COST-SCREW', '55.00', '999', 'worker-1', 'worker-2', 'INTERNAL']) expect(html, s).not.toContain(s)
+  })
+
+  // Kevin's decision 5, 2026-12-01: the patient's own general notes are theirs too (a job's notes stay out).
+  it("the patient's general notes: the free text and the dated notes, with their date, not who wrote them", () => {
+    expect(html).toContain('Prefers morning visits')
+    expect(html).toContain('Called about the crown, all fine')
+    expect(html).toContain('12.11.2026')
+    expect(html).not.toContain('NOTE-AUTHOR')
+    expect(html).not.toContain('INTERNAL STEP NOTE')
   })
 
   it('without payments.read: no prices, invoices or payments, and it says so', () => {

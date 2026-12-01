@@ -113,3 +113,31 @@ The map only shows what was made and what was marked.
 - The old tooth chart's hand marks (treated / missing / healthy) stay, on
   the selected tooth's panel, through the same patient_teeth rows
   (`patients.write`).
+
+## Later: an internal note (plan only)
+
+Kevin's decision 5, 2026-12-01. The patient's access copy ("Export for the
+patient") now holds everything on the card that is about them, the general
+notes (the dated ones and the free text) and the visit notes included. What
+the clinic writes for itself, and that is not the patient's to receive,
+needs a field of its own. Nothing is built yet.
+
+- **What:** an "Internal note" per patient (and optionally per visit),
+  marked on screen as not part of the patient's copy, with a one-line hint:
+  "Not in the patient's copy. Write here only what the clinic may keep to
+  itself."
+- **Where it is stored:** new columns or a table (a migration):
+  `patient_internal_notes (id, clinic_id, patient_id, ts, author_id, text)`.
+  It gets RLS like the patient's (patients.read to read, patients.write to
+  write), `ensure_mfa_policies()`, and an RLS leak test.
+- **The copy:** "Export for the patient" never reads it
+  (patientExportData.ownRecords takes no internal notes). A test fails if
+  it ever does.
+- **To decide first, with the lawyer:** what may be kept out of an Art. 15
+  copy at all. Most notes about a person are theirs to receive. An
+  internal note is for the clinic's own working remarks (who to call, a
+  reminder), never for withholding information about the patient's
+  health or treatment.
+- **Not changed by it:** a job's own notes and step threads stay out of the
+  copy, as now (they are the team's working notes about the work, not about
+  the patient).

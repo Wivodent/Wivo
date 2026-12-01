@@ -3389,6 +3389,8 @@ export const en = {
   'patientExport.dateOfBirth': "Date of birth",
   'patientExport.details': "Details",
   'patientExport.madeBy': "Prepared by {clinic} on {date}",
+  'patientExport.notes': "Notes",
+  'patientExport.generalNote': "General notes",
   'patientExport.ref': "Reference",
   'patientExport.status': "Status",
   'patientExport.madeByCol': "Made by",

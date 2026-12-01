@@ -16,9 +16,13 @@
  * must never be in someone's copy.
  *
  * In the copy: personal data, jobs (date, references, work, teeth, material,
- * shade, status, made by, price), visits, consents, health notes, invoices and
- * payments, files. Never: pay, costs (lab cost, partner price, extra costs),
- * internal notes or step threads.
+ * shade, status, made by, price), visits with their notes, consents, health
+ * notes, the patient's general notes (the dated ones and the free text,
+ * Kevin 2026-12-01), invoices and payments, files. Never: pay, costs (lab
+ * cost, partner price, extra costs), a job's own notes or step threads (the
+ * team's working notes), or who in the clinic did the work. A separate
+ * internal note that stays out of the copy is planned
+ * (docs/PLAN-PATIENT-CARD.md, "Later").
  */
 import { format } from 'date-fns'
 import { teethLabel, parseTeeth } from '@shared/case'
@@ -183,6 +187,16 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     <h2>${tr('patientExport.health')}</h2>
     <p class="muted">${tr('patientExport.healthNote')}</p>
     <table>${health.map(([k, v]) => row(k, v)).join('')}</table>
+
+    <h2>${tr('patientExport.notes')}</h2>
+    ${(() => {
+      // The dated notes (date and text: who wrote one is the clinic's, not the patient's) and the free text.
+      const dated = [...(patient.markused ?? [])].filter(n => n.tekst?.trim()).sort((a, b) => (b.ts ?? '').localeCompare(a.ts ?? ''))
+      const free = patient.markmed?.trim()
+      if (!dated.length && !free) return none
+      return `<table>${free ? `<tr><th>${tr('patientExport.generalNote')}</th><td style="white-space:pre-wrap">${esc(free)}</td></tr>` : ''}`
+        + dated.map(n => `<tr><th>${date(n.ts)}</th><td style="white-space:pre-wrap">${esc(n.tekst)}</td></tr>`).join('') + '</table>'
+    })()}
 
     ${o.money ? `<h2>${tr('patientExport.invoices')}</h2>
     ${r.invoices.length ? `<table><thead><tr><th>${tr('patientExport.invoiceNo')}</th><th>${tr('patientExport.issued')}</th><th>${tr('patientExport.status')}</th>`
