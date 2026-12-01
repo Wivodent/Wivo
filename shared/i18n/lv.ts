@@ -553,6 +553,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'caseChart.onImplant': "uz implanta",
   'caseChart.removeItem': "Noņemt šo pozīciju",
   'caseChart.copyFrom': "Kopēt no…",
+  'caseChart.copy': "Kopēt",
   'caseChart.removeFromItem': "Noņemt no pozīcijas",
   'caseChart.changeTo': "Mainīt uz…",
   'caseChart.now': "tagad",

@@ -144,9 +144,11 @@ export function CaseDetails({
                   </button>
                   {sources.length > 0 && (
                     <div className="relative" ref={copyFor === item.id ? menuRef : undefined}>
+                      {/* "Copy", the whole "Copy from…" as its name and tooltip: "Kopeeri tööst…" read as cut off (Kevin, 2026-12-01). */}
                       <button type="button" aria-haspopup="menu" aria-expanded={copyFor === item.id} onClick={() => setCopyFor(s => (s === item.id ? null : item.id))}
+                        aria-label={t('caseChart.copyFrom')} title={t('caseChart.copyFrom')}
                         className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
-                        <Copy size={14} aria-hidden="true" /> {t('caseChart.copyFrom')}
+                        <Copy size={14} aria-hidden="true" /> {t('caseChart.copy')}
                       </button>
                       {copyFor === item.id && (
                         <div role="menu" aria-label={t('caseChart.copyFrom')} className="absolute z-30 mt-1 card p-1.5 min-w-[240px] shadow-panel"
@@ -163,7 +165,7 @@ export function CaseDetails({
                                 className="w-full min-h-[36px] px-3 flex items-center gap-2 rounded-lg text-left text-sm text-ink hover:bg-bg-sidebar focus:bg-bg-sidebar outline-none">
                                 <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: colorOf(o.id) }} aria-hidden="true" />
                                 <span className="tabular-nums font-semibold">{teethLabel(teethOf(o)) || '—'}</span>
-                                <span className="truncate text-ink-muted">{restorationLabel(o.restoration ?? 'other')}{o.materjal ? `, ${o.materjal}` : ''}</span>
+                                <span className="min-w-0 break-words text-ink-muted">{restorationLabel(o.restoration ?? 'other')}{o.materjal ? `, ${o.materjal}` : ''}</span>
                               </button>
                             )
                           })}

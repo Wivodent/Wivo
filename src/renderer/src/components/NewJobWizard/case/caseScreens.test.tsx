@@ -5,6 +5,8 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   EMPTY_CASE, applyRestoration, markMissing, copyItemSettings, normaliseCatalog, DEFAULT_CATALOG, teethLabel, updateItem, type CaseState,
 } from '@shared/case'
@@ -392,11 +394,13 @@ describe('the panel in two halves (a wide screen)', () => {
     const what = render(ed, 'what')
     const how = render(ed, 'how')
     // Both say which item they are about.
-    for (const html of [what, how]) expect(html).toContain(`${t('case.r.crown')} · 11, 21`)
+    for (const html of [what, how]) expect(html.replace(/<[^>]+>/g, '')).toContain(`${t('case.r.crown')} · 11, 21`)
     // What.
     expect(what).toContain(t('caseChart.teethHeading', { teeth: '11' }))
     expect(what).toContain(t('case.r.partial_crown'))
-    expect(what).toContain(t('caseEditor.workType'))
+    // A crown is one work type here: a line and Change, not the kind said twice (Kevin, 2026-12-01).
+    expect(what).toContain(t('caseEditor.typeLine', { type: 'Kroon' }))
+    expect(what).toContain('data-work-type-line')
     expect(what).toContain(t('caseChart.removeItem'))
     expect(what).toContain(`aria-label="${t('caseEditor.doneEditing')}"`)
     for (const s of ['KATANA', 'Ceramill Motion', t('caseEditor.designIndividual'), t('caseEditor.note'), t('caseEditor.more'), t('caseEditor.sameForAllItems')]) {
@@ -405,7 +409,7 @@ describe('the panel in two halves (a wide screen)', () => {
     // How.
     for (const s of ['KATANA', 'Ceramill Motion', t('caseEditor.designIndividual'), t('caseEditor.note'), t('caseEditor.more')]) expect(how).toContain(s)
     expect(how.split(t('caseEditor.sameForAllItems')).length - 1).toBe(4)
-    for (const s of [t('caseEditor.workType'), t('caseChart.removeItem'), t('case.r.partial_crown'), t('caseChart.teethHeading', { teeth: '11' }), `aria-label="${t('caseEditor.doneEditing')}"`]) {
+    for (const s of [t('caseEditor.workType'), t('caseEditor.typeLine', { type: 'Kroon' }), t('caseChart.removeItem'), t('case.r.partial_crown'), t('caseChart.teethHeading', { teeth: '11' }), `aria-label="${t('caseEditor.doneEditing')}"`]) {
       expect(how).not.toContain(s)
     }
   })
@@ -501,7 +505,7 @@ describe('the menu and Case details', () => {
     const places = order.map(x => at(html, x))
     expect(places).toEqual([...places].sort((a, b) => a - b))
     // The option is a toggle, on.
-    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="true"[^>]*><span class="truncate">Titanium mesh/)
+    expect(html).toMatch(/role="menuitemcheckbox" aria-checked="true"[^>]*><span class="min-w-0 break-words">Titanium mesh/)
     // The middle of a bridge cannot be taken out: only its ends.
     const middle = renderToStaticMarkup(<ToothMenu kase={c} tooth={25} teeth={[25]} x={10} y={10} onClose={() => {}} actions={noop} />)
     expect(middle).toMatch(new RegExp(`disabled=""[^>]*>${t('caseChart.removeFromItem')}`))
@@ -532,8 +536,8 @@ describe('the menu and Case details', () => {
     expect(html).toContain(t('caseEditor.editing'))
     expect(html).not.toContain(t('caseEditor.makeWhat'))
     // The tooth's own options come before the item's fields.
-    expect(at(html, t('icon.pontic'))).toBeLessThan(at(html, t('caseEditor.workType')))
-    expect(at(html, t('caseChart.removeFromItem'))).toBeLessThan(at(html, t('caseEditor.workType')))
+    expect(at(html, t('icon.pontic'))).toBeLessThan(at(html, 'data-work-type-line'))
+    expect(at(html, t('caseChart.removeFromItem'))).toBeLessThan(at(html, 'data-work-type-line'))
     // A tooth without an item, or teeth of two items: today's list.
     expect(renderToStaticMarkup(<CasePanel editor={ed([14])} catalog={catalog} types={TYPES} colorOf={() => '#000'} />)).toContain(t('caseEditor.makeWhat'))
     expect(renderToStaticMarkup(<CasePanel editor={ed([11, 24])} catalog={catalog} types={TYPES} colorOf={() => '#000'} />)).toContain(t('caseEditor.makeWhat'))
@@ -545,7 +549,10 @@ describe('the menu and Case details', () => {
     c = applyRestoration(c, [16], { restoration: 'night_guard', too: 'Öökaitse' }).state
     const html = renderToStaticMarkup(<CaseDetails items={c.items} missing={c.missing} colorOf={() => '#000'} book={book} onCopyFrom={() => {}} />)
     // The veneer and the crown can copy from each other; the night guard has nothing of its shape.
-    expect(html.split(t('caseChart.copyFrom')).length - 1).toBe(2)
+    // "Copy", named and titled "Copy from…" (it read as cut off): never a cut label.
+    expect(html.split(`aria-label="${t('caseChart.copyFrom')}" title="${t('caseChart.copyFrom')}"`).length - 1).toBe(2)
+    expect(html.split(`</svg> ${t('caseChart.copy')}</button>`).length - 1).toBe(2)
+    expect(html).not.toMatch(/\btruncate\b/)
     expect(itemPrice(c.items[0], book)).toBeNull() // Laminaat is not on this price list
     const copied = copyItemSettings(c, c.items[0].id, c.items[1].id)
     const fresh = applyRestoration(EMPTY_CASE, [13, 12, 11], { restoration: 'crown', too: 'Kroon', materjal: 'KATANA' }).state.items[0]
@@ -589,5 +596,58 @@ describe('the technician and designer of a new case job come from its flow', () 
     const stages = [{ key: 'disain', label: 'Disain' }, { key: 'freesimine', label: 'Freesimine' }, { key: 'valmis', label: 'Valmis' }]
     expect(doersForCreate({ case: c, flowSteps }, stages)).toEqual({ assigned_to: 'jaan', designed_by: 'anna' })
     expect(doersForCreate({ case: EMPTY_CASE, flowSteps }, stages)).toEqual({})
+  })
+})
+
+// Add Job polish (Kevin, 2026-12-01): the work type said once, nothing cut, the How column's fields whole.
+describe('Add Job, wide: no duplicate, nothing cut', () => {
+  const colorOf = () => '#6d4fd8'
+  const editorFor = (kase: CaseState) => ({
+    kase, active: kase.items[0], activeId: kase.items[0].id, brush: 'select', selection: [], anchor: null, typeLocked: new Set<string>(),
+    specs: {}, commit: () => kase, setActiveId: () => {}, setSelection: () => {}, setBrushSpec: () => {}, applyTo: () => null, applyMany: () => {}, lockType: () => {},
+  }) as never
+
+  it('a kind with one work type: "→ Kroon" and Change; a kind with several (Viniir, Laminaat): the dropdown', async () => {
+    const { workTypesForKind } = await import('@shared/case')
+    expect(workTypesForKind('crown', catalog, TYPES)).toEqual(['Kroon'])
+    const veneers = [...TYPES, { nimi: 'Viniir', hex: '#0a0' }, { nimi: 'Laminaat', hex: '#0b0' }] as WorkType[]
+    expect(workTypesForKind('veneer', catalog, veneers)).toEqual(['Viniir', 'Laminaat'])
+    // Implant crowns are not "every type on implants".
+    expect(workTypesForKind('implant_crown', catalog, TYPES)).toEqual(['Implantaadikroon'])
+
+    const crown = applyRestoration(EMPTY_CASE, [21], { restoration: 'crown', too: 'Kroon' }).state
+    const one = renderToStaticMarkup(<CasePanel editor={editorFor(crown)} catalog={catalog} types={TYPES} colorOf={colorOf} part="what" />)
+    expect(one).toContain(t('caseEditor.typeLine', { type: 'Kroon' }))
+    expect(one).toContain(`aria-label="${t('caseEditor.changeTypeOf', { type: 'Kroon' })}"`)
+    expect(one).not.toContain(t('caseEditor.workType'))
+
+    const veneer = applyRestoration(EMPTY_CASE, [11], { restoration: 'veneer', too: 'Viniir' }).state
+    const two = renderToStaticMarkup(<CasePanel editor={editorFor(veneer)} catalog={catalog} types={veneers} colorOf={colorOf} part="what" />)
+    expect(two).toContain(t('caseEditor.workType'))
+    expect(two).toMatch(/<option value="Laminaat">/)
+    expect(two).not.toContain('data-work-type-line')
+
+    // A type chosen by hand that is not of this kind keeps the dropdown, so it can be seen and changed.
+    const odd = applyRestoration(EMPTY_CASE, [21], { restoration: 'crown', too: 'Sild' }).state
+    expect(renderToStaticMarkup(<CasePanel editor={editorFor(odd)} catalog={catalog} types={TYPES} colorOf={colorOf} part="what" />))
+      .toContain(t('caseEditor.workType'))
+  })
+
+  it('nothing in Add Job\'s case screens is cut with an ellipsis', () => {
+    const dir = join(__dirname)
+    for (const f of ['CasePanel.tsx', 'CaseDetails.tsx', 'ToothMenu.tsx', 'ItemFields.tsx', 'CaseRail.tsx', 'QuickJobs.tsx', 'CaseColumns.tsx']) {
+      expect(readFileSync(join(dir, f), 'utf8'), f).not.toMatch(/\btruncate\b/)
+    }
+  })
+
+  it('the How column is at least 340 px; the implant fields and the shade inputs sit side by side only where they fit whole', () => {
+    const cols = readFileSync(join(__dirname, 'CaseColumns.tsx'), 'utf8').match(/grid-cols-\[auto_(\d+)px_minmax\(0,1fr\)_(\d+)px\]/g) ?? []
+    expect(cols.length).toBe(2)
+    for (const c of cols) expect(Number(c.match(/_(\d+)px\]$/)![1])).toBeGreaterThanOrEqual(340)
+    const fields = readFileSync(join(__dirname, 'ItemFields.tsx'), 'utf8')
+    expect(fields).toContain('grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]')
+    expect(fields).toContain('grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]')
+    // A span of 2 on a one-track grid makes a second column: everything spans the real ones.
+    expect(fields).not.toMatch(/sm:grid-cols-2|grid-cols-3|col-span-2/)
   })
 })

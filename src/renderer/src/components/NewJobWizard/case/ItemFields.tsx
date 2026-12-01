@@ -126,7 +126,8 @@ export function ShadeField({ value, onChange }: { value: Shade | undefined; onCh
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      {/* As many in a row as fit whole (Add Job's narrow How column: two, then one): no cut placeholder. */}
+      <div className="grid gap-2 grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))]">
         <input id={base} className={SELECT} value={s.base ?? ''} onChange={e => set('base', e.target.value)}
           placeholder={t('caseEditor.shadeBase')} aria-label={t('caseEditor.shadeBase')} />
         {(more || s.base) && (
@@ -157,7 +158,8 @@ export function ImplantField({ catalog, value, onChange, heading }: {
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-ink-faint/30 p-3">
       {heading && <legend className="px-1 text-base font-bold text-ink flex items-center gap-1.5"><WivoIcon name="implant_crown" size={18} /> {heading}</legend>}
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* Side by side only where both fit whole; in Add Job's narrow How column each takes the full width. */}
+      <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
         <div>
           <label htmlFor={sys} className={WIZARD_LABEL}>{t('caseEditor.implantSystem')}</label>
           <select id={sys} className={SELECT} value={system?.id ?? ''}
@@ -182,7 +184,8 @@ export function ImplantField({ catalog, value, onChange, heading }: {
               onChange={e => onChange({ ...v, platform: e.target.value || undefined })} />
           )}
         </div>
-        <div className="sm:col-span-2">
+        {/* Spans every real column: a fixed span of two on a one-column grid would add a second column (and cut both). */}
+        <div className="col-span-full">
           <label htmlFor={conn} className={WIZARD_LABEL}>{t('caseEditor.connection')}</label>
           <select id={conn} className={SELECT} value={v.connection ?? ''} onChange={e => onChange({ ...v, connection: (e.target.value || null) as ImplantSpec['connection'] })}>
             <option value="">{t('wizard.notSet')}</option>
@@ -201,7 +204,7 @@ export function ImplantField({ catalog, value, onChange, heading }: {
             </select>
           </div>
         )}
-        <div className={v.connection === 'ti_base' ? '' : 'sm:col-span-2'}>
+        <div className={v.connection === 'ti_base' ? '' : 'col-span-full'}>
           <label htmlFor={sb} className={WIZARD_LABEL}>{t('caseEditor.scanBody')}</label>
           <select id={sb} className={SELECT} value={v.scanBody ?? ''} onChange={e => onChange({ ...v, scanBody: e.target.value || undefined })}>
             <option value="">{t('wizard.notSet')}</option>

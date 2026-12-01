@@ -22,7 +22,7 @@ import {
   CATEGORY_OF, RESTORATIONS_OF, JOINED, OVERLAY, WHOLE_ARCH,
   updateItem, removeItem, setImplantSpec, markMissing, implantsOf, teethOf, ponticsOf, teethLabel, chartOrder, archOf,
   ownerOf, shrinkItem, togglePontic, toggleImplant, type CaseState,
-  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf,
+  restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf, workTypesForKind,
   ownsField, sharingItems, setSharedField, setFieldOwn, type SharedField, takesFinish, ownFinish, shareFinish, cleanFinish,
   type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
 } from '@shared/case'
@@ -262,6 +262,11 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
   const locked = editor.typeLocked.has(item.id)
   const implants = implantsOf(item)
   const active = types.filter(w => !w.arhiivis || w.nimi === item.too)
+  // The kind chips already say what it is: the work type is a choice only where the kind has
+  // several (Kevin, 2026-12-01: "Kroon" twice). Otherwise one line and Change.
+  const [changingType, setChangingType] = useState<string | null>(null)
+  const typeChoices = workTypesForKind(r, catalog, types)
+  const typeSelect = !item.too || changingType === item.id || typeChoices.length > 1 || (!!item.too && !typeChoices.includes(item.too))
   // The selected teeth that are this item's: their own options go on top.
   const here = chartOrder(editor.selection.filter(tt => teethOf(item).includes(tt)))
 
@@ -320,8 +325,8 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-ink-muted">{t('caseEditor.editing')}</p>
-            {/* A half is narrow: the name wraps there rather than losing its teeth. */}
-            <h3 className={`text-lg font-bold text-ink ${part ? 'break-words' : 'truncate'}`}>{restorationLabel(r)} · {teethLabel(teethOf(item)) || '—'}</h3>
+            {/* Wraps whole: the teeth ("12–21") never split. */}
+            <h3 className="text-lg font-bold text-ink break-words">{restorationLabel(r)} · <span className="whitespace-nowrap">{teethLabel(teethOf(item)) || '—'}</span></h3>
           </div>
         </div>
         {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. Once: on the What half. */}
@@ -370,12 +375,24 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
       )}
 
       <div>
-        <label htmlFor={typeId} className={WIZARD_LABEL}>{t('caseEditor.workType')}</label>
-        <select id={typeId} className={WIZARD_INPUT} value={item.too}
-          onChange={e => { editor.lockType(item.id, true); change({ too: e.target.value }) }}>
-          {!item.too && <option value="">{t('caseSetup.chooseWorkType')}</option>}
-          {active.map(w => <option key={w.nimi} value={w.nimi}>{w.nimi}</option>)}
-        </select>
+        {typeSelect ? (
+          <>
+            <label htmlFor={typeId} className={WIZARD_LABEL}>{t('caseEditor.workType')}</label>
+            <select id={typeId} className={WIZARD_INPUT} value={item.too}
+              onChange={e => { editor.lockType(item.id, true); change({ too: e.target.value }); setChangingType(null) }}>
+              {!item.too && <option value="">{t('caseSetup.chooseWorkType')}</option>}
+              {active.map(w => <option key={w.nimi} value={w.nimi}>{w.nimi}</option>)}
+            </select>
+          </>
+        ) : (
+          <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink-soft" data-work-type-line="">
+            <span>{t('caseEditor.typeLine', { type: item.too })}</span>
+            <button type="button" className={`text-sm font-semibold text-accent hover:underline ${FOCUS_RING}`}
+              aria-label={t('caseEditor.changeTypeOf', { type: item.too })} onClick={() => setChangingType(item.id)}>
+              {t('caseEditor.changeType')}
+            </button>
+          </p>
+        )}
         {locked && (
           <button type="button" className="mt-1 text-sm text-accent hover:underline"
             onClick={() => { editor.lockType(item.id, false); editor.commit(updateItem(editor.kase, item.id, resolveItem(item, catalog, types, false))) }}>
@@ -502,7 +519,7 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
         className={`w-full min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-left ${FOCUS_RING}`}>
         <ChevronDown size={18} aria-hidden="true" className={`flex-shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
         <span className="text-base font-semibold text-ink">{t('caseEditor.more')}</span>
-        {summary && <span className="ml-auto truncate text-sm text-ink-muted tabular-nums">{summary}</span>}
+        {summary && <span className="ml-auto min-w-0 break-words text-right text-sm text-ink-muted tabular-nums">{summary}</span>}
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-4 px-3 pb-3">

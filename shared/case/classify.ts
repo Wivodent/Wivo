@@ -73,6 +73,25 @@ export function restorationOfType(type: Pick<WorkType, 'nimi' | 'katalog' | 'lii
 }
 
 /**
+ * Every active work type this kind can be: the clinic's mapping for it, then
+ * the types that make it. Add Job offers the work type as a choice only when
+ * there are several (Kevin, 2026-12-01: the kind chips and the dropdown both
+ * said "Kroon"). Pure.
+ */
+export function workTypesForKind(
+  restoration: Restoration,
+  catalog: Pick<CaseCatalog, 'mapping'>,
+  types: readonly WorkType[],
+): string[] {
+  const active = types.filter(t => !t.arhiivis)
+  const out = new Set<string>()
+  for (const r of catalog.mapping) if (r.restoration === restoration && active.some(t => t.nimi === r.workType)) out.add(r.workType)
+  // A type of this kind by itself: not "anything on implants" (restorationOfType's fallback).
+  for (const t of active) if (restorationOfType(t) === restoration) out.add(t.nimi)
+  return [...out]
+}
+
+/**
  * The work type for a restoration: the clinic's mapping (most specific rule
  * first), then the first active type that makes it. Null: none does, and the
  * person picks one.

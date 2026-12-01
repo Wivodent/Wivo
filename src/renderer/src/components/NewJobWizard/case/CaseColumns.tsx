@@ -6,6 +6,9 @@
  *
  *   brushes │ WHAT is made, Case details │ the chart │ HOW it is made
  *
+ * The How column is never under 340 px (its fields stack there, nothing
+ * cut); the mouth map gives the width.
+ *
  * Anything narrower (and the phone, which has its own screen): one column,
  * top to bottom, as always: the brushes in a row, the chart, the whole
  * panel, Case details.
@@ -29,7 +32,7 @@ export function CaseColumns({ wide, rail, chart, what, how, panel, details }: {
 }) {
   if (wide) {
     return (
-      <div data-case-layout="wide" className="grid gap-4 grid-cols-[auto_320px_minmax(0,1fr)_320px] 2xl:grid-cols-[auto_360px_minmax(0,1fr)_400px] items-start">
+      <div data-case-layout="wide" className="grid gap-4 grid-cols-[auto_320px_minmax(0,1fr)_340px] 2xl:grid-cols-[auto_360px_minmax(0,1fr)_400px] items-start">
         <div className="sticky top-0">{rail(true)}</div>
         <div data-case-column="what" className="flex min-w-0 flex-col gap-4">{what}{details}</div>
         <div data-case-column="chart" className="flex flex-col gap-3 min-w-0">{chart}</div>

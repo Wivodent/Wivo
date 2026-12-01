@@ -140,7 +140,7 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
       {sameOpen && sources.map(s => (
         <button key={s.tooth} type="button" role="menuitem" className={`${itemCls} pl-9`} onClick={run(() => actions.sameAs(s.tooth, teeth))}>
           <span className="tabular-nums font-semibold">{s.teeth}</span>
-          <span className="truncate text-ink-muted">{s.label}</span>
+          <span className="min-w-0 break-words text-ink-muted">{s.label}</span>
         </button>
       ))}
     </>
@@ -176,7 +176,7 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
     <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
       className="fixed z-[80] card p-1.5 shadow-panel max-h-[80vh] overflow-y-auto" style={{ left, top, width: W }}>
       <p className="px-3 pt-1 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
-      <p className="px-3 pb-1.5 text-sm text-ink-soft truncate">{restorationLabel(owner.restoration ?? 'other')} · {teethLabel(teethOf(owner))}</p>
+      <p className="px-3 pb-1.5 text-sm text-ink-soft break-words">{restorationLabel(owner.restoration ?? 'other')} · {teethLabel(teethOf(owner))}</p>
 
       {single && toothToggles(owner, tooth).map(x => (
         <button key={x.key} type="button" role="menuitemcheckbox" aria-checked={x.on} className={itemCls}
@@ -193,7 +193,7 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
             const next = pressOption(owner.valikud, group, o.id)
             actions.options!.set(owner.id, Object.keys(next).length ? next : undefined)
           })}>
-          <span className="truncate">{o.nimi}</span>
+          <span className="min-w-0 break-words">{o.nimi}</span>
           {tick(chosen.includes(o.id))}
         </button>
       )))}
