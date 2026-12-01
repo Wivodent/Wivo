@@ -1,8 +1,8 @@
 /**
  * The app's colour tokens, read from the stylesheet itself
  * (src/renderer/src/styles/index.css), for what cannot read CSS: the
- * Network app's manifest, its theme-color and its icons
- * (vite.mobile.config.ts, scripts/network-icons.mjs). One source: change a
+ * Network app's manifest and its theme-color (vite.mobile.config.ts). One
+ * source: change a
  * token there and these follow.
  */
 import { readFileSync } from 'fs'

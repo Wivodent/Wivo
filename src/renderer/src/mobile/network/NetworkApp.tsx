@@ -70,6 +70,8 @@ import { NetworkCaseBuilder } from './NetworkCaseBuilder'
 import { tokenColor } from '../networkTheme'
 import { ClientCaseView } from './ClientCaseView'
 import { confirmDialog } from '../../lib/confirm'
+// Kevin's logo (brand/network), the same file as the app's icon.
+import networkLogo from '../../../mobile-static/network-icon-192.png'
 import { t, dateLocale, uiLang, NETWORK_LANGUAGES, setNetworkLang, networkLanguageChosenHere, networkLanguageDecision, type UiLang } from '@/lib/i18n'
 
 type Screen =
@@ -192,6 +194,7 @@ function SignInForm() {
   }
   return (
     <Shell>
+      <img src={networkLogo} alt="" width={72} height={72} className="mx-auto mt-2 h-[72px] w-[72px] rounded-2xl" />
       <p className="text-base text-page-muted">{t('network.intro')}</p>
       <form onSubmit={submit} className="card space-y-4 p-5">
         <h1 className="text-xl font-bold">{mode === 'in' ? t('network.signIn') : t('network.signUp')}</h1>

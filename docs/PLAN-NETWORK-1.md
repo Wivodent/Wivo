@@ -82,9 +82,8 @@ client's session already gives.
   and the client's own messages navy, the same tokens and fonts; the old cyan
   is gone. Text straight on the page uses the page tokens, controls on the page
   sit on white (the step bar, the conversation's sheet). The manifest's colours,
-  the theme-color and the icons (the tooth white on navy,
-  scripts/network-icons.mjs) take the navy from the tokens
-  (config/themeTokens.mjs). Screenshots with made-up data and no server:
+  the theme-color take the navy from the tokens (config/themeTokens.mjs); the
+  icons, the favicon and the sign-in logo are Kevin's (brand/network). Screenshots with made-up data and no server:
   `npm run network:shots` (docs/network-preview/).
 - **Not built, a follow-up: push notifications to Network clients.** A
   client's notices live in each clinic's database, so a push needs the

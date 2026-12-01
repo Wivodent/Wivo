@@ -6,6 +6,8 @@ selle, mida keegi `import`-ib, nii et see kaust ei lähe rakendusse kaasa.
 | Fail | Mis |
 |---|---|
 | `Wivo Logo 2000.png` | Logo originaal, 2000 × 2000 |
+| `network/` | Wivo Networki (app.wivodent.com) ikoonid ja logo, Kevini puhastatud (2026-12-01). Ehitus kasutab nende koopiaid `src/renderer/mobile-static/network-*` |
+| `admin/` | Wivo admini ikoonid ja logo; koopiad on wivo-admin repos (`public/`, `src/assets/logo-64.png`) |
 
 ## Miks ta siin on
 

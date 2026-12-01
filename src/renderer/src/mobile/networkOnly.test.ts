@@ -106,12 +106,19 @@ describe('app.wivodent.com: the Wivo Network only', () => {
     expect(manifest.background_color).toBe(navy)
     expect(manifest.icons.map(i => i.src)).not.toContain('/icon-256.png')
     expect(files.find(f => f.name === 'index.html')!.text).toContain(`<meta name="theme-color" content="${navy}"`)
-    // The icons are the navy ones under the usual names; the clinic app's (and the cyan logo) are not here.
+    // Kevin's icons (brand/network, 2026-12-01) under the usual names; the clinic app's are not here.
     const statics = join(ROOT, 'src/renderer/mobile-static')
-    for (const [mine, served] of [['network-icon-192.png', 'icon-192.png'], ['network-icon-512.png', 'icon-512.png'],
-      ['network-icon-maskable-512.png', 'icon-maskable-512.png'], ['network-apple-touch-icon.png', 'apple-touch-icon.png']]) {
+    for (const [mine, served, brand] of [['network-icon-192.png', 'icon-192.png', 'wivo-network-192.png'], ['network-icon-512.png', 'icon-512.png', 'wivo-network-512.png'],
+      ['network-icon-maskable-512.png', 'icon-maskable-512.png', 'wivo-network-maskable-512.png'], ['network-apple-touch-icon.png', 'apple-touch-icon.png', 'wivo-network-apple-touch-180.png'],
+      ['network-icon-32.png', 'icon-32.png', 'wivo-network-32.png'], ['network-favicon.ico', 'favicon.ico', 'wivo-network-favicon.ico']]) {
       expect(readFileSync(join(out, served)).equals(readFileSync(join(statics, mine))), served).toBe(true)
+      expect(readFileSync(join(statics, mine)).equals(readFileSync(join(ROOT, 'brand/network', brand))), brand).toBe(true)
     }
+    const page = files.find(f => f.name === 'index.html')!.text
+    expect(page).toContain('href="/favicon.ico"')
+    expect(page).toContain('href="/icon-32.png"')
+    // The sign-in screen shows the same logo.
+    expect(readFileSync(join(ROOT, 'src/renderer/src/mobile/network/NetworkApp.tsx'), 'utf8')).toContain("import networkLogo from '../../../mobile-static/network-icon-192.png'")
     expect(existsSync(join(out, 'icon-256.png'))).toBe(false)
     expect(readdirSync(out).some(n => n.startsWith('network-'))).toBe(false)
     // Contrast from the first paint, and no colour of its own in the Network screens.

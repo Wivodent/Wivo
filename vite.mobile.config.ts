@@ -35,7 +35,7 @@ const STATIC_DIR = resolve('src/renderer/mobile-static')
 const ICON = resolve('src/renderer/src/assets/Wivo Logo.png')
 
 const TYPES: Record<string, string> = {
-  '.webmanifest': 'application/manifest+json', '.js': 'text/javascript', '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json', '.js': 'text/javascript', '.png': 'image/png', '.ico': 'image/x-icon',
 }
 
 /** Serve (dev) and emit (build) the phone-only files; name the page index.html. */
@@ -66,14 +66,15 @@ export function isNetworkOnly(mode: string): boolean {
  * opens /network and its own service worker (network-sw.js, as /sw.js) keeps
  * only the app's files; the clinic app's push worker is not in it.
  *
- * It looks like the desktop's Contrast theme (Kevin, 2026-12-01): its icons
- * are network-*.png (the tooth white on navy, scripts/network-icons.mjs) under
- * the usual names, and its theme and background colour are the Contrast
- * page's navy, read from the tokens (config/themeTokens.mjs), never copied.
+ * It looks like the desktop's Contrast theme (Kevin, 2026-12-01): its theme
+ * and background colour are the Contrast page's navy, read from the tokens
+ * (config/themeTokens.mjs), never copied. Its icons and favicon are
+ * network-* (copies of Kevin's brand/network files) under the usual names.
  */
 const NETWORK_ICONS: Record<string, string> = {
   'network-icon-192.png': 'icon-192.png', 'network-icon-512.png': 'icon-512.png',
   'network-icon-maskable-512.png': 'icon-maskable-512.png', 'network-apple-touch-icon.png': 'apple-touch-icon.png',
+  'network-icon-32.png': 'icon-32.png', 'network-favicon.ico': 'favicon.ico',
 }
 export function networkOnlyFile(name: string, source: Buffer): [string, Buffer] | null {
   if (name === 'sw.js') return null  // the clinic app's push worker: nothing here uses it
