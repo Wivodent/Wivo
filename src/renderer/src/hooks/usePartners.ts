@@ -109,8 +109,9 @@ export interface PartnerJob {
   rush: boolean
   model: boolean
   partner_price: number | null
-  patient_age: number | null
-  patient_sex: string | null
+  /** Always null since sql/167: a partner never gets the patient's age. */
+  patient_age: null
+  patient_sex: string | null
   /** Always null since sql/092; the columns stay for older builds. */
   patient_name: null
   patient_phone: null

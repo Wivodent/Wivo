@@ -1124,7 +1124,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.order_flow_nodes(p_items jsonb, p_flow jsonb)', 'security invoker, immutable, search_path=public, body md5 097b48ac17dfa54fd5649813cc48eda2'),
     ('function', 'public.order_of_job(p_job uuid)', 'security definer, stable, search_path=public, body md5 c39903bd6fc7f65fc8241d9763d78843'),
     ('function', 'public.order_upload_slot_open(p_path text)', 'security definer, stable, search_path=public, body md5 96ae0794c879cf1b211445946774642d'),
-    ('function', 'public.partner_jobs()', 'security definer, stable, search_path=public, body md5 8bc4344df35148be36dd678824949e7b'),
+    ('function', 'public.partner_jobs()', 'security definer, stable, search_path=public, body md5 d7bb6bb3b14bd87bad9ff3f38c60fbff'),
     ('function', 'public.partner_orgs()', 'security definer, stable, search_path=public, body md5 5df12145c1f721e7301749b962e80a7d'),
     ('function', 'public.partner_revisions(p_revisions jsonb)', 'security invoker, immutable, search_path=public, body md5 b517fcc8affa58c3ced2e048cb2dbc68'),
     ('function', 'public.partner_sees(p_author_org uuid, p_created timestamp with time zone, s job_share)', 'security definer, stable, search_path=public, body md5 d96208e39c90f0499823b52662e1a036'),

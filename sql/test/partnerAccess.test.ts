@@ -88,11 +88,12 @@ describe('partial visibility (lab work)', () => {
     ;[row] = await view({ id: B.workerId }, j)
   })
 
-  it('has no identity: no name, no contacts, no date of birth — age only', () => {
+  // sql/167 (Kevin, 2026-12-01): not even the age.
+  it('has no identity: no name, no contacts, no date of birth, no age', () => {
     expect(row.patient_name).toBeNull()
     expect(row.patient_phone).toBeNull()
     expect(row.patient_email).toBeNull()
-    expect(row.patient_age).toBe(40)
+    expect(row.patient_age).toBeNull()
     expect(Object.keys(row).some(k => /synni|birth|isikukood|ravikaart|nimi$|patsient/.test(k))).toBe(false)
     expect(JSON.stringify(row)).not.toContain('Maasikas')
     expect(JSON.stringify(row)).not.toContain('secret chart')

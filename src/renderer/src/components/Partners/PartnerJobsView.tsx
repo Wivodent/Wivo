@@ -204,7 +204,6 @@ export function PartnerJobPanel({ job, onClose, page = false }: { job: PartnerJo
         <Field label={t('partners.material')} value={job.material} />
         <Field label={t('partners.shade')} value={job.shade} />
         <Field label={t('partners.due')} value={job.due_at ? format(new Date(job.due_at), 'd MMM yyyy HH:mm', { locale: dateLocale }) : null} />
-        <Field label={t('partners.patientAge')} value={job.patient_age} />
         <Field label={t('partners.yourPrice')} value={job.partner_price != null ? `${Number(job.partner_price).toFixed(2)} €` : null} />
       </dl>
 
