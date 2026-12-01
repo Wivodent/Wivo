@@ -32,7 +32,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   network_client: [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
     { id: 'client-new', display_name: 'Dr. Anna Lepp', company_name: null, state: 'requested', requested_at: day(6) },
-    { id: 'client-new2', display_name: 'Lab Nord', company_name: 'Lab Nord OÜ', state: 'requested', requested_at: day(6) },
+    { id: 'client-new2', display_name: 'Lab Nord', company_name: 'Lab Nord', state: 'requested', requested_at: day(6) },
   ],
   profiles: ['Kevin', 'Mari-Liis', 'Jaan', 'Tehnik', 'Anna', 'Luks', 'Kristi'].map((n, i) => ({
     id: i === 0 ? 'preview-user' : `p${i}`, full_name: n, nimi: n, role: i === 0 ? 'owner' : 'worker', clinic_id: 'preview-clinic', created_at: day(-200),
