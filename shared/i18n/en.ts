@@ -2992,6 +2992,7 @@ export const en = {
   'dbUpdate.channel': "Channel",
   'dbUpdate.channelStable': "Stable",
   'dbUpdate.channelTest': "Test",
+  'dbUpdate.channelBeta': "Beta",
   'dbUpdate.list': "List of updates",
   'dbUpdate.listFresh': "Current (no. {serial}), valid until {date}",
   'dbUpdate.listExpired': "Expired on {date} (no. {serial}): updates wait",

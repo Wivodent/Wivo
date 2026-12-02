@@ -16,6 +16,7 @@
     "test:watch": "vitest --mode unit",
     "dist": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& set WIN_CSC_LINK=&& electron-builder --config.forceCodeSigning=false",
     "dist:clinic": "node scripts/build-clinic.mjs",
+    "dist:shared": "node scripts/build-shared.mjs",
     "release": "node scripts/release.mjs build",
     "release:sign": "node scripts/release.mjs sign",
     "release:publish": "node scripts/release.mjs publish",

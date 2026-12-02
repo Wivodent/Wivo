@@ -9,6 +9,12 @@ Kevin's step-by-step guide is docs/CLINIC-ROLLOUT.md (in Estonian). This file
 says how an update travels, what the signature covers and why that is safe.
 Background: docs/ARCHITECTURE-INSTANCES.md §5a, 5e, 5g (phase 1, slices 1 and 9).
 
+**The shared channel** (one installer, build `wivo`, for every clinic, at
+`https://updates.wivodent.com/<channel>/`, stable and beta): the same signing
+and checks, with `--channel stable|beta` instead of `--clinic <id>`. How it
+works, what Kevin sets up on Cloudflare R2 and how to test it:
+docs/UPDATES-CHANNEL.md. Nothing in this file changes for Dentiks.
+
 ## 1. The path of one update
 
 ```
@@ -482,3 +488,4 @@ stop them on a given day D, use `--until` with D minus 15 days.
 | `releases/<id>/refresh/` | a re-signed list |
 | `releases/<id>/licence/licence.json` | the last licence published with `--publish` (not tracked) |
 | userData `release-minimum.json` | on each desktop: the last minimum version accepted (§6a) |
+| `releases/wivo/…`, `dist-wivo/` | the shared build's releases (docs/UPDATES-CHANNEL.md §6) |

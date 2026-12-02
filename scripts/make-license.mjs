@@ -39,6 +39,13 @@
  * After its end come the 14 days of grace, then the app only reads. A machine
  * that never goes online keeps the licence it has: there is no offline lock.
  *
+ * `--publish-shared` (with sign, renew or terminate) puts it on the shared
+ * channel instead, as licences/<org>.json, where the shared build (`wivo`)
+ * reads it (docs/UPDATES-CHANNEL.md §6, scripts/publish-licence.mjs). Its
+ * readers are all new builds, so two licences of one day are ordered by `seq`.
+ * It is written to releases/wivo/licences/ always, and uploaded only when the
+ * R2 settings are in the environment (scripts/r2.mjs).
+ *
  * `--publish --clinic <id>` (with sign or renew) also puts it in the clinic's
  * own releases as licence.json, where its desktops take it at their next
  * update check (scripts/publish-licence.mjs, docs/RELEASE.md §7). Only a
@@ -309,8 +316,16 @@ function verifyPinned(token) {
   return keys.some(hex => { try { return nodeVerify(null, message, rawToPublicKey(hex), sig) } catch { return false } }) ? payload : null
 }
 
-/** --publish --clinic <id>: the clinic, or undefined. Refused before anything is signed. */
+/**
+ * --publish --clinic <id>: the clinic; --publish-shared: { shared: true };
+ * else undefined. Refused before anything is signed.
+ */
 function publishTarget(args) {
+  if (args.includes('--publish-shared')) {
+    if (args.includes('--publish') || args.includes('--clinic')) die("--publish-shared or --publish --clinic <id>, not both: the shared channel, or a clinic's own releases.")
+    if (flag(args, '--key') !== undefined) die('--publish-shared needs a YubiKey signature: a FILE key is refused by every installed app.')
+    return { shared: true }
+  }
   if (!args.includes('--publish')) {
     if (args.includes('--clinic')) die('--clinic goes with --publish: make-license.mjs sign … --publish --clinic <id>')
     return undefined
@@ -327,6 +342,12 @@ async function issueAndPublish(payload, args) {
   if (problem) die(`REFUSING: ${problem}. No licence was made.`)
   const target = publishTarget(args)
   const pub = target ? await import('./publish-licence.mjs') : null
+  if (target?.shared) {
+    pub.checkBeforeSigningShared(payload)
+    const token = issue(payload, signerFrom(args), args.includes('--quiet'))
+    await pub.publishSharedLicence({ root, token, verify: verifyPinned })
+    return
+  }
   const clinic = pub ? pub.checkBeforeSigning(root, target, payload) : null
   const token = issue(payload, signerFrom(args), args.includes('--quiet'))
   if (pub) await pub.publishLicence({ root, clinic, token, verify: verifyPinned })
@@ -602,6 +623,8 @@ else {
   console.log('        or [--key <pem>] for a FILE key (development and testing only)')
   console.log('        [--publish --clinic <id>]: also into the clinic releases (licence.json),')
   console.log('        where its desktops take it within 30 minutes')
+  console.log('        or [--publish-shared]: onto the shared channel, licences/<org>.json (the shared build wivo;')
+  console.log('        uploaded only with WIVO_R2_* set, docs/UPDATES-CHANNEL.md)')
   console.log('  node scripts/make-license.mjs renew WIVO1.… [--months 12 | --until YYYY-MM-DD] [--yubikey D|--key <pem>] [--publish --clinic <id>]')
   console.log('  node scripts/make-license.mjs terminate WIVO1.… [--until YYYY-MM-DD, today + 14 days if not given] --publish --clinic <id>')
   console.log('        the end of a contract: the same licence, issued today, ending then (docs/RELEASE.md §7a)')

@@ -9,7 +9,7 @@ import { supabase } from './supabase'
 import type { IndexEntry } from '@shared/release/release'
 
 export interface UpdateStatus {
-  channel: 'stable' | 'test'
+  channel: 'stable' | 'beta' | 'test'
   installed: { version: string; at: string } | null
   /** The freshest list accepted from a key still trusted. */
   list: {

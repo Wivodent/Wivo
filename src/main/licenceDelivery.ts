@@ -1,5 +1,6 @@
 /**
- * Takes a clinic's licence from its releases, on the update checks' schedule
+ * Takes a clinic's licence from its releases (the shared build: from the
+ * shared channel, licences/<org>.json), on the update checks' schedule
  * (updater.ts: 30 seconds after start, then every 30 minutes). The rules are
  * in shared/license/published; this is only the wiring: the real licence
  * file, the network, the log, and the owner's notice.
@@ -10,7 +11,7 @@
  */
 import { limitedFetcher } from '../../shared/release/release'
 import { REFUSAL_TEXT, type LicenceChange } from '../../shared/license/published'
-import { BUILD, CLINIC_SOURCE } from './releaseCheck'
+import { BUILD, LICENCE_SOURCE } from './releaseCheck'
 import {
   installLicence, installedLicence, licensedBoot, licensingEnforced, recordLicenceChange, verifyLicenceToken,
 } from './license'
@@ -34,7 +35,7 @@ export async function checkDeliveredLicence(
   notify: (change: LicenceChange) => void,
 ): Promise<void> {
   const r = await checkPublishedLicence({
-    source: CLINIC_SOURCE, fetch: limitedFetcher(fetch), build: BUILD, buildOrg: BUILD_ORG, api: currentApi(),
+    source: LICENCE_SOURCE, fetch: limitedFetcher(fetch), build: BUILD, buildOrg: BUILD_ORG, api: currentApi(),
     enforced: licensingEnforced(), installed: installedLicence, verify: verifyLicenceToken,
     install: token => {
       const s = installLicence(token)

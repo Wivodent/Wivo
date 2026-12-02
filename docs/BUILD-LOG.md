@@ -312,6 +312,137 @@ through packages (CLAUDE.md's wording).
 
 ---
 
+## Step 3: self-serve step 4, the shared channel (code side)
+
+**Built on `testing`. One migration, written, not applied: sql/172.** Plan:
+docs/PLAN-SELF-SERVE-ONBOARDING.md §5.1–§5.5, §8.5, §3.2, §13 row 4, §16,
+§17 (decisions 5, 8, 9, 16). The new guide, with what Kevin sets up on
+Cloudflare: **docs/UPDATES-CHANNEL.md**. Tests: 360 files, 4 306 tests green;
+both typechecks clean. Nothing deployed, nothing set up on Cloudflare, nothing
+uploaded, no network in any test.
+
+**Nothing changes for Dentiks.** Only build `wivo` reads the shared channel.
+Dentiks's installer (`--clinic dentiks`), its releases repository, its
+`licence.json` feed and its `wivo-update` secrets (`WIVO_BUILD=dentiks`,
+`WIVO_RELEASES_REPO`) read exactly what they read before (tests in
+releaseCheck, licenceFeed, wivoUpdateSetup, release.test say so), and main's
+build keeps package.json's GitHub feed. The bridge and the move (M0–M7, §5.6)
+are queue step 5: not built.
+
+**Build `wivo` and its sources** (shared/release)
+- `SHARED_BUILD = 'wivo'`, `SHARED_SOURCE = 'https://updates.wivodent.com'`;
+  `updateSourcesFor('wivo')` is the shared channel. The build id is the
+  switch: only the release tool's `--channel` makes it.
+- `Channel` gains `beta`. A list or package for one channel is refused on any
+  other: a stable desktop refuses a beta list, and the reverse (§16).
+- `desktopChannel(build, licence channel)`: the licence's channel for build
+  `wivo` only; every other build is `stable`.
+- `sharedLicencePath(org)`: `licences/<org>.json`, a UUID only.
+
+**The desktop** (src/main)
+- releaseCheck: `feedUrlFor(build, source, channel)`; `LICENCE_SOURCE`; a
+  serial floor per channel (`release-floor.json` for stable as before,
+  `release-floor-beta.json`).
+- updater: the channel is read from the installed licence at every check
+  (`pointFeed`), so a new licence moves the shared build between stable and
+  beta; the minimum-version check and the signature check use it too.
+- licenceFeed: the shared build reads `licences/<org>.json`, the organisation
+  being the installed licence's (none installed: it asks for nothing). Same
+  rules as before (shared/license/published), with `seq` for two of one day.
+- Settings → Database shows "Beta" for a beta database (en, et, ru).
+
+**The release tool** (scripts/release.mjs, release-lib.mjs)
+- `--channel stable|beta` instead of `--clinic <id>` (never both). Built from
+  `main` or `hotfix-X.Y.Z` (`releaseBranchProblem` with `home: 'main'`; a
+  clinic's still from `testing`), kept in `releases/wivo/<v>/`, signed per
+  channel into `releases/wivo/<v>/<channel>/`.
+- The shared build always packs the database; at sign, the channel's own list
+  decides whether a package goes out (always on a channel's first release,
+  which a new clinic's first install needs). Manifest and list carry the
+  channel.
+- **Stable only after beta:** sign onto stable is refused unless the version
+  was signed onto beta here and beta's published release is this version or
+  later (`promotionProblem`), so a database package never reaches stable first.
+- **Publishing to R2** (scripts/r2.mjs): S3 API with Signature V4 (checked
+  against AWS's published example), only with all four `WIVO_R2_*` settings
+  in the environment, else refused with nothing sent. Only the channel's paths
+  may be written; each object gets its cache rule. Order: version files, then
+  `updates.json`, then `latest.yml`, on stable `Wivo-Setup.exe` last; each read
+  back from updates.wivodent.com. No phone-branch instruction for the shared
+  build.
+- **The build** (scripts/build-shared.mjs, `npm run dist:shared`,
+  scripts/electron-builder.shared.cjs): every clinic value set empty so the
+  root `.env` cannot supply it, build id `wivo`, no secret variable passed on;
+  then the bundle and the package are scanned (scripts/shared-build.mjs
+  `sharedBundleProblems`): no `*.supabase.co` address and no key except the
+  Wivo Network's public ones and the test copy's address (lib/testCopy.ts names
+  it to refuse it), no secret. Output `dist-wivo/Wivo-Setup-<v>.exe`, feed
+  `updates.wivodent.com/stable`. A real `electron-vite build` with this
+  environment was scanned here: 141 files, nothing found (not packaged).
+- `wivo` is no clinic id (clinics/wivo.json is refused).
+
+**Licences on the shared channel** (make-license.mjs `--publish-shared`,
+publish-licence.mjs)
+- Refused before the key is asked: no connection, an organisation that is not
+  a UUID, production's database, a file key, `--publish` with it.
+- Judged with the app's rules against what is published there; ordered by
+  `seq` (docs/OPEN-QUESTIONS.md, 2: all readers are new builds); a licence that
+  would move installed apps to another database is refused.
+- Always written to `releases/wivo/licences/<org>.json`; uploaded and read
+  back only with the R2 settings.
+
+**`wivo-update`** (supabase/functions/_shared/wivoUpdate.ts)
+- `WIVO_BUILD=wivo` reads the shared channel (`sourcesFromEnv`, no repository
+  needed); `WIVO_CHANNEL` may be `beta` (needs sql/172). Function code changes
+  only in comments and `channelFromEnv`; redeploying it changes nothing for a
+  project with Dentiks's secrets.
+
+**Migration (written, not applied)**
+- **sql/172_beta_channel.sql:** `wivo_instance.channel` may be `stable`,
+  `beta` or `test`. No new table or function; nothing changes on an existing
+  project (a channel is set once). Check: sql/maintenance/check-beta-channel.sql.
+  Schema check regenerated. Test: sql/test/betaChannel.test.ts.
+
+**Also fixed:** shared/i18n/noSqlInstructions.test.ts failed on
+src/renderer/src/dev/updatesPreview.tsx (a migration file name as a string in
+the step-2 preview); the preview builds it from parts now.
+
+**What Kevin does and tests**
+1. **Nothing changes now:** `npm run dev:test` and the next Dentiks release
+   (`--clinic dentiks`) work as before; Settings → Updates on a Dentiks machine
+   still names `github.com/Wivodent/wivo-dentiks-releases`.
+2. **Apply sql/172** on the test copy when convenient (on its own, then
+   `notify pgrst, 'reload schema';`), then sql/maintenance/check-beta-channel.sql
+   (all `ok`) and `schema_check.sql` (no rows). Dentiks gets it with its next
+   database package.
+3. **Cloudflare, once** (docs/UPDATES-CHANNEL.md §4): bucket `wivo-updates`,
+   custom domain `updates.wivodent.com`, r2.dev off, no CORS, no cache rule
+   that overrides the origin, an R2 token for that one bucket (Object Read &
+   Write) kept only in your password manager. Then the read-only `curl` checks
+   of §4.
+4. **Decide** docs/OPEN-QUESTIONS.md 6 (main's CI still publishes) and 7 (beta
+   for databases) before the first shared release.
+5. **M0, when you choose** (docs/UPDATES-CHANNEL.md §5): a fresh demo project
+   with `WIVO_BUILD=wivo`, `WIVO_CHANNEL=beta`; `npm run release -- --channel
+   beta --first`, sign, publish with the `WIVO_R2_*` settings in the window; a
+   licence with `--channel beta --publish-shared`; a test machine installs
+   `dist-wivo/Wivo-Setup-<v>.exe`, connects, and updates twice; `updater.log`
+   says `build wivo: updates from https://updates.wivodent.com/beta`. Only then
+   stable.
+
+**Not in this step (later)**
+- The bridge release and Dentiks's move (M0–M7): queue step 5.
+- CI publishing nothing (OPEN-QUESTIONS 6), and CLAUDE.md's Branches text.
+- Showing the desktop's channel (Stable/Beta) in Settings → Updates.
+- The Worker for `<slug>.wivodent.com` and `/connection` (§4.4).
+- Moving a clinic's database between channels (it is fixed once).
+
+**Open questions** (docs/OPEN-QUESTIONS.md): 6, the shared build from `main`
+while main's CI publishes; 7, the beta channel for databases (sql/172). Item 2
+notes that `--publish-shared` orders by `seq`.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

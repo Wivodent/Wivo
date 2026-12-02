@@ -37,9 +37,10 @@ import { autoUpdater } from 'electron-updater'
 import { appendFileSync, readFileSync, writeFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import type { UpdateInfo, UpdateState, UpdaterSplashState } from '../types/update'
-import { BUILD, CLINIC_SOURCE, SOURCES, feedUrlFor, releaseCheckDeps, verifyDownloadedApp } from './releaseCheck'
-import { PINNED_ROOTS, limitedFetcher } from '../../shared/release/release'
+import { BUILD, CLINIC_SOURCE, SOURCES, feedUrlFor, floorFileFor, releaseCheckDeps, verifyDownloadedApp } from './releaseCheck'
+import { PINNED_ROOTS, desktopChannel, limitedFetcher, type Channel } from '../../shared/release/release'
 import { checkDeliveredLicence } from './licenceDelivery'
+import { licensedBoot } from './license'
 import { checkReleaseMinimum, isBelow, storedMinimum, type MinimumStatus } from './releaseMinimum'
 import { confirmDatabase, isSchemaName, mustWait, stagedMarker, stagedState, type StagedUpdate } from './databaseWait'
 
@@ -215,7 +216,45 @@ function closeSplash(): void {
 }
 
 // ── Shared wiring ────────────────────────────────────────────────────────────
-let configuredOnce = false
+/**
+ * This desktop's channel: the licence's (stable or beta) for the shared build,
+ * read at every check so a new licence moves it; `stable` for every other
+ * build (shared/release desktopChannel).
+ */
+function channel(): Channel {
+  try {
+    return desktopChannel(BUILD, licensedBoot().channel)
+  } catch {
+    return 'stable'
+  }
+}
+
+const floorPath = (c: Channel): string => join(app.getPath('userData'), floorFileFor(c))
+
+/** The feed electron-updater was last pointed at (null: package.json's own). */
+let pointedAt: string | null = null
+
+/**
+ * Point electron-updater at this build's feed for the current channel. A
+ * clinic's own installer reads its own release, never main's GitHub
+ * releases (docs/RELEASE.md); the shared build reads updates.wivodent.com on
+ * its licence's channel. Set here as well as in its app-update.yml, so the
+ * build id alone decides.
+ */
+function pointFeed(): void {
+  const feed = feedUrlFor(BUILD, CLINIC_SOURCE, channel())
+  if (!feed || feed === pointedAt) return
+  autoUpdater.setFeedURL({ provider: 'generic', url: feed })
+  log('INFO', `build ${BUILD}: updates from ${feed}`)
+  pointedAt = feed
+}
+
+/** Every check goes through here, so the feed follows the licence's channel. */
+function checkNow(): ReturnType<typeof autoUpdater.checkForUpdates> {
+  pointFeed()
+  return autoUpdater.checkForUpdates()
+}
+
 /** When the feed last answered, for Settings (null: not yet this session). */
 let lastCheckedAt: string | null = null
 
@@ -233,15 +272,7 @@ function configure(): void {
     error: (...a: unknown[]) => log('ERROR', ...a),
     debug: (...a: unknown[]) => log('DEBUG', ...a),
   } as never
-  // A clinic's own installer reads its own release, never main's
-  // GitHub releases (docs/RELEASE.md). Set here as well as in its
-  // app-update.yml, so the build id alone decides.
-  const feed = feedUrlFor(BUILD, CLINIC_SOURCE)
-  if (feed) {
-    autoUpdater.setFeedURL({ provider: 'generic', url: feed })
-    if (!configuredOnce) log('INFO', `build ${BUILD}: updates from ${feed}`)
-  }
-  configuredOnce = true
+  pointFeed()
   // Lets a non-packaged run talk to a feed, for testing. Off unless asked.
   if (process.env['WIVO_UPDATER_DEV'] === '1') {
     autoUpdater.forceDevUpdateConfig = true
@@ -261,7 +292,8 @@ async function signedByWivo(file: string | undefined, version: string): Promise<
     return { ok: false }
   }
   try {
-    const r = await verifyDownloadedApp(file, version, releaseCheckDeps(join(app.getPath('userData'), 'release-floor.json'), app.getVersion()))
+    const c = channel()
+    const r = await verifyDownloadedApp(file, version, releaseCheckDeps(floorPath(c), app.getVersion(), c))
     if (r.ok) {
       log('INFO', r.checked ? `${version}: Wivo's signature checks out (build ${BUILD})` : `${version}: not checked, no root keys pinned yet`)
       if (r.schema) log('INFO', `${version} expects the database at ${r.schema}`)
@@ -426,7 +458,7 @@ function runInstall(from: string, to: string): Promise<boolean> {
     // autoDownload off for THIS path: we want to drive the download ourselves
     // so the progress guard above can abandon it.
     autoUpdater.autoDownload = false
-    withTimeout(autoUpdater.checkForUpdates(), CHECK_MS, 'check')
+    withTimeout(checkNow(), CHECK_MS, 'check')
       .then(result => {
         if (!result || !result.isUpdateAvailable) {
           log('INFO', 'nothing to install at launch')
@@ -481,8 +513,8 @@ function checkMinimum(): void {
   if (TEST_MODE) return
   const before = minimumStatus()
   void checkReleaseMinimum({
-    pinned: PINNED_ROOTS, sources: SOURCES, fetch: limitedFetcher(fetch), channel: 'stable', build: BUILD,
-    statePath: minimumPath(), floorPath: join(app.getPath('userData'), 'release-floor.json'), now: () => new Date(),
+    pinned: PINNED_ROOTS, sources: SOURCES, fetch: limitedFetcher(fetch), channel: channel(), build: BUILD,
+    statePath: minimumPath(), floorPath: floorPath(channel()), now: () => new Date(),
   }).then(r => {
     if ('refused' in r) {
       if (r.refused !== 'not_pinned' && r.refused !== 'no_source' && r.refused !== minimumLogged) {
@@ -499,7 +531,7 @@ function checkMinimum(): void {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('wivo:release-minimum', now)
     }
     if (now.below && !before.below && autoUpdater.isUpdaterActive() && lastState.stage !== 'ready') {
-      void autoUpdater.checkForUpdates().catch(() => {})
+      void checkNow().catch(() => {})
     }
   }).catch(err => log('ERROR', 'minimum version check failed', err))
 }
@@ -562,8 +594,8 @@ export function wireUpdater(): void {
       : { stage: 'failed', code: 'downloadFailed', message: 'The update could not be downloaded.' })
   })
 
-  setTimeout(() => void autoUpdater.checkForUpdates().catch(() => {}), FIRST_CHECK_MS)
-  setInterval(() => void autoUpdater.checkForUpdates().catch(() => {}), EVERY_MS)
+  setTimeout(() => void checkNow().catch(() => {}), FIRST_CHECK_MS)
+  setInterval(() => void checkNow().catch(() => {}), EVERY_MS)
 }
 
 // ── IPC ──────────────────────────────────────────────────────────────────────
@@ -579,7 +611,7 @@ export function registerUpdaterIpc(): void {
   // Settings → Updates: where this installer's updates come from, and whether
   // they must be Wivo's signed releases. Public facts only.
   ipcMain.handle('wivo:update-info', (): UpdateInfo => {
-    const feed = feedUrlFor(BUILD, CLINIC_SOURCE)
+    const feed = feedUrlFor(BUILD, CLINIC_SOURCE, channel())
     return {
       build: BUILD,
       source: feed ? new URL(feed).host + new URL(feed).pathname.replace(/\/releases\/download\/stable$/, '') : null,
@@ -624,7 +656,7 @@ export function registerUpdaterIpc(): void {
       return
     }
     try {
-      await autoUpdater.checkForUpdates()
+      await checkNow()
     } catch (err) {
       log('WARN', 'manual check failed', err)
       pushState({ stage: 'failed', code: 'checkFailed', message: 'The update check failed.' })

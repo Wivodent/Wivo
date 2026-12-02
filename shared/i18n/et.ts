@@ -2979,6 +2979,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'dbUpdate.channel': "Kanal",
   'dbUpdate.channelStable': "Stabiilne",
   'dbUpdate.channelTest': "Test",
+  'dbUpdate.channelBeta': "Beeta",
   'dbUpdate.list': "Uuenduste nimekiri",
   'dbUpdate.listFresh': "Kehtiv (nr {serial}), kuni {date}",
   'dbUpdate.listExpired': "Aegus {date} (nr {serial}): uuendused ootavad",

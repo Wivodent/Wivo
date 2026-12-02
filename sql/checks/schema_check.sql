@@ -476,7 +476,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.visits.visits_patient_id_fkey', 'FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE SET NULL'),
     ('constraint', 'public.visits.visits_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.visits.visits_staatus_valid', 'CHECK ((staatus = ANY (ARRAY[''planeeritud''::text, ''saabunud''::text, ''toimunud''::text, ''ei_tulnud''::text, ''tuhistatud''::text])))'),
-    ('constraint', 'public.wivo_instance.wivo_instance_channel_check', 'CHECK ((channel = ANY (ARRAY[''stable''::text, ''test''::text])))'),
+    ('constraint', 'public.wivo_instance.wivo_instance_channel_check', 'CHECK ((channel = ANY (ARRAY[''stable''::text, ''beta''::text, ''test''::text])))'),
     ('constraint', 'public.wivo_instance.wivo_instance_id_check', 'CHECK (id)'),
     ('constraint', 'public.wivo_instance.wivo_instance_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id)'),
     ('constraint', 'public.wivo_instance.wivo_instance_pkey', 'PRIMARY KEY (id)'),

@@ -15,8 +15,10 @@
  * sql/120; adopt_approval, sql/170).
  *
  * Function secrets (docs/CLINIC-ROLLOUT.md):
- *   WIVO_BUILD, WIVO_RELEASES_REPO   where the signed list is read, as the desktop of that build reads it;
- *   WIVO_CHANNEL                     `test` for a test project's new instance, else `stable`;
+ *   WIVO_BUILD, WIVO_RELEASES_REPO   where the signed list is read, as the desktop of that build reads it
+ *                                    (WIVO_BUILD=wivo: the shared channel, updates.wivodent.com, no repository);
+ *   WIVO_CHANNEL                     `test` for a test project's new instance, `beta` for a shared-channel
+ *                                    beta clinic (sql/172), else `stable`;
  *   WIVO_SETUP_SECRET                a first install only; deleted right after it.
  * None is a key to anything: the address is not trusted (signatures are), and
  * the setup secret opens only the first install of an empty project.

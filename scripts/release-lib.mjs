@@ -81,7 +81,10 @@ export const HOTFIX_BRANCH = /^hotfix-(\d+\.\d+\.\d+)$/
  * Null when a clinic's release may be built from this branch and tree; else
  * why not (docs/RELEASE.md §1, "Which branch").
  *
- * `testing`, as always: a clean tree. A hotfix branch `hotfix-X.Y.Z` too, but
+ * `home`: the branch releases are built from: `testing` for a clinic's,
+ * `main` for the shared build's (docs/PLAN-SELF-SERVE-ONBOARDING.md §5.4).
+ *
+ * `home`, as always: a clean tree. A hotfix branch `hotfix-X.Y.Z` too, but
  * only when (1) X.Y.Z is package.json's version, (2) the branch contains the
  * commit the published release was built from, (3) the version is above the
  * published one, (4) the tree is clean. A hotfix exists to change a published
@@ -93,13 +96,17 @@ export const HOTFIX_BRANCH = /^hotfix-(\d+\.\d+\.\d+)$/
  * statement does not carry a commit. `containsPublished`: `git merge-base
  * --is-ancestor <publishedCommit> HEAD`.
  */
-export function releaseBranchProblem({ branch, version, clean, published, publishedCommit, containsPublished, compareVersions }) {
+export function releaseBranchProblem({ branch, version, clean, published, publishedCommit, containsPublished, compareVersions, home = 'testing' }) {
   if (!clean) return 'the working tree has changes; commit them first, so the release is a known commit'
-  if (branch === 'testing') return null
+  if (branch === home) return null
   const m = HOTFIX_BRANCH.exec(branch ?? '')
-  if (!m) return `the branch is "${branch}"; a clinic's releases are built from testing, or from a hotfix branch hotfix-X.Y.Z (docs/RELEASE.md §1)`
+  if (!m) {
+    return home === 'main'
+      ? `the branch is "${branch}"; the shared build's releases are built from main, or from a hotfix branch hotfix-X.Y.Z (docs/UPDATES-CHANNEL.md §5)`
+      : `the branch is "${branch}"; a clinic's releases are built from testing, or from a hotfix branch hotfix-X.Y.Z (docs/RELEASE.md §1)`
+  }
   if (m[1] !== version) return `the branch is ${branch} but package.json says ${version}; a hotfix branch is named after the version it releases (rename the branch or the version)`
-  if (!published) return `a hotfix builds on a published release, and nothing is published yet; build the first release from testing`
+  if (!published) return `a hotfix builds on a published release, and nothing is published yet; build the first release from ${home}`
   if (compareVersions(version, published) <= 0) return `${branch} releases ${version}, but ${published} is already published; a hotfix must be above it`
   if (!publishedCommit) return `cannot tell which commit ${published} was built from (its release.json is missing or names no commit); a hotfix must start from that commit, so it is refused`
   if (!containsPublished) return `${branch} does not contain ${publishedCommit.slice(0, 10)}, the commit ${published} was built from; start the hotfix from that commit (git switch -c ${branch} ${publishedCommit.slice(0, 10)})`
@@ -243,11 +250,11 @@ export function unsafeMigrations(files, transactionSafe) {
  * they run). `manual_only`: an approver installs it; automatic installs are
  * not built yet (decided 2026-11-05).
  */
-export function manifestPayload({ keyId, version, now, files, fromMin }) {
+export function manifestPayload({ keyId, version, now, files, fromMin, channel = 'stable' }) {
   return {
     v: 1,
     key_id: keyId,
-    channel: 'stable',
+    channel,
     version,
     from_min: fromMin,
     created_at: now.toISOString(),
@@ -281,7 +288,7 @@ export function packageEntry({ manifest, file, bytes, note, brings }) {
  * once). The minimum desktop version is `minVersion` (from nextMinimum):
  * none when null.
  */
-export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null, database = null }) {
+export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null, database = null, channel = 'stable' }) {
   const versions = previous?.versions ?? []
   if (database && versions.some(e => e.version === database.version)) {
     throw new Error(`the list already names a database package ${database.version}; a version is published once`)
@@ -289,7 +296,7 @@ export function indexPayload({ keyId, serial, now, days, app, previous, minVersi
   return {
     v: 1,
     key_id: keyId,
-    channel: 'stable',
+    channel,
     serial,
     generated_at: now.toISOString(),
     expires: new Date(now.getTime() + days * 86_400_000).toISOString(),
@@ -309,7 +316,7 @@ export function minimumLine(minimum, previous) {
   return `Minimum version: ${minimum}${change}. A desktop below it shows "Please update Wivo" and saves nothing until it updates.`
 }
 
-/** The release statement the app key signs: this installer, for this clinic's build (its id). */
+/** The release statement the app key signs: this installer, for this clinic's build (its id), or the shared build's (`wivo`). */
 export function appPayload({ keyId, version, file, sha512, size, schema, now, build }) {
   if (!build || build === 'main') throw new Error('a clinic release names its clinic')
   return { v: 1, key_id: keyId, version, file, sha512, size, created_at: now.toISOString(), build, ...(schema ? { schema } : {}) }
@@ -328,3 +335,21 @@ export function uploadPlan({ installer, blockmap, pkg = null, list, feed, repo }
 }
 
 export const releaseUrl = (repo, file) => `https://github.com/${repo}/releases/download/${RELEASE_TAG}/${file}`
+
+// ─── The shared channel (docs/UPDATES-CHANNEL.md) ─────────────────────────────
+
+/**
+ * Null when `version` may be signed onto `stable` on the shared channel; else
+ * why not (docs/PLAN-SELF-SERVE-ONBOARDING.md §5.3): a release reaches stable
+ * only after it was signed onto beta on this machine
+ * (releases/wivo/<version>/beta/updates.json) and beta's published release is
+ * this version or a later one. So a database package never reaches stable
+ * before beta has had it. Beta itself needs nothing before it.
+ */
+export function promotionProblem({ channel, version, signedOnBeta, betaPublished, compareVersions }) {
+  if (channel !== 'stable') return null
+  if (!signedOnBeta) return `${version} was never signed onto beta here (releases/wivo/${version}/beta/). A release reaches stable only after beta: npm run release:sign -- --channel beta first`
+  if (!betaPublished) return `nothing is published on beta (or it can't be reached), so ${version} cannot be promoted from it`
+  if (compareVersions(betaPublished, version) < 0) return `beta has ${betaPublished}, not ${version} yet: publish ${version} on beta first (npm run release:publish -- --channel beta)`
+  return null
+}

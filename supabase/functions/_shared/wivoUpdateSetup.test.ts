@@ -313,10 +313,21 @@ describe('where wivo-update reads its list (its function secrets)', () => {
     expect(sourcesFromEnv(env({ WIVO_BUILD: 'main', WIVO_RELEASES_REPO: 'Wivodent/wivo-dentiks-releases' }))).toEqual(release.UPDATE_SOURCES)
   })
 
+  it("WIVO_BUILD=wivo: the shared channel, whatever repository is set; Dentiks's secrets read exactly what they read before", () => {
+    expect(sourcesFromEnv(env({ WIVO_BUILD: 'wivo' }))).toEqual(['https://updates.wivodent.com'])
+    expect(sourcesFromEnv(env({ WIVO_BUILD: 'wivo', WIVO_RELEASES_REPO: 'Wivodent/wivo-dentiks-releases' }))).toEqual(['https://updates.wivodent.com'])
+    expect(release.listAddress(sourcesFromEnv(env({ WIVO_BUILD: 'wivo' }))[0], channelFromEnv(env({ WIVO_CHANNEL: 'beta' }))))
+      .toBe('https://updates.wivodent.com/beta/updates.json')
+    expect(sourcesFromEnv(env({ WIVO_BUILD: 'dentiks', WIVO_RELEASES_REPO: 'Wivodent/wivo-dentiks-releases' })))
+      .toEqual(['https://github.com/Wivodent/wivo-dentiks-releases/releases/download'])
+  })
+
   it('the channel, the functions address and the public key, from the platform\'s values', () => {
     expect(channelFromEnv(env({}))).toBe('stable')
     expect(channelFromEnv(env({ WIVO_CHANNEL: 'test' }))).toBe('test')
-    expect(channelFromEnv(env({ WIVO_CHANNEL: 'beta' }))).toBe('stable')
+    // The shared channel's beta (sql/172); anything else stays stable.
+    expect(channelFromEnv(env({ WIVO_CHANNEL: 'beta' }))).toBe('beta')
+    expect(channelFromEnv(env({ WIVO_CHANNEL: 'nightly' }))).toBe('stable')
     expect(functionsUrlFromEnv(env({ SUPABASE_URL: 'https://abc.supabase.co/' }))).toBe('https://abc.supabase.co/functions/v1')
     expect(functionsUrlFromEnv(env({ SUPABASE_URL: 'http://abc.supabase.co' }))).toBeNull()
     const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')

@@ -45,6 +45,10 @@ wivo-2.0-spec.md or an approved plan.
      build step 4) may use `seq` from the start (its readers are all new
      builds), which is what the plan intends; and whether §8.4's sentence about
      older desktops should be corrected.
+   - **Step 3 (the shared channel) built the plan's intent:** `make-license.mjs
+     … --publish-shared` orders two licences of one day by `seq`, because only
+     shared builds (`wivo`) read `licences/<org>.json`. The per-clinic feed
+     (`--publish --clinic`) still keeps the day rule.
 
 3. **Read-only checks before an install** (step 2, database packages)
    - **Context.** docs/DB-UPDATES-PLAN.md §4 says: "Before each install: the
@@ -95,3 +99,45 @@ wivo-2.0-spec.md or an approved plan.
      package installed by Kevin in Settings → Updates, once the test copy has
      adopted" (Kevin applies it), and whether the test copy should stay on
      Dentiks's list (`WIVO_BUILD=dentiks`) or get a test channel of its own.
+
+6. **The shared build is released from `main`, while main's CI still publishes**
+   (step 3, the shared channel)
+   - **Context.** Plan §5.4 (decided 2026-12-02): the release tool builds the
+     shared build from `main` (with `testing` merged and the version bump the
+     last commit), and §13 row 4 lists "CI publishes nothing" in the same step.
+     Today `.github/workflows/build.yml` still builds `main` and publishes an
+     unsigned installer to `Wivodent/Wivo` on every push with a new version
+     (CLAUDE.md, Branches: "A push to `main` with a new version in package.json
+     publishes the desktop update to every machine"). So the first shared
+     release's version bump on `main` would also publish main's own installer.
+   - **Built (conservative default).** Nothing in CI or CLAUDE.md changed. The
+     release tool's `--channel` accepts only `main` or a hotfix branch, as the
+     plan says, and publishes nothing by itself without the R2 settings. Main's
+     builds still read package.json's GitHub feed (build `main`), so they never
+     read the shared channel, and the shared build never reads GitHub.
+   - **To decide.** When CI stops publishing (decision 12, RIGA-GO-LIVE.md B2):
+     before the first `--channel beta` release (M0), which is what the plan's
+     order implies, or later; and CLAUDE.md's Branches sentence about a version
+     bump on `main` then changes (Kevin applies it).
+
+7. **The beta channel for a clinic's database needed a migration (sql/172)**
+   (step 3, the shared channel)
+   - **Context.** Plan §13 row 4 says the shared channel needs no migration.
+     But §5.1 and §5.3 put database packages on `beta` too ("a database package
+     never reaches stable before beta has installed it"), and decision 9 keeps
+     `beta` for "the desktop channel (and its database packages)". A clinic's
+     database follows one channel, fixed in `wivo_instance.channel`, whose
+     check (sql/119) allows only `stable` and `test`. Without a change, a
+     project set up with `WIVO_CHANNEL=beta` would fail at adopt or the first
+     install, and a beta desktop would wait for a database update its database
+     could never get.
+   - **Built (conservative default).** sql/172 (written, not applied) widens
+     the check to `stable`, `beta`, `test` and nothing else; no other change,
+     and nothing changes on any existing project (a channel is set once, when
+     the instance is made). `wivo-update` accepts `WIVO_CHANNEL=beta`.
+     Without sql/172 applied, nothing is different from before.
+   - **To decide.** Whether beta clinics' databases should follow beta (what is
+     built, and what M0 needs for its demo project), or whether beta should be
+     for desktops only, with every database on stable; then sql/172 is simply
+     never applied anywhere, and beta desktops must only get releases whose
+     `schema` stable already has.

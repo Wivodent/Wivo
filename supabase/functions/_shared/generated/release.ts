@@ -90,9 +90,18 @@ export interface ManifestFile {
 
 /**
  * Which clinics a package or list is for. A `test` package (the two test
- * projects, §8) never installs on a clinic that follows `stable`.
+ * projects, §8) never installs on a clinic that follows `stable`. `beta` is
+ * the shared channel's early desktops and their databases
+ * (docs/PLAN-SELF-SERVE-ONBOARDING.md §5.3): a list or package signed for one
+ * channel is refused on every other, so a stable desktop never takes a beta
+ * release, nor the reverse.
  */
-export type Channel = 'stable' | 'test'
+export type Channel = 'stable' | 'beta' | 'test'
+
+/** Every channel a list or package may name. */
+export const CHANNELS: readonly Channel[] = ['stable', 'beta', 'test']
+
+export const isChannel = (v: unknown): v is Channel => typeof v === 'string' && (CHANNELS as readonly string[]).includes(v)
 
 /** An update package: what it contains, and from which version it updates. */
 export interface Manifest {
@@ -402,7 +411,7 @@ export async function checkSigned<K extends 'manifest' | 'index' | 'app'>(
   if (isRevoked(trust, keyId, signedSha256)) return { ok: false, reason: 'revoked' }
   if (kind === 'manifest') {
     const m = s.payload as Manifest
-    if (m.channel !== 'stable' && m.channel !== 'test') return { ok: false, reason: 'malformed' }
+    if (!isChannel(m.channel)) return { ok: false, reason: 'malformed' }
     if (!isVersion(m.version) || !isVersion(m.from_min)) return { ok: false, reason: 'bad_version' }
     if (!Array.isArray(m.files) || !m.files.every(f => isPackagePath(f.path) && /^[0-9a-f]{64}$/.test(f.sha256))) {
       return { ok: false, reason: 'bad_path' }
@@ -470,14 +479,62 @@ export function clinicReleaseSource(repo: unknown): string | null {
 }
 
 /**
- * Where a build's desktop reads its updates: main's, UPDATE_SOURCES; a
- * clinic's, its own releases (`clinicSource`, from clinicReleaseSource) and
- * nothing else. A clinic's build without one reads nothing, so installs
- * nothing.
+ * The shared build (docs/PLAN-SELF-SERVE-ONBOARDING.md §3.2, §5): one
+ * installer for every clinic, with no address, key or organisation inside.
+ * Only the release tool's `--channel` makes it (scripts/build-shared.mjs sets
+ * MAIN_VITE_WIVO_BUILD=wivo), and only `wivo-update` with WIVO_BUILD=wivo reads
+ * its channel. This id is the switch: main's build (`npm run dist`, CI) and a
+ * clinic's (`--clinic dentiks`) never read the shared channel.
+ */
+export const SHARED_BUILD = 'wivo'
+
+/**
+ * The shared channel (§5.1, §5.2: Cloudflare R2 behind Wivo's own domain):
+ * `<source>/<channel>/updates.json`, `latest.yml`, the installers and the
+ * database packages, for `stable` and `beta`; and each clinic's licence at
+ * `<source>/licences/<org>.json` (§8.5). The address is not trusted: every
+ * file is checked against Wivo's signatures, as from GitHub.
+ */
+export const SHARED_SOURCE = 'https://updates.wivodent.com'
+
+/** The channels the shared build's desktops follow (the licence's `channel`). `test` is never one. */
+export const SHARED_CHANNELS: readonly Channel[] = ['stable', 'beta']
+
+/**
+ * The desktop's channel: the licence's, for the shared build only. Every
+ * other build (main's, a clinic's own) is `stable`, whatever its licence says.
+ */
+export function desktopChannel(build: string, licenceChannel: unknown): Channel {
+  return build === SHARED_BUILD && licenceChannel === 'beta' ? 'beta' : 'stable'
+}
+
+/**
+ * Where a build's desktop reads its updates: main's, UPDATE_SOURCES; the
+ * shared build's, the shared channel; a clinic's, its own releases
+ * (`clinicSource`, from clinicReleaseSource) and nothing else. A clinic's
+ * build without one reads nothing, so installs nothing.
  */
 export function updateSourcesFor(build: string, clinicSource: string | null = null): string[] {
   if (build === MAIN_BUILD) return [...UPDATE_SOURCES]
+  if (build === SHARED_BUILD) return [SHARED_SOURCE]
   return clinicSource ? [clinicSource] : []
+}
+
+const ORG_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * A clinic's licence on the shared channel (§8.5): `licences/<org>.json`,
+ * the organisation's UUID in lower case. Null for anything that is not a
+ * UUID, so no other path can be asked for.
+ */
+export function sharedLicencePath(org: unknown): string | null {
+  return typeof org === 'string' && ORG_ID.test(org) ? `licences/${org.toLowerCase()}.json` : null
+}
+
+/** The full address of a clinic's licence on the shared channel, or null. */
+export function sharedLicenceAddress(source: string, org: unknown): string | null {
+  const path = sharedLicencePath(org)
+  return path ? `${source.replace(/\/+$/, '')}/${path}` : null
 }
 
 /**

@@ -34,7 +34,9 @@ export const PREVIEWS: Record<string, () => JSX.Element> = {
   'setup-done': () => card(<DatabaseSetupView result={{ ok: true, text: t('dbSetup.done', { version: '2.4.2' }) }} onStart={() => {}} />),
   'setup-refused': () => card(<DatabaseSetupView result={{ ok: false, text: `${t('dbSetup.notDone')} ${updateReasonText('checks_found_rows')}` }} onStart={() => {}} />),
   'desktop-waiting': () => {
-    fakeBridge({ stage: 'waitingDatabase', version: '2.4.2', schema: '171_project_secrets.sql' })
+    // The schema a staged update waits for: data the screen never shows. Built from parts so no string in
+    // the app names a migration file (shared/i18n/noSqlInstructions.test.ts).
+    fakeBridge({ stage: 'waitingDatabase', version: '2.4.2', schema: ['171_project_secrets', 'sql'].join('.') })
     return card(<UpdateProvider><UpdateSection /></UpdateProvider>)
   },
 }

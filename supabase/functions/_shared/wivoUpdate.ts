@@ -52,7 +52,7 @@ export interface Updater {
   pinned: RootKey[]
   /** Where the signed list is published (sourcesFromEnv): tried in order. */
   sources: string[]
-  /** The channel a new instance follows (adopt, first install). `stable` unless WIVO_CHANNEL says `test`. */
+  /** The channel a new instance follows (adopt, first install). `stable` unless WIVO_CHANNEL says `test` or `beta`. */
   channel?: Channel
   /** This project's functions address (from SUPABASE_URL), for the scheduled jobs. */
   functionsUrl?: string | null
@@ -86,14 +86,16 @@ export type Env = (name: string) => string | undefined
  * Where this project's `wivo-update` reads Wivo's signed list, from its
  * function secrets, exactly as the desktop of the same build reads it
  * (shared/release updateSourcesFor):
- *   WIVO_BUILD          the clinic's build id (`dentiks`), or `main`;
- *   WIVO_RELEASES_REPO  a clinic's releases repository (clinics/<id>.json).
+ *   WIVO_BUILD          the clinic's build id (`dentiks`), `wivo` (the shared
+ *                       channel, updates.wivodent.com, onboarding 5), or `main`;
+ *   WIVO_RELEASES_REPO  a clinic's releases repository (clinics/<id>.json);
+ *                       not read for `wivo`.
  * Not a build id, or a clinic's build without a repository: no source, so
  * nothing is fetched and nothing installs. The address is not trusted (the
  * signatures, the channel and the serial floor are), so changing these
- * changes only where lists are fetched, never what is accepted. The shared
- * channel (onboarding 5, `updates.wivodent.com`) plugs in here by config: a
- * build whose sources shared/release knows.
+ * changes only where lists are fetched, never what is accepted. Which of the
+ * shared channel's lists (stable or beta) is the instance's channel
+ * (channelFromEnv, set once when the instance is made).
  */
 export function sourcesFromEnv(env: Env): string[] {
   const build = env('WIVO_BUILD')?.trim()
@@ -101,8 +103,17 @@ export function sourcesFromEnv(env: Env): string[] {
   return release.updateSourcesFor(build, release.clinicReleaseSource(env('WIVO_RELEASES_REPO')?.trim()))
 }
 
-/** The channel a new instance follows: `test` only when WIVO_CHANNEL says so. */
-export const channelFromEnv = (env: Env): Channel => (env('WIVO_CHANNEL')?.trim() === 'test' ? 'test' : 'stable')
+/**
+ * The channel a new instance follows: `test` or `beta` only when WIVO_CHANNEL
+ * says so, else `stable`. `beta` is the shared channel's (WIVO_BUILD=wivo,
+ * onboarding 5.3) and needs sql/172 in the project; a clinic's own releases
+ * publish only `stable`, so a `beta` instance there would find no list and
+ * install nothing.
+ */
+export function channelFromEnv(env: Env): Channel {
+  const v = env('WIVO_CHANNEL')?.trim()
+  return v === 'test' || v === 'beta' ? v : 'stable'
+}
 
 /** `https://<ref>.supabase.co` → its functions address. Null for anything that isn't https. */
 export function functionsUrlFromEnv(env: Env): string | null {

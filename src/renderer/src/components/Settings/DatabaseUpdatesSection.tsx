@@ -48,7 +48,7 @@ export function DatabaseUpdatesSection() {
         <dt className="text-ink-muted">{t('dbUpdate.installedLabel')}</dt>
         <dd className="text-ink tabular-nums">{status.installed ? `${status.installed.version} · ${when(status.installed.at)}` : '–'}</dd>
         <dt className="text-ink-muted">{t('dbUpdate.channel')}</dt>
-        <dd className="text-ink">{status.channel === 'test' ? t('dbUpdate.channelTest') : t('dbUpdate.channelStable')}</dd>
+        <dd className="text-ink">{status.channel === 'test' ? t('dbUpdate.channelTest') : status.channel === 'beta' ? t('dbUpdate.channelBeta') : t('dbUpdate.channelStable')}</dd>
         <dt className="text-ink-muted">{t('dbUpdate.list')}</dt>
         <dd className={status.stale ? 'text-amber-600' : 'text-ink'}>
           {status.list
