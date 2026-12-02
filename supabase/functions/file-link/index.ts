@@ -3,6 +3,7 @@
  *
  *   { fileId }                → a 60-second download link
  *   { jobId, previews: true } → the job's ready previews, 300-second links
+ *   { patientFileId }         → a file of the patient, not of a job (sql/183), 60 s
  *
  * The work and the order of the checks are in ../_shared/fileLink.ts (tested):
  * the second factor and the person's rights, checked by the database AS THE

@@ -17,7 +17,11 @@
  * else the database gives none, and the copy says they are left out. The
  * consent history (patient_consents, sql/180), the patient's sex, language
  * and preferred doctor (sql/181) and each visit's teeth (sql/182) where the
- * database has them.
+ * database has them. The patient's own files (patient_files, sql/183): listed
+ * in the document and put in the ZIP (files/patient/...), each fetched
+ * through file-link like a job's file, so each has its own audit entry under
+ * the patient. The tooth history (tooth_history, sql/184): every entry and
+ * correction, never who wrote it.
  * sql/test/patientTablesInCopy.test.ts fails for a table about a patient that
  * this copy neither reads nor exempts with a reason.
  *
@@ -33,6 +37,8 @@ import { useAuth } from '../../context/AuthContext'
 import type { Patient, PatientHealth } from '../../types/patient'
 import { fetchPatientHealth, healthAccess, healthTableMissing, readHealthRow } from '../../lib/patientHealth'
 import { CONSENT_COLUMNS, consentsTableMissing, type PatientConsent } from '../../lib/patientConsents'
+import { TOOTH_HISTORY_COLUMNS, toothHistoryMissing, type ToothHistoryRow } from '../../lib/toothHistory'
+import { patientFilesMissing } from '../../lib/patientFiles'
 import type { PermissionKey } from '@shared/permissions'
 import type { Job } from '../../types/job'
 import type { Visit } from '../../types/visit'
@@ -40,13 +46,13 @@ import type { InvoiceFull, Payment } from '../../types/invoice'
 import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
 import {
-  NO_PLANS, exportDocument, ownRecords, type ExportFile, type ExportPlan, type ExportPlanItem, type ExportPlanOption, type ExportPlanPayment,
+  NO_PLANS, exportDocument, ownRecords, type ExportFile, type ExportPatientFile, type ExportPlan, type ExportPlanItem, type ExportPlanOption, type ExportPlanPayment,
   type ExportPlans, type ExportPlanSnapshot, type ExportPlanVisit, type ExportRecords, type ExportShare,
 } from './patientExportData'
 import { describeError } from './errors'
 import { t } from '@/lib/i18n'
 import type { Lang } from '@shared/i18n'
-import { fileDownloadUrl } from '../../lib/fileLink'
+import { fileDownloadUrl, patientFileUrl } from '../../lib/fileLink'
 
 export function PatientExport({ patient }: { patient: Patient }) {
   const { clinic } = useAuth()
@@ -68,7 +74,9 @@ export function PatientExport({ patient }: { patient: Patient }) {
       const health = await fetchHealth(patient.id, perms.can)
       const consents = await fetchConsents(patient.id)
       const preferredDoctorName = await fetchDoctorName(patient.preferred_doctor_id)
-      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles, health: health.health, consents })
+      const patientFiles = await fetchPatientFiles(patient.id)
+      const toothHistory = await fetchToothHistory(patient.id)
+      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles, health: health.health, consents, patientFiles, toothHistory })
       const files = records.files
       const entries: ZipEntry[] = []
       for (const f of files) {
@@ -76,6 +84,12 @@ export function PatientExport({ patient }: { patient: Patient }) {
         const res = await fetch(await fileDownloadUrl(f.file_id, f.file_name))
         if (!res.ok) throw new Error(`${res.status}`)
         entries.push({ name: `files/${f.file_name}`, data: new Uint8Array(await res.arrayBuffer()) })
+      }
+      for (const f of records.patientFiles ?? []) {
+        // The patient's own files (sql/183): file-link too, each with its audit entry under the patient.
+        const res = await fetch(await patientFileUrl(f.id))
+        if (!res.ok) throw new Error(`${res.status}`)
+        entries.push({ name: `files/patient/${f.file_name}`, data: new Uint8Array(await res.arrayBuffer()) })
       }
       const lang: Lang = clinic?.default_language ?? 'et'
       const html = exportDocument(patient, records, {
@@ -166,6 +180,23 @@ async function fetchConsents(patientId: string): Promise<PatientConsent[]> {
   if (error && consentsTableMissing(error)) return []
   if (error) throw error
   return (data ?? []) as PatientConsent[]
+}
+
+/** The patient's own stored files (sql/183), by the patient's id; none before 183. Never the storage path. */
+async function fetchPatientFiles(patientId: string): Promise<ExportPatientFile[]> {
+  const { data, error } = await supabase.from('patient_files').select('id, patient_id, kind, teeth, taken_on, file_name, uploaded_at')
+    .eq('patient_id', patientId).is('deleted_at', null).not('completed_at', 'is', null)
+  if (error && patientFilesMissing(error)) return []
+  if (error) throw error
+  return (data ?? []) as ExportPatientFile[]
+}
+
+/** The tooth history (sql/184), by the patient's id; none before 184. */
+async function fetchToothHistory(patientId: string): Promise<ToothHistoryRow[]> {
+  const { data, error } = await supabase.from('tooth_history').select(TOOTH_HISTORY_COLUMNS).eq('patient_id', patientId)
+  if (error && toothHistoryMissing(error)) return []
+  if (error) throw error
+  return (data ?? []) as ToothHistoryRow[]
 }
 
 /** The preferred doctor's name (sql/181): a member of the clinic, by id. */

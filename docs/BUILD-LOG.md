@@ -1863,3 +1863,203 @@ patient-details-edit, patient-tooth (now with its visits and "+ Visit on
 - An installed 2.4.0 against the test copy: the patient list and card open;
   saving a phone number keeps sex, language and doctor; the calendar opens;
   moving or editing a visit keeps its teeth.
+
+---
+
+## Step 6c: patient card, patient files, tooth history, the time slider
+
+**Built on `testing`. Migrations sql/183 and sql/184 written, not applied.**
+Plan: docs/PLAN-PATIENT-CARD.md, "What needs a migration" 5, 7 and 8. Tests:
+397 files, 4 791 tests green; both typechecks clean. Nothing deployed,
+nothing connected to any project. Not in this step: the clinical visit note
+by tooth (ROADMAP-2.5 T1), the internal note (waits for the lawyer).
+
+**1. Files of the patient, not of a job (sql/183)**
+- `patient_files`: kind (xray, opg, photo, consent, other), the teeth it
+  shows (FDI, optional), the day it was taken or signed (optional, not in the
+  future), sha256, size, type, `file_name` made by the database
+  (`opg_2026-11-30_7c1e09aa.jpg`: the kind, the day, a short id; never the
+  name on the computer, which may name the patient), `storage_path`,
+  uploaded by / at, completed, deleted by / at. `org_id` is the patient's
+  clinic.
+- **Storage: the job files' private bucket `job-files`, under
+  `patients/<clinic>/<patient>/<file id>`** (as sql/138 put Network order
+  files under `client-orders/`). No new bucket, so no new bucket setting; the
+  500 MB limit and the privacy are the job files'. One new insert policy,
+  `patient_files_insert`: only a path this user registered and has not
+  filled (`patient_upload_slot_open`). No select, update or delete policy
+  (sql/137's rule): nobody signed in reads, signs, replaces or removes an
+  object through the API.
+- **Upload** through the app's upload queue (`enqueuePatientUpload`): cleaned
+  like a job's file (fileClean: all photo metadata off; DICOM untouched),
+  `register_patient_file` (rights, the name, the path, an `upload` audit
+  entry) -> resumable upload to that path -> `confirm_patient_file`.
+- **Download only through `file-link`** (`{ patientFileId }`, new in
+  `_shared/fileLink.ts`): `request_patient_file_download` AS THE USER (the
+  rights, a `download` audit entry under the patient with the file's id and
+  kind, a two-minute grant as a record), then `patient_file_name`, then the
+  service key signs 60 s. The viewer (images, PDFs) and Save use it.
+- **Rights:** list and download `patients.read`; add and delete
+  `patients.write`; the patient's clinic only; never a patient-role login;
+  `has_mfa()` in every function besides `ensure_mfa_policies()` on the table;
+  the app only selects the table (no insert, update or delete grant).
+- **Retention as the job files' (sql/072, 089):** Delete marks the file
+  (`delete_patient_file`, a `file_deleted` audit entry with the kind, never
+  the name); the row and the object stay. Deleting the patient sets
+  `patient_id` to null and keeps both, shown to nobody (OPEN-QUESTIONS 28).
+- Realtime publication; `lock_anon_functions()`.
+
+**2. A tooth's history (sql/184)**
+- `tooth_history`: per tooth (FDI), `happened_on` with `date_precision`
+  (day, month, year: "2019"), `source` (note, imported: from before Wivo),
+  `state` (crown, veneer, inlay, implant, bridge, denture, treated, missing,
+  healthy; optional), `material` (optional), `body`, `amends`, `struck`,
+  `created_at` / `created_by` / `created_by_name` (the database's clock and
+  person, whatever the app sends; the name kept, no foreign key, as sql/180).
+- **Append-only:** select and insert only; a trigger refuses every update
+  and delete for everyone (owner, service key, SQL Editor) except the
+  cascade of the patient's or clinic's deletion. A correction is a new entry
+  whose `amends` names the chain's first entry (a correction of a
+  correction is set to the same original), on the same patient and tooth;
+  `struck` (entered in error) only as a correction; an entry must say
+  something (a state or a text).
+- RLS: read `patients.read`, write `patients.write`; another clinic, a
+  patient-role login, anon, a password-only session nothing;
+  `ensure_mfa_policies()`; realtime. `patient_teeth.markus` stays the hand
+  mark's note. Not the visit note by tooth (T1); nothing suggests a
+  treatment.
+
+**3. The time slider (no migration of its own)**
+- `mouthOn(day, ...)` beside `mouthToday` (one core, `buildMouth`): only jobs
+  received by then, finished only if finished by then (done date, fitted,
+  handed over; a finished job with no day counts from the day it came in),
+  history entries dated by then (their newest correction; a struck one
+  nothing), hand marks set by then (their last change, OPEN-QUESTIONS 29).
+  `mouthToday` now also draws history entries with a state: "Crown,
+  metal-ceramic . 2019 . imported" takes 46 from 2019 until a later job.
+- `mouthDays`: a stop on every day something happened (jobs in and
+  finished, history entries, marks, visits on teeth), Today the last.
+- Mouth & history: the slider over the map ("Mouth on 20 Jun 2019"), Today;
+  on a past day the tooth's card shows what had happened by then ("Then:
+  Crown"), entries as they stood then, and offers no hand mark, new job,
+  visit or note. "Show plan" still draws the plan over the map shown.
+
+**4. The app**
+- **A tooth's card is one timeline**, newest first: its jobs, its visits
+  (step 6b) and its history entries (`toothTimeline`, pure). An entry shows
+  what (state, material), the text, the day by its precision, "imported",
+  "Corrected" with "Earlier versions", or struck through "Entered in
+  error"; who wrote it and when. With `patients.write`: **+ Note on 21**
+  (a note, or from before Wivo with the date to the year, what the tooth had,
+  the material), **Correct** (a new entry naming it) and **Mark as entered
+  in error** (asked first). The tooth's files: its jobs' and the patient's
+  own that show it.
+- **Details & visits, Files:** the patient's own files (kind, day, teeth,
+  name; open in the viewer or save, both through file-link; delete with
+  `patients.write`, asked first), the add form (kind, the day, teeth) for
+  `patients.write`, the upload progress, and **+ N from jobs** opening the
+  job files by job as before. A database without sql/183 shows only the
+  files from jobs, as before.
+- **"Export for the patient":** the patient's files listed (kind, day,
+  teeth) and in the ZIP under `files/patient/`, each fetched through
+  file-link (its own audit entry, after the export's own entry); the tooth
+  history (every entry, imported, corrected with the earlier version,
+  struck; never who wrote it). `patient_files` and `tooth_history` are in
+  sql/test/patientTablesInCopy.test.ts's READ list.
+- The audit log names a patient file's kind for upload, download and delete.
+- Settings' migration list probes both tables.
+- i18n: 63 new keys in en, et and ru.
+- Dev: chart preview states patient-tooth-history, patient-time,
+  patient-files (fixtures in dev/previewPatient).
+
+**Old builds (2.4.0 on Dentiks)** never read either table; the new storage
+policy only adds a way to fill a registered path; nothing they do changes.
+An app of this step on a database without 183/184 works as before (the
+tables answer "missing": no Files block of its own, no notes, the slider
+still works on jobs and marks).
+
+**Tests:** `sql/test/patientFiles.test.ts` (11: the name and path made by
+the database, audited; an upload only to the person's open slot, confirm
+needs the bytes, a filled slot closed; no read, update or delete of an
+object for anyone signed in; patients.read lists, cannot add or delete;
+another clinic, a patient login, anon, aal1 nothing; the download only
+through the function, audited, a grant on record, not before the bytes, no
+audit without the right; delete marks, keeps row and object, once; bad
+values; the patient's deletion keeps the rows and objects, shown to nobody;
+the storage policies; realtime and the read-only check),
+`sql/test/toothHistory.test.ts` (11: who and when the database's; imported
+entries; corrections to the chain's first; same patient and tooth only;
+patients.read / .write; leaks; append-only for the API, the owner, the
+service role and the SQL Editor; bad values and future dates; an account's
+deletion keeps who wrote; the patient's deletion cascades; patient_teeth
+unchanged; the read-only check), `fileLink.test.ts` (2 new),
+`filesOnlyFileLink.test.ts`, `realtimePublication.test.ts`,
+`patientTablesInCopy.test.ts`, the harness (a sample text for the new check),
+`components/Patients/mouthOn.test.ts` (9), `patientFilesHistory.test.tsx`
+(17: chains, dates, the timeline on a day, the card, + Note and Correct only
+with patients.write and sql/184, the files on a tooth, a past day, the form,
+the slider, the Files block with and without patients.write and sql/183,
+typed teeth, file-link only, the wiring), `patientExport.test.ts` (4 new),
+`patientDetails.test.tsx` (the visits on the timeline), `uploadQueue.test.ts`
+(1 new), `auditSearch.test.ts` (1 new).
+
+**Screenshots** (the chart preview, `PORT=5197
+STATES=patient-tooth-history,patient-time,patient-files,patient-mouth npm run
+chart:shots`, into docs/chart-preview/, not tracked), Light and Contrast.
+
+**Kevin, to apply (test copy first, each on its own)**
+1. `sql/183_patient_files.sql`, then `notify pgrst, 'reload schema';`;
+   `sql/maintenance/check-patient-files.sql`: every `ok` true.
+2. `sql/184_tooth_history.sql`, then the reload;
+   `sql/maintenance/check-tooth-history.sql`.
+   (`sql/checks/schema_check.sql` and `trigger_check.sql` are regenerated
+   with both.)
+3. **Deploy `file-link`** to the test copy
+   (`supabase functions deploy file-link --project-ref <test copy ref>`):
+   until then the patient's files upload and list but open, save and the
+   access copy say "not available yet".
+4. **Storage, in the dashboard (nothing to change, only to check):** the
+   bucket `job-files` is still **private** (Public off) with its 500 MB
+   limit; Storage -> Policies on `objects` shows for it only INSERT
+   policies (`job_files_insert`, `order_files_insert`,
+   `patient_files_insert`) and the restrictive `mfa_required`: no SELECT,
+   UPDATE or DELETE policy. The read-only check tests the same.
+
+**Kevin, to test (`npm run dev:test`)**
+- Details & visits, Files: as a doctor add an OPG (day yesterday) and an
+  X-ray of 21, 22; they list with their kind and day; open the X-ray (the
+  viewer), save the OPG; the audit log has "Upload" and "Download" under
+  the patient with the kind, never the file name. Delete the OPG: gone from
+  the list; the audit log has the deletion. "+ N from jobs" opens the job
+  files as before.
+- A technician with View patients only: lists and opens the files; no add
+  form, no delete.
+- Mouth & history, tooth 21: the X-ray is in "Files for 21"; "+ Note on 21",
+  write "Sensitive to cold", save: it is on the timeline with your name;
+  Correct it: "Corrected", "Earlier versions (1)"; another computer sees it
+  live. From before Wivo on 46: year 2016, Crown, metal-ceramic: 46 turns
+  crown on the map (unless a later job is on it). Mark an entry as entered
+  in error: struck through, still there.
+- The time slider: move it back; the title says "Mouth on ..."; later jobs
+  are gone or "in production" if not finished then; a tooth's card shows
+  only what had happened by then; Today brings the mouth back. "Show plan"
+  still works.
+- "Export for the patient": the files listed, and in the ZIP under
+  `files/patient/`; the tooth history with "From before Wivo", corrections
+  and struck entries; no name of who wrote them.
+- An installed 2.4.0 against the test copy: the patient card, uploads on a
+  job and job file downloads work as before.
+
+### Step 6 closed: its migrations, in apply order
+
+Each on its own, then `notify pgrst, 'reload schema';`, then its read-only
+check (test copy first; a clinic gets them from the signed package):
+1. `sql/179_patient_health.sql` (first `check-patient-health-access.sql`),
+   then `check-patient-health.sql`
+2. `sql/180_patient_consents.sql`, `check-patient-consents.sql`
+3. `sql/181_patient_fields.sql`, `check-patient-fields.sql`
+4. `sql/182_visit_teeth.sql`, `check-visit-teeth.sql`
+5. `sql/183_patient_files.sql`, `check-patient-files.sql`, then deploy
+   `file-link`
+6. `sql/184_tooth_history.sql`, `check-tooth-history.sql`
+Treatment plans (migration 6 of the plan) are sql/175-178 (docs/PLAN-TREATMENT-PLAN.md).

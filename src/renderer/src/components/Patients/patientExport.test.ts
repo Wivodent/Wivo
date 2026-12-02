@@ -284,3 +284,58 @@ describe('treatment plans in the copy', () => {
     expect(src).toContain("can('treatment_plans.read')")
   })
 })
+
+describe('the patient\'s own files and the tooth history in the copy (step 6c, sql/183, 184)', () => {
+  const pf = (id: string, patient_id: string, kind: 'opg' | 'xray' | 'consent', file_name: string, teeth: number[] = []) =>
+    ({ id, patient_id, kind, teeth, taken_on: '2026-11-30', file_name, uploaded_at: '2026-12-01T09:00:00Z' })
+  const th = (id: string, patient_id: string, fields: Record<string, unknown>) => ({
+    id, patient_id, fdi: 21, happened_on: '2026-11-20', date_precision: 'day' as const, source: 'note' as const, state: null, material: null, body: '',
+    amends: null, struck: false, created_at: '2026-11-20T10:00:00Z', created_by: 'WRITER-ID', created_by_name: 'WRITER-NAME', ...fields,
+  })
+  const withMore: ExportRecords = {
+    ...raw,
+    patientFiles: [pf('pf1', ME, 'opg', 'opg_2026-11-30_aaaa1111.jpg'), pf('pf2', ME, 'xray', 'xray_2026-11-30_bbbb2222.jpg', [21, 22]),
+      pf('pf3', 'p-other-1', 'consent', 'OTHER-PATIENT-FILE.pdf')],
+    toothHistory: [
+      th('h1', ME, { happened_on: '2019-01-01', date_precision: 'year', source: 'imported', state: 'crown', material: 'metal-ceramic' }),
+      th('h2', ME, { body: 'Sensitive to cold' }),
+      th('h3', ME, { body: 'Sensitive to cold and heat', amends: 'h2', created_at: '2026-11-25T10:00:00Z' }),
+      th('h4', ME, { fdi: 36, body: 'WRONG ENTRY', happened_on: '2020-02-02' }),
+      th('h5', ME, { fdi: 36, amends: 'h4', struck: true, happened_on: '2020-02-02', created_at: '2026-11-26T10:00:00Z' }),
+      th('h9', 'p-other-2', { body: 'OTHER-PATIENT-HISTORY' }),
+    ],
+  }
+
+  it('ownRecords keeps only hers, by id; never who wrote an entry', () => {
+    const r = ownRecords(ME, withMore)
+    expect(r.patientFiles!.map(f => f.id)).toEqual(['pf1', 'pf2'])
+    expect(r.toothHistory!.map(h => h.id)).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'])
+    expect(r.toothHistory!.every(h => h.created_by === null && h.created_by_name === null)).toBe(true)
+    expect(ownRecords('', withMore).patientFiles).toEqual([])
+  })
+
+  it('the document lists her files (what, day, teeth) and every history entry: imported, corrected with the earlier version, struck', () => {
+    const html = exportDocument(patient, withMore, opts)
+    for (const s of ['patient/opg_2026-11-30_aaaa1111.jpg', 'patient/xray_2026-11-30_bbbb2222.jpg', 'OPG', 'X-ray', '21, 22',
+      'Tooth history', 'From before Wivo', 'Crown · metal-ceramic', '>2019<', 'Sensitive to cold and heat', 'Corrected 25.11.2026',
+      'Before the correction', 'Sensitive to cold', 'WRONG ENTRY', 'Marked as entered in error 26.11.2026', 'mine_xray.jpg']) expect(html, s).toContain(s)
+    for (const s of ['OTHER-PATIENT-FILE', 'OTHER-PATIENT-HISTORY', 'WRITER-NAME', 'WRITER-ID']) expect(html, s).not.toContain(s)
+  })
+
+  it('none: "None." for the history; the files section as before', () => {
+    const html = exportDocument(patient, raw, opts)
+    expect(html).toMatch(/Tooth history<\/h2>\s*<p class="muted">None\.<\/p>/)
+    expect(html).toContain('mine_xray.jpg')
+  })
+
+  it('the export reads both by the patient\'s id, and fetches each file of hers through file-link (an audit entry each)', () => {
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toMatch(/from\('patient_files'\)\.select\('id, patient_id, kind, teeth, taken_on, file_name, uploaded_at'\)\s*\.eq\('patient_id', patientId\)/)
+    expect(src).toMatch(/from\('tooth_history'\)\.select\(TOOTH_HISTORY_COLUMNS\)\.eq\('patient_id', patientId\)/)
+    expect(src).toContain('await fetch(await patientFileUrl(f.id))')
+    expect(src).toContain('`files/patient/${f.file_name}`')
+    expect(src).not.toMatch(/storage_path|storage\.from/)
+    // The audit row of the export itself comes first (patient_export), before any file is fetched.
+    expect(src.indexOf("supabase.rpc('patient_export'")).toBeLessThan(src.indexOf('fetchPatientFiles(patient.id)'))
+  })
+})

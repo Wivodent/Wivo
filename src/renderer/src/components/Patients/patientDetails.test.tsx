@@ -180,11 +180,13 @@ describe('visits on a tooth (sql/182)', () => {
     expect(visitsOnTooth(visits, { id: 'p1', nimi: 'Anna Aavik' }, 11)).toEqual([])
   })
 
-  it('the tooth\'s card lists them, and offers "+ Visit on 21"', () => {
+  it('the tooth\'s card lists them on its timeline (step 6c), and offers "+ Visit on 21"', () => {
     const html = renderToStaticMarkup(<ToothCard tooth={21} entries={[]} kind={null} mark={null} patientId="p1" orderRefs={new Map()}
       onJobClick={() => {}} onError={() => {}} visits={visitsOnTooth(visits, { id: 'p1', nimi: 'Anna Aavik' }, 21)}
       onVisitClick={() => {}} onNewVisit={() => {}} />)
-    expect(html).toContain(t('patients.toothVisits', { n: 21 }))
+    expect(html).toContain('data-tooth-timeline')
+    expect(html).toContain('data-tooth-visits')
+    expect(html.match(/data-tooth-visit=/g)).toHaveLength(3)
     expect(html).toContain('Crown fit')
     expect(html).toContain(t('patients.visitOnTooth', { n: 21 }))
     const none = renderToStaticMarkup(<ToothCard tooth={21} entries={[]} kind={null} mark={null} patientId="p1" orderRefs={new Map()}

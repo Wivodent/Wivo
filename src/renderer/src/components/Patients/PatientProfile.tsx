@@ -6,6 +6,8 @@ import { EMPTY_HEALTH, type HealthField, type HealthNotes, type Patient, type Pa
 import { useUpdatePatient, useDeletePatient } from '../../hooks/usePatients'
 import { usePatientHealth, useSavePatientHealth, useMarkHealthChecked } from '../../hooks/usePatientHealth'
 import { usePatientConsents, useRecordConsent } from '../../hooks/usePatientConsents'
+import { usePatientFiles, useDeletePatientFile } from '../../hooks/usePatientFiles'
+import { useToothHistory, useAddToothEntry } from '../../hooks/useToothHistory'
 import { healthAccess, healthChanged, healthNotesOf } from '../../lib/patientHealth'
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { jobsForPatient, buildOrderRefs, patientStats } from './derive'
@@ -20,7 +22,7 @@ import { PersonalPanel } from './PersonalPanel'
 import { ConsentPanel } from './ConsentPanel'
 import { PatientMouthTab } from './PatientMouthTab'
 import { PatientTabs, type PatientTab } from './PatientTabs'
-import { PatientFilesPanel } from './PatientFilesPanel'
+import { PatientFilesPanel, usePatientFileOpener } from './PatientFilesPanel'
 import { InvoicesPanel } from './InvoicesPanel'
 import { NotesPanel } from './NotesPanel'
 import { LastModifiedPanel } from './LastModifiedPanel'
@@ -163,6 +165,14 @@ export function PatientProfile({
   // The consents (sql/180): read with patients.read, recorded with patients.write.
   const consentsQ = usePatientConsents(patient.id)
   const recordConsent = useRecordConsent()
+  // The patient's own files (sql/183): patients.read to see, patients.write to add and delete.
+  const canWritePatient = perms.can('patients.write')
+  const filesQ = usePatientFiles(patient.id)
+  const deleteFile = useDeletePatientFile()
+  const fileOpener = usePatientFileOpener(message => onError(new Error(message)))
+  // A tooth's history (sql/184): patients.read to see, patients.write to add a note or a correction.
+  const historyQ = useToothHistory(patient.id)
+  const addToothEntry = useAddToothEntry()
   const health: HealthView = {
     see: access.see, edit: editing ? editHealth : access.edit, check: access.check, recordsCheck: access.see && !legacy, extras: healthExtras,
     notes: healthRow ? healthNotes : null,
@@ -319,7 +329,11 @@ export function PatientProfile({
               onJobClick={onJobClick} onRevisionClick={onRevisionClick} onNewJob={onNewJob} onError={onError}
               plan={plans.on ? shownPlan : null} onPlanTooth={plans.write ? teeth => setBuilder({ planId: null, teeth }) : undefined}
               visits={canVisits ? allVisits : undefined} onVisitClick={canBook ? v => setVisitForm({ visit: v }) : undefined}
-              onNewVisit={canBook && teethOn ? teeth => setVisitForm({ visit: null, teeth }) : undefined} />
+              onNewVisit={canBook && teethOn ? teeth => setVisitForm({ visit: null, teeth }) : undefined}
+              toothHistory={historyQ.data?.supported ? historyQ.data.rows : undefined}
+              onAddToothEntry={historyQ.data?.supported && canWritePatient ? e => addToothEntry.mutateAsync({ ...e, patientId: patient.id }) : undefined}
+              patientFiles={filesQ.data?.supported ? filesQ.data.files : undefined}
+              onOpenPatientFile={f => fileOpener.open(f, filesQ.data?.files ?? [])} />
           )}
         </div>
 
@@ -360,13 +374,17 @@ export function PatientProfile({
                     onNew={plans.write ? () => setBuilder({ planId: null }) : undefined} />
                 )}
                 {money && <InvoicesPanel stats={stats} payments={patientPayments} />}
-                <PatientFilesPanel jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick} />
+                <PatientFilesPanel patientId={patient.id} jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick}
+                  own={filesQ.data} canAdd={canWritePatient && !!filesQ.data?.supported}
+                  onDelete={canWritePatient ? f => deleteFile.mutateAsync({ fileId: f.id, patientId: patient.id }) : undefined} />
                 <LastModifiedPanel patient={patient} patientJobs={patientJobs} />
               </div>
             </>
           )}
         </div>
       </div>
+
+      {fileOpener.viewer}
 
       {builder && plans.on && (
         <PlanBuilder key={builder.planId ?? `new-${builder.teeth?.join(',') ?? ''}`} patient={patient} patientJobs={patientJobs} planId={builder.planId}

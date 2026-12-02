@@ -30,6 +30,10 @@ const READ = [
   'patient_health',
   // sql/180: the consent history (the day, which, given or withdrawn, how, when recorded; never who recorded it).
   'patient_consents',
+  // sql/183: the patient's own files (listed in the document; the files themselves in the ZIP, each download audited).
+  'patient_files',
+  // sql/184: the tooth history (every entry, corrections and struck ones too; never who wrote it).
+  'tooth_history',
 ]
 
 /** In no copy, and why. Adding a line here is a decision: write the reason a patient's copy does without it. */

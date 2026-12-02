@@ -137,6 +137,14 @@ describe('an edit (sql/114), as the log shows it', () => {
     expect(d).not.toContain('preferred_doctor_id')
   })
 
+  it('sql/183: a file of the patient added, downloaded or deleted: what it is, under the patient, never its name', () => {
+    for (const action of ['upload', 'download', 'file_deleted']) {
+      const e = edit({ patient_file: 'f-1', kind: 'opg', size: 10 }, { action, object: `patient:${MARI}`, job_code: null })
+      expect(describeEntry(e)).toBe(t('patients.fileKindOpg'))
+      expect(entryPatient(e)).toBe(MARI)
+    }
+  })
+
   it('the tooth chart: the tooth, its status in words', () => {
     const e = edit({ tooth: 16, changes: { staatus: { old: null, new: 'ravi' }, markus: 'changed' } }, { object: `patient:${MARI}`, job_code: null })
     expect(describeEntry(e)).toBe(`${t('audit.tooth', { n: 16 })}: ${t('auditField.toothStatus')} ${t('audit.toothUnmarked')} → ${t('audit.toothTreatment')}, ${t('audit.fieldChanged', { field: t('auditField.note') })}`)

@@ -7,6 +7,8 @@
 import type { Job } from '../types/job'
 import type { PatientTooth } from '../types/teeth'
 import type { Visit } from '../types/visit'
+import type { ToothHistoryRow } from '../lib/toothHistory'
+import type { PatientFile } from '../lib/patientFiles'
 import { t } from '@/lib/i18n'
 
 export const PREVIEW_PATIENT_ID = 'preview-patient'
@@ -69,3 +71,26 @@ export const fileTypeLabel = (type: string): string => ({
   design: t('files.typeDesign'), other: t('files.typeOther'), ct: t('files.typeCt'), project: t('files.typeProject'),
 } as Record<string, string>)[type] ?? type
 export type JobFileRow = (typeof FILES)[string][number]
+
+/** Anna's tooth history (sql/184): an imported crown on 46, on 21 an imported crown (2019), a note corrected once, a struck entry. */
+export const PREVIEW_TOOTH_HISTORY: ToothHistoryRow[] = [
+  { id: 'th1', patient_id: PREVIEW_PATIENT_ID, fdi: 46, happened_on: '2016-01-01', date_precision: 'year', source: 'imported', state: 'crown', material: 'Metal-ceramic',
+    body: 'From the previous clinic card.', amends: null, struck: false, created_at: '2026-11-02T09:00:00Z', created_by: 'd1', created_by_name: 'Dr. Meeme Luks' },
+  { id: 'th2', patient_id: PREVIEW_PATIENT_ID, fdi: 21, happened_on: '2012-01-01', date_precision: 'year', source: 'imported', state: 'treated', material: null,
+    body: 'Root canal treatment, as the patient remembers it.', amends: null, struck: false, created_at: '2026-11-02T09:01:00Z', created_by: 'd1', created_by_name: 'Dr. Meeme Luks' },
+  { id: 'th3', patient_id: PREVIEW_PATIENT_ID, fdi: 21, happened_on: '2026-11-20', date_precision: 'day', source: 'note', state: null, material: null,
+    body: 'Sensitive to cold.', amends: null, struck: false, created_at: '2026-11-20T10:40:00Z', created_by: 'd1', created_by_name: 'Dr. Meeme Luks' },
+  { id: 'th4', patient_id: PREVIEW_PATIENT_ID, fdi: 21, happened_on: '2026-11-20', date_precision: 'day', source: 'note', state: null, material: null,
+    body: 'Sensitive to cold and to biting; the patient asked to wait with the bridge.', amends: 'th3', struck: false, created_at: '2026-11-21T08:15:00Z', created_by: 'd2', created_by_name: 'Dr. Liis Kask' },
+  { id: 'th5', patient_id: PREVIEW_PATIENT_ID, fdi: 21, happened_on: '2024-05-01', date_precision: 'month', source: 'imported', state: 'missing', material: null,
+    body: '', amends: null, struck: false, created_at: '2026-11-02T09:02:00Z', created_by: 'd1', created_by_name: 'Dr. Meeme Luks' },
+  { id: 'th6', patient_id: PREVIEW_PATIENT_ID, fdi: 21, happened_on: '2024-05-01', date_precision: 'month', source: 'imported', state: null, material: null,
+    body: '', amends: 'th5', struck: true, created_at: '2026-11-02T09:03:00Z', created_by: 'd1', created_by_name: 'Dr. Meeme Luks' },
+]
+
+/** Anna's own files (sql/183): an OPG, an X-ray of 21-22, a signed consent. */
+export const PREVIEW_PATIENT_FILES: PatientFile[] = [
+  { id: 'pf1', patient_id: PREVIEW_PATIENT_ID, kind: 'opg', teeth: [], taken_on: '2026-11-03', file_name: 'opg_2026-11-03_7c1e09aa.jpg', size: 2400000, mime_type: 'image/jpeg', uploaded_at: '2026-11-03T09:30:00Z', uploaded_by: 'd1' },
+  { id: 'pf2', patient_id: PREVIEW_PATIENT_ID, kind: 'xray', teeth: [21, 22], taken_on: '2026-11-20', file_name: 'xray_2026-11-20_51b0d2f3.jpg', size: 380000, mime_type: 'image/jpeg', uploaded_at: '2026-11-20T10:45:00Z', uploaded_by: 'd1' },
+  { id: 'pf3', patient_id: PREVIEW_PATIENT_ID, kind: 'consent', teeth: [], taken_on: '2026-10-01', file_name: 'consent_2026-10-01_0f9e3b21.pdf', size: 120000, mime_type: 'application/pdf', uploaded_at: '2026-10-01T09:06:00Z', uploaded_by: 'f1' },
+]

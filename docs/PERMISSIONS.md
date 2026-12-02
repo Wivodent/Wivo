@@ -306,6 +306,24 @@ docs/PLAN-PATIENT-CARD.md, "What needs a migration" 2-4. No new permission.
   rules: `visits.read` / `visits.write`, no patient-role login. A tooth's card
   lists visits only for `visits.read`.
 
+## sql/183-184: patient files, tooth history (step 6c)
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 5 and 7. No new permission.
+
+- **`patient_files` (sql/183):** listed and downloaded with `patients.read`,
+  added and deleted with `patients.write`, in the patient's clinic, never by
+  a patient-role login, another clinic, anon or a password-only session. The
+  app only selects the table; every write goes through
+  `register_patient_file` / `confirm_patient_file` / `delete_patient_file`.
+  A download only through the `file-link` Edge Function
+  (`request_patient_file_download`, as the user: the rights and an audit
+  entry under the patient), never a storage read policy. Delete marks the
+  file; it is kept, as a job's (OPEN-QUESTIONS 27, 28).
+- **`tooth_history` (sql/184):** read with `patients.read`, written with
+  `patients.write`. Append-only like `patient_consents`: no update or delete
+  grant, a trigger refusing both for everyone except the patient's or the
+  clinic's deletion; a correction is a new entry naming the original.
+
 ## The lawyer's answers that touch permissions (2026-11-05)
 
 All eight are in docs/ARCHITECTURE-INSTANCES.md ("The lawyer's answers", L1–L8). These three decide who may do what:

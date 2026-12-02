@@ -54,7 +54,8 @@ import type { PatientConsent } from '../lib/patientConsents'
 import { EMPTY_HEALTH, type PatientInput } from '../types/patient'
 import { buildOrderRefs } from '../components/Patients/derive'
 import type { Patient } from '../types/patient'
-import { PREVIEW_JOBS, PREVIEW_PATIENT_ID, PREVIEW_VISITS } from './previewPatient'
+import { PREVIEW_JOBS, PREVIEW_PATIENT_FILES, PREVIEW_PATIENT_ID, PREVIEW_TOOTH_HISTORY, PREVIEW_VISITS } from './previewPatient'
+import { PatientFilesPanel } from '../components/Patients/PatientFilesPanel'
 import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
 import { buildFlow, mergeNodes, nodeStates, setNodeSkipped, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
@@ -92,8 +93,10 @@ interface Preview {
     /** The tooth menu open on this tooth. */
     menu?: number
   }
-  /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open. */
-  patient?: { tooth?: number }
+  /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open; `day`: the time slider on that day. */
+  patient?: { tooth?: number; day?: string }
+  /** Details & visits' Files block (sql/183): the patient's own files and "+ N from jobs". */
+  files?: true
   /** The patient card's health notes panel (sql/179): with patients.health, or without it. */
   health?: 'shown' | 'hidden'
   /** Details & visits, step 6b (sql/180-181): Personal, Consent (history open) and Health; `edit`: in Edit. */
@@ -174,6 +177,9 @@ export const PREVIEWS: Record<string, Preview> = {
   'patient-health': { title: 'Patient card, Details & visits: the health notes with patients.health, last checked, Mark checked', kase: EMPTY_CASE, mode: 28, health: 'shown' },
   'patient-health-hidden': { title: 'Patient card, Details & visits: patients.read without patients.health (no note reaches the app)', kase: EMPTY_CASE, mode: 28, health: 'hidden' },
   'patient-tooth': { title: 'Patient card, Mouth & history: tooth 21 (the 2019 crown, the bridge in production), its visits (step 6b), its files and New job', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
+  'patient-tooth-history': { title: 'Patient card, Mouth & history (step 6c): tooth 21, one timeline of jobs, visits and history entries (imported, corrected, struck), its files, + Note on 21', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
+  'patient-time': { title: 'Patient card, Mouth & history (step 6c): the time slider on 20 Jun 2019 (the 2019 crown on 21 finished, the imported crown on 46), tooth 21 then', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21, day: '2019-06-20' } },
+  'patient-files': { title: 'Patient card, Details & visits (step 6c): the own files of the patient (OPG, X-ray of 21-22, signed consent), adding one, + N from jobs', kase: EMPTY_CASE, mode: 28, files: true },
   'patient-details': { title: 'Patient card, Details & visits (step 6b): Personal (sex, language, preferred doctor), consents with their history, health with anticoagulants and smoker', kase: EMPTY_CASE, mode: 28, details: {} },
   'patient-details-edit': { title: 'Patient card, Details & visits (step 6b) in Edit: sex, language, preferred doctor, anticoagulants, smoker; recording a consent', kase: EMPTY_CASE, mode: 28, details: { edit: true } },
   'visit-teeth': { title: 'Visit form (step 6b): the optional teeth picker, 21 and 22 picked', kase: EMPTY_CASE, mode: 28, visitTeeth: [21, 22] },
@@ -256,6 +262,16 @@ function Page() {
       </main>
     )
   }
+  if (p.files) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page min-h-screen space-y-4 px-6 py-5">
+          <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <FilesPreview />
+        </div>
+      </main>
+    )
+  }
   if (p.details) {
     return (
       <main className="theme-page min-h-screen bg-bg">
@@ -291,7 +307,7 @@ function Page() {
       <main className="theme-page min-h-screen bg-bg">
         <div className="theme-page min-h-screen space-y-4 px-6 py-5">
           <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
-          <PatientPreview tooth={p.patient.tooth} />
+          <PatientPreview tooth={p.patient.tooth} day={p.patient.day} />
         </div>
       </main>
     )
@@ -368,6 +384,20 @@ function DetailsPreview({ edit }: { edit: boolean }) {
   )
 }
 
+/** Details & visits' Files block (sql/183): the patient's own files beside "+ N from jobs". */
+function FilesPreview() {
+  const [client] = useState(() => new QueryClient())
+  const refs = useMemo(() => buildOrderRefs({ id: PREVIEW_PATIENT_ID, nimi: 'Anna Sample' } as Patient, PREVIEW_JOBS), [])
+  return (
+    <QueryClientProvider client={client}>
+      <div className="max-w-md">
+        <PatientFilesPanel patientId={PREVIEW_PATIENT_ID} jobs={PREVIEW_JOBS} orderRefs={refs} onJobClick={() => {}}
+          own={{ supported: true, files: PREVIEW_PATIENT_FILES }} canAdd onDelete={async () => {}} />
+      </div>
+    </QueryClientProvider>
+  )
+}
+
 /** The visit form's teeth picker, open. */
 function VisitTeethPreview({ teeth }: { teeth: number[] }) {
   const [picked, setPicked] = useState(teeth)
@@ -375,7 +405,7 @@ function VisitTeethPreview({ teeth }: { teeth: number[] }) {
 }
 
 /** The patient card's tabs and its Mouth & history tab, on made-up jobs (dev/previewPatient). */
-function PatientPreview({ tooth }: { tooth?: number }) {
+function PatientPreview({ tooth, day }: { tooth?: number; day?: string }) {
   const [client] = useState(() => new QueryClient())
   const patient = { id: PREVIEW_PATIENT_ID, nimi: 'Anna Sample' } as Patient
   const refs = useMemo(() => buildOrderRefs(patient, PREVIEW_JOBS), [])
@@ -384,7 +414,9 @@ function PatientPreview({ tooth }: { tooth?: number }) {
       <PipelineProvider>
         <PatientTabs tab="mouth" onTab={() => {}} />
         <PatientMouthTab patient={patient} patientJobs={PREVIEW_JOBS} orderRefs={refs} onJobClick={() => {}} onNewJob={() => {}} onError={() => {}} initialTooth={tooth}
-          visits={PREVIEW_VISITS} onVisitClick={() => {}} onNewVisit={() => {}} />
+          visits={PREVIEW_VISITS} onVisitClick={() => {}} onNewVisit={() => {}}
+          toothHistory={PREVIEW_TOOTH_HISTORY} onAddToothEntry={async () => {}} patientFiles={PREVIEW_PATIENT_FILES} onOpenPatientFile={() => {}}
+          initialDay={day} today="2026-12-02" />
       </PipelineProvider>
     </QueryClientProvider>
   )

@@ -82,13 +82,28 @@ production, allergy note), and + Visit, Treatment plan, + New job.
 5. **Files of the patient, not of a job** (an OPG, a signed consent). This
    needs `patient_files` with storage, RLS, an audit entry on download, and
    the same retention as job files.
+   **Written (sql/183, not applied; docs/BUILD-LOG.md step 6c):**
+   `patient_files` (kind xray / opg / photo / consent / other, teeth, the
+   day taken) in the job files' private bucket under `patients/...`; uploads
+   to a registered slot only, downloads only through `file-link` with an
+   audit entry; delete marks, the patient's deletion keeps them
+   (OPEN-QUESTIONS 27, 28); the card's Files block beside "+ N from jobs";
+   in the access copy and its ZIP.
 6. **Treatment plans** (Plan A / B, price, chosen, deposit). This needs new
    tables. Payment plans are something else: how a price is paid off.
 7. **History from before Wivo** ("Crown, metal-ceramic · 2019 · imported")
    and "+ Note on 21" as a dated history entry. `patient_teeth.markus` is one
    note per tooth, tied to a hand mark. This needs a tooth history table.
+   **Written (sql/184, not applied):** `tooth_history`, dated entries per
+   tooth (a note, or imported with what the tooth had and the material),
+   append-only, a correction as a new entry naming the original; on the
+   tooth's timeline with its jobs and visits; in the access copy.
 8. **"Show plan" and the time slider** need 6, and the dates of the
    entries in 7.
+   **Built (step 6c, no migration of its own):** the time slider on Mouth &
+   history (`mouthOn` beside `mouthToday`): a stop on every day something
+   happened, Today, the tooth's timeline as it was then; "Show plan" works
+   over either (OPEN-QUESTIONS 29).
 
 Wivo is not a medical device: none of this recommends or ranks a treatment.
 The map only shows what was made and what was marked.

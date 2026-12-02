@@ -23,7 +23,9 @@
  * recorded it, the clinic's), health
  * notes (from patient_health, for someone with patients.health, sql/179;
  * otherwise the copy says they are left out), the patient's general notes (the dated ones and the free text,
- * Kevin 2026-12-01), invoices and payments, files. Never: pay, costs (lab
+ * Kevin 2026-12-01), invoices and payments, files (the jobs' and, sql/183, the patient's own: an
+ * OPG, an X-ray, a signed consent), the tooth history (sql/184: every entry, its day, tooth, what and
+ * text, imported or not, corrected or struck, with its earlier versions; never who wrote it). Never: pay, costs (lab
  * cost, partner price, extra costs), a job's own notes or step threads (the
  * team's working notes), or who in the clinic did the work. A separate
  * internal note that stays out of the copy is planned
@@ -41,8 +43,12 @@ import type { InvoiceFull, InvoiceStatus, Payment, PaymentMethod } from '../../t
 import { paidAmount, outstanding } from '../../types/invoice'
 import { jobTotalValue } from '../../lib/jobPayments'
 import { patientOptions, type PlanLang } from '@shared/plan'
+import { historyDate, shownVersion, toothChains, type ToothHistoryRow, type ToothState } from '../../lib/toothHistory'
+import type { PatientFileKind } from '../../lib/patientFiles'
 
 export interface ExportFile { file_id: string; job_id: string; file_name: string }
+/** A file of the patient, not of a job (sql/183): what it is, the teeth, the day; never where it is stored. */
+export interface ExportPatientFile { id: string; patient_id: string; kind: PatientFileKind; teeth: number[]; taken_on: string | null; file_name: string; uploaded_at: string }
 /** A job made by a partner lab (job_share): its name, never its price. */
 export interface ExportShare { job_id: string; partner_name: string }
 
@@ -108,6 +114,10 @@ export interface ExportRecords {
   health?: PatientHealth | null
   /** The consent history (sql/180); none on a database without it. */
   consents?: PatientConsent[]
+  /** The patient's own files (sql/183); none on a database without them. */
+  patientFiles?: ExportPatientFile[]
+  /** The tooth history (sql/184), every row; none on a database without it. */
+  toothHistory?: ToothHistoryRow[]
 }
 
 /** A plan's rows, only the patient's plans, and only the fields the copy may hold. */
@@ -140,7 +150,7 @@ function ownPlans(patientId: string, raw: ExportPlans | undefined): ExportPlans 
 
 /** Only this patient's records, by id; everything else dropped, whatever the caller passed. */
 export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords {
-  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS, health: null, consents: [] }
+  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS, health: null, consents: [], patientFiles: [], toothHistory: [] }
   const jobs = raw.jobs.filter(j => j.patient_id === patientId)
   const jobIds = new Set(jobs.map(j => j.id))
   const invoices = raw.invoices.filter(i => i.patient_id === patientId)
@@ -164,6 +174,16 @@ export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords
       id: c.id, patient_id: c.patient_id, kind: c.kind, state: c.state, signed_on: c.signed_on, method: c.method,
       recorded_at: c.recorded_at, recorded_by: null, recorded_by_name: null,
     })).sort(byNewest),
+    // The patient's own files, by id: what, which teeth, the day, the name it is saved as.
+    patientFiles: (raw.patientFiles ?? []).filter(f => f.patient_id === patientId).map(f => ({
+      id: f.id, patient_id: f.patient_id, kind: f.kind, teeth: [...(f.teeth ?? [])], taken_on: f.taken_on, file_name: f.file_name, uploaded_at: f.uploaded_at,
+    })),
+    // The tooth history, by id: every entry and correction; never who wrote it (the clinic's).
+    toothHistory: (raw.toothHistory ?? []).filter(h => h.patient_id === patientId).map(h => ({
+      id: h.id, patient_id: h.patient_id, fdi: h.fdi, happened_on: h.happened_on, date_precision: h.date_precision, source: h.source,
+      state: h.state, material: h.material, body: h.body, amends: h.amends, struck: h.struck, created_at: h.created_at,
+      created_by: null, created_by_name: null,
+    })),
   }
 }
 
@@ -235,6 +255,37 @@ const CONSENT_METHOD_KEY: Record<ConsentMethod, MessageKey> = {
   paper: 'patients.consentMethodPaper', verbal: 'patients.consentMethodVerbal', electronic: 'patients.consentMethodElectronic',
 }
 const ANSWER_KEY: Record<string, MessageKey> = { yes: 'patients.answerYes', no: 'patients.answerNo', former: 'patients.smokerFormer' }
+const FILE_KIND_KEY: Record<PatientFileKind, MessageKey> = {
+  xray: 'patients.fileKindXray', opg: 'patients.fileKindOpg', photo: 'patients.fileKindPhoto', consent: 'patients.fileKindConsent', other: 'patients.fileKindOther',
+}
+const STATE_KEY: Record<ToothState, MessageKey> = {
+  crown: 'patients.kindCrown', veneer: 'patients.kindVeneer', inlay: 'patients.kindInlay', implant: 'patients.kindImplant',
+  bridge: 'patients.kindBridge', denture: 'patients.kindDenture', treated: 'patients.kindTreated', missing: 'patients.kindMissing',
+  healthy: 'patients.stateHealthy',
+}
+
+/** The tooth history: each entry as it stands, newest first, its earlier versions under it. */
+function historySection(rows: readonly ToothHistoryRow[], lang: Lang, tr: (k: MessageKey, p?: Record<string, unknown>) => string): string {
+  const chains = toothChains(rows)
+  if (!chains.length) return `<p class="muted">${tr('patientExport.none')}</p>`
+  const what = (v: ToothHistoryRow) => [v.state ? translate(lang, STATE_KEY[v.state]) : null, v.material?.trim() || null].filter(Boolean).join(' · ')
+  const stamp = (d: string) => esc(format(new Date(d), 'dd.MM.yyyy'))
+  return `<table><thead><tr><th>${tr('patientExport.historyDate')}</th><th>${tr('patientExport.tooth')}</th><th>${tr('patientExport.historyWhat')}</th>`
+    + `<th>${tr('patientExport.historyNote')}</th><th>${tr('patientExport.historyEntry')}</th></tr></thead><tbody>`
+    + chains.map(c => {
+      const v = shownVersion(c)
+      const marks = [
+        v.source === 'imported' ? tr('patientExport.historyImported') : tr('patientExport.historyWritten', { date: stamp(c.versions[0].created_at) }),
+        c.struck ? tr('patientExport.historyStruck', { date: stamp(c.current.created_at) })
+          : c.corrected ? tr('patientExport.historyCorrected', { date: stamp(c.current.created_at) }) : null,
+      ].filter(Boolean).join('<br>')
+      const earlier = c.versions.filter(x => x.id !== v.id && !x.struck)
+      return `<tr><td class="nw">${esc(historyDate(v))}</td><td class="nw">${c.fdi}</td><td>${esc(what(v) || '—')}</td>`
+        + `<td style="white-space:pre-wrap">${esc(v.body)}${earlier.length ? `<br><span class="muted">${tr('patientExport.historyEarlier')}: `
+          + earlier.map(e => esc([historyDate(e), what(e), e.body.trim()].filter(Boolean).join(' · '))).join('; ') + '</span>' : ''}</td>`
+        + `<td>${marks}</td></tr>`
+    }).join('') + '</tbody></table>'
+}
 
 const PLAN_STATUS_KEY: Record<ExportPlan['status'], MessageKey> = {
   draft: 'patientExport.planDraft', presented: 'patientExport.planPresented', accepted: 'patientExport.planAccepted',
@@ -407,7 +458,14 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
         + '</tbody></table>' : none
     })()}` : `<p class="muted">${tr('patientExport.moneyLeftOut')}</p>`}
 
+    <h2>${tr('patientExport.toothHistory')}</h2>
+    ${historySection(r.toothHistory ?? [], o.lang, tr)}
+
     <h2>${tr('patientExport.files')}</h2>
-    ${r.files.length ? `<table><tbody>${r.files.map(f => `<tr><td>${esc(f.file_name)}</td><td class="nw muted">${esc(ownFile.get(f.job_id) ?? '')}</td></tr>`).join('')}</tbody></table>` : none}
+    ${r.files.length || (r.patientFiles ?? []).length ? `<table><tbody>`
+      + (r.patientFiles ?? []).map(f => `<tr><td>${esc(`patient/${f.file_name}`)}</td><td class="nw muted">${[tr(FILE_KIND_KEY[f.kind] ?? 'patients.fileKindOther'),
+        date(f.taken_on ?? f.uploaded_at), f.teeth.length ? esc(teethLabel(f.teeth)) : ''].filter(Boolean).join(' · ')}</td></tr>`).join('')
+      + r.files.map(f => `<tr><td>${esc(f.file_name)}</td><td class="nw muted">${esc(ownFile.get(f.job_id) ?? '')}</td></tr>`).join('')
+      + '</tbody></table>' : none}
     </body></html>`
 }

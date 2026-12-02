@@ -446,3 +446,45 @@ wivo-2.0-spec.md or an approved plan.
     - **To decide.** Together with 19: whether assistants get
       `patients.health`, or a narrower right that shows allergies and
       anticoagulants only.
+
+27. **A patient's X-rays and OPGs are read with `patients.read`** (step 6c)
+    - **Context.** sql/183 adds files of the patient, not of a job (an OPG,
+      an X-ray, a photo, a signed consent). An X-ray is health data (GDPR
+      Art. 9). The step asked for `patients.read` to see them, as a job's
+      X-ray is seen with `jobs.read` today; the health notes need
+      `patients.health` since sql/179.
+    - **Built (as asked).** `patients.read` lists and downloads them (each
+      download audited), `patients.write` adds and deletes them.
+    - **To decide.** Whether the patient's own files (or only some kinds:
+      X-ray, OPG) should need `patients.health` instead, as the notes do
+      (together with 19 and 26). It would be a policy change in a new
+      migration; the files themselves would not move.
+
+28. **A deleted patient's own files are kept** (step 6c)
+    - **Context.** The step asked for "the same retention as job files". A
+      job's files are never deleted for real (sql/072, 089): a deleted file is
+      marked, a deleted job stays in the bin, and a patient's deletion sets
+      `jobs.patient_id` to null and keeps the job and its files.
+    - **Built (conservative default).** The same for `patient_files`: Delete
+      marks a file; deleting the patient sets `patient_id` to null and keeps
+      the row and the stored file, shown to nobody (no screen, no download).
+      Only the clinic's own deletion (organisation exit) removes the rows.
+    - **To decide.** With the lawyer: how long a deleted patient's files (and
+      a deleted file) are kept, and who may erase them for good on a
+      patient's request (Art. 17) against the medical records' retention
+      rules. Wivo has no purge for any file yet.
+
+29. **The time slider knows a hand mark only from its last change** (step 6c)
+    - **Context.** The time slider (Mouth & history) draws the mouth as it
+      was on a day from the jobs, the tooth history entries (sql/184) and the
+      hand marks. `patient_teeth` keeps one row per tooth with `updated_at`,
+      not a history.
+    - **Built (conservative default).** A hand mark is drawn from the day it
+      was last set; on an earlier day the tooth shows what the jobs and the
+      history entries say. A job finished with no done date counts as
+      finished from the day it came in. The tooth history entries are the
+      dated record (and the patient's copy lists them, never who wrote them,
+      as 25).
+    - **To decide.** Whether hand marks should also be written as dated
+      tooth history entries (so the slider knows when a tooth was marked
+      missing), and whether the copy should name who wrote an entry.

@@ -74,3 +74,25 @@ export async function orderFileUrl(fileId: string): Promise<string> {
   if (typeof data?.url !== 'string') throw notAvailable()
   return data.url
 }
+
+/** A file of the patient, not of a job (sql/183): patients.read, the audit entry under the patient, a 60-second link. */
+export async function patientFileUrl(fileId: string): Promise<string> {
+  const data = await invokeFileLink<{ url?: unknown }>({ patientFileId: fileId })
+  if (typeof data?.url !== 'string') throw notAvailable()
+  return data.url
+}
+
+/** Save a patient's file: the same signed, audited link, opened as a download. */
+export async function savePatientFile(fileId: string, fileName: string): Promise<void> {
+  const a = document.createElement('a')
+  a.href = await patientFileUrl(fileId)
+  a.download = fileName
+  a.click()
+}
+
+/** A patient's PDF to show in the viewer (as filePdfObjectUrl). The caller revokes the address. */
+export async function patientFilePdfObjectUrl(fileId: string): Promise<string> {
+  const res = await fetch(await patientFileUrl(fileId))
+  if (!res.ok) throw new Error(`${res.status}`)
+  return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: 'application/pdf' }))
+}

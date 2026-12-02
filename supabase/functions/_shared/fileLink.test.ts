@@ -63,6 +63,30 @@ describe('file-link', () => {
     expect(await handleFileLink({ orderFileId: FILE }, d)).toEqual({ status: 200, body: { url: 'https://signed/client-orders/o/f?s=60', expiresIn: 60 } })
   })
 
+  it('a file of the patient (sql/183): the rights and the audit entry as the user first, then a 60-second link with its name', async () => {
+    const d = deps({
+      rpcAsUser: async (fn) => {
+        d.calls.push(fn)
+        if (fn === 'request_patient_file_download') return { data: 'patients/org/p/f', error: null }
+        if (fn === 'patient_file_name') return { data: 'opg_2026-11-30_abcd1234.jpg', error: null }
+        return { data: null, error: { message: 'no' } }
+      },
+    })
+    expect(await handleFileLink({ patientFileId: FILE }, d)).toEqual({ status: 200, body: { url: 'https://signed/patients/org/p/f?s=60', expiresIn: 60 } })
+    expect(d.calls).toEqual(['request_patient_file_download', 'patient_file_name'])
+    expect(d.sign).toHaveBeenCalledWith('patients/org/p/f', 60, 'opg_2026-11-30_abcd1234.jpg')
+  })
+
+  it('a file of the patient refused by the database (no patients.read, another clinic): nothing signed', async () => {
+    const d = deps({ rpcAsUser: async () => ({ data: null, error: { message: 'File not found', code: '42501' } }) })
+    expect(await handleFileLink({ patientFileId: FILE }, d)).toEqual({ status: 403, body: { error: 'not allowed' } })
+    expect(d.sign).not.toHaveBeenCalled()
+    const m = deps({ hasMfa: async () => false })
+    expect(await handleFileLink({ patientFileId: FILE }, m)).toEqual({ status: 403, body: { error: 'mfa_required' } })
+    expect(m.calls).toEqual([])
+    expect(parseFileLinkRequest({ patientFileId: 'patients/org/p/f' })).toBeNull()
+  })
+
   it('the caller cannot choose a lifetime, a path or a bucket', async () => {
     expect(parseFileLinkRequest({ fileId: FILE, expiresIn: 31_536_000 })).toEqual({ kind: 'download', fileId: FILE })
     expect(parseFileLinkRequest({ path: 'org/job/file.stl' })).toBeNull()

@@ -167,6 +167,12 @@ const FILE_TYPE_LABELS: Record<string, MessageKey> = {
 
 const label = (labels: Record<string, MessageKey>, v: string): string => (labels[v] ? t(labels[v]) : v)
 
+/** A file of the patient, not of a job (sql/183): its kind, never its name. */
+const PATIENT_FILE_LABELS: Record<string, MessageKey> = {
+  xray: 'patients.fileKindXray', opg: 'patients.fileKindOpg', photo: 'patients.fileKindPhoto',
+  consent: 'patients.fileKindConsent', other: 'patients.fileKindOther',
+}
+
 /** The names an entry stored when it was written (sql/115) win over today's lists. */
 function namesFor(e: AuditEntry, names: Names): Names {
   const stored = e.detail?.names
@@ -321,6 +327,8 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   // sql/114: edits, permissions, a deleted file.
   if (e.action === 'edit') return editText(d, namesFor(e, names))
   if (e.action === 'permission') return permissionText(d)
+  // sql/183: a file of the patient added, downloaded or deleted (under the patient): what it is.
+  if (['upload', 'download', 'file_deleted'].includes(e.action) && typeof d.patient_file === 'string') return label(PATIENT_FILE_LABELS, String(d.kind ?? ''))
   if (e.action === 'file_deleted') return t('audit.fileDeletedDetail', { type: label(FILE_TYPE_LABELS, String(d.type ?? '')), version: Number(d.version ?? 0) })
   if (e.action === 'update') return updateText(d)
   if (e.action === 'setup') return setupText(d)

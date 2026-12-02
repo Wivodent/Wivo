@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 89.
+-- Expected rows: 90.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -88,6 +88,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
+    ('trigger', 'public.tooth_history.tooth_history_guard', 'CREATE TRIGGER tooth_history_guard BEFORE INSERT OR DELETE OR UPDATE ON public.tooth_history FOR EACH ROW EXECUTE FUNCTION tooth_history_guard()'),
     ('trigger', 'public.treatment_plan_items.treatment_plan_items_guard', 'CREATE TRIGGER treatment_plan_items_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_items FOR EACH ROW EXECUTE FUNCTION treatment_plan_items_guard()'),
     ('trigger', 'public.treatment_plan_options.treatment_plan_options_guard', 'CREATE TRIGGER treatment_plan_options_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_options FOR EACH ROW EXECUTE FUNCTION treatment_plan_options_guard()'),
     ('trigger', 'public.treatment_plan_payments.treatment_plan_payments_guard', 'CREATE TRIGGER treatment_plan_payments_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_payments FOR EACH ROW EXECUTE FUNCTION treatment_plan_payments_guard()'),
