@@ -72,6 +72,12 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   ],
 }
 
+/** The flow job's estimate: Monday 7 Dec, at the latest Wednesday 9 Dec, its due date Friday 4 Dec. */
+const FLOW_ESTIMATE = {
+  job_id: 'job-flow', estimate_at: '2026-12-07T12:00:00.000Z', latest_at: '2026-12-09T09:00:00.000Z',
+  due_at: EDIT_JOBS.flow.valmis_aeg, open_steps: 3, from_work: 2, from_lead: 0, from_usual: 1, unknown_steps: 0, calendar_hours: false,
+}
+
 const RPC: Record<string, unknown> = {
   job_thread: [
     { id: 't1', job_id: PREVIEW_JOB_ID, author_id: 'u-mari', author_name: 'Mari-Liis', mine: false, body: 'Design done; bridge 12–21 ready for milling.', created_at: day(2, 12, 0), kind: 'comment', job_stage_id: null, is_question: false, mentions: [] },
@@ -80,6 +86,39 @@ const RPC: Record<string, unknown> = {
   job_files: [],
   // Edit flow is offered on the flow job (sql/155).
   may_edit_job_stages: true,
+  // Reports -> Step times and the ready-date estimate (sql/185, 186), made up.
+  step_durations: previewStepDurations(),
+  waiting_steps: [
+    { node_id: 'w1', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', kind: 'Crown', item_count: 1, people: ['p3'], became_now: day(-2, 9), waiting_hours: 14.5, started: false, due_at: day(3, 16), calendar_hours: false },
+    { node_id: 'w2', job_id: 'job-w2', job_code: 'TF-FO-261126-004', stage_key: 'disain', kind: 'Veneer', item_count: 4, people: ['p1'], became_now: day(-1, 13), waiting_hours: 6, started: true, due_at: day(4, 16), calendar_hours: false },
+    { node_id: 'w3', job_id: 'job-w3', job_code: 'TF-FO-261127-002', stage_key: 'valmis', kind: 'Implant bridge', item_count: 1, people: [], became_now: day(0, 10), waiting_hours: 2.5, started: false, due_at: day(2, 12), calendar_hours: false },
+  ],
+  // The flow job (?job=flow): estimated a weekend after its due date.
+  job_ready_estimate: [FLOW_ESTIMATE],
+  ready_estimates: [FLOW_ESTIMATE],
+}
+
+/** Step times: about sixty done steps over three months (Design, Printing, Polishing, Valmis), a few longer than usual. */
+function previewStepDurations(): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = []
+  const steps: [string, string, number, number][] = [['disain', 'Crown', 1.5, 0.6], ['disain', 'Veneer', 3, 1], ['printimine', 'Crown', 0.8, 2], ['poleeri', 'Crown', 0.5, 1.5], ['valmis', 'Crown', 0.2, 3]]
+  let n = 0
+  for (let i = 0; i < 60; i++) {
+    const [stage, kind, work, wait] = steps[i % steps.length]
+    const k = 1 + ((i * 7) % 5) / 4
+    const started = i % 6 !== 0
+    const long = i === 13 || i === 41
+    const w = Math.round(work * k * (long ? 9 : 1) * 10) / 10
+    const x = Math.round(wait * (2 - k / 2) * 10) / 10
+    out.push({
+      node_id: `sd${++n}`, job_id: `job-${i}`, job_code: `TF-FO-2611${String(10 + (i % 18)).padStart(2, '0')}-0${String(i % 30).padStart(2, '0')}`,
+      stage_key: stage, kind, item_count: kind === 'Veneer' && i % 2 ? 4 : 1, teeth: kind === 'Veneer' ? 4 : 1,
+      person: ['p1', 'p2', 'p3'][i % 3], done_at: day(-(i % 50), 10 + (i % 6)), started, redone: i === 22,
+      work_hours: started ? w : null, wait_hours: x, lead_hours: Math.round(((started ? w : work * k) + x) * 10) / 10,
+      work_outlier: long, wait_outlier: false, lead_outlier: long, calendar_hours: false,
+    })
+  }
+  return out
 }
 
 function rowsFor(table: string, params: URLSearchParams): Record<string, unknown>[] {

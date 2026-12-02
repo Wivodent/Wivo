@@ -71,7 +71,7 @@ export function exportKindLabel(kind: string): string {
     audit_log: t('audit.csvAuditLog'), jobs: t('audit.csvJobs'), customers: t('audit.csvCustomers'),
     invoices: t('audit.csvInvoices'), patient_contacts: t('audit.csvPatientContacts'), payouts: t('audit.csvPayouts'),
     payout_lines: t('audit.csvPayoutLines'), revision_repricing: t('audit.csvRevisionRepricing'),
-    treatment_plan_pdf: t('audit.pdfTreatmentPlan'),
+    treatment_plan_pdf: t('audit.pdfTreatmentPlan'), step_durations: t('audit.csvStepDurations'),
   } as Record<string, string>)[kind] ?? kind
 }
 

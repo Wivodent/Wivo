@@ -31,6 +31,7 @@ import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
 import { JobMouthMapButton } from './JobMouthMap'
+import { ReadyEstimateLine } from './ReadyEstimate'
 import { t } from '@/lib/i18n'
 import { itemsValue, mixedTitle, type ItemsValue } from '@/lib/itemsValue'
 
@@ -354,6 +355,8 @@ export function JobReadView({
                     ? <>{fmt(v.deadline, 'dd.MM.yyyy')}{' '}<span className="text-ink-muted">{fmt(v.deadline, 'HH:mm')}</span></>
                     : '—'}
                 </p>
+                {/* The ready-date estimate (sql/186): owners and admins, the job only (a revision has none). */}
+                {!rev && <ReadyEstimateLine jobId={job.id} />}
               </div>
               {rev && (
                 <Cell label={t('jobDetail.belongsToJob')} value={job.too || '—'} />

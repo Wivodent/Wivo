@@ -2063,3 +2063,199 @@ check (test copy first; a clinic gets them from the signed package):
    `file-link`
 6. `sql/184_tooth_history.sql`, `check-tooth-history.sql`
 Treatment plans (migration 6 of the plan) are sql/175-178 (docs/PLAN-TREATMENT-PLAN.md).
+
+## Step 8: step durations and the ready-date estimate
+
+**Built on `testing`. Migrations sql/185 and sql/186 written, not applied.**
+Plan: docs/PLAN-STATS.md, all of it (parts 1 and 2, build order 1-4). Tests:
+403 files, 4 853 tests green; both typechecks clean. Nothing deployed,
+nothing connected to any project. Nothing stored: every number and every
+estimate is worked out when it is asked for. Dates and durations of the lab's
+own work only; nothing about a patient, nothing recommended (Wivo is not a
+medical device).
+
+**1. The lab's working hours and "usually takes" (sql/185, build order 2)**
+- A clinic setting, no new table: `clinic_settings.calendar.labHours`
+  `{ days: [1..7], start: "HH:MM", end: "HH:MM" }` (ISO weekdays, the
+  clinic's own time, `clinic_timezone`) and `calendar.stepHours`
+  `{ <stage key>: working hours }`. Not set or not usable: **calendar
+  hours**, and Reports says so in amber.
+- Settings -> Calendar & mode (under Clinic; its tile already says "Working
+  hours"): "Working hours" with "Count only working hours", the days, from
+  and to, "8 h a day, 40 h a week"; "Usually takes" per step in hours (empty
+  = not set). The owner edits (the page greys clinic groups for others).
+- An older build writes `calendar` without the new keys:
+  `clinic_settings_keep_step_times` keeps them (a key sent, null included, is
+  taken as sent).
+- `lab_seconds(from, to, hours, tz)` (working seconds between two moments)
+  and `lab_add_seconds(from, secs, hours, tz)`; shared/schedule/labHours.ts
+  mirrors the validation (`normaliseLabHours`, `normaliseStepHours`).
+
+**2. Step durations (sql/185, build order 1)**
+- `step_durations(p_from date, p_to date)` (`stable`): one row per done step
+  whose Mark done falls in the clinic's days from .. to (both included):
+  step, kind of work (the work types of its items, "Crown + Veneer"), item
+  count, teeth, done at, had a Start, was redone, **work / wait / lead hours**
+  in working hours, and an outlier mark per measure. As the plan defines:
+  only a real Mark done counts (`done_by`; sql/162's bulk marks are left out,
+  and the wait after them is unknown); became current = the latest done of
+  the steps before it on its items' paths (or the job's creation), not before
+  the node existed; **an undone attempt is dropped** (the redo waits from its
+  Undo done and works from the Start pressed after it, both from the audit
+  log; no Start after the undo = no work time); **a combined node is one row**
+  with its item count; skipped steps are no rows.
+- **Outliers:** longer than 10 working days (10 x the day's hours; 240 h in
+  calendar hours), or above the 95th percentile of its group (same step,
+  kind, item count) when the group has at least 20 values. Kept, marked, left
+  out of the typical values, listed on their own.
+- `waiting_steps()` (`stable`): the current steps, the longest waiting first
+  (at most 200), with their waiting hours. `job_has_open_work` skips the
+  clinic's finished jobs with one index look each (here and in the estimate's
+  queues).
+- **Who:** `stats.read`, owners and organisation admins always
+  (`has_perm_or_admin`; `stats.read` joins `ADMIN_PERMISSIONS`, so an admin
+  now sees Statistics in the menu; docs/PERMISSIONS.md updated). Who did a
+  step, its people, which job: **owners and admins only**; anyone else with
+  View statistics gets the lab's numbers without them. Refused: no
+  `stats.read`, a password-only session, a patient login, anon. Every row is
+  the caller's clinic's: another clinic or a partner sees nothing. The
+  internal functions are nobody's to call.
+- `export_kinds()` + `step_durations`: the CSV goes through `audit_export`.
+
+**3. Reports -> Step times (build order 1)**
+- A fourth tab on Statistics, "Step times", using the page's period:
+  by step, by kind of work ("Crown x2" apart from "Crown"), and **by person
+  (owners and admins only, "Times per person are shown to owners and admins
+  only")**: steps done and how many with a Start, the median and the 80 %
+  of work time, wait and lead time; fewer than 5: "Too few to say"; per step
+  the trend (this month's median lead time against the three months before:
+  "Faster / Slower / As the 3 months before", or "Too few to compare");
+  "N steps took much longer than usual" (opens the list; job and person for
+  owners and admins); "Waiting longest now" (top 10, who for owners and
+  admins); "60 steps done in the period, 50 with a Start". Export CSV through
+  `auditedCsvExport('step_durations', ...)` (filters: from, to; the person and
+  job columns only for owners and admins).
+- shared/stats/stepTimes.ts (pure): `percentile` as PostgreSQL's
+  `percentile_cont`, `groupSteps`, `outlierRows`, `trendsByStep`.
+- A database without sql/185: "This part of Wivo isn't available on your
+  database yet" (no SQL named).
+
+**4. The ready-date estimate (sql/186, build order 3 and 4)**
+- `ready_estimates(p_jobs uuid[])` (the board, at most 500) and
+  `job_ready_estimate(p_job)` (the job page), both `stable`, computed when
+  asked, nothing stored. The plan's walk: the job's open steps on each
+  item's path (a job made before the flow is ready at its last step, as the
+  board shows it); each step's expected time from the last 180 days (outliers
+  out): the person's median work time for the same step, kind and item
+  count (at least 5), else the lab's, else the lab's **lead** time (where
+  nobody presses Start; then no queue is added), else "Usually takes", else
+  unknown (**no date**: "Estimated ready: not enough history yet"); a started
+  step counts only what is left; the queue in front: the person's other
+  current steps that became current earlier (then the earlier due date), all
+  of them for a step not yet current; several people: whoever would finish
+  first; nobody on it: the lab's median wait for the step. In working hours
+  from now, turned into a moment by `lab_add_seconds`. The range from the
+  80th percentiles ("at the latest").
+- **Job page** (Details, under Due date, the job only, not a revision):
+  "Estimated ready: Mon 7 Dec, at the latest Wed 9 Dec", what it rests on
+  ("Steps: 2 timed from Start · 1 from "Usually takes""; "calendar hours"
+  when not set), and in amber "3 days after the due date". The due date is
+  unchanged.
+- **Board:** only the amber chip "Ready ~2 days late" beside the deadline, on
+  open cards (not the done column), one call for the whole board.
+- **Who:** owners and organisation admins only (refused for everyone else,
+  with or without `stats.read`); never a client or partner.
+- shared/schedule/readyEstimate.ts (pure): `estimateView` (the date, "at the
+  latest" only when a later day, calendar days after the due date's day),
+  `lateDaysOf`.
+
+**Decisions for Kevin (docs/PLAN-STATS.md), the default taken**
+1. Working hours: **a new setting, calendar hours until it is set** (the
+   plan's Definitions describe exactly this; the screen says which).
+2. A member's own durations: **owners and admins only** (no recommendation in
+   the plan; ROADMAP-2.5 ST1 leaves the per-person figures undecided and
+   names the duty to inform staff). Others with View statistics see the
+   lab's numbers without who. OPEN-QUESTIONS 30.
+3. The estimate: **owners and admins only at first** (the conservative
+   option). OPEN-QUESTIONS 31.
+4. Where on the ladder: **no version bump in this step**; part 1 adds nothing
+   outside Reports, part 2 is customer-visible (to owners and admins), with
+   2.5 at the latest as the plan says. Kevin picks the release.
+5. Start required before Mark done: **no, Start stays optional** (the plan
+   works without it; Reports and the job page say how many steps had a
+   Start). OPEN-QUESTIONS 32.
+Also chosen here (not in the plan's list): the estimate's history window (180
+days), at least 5 steps for any typical value, the 95th percentile only in
+groups of 20 or more, "Usually takes" capped at 1000 h, and the setting in
+Settings -> Calendar & mode (the Clinic section's tile that already says
+"Working hours").
+
+**Tests**
+- PGlite, sql/test/stepDurations.test.ts (21): working seconds across a
+  weekend and in calendar hours, adding them, settings that are not usable;
+  Design Friday 15:00 -> Monday 10:00 = 3 h work, 1 h wait, 4 h lead; an
+  undone Milling (done, Undo done, Start again the next day) = 1 h work, 4 h
+  wait; two crowns designed together = one row, 2 items, 3 teeth; a skipped
+  node no row; sql/162's bulk marks left out and the wait after them unknown;
+  the period's days; calendar hours flagged; 12 working days = outlier; 24
+  inlays with one 4 h among 1 h = only it marked; View statistics: no person
+  or job; an admin without the grant: everything; refused without
+  `stats.read` (also for one's own steps), without the second factor, a
+  patient login, anon; another clinic gets nothing; the internal functions
+  refused; waiting_steps with and without people; an older build's
+  `calendar` write keeps the setting; a finished job made before the flow
+  waits for nothing; the CSV kind; the read-only check.
+- PGlite, sql/test/readyEstimate.test.ts (14): no date when a step has no
+  history and no "usually takes"; with it 3.5 h (2 + 1 + 0.5), at the latest
+  4.7 h (3 + 1.2 + 0.5); X waits for Q's design (5.5 h, at the latest 7.7 h),
+  Q not for X; both at once as the board asks; lead time where nobody starts
+  (3 h left of 4); nobody on a step: the lab's wait (2 h 15 min); a started
+  step counts what is left; all done: no date; a job made before the flow;
+  working hours turn the same hours into the lab's days; owners and admins
+  only (View statistics refused), no second factor, anon; another clinic's
+  owner gets nothing; helpers refused; at most 500; the read-only check.
+- sql/test/auditEdits.test.ts: the two internal functions that take the
+  moments of Undo done and Start from the audit log are named there.
+- Pure: shared/stats/stepTimes.test.ts, shared/schedule/labHours.test.ts,
+  shared/schedule/readyEstimate.test.ts; shared/permissions.test.ts (an admin
+  sees Statistics). Screen states: components/Dashboard/stepTimesView.test.tsx
+  (the owner's view, View statistics without person, calendar hours, empty,
+  not available, refused; the job page line, late or not, not enough
+  history, nothing when finished, only owners and admins ask).
+- `sql/checks/schema_check.sql` and `trigger_check.sql` regenerated.
+
+**Screenshots** (the job preview: `PORT=5191 CDP=9351 ONLY=steptimes npm run
+job:shots`, also `ONLY=estimate` and `ONLY=workinghours`; into
+docs/job-preview/, not tracked): steptimes-light / -contrast / -person,
+estimate-light / -contrast (the job page line), estimate-card (the board's
+warning), workinghours-light / -contrast.
+
+**Kevin, to apply (test copy first, each on its own)**
+1. `sql/185_step_durations.sql`, then `notify pgrst, 'reload schema';`;
+   `sql/maintenance/check-step-durations.sql`: every `ok` true; its last rows
+   say per clinic whether working hours are set and how many steps had a real
+   Mark done and a Start.
+2. `sql/186_ready_estimate.sql`, then the reload;
+   `sql/maintenance/check-ready-estimate.sql`.
+
+**Kevin, to test (`npm run dev:test`)**
+- Settings -> Calendar & mode: Working hours off -> Statistics -> Step times
+  shows the amber "calendar hours" note. Turn it on (Mon-Fri 08:00-17:00): the
+  note is gone, and a step started Friday afternoon and done Monday morning
+  counts a few hours. Set "Usually takes" for Valmis (e.g. 0.5).
+- Statistics -> Step times as the owner: by step, by kind of work, by person;
+  the trend; "took much longer than usual" opens the list; "Waiting longest
+  now"; Export CSV makes the file and Settings -> Audit log has "Step times"
+  with the period. As a technician with View statistics only: no "By person",
+  no names, no job codes; without View statistics: no Statistics at all. As
+  an admin without the grant: Statistics is in the menu, everything shown.
+- Undo done a step and do it again (with Start): its row in the CSV counts
+  only the redo.
+- A job page as the owner: under Due date "Estimated ready: ...", "at the
+  latest ...", what it rests on, and in amber "N days after the due date" for
+  a job that will be late (or "not enough history yet" in a lab with little
+  history and no "Usually takes"). As a technician: no line.
+- The board as the owner: the amber "Ready ~N days late" on a card that will
+  be late; nothing in the done column; nothing as a technician.
+- An installed 2.4.x against the test copy: Settings -> Calendar still saves,
+  and the working hours stay set (check-step-durations.sql says "set").

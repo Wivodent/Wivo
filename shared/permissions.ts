@@ -68,7 +68,9 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
  * Permissions an organisation admin has without a grant: the database checks
  * these with has_perm_or_admin() (sql/102). An owner has every permission.
  */
-export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders', 'treatment_plans.read', 'treatment_plans.write', 'patients.health']
+export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders', 'treatment_plans.read', 'treatment_plans.write', 'patients.health',
+  // sql/185: Statistics, Reports -> Step times (docs/PLAN-STATS.md: seen by the owner and admins).
+  'stats.read']
 
 /**
  * Which licence module each permission belongs to, or null for the core, which

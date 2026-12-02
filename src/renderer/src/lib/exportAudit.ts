@@ -16,6 +16,7 @@ export type ExportKind =
   | 'payouts' | 'payout_lines' | 'revision_repricing'
   | 'pay_people' | 'pay_lines'
   | 'treatment_plan_pdf'
+  | 'step_durations'
 
 type Plain = string | number | boolean
 export type ExportFilters = Record<string, Plain | Plain[] | null | undefined>

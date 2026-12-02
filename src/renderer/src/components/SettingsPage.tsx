@@ -55,6 +55,7 @@ import { SectionCard } from './ui/SectionCard'
 import { CaseSetupSection } from './Settings/CaseSetupSection'
 import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
 import { SettingsHome, countryName, COUNTRY_CHOICES, OTHER_COUNTRY } from './Settings/SettingsHome'
+import { WorkingHoursSection } from './Settings/WorkingHoursSection'
 import type { ViewMode } from '../types/view'
 import { wivoMailto } from '../config/contact'
 import { t, lang, setLang, intlLocale, LANGUAGES, type Lang } from '../lib/i18n'
@@ -1586,6 +1587,10 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               isClinicGroup && !canEditClinic ? 'pointer-events-none opacity-60 select-none' : ''
             }`}
           >
+
+        {/* The lab's working hours and "usually takes" per step (docs/PLAN-STATS.md, sql/185-186):
+            Settings -> Clinic -> Calendar & mode, whose tile already says "Working hours". */}
+        {activeGroup === 'kalender' && <WorkingHoursSection />}
 
         {/* Kalender */}
         {activeGroup === 'kalender' && (

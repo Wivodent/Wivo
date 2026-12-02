@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { MessageSquare, ChevronLeft, ChevronRight, Zap, HelpCircle, Check } from 'lucide-react'
+import { MessageSquare, ChevronLeft, ChevronRight, Zap, HelpCircle, Check, CalendarClock } from 'lucide-react'
 import type { Job, StageKey } from '../../types/job'
 import { jobImplantTeeth } from '../../types/job'
 import { jobWorkItems } from '../../types/job'
@@ -28,10 +28,12 @@ interface JobCardProps {
   skippedStages?: ReadonlySet<string>
   /** A flow job's step rows (sql/159): the card names its current steps ("Milling 1/2"). */
   flow?: readonly FlowRow[]
+  /** Days after the due date the job will probably be ready (sql/186, owners and admins); the amber warning when above 0. */
+  lateDays?: number
   isDragging?: boolean
 }
 
-export function JobCard({ job, onClick, onStageChange, skippedStages, flow, isDragging }: JobCardProps) {
+export function JobCard({ job, onClick, onStageChange, skippedStages, flow, lateDays = 0, isDragging }: JobCardProps) {
   // Price and payment: payments.read only (sql/102).
   const money = usePermissions().can('payments.read')
   const { data: questions } = useOpenQuestions()
@@ -174,9 +176,17 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, isDr
         )}
       </div>
 
-      {/* Deadline */}
-      {job.valmis_aeg && (
-        <DeadlineChip deadline={job.valmis_aeg} compact isDone={job.status === stages[stages.length - 1]?.key} />
+      {/* Deadline, and the estimate's amber warning when it will probably be ready after it (sql/186). */}
+      {(job.valmis_aeg || lateDays > 0) && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {job.valmis_aeg && <DeadlineChip deadline={job.valmis_aeg} compact isDone={job.status === stages[stages.length - 1]?.key} />}
+          {lateDays > 0 && (
+            <span title={t('readyEstimate.late', { n: lateDays })} aria-label={t('readyEstimate.late', { n: lateDays })} data-ready-late
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700 border border-amber-200">
+              <CalendarClock size={10} aria-hidden="true" />{t('readyEstimate.lateShort', { n: lateDays })}
+            </span>
+          )}
+        </div>
       )}
 
       {/* Stage nav */}

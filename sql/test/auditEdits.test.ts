@@ -376,7 +376,9 @@ describe('who reads them', () => {
     // audit_entries, audit_search and audit_people refuse anyone but the clinic's own owners and admins
     // (sql/078, 105). Two only look for an entry and return nothing from it: record_mfa_factors, to write
     // each authenticator once (sql/097); audit_permissions_deleted, for the account_deleted entry (sql/114).
-    expect(rows.map(r => r.name)).toEqual(['audit_entries', 'audit_people', 'audit_permissions_deleted', 'audit_search', 'record_mfa_factors'])
+    // Two take only the moment of a step's Undo done and Start (sql/185), never an entry: node_last_undo and
+    // step_duration_rows, which nobody may call; step_durations and ready_estimates check the reader.
+    expect(rows.map(r => r.name)).toEqual(['audit_entries', 'audit_people', 'audit_permissions_deleted', 'audit_search', 'node_last_undo', 'record_mfa_factors', 'step_duration_rows'])
   })
 
   it('no entry names the patient: no name, phone or e-mail anywhere in the log', async () => {

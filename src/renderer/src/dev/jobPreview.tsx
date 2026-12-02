@@ -5,7 +5,9 @@
  * Settings' front page (the board SettingsHome), ?page=payexport for Payroll's
  * "Download pay" dialog (the board PayExport). ?job=<kind> opens one of Edit
  * job's jobs (dev/previewEditJobs: single, bridge, implantBridge, allOn4,
- * flow, oldItems, preItems); its Edit button opens Edit job.
+ * flow, oldItems, preItems); its Edit button opens Edit job. ?page=steptimes
+ * for Reports -> Step times, ?page=card for a board card with the ready-date
+ * estimate's warning (with ?job=flow).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -28,10 +30,10 @@ try {
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.
-const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }] = await Promise.all([
+const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }, { StepTimesView }, { JobCard }] = await Promise.all([
   import('react'), import('react-dom/client'), import('@tanstack/react-query'), import('../context/PipelineContext'),
   import('../components/JobDetail/JobDetailPanel'), import('../lib/supabase'), import('../components/SettingsPage'),
-  import('../components/Workers/PayDownloadDialog'),
+  import('../components/Workers/PayDownloadDialog'), import('../components/Dashboard/StepTimesView'), import('../components/Board/JobCard'),
 ])
 // "Download pay": October's payouts of three people (made up).
 const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
@@ -55,7 +57,13 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <PipelineProvider>
-        {page === 'payexport'
+        {page === 'steptimes'
+          // Reports -> Step times (sql/185), the owner's view of made-up rows.
+          ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>
+          : page === 'card'
+          // A board card whose estimate is two days after its due date (sql/186).
+          ? <main className="theme-page min-h-screen bg-bg p-6"><div className="w-72"><JobCard job={job as never} onClick={() => {}} lateDays={2} /></div></main>
+          : page === 'payexport'
           ? <main className="theme-page min-h-screen bg-bg">
               <PayDownloadDialog payouts={PAYOUTS} jobs={job ? [job as never] : []} nameOf={id => PAY_NAMES[id] ?? id} contractor={() => false}
                 clinicName="Wivo Clinic" onClose={() => {}} now={new Date('2026-10-20T12:00:00')} />

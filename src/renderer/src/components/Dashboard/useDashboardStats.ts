@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import {
   startOfWeek, startOfMonth, startOfQuarter, startOfYear,
   endOfWeek, endOfMonth, endOfQuarter, endOfYear,
-  isAfter, isBefore, parseISO, isValid, differenceInDays,
+  isAfter, isBefore, parseISO, isValid, differenceInDays, format,
 } from 'date-fns'
 import type { Job } from '../../types/job'
 import { revisionReasons, revisionReasonText, jobPeriodDate } from '../../types/job'
@@ -35,6 +35,17 @@ const WEEK: { weekStartsOn: 1 } = { weekStartsOn: 1 }
 /** A half-typed custom range is not a filter yet — treat it as "all". */
 export function customIsUsable(r: DateRange | null | undefined): r is DateRange {
   return !!r?.start && !!r?.end
+}
+
+/**
+ * The period's first and last day as 'yyyy-MM-dd', null for an open end
+ * ("all", or a half-typed range): what Reports -> Step times asks the database
+ * for (sql/185 step_durations takes the clinic's days, both included).
+ */
+export function periodDays(period: Period, custom?: DateRange | null): { from: string | null; to: string | null } {
+  const start = periodStart(period, custom)
+  const end = periodEnd(period, custom)
+  return { from: start ? format(start, 'yyyy-MM-dd') : null, to: end ? format(end, 'yyyy-MM-dd') : null }
 }
 
 /** Normalised so a range typed end-first still works. */

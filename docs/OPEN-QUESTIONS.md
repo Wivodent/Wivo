@@ -488,3 +488,42 @@ wivo-2.0-spec.md or an approved plan.
     - **To decide.** Whether hand marks should also be written as dated
       tooth history entries (so the slider knows when a tooth was marked
       missing), and whether the copy should name who wrote an entry.
+
+30. **Per-person step times are shown to owners and admins only, and the
+    duty to inform staff is not settled** (step 8)
+    - **Context.** docs/PLAN-STATS.md's decision 2 asks whether a member sees
+      their own durations or only owners and admins; docs/ROADMAP-2.5.md ST1
+      leaves "who sees the per-person figures" to Kevin, and names the duty to
+      inform staff (the figures measure people) as a question for the lawyer.
+    - **Built (conservative default).** `step_durations` and `waiting_steps`
+      (sql/185) give who did a step, its people and which job only to owners
+      and organisation admins; anyone else with View statistics gets the
+      lab's numbers with those left out (By step, By kind of work; no By
+      person), and a member sees no numbers of their own. Reports says "Times
+      per person are shown to owners and admins only".
+    - **To decide.** Whether members should see their own numbers (the plan's
+      option), and, with the lawyer, what the clinic must tell its staff
+      before the per-person view is used (a notice in Team, a line in the
+      staff agreement). In a small lab a step done by one person only is
+      readable by step too; the plan accepts that.
+
+31. **The ready-date estimate is shown to owners and admins only** (step 8)
+    - **Context.** docs/PLAN-STATS.md's decision 3: the estimate for everyone
+      on the job, or only owners and admins at first.
+    - **Built (conservative default).** `ready_estimates` /
+      `job_ready_estimate` (sql/186) refuse everyone but owners and
+      organisation admins; the job page line and the board's amber warning
+      are shown only to them. Never to a client or a partner (no view,
+      notice or e-mail carries it).
+    - **To decide.** Whether technicians and the secretary should see it
+      (the function would let them through with a new migration).
+
+32. **Start stays optional before Mark done** (step 8)
+    - **Context.** docs/PLAN-STATS.md's decision 5: making Start required
+      gives better work times (one more click per step).
+    - **Built (conservative default).** Nothing changed in the flow: Start
+      stays optional. A step without a Start has no work time; Reports says
+      how many steps had a Start, and the estimate falls back to the lab's
+      lead time for a step nobody starts (and says so on the job page).
+    - **To decide.** Whether to require Start (a change to
+      `mark_job_node_done`, every build's step bar, and the phone).

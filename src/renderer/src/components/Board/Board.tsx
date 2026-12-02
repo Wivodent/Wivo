@@ -10,6 +10,9 @@ import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivityLive } from '../../hooks/useJobActivity'
 import { closedStagesFor, useSkippedStages } from '../../lib/jobStages'
 import { useFlowRows } from '../../lib/jobFlow'
+import { useReadyEstimates } from '../../lib/stepTimes'
+import { lateDaysOf } from '@shared/schedule/readyEstimate'
+import { usePermissions } from '../../hooks/usePermissions'
 
 // ── Discriminated union for board entries ─────────────────────────────────────
 export type BoardEntry =
@@ -110,6 +113,13 @@ export function Board({
   const { data: skipped } = useSkippedStages(onStageChange ? cardJobIds : [])
   // Flow jobs (sql/159): their card names its current steps and is not dragged (its nodes are marked done).
   const { data: flows } = useFlowRows(cardJobIds)
+  // The ready-date estimate's warning (docs/PLAN-STATS.md part 2, sql/186): owners and admins only,
+  // the open jobs' cards (not the done column), in one call.
+  const { isOwner, isOrgAdmin } = usePermissions()
+  const openCardIds = Object.entries(byStage).filter(([key]) => key !== doneStageKey)
+    .flatMap(([, list]) => list.flatMap(e => e.type === 'job' ? [e.job.id] : []))
+  const { data: estimates } = useReadyEstimates(openCardIds, isOwner || isOrgAdmin)
+  const lateDays = new Map([...(estimates ?? new Map()).entries()].map(([id, e]) => [id, lateDaysOf(e)] as const).filter(([, n]) => n > 0))
   const draggingJob = draggingId ? jobs.find(j => j.id === draggingId) : undefined
   const closed = draggingJob ? closedStagesFor(skipped?.get(draggingJob.id), draggingJob.status) : new Set<string>()
 
@@ -140,6 +150,7 @@ export function Board({
           onJobDrag={onStageChange ? setDraggingId : undefined}
           skipped={skipped}
           flows={flows}
+          lateDays={lateDays}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}

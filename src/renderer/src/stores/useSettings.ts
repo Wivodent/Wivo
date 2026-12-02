@@ -35,6 +35,7 @@ import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } fr
 import { setThemePref } from './useUiPrefs'
 import { normaliseCatalog, type CaseCatalog } from '@shared/case/catalog'
 import { isToothChartMode } from '@shared/case/teeth'
+import { normaliseLabHours, normaliseStepHours, type LabHours } from '@shared/schedule/labHours'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 // Bump key when structure changes so old storage is discarded cleanly
@@ -266,6 +267,14 @@ export interface WivoSettings {
   nadalLopp: number       // …ja lõputund
   ajaSamm: number         // Lohistamise samm minutites
   visiidiKestus: number   // Uue visiidi vaikimisi kestus minutites
+  /**
+   * The lab's working hours (Settings -> Calendar & mode; docs/PLAN-STATS.md): step
+   * durations and the ready-date estimate count only these (sql/185). null or
+   * absent: calendar hours. In `calendar`, as `labHours`.
+   */
+  labHours?: LabHours | null
+  /** "Usually takes", working hours per step key: the estimate's fallback (sql/186). In `calendar`, as `stepHours`. */
+  stepHours?: Record<string, number>
   // ─── Hinnastamine ──────────────────────────────────────────────────────────
   // Per-job prices live on the work type itself (`tooTuubid[].hind`), not in a
   // map beside it — see the WorkType comment in config/workTypes.ts.
@@ -613,6 +622,8 @@ function loadSettings(): WivoSettings {
       nadalLopp: stored.nadalLopp ?? 18,
       ajaSamm: stored.ajaSamm ?? 15,
       visiidiKestus: stored.visiidiKestus ?? 30,
+      labHours: normaliseLabHours(stored.labHours),
+      stepHours: normaliseStepHours(stored.stepHours),
       hambaHind: stored.hambaHind ?? 15,
       muudatusHambaHind: stored.muudatusHambaHind ?? 8,
       kiirtooKordaja: stored.kiirtooKordaja ?? 2,
@@ -794,6 +805,9 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     // undefined switch is only safe by accident.
     ...(row.email ? { epost: { ...prev.epost, ...row.email } } : {}),
     ...(row.calendar ?? {}),
+    // Cleaned (sql/185 reads the same keys); a row without them keeps what is here.
+    ...(row.calendar && 'labHours' in row.calendar ? { labHours: normaliseLabHours(row.calendar.labHours) } : {}),
+    ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
   persistLocal(next)
 }
@@ -952,6 +966,16 @@ export function useSettings() {
   /** One treatment plan setting (Settings -> Patient price list), in `pricing`. */
   const setPlanSetting = useCallback(<K extends PlanSettingKey>(key: K, value: WivoSettings[K]) => {
     setSettings(prev => ({ ...prev, [key]: value }), ['pricing'])
+  }, [setSettings])
+
+  /** The lab's working hours (Settings -> Calendar & mode); null: calendar hours. */
+  const setLabHours = useCallback((hours: LabHours | null) => {
+    setSettings(prev => ({ ...prev, labHours: hours }), ['calendar'])
+  }, [setSettings])
+
+  /** "Usually takes" per step, whole (Settings -> Calendar & mode). */
+  const setStepHours = useCallback((hours: Record<string, number>) => {
+    setSettings(prev => ({ ...prev, stepHours: hours }), ['calendar'])
   }, [setSettings])
 
   /** The case catalog, whole (Settings → Case setup). */
@@ -1240,7 +1264,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setPlanSetting, addCatalogueType, setPaneeliSuund,
+    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setLabHours, setStepHours, setPlanSetting, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,

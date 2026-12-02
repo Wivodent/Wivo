@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 90.
+-- Expected rows: 91.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -31,6 +31,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.client_order.client_order_decision_notices', 'CREATE TRIGGER client_order_decision_notices AFTER UPDATE OF status ON public.client_order FOR EACH ROW EXECUTE FUNCTION client_order_decision_notices()'),
     ('trigger', 'public.client_order_file.client_file_to_job', 'CREATE TRIGGER client_file_to_job AFTER INSERT OR UPDATE OF completed_at ON public.client_order_file FOR EACH ROW EXECUTE FUNCTION client_file_to_job()'),
     ('trigger', 'public.client_order_message.client_order_message_notices', 'CREATE TRIGGER client_order_message_notices AFTER INSERT ON public.client_order_message FOR EACH ROW EXECUTE FUNCTION client_order_message_notices()'),
+    ('trigger', 'public.clinic_settings.clinic_settings_keep_step_times', 'CREATE TRIGGER clinic_settings_keep_step_times BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION clinic_settings_keep_step_times()'),
     ('trigger', 'public.clinic_settings.clinic_settings_touch', 'CREATE TRIGGER clinic_settings_touch BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION touch_clinic_settings()'),
     ('trigger', 'public.clinic_settings.stages_default_template', 'CREATE TRIGGER stages_default_template AFTER INSERT OR UPDATE OF pipeline_stages ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION on_clinic_default_template()'),
     ('trigger', 'public.clinics.clinic_default_template', 'CREATE TRIGGER clinic_default_template AFTER INSERT ON public.clinics FOR EACH ROW EXECUTE FUNCTION on_clinic_default_template()'),

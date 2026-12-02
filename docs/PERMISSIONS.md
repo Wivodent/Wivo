@@ -24,7 +24,7 @@ In the database, `has_perm_or_admin(perm)` means `has_perm(perm)` (an owner has 
 | `patients.*`, `visits.*` | patients and calendar | patients: writing |
 | `patients.health` **(new, 179)** | the patient's health notes (GDPR Art. 9): treatment notes, allergies, material and shade preferences, occlusion, TMJ, and "Last checked by … on …" with "Mark checked". Writing them also needs `patients.write`. Without it the card shows "Health notes are shown only to people with the permission Health notes", and the access copy says they are left out | **yes, since 179** (`patient_health`); owners and admins always; the doctor preset. sql/179 gave it to every doctor (by `org_role`, or grants exactly the doctor preset); a technician, assistant or secretary with `patients.read` **loses** the notes. sql/maintenance/check-patient-health-access.sql lists who keeps and who loses them, before 179 |
 | `visits.write` | booking requests: reading, adding, changing, deleting; Requests in the menu | **yes, since 116**; owners and admins always |
-| `stats.read` | Statistics in the menu | app only |
+| `stats.read` | Statistics in the menu; Reports -> Step times (sql/185 `step_durations`, `waiting_steps`): the lab's step durations. Who did a step, which job, and the ready-date estimate (sql/186) only for owners and admins | **database since 185** (`has_perm_or_admin`); owners and admins always (before 185: app only, owners only) |
 | `settings.read`, `pipeline.write` | (barely used) | – |
 | `files.write` **(new, 123)** | adds files to a job the person is on a stage of (plan 3, §7.3: IT on intake), without `jobs.write`. Not a new version of a file, not deleting, not editing the job | **yes, since 123**; owners always; nobody else by default |
 | `updates.install` **(new, 119)** | approves this clinic's Wivo updates, each time with a fresh authenticator code; the update status, and the warning when the list of updates can't be refreshed (docs/ARCHITECTURE-INSTANCES.md 5b, 5g). Shown in Team only in a clinic's own project | **yes, since 119**; owners always; **admins only with this permission**; not taken away by an expired licence, so a security fix still installs |
@@ -60,7 +60,7 @@ What each default role sees in the menu:
 |---|---|
 | Owner | everything |
 | Technician with the defaults (`jobs.write`, `stock.read`, `stock.write`) | Overview, Jobs, Table, Payroll, Stock (own jobs only) |
-| Organisation admin with the technician defaults | the technician's, plus Invoices |
+| Organisation admin with the technician defaults | the technician's, plus Invoices and Statistics (since 185) |
 | Member with nothing granted | Overview, Jobs, Table, Payroll (own jobs, read only) |
 
 Tests: `shared/permissions.test.ts` (the menu for each role) and `sql/test/technicianJobs.test.ts` (what the database returns and lets them edit).

@@ -1,7 +1,10 @@
 # Plan: step durations and a ready-date estimate
 
-Status: **plan only** (Kevin, 2026-12-01). Nothing here is built. It needs Kevin's
-decisions (end of this file) before any code or migration.
+Status: **built on `testing`** (step 8 of the work queue, 2026-12-02;
+docs/BUILD-LOG.md "Step 8"): sql/185 (part 1) and sql/186 (part 2), written,
+not applied. Kevin's decisions below were taken by their conservative default,
+listed in the build log; docs/OPEN-QUESTIONS.md 30-32 hold the open ones.
+(Plan written by Kevin, 2026-12-01.)
 
 ## What it is for
 

@@ -29,6 +29,8 @@ interface BoardColumnProps {
   skipped?: ReadonlyMap<string, ReadonlySet<string>>
   /** The flow jobs (sql/159) with their step rows: their cards are not dragged. */
   flows?: ReadonlyMap<string, FlowRow[]>
+  /** Days after the due date each job will probably be ready (sql/186; owners and admins): the card's amber warning. */
+  lateDays?: ReadonlyMap<string, number>
   wide?: boolean
   totalCount?: number
   // Valmis week navigation
@@ -41,7 +43,7 @@ interface BoardColumnProps {
 
 export function BoardColumn({
   stage, entries, onJobClick, onStageChange,
-  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows,
+  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows, lateDays,
   wide, totalCount, weekLabel, isCurrentWeek, onPrevWeek, onNextWeek, onThisWeek,
 }: BoardColumnProps) {
   const { doneStageKey } = usePipeline()
@@ -218,6 +220,7 @@ export function BoardColumn({
                   flow={flows?.get(entry.job.id)}
                   onStageChange={onStageChange && !flows?.has(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
                   skippedStages={skipped?.get(entry.job.id)}
+                  lateDays={lateDays?.get(entry.job.id)}
                   isDragging={draggingId === entry.job.id}
                 />
               </div>

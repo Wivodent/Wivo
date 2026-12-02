@@ -51,6 +51,16 @@ const SHOTS = [
   { name: 'mouthmap-desktop', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1920, 1080] },
   { name: 'mouthmap-laptop', query: '?theme=contrast', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
   { name: 'mouthmap-phone', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [390, 844], mobile: true },
+  // Step times and the ready-date estimate (docs/PLAN-STATS.md, sql/185-186): Reports' tab,
+  // the job page line under the due date, a board card's warning, and Settings -> Clinic's working hours.
+  { name: 'steptimes-light', query: '?page=steptimes&theme=hele', steps: [], scroll: 'main' },
+  { name: 'steptimes-contrast', query: '?page=steptimes&theme=contrast', steps: [], scroll: 'main' },
+  { name: 'steptimes-person', query: '?page=steptimes&theme=hele', steps: ['By person', /took much longer than usual$/], scroll: 'main' },
+  { name: 'estimate-light', query: '?job=flow&theme=hele', steps: [] },
+  { name: 'estimate-contrast', query: '?job=flow&theme=contrast', steps: [] },
+  { name: 'estimate-card', query: '?page=card&job=flow&theme=hele', steps: [], size: [420, 420] },
+  { name: 'workinghours-light', query: '?page=settings&theme=hele', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
+  { name: 'workinghours-contrast', query: '?page=settings&theme=contrast', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
   // Edit job on Add Job's case editor (2026-12-02): every kind of job, Light and Contrast,
   // a desktop (What │ chart │ How) and a laptop (one column), the whole form.
   ...['single', 'bridge', 'implantBridge', 'allOn4', 'flow', 'oldItems', 'preItems'].flatMap(kind => [

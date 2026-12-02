@@ -125,6 +125,10 @@ export interface ClinicSettingsRow {
     nadalLopp: number
     ajaSamm: number
     visiidiKestus: number
+    /** The lab's working hours (sql/185 reads them); absent or null: calendar hours. */
+    labHours?: import('@shared/schedule/labHours').LabHours | null
+    /** "Usually takes" per step, working hours (sql/186 reads them). */
+    stepHours?: Record<string, number>
   }
   updated_at?: string
 }
@@ -210,6 +214,10 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       nadalLopp: s.nadalLopp,
       ajaSamm: s.ajaSamm,
       visiidiKestus: s.visiidiKestus,
+      // Undefined drops out of the JSON: the database keeps what it has (sql/185's
+      // trigger); null is sent as "not set".
+      labHours: s.labHours,
+      stepHours: s.stepHours,
     },
   }
 }
@@ -269,6 +277,8 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   nadalLopp: 'calendar',
   ajaSamm: 'calendar',
   visiidiKestus: 'calendar',
+  labHours: 'calendar',
+  stepHours: 'calendar',
 }
 
 /**

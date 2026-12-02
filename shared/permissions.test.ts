@@ -59,8 +59,8 @@ describe('the menu, desktop and phone alike (menuAllows)', () => {
     expect(menu(worker([...TECHNICIAN_PRESET, 'jobs.read']))).toEqual(['overview', 'board', 'table', 'kliendid', 'tootasud', 'stock'])
   })
 
-  it('an organisation admin with the technician defaults: also Invoices (money, sql/102), nothing else extra', () => {
-    expect(menu(worker([...TECHNICIAN_PRESET], { isOrgAdmin: true }))).toEqual(['overview', 'board', 'table', 'arved', 'tootasud', 'stock'])
+  it('an organisation admin with the technician defaults: also Invoices (money, sql/102) and Statistics (sql/185), nothing else extra', () => {
+    expect(menu(worker([...TECHNICIAN_PRESET], { isOrgAdmin: true }))).toEqual(['overview', 'board', 'table', 'arved', 'tootasud', 'stats', 'stock'])
   })
 
   it('a member with nothing granted still has their own jobs and pay', () => {
@@ -276,5 +276,14 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
 
   it('no preset hands out the update approval or the money pages', () => {
     for (const k of ROLE_PRESET_KEYS) for (const p of ['updates.install', 'payments.write', 'payments.read'] as const) expect(ROLE_PRESETS[k]).not.toContain(p)
+  })
+})
+
+describe('Statistics and Reports -> Step times (sql/185)', () => {
+  it('an organisation admin sees Statistics without a grant, as the database lets them read step times; a technician does not', () => {
+    const who = (isOrgAdmin: boolean): Who => ({ role: 'worker', isOrgAdmin, licenceCanWrite: true, granted: () => false })
+    expect(ADMIN_PERMISSIONS).toContain('stats.read')
+    expect(menuAllows('stats', who(true))).toBe(true)
+    expect(menuAllows('stats', who(false))).toBe(false)
   })
 })
