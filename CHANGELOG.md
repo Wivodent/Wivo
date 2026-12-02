@@ -15,7 +15,7 @@ below also lists work that came after that build (157 to 161 among it); it
 first reaches Dentiks here. release-notes/2.3.2 is back to the text that
 shipped; its later additions are in 2.4.0.
 
-Database: migrations 157 to 167, each on its own, in order, after 156, each
+Database: migrations 157 to 168, each on its own, in order, after 156, each
 followed by `notify pgrst, 'reload schema';` and its read-only check.
 The list, the checks and the Edge Functions: docs/RELEASE-2.4.0-DENTIKS.md.
 - **163** makes Network orders a permission of its own (network.orders):
@@ -25,6 +25,15 @@ The list, the checks and the Edge Functions: docs/RELEASE-2.4.0-DENTIKS.md.
 - **165** a patient-role login sees no visits. **166** "Link old jobs"
   (ticked jobs only, audit action link_jobs). **167** no patient age for
   partners.
+- **168** brings a database that missed parts of 137, 155 and 156 to the
+  schema (Dentiks's schema_check after 157–167): 156 again (in_my_clinic and
+  the step rate write policy: saving a step rate failed there since 2.3.2),
+  155's step_pay_amount and convert_work_type_to_step restated with ASCII
+  comments (155 had been pasted as Windows-1252; only comments were garbled,
+  no amount changed), and 137 again (no job-files read policy). Changes no
+  data; a no-op where everything is there. Check:
+  sql/maintenance/check-dentiks-schema-align.sql. Migrations from 168 on are
+  ASCII only (sql/test/schemaAlign168.test.ts).
 
 Edge Functions: network-client and send-notifications (--no-verify-jwt).
 

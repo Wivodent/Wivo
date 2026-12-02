@@ -2,7 +2,7 @@
 
 For Kevin. Dentiks runs 2.3.2, built from `fb16315` with schema
 `156_step_rate_write.sql` (releases/dentiks/2.3.2/release.json). 2.4.0 needs
-migrations 157 to 167 on Dentiks's project (`fwsrnsdrlrlmjfkkkhvp`,
+migrations 157 to 168 on Dentiks's project (`fwsrnsdrlrlmjfkkkhvp`,
 clinics/dentiks.json) and two Edge Functions. Everything goes on the test
 copy first (docs/RELEASE.md §5).
 
@@ -26,6 +26,29 @@ run `sql/checks/schema_check.sql` and `sql/checks/trigger_check.sql`.
 | 165 | `sql/165_patient_role_no_visits.sql` | a patient-role login sees no clinic visits | `check-patient-role-visits.sql` |
 | 166 | `sql/166_link_patient_jobs.sql` | "Link old jobs": `link_patient_jobs`, the audit action `link_jobs` | `check-link-patient-jobs.sql` |
 | 167 | `sql/167_partner_no_patient_age.sql` | a partner never gets the patient's age | `check-partner-no-age.sql` |
+| 168 | `sql/168_dentiks_schema_align.sql` | what Dentiks missed of 137, 155 and 156 (below) | `check-dentiks-schema-align.sql` (new) |
+
+**168, found by schema_check after 157–167 (2026-12-02).** Three things on
+Dentiks differ from the migrations; 168 fixes all three and changes no data:
+
+- **156 was never run.** `in_my_clinic()` is missing and `step_rate_manage`
+  is still 155's, which calls `is_clinic_member()`; signed-in users may not
+  run that (sql/123), so saving a step rate has failed on Dentiks since
+  2.3.2, the owner's too. 168 runs 156 again.
+- **155 was pasted as Windows-1252, not UTF-8.** `step_pay_amount` and
+  `convert_work_type_to_step` each had one non-ASCII character in a comment
+  (`×`, `→`), and it arrived garbled. Proven by checksum: Dentiks's body md5s
+  are exactly the 155 text read as Windows-1252. Only comments differ, so no
+  pay amount and no conversion changed. 168 restates both with ASCII
+  comments; migrations from 168 on are ASCII only.
+- **137 was held back, then never run.** The storage read policy
+  `job_files_select` is still there (the self-signed link risk, S1). 168
+  drops it, as 137 does. **Before 168:** every Dentiks machine is on 2.2.6
+  or later (Settings → Updates); an older one would lose its previews.
+
+The test copy: run `sql/checks/schema_check.sql` there first. Whether it has
+any of the three depends on how 137, 155 and 156 were run there; 168 fixes
+whichever it has and does nothing where all is there.
 
 **Before 163, read its check.** `network.orders` is a permission of its own
 now. Owners and admins have it without a grant. 163 grants it to every
@@ -61,7 +84,7 @@ built from (`npm run release -- --clinic dentiks` prints the command).
 ## Then
 
 - `npm run release -- --clinic dentiks` should report schema
-  `167_partner_no_patient_age.sql` and new migrations 157–167.
+  `168_dentiks_schema_align.sql` and new migrations 157–168.
 - `release:sign` asks to confirm they are applied.
 - What's new: `release-notes/2.4.0/` (en, et, ru). For Gary:
   `docs/release-notes/2.4.0.md`.

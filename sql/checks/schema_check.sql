@@ -17,6 +17,7 @@
 --   extra     this database has it; the migrations do not define it
 --   must be absent   a migration removed it on purpose; this database still has it:
 --                    constraint public.audit_log.audit_log_user_id_fkey: sql/115 dropped it, so deleting an account no longer empties who made each change (do not run sql/107 again)
+--                    policy storage.objects.job_files_select: sql/137 (and sql/168) dropped it: job files only through file-link
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: triggers on our functions (public and auth.users), indexes,
@@ -929,7 +930,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.confirm_job_file(p_file uuid)', 'security definer, volatile, search_path=public, body md5 8a98022c2b57e06d628070b64942ae2e'),
     ('function', 'public.confirm_job_file_preview(p_file uuid)', 'security definer, volatile, search_path=public, body md5 19f590ca96d4ed32729b284943a52c95'),
     ('function', 'public.confirm_partnership(p_id uuid)', 'security definer, volatile, search_path=public, body md5 f0287d295c7142148a3d575f3fee6d83'),
-    ('function', 'public.convert_work_type_to_step(p_type text, p_label text, p_templates uuid[], p_option_types text[], p_group_name text)', 'security definer, volatile, search_path=public, body md5 962889585ce0efb414f44fb69ebe1072'),
+    ('function', 'public.convert_work_type_to_step(p_type text, p_label text, p_templates uuid[], p_option_types text[], p_group_name text)', 'security definer, volatile, search_path=public, body md5 9e5430cbe78ee99ddc3e4eec17d4e6c6'),
     ('function', 'public.create_credit_note(p_invoice uuid, p_reason text)', 'security definer, volatile, search_path=public, body md5 30661154cd2ad5154f5a5c479ed50fb1'),
     ('function', 'public.create_job(p_job jsonb, p_switches jsonb)', 'security invoker, volatile, search_path=public, body md5 5e680298281e2953c4098efc362fef57'),
     ('function', 'public.create_job(p_job jsonb, p_switches jsonb, p_flow jsonb)', 'security invoker, volatile, search_path=public, body md5 1299d0872685f0ed8c45b96e615213c5'),
@@ -1229,7 +1230,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.stamp_message_stage()', 'security definer, volatile, search_path=public, body md5 6faedd854ea5502aa7c0e4da2f81ecd1'),
     ('function', 'public.start_job_node(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 3db4adab77990ca3072c8244deb0f15e'),
     ('function', 'public.start_job_stage(p_job uuid)', 'security definer, volatile, search_path=public, body md5 48c999f58743749e23df035d1db945e2'),
-    ('function', 'public.step_pay_amount(p_stage uuid, p_profile uuid)', 'security definer, stable, search_path=public, body md5 084ed080e25bcf854c8a531a8df753bf'),
+    ('function', 'public.step_pay_amount(p_stage uuid, p_profile uuid)', 'security definer, stable, search_path=public, body md5 c335a38eed48265cf5b3ee3a126bb0da'),
     ('function', 'public.step_pay_frozen(p_line uuid)', 'security definer, stable, search_path=public, body md5 aa7217e38f7d08ee5cdd780a4184d4aa'),
     ('function', 'public.step_pay_line_for_edit(p_line uuid)', 'security definer, volatile, search_path=public, body md5 950559561165976bb32863465c378484'),
     ('function', 'public.step_rate_for(p_org uuid, p_stage text, p_type text, p_profile uuid)', 'security definer, stable, search_path=public, body md5 be53796b53d202110acba2824438e4f8'),
@@ -3410,7 +3411,7 @@ norm as (
     from expected e full join actual a on a.kind = e.kind and a.key = e.key
 )
 select kind, key,
-       case when actual is null then 'missing' when expected is null and kind || ' ' || key in ('constraint public.audit_log.audit_log_user_id_fkey') then 'must be absent' when expected is null then 'extra' else 'differs' end as status,
+       case when actual is null then 'missing' when expected is null and kind || ' ' || key in ('constraint public.audit_log.audit_log_user_id_fkey', 'policy storage.objects.job_files_select') then 'must be absent' when expected is null then 'extra' else 'differs' end as status,
        expected, actual
   from norm
  where actual is null or expected is null

@@ -28,6 +28,8 @@ const ACCOUNT_FILE = join(__dirname, '..', 'checks', 'sign_in_account.sql')
 const MUST_BE_ABSENT = [
   { kind: 'constraint', key: 'public.audit_log.audit_log_user_id_fkey',
     why: 'sql/115 dropped it, so deleting an account no longer empties who made each change (do not run sql/107 again)' },
+  { kind: 'policy', key: 'storage.objects.job_files_select',
+    why: 'sql/137 (and sql/168) dropped it: job files only through file-link' },
 ]
 /** What production has had applied: everything up to 091, then 098 (MFA). */
 const PRODUCTION_MIGRATIONS = migrationFiles().filter(f => f < '092' || f.startsWith('098_'))
