@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.4.1] — 2026-12-02
+
+**For Dentiks, from 2.4.0. A hotfix from `hotfix-2.4.1` (cut from
+`testing` at 425abc2): Settings → Devices, and choosing teeth on the mouth
+map (a click adds a tooth)**
+
+"What's new": release-notes/2.4.1. Steps: docs/RELEASE-2.4.1-DENTIKS.md.
+
+- **Settings → Devices** (owner and admins): every installation of the
+  clinic, its version, last seen and update source; name or remove one.
+- **Choosing teeth** (Add Job, the phone, the Network order form): a plain
+  click adds a tooth or takes it off, never drops the others; the bar
+  "Selected: … · Clear" above the map; the selection empties once something
+  is made of it; the tooth menu's Add to selection, Select from here to…
+  and Select whole arch. A bridge from 14 and 16 makes 15 its pontic.
+
+Database: **169** (`169_app_devices.sql`), on its own after 168, then
+`notify pgrst, 'reload schema';` and sql/maintenance/check-app-devices.sql.
+
+Edge Functions: none.
+
 ## [2.4.0] — 2026-12-01
 
 **For Dentiks, from 2.3.2. Add Job with the mouth map and the case; the
