@@ -14,7 +14,10 @@ This file is the order of the release. docs/ARCHITECTURE-INSTANCES.md §9
 (phase 1) is what has to be built before it. docs/ROADMAP.md is what Riga gets
 after it.
 
-**Status: plan, approved (Kevin, 2026-11-19). Nothing in part B is built yet.**
+**Status: plan, approved (Kevin, 2026-11-19). Part B (B1, B2) is built on
+`testing`, not yet released (docs/BUILD-LOG.md, step 1). Where it differs from
+B1.1 and B1.2 (a clinic's own build keeps its address; the licence keeps `api`
+and gains `conn`), docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1 and §5.6 decided it.**
 
 ---
 

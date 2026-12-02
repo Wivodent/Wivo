@@ -6,19 +6,31 @@
  *   node scripts/make-license.mjs keygen --out license-test-private.pem
  *   node scripts/make-license.mjs sign --org <uuid> --name "Riia kliinik" \
  *        --api https://abc.supabase.co --modules jobs,payroll,stock --months 12
+ *   node scripts/make-license.mjs sign … --publishable sb_publishable_… \
+ *        --slug dentiks --web https://wivo.dentiks.lv [--channel stable|beta] [--locations 2]
  *   node scripts/make-license.mjs renew <old token> --months 12
  *   node scripts/make-license.mjs renew <old token> --until 2027-12-31
  *   node scripts/make-license.mjs terminate <old token> [--until 2026-12-09] --publish --clinic dentiks
  *   node scripts/make-license.mjs verify <token> --public <hex or file>
  *
  * KEYGEN writes `license-private.pem` (gitignored, KEEP IT) and prints the
- * public key to paste into src/main/license.ts. Run it ONCE, ever. Losing the
+ * public key to paste into shared/license/keys.ts. Run it ONCE, ever. Losing the
  * private key means every key you have issued becomes unverifiable the moment
  * you ship a build with a new public key; leaking it means anyone can mint
  * licences.
  *
  * SIGN prints a token to paste into the customer's app, or to put on a stick.
  * Its end is `--months N` from today (12 by default) or `--until YYYY-MM-DD`.
+ *
+ * THE CONNECTION (RIGA-GO-LIVE.md part B, docs/PLAN-SELF-SERVE-ONBOARDING.md
+ * §4.1). `--publishable <key>` puts the connection in the licence: the first
+ * --api address with the project's publishable key (`conn`), where a build
+ * without an address of its own connects. Only the public key: a secret key
+ * is refused. `--slug`, `--web`, `--channel` and `--locations` add the other
+ * optional fields. Every licence gets `seq`, its issue time in seconds, so two
+ * of one day are ordered. Apps of 2.4.0 and older ignore all of these, and
+ * every `conn` address is also in `api`, so they keep their restriction.
+ * `renew` keeps them, and may add or change them with the same options.
  *
  * TERMINATE ends a contract (docs/RELEASE.md §7a): the same licence as the old
  * token, issued today, ending on `--until` (today + 14 days by default). With
@@ -66,7 +78,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 /**
  * The licence keys on the YubiKeys: PIV slot 83. Serials as in
- * scripts/yubikey/keys.mjs; public keys as in src/main/license.ts (a test
+ * scripts/yubikey/keys.mjs; public keys as in shared/license/keys.ts (a test
  * compares the two lists). C signs; D is the spare.
  */
 const YUBIKEYS = {
@@ -114,7 +126,7 @@ function keygen(args) {
 
   console.log(`\nPrivate key written to ${out} (mode 600).`)
   console.log('It is gitignored. Back it up somewhere you would back up a bank login.\n')
-  console.log('Paste this into src/main/license.ts, into LICENCE_PUBLIC_KEYS:\n')
+  console.log('Paste this into shared/license/keys.ts, into LICENCE_PUBLIC_KEYS:\n')
   console.log(`  '${raw.toString('hex')}'\n`)
   console.log('Or, for a TEST key, put the hex alone in a file and start the app with')
   console.log('WIVO_LICENCE_TEST_KEY pointing at it. A packaged build refuses it.\n')
@@ -153,6 +165,84 @@ function moduleSetProblem(modules) {
   }
   return null
 }
+
+/**
+ * The project's public key for `conn`: a publishable key, or the anon JWT.
+ * Never a secret key: the licence is in every copy of it, and in every phone
+ * that reads it. The same rule as clinics/<id>.env (scripts/clinic-config.mjs).
+ */
+function publicKeyProblem(key) {
+  const k = (key ?? '').trim()
+  if (!k) return 'the publishable key is missing'
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(k)) return null
+  if (/^sb_secret_/.test(k)) return 'that is a SECRET key (sb_secret_): only the publishable key goes into a licence'
+  const parts = k.split('.')
+  if (parts.length === 3 && parts[0].startsWith('eyJ')) {
+    let role
+    try { role = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))?.role } catch { role = undefined }
+    if (role === 'anon') return null
+    return `that key's role is ${String(role ?? 'none')}, not anon: only the public key goes into a licence`
+  }
+  return 'that is not a publishable key (sb_publishable_…) or the anon key'
+}
+
+/**
+ * Why a v2 payload's optional fields are not right, or null. The same rules
+ * as licenceShapeProblem in shared/license/token.ts (makeLicense.test.ts
+ * holds the two together): above all, every `conn` address is in `api`.
+ */
+function payloadProblem(p) {
+  if (p.conn !== undefined) {
+    if (!Array.isArray(p.conn) || p.conn.length === 0) return 'conn must be a non-empty list'
+    const api = (p.api ?? []).map(origin).filter(Boolean)
+    for (const c of p.conn) {
+      const o = c && typeof c.url === 'string' ? origin(c.url) : null
+      if (!o) return 'a conn address is not an address'
+      if (!api.includes(o)) return `the connection ${o} is not in --api (${api.join(', ') || 'none'}): an older app would not go there, so a newer one may not either`
+      const keyProblem = publicKeyProblem(c.key)
+      if (keyProblem) return keyProblem
+    }
+  }
+  if (p.slug !== undefined && !/^[a-z][a-z0-9-]{0,30}$/.test(p.slug)) return '--slug must be lowercase letters, digits and -, starting with a letter'
+  if (p.web !== undefined && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+\/?$/.test(p.web)) return '--web must be https:// and a host, no path (https://wivo.dentiks.lv)'
+  if (p.web !== undefined && /\.supabase\.co\/?$/.test(p.web)) return "--web is a Supabase address, not the web app's"
+  if (p.channel !== undefined && p.channel !== 'stable' && p.channel !== 'beta') return '--channel must be stable or beta'
+  if (p.seq !== undefined && !(Number.isInteger(p.seq) && p.seq > 0)) return 'seq must be a positive whole number'
+  if (p.locations !== undefined && p.locations !== null && !(Number.isInteger(p.locations) && p.locations > 0)) return '--locations must be a whole number above 0'
+  return null
+}
+
+/**
+ * The optional v2 fields from the command line, over what the old licence
+ * had (renew): `--publishable` (with the first --api address), `--slug`,
+ * `--web`, `--channel`, `--locations`. Only the fields that have a value.
+ */
+function optionalFields(args, api, old) {
+  const out = {}
+  const value = name => {
+    const v = flag(args, name)
+    if (args.includes(name) && v === undefined) die(`${name} needs a value`)
+    return v
+  }
+  const publishable = value('--publishable')
+  if (publishable !== undefined) {
+    const problem = publicKeyProblem(publishable)
+    if (problem) die(`REFUSING --publishable: ${problem}.`)
+    out.conn = [{ url: api[0], key: publishable.trim() }]
+  } else if (old?.conn !== undefined) out.conn = old.conn
+  for (const [name, field] of [['--slug', 'slug'], ['--web', 'web'], ['--channel', 'channel']]) {
+    const v = value(name)
+    if (v !== undefined) out[field] = field === 'web' ? v.replace(/\/$/, '') : v
+    else if (old?.[field] !== undefined) out[field] = old[field]
+  }
+  const locations = value('--locations')
+  if (locations !== undefined) out.locations = Number(locations)
+  else if (old?.locations !== undefined) out.locations = old.locations
+  return out
+}
+
+/** The issue time in seconds (§8.4): `seq`. */
+const nowSeq = () => Math.floor(Date.now() / 1000)
 
 const iso = d => d.toISOString().slice(0, 10)
 
@@ -233,6 +323,8 @@ function publishTarget(args) {
 
 /** Issue the token, and publish it when asked (after the clinic is checked, before the key is touched). */
 async function issueAndPublish(payload, args) {
+  const problem = payload.v === 2 ? payloadProblem(payload) : null
+  if (problem) die(`REFUSING: ${problem}. No licence was made.`)
   const target = publishTarget(args)
   const pub = target ? await import('./publish-licence.mjs') : null
   const clinic = pub ? pub.checkBeforeSigning(root, target, payload) : null
@@ -268,6 +360,9 @@ function issue(payload, signer, quiet) {
     console.log(`Organisatsioon: ${payload.org ?? '—'}`)
     console.log(`Aadress: ${(payload.api ?? []).join(', ') || 'ükskõik milline'}`)
     console.log(`Moodulid: ${(payload.modules ?? MODULES).join(', ')}`)
+    if (payload.conn) console.log(`Ühendus: ${payload.conn[0].url} (avalik võti ${payload.conn[0].key.slice(0, 18)}…)`)
+    if (payload.slug || payload.web) console.log(`Veebirakendus: ${payload.web ?? '—'} · slug ${payload.slug ?? '—'}`)
+    if (payload.channel) console.log(`Kanal: ${payload.channel}`)
     console.log(`Kehtib kuni ${payload.exp} (+14 päeva armuaega)\n`)
   }
   console.log(token)
@@ -328,13 +423,18 @@ function oldPayload(args, cmd) {
   }
 }
 
-/** The same licence as `old`, issued today, ending on `exp`. A v1 key stays v1. */
-function carriedOver(old, base) {
+/**
+ * The same licence as `old`, issued today, ending on `exp`. A v1 key stays
+ * v1. `extra`: the optional v2 fields (optionalFields), the old ones unless
+ * the command line changed them.
+ */
+function carriedOver(old, base, extra = {}) {
   return old.v === 2
     ? {
         v: 2, name: base.name, plan: base.plan, seats: base.seats,
         iat: base.iat, exp: base.exp,
         org: old.org, api: old.api, modules: old.modules,
+        ...extra, seq: nowSeq(),
       }
     // A v1 key renewed stays v1 and keeps meaning "everything": turning it
     // into a v2 key here would have to invent an org and an address.
@@ -400,6 +500,7 @@ async function sign(args) {
   await issueAndPublish({
     v: 2, name: base.name, plan: base.plan, seats: base.seats,
     iat: base.iat, exp: base.exp, org, api, modules,
+    ...optionalFields(args, api), seq: nowSeq(),
   }, args)
 }
 
@@ -411,7 +512,14 @@ async function sign(args) {
  */
 async function renew(args) {
   const old = oldPayload(args, 'renew')
-  await issueAndPublish(carriedOver(old, basePayload(args, old)), args)
+  if (old.v !== 2) {
+    for (const f of ['--publishable', '--slug', '--web', '--channel', '--locations']) {
+      if (args.includes(f)) die(`${f} needs a v2 licence: a v1 key names no organisation or address. Use sign.`)
+    }
+  }
+  const api = Array.isArray(old.api) ? old.api : []
+  if (args.includes('--publishable') && api.length === 0) die('--publishable needs an address in the old licence (its api): use sign.')
+  await issueAndPublish(carriedOver(old, basePayload(args, old), old.v === 2 ? optionalFields(args, api, old) : {}), args)
 }
 
 /** Days a licence keeps saving after its end (GRACE_DAYS in shared/license/token.ts; the test checks). */
@@ -426,7 +534,7 @@ const GRACE_DAYS = 14
 async function terminate(args) {
   const old = oldPayload(args, 'terminate')
   if (args.includes('--months')) die('terminate ends on a date: --until YYYY-MM-DD (today + 14 days if not given). For a longer licence, use renew.')
-  for (const f of ['--name', '--plan', '--seats', '--modules', '--org', '--api']) {
+  for (const f of ['--name', '--plan', '--seats', '--modules', '--org', '--api', '--publishable', '--slug', '--web', '--channel', '--locations']) {
     if (args.includes(f)) die(`terminate keeps the licence as it is: ${f} is not changed here. Use renew or sign for that.`)
   }
   const today = new Date()
@@ -440,7 +548,9 @@ async function terminate(args) {
     console.error(`NOTE: the old licence was issued ${old.iat}, not before today. Desktops take a delivered licence only when it was issued on a later day,`)
     console.error('so with --publish this one is refused; paste it in Settings → Licence on each machine, or terminate tomorrow.')
   }
-  const payload = carriedOver(old, { name: old.name, plan: old.plan ?? 'labor', seats: old.seats ?? null, iat, exp })
+  const keep = {}
+  for (const f of ['conn', 'slug', 'web', 'channel', 'locations']) if (old[f] !== undefined) keep[f] = old[f]
+  const payload = carriedOver(old, { name: old.name, plan: old.plan ?? 'labor', seats: old.seats ?? null, iat, exp }, keep)
   if (!payload.name) die('The old token names no clinic.')
   const readOnly = daysFrom(new Date(`${exp}T00:00:00Z`), GRACE_DAYS + 1)
   console.error(`\nLepingu lõpetamine: ${payload.name}`)
@@ -486,6 +596,8 @@ else {
   console.log('  node scripts/make-license.mjs sign --org <uuid> --name "Lab OÜ" --api https://…')
   console.log('        [--modules jobs,payroll,stock|all] [--plan labor|labor_plus]')
   console.log('        [--months 12 | --until YYYY-MM-DD] [--seats 5|unlimited] [--quiet]')
+  console.log('        [--publishable sb_publishable_…] [--slug <name>] [--web https://…] [--channel stable|beta] [--locations N]')
+  console.log('        the connection (first --api address and its publishable key) and the web app (§4.1)')
   console.log('        signed by YubiKey C (PIN, touch); [--yubikey D] for the spare,')
   console.log('        or [--key <pem>] for a FILE key (development and testing only)')
   console.log('        [--publish --clinic <id>]: also into the clinic releases (licence.json),')

@@ -48,6 +48,8 @@ export async function checkPublishedLicence(d: LicenceFeedDeps): Promise<Licence
     // The build's organisation decides; a build without one compares with the
     // licence installed now. One with neither takes no licence by itself.
     org: d.buildOrg || current?.payload.org || null,
+    // This app orders two licences of one day by their `seq` (§8.4).
+    sameDayBySeq: true,
   })
   if (!judged.ok) return { refused: judged.reason }
   if (!d.install(judged.token)) return { refused: 'not_saved' }

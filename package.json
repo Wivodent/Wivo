@@ -28,6 +28,8 @@
     "network:shots": "node scripts/network-preview-shots.mjs",
     "job:preview": "vite --config vite.job-preview.config.ts",
     "job:shots": "node scripts/job-preview-shots.mjs",
+    "connect:preview": "vite --config vite.connect-preview.config.ts",
+    "connect:shots": "node scripts/connect-preview-shots.mjs",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {
@@ -75,12 +77,16 @@
     ],
     "extraResources": [
       {
-        "from": ".env",
-        "to": ".env"
-      },
-      {
         "from": "resources/teeth.glb",
         "to": "teeth.glb"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "wivolicence",
+        "name": "Wivo licence",
+        "description": "Wivo licence",
+        "role": "Viewer"
       }
     ],
     "publish": {

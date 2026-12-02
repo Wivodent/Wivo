@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify } from 'node:crypto'
 import {
-  GRACE_DAYS, MODULE_KEYS, b64urlDecode, licenceAllowsApi, licenceApiOrigins, licenceModules, licenceStatus,
+  GRACE_DAYS, MODULE_KEYS, b64urlDecode, licenceAllowsApi, licenceApiOrigins, licenceConnection, licenceModules, licenceStatus,
   parseToken, signingInput,
 } from '../shared/license/token'
 import { judgePublishedLicence, licenceFileText } from '../shared/license/published'
@@ -260,7 +260,7 @@ describe('terminate: the end of a contract', () => {
     const ended = terminate(old)
     expect(verifies(ended, 2)).toBe(true)
     const before = payloadOf(old), after = payloadOf(ended)
-    expect(after).toEqual({ ...before, iat: fromToday(0), exp: fromToday(14) })
+    expect(after).toEqual({ ...before, iat: fromToday(0), exp: fromToday(14), seq: expect.any(Number) })
     expect(payloadOf(terminate(old, '--until', fromToday(3))).exp).toBe(fromToday(3))
   })
 
@@ -423,7 +423,7 @@ writeFileSync(outFile, JSON.stringify({ signed: [{ id: s.id, signature_hex: sig.
 
   it('the serials and public keys in the tool are those pinned elsewhere', () => {
     const tool = readFileSync('scripts/make-license.mjs', 'utf8')
-    const app = readFileSync('src/main/license.ts', 'utf8')
+    const app = readFileSync('shared/license/keys.ts', 'utf8')
     const keys = readFileSync('scripts/yubikey/keys.mjs', 'utf8')
     for (const [letter, serial] of [['C', '38272295'], ['D', '38272284']]) {
       expect(keys).toContain(`${letter}: ${serial}`)
@@ -549,8 +549,14 @@ describe('publishing a licence to a clinic', () => {
     reset({ orgId: ORG })
     publish()
     const first = published()
-    // The same terms sign to the same token (Ed25519 is deterministic): already there.
-    expect(publish().trim()).toBe(first.token)
+    // The same terms in the same second sign to the same token (Ed25519 is
+    // deterministic): already there. A second later its seq differs, and a
+    // feed that desktops of 2.4.0 read keeps the day rule: refused.
+    try {
+      expect(publish().trim()).toBe(first.token)
+    } catch (e) {
+      expect(String((e as { stderr?: string }).stderr ?? '')).toMatch(/not_newer/)
+    }
     expect(refused(() => publish(['--seats', '9'])).said).toMatch(/not_newer/)
     expect(published()).toEqual(first)
 
@@ -569,11 +575,111 @@ describe('publishing a licence to a clinic', () => {
     expect(payloadOf(token)).toMatchObject({ iat: fromToday(0), exp: fromToday(14), org: ORG, api: [DENTIKS_API], modules: ['jobs'] })
   })
 
+  it("with the connection (Dentiks's M1 licence, §5.6): published, and it connects to the clinic's own database", () => {
+    reset({ orgId: ORG })
+    const token = publish(['--publishable', 'sb_publishable_dentiks', '--slug', 'dentiks', '--web', 'https://wivo.dentiks.lv', '--channel', 'stable']).trim()
+    expect(published().token).toBe(token)
+    expect(licenceConnection(payloadOf(token))).toEqual({ url: DENTIKS_API, key: 'sb_publishable_dentiks' })
+  })
+
   it('no stable release in the repository yet: not uploaded, and the token is still printed', () => {
     reset({ orgId: ORG })
     const r = refused(() => publish([], env({ FAKE_NO_RELEASE: '1' })))
     expect(r.said).toMatch(/has no release "stable" yet/)
     expect(r.stdout).toMatch(/^WIVO1\./)
     expect(existsSync(join(FEED, 'licence.json'))).toBe(false)
+  })
+})
+
+/**
+ * The connection in the licence (RIGA-GO-LIVE.md part B,
+ * docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1): --publishable and the other
+ * optional fields, signed by the tool and read by the app's own parser.
+ */
+describe('the connection, the web app and the channel in a licence', () => {
+  const PUBLISHABLE = 'sb_publishable_TestKey_123'
+  const jwt = (role: string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ role, ref: 'abc' })).toString('base64url'), 'sig'].join('.')
+  const full = () => sign('--modules', 'jobs', '--publishable', PUBLISHABLE, '--slug', 'riia', '--web', 'https://wivo.riia.example/',
+    '--channel', 'beta', '--locations', '2')
+
+  it('signs conn (the first --api address and its publishable key), slug, web, channel, locations and seq; the app reads them', () => {
+    const before = Math.floor(Date.now() / 1000)
+    const token = full()
+    expect(verifies(token, 2)).toBe(true)
+    const p = payloadOf(token)
+    expect(licenceConnection(p)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(p).toMatchObject({ slug: 'riia', web: 'https://wivo.riia.example', channel: 'beta', locations: 2 })
+    expect(p.seq).toBeGreaterThanOrEqual(before - 1)
+    expect(p.seq).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 1)
+  })
+
+  it('every licence gets seq, with or without a connection; the anon JWT is a public key too', () => {
+    expect(typeof payloadOf(sign('--modules', 'jobs')).seq).toBe('number')
+    expect(licenceConnection(payloadOf(sign('--modules', 'jobs', '--publishable', jwt('anon'))))?.key).toBe(jwt('anon'))
+  })
+
+  it('refuses a secret key, a service_role key, and fields the app would refuse, before anything is signed', () => {
+    for (const [args, said] of [
+      [['--publishable', 'sb_secret_abcdefgh123'], /SECRET key/],
+      [['--publishable', jwt('service_role')], /service_role, not anon/],
+      [['--publishable', 'hello'], /not a publishable key/],
+      [['--publishable'], /--publishable needs a value/],
+      [['--slug', 'Riia'], /--slug must be/],
+      [['--web', 'http://wivo.riia.example'], /--web must be https/],
+      [['--web', 'https://abc.supabase.co'], /Supabase address/],
+      [['--channel', 'nightly'], /--channel must be stable or beta/],
+      [['--locations', '0'], /--locations must be/],
+    ] as [string[], RegExp][]) {
+      expect(refusal('sign', '--org', ORG, '--name', 'Riia', '--api', API, '--modules', 'jobs', '--key', KEY, '--quiet', ...args), args.join(' ')).toMatch(said)
+    }
+  })
+
+  it('renew keeps them, and can add the connection to a licence that has none (Dentiks, M1)', () => {
+    const kept = payloadOf(run('renew', full(), '--key', KEY, '--months', '1', '--quiet').trim())
+    expect(kept).toMatchObject({ slug: 'riia', web: 'https://wivo.riia.example', channel: 'beta', locations: 2 })
+    expect(licenceConnection(kept)).toEqual({ url: API, key: PUBLISHABLE })
+
+    const plain = sign('--modules', 'jobs,stock')
+    const added = payloadOf(run('renew', plain, '--key', KEY, '--months', '1', '--quiet', '--publishable', PUBLISHABLE,
+      '--slug', 'riia', '--web', 'https://wivo.riia.example', '--channel', 'stable').trim())
+    expect(licenceConnection(added)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(added).toMatchObject({ org: ORG, api: [API], modules: ['jobs', 'stock'], channel: 'stable' })
+  })
+
+  it('a conn address not in api is refused by the tool too (renewing a licence made elsewhere)', () => {
+    const b64 = Buffer.from(JSON.stringify({
+      v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31', org: ORG, api: [API], modules: ['jobs'],
+      conn: [{ url: 'https://elsewhere.supabase.co', key: PUBLISHABLE }],
+    })).toString('base64url')
+    const odd = `WIVO1.${b64}.AAAA`
+    expect(parseToken(odd)).toBeNull() // the app's own parser refuses it
+    expect(refusal('renew', odd, '--key', KEY, '--months', '1', '--quiet')).toMatch(/is not in --api/)
+  })
+
+  it('terminate keeps them and changes none of them', () => {
+    const old = full()
+    const ended = payloadOf(run('terminate', old, '--key', KEY, '--quiet').trim().split('\n').pop()!)
+    expect(licenceConnection(ended)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(ended).toMatchObject({ slug: 'riia', channel: 'beta' })
+    expect(refusal('terminate', old, '--key', KEY, '--publishable', PUBLISHABLE)).toMatch(/terminate keeps the licence as it is/)
+  })
+})
+
+describe("publish-licence.mjs: a licence's connection must be the clinic's (clinicLicenceProblem)", () => {
+  const DENTIKS = { id: 'dentiks', name: 'Dentiks', orgId: ORG, supabaseUrl: 'https://fwsrnsdrlrlmjfkkkhvp.supabase.co' }
+  const base = { v: 2, org: ORG, api: [DENTIKS.supabaseUrl] }
+
+  it('accepts the clinic\'s own connection, and a licence with none (as today)', async () => {
+    const { clinicLicenceProblem } = await import('./publish-licence.mjs')
+    expect(clinicLicenceProblem(base, DENTIKS)).toBeNull()
+    expect(clinicLicenceProblem({ ...base, conn: [{ url: DENTIKS.supabaseUrl, key: 'sb_publishable_x' }] }, DENTIKS)).toBeNull()
+  })
+
+  it('refuses a conn address not in api, and a first connection that is not the clinic\'s database', async () => {
+    const { clinicLicenceProblem } = await import('./publish-licence.mjs')
+    expect(clinicLicenceProblem({ ...base, conn: [{ url: 'https://elsewhere.supabase.co', key: 'k' }] }, DENTIKS)).toMatch(/is not in --api/)
+    expect(clinicLicenceProblem({ ...base, api: [DENTIKS.supabaseUrl, 'https://own.example'], conn: [{ url: 'https://own.example', key: 'k' }] }, DENTIKS))
+      .toMatch(/never moves an installed app/)
+    expect(clinicLicenceProblem({ ...base, conn: [] }, DENTIKS)).toMatch(/empty connection list/)
   })
 })

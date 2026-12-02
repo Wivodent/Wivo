@@ -78,6 +78,12 @@ interface Window {
      */
     licenseModules?: () => Promise<string[]>
     licensedApi?: () => string[]
+    /** The licence's connection, before the client exists (lib/licensedApi.ts). Older preloads lack it. */
+    licensedBoot?: () => unknown
+    /** "Connect Wivo to your clinic" (components/Connect/ConnectClinic.tsx). */
+    licencePreview?: (token: string) => Promise<unknown>
+    licenceFile?: () => Promise<string | null>
+    onLicenceFile?: (cb: (token: string) => void) => () => void
     /** A licence delivered with the updates, until the owner has seen it (main/licenceDelivery.ts). From 2.0.7. */
     licenceChange?: () => Promise<unknown>
     licenceChangeSeen?: () => Promise<void>

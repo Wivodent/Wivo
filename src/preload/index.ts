@@ -104,6 +104,26 @@ const wivoAPI = {
     }
   },
 
+  /**
+   * What the licence says before the database client exists: the addresses
+   * it allows and where it connects (its `conn`), SYNCHRONOUSLY, as
+   * licensedApi. Null from a main process without the handler: the renderer
+   * then reads licensedApi as before and connects to what its build names.
+   */
+  licensedBoot: (): unknown => {
+    try {
+      return ipcRenderer.sendSync('wivo:licensed-boot') as unknown
+    } catch {
+      return null
+    }
+  },
+  /** "Connect Wivo to your clinic": a licence checked, not installed (main/license.ts previewLicence). */
+  licencePreview: (token: string): Promise<unknown> => ipcRenderer.invoke('wivo:licence-preview', token),
+  /** The token of a .wivolicence file Wivo was opened with, once; null when none. */
+  licenceFile: (): Promise<string | null> => ipcRenderer.invoke('wivo:licence-file'),
+  /** A .wivolicence file opened while Wivo is running. */
+  onLicenceFile: (cb: (token: string) => void): (() => void) => subscribe<string>('wivo:licence-file', cb),
+
   /** A sound file's bytes (src/renderer/public/sounds), or null. Sliced for the same reason as getTeethModel. */
   readSound: async (file: string): Promise<ArrayBuffer | null> => {
     const bytes = (await ipcRenderer.invoke('wivo:read-sound', file)) as Uint8Array | null

@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { readFileSync } from 'fs'
+import { readFileSync, statSync } from 'fs'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { execSync } from 'child_process'
@@ -9,9 +9,10 @@ import {
   setMainWindow, closeSplash, isInstalling,
 } from './updater'
 import {
-  clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedModules, licensingEnforced,
-  pendingLicenceChange,
+  clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedBoot, licensedModules, licensingEnforced,
+  pendingLicenceChange, previewLicence,
 } from './license'
+import { licenceFileArg, licenceTokenFromFile } from './licenceFile'
 import { registerWatchFolder } from './watchFolder'
 import { trackDownloads, mainBusy } from './busy'
 import { initSentryMain } from './sentry'
@@ -178,7 +179,35 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('will-attach-webview', event => event.preventDefault())
 })
 
-app.on('second-instance', () => {
+/**
+ * A `.wivolicence` file Wivo was opened with (licenceFile.ts), until the
+ * window has taken it. Only the token; nothing is installed until a person
+ * confirms the clinic's name.
+ */
+let openedLicence: string | null = null
+
+function takeLicenceFile(path: string | null): void {
+  if (!path) return
+  const token = licenceTokenFromFile(path, { size: p => statSync(p).size, read: p => readFileSync(p, 'utf-8') })
+  if (!token) return
+  openedLicence = token
+  // Before the app is ready there is no window yet: the page asks for it (wivo:licence-file).
+  if (!app.isReady()) return
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send('wivo:licence-file', token)
+  }
+}
+
+// Windows and Linux: the file's path is an argument of this process, or of
+// the second one Windows starts (below). macOS sends 'open-file'.
+takeLicenceFile(licenceFileArg(process.argv))
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  takeLicenceFile(path)
+})
+
+app.on('second-instance', (_event, argv) => {
+  takeLicenceFile(licenceFileArg(argv))
   const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed())
   if (win) {
     if (win.isMinimized()) win.restore()
@@ -251,6 +280,21 @@ app.whenReady().then(async () => {
    * It costs one local file read. Nothing here touches the network.
    */
   ipcMain.on('wivo:licensed-api', (e) => { e.returnValue = licensedApiOrigins() })
+  /**
+   * SYNCHRONOUS too, for the same reason: the connection the licence names
+   * (its `conn`), read before the client exists (RIGA-GO-LIVE.md part B).
+   * One local file read; nothing reaches the network.
+   */
+  ipcMain.on('wivo:licensed-boot', (e) => { e.returnValue = licensedBoot() })
+  // "Connect Wivo to your clinic": a licence checked but not installed, so the
+  // clinic's name can be confirmed first (B1.4).
+  ipcMain.handle('wivo:licence-preview', (_e, token: string) => previewLicence(typeof token === 'string' ? token : ''))
+  // A .wivolicence file Wivo was opened with, once.
+  ipcMain.handle('wivo:licence-file', () => {
+    const token = openedLicence
+    openedLicence = null
+    return token
+  })
   ipcMain.handle('wivo:relaunch', () => {
     app.relaunch()
     app.exit(0)

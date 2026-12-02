@@ -113,7 +113,33 @@ export interface LicencePayload {
   api?: string[]
   /** v2: the modules this clinic may run. Absent means all of them. */
   modules?: string[]
+  /**
+   * v2, optional (docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1, RIGA-GO-LIVE.md
+   * B1.2-B1.3): where the app connects, the project's address and its
+   * publishable key. The first one is used. Every url must also be in `api`,
+   * so an app that reads only `api` (2.4.0 and older) keeps its restriction.
+   * Both values are public; they are here because the licence is signed.
+   */
+  conn?: LicenceConnection[]
+  /** v2, optional: the clinic's web name, `<slug>.wivodent.com`. */
+  slug?: string
+  /** v2, optional: where the clinic's people open the web app (replaces VITE_PHONE_URL). */
+  web?: string
+  /** v2, optional: the desktop's update channel. Absent means `stable`. */
+  channel?: LicenceChannel
+  /** v2, optional: the issue time in seconds, so two licences of one day are ordered (§8.4). */
+  seq?: number
+  /** v2, optional: locations licensed in a multi-clinic organisation. Advisory, like `seats` (§12). */
+  locations?: number | null
 }
+
+/** One place the app may connect to: the API's address and its public key. */
+export interface LicenceConnection {
+  url: string
+  key: string
+}
+
+export type LicenceChannel = 'stable' | 'beta'
 
 /**
  * The modules a payload allows. A v1 key — or any key without the field — is
@@ -186,6 +212,112 @@ export function licenceAllowsApi(payload: LicencePayload | null, url: string): b
   const asked = normaliseOrigin(url)
   return asked !== null && allowed.includes(asked)
 }
+
+// ─── The connection, and the other optional v2 fields ────────────────────────
+
+/** A slug: lowercase letters, digits and -, as a build id (shared/release isBuildId). */
+export const isLicenceSlug = (v: unknown): v is string =>
+  typeof v === 'string' && /^[a-z][a-z0-9-]{0,30}$/.test(v)
+
+/** A web address: https and a host, no path (as clinics/<id>.json phoneUrl). */
+export const isLicenceWeb = (v: unknown): v is string =>
+  typeof v === 'string' && /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+\/?$/.test(v)
+
+/**
+ * Why the optional v2 fields are not right, or null. A licence with any of
+ * them wrong is refused whole (parseToken), by the app and by both signing
+ * paths: a half-understood connection is not one to connect with.
+ *
+ * The rule that matters most: every `conn` url is also in `api`. An app that
+ * reads only `api` (2.4.0 and older) then keeps refusing every other address,
+ * and a licence cannot send a newer app where an older one would not go.
+ */
+export function licenceShapeProblem(p: LicencePayload): string | null {
+  if (p.conn !== undefined) {
+    if (!Array.isArray(p.conn) || p.conn.length === 0) return 'conn must be a non-empty list'
+    const api = licenceApiOrigins(p)
+    for (const c of p.conn) {
+      if (!c || typeof c !== 'object') return 'conn holds something that is not a connection'
+      const origin = typeof c.url === 'string' ? normaliseOrigin(c.url) : null
+      if (!origin) return 'a conn url is not an address'
+      if (!api.includes(origin)) return `conn url ${origin} is not in api`
+      if (typeof c.key !== 'string' || !c.key.trim()) return 'a conn key is missing'
+      // The publishable key only. A secret key in a licence would be in every
+      // copy of it, and in every phone that read it.
+      if (/^sb_secret_/.test(c.key.trim())) return 'a conn key is a secret key'
+    }
+  }
+  if (p.slug !== undefined && !isLicenceSlug(p.slug)) return 'slug must be lowercase letters, digits and -'
+  if (p.web !== undefined && !isLicenceWeb(p.web)) return 'web must be https:// and a host'
+  if (p.channel !== undefined && p.channel !== 'stable' && p.channel !== 'beta') return 'channel must be stable or beta'
+  if (p.seq !== undefined && !(Number.isInteger(p.seq) && p.seq > 0)) return 'seq must be a positive whole number'
+  if (p.locations !== undefined && p.locations !== null && !(Number.isInteger(p.locations) && p.locations > 0)) {
+    return 'locations must be a positive whole number'
+  }
+  return null
+}
+
+/** The connection the app uses: the first in `conn`, its address normalised. Null when there is none. */
+export function licenceConnection(payload: LicencePayload | null): LicenceConnection | null {
+  const first = payload && Array.isArray(payload.conn) ? payload.conn[0] : undefined
+  if (!first || typeof first.url !== 'string' || typeof first.key !== 'string') return null
+  const url = normaliseOrigin(first.url)
+  return url && first.key.trim() ? { url, key: first.key.trim() } : null
+}
+
+/** The desktop's update channel. Anything but `beta` is `stable`. */
+export const licenceChannel = (payload: LicencePayload | null): LicenceChannel =>
+  payload?.channel === 'beta' ? 'beta' : 'stable'
+
+/** The web app's address, without a trailing slash, or null. */
+export const licenceWeb = (payload: LicencePayload | null): string | null =>
+  payload && isLicenceWeb(payload.web) ? payload.web.replace(/\/$/, '') : null
+
+/**
+ * What the app needs from its licence before it builds its database client
+ * (src/main/license.ts licensedBoot, the web app's /connection). Plain data,
+ * so it crosses IPC as it is.
+ */
+export interface LicensedBoot {
+  /** The addresses the licence allows. Empty = no restriction. */
+  api: string[]
+  /** Where to connect, or null: the licence names no connection. */
+  conn: LicenceConnection | null
+  /** The web app's address, or null. */
+  web: string | null
+  /** The clinic's name, for the screen that asks to confirm it. */
+  name: string | null
+  org: string | null
+  channel: LicenceChannel
+}
+
+/** The boot values of no licence: no restriction, nowhere to connect. */
+export const NO_LICENSED_BOOT: LicensedBoot = { api: [], conn: null, web: null, name: null, org: null, channel: 'stable' }
+
+export function licensedBootOf(payload: LicencePayload | null): LicensedBoot {
+  if (!payload) return NO_LICENSED_BOOT
+  return {
+    api: licenceApiOrigins(payload),
+    conn: licenceConnection(payload),
+    web: licenceWeb(payload),
+    name: typeof payload.name === 'string' ? payload.name : null,
+    org: typeof payload.org === 'string' ? payload.org : null,
+    channel: licenceChannel(payload),
+  }
+}
+
+/**
+ * The token inside whatever was opened or pasted: the bare token, a
+ * `.wivolicence` file, or a published licence.json (`{"token": "WIVO1…"}`).
+ * Null when there is none. Whether it is valid is decided elsewhere.
+ */
+export function extractLicenceToken(text: string): string | null {
+  const m = /WIVO1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.exec(text ?? '')
+  return m ? m[0] : null
+}
+
+/** A `.wivolicence` file is a few hundred bytes; anything far larger is not one. */
+export const MAX_LICENCE_TEXT_BYTES = 16 * 1024
 
 export const TOKEN_PREFIX = 'WIVO1'
 
@@ -317,6 +449,8 @@ export function parseToken(token: string): ParsedToken | null {
       return null
     }
     if (payload.api !== undefined && !Array.isArray(payload.api)) return null
+    // The optional fields of the self-serve plan (§4.1): wrong is refused whole.
+    if (licenceShapeProblem(payload) !== null) return null
     return { payloadB64, payload, signature: b64urlDecode(sigB64) }
   } catch {
     return null

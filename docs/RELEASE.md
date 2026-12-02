@@ -320,6 +320,22 @@ is in `licence.json`.
 A licence's end is `--months N` from today (12 by default) or a date:
 `--until YYYY-MM-DD`, with `sign` and with `renew`. Not both.
 
+**The connection in the licence** (RIGA-GO-LIVE.md part B, built on `testing`
+after 2.4.0; docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1). `--publishable
+<key>` adds `conn`: the first `--api` address with the project's publishable
+key, where a build without an address of its own connects. `--slug`, `--web`,
+`--channel stable|beta` and `--locations N` add the other optional fields;
+every licence gets `seq`, its issue time in seconds. `renew` keeps them and
+can add them (Dentiks's M1: `renew WIVO1.… --months 12 --publishable … --slug
+dentiks --web https://wivo.dentiks.lv --channel stable --publish --clinic
+dentiks`). Apps of 2.4.0 and older ignore the new fields. Refused by the tool,
+before the key is asked: a secret key, a `conn` address that is not in
+`--api`, and (with `--publish`) a first connection that is not the clinic's
+database: a delivered licence never moves an installed app. Desktops with the
+new code also refuse such a licence from the feed (`other_conn`), and order
+two licences of one day by `seq`; the tool still publishes only a licence of a
+later day, because desktops of 2.4.0 keep the day rule.
+
 ## 7a. Lepingu lõpetamine (ending a contract)
 
 When a clinic's contract ends, its licence is re-issued with an earlier end. It

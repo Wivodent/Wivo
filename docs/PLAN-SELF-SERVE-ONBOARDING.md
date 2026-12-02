@@ -1,6 +1,7 @@
 # Self-serve onboarding: from wivodent.com to a working Wivo, without Kevin
 
-**Status: plan, with Kevin's decisions of 2026-12-02 (§17). Nothing is built.**
+**Status: plan, with Kevin's decisions of 2026-12-02 (§17). Build steps 1 and 2
+(§13) are built on `testing`, not yet released (docs/BUILD-LOG.md).**
 What is still open is listed at the end of §17. Where this plan changes an
 earlier rule or decision, §2 says how it was resolved.
 

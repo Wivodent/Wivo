@@ -1,13 +1,14 @@
 /**
  * Seaded → Litsents. Where a key is pasted in and its state is readable.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { KeyRound, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react'
 import {
-  MODULE_KEYS, PLAN_LABEL, licenceAllowsApi, licenceApiOrigins, type LicenceModule,
+  MODULE_KEYS, PLAN_LABEL, licenceApiOrigins, type LicenceModule,
 } from '@shared/license/token'
 import { useLicense } from '../../hooks/useLicense'
-import { apiUrl } from '../../lib/supabase'
+import { BUILD_HAS_ADDRESS, apiUrl } from '../../lib/supabase'
+import { licenceInstallOutcome } from '../../lib/connectClinic'
 import { MODULE_LABEL } from '../../lib/licenceChange'
 import { t } from '@/lib/i18n'
 
@@ -17,19 +18,34 @@ export function LicenseSection() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
+  // A .wivolicence file opened while Wivo is running: filled in here, for the
+  // owner to install (main/licenceFile.ts). Nothing is installed by itself.
+  useEffect(() => {
+    const w = (window as unknown as { wivo?: { licenceFile?: () => Promise<string | null>; onLicenceFile?: (cb: (t: string) => void) => () => void } }).wivo
+    let live = true
+    void w?.licenceFile?.().then(found => { if (live && found) setToken(found) }).catch(() => {})
+    const off = w?.onLicenceFile?.(found => setToken(found))
+    return () => { live = false; off?.() }
+  }, [])
+
   async function handleInstall() {
     setBusy(true); setMessage(null)
     try {
       const next = await install(token)
       if (next.state === 'invalid') {
         setMessage(t('settings.thisKeyIsNotValidCheck'))
-      } else if (next.payload && !licenceAllowsApi(next.payload, apiUrl)) {
+      } else if (next.payload && licenceInstallOutcome(next.payload, apiUrl, BUILD_HAS_ADDRESS) === 'other-server') {
         // The key is good, but not for the server this app is pointed at. The
         // database client was built when the app started and cannot be moved,
         // so saying "installed" here would be a lie that shows up as failing
         // saves ten minutes later.
         setToken('')
         setMessage(t('settings.theKeyIsForAnotherServer'))
+      } else if (next.payload && licenceInstallOutcome(next.payload, apiUrl, BUILD_HAS_ADDRESS) === 'reconnect') {
+        // The shared build: the licence is where it connects. Reload to connect there.
+        setToken('')
+        setMessage(t('settings.licenceReconnecting'))
+        window.setTimeout(() => window.location.reload(), 1200)
       } else {
         setToken('')
         setMessage(t('settings.licenceInstalled'))

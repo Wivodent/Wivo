@@ -37,6 +37,36 @@ async function loadShared(root) {
   return import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`)
 }
 
+/** An address as an origin (scheme://host[:port]), or null. As normaliseOrigin in shared/license/token.ts for the addresses used here. */
+function originOf(url) {
+  try { return new URL(String(url).trim()).origin.toLowerCase() } catch { return null }
+}
+
+/**
+ * Why a licence may not be published to this clinic, or null. Pure, so
+ * scripts/makeLicense.test.ts runs it as it is.
+ *
+ * The connection (`conn`, RIGA-GO-LIVE.md part B): every address in it must
+ * also be in `api` (an older app reads only `api`), and the first one, the
+ * one an app connects to, must be the clinic's database. A delivered licence
+ * never moves an installed app (docs/PLAN-SELF-SERVE-ONBOARDING.md §8.3), so
+ * a licence that would is not published at all.
+ */
+export function clinicLicenceProblem(payload, clinic) {
+  if (payload.v !== 2) return 'a v1 licence names no organisation, so the app would not take it from the updates. Paste it in Settings → Licence instead.'
+  if (String(payload.org ?? '').toLowerCase() !== String(clinic.orgId ?? '').toLowerCase()) return `--org ${payload.org} is not ${clinic.name}'s organisation (${clinic.orgId}, clinics/${clinic.id}.json).`
+  const api = (payload.api ?? []).map(originOf)
+  if (!api.includes(clinic.supabaseUrl)) return `--api does not name ${clinic.name}'s database, ${clinic.supabaseUrl}: the app would refuse it.`
+  if (payload.conn !== undefined) {
+    if (!Array.isArray(payload.conn) || payload.conn.length === 0) return 'the licence has an empty connection list: the app would refuse it.'
+    for (const c of payload.conn) {
+      if (!api.includes(originOf(c?.url))) return `the connection ${c?.url} is not in --api: the app would refuse it.`
+    }
+    if (originOf(payload.conn[0].url) !== clinic.supabaseUrl) return `the licence connects to ${payload.conn[0].url}, not ${clinic.name}'s database (${clinic.supabaseUrl}): a delivered licence never moves an installed app.`
+  }
+  return null
+}
+
 /**
  * Before the key is asked to sign: the clinic, and that the licence is for it.
  * @returns the clinic (clinics/<id>.json)
@@ -47,9 +77,8 @@ export function checkBeforeSigning(root, clinicId, payload) {
   if (!clinic.orgId) {
     fail(`clinics/${clinic.id}.json has no orgId. Add the clinic's organisation UUID (it is --org; Settings → Licence → Organisation shows it), so the tool and the app can check a licence is ${clinic.name}'s.`)
   }
-  if (payload.v !== 2) fail('a v1 licence names no organisation, so the app would not take it from the updates. Paste it in Settings → Licence instead.')
-  if (payload.org.toLowerCase() !== clinic.orgId.toLowerCase()) fail(`--org ${payload.org} is not ${clinic.name}'s organisation (${clinic.orgId}, clinics/${clinic.id}.json).`)
-  if (!(payload.api ?? []).includes(clinic.supabaseUrl)) fail(`--api does not name ${clinic.name}'s database, ${clinic.supabaseUrl}: the app would refuse it.`)
+  const why = clinicLicenceProblem(payload, clinic)
+  if (why) fail(why)
   return clinic
 }
 

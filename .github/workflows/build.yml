@@ -39,10 +39,10 @@ jobs:
         if: always()
         run: node -v; npm -v
 
-      - name: Create .env file
-        run: |
-          echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" > .env
-          echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env
+      # No Supabase address or key in this build (RIGA-GO-LIVE.md B2): the
+      # app takes its connection from the clinic's signed licence at run time,
+      # and connects nowhere without one. config/ciNoSupabase.test.ts fails if
+      # this workflow writes any VITE_SUPABASE_* value again.
 
       - name: Build Electron app
         run: npm run build

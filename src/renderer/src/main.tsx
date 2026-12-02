@@ -13,6 +13,10 @@ import { initSounds, installUiSounds } from './lib/sound'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { TestCopyBanner } from './components/TestCopyBanner'
+import { ConnectClinic } from './components/Connect/ConnectClinic'
+import { BUILD_HAS_ADDRESS, testCopyProblem } from './lib/supabase'
+import { showConnectScreen } from './lib/connectClinic'
+import { t } from './lib/i18n'
 import './styles/index.css'
 
 // Before the app renders, so errors during start-up are kept for a bug report.
@@ -24,7 +28,12 @@ installUiSounds()
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <App />
+      {/* No address in the build and no licence naming one: the licence
+          first, and no request to any database until then (RIGA-GO-LIVE.md
+          B1.4-B1.5, lib/connectClinic). */}
+      {showConnectScreen(testCopyProblem, BUILD_HAS_ADDRESS)
+        ? <ConnectClinic refused={testCopyProblem === 'production-refused' ? t('connect.refusedProduction') : null} />
+        : <App />}
     </ErrorBoundary>
     <TestCopyBanner />
   </React.StrictMode>

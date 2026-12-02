@@ -1,24 +1,36 @@
 import { createClient } from '@supabase/supabase-js'
 import { supabaseTarget, allowedInTestMode, TestCopyRefused } from './testCopy'
-import { licensedApiOrigins } from './licensedApi'
+import { licensedBoot } from './licensedApi'
 import { supabaseOptions } from './supabaseOptions'
 import { followTokenForRealtime } from './realtimeAuth'
 import type { Job } from '../types/job'
 import type { Session, User, AuthChangeEvent } from '@supabase/supabase-js'
 import { STANDIN_DOMAIN, loginAddresses, loginNameOf, normaliseClinicCode } from '@shared/auth/loginAddress'
 
-// Read from .env — never hardcode these values. In test mode (`npm run
-// dev:test`) from config/test-copy.env, and never production: lib/testCopy.
+// Where the client connects (lib/testCopy supabaseTarget): a build's own
+// address (.env for `npm run dev`; a clinic's installer), else the licence's
+// connection (RIGA-GO-LIVE.md part B), else nowhere, and "Connect Wivo to
+// your clinic" is shown instead of the app (main.tsx). In test mode
+// (`npm run dev:test`) only config/test-copy.env's test copy. Never
+// production. Never hardcode these values.
+const boot = licensedBoot()
 const target = supabaseTarget(
   import.meta.env.MODE,
   import.meta.env.VITE_SUPABASE_URL as string | undefined,
   import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
-  licensedApiOrigins(),
+  boot.api,
+  boot.conn,
 )
 const supabaseUrl = target.url
 const supabaseAnonKey = target.key
 /** Why test mode is not connected, if it is not (the banner says it). */
 export const testCopyProblem = target.problem
+/**
+ * Whether this build carries its own address (a clinic's installer, `.env`),
+ * rather than taking it from the licence (the shared build).
+ */
+export const BUILD_HAS_ADDRESS: boolean =
+  !!(import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() && !!(import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
 /**
  * The address this client talks to. Exported for the Licence page, which has
  * to be able to say "this key is for another server" — the client is built

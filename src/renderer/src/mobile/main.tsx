@@ -1,70 +1,44 @@
 /**
- * The phone app's entry (Phase 1b). Same providers as the desktop where the
- * phone needs them — auth, settings sync, pipeline labels, language — and
- * nothing Electron (no updater, no licence, no scanner folder).
+ * The phone app's entry (Phase 1b; the connection: docs/PLAN-SELF-SERVE-
+ * ONBOARDING.md §4.4, RIGA-GO-LIVE.md B1.7).
+ *
+ * First the connection, then the app. The app's modules build the database
+ * client when they load (lib/supabase.ts), so they are loaded only once the
+ * connection is known (lib/webConnection): the build's own address, else the
+ * clinic's signed licence from `/connection` on this origin or kept in this
+ * browser. Without either, "Connect Wivo to your clinic" (WebConnect), and
+ * no request goes to any Supabase host.
+ *
+ * /network (the Wivo Network mode) needs no clinic connection and opens
+ * without one.
  */
 import '../lib/i18n'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { installErrorLog } from '../lib/errorLog'
-import { initSounds, installUiSounds } from '../lib/sound'
-import { ErrorBoundary } from '../components/ErrorBoundary'
-import { AuthProvider } from '../context/AuthContext'
-import { PipelineProvider } from '../context/PipelineContext'
-import { ClinicSettingsSync } from '../components/ClinicSettingsSync'
-import { LanguageSync } from '../components/LanguageSync'
-import { UiPrefsSync } from '../components/UiPrefsSync'
-import { MobileAuthGuard } from './MobileAuthGuard'
-import { MobileApp } from './MobileApp'
-import { NetworkApp } from './network/NetworkApp'
+import { setWebLicence } from '../lib/licensedApi'
+import { browserWebDeps, resolveWebConnection } from '../lib/webConnection'
 import { isNetworkPath } from './route'
-import { AuthConfirmPage } from '../components/Auth/AuthConfirmPage'
-import { isConfirmPath } from '../lib/authConfirm'
-import { ConfirmHost } from '../components/ui/ConfirmHost'
-import { t } from '@/lib/i18n'
-import '../styles/index.css'
 
 document.documentElement.classList.add('mobile')
 
 installErrorLog()
-void initSounds()
-installUiSounds()
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js') })
-  // The title of a push that came without its own words (an older sender), in
-  // this user's language: sw.js reads it, as a worker cannot load the catalog.
-  void caches.open('wivo-text').then(c => c.put('/push-text', new Response(t('mobile.pushFallbackTitle')))).catch(() => {})
-}
+/** Whether this build carries its own address (a clinic's own Cloudflare project, the test site). */
+const BAKED = !!import.meta.env.VITE_SUPABASE_URL?.trim() && !!import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } })
-
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <ConfirmHost />
-          {/* The e-mails' links (invite, new password, new address): before sign-in. */}
-          {isConfirmPath(location.pathname) ? <AuthConfirmPage /> : isNetworkPath(location.pathname) ? (
-            // The Wivo Network mode: an outside account, not a clinic member (docs/PLAN-NETWORK-1.md).
-            // Its language is its own (shared/i18n NETWORK_LANG_KEY), never the staff's: no LanguageSync
-            // here, which would set the staff app's language and reload this page for nothing.
-            <NetworkApp />
-          ) : (
-            <MobileAuthGuard>
-              <PipelineProvider>
-                <ClinicSettingsSync />
-                <LanguageSync />
-                {/* The person's theme and views follow them to the phone (2.3.2). */}
-                <UiPrefsSync />
-                <MobileApp />
-              </PipelineProvider>
-            </MobileAuthGuard>
-          )}
-        </AuthProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </React.StrictMode>,
-)
+void (async () => {
+  const boot = await resolveWebConnection(browserWebDeps(BAKED)).catch(() => ({ kind: 'none' as const, reason: null }))
+  if (boot.kind === 'connected') setWebLicence(boot.boot)
+  if (boot.kind === 'none' && !isNetworkPath(location.pathname)) {
+    const [{ WebConnect }] = await Promise.all([import('./WebConnect'), import('../styles/index.css')])
+    ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+      <React.StrictMode>
+        <WebConnect refused={boot.reason} />
+      </React.StrictMode>,
+    )
+    return
+  }
+  const { renderMobileApp } = await import('./mobileRoot')
+  renderMobileApp()
+})()
