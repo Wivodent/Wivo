@@ -155,3 +155,26 @@ B1, B2. Tests: 352 files, 4 191 tests green; both typechecks clean.
    `VITE_SUPABASE_*` in `.env`: http://localhost:5174 shows "Connect Wivo to
    your clinic"; a pasted licence is refused as "not for this web address"
    (localhost is no clinic's address).
+
+---
+
+## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
+
+Written while step 1 was being built, because it touches no code (commit
+`43b572f`).
+
+- **What:** one organisation with many locations, for a 70-clinic chain that
+  is one company. It covers:
+  - the `locations` and `profile_locations` tables;
+  - `location_id` on the tables where work happens (`jobs` also gets a
+    production location for a central lab);
+  - shared patients, with two visibility models;
+  - permissions per location (`worker_permissions.location_id`,
+    `has_perm_at`, `my_locations`, the location manager);
+  - head office reporting, with no clinical rankings;
+  - licence and billing per self-serve §12.3;
+  - moving today's clinics with no visible change, and old builds;
+  - nine build steps (L1–L9) and the risks.
+- **Migrations:** none (plan only).
+- **Kevin:** answer §12's eight questions. The first is for the lawyer, before
+  a chain is sold.
