@@ -6,8 +6,11 @@
 > Where a fact comes from Supabase's or another provider's standard behaviour
 > and not from this repository, it says so ("not in our code").
 >
-> **Proposed items (2026-12-02).** Statements marked "(proposed)" in the
-> drafts are not facts of the code yet, so they are not in this map:
+> **Proposed items (2026-12-02).** network-terms.md and network-privacy.md
+> (shown in the app) carry only facts of the code. Their waiting text is in
+> QUESTIONS-FOR-LAWYER.md, "Moved from the live pages". Statements marked
+> "(proposed)" in network-connection-terms.md and clinic-dpa.md are not facts
+> of the code yet, so they are not in this map:
 > - the order summary;
 > - read-only access after a connection ends;
 > - "Download my orders";

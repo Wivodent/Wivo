@@ -7,6 +7,18 @@
 >
 > The legal drafts that follow from it: docs/legal/network-connection-terms.md
 > (new), network-terms.md, network-privacy.md, clinic-dpa.md.
+>
+> **The two live pages.** network-terms.md and network-privacy.md are shown
+> in the app (/network/terms, /network/privacy), so they carry only what is
+> true of the code today. Their lawyer's notes, and the text waiting for the
+> proposals below, are in docs/legal/QUESTIONS-FOR-LAWYER.md ("Moved from the
+> live pages"). Each piece goes back into its page with the change that builds
+> it.
+>
+> **Decisions (Kevin, 2026-12-02):**
+> - **F1b:** yes, stored file names are renamed too.
+> - **Read-only history:** it stays when a clinic turns off Network orders
+>   (6.1).
 
 **The goal:** Wivo, as the Network's operator, never stores or sees order
 content, messages or files. The Network holds only accounts, connections,
@@ -198,7 +210,7 @@ files only. The next free numbers are taken when the work starts: today
 | # | Fix | Where | Size |
 |---|---|---|---|
 | **F1** | **Uploads are named after the order reference.** The device sends only the extension: the name sent becomes `file.<ext>`, so the original never leaves the device. The server stores `<order ref> <n>.<ext>`, the same rule `job_file` already uses. This covers `client_file_slot`, `client_message_file_slot` and `order_file_slot`. `download` takes the name from the database, not from the client. | new clinic migration; lib/network.ts; networkClient.ts | small |
-| F1b | **Existing rows** in `client_order_file.file_name` are renamed by the same rule in that migration. The original names are then gone, and the bytes do not change. **Kevin decides:** rename the existing rows, or only new ones. | same migration | small |
+| F1b | **Existing rows** in `client_order_file.file_name` are renamed by the same rule in that migration. The original names are then gone, and the bytes do not change. **Decided (Kevin, 2026-12-02): yes**, stored names are renamed too. | same migration | small |
 | **F2** | **DICOM de-identified on the Network path.** Before upload, overwrite the patient, institution and physician tags in place: patient name, ID, birth date, sex, age, address and phone, other patient IDs, institution name and address, referring and performing physicians, accession number. Same length, padded with spaces, so offsets hold, as the TIFF cleaner already does. Only for Network uploads and shares to a partner. A clinic's own archive stays unchanged (the rule in fileClean.ts). **[LAWYER]:** MDR record-keeping (section 7). | lib/fileClean.ts (`cleanDicomForPartner`), lib/network.ts | medium |
 | F3 | **3MF and `.3oxz`:** metadata XML inside the ZIP blanked, or the file refused with a message. **PDF and unknown formats:** a confirmation before upload, "Check that no patient name is visible in these files", as `sharedUpload.ts` does on the desktop. Also a hint under the reference field: "a code, never a name". | fileClean.ts, NetworkApp.tsx, i18n | medium |
 | **F4** | **E-mail subjects carry only a reference the clinic generated.** When the client typed its own reference, the subject says "your order" (the existing `yourOrder` word). Rule: send `ref` only when it is in `order_reference` with origin "generated". The bell inside the app keeps the full reference. | clinic migration (the `client_notification.ref` filling) or send-notifications; clientMail.test.ts | small |
@@ -246,7 +258,7 @@ data.
 | Reads and writes split | **Same migration.** `network_session_reader(p_session)` accepts confirmed, or ended with a read-only session. The current `network_session_client` stays the writer's check: confirmed and not read-only. Every read function (`client_orders`, `client_order_detail`, `client_file_path`, `client_feedback`, `client_notifications`) moves to the reader. Every write (new order, message, upload, fit, rating, price decision, received, problem, review, end) keeps the writer. A test lists every `client_*` function and fails for any that is not classified. |
 | What it may see | The same `can_see` as before the end (status, messages, files, prices). |
 | The clinic's choice | `network_settings.history_access`, **on by default**. The clinic may turn it off, for example after a dispute. **[LAWYER]:** may a clinic refuse a former client access to its own orders? (connection terms 7). |
-| Portal off | Reading works while the clinic still has `network_settings` with a key, even when it no longer takes orders. **Kevin decides:** keep that, or end history with the portal. |
+| Portal off | **Decided (Kevin, 2026-12-02): read-only history stays** when the clinic turns off Network orders. Reading works while the clinic still has `network_settings` with a key, even with `enabled = false`. The reader's check therefore does not test `enabled`; the writer's check keeps testing it. Only `history_access = false` ends history. |
 | Invoices | New read actions: `invoices` (the client's own invoices: number, date, total, state) and `invoice_pdf` (a signed 60-second link, as for files). |
 | The Network app | Ended connections are listed under "Past partners" with **View orders** and **Download my orders**. No New order, no message box, no upload. |
 

@@ -162,3 +162,127 @@ network-privacy.md and clinic-dpa.md.
 36. **Security incidents between the parties.**
     - How many hours for the notice between clinic and client?
     - Does each party need a named contact?
+
+## Moved from the live pages (2026-12-02): notes and waiting text for network-terms.md and network-privacy.md
+
+The app shows network-terms.md and network-privacy.md to users at
+/network/terms and /network/privacy (src/renderer/src/lib/legal.ts). Those
+pages now carry only what is true of the code today, under the Draft banner.
+
+This section holds:
+- the lawyer's notes that were marked **[LAWYER]** in those two files;
+- the text for features that are proposed but not built yet. Each piece goes
+  back into its page in the same change that builds the feature. A new
+  TERMS_VERSION goes with it once the lawyer has approved it.
+
+The design behind each item is in docs/AUDIT-NETWORK-DATA.md.
+
+### Notes for the lawyer (were inline)
+
+| Page and section | Note | Question |
+|---|---|---|
+| Terms 1, Privacy 1 | Is "Wivo's systems never receive or store order content, messages, files or file names, and Wivo cannot read them" worded rightly, while Wivo ships the app's code and has administrator access during a clinic's setup? | 34 |
+| Terms 1 "Who stores what", Privacy 1 | Is the clinic responsible for what it receives, with the sender as a separate controller? Or are they joint controllers, or is the lab the sender's processor? | 3, 28 |
+| Privacy 1 | Does serving the app's code make Wivo a processor for the orders, even though it never receives them? | 1, 34 |
+| Terms 5, Privacy 5 | Do de-identified DICOM files conflict with MDR record-keeping? | 5, 29 |
+| Terms 6a, Privacy 3 | What is the legal basis for the order summary: contract, legitimate interest or consent? Must the user be able to switch it off? Is a confirmed price the clinic's trade secret? | 33 |
+| Privacy 8 | What happens to the order summary when a clinic leaves Wivo Network: is it kept as the user's history, or deleted? | 33 |
+
+### Waiting text: network-terms.md
+
+**Decided by Kevin (2026-12-02):**
+- Stored file names are renamed too.
+- Read-only history stays when a clinic stops taking orders through Wivo
+  Network.
+
+- **Section 1, "What Wivo Network holds":** add "a business summary of your
+  orders with no patient data (section 6a)."
+- **Section 1, "Who stores what":** add "Order summary: in Wivo Network.
+  Date, clinic, work type, quantity, confirmed price, status, 1–5 scores; no
+  patient reference, teeth, notes, messages or files. Responsible: Wivo."
+- **Section 3:**
+  - **The Connection Terms:** "When you connect, you and the clinic both
+    accept the Wivo Network Connection Terms. They set out how the two of you
+    handle patient data, how long orders are kept, and what happens when the
+    connection ends. Wivo is not a party to them." Comes back when the
+    acceptance is recorded in the app.
+  - **Keeping:** "The clinic keeps the orders, files and messages you already
+    sent, as its own records, for as long as the law requires (Connection
+    Terms 6)." Needs the retention answer (question 30).
+  - **Reading your past orders:** "After a connection ends, you keep read-only
+    access to your own past orders, files, messages and invoices at that
+    clinic, also when the clinic no longer takes orders through Wivo Network,
+    unless the clinic turns this access off."
+  - **Download my orders:** "You can download a copy of your orders at a
+    clinic at any time (a PDF and your files). It goes straight from the
+    clinic to your device. You are offered it before a connection ends."
+- **Section 5:**
+  - **X-ray (DICOM) files:** "the patient's name, ID and birth date, and the
+    names of the institution and doctors, are removed from X-ray (DICOM)
+    files before upload." Replaces "or the information inside X-ray (DICOM)
+    files".
+  - **File names:** "A file is named after the order reference when it is
+    uploaded (for example "TF-DE-261127-001 1.stl"), and its original name
+    does not leave your device. Files you sent earlier have been renamed the
+    same way." Replaces "a file keeps the name it had on your device".
+- **Section 6:** "The 1–5 scores alone, never the comments, are also part of
+  the order summary (section 6a)."
+- **New section 6a, "Your order history in Wivo Network":**
+  - **Why:** so that you keep a record of your work after a partnership ends.
+  - **What it holds:** a short business summary of each order you send
+    through a clinic that has turned summaries on: the date (day only), the
+    clinic, the work type, the quantity, the confirmed price, the status and
+    the 1–5 scores given each way.
+  - **What it never holds:** a patient reference, the order reference, teeth,
+    notes, messages, comments, files or file names.
+  - **Who sends it:** the clinic's Wivo, signed, when the order changes
+    state.
+  - **Who is responsible:** Wivo.
+  - **Who sees it:** only you. The clinic sees only what it sent itself.
+    Nothing is shown to anyone else without a new version of these terms.
+  - **Withdrawal and deletion:** the clinic can withdraw a record it sent by
+    mistake. The summary is deleted with your account.
+- **Section 10:** "Your order summary in Wivo Network is deleted with the
+  account. Download your orders first (section 3)."
+
+### Waiting text: network-privacy.md
+
+- **Section 1, Wivo is the controller of:** add "the business summary of your
+  orders, with its 1–5 scores (section 2)." Add: "You and each clinic you
+  connect to also accept the Wivo Network Connection Terms. They cover
+  patient data, keeping and deleting orders, and access after a connection
+  ends."
+- **Section 1, "Who stores what":** add "Order summary: Wivo Network. Date
+  (day only), clinic, work type, quantity, confirmed price, status, 1–5
+  scores. Controller: Wivo. Never a patient reference, order reference,
+  teeth, notes, messages, comments, files or file names."
+- **Section 2, "Your connections":** "It lets you keep reading your past
+  orders at that clinic, read only, and download them (section 4)."
+- **Section 2, a new part "Your order summary":** the same content as Terms
+  6a (what it holds and never holds, why, only you see it, the clinic can see
+  and withdraw only what it sent).
+- **Section 2, closing line:** "Prices and scores appear in Wivo Network only
+  as part of the order summary above."
+- **Section 3:** "The order summary: contract (the history is part of Wivo
+  Network) for your side, and the clinic's agreement in the Connection Terms
+  for its side." Needs question 33.
+- **Section 4:**
+  - **When the connection ends:** the clinic keeps your orders as its records
+    for as long as the law requires (Connection Terms 6).
+  - **Reading after the end:** you keep read-only access to your own past
+    orders, files, messages and invoices there, also when the clinic no
+    longer takes orders through Wivo Network, unless the clinic turns this
+    access off.
+  - **Download my orders:** you can download them at any time, as a PDF and
+    your files. The copy goes straight from the clinic to your device, not
+    through Wivo.
+- **Section 5:**
+  - **X-ray (DICOM) files:** removing the patient, institution and doctor
+    fields before upload.
+  - **File names:** files are named after the order reference, the original
+    name never leaves the device, and files sent earlier have been renamed
+    too.
+- **Section 8:** "Your order summary: while you have an account; deleted with
+  it. A record a clinic withdraws is deleted at once."
+- **Section 9:** ""Download my orders" gives you a copy of your own orders at
+  a clinic at any time."

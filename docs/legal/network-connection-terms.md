@@ -153,6 +153,7 @@ Version 2026-12-draft. Effective from [EFFECTIVE DATE].
   rating or a price decision.
 - **Today, for comparison:** an ended connection loses all access
   (AUDIT-NETWORK-DATA 6.1).
+- **When the clinic stops taking orders:** the access stays when the clinic stops taking orders through Wivo Network (Kevin's decision, 2026-12-02).
 - **The clinic's switch:** the clinic may turn this access off. It then
   gives the client its orders another way, for example the export in §8,
   when the client asks.
