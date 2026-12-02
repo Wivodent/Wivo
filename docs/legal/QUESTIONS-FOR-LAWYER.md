@@ -114,3 +114,51 @@
 27. **Signed updates:** the DPA states that updates never read, copy or send
     the clinic's data. Is that the right promise, and what audit right goes
     with it (earlier Q9)?
+
+## Added 2026-12-02: the Network data audit and the history proposal
+
+These questions come from docs/AUDIT-NETWORK-DATA.md (section 7). They are
+marked **[LAWYER]** in network-connection-terms.md (new), network-terms.md,
+network-privacy.md and clinic-dpa.md.
+
+28. **The Connection Terms.**
+    - Does a click-through text between a clinic and its Network client work
+      as their agreement?
+    - If they are joint controllers, can it be their art. 26 arrangement?
+    - Which law and court apply between a Latvian clinic and an Estonian
+      client?
+29. **MDR and minimisation.**
+    - Is a code enough to identify the patient in a custom-made device's
+      statement (Annex XIII section 1)? If so, the app can rename files after
+      the order reference and blank the names in DICOM files sent to another
+      clinic.
+    - Does the 10- or 15-year documentation duty (Annex XIII section 4)
+      override a sender's request to delete an order?
+30. **Retention after a connection ends.**
+    - For how long does the clinic keep orders, messages and photos that are
+      not part of the device documentation?
+    - Must Wivo provide a deletion tool before launch?
+31. **Read-only access for a former client.**
+    - Is it the client's right (art. 15) or a contractual promise?
+    - May the clinic switch it off?
+    - For how long must it last?
+32. **"Download my orders".**
+    - Does it meet an access or portability request (art. 15 and 20)?
+    - What notice must a clinic give its clients before it stops using Wivo
+      Network?
+33. **The order summary in Wivo Network** (Wivo as controller).
+    - What is the legal basis on the account's side, and on the clinic's?
+    - Is a confirmed price a trade secret that needs the clinic's explicit
+      opt-in?
+    - Is the summary free of personal data about patients?
+    - What happens to it when a clinic leaves the Network?
+34. **The wording "Wivo never stores or sees order content".**
+    - Is it right while Wivo ships the code that runs in the browser and has
+      administrator access during setup?
+    - Does serving the code make Wivo a processor for the orders?
+35. **Order references in e-mail subjects.** May a reference the clinic
+    generated (orderer's initials, the clinic's, a date) appear in a notice
+    e-mail? A reference the client typed would no longer be used there.
+36. **Security incidents between the parties.**
+    - How many hours for the notice between clinic and client?
+    - Does each party need a named contact?

@@ -5,6 +5,18 @@
 > network-terms.md, network-privacy.md and clinic-dpa.md must match this file.
 > Where a fact comes from Supabase's or another provider's standard behaviour
 > and not from this repository, it says so ("not in our code").
+>
+> **Proposed items (2026-12-02).** Statements marked "(proposed)" in the
+> drafts are not facts of the code yet, so they are not in this map:
+> - the order summary;
+> - read-only access after a connection ends;
+> - "Download my orders";
+> - file names made from the order reference;
+> - de-identified DICOM;
+> - the Connection Terms.
+>
+> They come from docs/AUDIT-NETWORK-DATA.md (sections 5 and 6). When one is
+> built, it moves into this map.
 
 ## 1. The parts
 

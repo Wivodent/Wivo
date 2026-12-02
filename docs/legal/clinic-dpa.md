@@ -1,6 +1,12 @@
 # Data Processing Agreement (Wivo and a clinic)
 
 > **DRAFT – pending legal review.** Not in force. Placeholders in square brackets are filled in before signing. Whether Wivo is a processor at all, and for which activities, is the first open question (QUESTIONS-FOR-LAWYER.md, Q1). This draft assumes it is, for the activities in section 2.
+>
+> **Changes on 2026-12-02** (docs/AUDIT-NETWORK-DATA.md):
+> - **Statements added:** Wivo never stores or sees order content; "Who stores what" (section 1a).
+> - **Wivo's own data:** the order summary is Wivo's own data, not processing for the clinic (section 2a).
+> - **(proposed), not built yet:** the order summary, read-only access for former clients, "Download my orders", file names from the order reference, and de-identified DICOM on the Network path.
+> - **Points for the lawyer** are marked **[LAWYER]**.
 
 Version 2026-11-draft. Effective from [EFFECTIVE DATE].
 
@@ -15,7 +21,24 @@ This agreement is part of the Wivo licence agreement between the parties and mee
 
 - The clinic's data (patients, jobs, files, orders from Wivo Network users, invoices, staff) is stored in **the clinic's own Supabase project, in the clinic's own Supabase organisation**, in the EU region chosen at setup. The clinic holds the contract with Supabase and with its e-mail providers (Resend, its mail host).
 - The Wivo app runs on the clinic's own computers and phones, signed in as the clinic's own people, and talks to the clinic's project directly.
-- Wivo Network (operated by Wivo) holds only Network user accounts, the clinic directory and connection states. Orders, files and messages from Network users go from their browser directly to the clinic's project.
+- **What Wivo Network holds:** Wivo Network (operated by Wivo) holds only Network user accounts, the clinic directory and connection states, and (proposed) the order summary in section 2a. None of it is patient data.
+- **What goes to the clinic's project:** orders, files, file names and messages from Network users go from their browser directly to the clinic's project. The same is true of the clinic's answers, notices, ratings and invoices.
+- **Wivo's systems never receive or store order content, messages or files.** That includes the Network and Wivo's hosting of the web app's files. Wivo cannot read them.
+- **[LAWYER]** Is this promise worded rightly? Wivo ships the code that runs in the browser and in the clinic's server functions, and has administrator access during setup (section 2).
+- **The clinic and its Network clients** handle patient data in orders under the Wivo Network Connection Terms (network-connection-terms.md). Wivo is not a party to them.
+
+## 1a. Who stores what
+
+| Data | Where | Controller | Wivo's role |
+|---|---|---|---|
+| Patients, jobs, files, staff, invoices, audit log | the clinic's project | the clinic | processor only for the activities in section 2 |
+| Orders from Network clients, their messages, files and file names, notices, ratings with comments, client records | the clinic's project | the clinic (for what it receives) [LAWYER] | none: Wivo does not receive them |
+| Network accounts, the clinic directory, connections | Wivo Network | Wivo | controller |
+| The clinic's directory entry (name, city, country, address, public key, listed) | Wivo Network | Wivo | controller; the clinic switches "listed" |
+| (proposed) Order summary: date (day), clinic, work type, quantity, confirmed price, status, 1–5 scores; **no patient data** | Wivo Network | Wivo | controller (section 2a) |
+| The 5-minute pass about a Network user | the user's browser, then the clinic's project | Wivo issues it; the clinic for what it keeps | controller of the account data it carries |
+| Notice e-mails to Network clients | the clinic's Resend account | the clinic | none |
+| Platform logs of the clinic's project | the clinic's Supabase organisation | the clinic | none |
 
 ## 2. What Wivo does for the clinic (the processing)
 
@@ -28,6 +51,25 @@ Wivo processes the clinic's personal data only in these activities, and only as 
 - **Hosting of the phone web app**: serving the files of the clinic's phone and /network web app from Cloudflare Pages, under Wivo's Cloudflare account.
 
 Details are in Annex 1.
+
+**What is not processing for the clinic:** the read-only access of former Network clients and "Download my orders" (both proposed). They run inside the clinic's own project, in Wivo's software, between the clinic and its client. Wivo receives nothing from them.
+
+## 2a. The order summary (proposed): Wivo's own data, not processing for the clinic
+
+- **What the clinic sends:** when the clinic turns on "Send order summaries to Wivo Network" (off by default), its Wivo sends Wivo Network a signed summary of each Network order when the order changes state.
+- **What it holds:** the date (day only), the clinic, the work type from the clinic's catalogue, the quantity, the confirmed price, the status, and the 1–5 scores given each way.
+- **What it never holds:**
+  - the patient reference or the order reference;
+  - teeth, notes, reasons, messages, rating comments;
+  - files or file names;
+  - the clinic's staff.
+- **What stays with the clinic:** the map from a summary to its order. Wivo never receives it.
+- **Who controls it:** Wivo, for the account's history (network-privacy.md). The clinic discloses it to Wivo as a separate controller. This agreement does not cover it.
+- **The clinic's controls:** it can withdraw a record, and switch the summaries off. Records already sent stay as the account's history unless withdrawn.
+- **[LAWYER]:**
+  - Is the confirmed price the clinic's trade secret, so that the opt-in must be explicit?
+  - Confirm that the summary holds no personal data about patients.
+  - What legal basis does the clinic have for disclosing a client's order data (a sole trader's is personal data) to Wivo?
 
 ## 3. Wivo's obligations
 
@@ -111,7 +153,9 @@ Not sub-processors of Wivo (the clinic's own contracts): the clinic's Supabase o
 **Separation**
 
 - One Supabase project per clinic; no clinic's data is in another clinic's database or in Wivo Network.
-- Wivo Network stores no order, file, message, price, rating or patient data; a test checks that its database has only the account, directory and connection tables.
+- **What Wivo Network stores:** no order, file, file name, message, rating comment or patient data. A test checks that its database has only the account, directory and connection tables, with no column about a patient, order, price, file, message or note.
+  - (proposed) With the order summary, that test allows one more table with a fixed list of columns, and fails for any other column.
+- Network users' files go from their browser straight to the clinic's storage, through an upload link the clinic's own function signs; no byte passes through Wivo.
 
 **Access**
 
@@ -124,8 +168,17 @@ Not sub-processors of Wivo (the clinic's own contracts): the clinic's Supabase o
 **Data minimisation**
 
 - An order's patient field is a reference only; the order format has no field for a name, personal code, birth date, contacts or a medical card, and refuses unknown fields.
-- Photos lose all metadata and 3D scans lose embedded names before upload. DICOM files are not changed.
-- E-mail notices to Network users carry a subject and a link only, never the message or patient details.
+- **Photos and 3D scans:** photos lose all metadata and 3D scans lose embedded names before upload.
+- **DICOM files:**
+  - **Today:** not changed.
+  - (proposed) On the Network path, the patient, institution and physician fields are blanked before upload. The clinic's own archive stays unchanged.
+  - **[LAWYER]:** MDR record-keeping.
+- **File names:**
+  - **Today:** the job's copy of a Network order's file is renamed to the job code; the order keeps the original name.
+  - (proposed) Every Network upload is named after the order reference, and the original name never leaves the sender's device.
+- **E-mail notices to Network users:**
+  - **Today:** a subject and a link only, never the message or patient details.
+  - (proposed) The subject carries an order reference only when the clinic generated it, never one the client typed.
 - Error reports remove e-mails, phone numbers and personal codes before they leave the device; the /network web app sends no error reports.
 
 **Integrity and accountability**
