@@ -1,17 +1,20 @@
 # Treatment plan: build, options, visits and payment, accept
 
-**Status: plan only (Kevin, 2026-12-02). No code, no migration.** The open
-questions are in §15.
+**Status: plan, with Kevin's decisions of 2026-12-02 (§15). No code, no
+migration.**
 
 **The boards:** PlanBuilder, PlanOptions and PlanVisits on the design canvas
 (claude.ai/artifact/HbCQZ9Wyj6NJQbEKbyc8ot).
+
+**On the ladder:** in 2.5, after self-serve onboarding's steps 1–5
+(docs/PLAN-SELF-SERVE-ONBOARDING.md §13), as four releases (§12;
+docs/ROADMAP-2.5.md, T4).
 
 **Read with:**
 - docs/VISION.md (step 1, "Treatment calculator and booking fee", and the
   locked rules);
 - wivo-2.0-spec.md (phase 4, "Raviplaani kalkulaator ja broneerimistasu");
 - docs/PLAN-PATIENT-CARD.md (migration item 6);
-- docs/ROADMAP-2.5.md (T4);
 - docs/AGREEMENTS.md §2 (signing, hashes);
 - docs/PATIENT-PORTAL.md §5 (the patient confirms later, in the portal);
 - docs/WORK-STEPS-PLAN.md §8 (`estimateReady`, later);
@@ -25,13 +28,18 @@ questions are in §15.
    (locked). Wivo has no suggestions, no diagnosis, no defaults with clinical
    meaning, and nothing that ranks options. §1 lists what this means on each
    screen.
-2. **Prices come from a new treatment price list.** Add Job's work types are
-   the lab's catalogue: `WorkType.hind` is what the lab charges the clinic,
-   not the patient's price (shared/portal/publicService.ts says so). The
-   treatment price list holds the patient prices, the materials, which
-   partner makes what, and each treatment's visit steps. It points at Add
-   Job's work types, so the jobs made from a plan are ordinary jobs (§4.1,
-   §5.1).
+2. **Prices come from the clinic's one patient price list:** Settings →
+   Patient price list (`clinic_settings.public_services`), the list online
+   booking and the website already use (decision 1). It is extended with
+   what a plan needs:
+   - a per-tooth or per-unit price;
+   - the materials, and who makes each one (in-house, or a partner with its
+     extra days);
+   - the work type a job gets;
+   - the patient's words in four languages;
+   - the kinds of its existing visit steps.
+
+   None of the new fields is ever shown on the website (§5.1).
 3. **A plan has options A, B and C.** Each option has items: a treatment, the
    teeth, the material, the shade or "decide later", and a price. These are
    stored in rows, and the case part reuses Add Job's `CaseItem` shape
@@ -52,19 +60,27 @@ questions are in §15.
    Job, pre-filled with the patient, case, material, shade, deadline and
    partner. The doctor confirms each one. A partner gets the work and never
    the patient, as today (§8.4).
-7. **Permissions:** `treatment_plans.read` and `treatment_plans.write`. Plans
-   are health data (GDPR Art. 9): RLS by clinic and by permission, the second
-   factor, and leak tests. They are part of the patient's access copy (§5.8,
-   §10).
-8. **Migrations:** four, sql/170 to sql/173, each with the build step that
-   needs it (§11). **Ten small commits** (§12).
-9. **v1 leaves out:**
-   - an instalment partner (financing);
-   - a signature drawn on the tablet;
-   - date proposals from the calendar;
-   - stock reservation;
-   - confirming in the patient portal;
-   - outgoing Network orders (§13).
+7. **A new paid licence module, `treatment_plans`** (decision 2), with the
+   permissions `treatment_plans.read` and `treatment_plans.write`:
+   - owners, admins and doctors read and write;
+   - secretaries read;
+   - technicians get nothing.
+
+   Plans are health data (GDPR Art. 9): RLS by clinic and by permission, the
+   second factor, and leak tests. They are part of the patient's access copy
+   (§5.8, §10).
+8. **Everything the patient sees, the tablet options view and the PDF, is in
+   en, et, ru and lv from v1** (decision 4). The rest of the app's Latvian
+   is separate work (ROADMAP-2.5 L2).
+9. **Migrations:** four, sql/170 to sql/173, each with the build step that
+   needs it (§11). **Ten small commits in four releases** (§12).
+10. **v1 leaves out:**
+    - a drawn signature (decision 3: after the lawyer);
+    - an instalment partner (financing);
+    - date proposals from the calendar;
+    - stock reservation;
+    - confirming in the patient portal;
+    - outgoing Network orders (§13).
 
 ---
 
@@ -78,15 +94,15 @@ tuleta ravi"). In practice:
 
 | Place | Rule |
 |---|---|
-| Builder: the treatment list | All of the clinic's treatments, always **in the clinic's own order**, never sorted, filtered or highlighted by anything about the patient. Nothing is pre-selected. |
+| Builder: the treatment list | All of the clinic's treatments offered in plans, always **in the clinic's own order** (`jarjekord`), never sorted, filtered or highlighted by anything about the patient. Nothing is pre-selected. |
 | Builder: the mouth map | It shows what exists (the jobs and hand marks, as on the patient card) and what the doctor planned. It never marks a tooth as "needs" anything. A tooth is "missing" only because a job or a hand mark says so. |
 | Material and shade | No default material and no default shade. The list is the clinic's materials for that treatment, in the clinic's order. "Decide later" is a real choice. |
 | Package discount, "all at once" discount, deposit | Clinic settings or the doctor's entry. Arithmetic only. |
-| Visits and waits | **Wivo ships no healing times or visit sequences.** The steps and waits of a treatment (for example "implant: surgery, wait 90 days, scan, fit") are the clinic's own entries in its treatment price list. A new clinic's list is empty. The split into visits is calendar arithmetic over those entries. |
+| Visits and waits | **Wivo ships no healing times or visit sequences.** The steps and waits of a treatment (for example "implant: surgery, wait 90 days, scan, fit") are the clinic's own entries in its patient price list (the steps it already has for the website, §5.1). A new clinic's list is empty. The split into visits is calendar arithmetic over those entries. |
 | Options view | The options appear in the order the doctor made them (A, B, C), never by price or by any score. |
 | "Doctor recommends" | **Set by the doctor, off by default,** at most one per plan. It shows with the doctor's name ("Dr. Kask recommends"). It is never set, moved or suggested by Wivo. |
-| Option titles and plain-language lines | The lines ("Crowns 21, 22, zirconia") are made from the clinic's own **patient name** for each treatment and material, plus the teeth. The option's title and sub-line ("Basic · bridge", "Fewer visits, no surgery") are **the doctor's free text**, empty by default. Wivo never writes a benefit or a clinical claim. |
-| Wording everywhere | "Treatment plan", "builder", "price calculator". Never "generator", "AI", "suggested", "recommended by Wivo", "best". A test (§14) fails on the forbidden words in the i18n source. |
+| Option titles and plain-language lines | The lines ("Crowns 21, 22, zirconia") are made from the clinic's own **patient words** for each treatment and material, plus the teeth. The option's title and sub-line ("Basic · bridge", "Fewer visits, no surgery") are **the doctor's free text**, empty by default. Wivo never writes a benefit or a clinical claim. |
+| Wording everywhere | "Treatment plan", "builder", "price calculator". Never "generator", "AI", "suggested", "recommended by Wivo", "best". A test (§14) fails on the forbidden words in the i18n source and the patient dictionary. |
 | Later data for an "engine" | The spec's "structured reason for the choice" (wivo-2.0-spec.md, "Andmed tulevase arendusmootori jaoks") is **not part of this plan.** Its legal basis is still open in the spec. |
 
 ---
@@ -99,7 +115,8 @@ tuleta ravi"). In practice:
 - On the left, "What to do": Crown, Veneer / e.max crown, Implant, Implant
   crown, Bridge, Extraction, Filling, Root canal, Whitening, Denture /
   All-on-X. The note: "Pick a treatment, then tap teeth. Same work types and
-  prices as Add Job."
+  prices as Add Job." Since decision 1, the prices are the patient price
+  list's.
 - In the middle, the mouth map, with Today / Plan on top / Only plan.
   "Dashed = planned · solid = already there"; an extraction is a red cross.
 - For the selected item ("e.max crown · 21, 22"):
@@ -179,13 +196,13 @@ tuleta ravi"). In practice:
 | Today's state of the mouth | `Patients/mouthToday.ts` `mouthToday(jobs, types, marks, doneStageKey)` (patient card, 2026-12-01) | **Yes**, as the solid base layer. |
 | Tooth selection, brushes, undo | `case/useCaseEditor.ts`, `case/useChartInput.ts`, `case/ToothMenu.tsx`, `shared/case/ops.ts` | **Yes**, the same editor with the treatment list as the brush rail. |
 | Case items (restoration, pontics, material, method, shade, implant specs) | `CaseItem` / `CaseState` in `shared/case/types.ts`; `jobs.work_items` | **Yes**: a plan item that makes lab work stores its `CaseItem`, so Add Job can take it unchanged (§5.4). |
-| Item fields | `case/ItemFields.tsx` (`MaterialField`, `ShadeField`, `ImplantField`, `BridgeFields`) | **Shade and implant: yes.** Material: a new field, because the choices and prices come from the treatment price list (§5.1). |
-| Work types | `clinic_settings.work_types`, `WorkType`, `workTypeFor()` | **Yes, for the jobs** made from a plan. **No, for the patient's price** (§4.1). |
+| Item fields | `case/ItemFields.tsx` (`MaterialField`, `ShadeField`, `ImplantField`, `BridgeFields`) | **Shade and implant: yes.** Material: a new field, because the choices and prices come from the patient price list (§5.1). |
+| Work types | `clinic_settings.work_types`, `WorkType`, `workTypeFor()` | **Yes, for the jobs** made from a plan. **No, for the patient's price:** `WorkType.hind` is what the lab charges the clinic. |
 | Lab price engine | `shared/pricing/quote.ts`, `priceBook.ts` | No: it prices lab work. The plan uses its own `shared/plan/` sums. |
-| Patient price list with visit steps | `clinic_settings.public_services` (`PublicService`, `PublicPlanStep {kestusMin, ootaegPaevad}`, tiers, add-ons) | **The pattern, not the storage** (§4.1). Settings can offer "copy from the public services". |
+| **The patient price list** | **Settings → Patient price list:** `clinic_settings.public_services` (sql/047), `PublicService` in `shared/portal/publicService.ts`: stable `id`, the patient's `nimi`, `jarjekord`, `kmSisaldub`, the steps `samm: PublicPlanStep[] {pealkiri, kestusMin, ootaegPaevad}`, the per-tooth `kalkulaator {hambaHind, astmed}`, `sisemine.labWorkTypes`; the public allowlist mapper `toPublicCatalogue` (shared/portal/publicQuote.ts) | **Yes: extended, not duplicated** (decision 1, §5.1). |
 | Partners | `partnership`, `partner_orgs()`, `job_share`, `share_job(...)` (sql/070–092), `PartnerShare.tsx` | **Yes**, for routing the jobs made at the scan visit. |
-| Partner extra days | none | New: kept on the material in the treatment price list (§5.1). |
-| Step durations, `estimateReady` | none (WORK-STEPS-PLAN §8 is only planned) | New: the steps and waits in the treatment price list drive the plan's dates (§6). |
+| Partner extra days | none | New: kept on the material in the patient price list (§5.1). |
+| Step durations, `estimateReady` | none for lab steps (WORK-STEPS-PLAN §8 is only planned); the patient price list's `samm` has chair time and waits | **Yes**: the price list's steps drive the plan's dates (§6). |
 | Visits | `visits` (sql/007, 045): `algus`, `kestus_min`, `tyyp`, `staatus`, `markus`, `arst` (text) | **Yes**: accepting books `planeeritud` visits. Nothing changes in `visits`. |
 | Free slots | `shared/portal/slots.ts` `freeSlots` (used only by the public-booking function) | **Later**: calendar proposals (§13). |
 | Invoices, payments | `invoices`, `invoice_lines`, `payments` (sql/020, 102, 149); no create RPC; RLS needs `payments.write` | **Yes**: the deposit invoice, the "less deposit" line (a line may be negative), and the invoices for each visit. |
@@ -195,43 +212,45 @@ tuleta ravi"). In practice:
 | Patient access copy | `PatientExport.tsx`, `patientExportData.ts` (`ExportRecords`, `ownRecords`, `exportDocument`); line 181 already prints "Treatment plans: none" | **Yes**: plans fill that section (§10). |
 | Audited exports | `lib/exportAudit.ts` `recordExport`, `ExportKind` | **Yes**: a new kind `treatment_plan_pdf`. |
 | Audit log | `audit_log`, `public.audit()`, `audit_log_action_valid` (last in sql/166) | **Yes**, with new actions (§5.9). |
-| Permissions | `worker_permissions`, `has_perm`, `has_perm_or_admin`; `PERMISSION_KEYS`, `PERMISSION_MODULE`, `ROLE_PRESETS` in `shared/permissions.ts`; labels in `usePermissions.ts` | **Yes**: two new keys (§5.8). |
+| Permissions and modules | `worker_permissions`, `has_perm`, `has_perm_or_admin`; `PERMISSION_KEYS`, `PERMISSION_MODULE`, `ROLE_PRESETS`, `ADMIN_PERMISSIONS` in `shared/permissions.ts`; labels in `usePermissions.ts`; `MODULE_KEYS` in `shared/license/token.ts` | **Yes**: two new keys and a new module (§5.8). |
 | Settings for money | `clinic_settings.pricing` (jsonb, shared, owner writes) | **Yes**, for the deposit default and the discounts. No migration (§5.6). |
 
 ---
 
-## 4. Conflicts with earlier decisions, and how this plan resolves them
+## 4. Conflicts with earlier decisions, and how they were resolved
 
 ### 4.1 "Same work types and prices as Add Job" vs the lab price list
 
 PlanBuilder says "Same work types and prices as Add Job". But
 `WorkType.hind` is **what the lab charges the clinic**. The patient's price
 includes chair time and the clinic's margin, and extraction, filling, root
-canal and whitening are not lab work at all. The comment at the top of
-shared/portal/publicService.ts explains why the public catalogue was kept
-out of `work_types` for this very reason.
+canal and whitening are not lab work at all.
 
-**Resolved as:** the **same work types** (so the jobs made at the scan visit
-are what Add Job would make), but **patient prices from a treatment price
-list** of the clinic's own (§5.1). Each entry may name the work type it
-makes. A clinic whose patient prices equal its work-type prices types them
-once. Open question Q1.
+**Decided (Kevin, decision 1):**
+- **separate patient prices, in the one patient price list** the clinic
+  already keeps for online booking and the website (Settings → Patient
+  price list), extended for plans (§5.1);
+- **no second price list.**
+
+The plan keeps the **same work types**, so the jobs made at the scan visit
+are what Add Job would make: each price-list entry names the work type its
+job gets.
 
 ### 4.2 Signature on the tablet vs "a fresh code is a signature"
 
 The board has "Patient signs here (tablet)". The lawyer's L5 answer
 (docs/VISION.md, docs/PERMISSIONS.md) is that **confirming with a fresh
 authenticator code counts as a signature for treatment plans,** with no
-separate e-signature service. The patient's own confirmation was planned
-for the portal (docs/PATIENT-PORTAL.md §5).
+separate e-signature service.
 
-**Resolved for v1:**
-- the **doctor** accepts with a fresh code (`fresh_second_factor`);
-- the acceptance records that **the patient agreed in person and got the
-  PDF**, with the hash of exactly what was accepted.
-
-A drawn signature on the tablet waits for the lawyer (Q4). The portal
-confirmation stays the later path.
+**Decided (Kevin, decision 3):**
+- **v1 has no drawn signature;**
+- the **doctor** accepts with a fresh code (`fresh_second_factor`) and ticks
+  "**the patient agreed in person and got the PDF**";
+- the hash of exactly what was accepted is kept;
+- a drawn signature comes later, after the lawyer;
+- the patient's own confirmation in the portal stays the later path
+  (PATIENT-PORTAL §5).
 
 ### 4.3 "Made by Dentiks (partner)"
 
@@ -281,10 +300,21 @@ work with its visit, so nothing is typed twice.
 PlanVisits. A financing partner is a consumer credit offer, and showing a
 monthly amount advertises it.
 
-**Resolved for v1:** the monthly amount shows **only when the clinic turns on
-its own interest-free instalments** (`payment_plans`, sql/049). The text
-is "12 × 247 €, from the clinic, no interest". A financing partner, and how
-its terms must be shown, waits for the lawyer (Q6).
+**Decided (default, Q6):**
+- the monthly amount shows **only when the clinic turns on its own
+  interest-free instalments** (`payment_plans`, sql/049);
+- the text is "12 × 247 €, from the clinic, no interest";
+- a financing partner, and how its terms must be shown, waits for the
+  lawyer.
+
+### 4.8 T4 "depends on T1" in ROADMAP-2.5
+
+ROADMAP-2.5 had the builder depend on the visit note by tooth (T1). This
+plan doesn't need it:
+- the mouth's state comes from jobs and hand marks (`mouthToday`);
+- the plan's items are its own rows.
+
+**Resolved:** T4 depends on self-serve steps 1–5 (decision 5), not on T1.
 
 ---
 
@@ -300,60 +330,86 @@ its terms must be shown, waits for the lawyer (Q6).
 - money is `numeric(12,2)`, EUR, as in invoices;
 - teeth are FDI `smallint[]`.
 
-### 5.1 `treatment_catalog`: the treatment price list (sql/170)
+### 5.1 The patient price list, extended (decision 1)
 
-One row per treatment the clinic offers. It is edited in **Settings →
-Treatment prices** by the owner and admins, and read by anyone with
-`treatment_plans.read`.
+**Where:** `clinic_settings.public_services` (jsonb, sql/047), edited in
+**Settings → Patient price list** by the owner, as today
+(`clinic_settings_update_owner`). It stays one list per clinic, for the
+website, online booking and treatment plans.
 
-| Column | Type | Meaning |
-|---|---|---|
-| `id` | uuid pk | |
-| `org_id` | uuid | |
-| `key` | text, unique per org | Stable, never shown. Plans keep the key, so a rename orphans nothing (WORKTYPE-OPTIONS-PLAN's lesson). |
-| `name` | text | The doctor's name: "e.max crown". |
-| `patient_name` | text | The patient's words, used in the options and the PDF: "Crown". It may be given per language: `patient_names jsonb {et, en, ru, lv}`. |
-| `kind` | text | `tooth` (priced per tooth), `bridge` (per unit, pontics included), `arch` (per jaw: denture, All-on-X), `mouth` (once: whitening), `item` (once, no teeth). |
-| `marks` | text | How the map draws it: `restoration` (dashed outline in the work's colour), `extraction` (red cross), `implant` (screw mark), `surface` (filling, root canal: a dot on the tooth), `none`. |
-| `restoration` | text null | Add Job's `Restoration` (`crown`, `veneer`, `implant_crown`, `bridge`, `denture_full` …) when the treatment makes lab work. It picks the chart look and the work type, as `workTypeFor()` does. |
-| `work_type` | text null | The work type a job from this treatment gets. Work types are keyed by name, so a renamed work type is shown as "not found" here; Settings flags it. |
-| `materials` | jsonb | The choices (below). Empty means the treatment has one price and no material. |
-| `price` | numeric null | The price when `materials` is empty. |
-| `tiers` | jsonb null | Volume prices, the same rule as `tierFor` (from N teeth, price per tooth). |
-| `steps` | jsonb | The visit steps (below). |
-| `sort` | int | The clinic's order: the builder's list order. |
-| `archived` | bool | Hidden from new plans, kept for old ones. |
-| `created_at`, `updated_at` | timestamptz | |
+**What a plan uses that is already there:**
 
-**A material** in `materials`:
+| Field | Used by plans as |
+|---|---|
+| `id` | The stable key. Plan items keep it (`service_id`), so a rename orphans nothing. |
+| `nimi` | The patient's words for the treatment, in the website's language: the fallback when the plan's language has no name of its own. |
+| `jarjekord` | The builder's list order. |
+| `kmSisaldub` | Whether the prices include VAT. Printed on the PDF as on the website. |
+| `samm: PublicPlanStep[]` (`pealkiri`, `kestusMin`, `ootaegPaevad`) | **The visit steps:** chair time and the wait before each step. They are the same steps the website shows as the generic plan, so the clinic keeps one truth. |
+| `kalkulaator.hambaHind`, `kalkulaator.astmed` | The price per tooth and the volume tiers, for a treatment without a material choice. |
+| `avalik` | The website only. A plan uses entries whether or not they are published. |
+| `sisemine.labWorkTypes` | Unchanged: the desktop's sanity check. The plan uses its own `workType` below. |
+
+**What is added.** These are optional fields, so every list saved today stays
+valid. They are named in the file's Estonian style when built; the shape:
 
 ```
-{ key, name, patient_name?, price,          -- patient price per unit of `kind`
-  made_by: 'in_house' | 'partner',
-  partner_org: uuid | null,                   -- an active partnership (partner_orgs())
-  partner_price: number | null,               -- what the partner charges; goes to share_job, never to the patient
-  lab_days: number,                           -- working days from the scan to "ready" (in-house or the partner's)
-  extra_days: number,                         -- the partner's transport and slack, shown as "+4 days"
-  shades: 'vita_classic' | 'none',            -- whether a shade is asked for
-  archived: bool }
+PublicService
+  raviplaan?: {                         // absent = not offered in plans
+    pakutav: boolean                    // offered in the builder's list
+    kind: 'tooth' | 'bridge' | 'arch' | 'mouth' | 'item'
+                                        // priced per tooth, per bridge unit, per jaw, once for the mouth, once
+    marks: 'restoration' | 'extraction' | 'implant' | 'surface' | 'none'
+                                        // how the map draws it: dashed outline, red cross, screw, dot
+    restoration?: Restoration           // Add Job's kind (crown, veneer, implant_crown, bridge, denture_full ...)
+    workType?: string                   // the work type a job from this treatment gets (work types are keyed by name)
+    hind?: number                       // the price per unit when there is no material and no kalkulaator
+    nimed?: { en?, et?, ru?, lv? }      // the patient's words per language; falls back to nimi
+    materjalid: PlanMaterial[]          // empty = one price
+  }
+
+PlanMaterial {
+  key, nimi, nimed?: { en?, et?, ru?, lv? },
+  hind: number                          // patient price per unit of `kind`
+  teeb: 'in_house' | 'partner'
+  partnerOrg?: uuid                     // an active partnership (partner_orgs())
+  laboriPaevad: number                  // working days from the scan to "ready"
+  lisaPaevad: number                    // the partner's transport and slack, shown as "+4 days"
+  toon: boolean                         // whether a shade is asked for
+  arhiivis?: boolean                    // hidden from new plans, kept for old ones
+}
+
+PublicPlanStep (existing) gains, for plans only:
+  liik?: 'treatment' | 'surgery' | 'scan' | 'fit' | 'check' | 'other'
+  ootabLaborit?: boolean                // the wait is the material's laboriPaevad + lisaPaevad (a fit after a scan)
+  arveldab?: boolean                    // the item's price is paid at this step (exactly one per treatment; default the last)
 ```
 
-**A step** in `steps`. This is the clinic's own sequence. Wivo ships none.
+**The price of a unit:**
+1. the chosen material's `hind`;
+2. else `kalkulaator.hambaHind` with `astmed` (tier by quantity);
+3. else `raviplaan.hind`.
 
-```
-{ key, title,                                 -- "Surgery", "Scan", "Fit"
-  kind: 'treatment' | 'surgery' | 'scan' | 'fit' | 'check' | 'other',
-  chair_min: number,                          -- chair time
-  wait_days: number,                          -- the clinic's wait BEFORE this step ("healing", 0 if none)
-  wait_lab: bool,                             -- the wait is the material's lab_days + extra_days (a fit after a scan)
-  bills: bool }                               -- the item's price is paid at this step (exactly one per treatment)
-```
+Settings warns when a plan price falls outside the published range
+(`hinnaAlates`–`hinnaKuni`), so the website and the plans don't contradict
+each other.
 
-**Why a table and not more jsonb in `clinic_settings`:**
-- `clinic_settings` columns are read by every member (sql/102), and this is
-  a price list that only plan readers need;
-- each row has a stable id and an archived state for old plans;
-- the builder reads only its own small set.
+**Not in the price list:** what a partner charges the clinic. It stays where
+it is entered today, in Add Job's partner share, when the job is made
+(§8.4). So the patient price list holds no lab cost.
+
+**Two guards keep the new fields off the website:**
+1. **The public side** (`toPublicCatalogue`, the allowlist mapper, used by
+   the public-booking function and the website) copies only the fields it
+   names. It already leaves out unknown keys. A test checks that
+   `raviplaan`, the materials, partners and the steps' `liik`,
+   `ootabLaborit` and `arveldab` never appear in its output.
+2. **Reading inside the clinic:** `public_services` is read today only
+   through `clinic_settings_private()`, by owners and admins (sql/102). A
+   new reader, `patient_price_list()` (sql/170), gives it to
+   `treatment_plans.read` holders. It is stable, security definer, needs the
+   second factor, and leaves out `sisemine` for everyone but owners and
+   admins.
 
 ### 5.2 `treatment_plans` (sql/171)
 
@@ -361,13 +417,13 @@ Treatment prices** by the owner and admins, and read by anyone with
 |---|---|---|
 | `id` | uuid pk | |
 | `org_id` | uuid | |
-| `patient_id` | uuid not null → `patients(id)` **on delete cascade** | Q12 |
+| `patient_id` | uuid not null → `patients(id)` **on delete cascade** | Q12, decided: default |
 | `version` | int not null default 1 | 1, 2, 3 … for the same course of treatment |
 | `previous_id` | uuid null → `treatment_plans(id)` | The version this one replaces |
 | `status` | text | `draft`, `presented`, `accepted`, `replaced`, `declined`, `cancelled` (check constraint) |
 | `title` | text null | "Lower left and front", the doctor's |
 | `doctor_id` | uuid → `profiles(id)` | Who plans the treatment (the "Dr. Kask" on the boards) |
-| `language` | text | The patient's language for the options view and PDF (`et`, `en`, `ru`, `lv`: Q9) |
+| `language` | text | The patient's language for the options view and PDF: `en`, `et`, `ru`, `lv` (check constraint; decision 4). Default: the clinic's default language. |
 | `prices_valid_until` | date null | Set when first presented: today + `pricing.planValidDays` |
 | `chosen_option_id` | uuid null → `treatment_plan_options(id)` | |
 | `pay_mode` | text null | `per_visit`, `instalments`, `all_at_once` |
@@ -393,7 +449,7 @@ Treatment prices** by the owner and admins, and read by anyone with
 | `label` | text | `A`, `B`, `C` (and `D`; at most 4 fit the tablet) |
 | `title`, `subtitle` | text null | The doctor's words: "Basic · bridge", "Fewer visits, no surgery" |
 | `doctor_recommends` | bool default false | A partial unique index: at most one per plan |
-| `discount_pct` | numeric null | The package discount (Q5) |
+| `discount_pct` | numeric null | The package discount: the doctor's entry, starting from the clinic's default, up to the clinic's maximum (Q5) |
 | `discount_amount` | numeric null | Or a fixed amount |
 | `sort` | int | |
 
@@ -405,14 +461,14 @@ Treatment prices** by the owner and admins, and read by anyone with
 | Column | Type | Meaning |
 |---|---|---|
 | `id`, `org_id`, `plan_id`, `option_id` → `treatment_plan_options` on delete cascade | | `plan_id` is repeated so that RLS and the access copy read one table |
-| `catalog_id` | uuid null → `treatment_catalog` on delete set null | |
-| `catalog_key` | text | Kept if the entry is archived |
-| `name`, `patient_name` | text | Copied from the price list when added, so a later rename doesn't rewrite a plan |
+| `service_id` | text | The patient price list entry's `id` |
+| `names` | jsonb | The doctor's name and the patient's words in the four languages, copied when added, so a later rename doesn't rewrite a plan |
 | `teeth` | smallint[] | FDI. Empty for `mouth` and `item` |
 | `arch` | text null | `upper`, `lower`, `both` for `arch` |
-| `material_key`, `material_name` | text null | |
+| `material_key` | text null | |
+| `material_names` | jsonb null | As `names` |
 | `made_by` | text | `in_house` or `partner` |
-| `partner_org` | uuid null | **Doctor's view only.** Never on the patient's view, the PDF or the access copy. The access copy shows "made by a partner lab" if at all (Q8). |
+| `partner_org` | uuid null | **Doctor's view only.** Never on the patient's view, the PDF or the access copy (Q8). |
 | `lab_days`, `extra_days` | int | Copied from the material |
 | `shade` | text null | null with `shade_later = true` means "Decide later" |
 | `shade_later` | bool | |
@@ -434,8 +490,8 @@ Auto-split and edited by hand.
 | `seq` | int | 1, 2, 3 … |
 | `kind` | text | The main kind (`surgery`, `scan`, `fit` …), for the chip colour and visit type |
 | `day` | date | The proposed day |
-| `start` | timestamptz null | The time, once set. Accepting needs it (Q11). |
-| `chair_min` | int | The sum of its steps' `chair_min`, changeable |
+| `start` | timestamptz null | The time. Accepting needs it on every visit (Q11). |
+| `chair_min` | int | The sum of its steps' `kestusMin`, changeable |
 | `wait_note` | text null | "after 3 months healing", from the step's wait |
 | `visit_id` | uuid null → `visits(id)` on delete set null | Set when accepting books it |
 
@@ -445,7 +501,7 @@ Dragging a chip changes `plan_visit_id`.
 | Column | Type | Meaning |
 |---|---|---|
 | `id`, `org_id`, `plan_id`, `item_id` → `treatment_plan_items` on delete cascade | | |
-| `step_key`, `title`, `kind` | | From the price list's steps |
+| `step_no`, `title`, `kind` | | From the price list's `samm` (index, `pealkiri`, `liik`) |
 | `plan_visit_id` | uuid → `treatment_plan_visits` | |
 | `bills` | bool | The item's price falls due at this step |
 | `job_id` | uuid null → `jobs(id)` on delete set null | Set at the scan visit when the job is made (§8.4) |
@@ -474,9 +530,10 @@ These keys go in `clinic_settings.pricing` (jsonb; shared, owner writes):
 |---|---|---|
 | `planDeposit` | 500 | The deposit, € (the brief and the spec) |
 | `planValidDays` | 30 | Prices valid for this many days from presenting |
-| `planPayAllDiscountPct` | 0 | "All at once" discount, % (the board shows 3) |
-| `planPackageDiscount` | none | The package discount rule (Q5) |
-| `planInstalments` | off | The clinic's own instalments: on/off, the number of months (Q6) |
+| `planDiscountPct` | 0 | The package discount each new option starts from, % |
+| `planDiscountMaxPct` | 10 | The most a doctor may enter, % |
+| `planPayAllDiscountPct` | 0 | "All at once" discount, %, on top of the package discount (the board shows 3) |
+| `planInstalments` | off | The clinic's own instalments: on/off, the number of months |
 | `planScanTogether` | true | Auto-split puts all of an option's scans at one visit (§6.3) |
 | `planMaxVisitMin` | 120 | Auto-split starts a new visit past this chair time |
 
@@ -491,7 +548,7 @@ every member already reads `pricing`.
 |---|---|---|
 | `id`, `org_id`, `plan_id` | | |
 | `kind` | text | `presented` (a PDF or the options view was given) or `accepted` |
-| `data` | jsonb | The whole plan as shown: options, items, lines, totals, valid until, visits and schedule (when accepted), the doctor, the language |
+| `data` | jsonb | The whole plan as shown, in the language shown: options, items, lines, totals, valid until, visits and schedule (when accepted), the doctor |
 | `sha256` | text | Of the canonical JSON of `data`, computed in the database |
 | `created_at`, `created_by` | | |
 
@@ -511,23 +568,56 @@ every member already reads `pricing`.
 **A later change** is "New version": it copies the accepted plan into a
 draft with `version + 1` and `previous_id` (§9.3).
 
-### 5.8 Permissions and RLS
+### 5.8 Module, permissions and RLS (decision 2)
+
+**The licence module.** `treatment_plans` is a new paid module:
+- it is added to `MODULE_KEYS` in `shared/license/token.ts`, and both
+  permissions map to it in `PERMISSION_MODULE`;
+- **older builds ignore a module name they don't know** (`modulesOf` keeps
+  only known keys), so a licence naming it is safe for every installed
+  version;
+- a licence **without** a module list allows every module, this one
+  included;
+- **a clinic gets the module with a new licence** that names it. For
+  Dentiks, Kevin signs it (YubiKey C) when Dentiks takes the module;
+- for self-serve, the module joins the "Build your Wivo" page and gets its
+  own Stripe Price with the platform (self-serve step 9).
+
+As with every module, the module gates the screens in the app. The
+permissions below are what the database enforces.
 
 **Two new keys,** added the way docs/PERMISSIONS.md and sql/163 did
 `network.orders`:
-- `PERMISSION_KEYS` and `PERMISSION_MODULE` in `shared/permissions.ts`;
+- `PERMISSION_KEYS`, `PERMISSION_MODULE`, `ROLE_PRESETS` and
+  `ADMIN_PERMISSIONS` in `shared/permissions.ts`;
 - `PERMISSION_LABELS` in `usePermissions.ts`;
-- `ROLE_PRESETS` (Q3);
 - docs/PERMISSIONS.md.
 
 | Key | Gives |
 |---|---|
-| `treatment_plans.read` | See a patient's plans: items, teeth, prices, versions, PDFs; the treatment price list |
+| `treatment_plans.read` | See a patient's plans: items, teeth, prices, versions, PDFs; read the patient price list through `patient_price_list()` |
 | `treatment_plans.write` | Make and change drafts, present them, make PDFs, accept (with a fresh code), make a new version, link jobs |
 
-**Owners and admins always** (`has_perm_or_admin`). A patient-role login
-never (`has_perm` refuses it, sql/165). The module is `patients` in v1
-(Q2). The screens also need the clinic's clinical side on
+**Who has them (decision 2):**
+
+| Who | read | write | How |
+|---|---|---|---|
+| Owner | ✓ | ✓ | An owner has every permission (`has_perm`) |
+| Admin | ✓ | ✓ | `ADMIN_PERMISSIONS`; the database checks `has_perm_or_admin` |
+| Doctor | ✓ | ✓ | The `doctor` preset gains both |
+| Secretary | ✓ | – | The `secretary` preset gains `read` (to book the visits and take the deposit) |
+| Technician | – | – | The `technician` preset is unchanged |
+| A patient-role login | – | – | `has_perm` refuses it (sql/165) |
+
+**Existing members:** sql/170 grants them the way sql/163 did:
+- both keys to every member whose `org_role` is `doctor`, or whose grants
+  are exactly the doctor preset (`jobs.read`, `jobs.write`,
+  `patients.read`, `patients.write`);
+- `read` to every member whose grants are exactly the secretary preset
+  (`jobs.read`, `network.orders`);
+- a read-only check in `sql/maintenance/` lists who got what.
+
+**The clinical side:** the screens also need it turned on
 (`features.clinical`, sql/037), like the patient card.
 
 **Policies** on every plan table:
@@ -538,9 +628,6 @@ never (`has_perm` refuses it, sql/165). The module is `patients` in v1
   the frozen rows (§5.7);
 - `revoke all … from anon`, and grant select/insert/update/delete to
   `authenticated`, as sql/155 does.
-
-**The price list:** read with `treatment_plans.read`; written only by owners
-and admins (`is_org_admin()` or the owner), as `clinic_settings`.
 
 **Money crosses permissions in exactly two places,** and both are checked:
 1. **Seeing plan prices** needs only `treatment_plans.read`. A plan is an
@@ -560,15 +647,14 @@ A plan is **health data** (GDPR Art. 9): it names teeth and treatments.
 
 - **Who:** only `treatment_plans.read`, in the clinic's own project. The
   second factor is required (`ensure_mfa_policies()`). Nothing in the plan
-  tables is in `anon_allowed_functions()`.
+  tables, nor `patient_price_list()`, is in `anon_allowed_functions()`.
 - **Partners:**
   - no plan table is ever readable by a partner organisation;
   - `partner_job_view` (sql/071) is not changed;
   - a job made from a plan and shared carries **the work only** (teeth,
     material, shade, `lab_note`, due date), through `share_job`, always
     partial, with the identity check;
-  - the plan's prices never reach the partner. `partner_price` comes from
-    the price list's material, never from the patient's price.
+  - the plan's prices never reach the partner.
 - **No personal data across clinics:** unchanged. The partner learns no
   plan, option, price or visit date of the patient.
 - **Free text:** `title`, `subtitle`, `note` and `lab_note` are the doctor's
@@ -584,9 +670,9 @@ A plan is **health data** (GDPR Art. 9): it names teeth and treatments.
   - and `export` for the PDF through `recordExport('treatment_plan_pdf', …)`.
 
   Opening a plan is not logged, the same as opening the patient card
-  (Q10).
+  (Q10, decided: default).
 - **Kept as long as the patient's record;** deleted with the patient
-  (Q12).
+  (Q12, decided: default).
 - **Never used for anything else:** not for statistics across clinics, not
   for development, not for an "engine" (§1).
 - **The admin console** never sees it, as everything in a clinic's project.
@@ -595,7 +681,7 @@ A plan is **health data** (GDPR Art. 9): it names teeth and treatments.
 
 ```
 patients 1─* treatment_plans ─previous_id→ treatment_plans
-treatment_plans 1─* treatment_plan_options 1─* treatment_plan_items ─catalog_id→ treatment_catalog
+treatment_plans 1─* treatment_plan_options 1─* treatment_plan_items ─service_id→ clinic_settings.public_services[].id
 treatment_plans 1─* treatment_plan_snapshots
 treatment_plans ─chosen_option_id→ treatment_plan_options
 option 1─* treatment_plan_visits ─visit_id→ visits          (booked on accept)
@@ -605,7 +691,7 @@ jobs ─(share_job)→ job_share → partner org                   (the work onl
 treatment_plans ─deposit_invoice_id→ invoices 1─* payments
 treatment_plans 1─* treatment_plan_payments ─invoice_id→ invoices
 treatment_plans ─payment_plan_id→ payment_plans (own instalments) 1─* invoices
-treatment_catalog.materials[].partner_org → partner_orgs()  (an active partnership)
+public_services[].raviplaan.materjalid[].partnerOrg → partner_orgs()  (an active partnership)
 ```
 
 ---
@@ -613,10 +699,11 @@ treatment_catalog.materials[].partner_org → partner_orgs()  (an active partner
 ## 6. The arithmetic: `shared/plan/`
 
 These are pure functions with no imports from the renderer, as `shared/`
-requires. They are used by the builder, the options view, the PDF and
-the accept RPC's preview. The database recomputes the frozen totals from
-the rows on accepting (§9.2), so a tampered client can't change what is
-accepted.
+requires. `shared/plan/` reads the `PublicService` types from
+`shared/portal/`; nothing in `shared/portal/` imports `shared/plan/`. They
+are used by the builder, the options view, the PDF and the accept RPC's
+preview. The database recomputes the frozen totals from the rows on
+accepting (§9.2), so a tampered client can't change what is accepted.
 
 ### 6.1 Totals
 
@@ -635,7 +722,7 @@ accepted.
 
 ### 6.2 Estimated visits and earliest ready date
 
-- `estimateOption(option, catalog, settings, today)` returns `{ visits,
+- `estimateOption(option, priceList, settings, today)` returns `{ visits,
   months, readyEarliest }`. It runs the split (§6.3) from the first
   working day after today and reads the last visit's day.
 - **Working days:** Monday–Friday, minus `broneering.puhkused` (the clinic's
@@ -645,12 +732,12 @@ accepted.
 
 ### 6.3 Splitting an option into visits
 
-`splitIntoVisits(items, catalog, settings, start)`:
+`splitIntoVisits(items, priceList, settings, start)`:
 
-1. Each item's steps come from its price-list entry, in order.
-2. A step's earliest day is the previous step's day plus `wait_days`. For a
-   `wait_lab` step it is plus the material's `lab_days + extra_days`, in
-   working days.
+1. Each item's steps come from its price-list entry's `samm`, in order.
+2. A step's earliest day is the previous step's day plus `ootaegPaevad`.
+   For an `ootabLaborit` step it is plus the material's
+   `laboriPaevad + lisaPaevad`, in working days.
 3. Steps are placed in order of earliest day. A step joins an existing visit
    on its earliest day (or the first one after it) if the visit's chair time
    stays within `planMaxVisitMin`. Otherwise it starts a new visit.
@@ -666,8 +753,8 @@ accepted.
 - the clinic's steps are:
   - implant: surgery 60 min, wait 90 days, scan;
   - extraction: treatment 30 min;
-  - crown and bridge: scan, then fit after `wait_lab` (in-house 5 working
-    days);
+  - crown and bridge: scan, then fit after `ootabLaborit` (in-house 5
+    working days);
   - e.max by the partner: 5 + 4;
 - the expected split is 4 visits:
   1. surgery and extraction;
@@ -681,9 +768,11 @@ The exact dates follow the fixture's calendar.
 
 `paymentSchedule(option, visits, mode, deposit, settings)`:
 
+- **The deposit is always paid first** (on accepting). The rest follows the
+  mode (Q6, decided: default).
 - **Per visit:**
-  - each visit pays the items whose `bills` step is at that visit, less the
-    option's discount pro rata;
+  - each visit pays the items whose `arveldab` step is at that visit, less
+    the option's discount pro rata;
   - the cents are split with `splitAmount`, with the remainder on the last
     payment;
   - the deposit is taken off the first payment that is above zero.
@@ -694,14 +783,14 @@ The exact dates follow the fixture's calendar.
     - visit 3: (720 + 320) × 0.95 = **988**;
     - visit 4: 840 × 0.95 = **798**;
     - 500 + 678 + 988 + 798 = **2 964**.
-- **All at once:** the total less `planPayAllDiscountPct`, on top of the
-  package discount. 2 964 × 0.97 = **2 875.08**, shown as 2 875 €. It is
-  due at the first visit, less the deposit. Q5 covers whether the two
-  discounts stack.
+- **All at once:** the total less `planPayAllDiscountPct`, **on top of** the
+  package discount, as on the board (Q5, decided: default).
+  2 964 × 0.97 = **2 875.08**, shown as 2 875 €. It is due at the first
+  visit, less the deposit.
 - **Instalments (the clinic's own):** the total less the deposit, split over
-  N months with `instalmentSchedule`. The board's 12 × 247 is the whole
-  2 964 / 12. Q6 covers whether the deposit is inside the instalments or
-  before them.
+  N months with `instalmentSchedule`. The board's "12 × 247" (2 964 / 12)
+  becomes 12 × 205.33 after a 500 € deposit, and the options view shows the
+  figure the schedule will really use.
 - **Fixture 4:** the deposit is larger than the first visit's payment, so the
   rest of the deposit carries to the next payment.
 
@@ -713,15 +802,17 @@ The exact dates follow the fixture's calendar.
 |---|---|---|
 | Mouth map | `CaseChart`/`MouthMap`, FDI, mirror, selection, sweep, the tooth menu | **A plan layer:** planned items as a dashed outline in their colour over today's solid state; an **extraction cross** (red, also in the legend); **Today / Plan on top / Only plan**. `chartModel()` gains a `planned` overlay, and existing callers are unchanged. |
 | Today's state | `mouthToday()` | – |
-| Editing | `useCaseEditor` (undo, selection, brushes), `shared/case/ops.ts` (`applyRestoration`, `togglePontic`, `toggleImplant`, `markMissing`) | A **treatment rail** in place of `CaseRail`, listing the price list's entries. An entry with a `restoration` uses the case ops; the others (filling, root canal, whitening, extraction) are plan items with `marks`. |
+| Editing | `useCaseEditor` (undo, selection, brushes), `shared/case/ops.ts` (`applyRestoration`, `togglePontic`, `toggleImplant`, `markMissing`) | A **treatment rail** in place of `CaseRail`, listing the price list's entries offered in plans. An entry with a `restoration` uses the case ops; the others (filling, root canal, whitening, extraction) are plan items with `marks`. |
 | Item fields | `ShadeField` (with "Decide later"), `ImplantField`, `BridgeFields` | `PlanMaterialField`: the price list's materials with the price per tooth and "In-house" / "Partner: Dentiks · +4 days". |
-| Work types | `workTypeFor()`, the `work_type` on the price-list entry | – |
-| Prices | `tierFor` semantics | `shared/plan/` totals (§6). |
-| Partner routing | `partner_orgs()`, `PartnerShare`, `share_job` | `partner_org` and `partner_price` on the price list's material, passed to `PartnerShare` when the job is made. |
+| Work types | `workTypeFor()`, the `workType` on the price-list entry | – |
+| Prices | `tierFor` semantics (`kalkulaator.astmed` already uses them) | `shared/plan/` totals (§6). |
+| Partner routing | `partner_orgs()`, `PartnerShare`, `share_job` | The price list material's `partnerOrg`, passed to `PartnerShare` when the job is made; the partner's price is entered there, as today. |
 | Job creation | `NewJobWizard` with `initialPatient`, `initialTeeth`, and a new `initialCase` (a `CaseState`) and `initialShare` | **"Make jobs" at the scan visit** (§8.4). |
 | Wide/stacked layouts | `useWideScreen`, `CaseColumns` | The builder's three columns (rail │ map │ items and total). |
+| The patient price list editor | Settings → Patient price list (`PublicServicesSection.tsx`) | A **"Treatment plans"** part per entry: offered in plans, kind, map mark, restoration, work type, price, materials, names per language, and each step's kind, lab wait and payment step. |
 | Static map for the PDF | – | **`mouthMapSvg(case, layer, opts)`**: a pure SVG string from `lib/mouthMap.ts` layouts, because the PDF window runs with JavaScript off and the canvas map can't draw there. The options view uses the live map. |
-| Previews | `npm run chart:preview`, `chart:shots`, `job:shots` | `plan:shots` for the three boards' screens. |
+| Patient-facing words | – | **A patient dictionary in en, et, ru and lv** (`shared/plan/patientText.ts`), separate from the app's i18n, used by the options view and the PDF (§8.3, §8.6). |
+| Previews | `npm run chart:preview`, `chart:shots`, `job:shots` | `plan:shots` for the three boards' screens, in each of the four languages. |
 
 ---
 
@@ -729,6 +820,7 @@ The exact dates follow the fixture's calendar.
 
 ### 8.1 Entry points
 
+All of them need the `treatment_plans` module and the clinical side.
 - **The patient card header:** "Treatment plan" beside "+ New job"
   (`PatientHeaderCard`, through `PatientProfile` → `onNewPlan`). It needs
   `treatment_plans.write`.
@@ -743,8 +835,11 @@ The exact dates follow the fixture's calendar.
 
 ### 8.2 Step 1, Plan (PlanBuilder)
 
+The doctor's view is in the app's language.
+
 **The layout:**
-- **Left:** the treatment rail, from the price list in the clinic's order.
+- **Left:** the treatment rail, from the price list's entries offered in
+  plans, in the clinic's order.
 - **Middle:** the map, with Today / Plan on top / Only plan.
 - **Right:**
   - the option tabs (A, + Option B, up to D, with a copy of the current
@@ -771,23 +866,38 @@ shows "Partner not connected" and can't be chosen for a new item.
 
 ### 8.3 Step 2, Options (PlanOptions)
 
-- **A full-screen patient view** ("Show to patient") for a touchscreen or a
-  second screen: the options side by side, each with:
-  - its own live map;
-  - the plain-language lines;
-  - the total, and the monthly amount if the clinic's instalments are on;
-  - "Doctor recommends" where the doctor set it.
-- **It shows nothing internal:**
-  - no partner;
-  - no lab note;
-  - no price override marker;
-  - no other patient;
-  - no navigation.
-- **"Back to doctor view"** needs the user's app lock (or a long press plus
-  the PIN), so a patient holding the tablet can't wander into the app (Q7).
-- **"Choose …"** marks the option as chosen, and the doctor continues to
-  step 3.
-- **The PDF** (§8.6) can be made from here or from the doctor's view.
+**A full-screen patient view** ("Show to patient") on the desktop, for a
+touchscreen or a second screen (Q7, decided: default). It shows the options
+side by side, each with:
+- its own live map;
+- the plain-language lines;
+- the total, and the monthly amount if the clinic's instalments are on;
+- "Doctor recommends" where the doctor set it.
+
+**The language** is the plan's (en, et, ru or lv), not the app's
+(decision 4):
+- a language switch on the view changes the plan's language;
+- the words come from the patient dictionary and the price list's names in
+  that language;
+- before presenting, a missing name in that language is listed for the
+  doctor ("No Latvian name for: Crown"). It falls back to `nimi` only after
+  the doctor confirms.
+
+**It shows nothing internal:**
+- no partner;
+- no lab note;
+- no price override marker;
+- no other patient;
+- no navigation.
+
+**Leaving it:** "Back to doctor view" needs the app lock (or a long press
+plus the PIN), so a patient holding the screen can't wander into the app
+(Q7, decided: default).
+
+**Choosing:** "Choose …" marks the option as chosen, and the doctor
+continues to step 3.
+
+**The PDF** (§8.6) can be made from here or from the doctor's view.
 
 ### 8.4 Step 3, Visits & payment (PlanVisits)
 
@@ -808,7 +918,7 @@ the visit in the calendar, offer **"Make jobs"**:
 - **One job per item,** except that items on connected teeth with the same
   maker go together (the bridge 35–37 and the abutment 36 is one job, as on
   the board). The doctor can split or join them in the list before going
-  on (Q11).
+  on (Q11, decided: default).
 - **Each job opens Add Job,** pre-filled with:
   - the patient;
   - the `CaseState` from the items' `case_item`;
@@ -817,7 +927,8 @@ the visit in the calendar, offer **"Make jobs"**:
   - the deadline: the fit visit's day minus one working day, at the usual
     17:00;
   - the lab note;
-  - the partner (`partnerOrg`, `partnerPrice`, case type `lab_work`).
+  - the partner (`partnerOrg`, case type `lab_work`). The partner's price
+    is entered in the share, as today.
 - **The doctor confirms.** Nothing is created without the wizard's own
   checks.
 - **On save,** the job's id is written to the items' steps
@@ -836,8 +947,7 @@ the visit in the calendar, offer **"Make jobs"**:
 - [ ] "The patient agreed to option B in person" (`patient_agreed`).
 
 **"Accept plan · book N visits"** asks for a fresh authenticator code
-(§9.2). The board's signature box is shown as "Signature on the tablet:
-later" until Q4 is answered, or left out.
+(§9.2). The board's signature box is left out in v1 (decision 3).
 
 ### 8.6 The PDF
 
@@ -845,7 +955,7 @@ later" until Q4 is answered, or left out.
 patient's copy.
 
 **Before the file:**
-- `recordExport('treatment_plan_pdf', 1, { options: n })`;
+- `recordExport('treatment_plan_pdf', 1, { options: n, language })`;
 - then the `presented` snapshot and the audit entry `plan_present`.
 
 **It holds:**
@@ -868,9 +978,9 @@ patient's copy.
 - an override marker;
 - anything not on the patient's view.
 
-**The language** is the plan's language, with no `t()` (as the access
-copy). The words come from a patient-document dictionary in the four
-languages (Q9).
+**The language** is the plan's language, **en, et, ru or lv**, from the
+patient dictionary, with no `t()`. Dates and amounts are formatted for that
+language (ROADMAP-2.5 L4's formatter where it exists).
 
 ---
 
@@ -916,8 +1026,10 @@ public`. In one transaction it:
 
    It then links `visit_id`.
 5. **Invoices the deposit:**
-   - an issued invoice to the patient, one line "Deposit, treatment plan v2"
-     (the line wording and VAT: Q6);
+   - an issued invoice to the patient, one line "Deposit (advance payment),
+     treatment plan v2", in the invoice's language, with the clinic's usual
+     VAT treatment for treatment (Q6, decided: default; the accountant
+     checks the wording before the release);
    - it records the payment only when the caller has `payments.write` and
      gave `p_deposit_method`;
    - it links `deposit_invoice_id`.
@@ -936,6 +1048,7 @@ negative line on the first. The schedule row gets its `invoice_id`.
 ### 9.3 Other functions
 
 All of them end with `lock_anon_functions()`:
+- **`patient_price_list()`** (sql/170): `stable`, as §5.1.
 - **`present_treatment_plan(p_plan)`:** writes the snapshot, sets the
   status and `prices_valid_until`, and audits.
 - **`new_treatment_plan_version(p_plan)`:** copies an accepted plan (options,
@@ -969,14 +1082,20 @@ All of them end with `lock_anon_functions()`:
   doctor, each option's lines and total, the chosen option, the visits, the
   payment schedule, and every presented and accepted snapshot's date and
   hash.
+- **Drafts are included** and marked "draft" (Q8, decided: default).
 - **What it leaves out** (the clinic's working details, as for job notes):
-  the partner's identity, the lab price and the lab note. Q8 covers whether
-  "made by a partner lab" is shown.
-- **Drafts are included** and marked "draft". Q8 covers this too.
+  - **nothing about who makes the work** (Q8, decided: default): no partner
+    name, no "made by a partner lab";
+  - no lab price, no lab note.
+
+  A partner receives no personal data from a plan. The jobs' shares stay in
+  the copy as today.
+- **The copy's language** stays the clinic's default, as today. A Latvian
+  access copy is part of ROADMAP-2.5 L3.
 - **Tests:**
   - `patientExport.test.ts`: a patient's plans are in their copy and
-    another patient's are not; no `partner_org`, `partner_price` or
-    `lab_note` appears in the HTML;
+    another patient's are not; no `partner_org` or `lab_note` appears in
+    the HTML;
   - **a new guard:** every table with a `patient_id` column, or reaching a
     patient through a plan, is either read by the copy or on a written
     exempt list with the reason. Today no test checks this; it starts with
@@ -997,13 +1116,13 @@ All are ASCII, regenerate `sql/checks/`, and end with
 
 | File | What | Tests |
 |---|---|---|
-| **170_treatment_catalog.sql** | `treatment_catalog` with RLS (read `treatment_plans.read`, write owner/admin) | RLS leak test (another clinic; no permission; patient role); `rlsTenantIsolation` covers the new table; `requireMfa`; schema check |
-| **171_treatment_plans.sql** | `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`, `treatment_plan_snapshots`; RLS; the one-recommendation index; the freeze trigger; `present_treatment_plan`; the audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept` (the constraint redefined with the full list) | leak tests per table; a draft can be deleted, a presented one can't; a snapshot can't be updated; at most one "recommends"; the trigger refuses changes after accepting; `anonFunctions` |
+| **170_patient_price_list_plans.sql** | `patient_price_list()` (stable, security definer, the second factor; owners and admins get everything, `treatment_plans.read` holders get it without `sisemine`); the default grants of §5.8 to existing doctors and secretaries; a read-only check in `sql/maintenance/` | the function refuses a member without the permission and another clinic, leaves out `sisemine` for a doctor, refuses without the second factor; `anonFunctions` |
+| **171_treatment_plans.sql** | `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`, `treatment_plan_snapshots`; RLS; the one-recommendation index; the language check (en, et, ru, lv); the freeze trigger; `present_treatment_plan`; the audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept` (the constraint redefined with the full list) | leak tests per table (another clinic; no permission; patient role); `rlsTenantIsolation` covers the new tables; `requireMfa`; a draft can be deleted, a presented one can't; a snapshot can't be updated; at most one "recommends"; the trigger refuses changes after accepting; `anonFunctions` |
 | **172_treatment_plan_visits.sql** | `treatment_plan_visits`, `treatment_plan_steps`, `treatment_plan_payments`; RLS; `link_plan_job` | leak tests; `link_plan_job` refuses another patient's job and another clinic's |
 | **173_accept_treatment_plan.sql** | `accept_treatment_plan`, `new_treatment_plan_version`, `cancel_treatment_plan`; the SQL totals twin | accept without a fresh code is refused; with one it books N visits, makes one deposit invoice (one payment only with `payments.write`), the schedule, the hash and the audit row; expired prices are refused; the totals twin equals fixtures 1 and 3; a new version keeps v1 and moves the deposit |
 
-No migration touches `jobs`, `visits`, `invoices`, `payments` or
-`patients`.
+No migration touches `jobs`, `visits`, `invoices`, `payments`, `patients` or
+the `clinic_settings` table. The price list's new fields live in its jsonb.
 
 ---
 
@@ -1011,12 +1130,16 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
 
 **Every step:**
 - is on `testing`;
-- has its tests, i18n in en/et/ru, and screens checked with the preview
-  shots;
-- follows the version ladder in docs/ROADMAP-2.5.md (T4; whether it is in
-  2.5 is still Kevin's decision 2 there).
+- has its tests, the app's i18n in en/et/ru, the patient dictionary in
+  en/et/ru/lv, and screens checked with the preview shots.
 
-**Steps 1–2 need no migration** and can go first.
+**On the ladder (decision 5):** in 2.5, after self-serve onboarding's steps
+1–5, as **four releases** (docs/ROADMAP-2.5.md, block C).
+
+**Steps 1–2 need no migration** and can be built while self-serve's steps
+are being tested.
+
+**Release 1: the builder (steps 1–4)**
 
 1. **`shared/plan/` arithmetic:** totals, discounts, the split, the ready
    date, the schedule, `mouthMapSvg`'s data model. Fixtures 1–4 from the
@@ -1025,14 +1148,14 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
    cross, Today / Plan on top / Only plan, and `mouthMapSvg` for the PDF.
    Existing maps are unchanged. *Test:* chart tests and `chart:shots`, and
    byte-equal snapshots of today's maps.
-3. **sql/170 and Settings → Treatment prices** (owner/admin):
-   - entries, materials (in-house or partner, lab days, extra days, the
-     partner's price), steps, order, archive;
-   - "copy from the public services";
-   - the two permission keys in the app, with labels and docs/PERMISSIONS.md.
+3. **sql/170, the module and the price list's plan part:**
+   - the `treatment_plans` module and the two keys in the app (presets,
+     admin list, labels, docs/PERMISSIONS.md);
+   - the "Treatment plans" part of Settings → Patient price list;
+   - the allowlist test (nothing new reaches the website).
 
-   *Test:* the leak test, plus entering the boards' five treatments on the
-   test copy.
+   *Test:* the function and grant tests; enter the boards' five treatments
+   on the test copy; the website preview is unchanged.
 4. **sql/171 and step 1, the builder:**
    - from the patient card: drafts, options A–D, items, material, shade or
      "Decide later", price override, live totals;
@@ -1040,12 +1163,23 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
 
    *Test:* build the board's Plan A on the test copy and see 3 120 / −156 /
    2 964.
-5. **Step 2, the options view and the PDF:** the full-screen patient view,
-   "Doctor recommends", leaving the view with the lock, the PDF with the
-   export audit and the `presented` snapshot. *Test:* three options as on
-   the board; the PDF holds no partner name; the audit row exists.
+
+**Release 2: options, PDF and the copy (steps 5–6)**
+
+5. **Step 2, the options view and the PDF:**
+   - the full-screen patient view in four languages, the language switch,
+     "Doctor recommends";
+   - leaving the view with the lock;
+   - the PDF with the export audit and the `presented` snapshot.
+
+   *Test:* three options as on the board, in each language; the PDF holds
+   no partner name; the audit row exists; the missing-name list appears for
+   a name without Latvian.
 6. **The access copy:** plans in "Export for the patient", and the new
    patient-tables guard test. *Test:* `patientExport.test.ts`.
+
+**Release 3: visits, payment and accept (steps 7–8)**
+
 7. **sql/172 and step 3, visits and payment:** Auto-split, drag, + Visit,
    days and times, the pay modes (per visit, all at once, own instalments),
    the schedule. *Test:* the board's 4 visits and 678 / 0 / 988 / 798.
@@ -1057,6 +1191,9 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
    *Test:* accept on the test copy; the visits are in the calendar; the
    deposit invoice is in Invoices; editing the accepted plan is refused;
    v2 keeps v1.
+
+**Release 4: jobs and the patient card (steps 9–10)**
+
 9. **Jobs at the scan visit:** "Make jobs", Add Job pre-filled (with the new
    `initialCase` / `initialShare`), grouping, linking back, a "Decide later"
    shade made required. *Test:* make the board's three jobs; the e.max job
@@ -1071,14 +1208,15 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
 
 | v1 | Waits, and for what |
 |---|---|
-| The treatment price list (patient prices, materials, partner, lab days and extra days, steps) | Prices per seat or per module in the licence (Q2) |
+| The patient price list extended for plans (prices, materials, partner, lab days and extra days, step kinds, names in four languages) | – |
+| The `treatment_plans` module in the licence | Its price on the "Build your Wivo" page and in Stripe (self-serve step 9) |
 | The builder, options A–D, the map with the plan layer, "Decide later", the price override | – |
-| The options view on the desktop, full screen | **The same view in the web app on a tablet** (the phone app has no plan screens yet) |
-| The PDF, with prices valid until, and every snapshot kept | Sending the PDF by e-mail from Wivo (needs the clinic's e-mail on, and a check of what an e-mail may carry) |
+| The options view on the desktop, full screen, and the PDF, in en, et, ru and lv | **The same view in the web app on a tablet** (the phone app has no plan screens yet); the rest of the app in Latvian (ROADMAP-2.5 L2) |
+| Every PDF kept as a snapshot, prices valid until | Sending the PDF by e-mail from Wivo (needs the clinic's e-mail on, and a check of what an e-mail may carry) |
 | Auto-split and hand editing, days and times typed in | **Date proposals from the calendar** (`freeSlots` on the desktop, needs a doctor or chair per visit; visits have no doctor FK or room today) and `estimateReady` with people's availability (WORK-STEPS-PLAN §8) |
-| Per visit, all at once, and the clinic's own instalments (`payment_plans`) | **An instalment partner** (financing): a provider, a contract, and the lawyer on credit advertising (Q6) |
+| Per visit, all at once, and the clinic's own instalments (`payment_plans`) | **An instalment partner** (financing): a provider, a contract, and the lawyer on credit advertising |
 | The deposit invoiced on accepting; the payment recorded with `payments.write` | Paying the deposit online (Montonio, ROADMAP-2.5 C4, PATIENT-PORTAL §6) |
-| Accepting with the doctor's fresh code and "patient agreed in person" | **A signature on the tablet** (Q4); **the patient confirming in the portal** (PATIENT-PORTAL §5) |
+| Accepting with the doctor's fresh code and "patient agreed in person" | **A drawn signature** (decision 3: after the lawyer); **the patient confirming in the portal** (PATIENT-PORTAL §5) |
 | Jobs made at the scan visit through Add Job, shared with partners as today | **Outgoing Network orders** to a partner (3.0, WORK-STEPS-PLAN §6); a partner's step dates feeding the plan |
 | – | **Stock reservation** from the accepted plan, and ordering (VISION steps 2 and 4, docs/STOCK.md §9) |
 | – | The patient card's time slider; a tooth's history with the treatment card's entries (ROADMAP-2.5 T1, T2) |
@@ -1087,82 +1225,60 @@ No migration touches `jobs`, `visits`, `invoices`, `payments` or
 
 ## 14. Tests that guard the rules
 
-- **The wording:** an i18n test fails if any plan key (`plan.*`) in en, et
-  or ru contains "generat", "AI", "suggest", "recommended by Wivo", "best",
-  or their et/ru forms. "Doctor recommends" is the one allowed form, and it
-  always carries the doctor's name.
+- **The wording:** a test fails if any plan key (`plan.*`) in the app's i18n
+  (en, et, ru), or any entry of the patient dictionary (en, et, ru, lv),
+  contains "generat", "AI", "suggest", "recommended by Wivo", "best", or
+  their et, ru and lv forms. "Doctor recommends" is the one allowed form,
+  and it always carries the doctor's name.
+- **The patient dictionary is complete:** every key exists in all four
+  languages, with no empty value and no fallback to English.
 - **No clinical defaults:**
-  - a new clinic's price list is empty;
+  - a new clinic's price list has no plan part;
   - `shared/plan/` has no built-in steps, waits or materials (a test reads
     the module for literals);
   - Auto-split with no steps puts everything in one visit.
 - **Order:** options keep the doctor's order, and the treatment rail keeps
   the clinic's order, whatever the prices.
+- **The website:** `toPublicCatalogue` with a fully filled plan part
+  returns exactly what it returned without it.
 - **The patient's view and the PDF:** rendered with a partner material, they
-  contain no partner name, no partner price and no lab note.
+  contain no partner name and no lab note.
 - **Money:** fixtures 1–4 in TypeScript and in SQL give the same numbers.
 - **Health data:**
-  - the leak tests for every table;
+  - the leak tests for every table and for `patient_price_list()`;
   - `requireMfa`, `anonFunctions`;
   - the access copy test and the new patient-tables guard;
   - a partner's `partner_job_view` of a job made from a plan holds no plan
     data.
+- **The module:** `shared/permissions.test.ts` (every permission's module
+  exists); without the module, the plan entry points are absent.
 - **`noSqlInstructions`, `noHardcodedText`,** and `appVersion` for any Edge
   Function (none planned).
 
 ---
 
-## 15. Open questions for Kevin
+## 15. Decisions (Kevin, 2026-12-02)
 
-1. **The patient price list (§4.1).** A new treatment price list
-   (recommended), or Add Job's work-type prices as the board says, or
-   extending the public services?
-2. **The licence.** In v1, the plan screens follow the `patients` module
-   (recommended). The spec's per-seat "Raviplaani kalkulaator" module
-   (`seat_module`) would come with billing. Is that right?
-3. **Who gets the permissions by default:**
-   - the doctor preset: `treatment_plans.read` and `.write`;
-   - the secretary preset: `.read` (to book and take the deposit);
-   - the technicians: none;
-   - existing members: nothing, until the owner grants it in Team.
+| # | Question | Decision |
+|---|---|---|
+| Q1 | The patient price list | **Separate patient prices, in the one existing Settings → Patient price list** (the one online booking and the website use), extended for plans. No second patient price list (§4.1, §5.1). |
+| Q2 | The licence | **A new paid licence module, `treatment_plans`** (§5.8). |
+| Q3 | Who gets the permissions by default | **Owner, admin and doctors: read and write. Secretary: read. Technicians: none** (§5.8). Existing doctors and secretaries get them in sql/170. |
+| Q4 | The signature | **No drawn signature in v1:** a fresh code and the tick. A drawn signature later, after the lawyer (§4.2). |
+| Q5 | The discounts | **Decided: default.** The package discount is the doctor's entry per option, starting from the clinic's default (`planDiscountPct`) and capped by its maximum (`planDiscountMaxPct`). "All at once" is applied on top of it, as on the board (§5.6, §6.4). |
+| Q6 | Instalments and the deposit's paperwork | **Decided: default.** The clinic's own interest-free instalments are enough for v1; a financing partner later, with the lawyer. The deposit is paid first and the instalments cover the rest. The deposit invoice says "Deposit (advance payment)", with the clinic's usual VAT treatment; the accountant checks the wording before release 3 (§4.7, §6.4, §9.2). |
+| Q7 | The tablet hand-off | **Decided: default.** Leaving the patient's view needs the app lock. The desktop full-screen view is enough for v1; the web app on a tablet later (§8.3, §13). |
+| Q8 | The access copy | **Decided: default.** Drafts are included, marked "draft". Nothing about who makes the work (§10). |
+| Q9 | Languages | **Everything the patient sees (the options view and the PDF) in en, et, ru and lv from v1.** The rest of the app's Latvian is separate work (§8.3, §8.6). |
+| Q10 | Logging reads | **Decided: default.** Opening a plan is not logged, as the patient card (§5.9). |
+| Q11 | Jobs and times | **Decided: default.** One job per item, joined for connected teeth with the same maker; the doctor can split or join. Every visit needs a time before accepting (§5.5, §8.4). |
+| Q12 | Deleting a patient | **Decided: default.** Plans and their snapshots go with the patient (cascade) (§5.2, §5.9). If Latvian medical record rules (ROADMAP-2.5 T1) require keeping them, that is a later change with its own migration. |
+| Q13 | Where it sits | **In 2.5, after self-serve steps 1–5,** as four releases (§12; ROADMAP-2.5 T4). |
 
-   Agree?
-4. **The signature.** For v1, the doctor accepts with a fresh code and ticks
-   "the patient agreed in person and got the PDF" (L5). A signature drawn
-   on the tablet: do you want it at all? It needs the lawyer: what it
-   proves, and how it is kept.
-5. **The discounts.**
-   - The package discount: entered by the doctor per option (with a clinic
-     default and a maximum, recommended), or a clinic rule (for example 5 %
-     from 2 000 €)?
-   - Does "all at once −3 %" stack on the package discount? The board
-     stacks them: 2 964 → 2 875.
-6. **Instalments and the deposit's paperwork.**
-   - Is the clinic's own interest-free instalment plan enough for v1, with
-     a financing partner later (and the lawyer on showing "€/month")?
-   - Is the deposit inside the instalments or paid first?
-   - The deposit invoice's wording and VAT, for the accountant (dental
-     treatment is mostly VAT-exempt; an advance invoice).
-7. **The tablet hand-off.** Should leaving the patient's view need the app
-   lock? And is the desktop full-screen view enough for v1, or must it run
-   on a tablet in the web app from the start?
-8. **The access copy.** Include drafts (recommended: yes, marked "draft")?
-   Show "made by a partner lab" without the name, or nothing about who
-   makes it?
-9. **The PDF's languages.** Patients in Riga need Latvian. The app's i18n has
-   `lv` only for the Network. Add a Latvian patient-document dictionary
-   (plans, and later the access copy)?
-10. **Logging reads.** Opening a plan is not logged (as the patient card).
-    Should it be, as opening a job is?
-11. **Jobs and times.**
-    - At the scan visit: one job per item, joined for connected teeth with
-      the same maker (recommended), or always one job per maker?
-    - On accepting, must every visit have a time, or only the first (the
-      rest left "to book")?
-12. **Deleting a patient.** Their plans, snapshots included, go with them
-    (cascade). Or should an accepted plan block the deletion, like a
-    medical record kept for the retention period (Latvian rules, ROADMAP-2.5
-    T1)?
-13. **Where it sits in the roadmap.** ROADMAP-2.5 decision 2: is T4 in 2.5
-    (2.4.7) or the first thing after it? This plan's steps 1–2 need no
-    migration and could start either way.
+**Still for others, not for Kevin's decision here:**
+- the accountant on the deposit invoice's wording and VAT (Q6), before
+  release 3;
+- the lawyer on a drawn signature (Q4) and on an instalment partner (Q6),
+  both after v1;
+- native speakers for the patient dictionary's Russian and Latvian, before
+  release 2 (ROADMAP-2.5 §4 already lists them).

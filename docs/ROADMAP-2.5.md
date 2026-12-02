@@ -183,7 +183,7 @@ what it depends on, and its main risk. The ID (J1, F2 …) is used in §2.
 | T1 | **The visit note by tooth:** FDI tooth, surface, procedure and text, plus a general text. Signed with a fresh code, then locked; changes only as an amendment with a reason. | missing | L | yes (new tables, RLS, leak test, second factor) | **Riga: does Wivo replace Dentas or work beside it; their fields. Kevin: Latvian medical record rules (retention, who may write).** | high: a medical record. Wivo never suggests a treatment (CLAUDE.md, MDR). |
 | T2 | A tooth's history: entries, jobs, files and X-rays on one timeline; search and filters | missing | M | no | T1, F4 | low |
 | T3 | A chart in two layers (crown, root), and components: implant system, size, lot, linked to the stock lot | missing | L | yes | T1, S3 | medium |
-| T4 | The treatment plan builder: packages priced from the clinic's price list, side by side, as a PDF, the patient's choice (VISION step 1, without payment) | missing | L | yes | T1; **decision: in 2.5 or after it** | medium: wording ("builder", never "generator") |
+| T4 | **The treatment plan builder** (docs/PLAN-TREATMENT-PLAN.md, the boards PlanBuilder, PlanOptions, PlanVisits): options A–D priced from the clinic's one patient price list (Settings → Patient price list, extended), side by side for the patient and as a PDF in en, et, ru and lv; visits and payment with the deposit; accepted with a fresh code; jobs made at the scan visit. A new paid licence module `treatment_plans`. **In 2.5, after self-serve steps 1–5, in four releases** (Kevin, 2026-12-02) | missing | L (4 releases) | yes (170–173) | self-serve steps 1–5 (docs/PLAN-SELF-SERVE-ONBOARDING.md §13). Not T1: the plan reads the mouth from jobs and hand marks | medium: wording ("builder", never "generator"); health data; money |
 
 ### 1.8 Statistics
 
@@ -226,7 +226,7 @@ what it depends on, and its main risk. The ID (J1, F2 …) is used in §2.
 |---|---|---|---|---|---|---|
 | L1 | **Russian complete:** about 280 of 4 010 keys today, the rest falls back to English | partial | L (mostly translating) | no | **Kevin: a native speaker to check it** | low |
 | L2 | **Latvian as an interface language** (`lv`): the language list, the clinic default, the full translation | missing | L | **yes** (`clinics_default_language_valid` and the profile language check allow en, et, ru only, sql/070) | Kevin: a native speaker | low |
-| L3 | Latvian in everything that leaves the clinic: invoices, e-mails, push and notification e-mails, the booking page | missing | M | no | L2, I1 | medium: legal texts |
+| L3 | Latvian in everything that leaves the clinic: invoices, e-mails, push and notification e-mails, the booking page, the patient's access copy. (The treatment plan's options view and PDF are in Latvian already with T4.) | missing | M | no | L2, I1 | medium: legal texts |
 | L4 | Dates, numbers and currency formatted per country | partial | S | no | – | low |
 
 ### 1.11 Setup
@@ -379,6 +379,18 @@ Network outsourcing of a step moved to the 3.0 ladder (partnerships).
 The files come first in this block, as decided. Everything about the work
 process is done by 2.5.0.
 
+**Self-serve onboarding's steps 1–5** (docs/PLAN-SELF-SERVE-ONBOARDING.md
+§13, decision 7) are 2.4.x patch steps too:
+- they are slotted among the steps below, before the treatment plan builder,
+  as each is ready;
+- step 1, Settings → Devices (sql/169), is built on `testing`;
+- each release takes the next free patch number, so the numbers below are
+  the order of block C's own steps, and they move up by one for each
+  self-serve step released before them.
+
+**The treatment plan builder** (T4) comes after them, in four releases
+(Kevin, 2026-12-02; docs/PLAN-TREATMENT-PLAN.md §12).
+
 | Version | Theme | Items | Size | Migr. |
 |---|---|---|---|---|
 | **2.4.1** | File limits you can see | F1, F2 | M | yes |
@@ -387,12 +399,16 @@ process is done by 2.5.0.
 | **2.4.4** | The team chat, with files | F5 | L | probably |
 | **2.4.5** | The visit note by tooth | T1 | L | yes |
 | **2.4.6** | A tooth's history and its components | T2, T3 | L | yes |
-| **2.4.7** | The treatment plan builder (if Kevin keeps it in 2.5) | T4 | L | yes |
-| **2.4.8** | Visits and lab jobs together; reminders | C3, C1 (and C4 if Montonio and the lawyer are done) | M + M | yes |
-| **2.4.9** | The phone, complete | C2/PH1, PH2, PH3, PH4, ST3 | L | no |
-| **2.4.10** | Stage statistics (and ratings, if decided) | ST1 (P3) | M | no (P3: yes) |
-| **2.4.11** | Latvian | L2, the rest of L3 | L | yes |
-| **2.4.12** | Help and setup | H1, SE1, SE2 | L | no |
+| *2.4.x* | *Self-serve steps 1–5: Settings → Devices; the connection from the licence; database updates and onboarding's additions; the shared channel; Dentiks's move* | *U3 and the self-serve plan* | *S + L + L + M + M* | *yes (169, and step 3's)* |
+| **2.4.7** | Treatment plans 1: the builder: the plan part of the patient price list, the `treatment_plans` module and permissions, the plan layer on the mouth map, drafts with options A–D and live totals | T4 | L | yes (170, 171) |
+| **2.4.8** | Treatment plans 2: the options for the patient and the PDF, in en, et, ru and lv; plans in the patient's access copy | T4 | M | no |
+| **2.4.9** | Treatment plans 3: visits and payment, the deposit, accepting with a fresh code, new versions | T4 | L | yes (172, 173) |
+| **2.4.10** | Treatment plans 4: jobs made at the scan visit; "Show plan" on the patient card | T4 | M | no |
+| **2.4.11** | Visits and lab jobs together; reminders | C3, C1 (and C4 if Montonio and the lawyer are done) | M + M | yes |
+| **2.4.12** | The phone, complete | C2/PH1, PH2, PH3, PH4, ST3 | L | no |
+| **2.4.13** | Stage statistics (and ratings, if decided) | ST1 (P3) | M | no (P3: yes) |
+| **2.4.14** | Latvian | L2, the rest of L3 | L | yes |
+| **2.4.15** | Help and setup | H1, SE1, SE2 | L | no |
 | **2.5.0** | The complete app | A polish pass over every screen on desktop and phone: empty states, errors in plain words, layouts on small screens, speed with a year of data. What's new for 2.5 and the minimum version. | M | no |
 
 ### Not in 2.5
@@ -416,7 +432,8 @@ process is done by 2.5.0.
 - **U1 → U2, U4, U5, SE3:** packages first, then waiting, automatic installs,
   functions and setup.
 - **I1 (Latvian requirements) → I2, I4, L3 invoices.**
-- **The Dentas answer → T1 → T2, T3, T4, SE2.**
+- **The Dentas answer → T1 → T2, T3, SE2.**
+- **Self-serve steps 1–5 → T4** (Kevin, 2026-12-02). T4 does not need T1.
 - **S1 → S2 → S3 → PH2, T3.**
 - **F4 → T2.** Files by tooth make the tooth's history.
 - **L1, L2 → H1** in Russian and Latvian.
@@ -433,11 +450,12 @@ Things no session can do, and the step each one holds up.
 | **The project's Storage upload limit** raised in Riga's Supabase dashboard, with Riga's owner | F1 |
 | **The Apple Developer account** (yearly fee), the Developer ID certificate, and notarisation credentials stored as CI secrets | M1 |
 | A Windows code-signing certificate, if "unknown publisher" should go | optional |
-| **The lawyer:** the booking-fee refund; Latvian medical record rules for T1, if it replaces Dentas; the duty to inform for stage statistics and ratings; the partnership questions Q3–Q6 (ARCHITECTURE-INSTANCES) before the first real shared job; anything for Wivo Network | C4, T1, ST1, P3, 3.0, 5.0 |
-| **A Latvian accountant:** the invoice requirements (PVN, fields, numbering) and a check of the payroll figures | I1, P1 |
+| **The lawyer:** the booking-fee refund; Latvian medical record rules for T1, if it replaces Dentas; the duty to inform for stage statistics and ratings; the partnership questions Q3–Q6 (ARCHITECTURE-INSTANCES) before the first real shared job; anything for Wivo Network; after T4's v1, a drawn signature on a treatment plan and an instalment partner's terms | C4, T1, ST1, P3, 3.0, 5.0, T4 (later) |
+| **A Latvian accountant:** the invoice requirements (PVN, fields, numbering) and a check of the payroll figures; the treatment plan's deposit invoice (an advance payment: wording and VAT) | I1, P1, T4 (release 3) |
+| **A licence naming the `treatment_plans` module** for each clinic that takes it (YubiKey C until self-serve step 11) | T4 |
 | **Riga's answers:** Dentas replaced or kept; their treatment card fields; whether they want SMS reminders | T1, C1 |
 | **Providers' contracts:** Montonio verification; an SMS provider with a data processing agreement; Resend on Riga's domain | C4, C1 |
-| **Native speakers** for Russian and Latvian | L1, L2 |
+| **Native speakers** for Russian and Latvian (the treatment plan's patient texts first) | L1, L2, T4 (release 2) |
 | OK of docs/guide/admin.md with the secretary | H1 |
 | **Starting the security review** (due 2026-12-07), and booking the independent consultant for 2.9 | SEC1, §5 |
 | **YubiKey work:** every release signature, licences, the update key for database packages | every release, U1 |
@@ -534,9 +552,9 @@ before 3.0.
 
 1. **Agreements with external technicians (P2):** before 2.5 (block B), as
    the "all work in 2.5" rule implies, or after 3.0 as the earlier plan said?
-2. **The treatment plan builder (T4):** in 2.5, or the first thing after it?
-   It belongs to the vision's closed loop, whose other steps need 3.0 and
-   4.0.
+2. ~~**The treatment plan builder (T4):** in 2.5, or the first thing after it?~~
+   **Decided (Kevin, 2026-12-02):** in 2.5, after self-serve steps 1–5, in
+   four releases (block C; docs/PLAN-TREATMENT-PLAN.md §15).
 3. **Ratings (P3) and per-person stage statistics (ST1):** in 2.5, and who
    sees what.
 4. **The treatment card (T1):** only after Riga answers about Dentas. If
