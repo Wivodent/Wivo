@@ -341,3 +341,59 @@ describe('ready to go out (Mark as sent)', () => {
     expect(readyToSend('valmis', 'valmis', [])).toBe(true)
   })
 })
+
+// Test copy 2026-12-02, job "Implantaadisild": an implant bridge 15–21 and a
+// bridge 22–25, cleaning (Puhastamine) done together. After it only the
+// implant bridge went on (Poleerimine → Valmis); the bridge had nothing after
+// cleaning. Putting a step together never takes an item's later steps: the
+// flow shows what each item's template gives it.
+describe('a step done together keeps every item\'s later steps', () => {
+  const KEYS = ['disain', 'implantaadid', 'freesimine', 'puhastamine', 'poleerimine', 'valmis']
+  const step = (key: string): ItemStep => ({ key, people: [TEHNIK] })
+  const implantBridge = (): FlowSteps[string] => ({ type: 'Implantaadisild', steps: ['disain', 'implantaadid', 'freesimine', 'puhastamine', 'poleerimine', 'valmis'].map(step) })
+  const bridge = (keys = ['disain', 'freesimine', 'puhastamine', 'poleerimine', 'valmis']): FlowSteps[string] => ({ type: 'Sild', steps: keys.map(step) })
+  const after = (nodes: readonly FlowNode[], item: string, key: string) => {
+    const ordered = [...nodes].sort((a, b) => a.position - b.position).filter(n => n.itemIds.includes(item))
+    return ordered.slice(ordered.findIndex(n => n.stageKey === key) + 1).map(n => n.stageKey)
+  }
+  const together = (s: FlowSteps) => {
+    const [a, b] = buildFlow(s, ['IB', 'B'], KEYS).filter(n => n.stageKey === 'puhastamine')
+    return mergeNodes(s, a, b)
+  }
+  /** What the database keeps and gives back (save_job_flow / create_job write the nodes as sent). */
+  const stored = (nodes: readonly FlowNode[], done: readonly string[] = []): FlowRow[] =>
+    flowPayload(nodes).map((p, i) => ({
+      id: `row${i}`, stageKey: p.stage_key, position: i, itemIds: [...p.items], people: [...p.people], skipped: p.skipped,
+      doneAt: done.includes(`${p.stage_key}:${p.items.join('+')}`) ? '2026-12-02T10:00:00Z' : null,
+    }))
+
+  it('Add Job: cleaning together, then each item polishes and finishes on its own', () => {
+    const nodes = buildFlow(together({ IB: implantBridge(), B: bridge() }), ['IB', 'B'], KEYS)
+    expect(nodes.filter(n => n.stageKey === 'puhastamine').map(n => n.itemIds)).toEqual([['IB', 'B']])
+    expect(after(nodes, 'IB', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    expect(after(nodes, 'B', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    // Saved and read back: the same.
+    const back = nodesFromRows(stored(nodes), ['IB', 'B'])
+    expect(after(back, 'B', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    expect(layoutFlow(back, ['IB', 'B']).at.size).toBe(back.length)
+  })
+
+  it('the job page: Edit flow, Do together on cleaning after the earlier steps are done, Save', () => {
+    const made = buildFlow({ IB: implantBridge(), B: bridge() }, ['IB', 'B'], KEYS)
+    const saved = nodesFromRows(stored(made, ['disain:IB', 'disain:B', 'implantaadid:IB', 'freesimine:IB', 'freesimine:B']), ['IB', 'B'])
+    const editing = together(stepsFromNodes(saved, [{ id: 'IB', type: 'Implantaadisild' }, { id: 'B', type: 'Sild' }]))
+    const shown = withProgress(buildFlow(editing, ['IB', 'B'], KEYS), saved)
+    expect(shown.filter(n => n.stageKey === 'puhastamine').map(n => n.itemIds)).toEqual([['IB', 'B']])
+    expect(after(shown, 'B', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    expect(after(shown, 'IB', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    expect(shown.filter(n => n.doneAt)).toHaveLength(5)
+    const payload = flowPayload(shown)
+    expect(payload.filter(p => p.items.includes('B')).map(p => p.stage_key)).toEqual(['disain', 'freesimine', 'puhastamine', 'poleerimine', 'valmis'])
+  })
+
+  it('what the test copy shows comes from a bridge template that ends at cleaning', () => {
+    const nodes = buildFlow(together({ IB: implantBridge(), B: bridge(['disain', 'freesimine', 'puhastamine']) }), ['IB', 'B'], KEYS)
+    expect(after(nodes, 'IB', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
+    expect(after(nodes, 'B', 'puhastamine')).toEqual([])
+  })
+})
