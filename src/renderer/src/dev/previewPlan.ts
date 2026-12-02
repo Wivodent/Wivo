@@ -20,11 +20,12 @@ export const PREVIEW_JOBS = [
     too: 'Sild', hambad: '44,45,46', work_items: [{ id: 'w2', too: 'Sild', hambad: '44,45,46', restoration: 'bridge', pontics: '45', materjal: 'Metal-ceramic' }] },
 ] as never[]
 
-function rowsOf(list: readonly PublicService[]) {
+/** The preview plan's options A, B and C (the board's three), as the builder holds them. */
+export function previewOptions(list: readonly PublicService[]): OptionDraft[] {
   const s = (id: string) => list.find(x => x.id === id)!
   const option = (label: string, sort: number, more: Partial<OptionDraft>, items: ItemDraft[]): OptionDraft =>
     ({ ...newOption(label, PLAN_SETTINGS_DEFAULTS, sort), id: `opt-${label}`, ...more, items })
-  const options = [
+  return [
     // The board's Plan A: 3 120, 5 % off, 2 964.
     option('A', 0, { discount_pct: 5, title: 'Bridge and crowns' }, [
       newItem(s('extraction'), [47], null, 0),
@@ -44,6 +45,10 @@ function rowsOf(list: readonly PublicService[]) {
       { ...withMaterial(newItem(s('crown'), [17, 21, 22], null, 1), s('crown'), 'mc'), price_override: 690 },
     ]),
   ]
+}
+
+function rowsOf(list: readonly PublicService[]) {
+  const options = previewOptions(list)
   const plan = { id: 'plan-1', org_id: 'preview-clinic', patient_id: 'patient-anna', version: 1, previous_id: null, status: 'draft', title: 'Lower left and front',
     doctor_id: 'preview-user', language: 'lv', prices_valid_until: null, chosen_option_id: null, deposit: null, deposit_invoice_id: null,
     created_at: '2026-12-11T09:30:00Z', updated_at: '2026-12-11T09:30:00Z' }

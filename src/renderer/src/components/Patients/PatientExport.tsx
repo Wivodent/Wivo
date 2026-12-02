@@ -10,7 +10,11 @@
  * The document is the PATIENT's, so it is written in the clinic's own default
  * language, not whichever language the person at the keyboard reads (spec:
  * language and country rules are separate; DECISIONS.md D8). Treatment plans
- * arrive in Phase 4; until then the PDF covers the record and the jobs.
+ * are in it (docs/PLAN-TREATMENT-PLAN.md 10) for someone with
+ * treatment_plans.read: drafts marked, never who makes the work, a lab price
+ * or a lab note (the items are fetched without those columns).
+ * sql/test/patientTablesInCopy.test.ts fails for a table about a patient that
+ * this copy neither reads nor exempts with a reason.
  *
  * `patient_export` writes the single audit row and grants every file for two
  * minutes; the files are fetched with those grants and zipped with the PDF.
@@ -27,7 +31,10 @@ import type { Visit } from '../../types/visit'
 import type { InvoiceFull, Payment } from '../../types/invoice'
 import { usePermissions } from '../../hooks/usePermissions'
 import { usePipeline } from '../../context/PipelineContext'
-import { exportDocument, ownRecords, type ExportFile, type ExportRecords, type ExportShare } from './patientExportData'
+import {
+  NO_PLANS, exportDocument, ownRecords, type ExportFile, type ExportPlan, type ExportPlanItem, type ExportPlanOption, type ExportPlanPayment,
+  type ExportPlans, type ExportPlanSnapshot, type ExportPlanVisit, type ExportRecords, type ExportShare,
+} from './patientExportData'
 import { describeError } from './errors'
 import { t } from '@/lib/i18n'
 import type { Lang } from '@shared/i18n'
@@ -35,7 +42,9 @@ import { fileDownloadUrl } from '../../lib/fileLink'
 
 export function PatientExport({ patient }: { patient: Patient }) {
   const { clinic } = useAuth()
-  const money = usePermissions().can('payments.read')
+  const perms = usePermissions()
+  const money = perms.can('payments.read')
+  const canPlans = perms.can('treatment_plans.read')
   const { stageMap } = usePipeline()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +57,7 @@ export function PatientExport({ patient }: { patient: Patient }) {
       const { data, error: err } = await supabase.rpc('patient_export', { p_patient: patient.id })
       if (err) throw err
       const rawFiles = (data ?? []) as ExportFile[]
-      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money)), files: rawFiles })
+      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles })
       const files = records.files
       const entries: ZipEntry[] = []
       for (const f of files) {
@@ -58,7 +67,7 @@ export function PatientExport({ patient }: { patient: Patient }) {
         entries.push({ name: `files/${f.file_name}`, data: new Uint8Array(await res.arrayBuffer()) })
       }
       const lang: Lang = clinic?.default_language ?? 'et'
-      const html = exportDocument(patient, records, { lang, clinicName: clinic?.name ?? '', money, stageLabel: k => stageMap[k]?.label ?? k })
+      const html = exportDocument(patient, records, { lang, clinicName: clinic?.name ?? '', money, plans: canPlans, stageLabel: k => stageMap[k]?.label ?? k })
       const base = `${patient.nimi} ${format(new Date(), 'yyyy-MM-dd')}`.replace(/[\\/:*?"<>|]/g, '')
       const pdf = await window.wivo?.htmlToPdf?.(html)
       entries.unshift(pdf
@@ -97,7 +106,7 @@ export function PatientExport({ patient }: { patient: Patient }) {
  * server (RLS keeps it to the clinic). Prices, invoices and payments only for
  * payments.read. A partner lab's name for the jobs it makes, never its price.
  */
-async function fetchOwn(patientId: string, money: boolean): Promise<Omit<ExportRecords, 'files'>> {
+async function fetchOwn(patientId: string, money: boolean, canPlans: boolean): Promise<Omit<ExportRecords, 'files'>> {
   const rows = async <T,>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> => {
     const { data, error } = await q
     if (error) throw error
@@ -120,5 +129,47 @@ async function fetchOwn(patientId: string, money: boolean): Promise<Omit<ExportR
     shares = ((s.data ?? []) as { job_id: string; partner_org: string }[])
       .flatMap(x => (name.get(x.partner_org) ? [{ job_id: x.job_id, partner_name: name.get(x.partner_org)! }] : []))
   }
-  return { jobs: own, visits, invoices, payments, shares }
+  return { jobs: own, visits, invoices, payments, shares, plans: canPlans ? await fetchPlans(patientId) : NO_PLANS }
+}
+
+/** The plan's items, without who makes them, the lab's days, the lab note or the case for the lab. */
+export const PLAN_ITEM_EXPORT_COLUMNS = 'id, plan_id, option_id, service_id, names, teeth, arch, material_key, material_names, shade, shade_later, unit_price, qty, price_override, sort'
+
+/**
+ * The patient's treatment plans (docs/PLAN-TREATMENT-PLAN.md 10), by the
+ * patient's id; their options, items, snapshots (date and hash only) and,
+ * once they exist (release 3), visits and payment schedule. A database
+ * without plans has none to give.
+ */
+async function fetchPlans(patientId: string): Promise<ExportPlans> {
+  const missing = (e: { code?: string } | null) => !!e && (e.code === 'PGRST205' || e.code === '42P01' || e.code === 'PGRST202')
+  const plans = await supabase.from('treatment_plans')
+    .select('id, patient_id, version, status, title, doctor_id, prices_valid_until, chosen_option_id, deposit, accepted_at, note, created_at')
+    .eq('patient_id', patientId)
+  if (missing(plans.error)) return NO_PLANS
+  if (plans.error) throw plans.error
+  const rows = ((plans.data ?? []) as (Omit<ExportPlan, 'doctor_name'> & { doctor_id: string | null })[]).filter(p => p.patient_id === patientId)
+  if (!rows.length) return NO_PLANS
+  const ids = rows.map(p => p.id)
+  const list = async <T,>(q: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, optional = false): Promise<T[]> => {
+    const { data, error } = await q
+    if (error && optional && missing(error)) return []
+    if (error) throw error
+    return (data ?? []) as T[]
+  }
+  const doctors = [...new Set(rows.map(p => p.doctor_id).filter((x): x is string => !!x))]
+  const [options, items, snapshots, visits, payments, names] = await Promise.all([
+    list<ExportPlanOption>(supabase.from('treatment_plan_options').select('id, plan_id, label, title, subtitle, doctor_recommends, discount_pct, discount_amount, sort').in('plan_id', ids)),
+    list<ExportPlanItem>(supabase.from('treatment_plan_items').select(PLAN_ITEM_EXPORT_COLUMNS).in('plan_id', ids)),
+    list<ExportPlanSnapshot>(supabase.from('treatment_plan_snapshots').select('id, plan_id, kind, sha256, created_at').in('plan_id', ids)),
+    // Release 3's tables: not there yet on every database.
+    list<ExportPlanVisit>(supabase.from('treatment_plan_visits').select('id, plan_id, seq, kind, day, start, chair_min').in('plan_id', ids), true),
+    list<ExportPlanPayment>(supabase.from('treatment_plan_payments').select('id, plan_id, seq, kind, due, amount').in('plan_id', ids), true),
+    doctors.length ? list<{ id: string; full_name: string | null }>(supabase.from('profiles').select('id, full_name').in('id', doctors)) : Promise.resolve([]),
+  ])
+  const doctorName = new Map(names.map(n => [n.id, n.full_name]))
+  return {
+    plans: rows.map(({ doctor_id, ...p }) => ({ ...p, doctor_name: doctor_id ? doctorName.get(doctor_id) ?? null : null })),
+    options, items, snapshots, visits, payments,
+  }
 }

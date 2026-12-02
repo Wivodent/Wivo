@@ -43,6 +43,8 @@ export interface CaseChartProps {
   debug?: boolean
   /** A treatment plan drawn over the case (the plan builder). Absent: the map as always. */
   plan?: PlanLayer | null
+  /** The words for the patient's right and left (the plan's options view speaks the plan's language). Absent: the app's. */
+  sides?: { right: string; left: string }
 }
 
 /** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */

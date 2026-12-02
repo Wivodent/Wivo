@@ -1,8 +1,10 @@
 /**
- * DEV ONLY: screenshots of treatment plans, release 1 (dev/planPreview.tsx):
- * the builder with the board's Plan A in Light and Contrast, its map views,
- * a new plan, a laptop and a narrow window; the patient card's Treatment
- * plans panel; Settings -> Patient price list with its treatment plan part.
+ * DEV ONLY: screenshots of treatment plans, releases 1 and 2
+ * (dev/planPreview.tsx): the builder with the board's Plan A in Light and
+ * Contrast, its map views, a new plan, a laptop and a narrow window; the
+ * patient card's Treatment plans panel; Settings -> Patient price list with
+ * its treatment plan part; the options for the patient in en, et, ru and lv,
+ * the doctor's look at them, and the PDF's page.
  * By a headless Edge or Chrome, with no database.
  *
  *   npm run plan:shots             → docs/plan-preview/*.png
@@ -51,6 +53,18 @@ const SHOTS = [
   // Settings -> Patient price list: a service's treatment plan part, and the step kinds.
   { name: 'settings-light', query: '?page=settings&theme=hele', steps: [{ css: '[data-preview-services] .overflow-hidden button' }, /^The patient's words in each language$/], scroll: true },
   { name: 'settings-contrast', query: '?page=settings&theme=contrast', steps: [{ css: '[data-preview-services] .overflow-hidden button', nth: 1 }], scroll: true },
+  // Release 2: the options for the patient (the board PlanOptions), full screen, in each of the plan's four languages.
+  { name: 'options-en', query: '?page=options&theme=hele&plang=en', steps: [], size: [1600, 1000] },
+  { name: 'options-et', query: '?page=options&theme=hele&plang=et', steps: [], size: [1600, 1000] },
+  { name: 'options-ru', query: '?page=options&theme=hele&plang=ru', steps: [], size: [1600, 1000] },
+  { name: 'options-lv', query: '?page=options&theme=hele&plang=lv', steps: [], size: [1600, 1000] },
+  { name: 'options-lv-contrast', query: '?page=options&theme=contrast&plang=lv', steps: [], size: [1600, 1000] },
+  { name: 'options-tablet', query: '?page=options&theme=hele&plang=en', steps: [], size: [1180, 820] },
+  // The doctor's look at them ("Next · compare options"), with "Show to patient" and the PDF.
+  { name: 'options-compare', query: '?page=compare&theme=hele&plang=lv', steps: [], size: [1600, 1000] },
+  // The PDF's page (the HTML printToPDF gets), in Latvian and in English.
+  { name: 'pdf-lv', query: '?page=pdf&plang=lv', steps: [], size: [900, 1300] },
+  { name: 'pdf-en', query: '?page=pdf&plang=en', steps: [], size: [900, 1300] },
 ]
 
 const server = await createServer({ configFile: resolve('vite.plan-preview.config.ts'), logLevel: 'error' })
@@ -105,6 +119,10 @@ try {
 
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
+  // A first visit warms Vite (it optimises the dependencies and reloads once): without it the first shot came out blank.
+  await send('Page.navigate', { url: `${base}?page=builder&theme=hele` })
+  await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('[data-plan-builder], main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+  await run('await new Promise(r => setTimeout(r, 1500)); return true')
   for (const shot of SHOTS) {
     const [w, h] = shot.size ?? [1280, 900]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })

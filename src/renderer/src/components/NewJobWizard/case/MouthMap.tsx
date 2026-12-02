@@ -111,7 +111,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -356,10 +356,10 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
         <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
 
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
-          {mirror ? t('caseChart.left') : t('caseChart.right')}
+          {mirror ? sides?.left ?? t('caseChart.left') : sides?.right ?? t('caseChart.right')}
         </span>
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
-          {mirror ? t('caseChart.right') : t('caseChart.left')}
+          {mirror ? sides?.right ?? t('caseChart.right') : sides?.left ?? t('caseChart.left')}
         </span>
       </div>
       {!noGroupLegend && <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm" aria-label={t('mouthMap.legend')}>

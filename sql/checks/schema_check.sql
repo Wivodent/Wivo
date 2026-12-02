@@ -1044,7 +1044,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.delivery_write_on()', 'security invoker, volatile, search_path=public, body md5 932929a59f3f3224d7aa69127af01179'),
     ('function', 'public.ensure_mfa_policies()', 'security invoker, volatile, search_path=public, body md5 4251b5495308d400e88eb2833485f2df'),
     ('function', 'public.export_filters_ok(p jsonb)', 'security invoker, immutable, search_path=public, body md5 191e362187f84a7ba80f04521f06e079'),
-    ('function', 'public.export_kinds()', 'security invoker, immutable, search_path=public, body md5 eb12cea80ad02b6e67f6de7c422ec4d9'),
+    ('function', 'public.export_kinds()', 'security invoker, immutable, search_path=public, body md5 b39bfbbb70f8f1cea3af4a56a7958e4a'),
     ('function', 'public.find_invite(p_org uuid, p_code text)', 'security definer, volatile, search_path=public, extensions, body md5 6523f69ddb889c699c8e612c89b46734'),
     ('function', 'public.flow_nodes_parsed(p_org uuid, p_item_ids text[], p_nodes jsonb)', 'security definer, stable, search_path=public, body md5 e5377c4c46c9107a1b218ffcb55de251'),
     ('function', 'public.free_code_prefix(p_name text, p_except uuid)', 'security definer, stable, search_path=public, body md5 2f8d8fe865dae3e7988cc7f6af0874a1'),

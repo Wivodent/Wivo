@@ -15,7 +15,7 @@ import { useMemo, useRef } from 'react'
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
@@ -126,9 +126,9 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
     <div ref={rootRef} className="rounded-2xl border border-pink-100 bg-gradient-to-b from-rose-50/70 to-pink-50/40 px-3 sm:px-6 py-6 select-none"
       style={minWidth ? { minWidth } : undefined}>
       <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1" aria-hidden="true">
-        <span>{mirror ? t('caseChart.left') : t('caseChart.right')}</span>
+        <span>{mirror ? sides?.left ?? t('caseChart.left') : sides?.right ?? t('caseChart.right')}</span>
         <span>{t('wizard.upperJaw')}</span>
-        <span>{mirror ? t('caseChart.right') : t('caseChart.left')}</span>
+        <span>{mirror ? sides?.right ?? t('caseChart.right') : sides?.left ?? t('caseChart.left')}</span>
       </div>
       <div role="group" aria-label={t('wizard.upperJaw')} className={rowGrid} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, paddingBottom: CURVE + 8 }}>
         {upper.map((tooth, i) => renderTooth(tooth, i, upper, true))}

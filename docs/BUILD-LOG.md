@@ -799,6 +799,174 @@ read-only checks)
 
 ---
 
+## Step 5.2: treatment plans, release 2: options for the patient, the PDF, the access copy
+
+**Built on `testing`. One migration, written, not applied: sql/176.** Plan:
+docs/PLAN-TREATMENT-PLAN.md §12 steps 5–6 (§8.3, §8.6, §10, §14). Tests: 376
+files, 4 478 tests green; both typechecks clean. Nothing deployed, nothing
+connected to any project.
+
+**Renumbered.** Release 2 needed a migration (below), so it took 176; release
+3's are now 177 (visits and payment) and 178 (accept): docs/PLAN-TREATMENT-PLAN.md
+(status, §5.5, §9, §11, §12) and docs/ROADMAP-2.5.md (T4, 2.4.8, 2.4.9) say so.
+
+**1. The patient's words** (`shared/plan/patientText.ts`, `patientView.ts`)
+- The patient dictionary in en, et, ru **and lv** (decision 4): the heading,
+  the greeting, "Option A", "Dr. Kask recommends", total, "incl. package
+  discount", "or 12 × 205,33 €, from the clinic, no interest", "Choose option
+  A", the deposit sentence, "Prices valid until …", VAT, the jaws, the map's
+  right/left and legend, the PDF's header words. Money and dates as each
+  language writes them (`planMoney`, `planDate`). No `t()`.
+- `patientOptions()`: the options in the doctor's order; the lines from the
+  clinic's own patient words in the plan's language (the word copied onto the
+  item, else the price list's current one, else the clinic's `nimi`) plus the
+  teeth or the jaw and the material; the doctor's title or "Option A"; the
+  totals (a changed price counts, never marked); the monthly amount only with
+  the clinic's own instalments, the figure the schedule uses after the
+  deposit; "{doctor} recommends" only where the doctor set it, with the name.
+  Its output has no field for a partner, a lab note, lab days or an
+  override, so none can reach the patient. `missingPatientNames()` (the
+  "No Latvian name for: …" list), `vatOf()`, `shownForSnapshot()` (what
+  was shown, for the snapshot).
+
+**2. The options view** (`components/TreatmentPlan/PlanOptions.tsx`)
+- The builder gains **"Show to patient"** (header) and **"Next · compare
+  options"** (under the total). Both save the draft first; a plan with no
+  item says so.
+- "Next · compare options": the doctor's look at what the patient will see,
+  in the plan's language, with the language choice, **Make PDF** and **Show to
+  patient**. Nothing is presented from here.
+- "Show to patient": the whole screen (the window goes full screen), the plan's
+  language, the options side by side, each with its own live map (today's
+  mouth with the plan on top; even "Right"/"Left" in the plan's language),
+  the lines, the total, the monthly amount if on, "Dr. Kask recommends",
+  **Choose option …** (marks `chosen_option_id`), the deposit sentence and
+  the validity; a language switch (English, Eesti, Русский, Latviešu) that
+  changes the plan's language and presents it again in it. No partner, no lab
+  note, no "Price changed", no navigation: Escape and the app's shortcuts do
+  nothing. **Leaving:** "Back to doctor view" held 1.5 s, then a code from the
+  doctor's authenticator app (OPEN-QUESTIONS 11: Wivo has no app lock).
+- **Settings → Patient price list → Treatment plan settings** gains the
+  deposit (default 500 €), how many days presented prices hold (default 30)
+  and the clinic's own instalments in months (empty: off), in
+  `clinic_settings.pricing` as §5.6 planned.
+- Before presenting (screen or PDF), a name missing in the plan's language
+  is listed ("Names missing in Latviešu … Crown, Zirconia"); the clinic's
+  own name is shown only after "Show the clinic's names".
+- Presenting calls `present_treatment_plan` (sql/175) with what was shown:
+  the `presented` snapshot, the status, the prices' validity, `plan_present`.
+
+**3. The PDF** (`components/TreatmentPlan/planPdf.ts`)
+- From "Compare options" → Make PDF: `recordExport('treatment_plan_pdf', 1,
+  { options, language })` **first**, then `present_treatment_plan` (the
+  snapshot and `plan_present`), then the file (`wivo:html-to-pdf`, JS off;
+  in a browser the HTML). Either failing: no file (`makePlanPdf`).
+- The page: the clinic, "Treatment plan", the plan's title, the patient, the
+  date, the doctor, the version; each option with its static map
+  (`mouthMapSvg`), lines, total, discount, monthly amount, "recommends";
+  the map legend; the doctor's note; the deposit sentence; "Prices valid
+  until …" (the date the database set); VAT. In the plan's language. Never a
+  partner, lab price, cost, lab note or override marker; a map that is not
+  ours (script, link, picture) is left out.
+- Settings → Audit log names it "PDF: Treatment plan".
+
+**4. The access copy** ("Export for the patient", §10)
+- `ExportRecords.plans`: the patient's plans by `patient_id`, their options,
+  items (fetched **without** `partner_org`, `made_by`, `lab_note`,
+  `lab_days`, `extra_days`, `case_item`), snapshots (date and hash only)
+  and, once release 3 makes them, visits and payment schedule; the doctor by
+  name. `ownRecords` keeps only her plans and only the allowed fields,
+  whatever is passed.
+- The section replaces "Treatment plans: None.": each plan with its title,
+  version and status (**drafts marked "Draft"**), made, doctor, valid until,
+  accepted, deposit, the doctor's note; each option's lines (in the copy's
+  language, from the words copied onto the items) and total, the chosen one,
+  the one the doctor recommended; visits; schedule; "Given to you" /
+  "Accepted" with the date and SHA-256. Plan prices show with
+  treatment_plans.read (§5.8). Without that permission the copy says the plans
+  are left out.
+- **The new guard** (sql/test/patientTablesInCopy.test.ts): every table with
+  a `patient_id` or reaching a patient through a plan, in a database built
+  from every migration, is read by PatientExport.tsx or on a written exempt
+  list with the reason. It found `patient_teeth` and `payment_plans`, never
+  in the copy: exempt for now, OPEN-QUESTIONS 12. `profiles` is exempt (the
+  patient login's link).
+
+**5. sql/176_treatment_plan_pdf_export.sql**
+- `export_kinds()` redefined with the full list plus `treatment_plan_pdf`
+  (`audit_export` refuses a kind it does not know). No table, no new
+  function. Ends with `lock_anon_functions()`. ASCII; the schema check
+  regenerated. Read-only check: sql/maintenance/check-treatment-plan-pdf.sql.
+
+**Tests:** shared/plan/patientText.test.ts (the dictionary complete in four
+languages, nothing left in English, the same placeholders, the forbidden
+words; the lines, the order, "recommends", the monthly amount, the missing
+names, VAT, nothing internal); TreatmentPlan/planOptions.test.tsx (the
+patient's view in each language and the doctor's look, the PDF in each
+language, rendered with a partner material, a lab note and a changed price:
+no partner name, no lab note, no "In-house"/"Partner", no "Price changed";
+no navigation but the held Back; the PDF recorded → presented → made, and
+nothing after a failure); treatmentPlanScreens.test.tsx (the two new
+buttons); patientExport.test.ts (her plans and only hers, drafts marked, the
+hash, nothing about who makes the work, left out without the permission, the
+query's columns); sql/test/treatmentPlanPdf.test.ts (PGlite: the export kind,
+then presenting; neither entry names the patient, a tooth, a treatment, a
+partner or a price; the snapshot holds no partner or lab note; the read-only
+check); auditExports (the new kind); the new guard.
+
+**Screenshots** (`npm run plan:shots`, docs/plan-preview/): options-en,
+options-et, options-ru, options-lv, options-lv-contrast, options-tablet
+(1180 × 820), options-compare, pdf-lv, pdf-en; the release 1 shots again.
+
+**Deviations from the plan**
+- **A migration in release 2** (the plan said none): the PDF must be recorded
+  before the file, and `audit_export` knows only its listed kinds. Release
+  3's migrations moved to 177 and 178.
+- **No app lock exists**: a long press plus the authenticator code
+  (OPEN-QUESTIONS 11).
+- **The PDF is made from the doctor's "Compare options"**, not from the
+  patient's full-screen view: a file dialog is not for the patient's hands.
+- The board's "you get this as a PDF" line is left out of the screen: the
+  screen cannot know a PDF will be made. The board's "orders the materials"
+  is left out of the deposit sentence (§4.5: v1 orders nothing).
+- **The visits and schedule on the PDF** come with release 3, which makes them;
+  the access copy already shows them once the tables exist.
+- The access copy's lines use the words copied onto the items (it does not
+  read the price list), in the clinic's default language (en, et or ru).
+
+**Before release: a native speaker** must check the patient dictionary's
+Russian and Latvian (shared/plan/patientText.ts; §15), and the Estonian and
+Russian app texts added (`plan.*`, `patientExport.plan*`).
+
+**Kevin, to test** (apply sql/176 on its own in the SQL Editor on the test
+copy, after 174 and 175, then `notify pgrst, 'reload schema';`; run
+sql/maintenance/check-treatment-plan-pdf.sql: all ok)
+1. Settings → Patient price list: give the board's treatments their patient
+   words in en, et, ru (and leave Latvian out of one, e.g. Crown).
+2. Open the board's Plan A; + Option B (implants, "recommends" on), + Option
+   C. **Next · compare options**: three cards in the doctor's order, the
+   totals 2 964 / … ; switch the plan's language through all four.
+3. Choose Latviešu: **Show to patient** lists "Names missing in Latviešu:
+   Crown"; "Show the clinic's names". The screen fills the window; no
+   partner, lab note or "Price changed" anywhere; Escape does nothing;
+   "Choose option B" marks it. Switch to Русский on the patient's view.
+4. Hold "Back to doctor view": the code dialog; a wrong code stays; the right
+   code leaves. Settings → Audit log: "Treatment plan presented" for each
+   presenting.
+5. **Make PDF**: the file opens in the plan's language with three maps, no
+   partner name; Settings → Audit log has "PDF: Treatment plan" (1 row,
+   options 3, language) **before** the "presented" entry.
+6. The patient card → **Export for the patient**: the plans are in the PDF
+   (the draft marked, the presented one with its date and hash), no partner
+   and no lab note. As a member without treatment_plans.read: "Treatment plans
+   are left out".
+7. Settings → Patient price list → Treatment plan settings: "Clinic's own
+   instalments, months" 12: the cards and the PDF show "or 12 × 205,33 €,
+   from the clinic, no interest" (Plan A, after the 500 € deposit); empty: no
+   monthly amount. "Deposit, €" 0: no deposit sentence.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

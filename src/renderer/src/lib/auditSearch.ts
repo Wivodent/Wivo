@@ -71,6 +71,7 @@ export function exportKindLabel(kind: string): string {
     audit_log: t('audit.csvAuditLog'), jobs: t('audit.csvJobs'), customers: t('audit.csvCustomers'),
     invoices: t('audit.csvInvoices'), patient_contacts: t('audit.csvPatientContacts'), payouts: t('audit.csvPayouts'),
     payout_lines: t('audit.csvPayoutLines'), revision_repricing: t('audit.csvRevisionRepricing'),
+    treatment_plan_pdf: t('audit.pdfTreatmentPlan'),
   } as Record<string, string>)[kind] ?? kind
 }
 
@@ -332,7 +333,8 @@ export const entryPatient = (e: AuditEntry): string | null => (e.object.startsWi
 /** What the entry is about: a job's code, a patient's short id, a member's name, an export. Never a raw id. */
 export function entryWhat(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.job_code) return e.job_code
-  if (e.object.startsWith('csv:')) return `CSV: ${exportKindLabel(e.object.slice(4))}`
+  // The treatment plan's PDF is recorded the same way (sql/176), as a PDF.
+  if (e.object.startsWith('csv:')) return `${e.object.endsWith('_pdf') ? 'PDF' : 'CSV'}: ${exportKindLabel(e.object.slice(4))}`
   const patient = entryPatient(e)
   if (patient) return patientShort(patient)
   if (e.object.startsWith('user:')) return namesFor(e, names).get(e.object.slice(5)) ?? t('audit.formerMember')

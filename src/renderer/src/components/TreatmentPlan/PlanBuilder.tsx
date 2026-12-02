@@ -16,16 +16,20 @@
  * options keep the doctor's order; "Doctor recommends" is the doctor's,
  * off by default.
  *
- * Save draft writes the rows (useSavePlanDraft). Release 1 ends here: the
- * options view, the PDF, visits and payment come in later releases.
+ * Save draft writes the rows (useSavePlanDraft). "Next · compare options"
+ * opens step 2 for the doctor (PlanOptions), "Show to patient" the patient's
+ * full-screen view in the plan's language; both save the draft first. The
+ * PDF is made from the doctor's step 2 (8.6: recorded, presented, then the
+ * file). Visits and payment come in release 3.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, MonitorPlay, Plus, Save, Trash2, X } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, offeredInPlans, optionTotals,
+  OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, missingPatientNames, offeredInPlans, optionTotals,
+  patientOptions, pt, shownForSnapshot, vatOf,
 } from '@shared/plan'
 import { NETWORK_LANGUAGES } from '@shared/i18n'
 import type { Job } from '../../types/job'
@@ -36,7 +40,15 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { usePatientTeeth } from '../../hooks/usePatientTeeth'
 import { usePartnerOrgs } from '../../hooks/usePartners'
 import { useProfileNames } from '../../hooks/useProfileNames'
-import { PlansNotAvailable, draftOf, usePatientPlans, usePatientPriceList, useSavePlanDraft } from '../../hooks/useTreatmentPlans'
+import {
+  PlansNotAvailable, draftOf, usePatientPlans, usePatientPriceList, usePresentPlan, useSavePlanDraft, useUpdatePlan,
+} from '../../hooks/useTreatmentPlans'
+import { recordExport } from '../../lib/exportAudit'
+import { downloadFile } from '../../lib/exports'
+import { mouthMapSvg } from '../../lib/mouthMapSvg'
+import { describeError } from '../Patients/errors'
+import { PlanOptions } from './PlanOptions'
+import { makePlanPdf, planPdfHtml } from './planPdf'
 import { usePlanSettings, useToothChart, useWorkTypes } from '@/stores/useSettings'
 import { useHoldRestart } from '../../lib/restartGuard'
 import { confirmDialog } from '../../lib/confirm'
@@ -73,7 +85,7 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
   const settings = usePlanSettings()
   const priceList = usePatientPriceList()
   const plans = usePatientPlans(patient.id)
-  const { user, displayName } = useAuth()
+  const { user, displayName, clinic } = useAuth()
   const perms = usePermissions()
   const save = useSavePlanDraft()
   const services = useMemo(() => priceList.data?.services ?? [], [priceList.data])
@@ -95,6 +107,14 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
   const [view, setView] = useState<PlanView>('plan')
   const [error, setError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
+  // Step 2: the doctor's look at the options, or the patient's full-screen view (and where it goes back to).
+  const [stage, setStage] = useState<'build' | 'compare' | 'patient'>('build')
+  const [returnTo, setReturnTo] = useState<'build' | 'compare'>('build')
+  const [busy, setBusy] = useState(false)
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  const [validUntil, setValidUntil] = useState<string | null>(null)
+  const present = usePresentPlan()
+  const updatePlan = useUpdatePlan()
 
   const option = draft?.options.find(o => o.id === optionId) ?? draft?.options[0]
   const item = option?.items.find(i => i.id === itemId) ?? null
@@ -108,9 +128,9 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
   const { doneStageKey } = usePipeline()
   const { data: teethRows = [] } = usePatientTeeth()
   const marks = useMemo(() => new Map(teethRows.filter(r => r.patient_id === patient.id).map(r => [r.fdi, r.staatus] as const)), [teethRows, patient.id])
-  const today = useMemo(() => mouthToday(patientJobs, types, marks, doneStageKey), [patientJobs, types, marks, doneStageKey])
+  const todayMouth = useMemo(() => mouthToday(patientJobs, types, marks, doneStageKey), [patientJobs, types, marks, doneStageKey])
   const layer = useMemo(() => planLayerOf(option, services, view), [option, services, view])
-  const chart = chartTeeth(toothChart, { items: [...today.kase.items, ...layer.kase.items], missing: today.kase.missing })
+  const chart = chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layer.kase.items], missing: todayMouth.kase.missing })
 
   const { data: partners = [] } = usePartnerOrgs()
   const partnerName = (org: string | null | undefined): string | null => {
@@ -197,19 +217,23 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
   }
 
   const missingTeeth = itemsWithoutTeeth(draft, services)
-  const onSave = async () => {
+  /** Save draft; true when the rows are saved. */
+  const saveNow = async (): Promise<boolean> => {
     setError(null)
-    if (missingTeeth.length) { setError(t('plan.tapTeethFirst', { items: missingTeeth.map(m => `${m.option}: ${m.item.names.nimi ?? ''}`).join(', ') })); return }
+    if (missingTeeth.length) { setError(t('plan.tapTeethFirst', { items: missingTeeth.map(m => `${m.option}: ${m.item.names.nimi ?? ''}`).join(', ') })); return false }
     try {
       await save.mutateAsync({ draft, saved: base })
       const next = { ...draft, isNew: false }
       setDraft(next)
       setBase(next)
       setSavedAt(Date.now())
+      return true
     } catch (e) {
       setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet') : t('plan.saveFailed'))
+      return false
     }
   }
+  const onSave = () => { void saveNow() }
   const close = async () => {
     if (dirty && !(await confirmDialog({ message: t('plan.leaveUnsaved'), confirmLabel: t('plan.leave'), cancelLabel: t('plan.keepEditing'), danger: true }))) return
     onClose()
@@ -217,6 +241,151 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
 
   const totals = option ? optionTotals(option) : { treatment: 0, discount: 0, total: 0 }
   const estimate = option ? estimateOption(option.items, services, settings, localDay(now), priceList.data?.closed ?? []) : null
+
+  // ── Step 2: the options for the patient (8.3) and the PDF (8.6) ───────────
+  const planRow = plans.data?.plans.find(p => p.id === draft.id)
+  const lang: PlanLang = draft.language ?? planRow?.language ?? clinic?.default_language ?? 'en'
+  const deposit = planRow?.deposit !== null && planRow?.deposit !== undefined ? Number(planRow.deposit) : settings.planDeposit
+  const chosen = chosenId ?? planRow?.chosen_option_id ?? null
+  const shownUntil = validUntil ?? planRow?.prices_valid_until ?? null
+  const viewsIn = (l: PlanLang) => patientOptions(draft.options, { lang: l, services, settings, deposit, doctorName: doctorName || null })
+  const layers = draft.options.map(o => planLayerOf(o, services, 'plan'))
+  const hasItems = draft.options.some(o => o.items.length > 0)
+
+  /** Saved, with something in it, before anything leaves the builder. */
+  const ready = async (): Promise<boolean> => {
+    if (!hasItems) { setError(t('plan.addTreatmentFirst')); return false }
+    if (dirty || draft.isNew) return saveNow()
+    return true
+  }
+  /** "No Latvian name for: Crown": the clinic's own name is shown only after the doctor confirms (8.3). */
+  const namesOk = async (l: PlanLang): Promise<boolean> => {
+    const missing = missingPatientNames(draft.options, services, l)
+    if (!missing.length) return true
+    return confirmDialog({
+      title: t('plan.missingNamesTitle', { language: langLabel(l) }),
+      message: t('plan.missingNames', { language: langLabel(l), names: missing.join(', ') }),
+      confirmLabel: t('plan.showAnyway'), cancelLabel: t('plan.addNamesFirst'),
+    })
+  }
+  /** The presented snapshot of what is shown, in that language (sql/175). */
+  const presentIn = async (l: PlanLang, via: 'screen' | 'pdf') => {
+    const r = await present.mutateAsync({ planId: draft.id, patientId: patient.id, shown: shownForSnapshot(viewsIn(l), l, via, deposit) })
+    setValidUntil(r.prices_valid_until)
+    const mark = (d: PlanDraft | null) => (d ? { ...d, status: 'presented' as const } : d)
+    setDraft(mark)
+    setBase(mark)
+    return r
+  }
+  const setLanguage = async (l: PlanLang) => {
+    await updatePlan.mutateAsync({ planId: draft.id, patientId: patient.id, patch: { language: l } })
+    const withLang = (d: PlanDraft | null) => (d ? { ...d, language: l } : d)
+    setDraft(withLang)
+    setBase(withLang)
+  }
+  const failed = (e: unknown) => setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet') : t('plan.presentFailed', { reason: describeError(e) }))
+
+  const openCompare = async () => {
+    if (!hasItems) { setError(t('plan.addTreatmentFirst')); return }
+    if (canWrite && !(await ready())) return
+    setError(null)
+    setStage('compare')
+  }
+  const showToPatient = async (from: 'build' | 'compare') => {
+    // The whole screen, asked for while the click still counts as the doctor's own (the browser allows it only then).
+    void document.documentElement.requestFullscreen?.().catch(() => {})
+    setBusy(true)
+    try {
+      if (!(await ready()) || !(await namesOk(lang))) { exitFullscreen(); return }
+      await presentIn(lang, 'screen')
+      setError(null)
+      setReturnTo(from)
+      setStage('patient')
+    } catch (e) {
+      exitFullscreen()
+      failed(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const backToDoctor = () => {
+    exitFullscreen()
+    setStage(returnTo)
+  }
+  const changeLanguage = async (l: PlanLang) => {
+    if (l === lang) return
+    setBusy(true)
+    try {
+      if (stage === 'patient') {
+        // The patient now reads it in another language: shown again, a new snapshot in that language.
+        if (!(await namesOk(l))) return
+        await setLanguage(l)
+        await presentIn(l, 'screen')
+      } else {
+        await setLanguage(l)
+      }
+      setError(null)
+    } catch (e) {
+      failed(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const choose = async (id: string) => {
+    setBusy(true)
+    try {
+      await updatePlan.mutateAsync({ planId: draft.id, patientId: patient.id, patch: { chosen_option_id: id } })
+      setChosenId(id)
+      setError(null)
+    } catch {
+      setError(t('plan.chooseFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const makePdf = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (!(await ready()) || !(await namesOk(lang))) return
+      const views = viewsIn(lang)
+      const day0 = localDay(now)
+      const maps = draft.options.map((o, i) => mouthMapSvg(todayMouth.kase, todayMouth.colors, {
+        chart: chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layers[i].kase.items], missing: todayMouth.kase.missing }),
+        plan: layers[i], width: 360,
+      }))
+      await makePlanPdf({
+        // The export is recorded first (sql/106, 176): no entry, no file.
+        record: () => recordExport('treatment_plan_pdf', 1, { options: views.length, language: lang }),
+        present: () => presentIn(lang, 'pdf'),
+        html: until => planPdfHtml({
+          lang, clinicName: clinic?.name ?? '', patientName: patient.nimi, doctorName: doctorName || null, today: day0,
+          version: draft.version, title: draft.title, note: planRow?.note ?? null, validUntil: until, deposit,
+          vat: vatOf(draft.options, services), options: views, maps,
+        }),
+        toPdf: async html => (window.wivo?.htmlToPdf ? window.wivo.htmlToPdf(html) : undefined),
+        save: downloadFile,
+      }, `${pt(lang, 'pdfTitle')} ${patient.nimi} ${day0}`)
+    } catch (e) {
+      setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet') : t('plan.pdfFailed', { reason: describeError(e) }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (stage !== 'build') {
+    const optionsProps = {
+      lang, views: viewsIn(lang), layers, today: todayMouth, toothChart, patientName: patient.nimi, doctorName: doctorName || null,
+      deposit, validUntil: shownUntil, chosenId: chosen, busy, error, onLanguage: (l: PlanLang) => void changeLanguage(l), canPresent: canWrite,
+    }
+    return (
+      <Shell onClose={() => { if (stage === 'compare') setStage('build') }} wide>
+        <PlanOptions mode="doctor" {...optionsProps} onBack={() => setStage('build')}
+          onShowToPatient={() => void showToPatient('compare')} onPdf={() => void makePdf()} />
+        {stage === 'patient' && <PlanOptions mode="patient" {...optionsProps} onChoose={id => void choose(id)} onBack={backToDoctor} />}
+      </Shell>
+    )
+  }
 
   return (
     <Shell onClose={close} wide>
@@ -238,6 +407,12 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
           <option value="">{t('plan.clinicLanguage')}</option>
           {PLAN_LANGS.map(l => <option key={l} value={l}>{langLabel(l)}</option>)}
         </select>
+        {canWrite && (
+          <button type="button" onClick={() => void showToPatient('build')} disabled={busy || save.isPending}
+            className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-show>
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <MonitorPlay size={14} />} {t('plan.showToPatient')}
+          </button>
+        )}
         {canWrite && (
           <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-primary disabled:opacity-40" data-plan-save>
             {save.isPending ? <Loader2 size={14} className="animate-spin" /> : savedAt && !dirty ? <Check size={14} /> : <Save size={14} />}
@@ -281,7 +456,7 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
             ))}
           </div>
           <div data-plan-map className="mx-auto w-full max-w-[640px]">
-            <CaseChart kase={today.kase} colors={today.colors} selection={item?.teeth ?? []} anchor={null} activeId={null}
+            <CaseChart kase={todayMouth.kase} colors={todayMouth.colors} selection={item?.teeth ?? []} anchor={null} activeId={null}
               mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer} readOnly={!canWrite}
               onTooth={onTooth} onSweep={onSweep} onMenu={onTooth} />
           </div>
@@ -385,6 +560,10 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
                     {t('plan.estimate', { visits: estimate.visits, months: estimate.months, date: day(estimate.readyEarliest) })}
                   </p>
                 )}
+                <button type="button" onClick={() => void openCompare()} disabled={busy || save.isPending || !hasItems}
+                  className="btn-primary mt-2 w-full justify-center disabled:opacity-40" data-plan-compare-open>
+                  {t('plan.compareOptions')} <ArrowRight size={14} />
+                </button>
               </div>
             </div>
           )}
@@ -521,6 +700,8 @@ function ItemCard({ item, service, canWrite, partnerName, onChange, onRemove, on
     </div>
   )
 }
+
+const exitFullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}) }
 
 /** The builder's frame: the whole window, over the patient card. */
 function Shell({ children, onClose, wide }: { children: React.ReactNode; onClose: () => void; wide?: boolean }) {

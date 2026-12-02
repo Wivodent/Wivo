@@ -76,6 +76,8 @@ vi.mock('../../hooks/useTreatmentPlans', async importOriginal => {
     usePatientPriceList: () => ({ data: { services: LIST, closed: ['2027-03-26', '2027-03-29'] }, isLoading: false, error: null }),
     usePatientPlans: () => ({ data: PLANS, isLoading: false, error: null }),
     useSavePlanDraft: () => ({ mutateAsync: async () => {}, isPending: false }),
+    usePresentPlan: () => ({ mutateAsync: async () => ({ snapshot: 's', sha256: '0'.repeat(64), prices_valid_until: '2027-01-10' }), isPending: false }),
+    useUpdatePlan: () => ({ mutateAsync: async () => {}, isPending: false }),
   }
 })
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'doc' }, displayName: 'Kask', clinicId: 'org', clinic: null }) }))
@@ -110,6 +112,14 @@ describe('the builder (step 4): the board\'s Plan A', async () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(rail).not.toContain('Website only')
     expect(rail).not.toContain('aria-pressed="true"')
+  })
+
+  // Release 2 (8.2, 8.3): step 2 is reached from the builder.
+  it('has "Show to patient" and "Next · compare options"', () => {
+    expect(html).toContain('data-plan-show')
+    expect(text).toContain(t('plan.showToPatient'))
+    expect(html).toContain('data-plan-compare-open')
+    expect(text).toContain(t('plan.compareOptions'))
   })
 
   it('shows who makes each item (the doctor\'s view only), the shade and the plan on the map', () => {

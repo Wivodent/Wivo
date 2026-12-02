@@ -2,8 +2,11 @@
 
 **Status: plan, with Kevin's decisions of 2026-12-02 (§15). Release 1 (§12
 steps 1–4) is built on `testing` (docs/BUILD-LOG.md, step 5.1); sql/174 and
-sql/175 are written, not applied. The migrations are renumbered: the plan's
-170–173 are 174–177, because self-serve onboarding took 170–173.**
+sql/175 are written, not applied. Release 2 (§12 steps 5–6) is built on
+`testing` (docs/BUILD-LOG.md, step 5.2), with sql/176 (the PDF as a recorded
+export), written, not applied. The migrations are renumbered: the plan's
+170–173 are 174–178, because self-serve onboarding took 170–173 and the PDF's
+export kind took 176; release 3's are 177 and 178.**
 
 **The boards:** PlanBuilder, PlanOptions and PlanVisits on the design canvas
 (claude.ai/artifact/HbCQZ9Wyj6NJQbEKbyc8ot).
@@ -74,7 +77,7 @@ docs/ROADMAP-2.5.md, T4).
 8. **Everything the patient sees, the tablet options view and the PDF, is in
    en, et, ru and lv from v1** (decision 4). The rest of the app's Latvian
    is separate work (ROADMAP-2.5 L2).
-9. **Migrations:** four, sql/174 to sql/177, each with the build step that
+9. **Migrations:** five, sql/174 to sql/178, each with the build step that
    needs it (§11). **Ten small commits in four releases** (§12).
 10. **v1 leaves out:**
     - a drawn signature (decision 3: after the lawyer);
@@ -481,7 +484,7 @@ it is entered today, in Add Job's partner share, when the job is made
 | `lab_note` | text null | The doctor's note for the lab. It goes onto the job. It is checked like any text a partner reads: the identity check refuses names (`identity_hit`, sql/092) when the job is shared. |
 | `sort` | int | |
 
-### 5.5 Visits, steps and payments of an option (sql/176)
+### 5.5 Visits, steps and payments of an option (sql/177)
 
 **`treatment_plan_visits`:** the visits of the **chosen** option, made by
 Auto-split and edited by hand.
@@ -986,7 +989,7 @@ language (ROADMAP-2.5 L4's formatter where it exists).
 
 ---
 
-## 9. States and the key functions (sql/175–177)
+## 9. States and the key functions (sql/175–178)
 
 ### 9.1 States
 
@@ -1107,7 +1110,7 @@ All of them end with `lock_anon_functions()`:
 
 ## 11. Migrations
 
-The next free number was 170; self-serve onboarding took 170 to 173, so these are 174 to 177 (renumbered 2026-12-02). Each migration ships with the build step that
+The next free number was 170; self-serve onboarding took 170 to 173, so these are 174 to 178 (renumbered 2026-12-02; release 2 needed 176 for the PDF's export kind, so release 3's moved to 177 and 178). Each migration ships with the build step that
 needs it (§12).
 - Kevin applies each one on the test copy.
 - Production is never migrated.
@@ -1120,8 +1123,9 @@ All are ASCII, regenerate `sql/checks/`, and end with
 |---|---|---|
 | **174_patient_price_list_plans.sql** | `patient_price_list()` (stable, security definer, the second factor; owners and admins get everything, `treatment_plans.read` holders get it without `sisemine`); the default grants of §5.8 to existing doctors and secretaries; a read-only check in `sql/maintenance/` | the function refuses a member without the permission and another clinic, leaves out `sisemine` for a doctor, refuses without the second factor; `anonFunctions` |
 | **175_treatment_plans.sql** | `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`, `treatment_plan_snapshots`; RLS; the one-recommendation index; the language check (en, et, ru, lv); the freeze trigger; `present_treatment_plan`; the audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept` (the constraint redefined with the full list) | leak tests per table (another clinic; no permission; patient role); `rlsTenantIsolation` covers the new tables; `requireMfa`; a draft can be deleted, a presented one can't; a snapshot can't be updated; at most one "recommends"; the trigger refuses changes after accepting; `anonFunctions` |
-| **176_treatment_plan_visits.sql** | `treatment_plan_visits`, `treatment_plan_steps`, `treatment_plan_payments`; RLS; `link_plan_job` | leak tests; `link_plan_job` refuses another patient's job and another clinic's |
-| **177_accept_treatment_plan.sql** | `accept_treatment_plan`, `new_treatment_plan_version`, `cancel_treatment_plan`; the SQL totals twin | accept without a fresh code is refused; with one it books N visits, makes one deposit invoice (one payment only with `payments.write`), the schedule, the hash and the audit row; expired prices are refused; the totals twin equals fixtures 1 and 3; a new version keeps v1 and moves the deposit |
+| **176_treatment_plan_pdf_export.sql** (release 2) | `export_kinds()` gains `treatment_plan_pdf`: `audit_export` refuses a kind it does not know, and the PDF is recorded before the file is made (8.6) | the kind is accepted, the entry holds the option count and language only, presenting follows; the read-only check sql/maintenance/check-treatment-plan-pdf.sql |
+| **177_treatment_plan_visits.sql** | `treatment_plan_visits`, `treatment_plan_steps`, `treatment_plan_payments`; RLS; `link_plan_job` | leak tests; `link_plan_job` refuses another patient's job and another clinic's |
+| **178_accept_treatment_plan.sql** | `accept_treatment_plan`, `new_treatment_plan_version`, `cancel_treatment_plan`; the SQL totals twin | accept without a fresh code is refused; with one it books N visits, makes one deposit invoice (one payment only with `payments.write`), the schedule, the hash and the audit row; expired prices are refused; the totals twin equals fixtures 1 and 3; a new version keeps v1 and moves the deposit |
 
 No migration touches `jobs`, `visits`, `invoices`, `payments`, `patients` or
 the `clinic_settings` table. The price list's new fields live in its jsonb.
@@ -1168,7 +1172,7 @@ are being tested.
 
 **Release 2: options, PDF and the copy (steps 5–6)**
 
-5. **Step 2, the options view and the PDF:**
+5. **sql/176 and step 2, the options view and the PDF:**
    - the full-screen patient view in four languages, the language switch,
      "Doctor recommends";
    - leaving the view with the lock;
@@ -1182,10 +1186,10 @@ are being tested.
 
 **Release 3: visits, payment and accept (steps 7–8)**
 
-7. **sql/176 and step 3, visits and payment:** Auto-split, drag, + Visit,
+7. **sql/177 and step 3, visits and payment:** Auto-split, drag, + Visit,
    days and times, the pay modes (per visit, all at once, own instalments),
    the schedule. *Test:* the board's 4 visits and 678 / 0 / 988 / 798.
-8. **sql/177 and step 4, accept:**
+8. **sql/178 and step 4, accept:**
    - the checklist, the fresh code, booking, the deposit invoice, the
      schedule, the freeze;
    - "New version" and "Cancel plan".

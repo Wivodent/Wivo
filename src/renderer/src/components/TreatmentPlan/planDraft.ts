@@ -59,7 +59,7 @@ export interface PlanDraft {
 export interface PlanRow {
   id: string; org_id: string; patient_id: string; version: number; previous_id: string | null; status: PlanStatus
   title: string | null; doctor_id: string | null; language: PlanLang; prices_valid_until: string | null
-  chosen_option_id: string | null; deposit: number | null; deposit_invoice_id: string | null; created_at: string; updated_at: string
+  chosen_option_id: string | null; deposit: number | null; deposit_invoice_id: string | null; note?: string | null; created_at: string; updated_at: string
 }
 export interface OptionRow {
   id: string; org_id: string; plan_id: string; label: string; title: string | null; subtitle: string | null

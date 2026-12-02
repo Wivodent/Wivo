@@ -34,10 +34,60 @@ import type { Visit, VisitStatus } from '../../types/visit'
 import type { InvoiceFull, InvoiceStatus, Payment, PaymentMethod } from '../../types/invoice'
 import { paidAmount, outstanding } from '../../types/invoice'
 import { jobTotalValue } from '../../lib/jobPayments'
+import { patientOptions, type PlanLang } from '@shared/plan'
 
 export interface ExportFile { file_id: string; job_id: string; file_name: string }
 /** A job made by a partner lab (job_share): its name, never its price. */
 export interface ExportShare { job_id: string; partner_name: string }
+
+// ── Treatment plans (docs/PLAN-TREATMENT-PLAN.md 10) ─────────────────────────
+// What the copy holds of a plan: the version, status, dates, the doctor, each
+// option's lines and total, the chosen option, the visits and the payment
+// schedule (release 3), and each snapshot's date and hash. Drafts are in it,
+// marked. Never who makes the work (no partner, no "made by a partner lab"),
+// no lab price, no lab note: the shapes below have no field for them, and
+// `ownRecords` copies only these fields whatever the caller passed.
+
+export interface ExportPlan {
+  id: string
+  patient_id: string
+  version: number
+  status: 'draft' | 'presented' | 'accepted' | 'replaced' | 'declined' | 'cancelled'
+  title: string | null
+  /** The plan's doctor, by name. */
+  doctor_name: string | null
+  prices_valid_until: string | null
+  chosen_option_id: string | null
+  deposit: number | string | null
+  accepted_at: string | null
+  note: string | null
+  created_at: string
+}
+export interface ExportPlanOption {
+  id: string; plan_id: string; label: string; title: string | null; subtitle: string | null
+  doctor_recommends: boolean; discount_pct: number | string | null; discount_amount: number | string | null; sort: number
+}
+export interface ExportPlanItem {
+  id: string; plan_id: string; option_id: string; service_id: string; names: Record<string, string> | null
+  teeth: number[]; arch: 'upper' | 'lower' | 'both' | null; material_key: string | null; material_names: Record<string, string> | null
+  shade: string | null; shade_later: boolean; unit_price: number | string; qty: number | string; price_override: number | string | null; sort: number
+}
+/** A visit of the chosen option (sql/177, release 3). */
+export interface ExportPlanVisit { id: string; plan_id: string; seq: number; kind: string | null; day: string | null; start: string | null; chair_min: number | null }
+/** A row of the payment schedule (sql/177, release 3). */
+export interface ExportPlanPayment { id: string; plan_id: string; seq: number; kind: string; due: string | null; amount: number | string }
+/** What the patient was given, and what was accepted: the date and the hash. */
+export interface ExportPlanSnapshot { id: string; plan_id: string; kind: 'presented' | 'accepted'; sha256: string; created_at: string }
+
+export interface ExportPlans {
+  plans: ExportPlan[]
+  options: ExportPlanOption[]
+  items: ExportPlanItem[]
+  visits: ExportPlanVisit[]
+  payments: ExportPlanPayment[]
+  snapshots: ExportPlanSnapshot[]
+}
+export const NO_PLANS: ExportPlans = { plans: [], options: [], items: [], visits: [], payments: [], snapshots: [] }
 
 export interface ExportRecords {
   jobs: Job[]
@@ -47,11 +97,40 @@ export interface ExportRecords {
   payments: Payment[]
   files: ExportFile[]
   shares: ExportShare[]
+  plans: ExportPlans
+}
+
+/** A plan's rows, only the patient's plans, and only the fields the copy may hold. */
+function ownPlans(patientId: string, raw: ExportPlans | undefined): ExportPlans {
+  const r = raw ?? NO_PLANS
+  const plans = r.plans.filter(p => p.patient_id === patientId).map(p => ({
+    id: p.id, patient_id: p.patient_id, version: p.version, status: p.status, title: p.title, doctor_name: p.doctor_name,
+    prices_valid_until: p.prices_valid_until, chosen_option_id: p.chosen_option_id, deposit: p.deposit, accepted_at: p.accepted_at,
+    note: p.note, created_at: p.created_at,
+  }))
+  const ids = new Set(plans.map(p => p.id))
+  const options = r.options.filter(o => ids.has(o.plan_id)).map(o => ({
+    id: o.id, plan_id: o.plan_id, label: o.label, title: o.title, subtitle: o.subtitle, doctor_recommends: o.doctor_recommends,
+    discount_pct: o.discount_pct, discount_amount: o.discount_amount, sort: o.sort,
+  }))
+  const optionPlan = new Map(options.map(o => [o.id, o.plan_id]))
+  return {
+    plans,
+    options,
+    items: r.items.filter(i => ids.has(i.plan_id) && optionPlan.get(i.option_id) === i.plan_id).map(i => ({
+      id: i.id, plan_id: i.plan_id, option_id: i.option_id, service_id: i.service_id, names: i.names, teeth: [...(i.teeth ?? [])], arch: i.arch,
+      material_key: i.material_key, material_names: i.material_names, shade: i.shade, shade_later: i.shade_later,
+      unit_price: i.unit_price, qty: i.qty, price_override: i.price_override, sort: i.sort,
+    })),
+    visits: r.visits.filter(v => ids.has(v.plan_id)).map(v => ({ id: v.id, plan_id: v.plan_id, seq: v.seq, kind: v.kind, day: v.day, start: v.start, chair_min: v.chair_min })),
+    payments: r.payments.filter(x => ids.has(x.plan_id)).map(x => ({ id: x.id, plan_id: x.plan_id, seq: x.seq, kind: x.kind, due: x.due, amount: x.amount })),
+    snapshots: r.snapshots.filter(x => ids.has(x.plan_id)).map(x => ({ id: x.id, plan_id: x.plan_id, kind: x.kind, sha256: x.sha256, created_at: x.created_at })),
+  }
 }
 
 /** Only this patient's records, by id; everything else dropped, whatever the caller passed. */
 export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords {
-  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [] }
+  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS }
   const jobs = raw.jobs.filter(j => j.patient_id === patientId)
   const jobIds = new Set(jobs.map(j => j.id))
   const invoices = raw.invoices.filter(i => i.patient_id === patientId)
@@ -64,6 +143,7 @@ export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords
     payments: raw.payments.filter(p => !!p.job_id && jobIds.has(p.job_id) && !(p.invoice_id && invoiceIds.has(p.invoice_id))),
     files: raw.files.filter(f => jobIds.has(f.job_id)),
     shares: raw.shares.filter(s => jobIds.has(s.job_id)),
+    plans: ownPlans(patientId, raw.plans),
   }
 }
 
@@ -114,7 +194,68 @@ export interface ExportOptions {
   money: boolean
   /** The step's name, as the clinic calls it. */
   stageLabel: (key: string) => string
+  /** The treatment plans: only for someone with treatment_plans.read (else the copy says they are left out). */
+  plans?: boolean
   now?: Date
+}
+
+const PLAN_STATUS_KEY: Record<ExportPlan['status'], MessageKey> = {
+  draft: 'patientExport.planDraft', presented: 'patientExport.planPresented', accepted: 'patientExport.planAccepted',
+  replaced: 'patientExport.planReplaced', declined: 'patientExport.planDeclined', cancelled: 'patientExport.planCancelled',
+}
+
+/** The plans section: each plan with its options (lines and totals), visits, schedule and snapshots. */
+function plansSection(r: ExportPlans, o: ExportOptions, tr: (k: MessageKey, p?: Record<string, unknown>) => string): string {
+  const none = `<p class="muted">${tr('patientExport.none')}</p>`
+  if (o.plans === false) return `<p class="muted">${tr('patientExport.plansLeftOut')}</p>`
+  if (!r.plans.length) return none
+  const lang: PlanLang = o.lang
+  const date = (d: string | null | undefined, f = 'dd.MM.yyyy') => (d ? esc(format(new Date(d), f)) : '—')
+  const money = (n: number) => `${n.toFixed(2)} €`
+  const num = (v: number | string | null | undefined): number | null => (v === null || v === undefined || v === '' ? null : Number(v))
+  const plans = [...r.plans].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.version - a.version)
+  return plans.map(p => {
+    const options = r.options.filter(x => x.plan_id === p.id).sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label))
+      .map(x => ({
+        id: x.id, label: x.label, title: x.title, subtitle: x.subtitle, doctor_recommends: x.doctor_recommends,
+        discount_pct: num(x.discount_pct), discount_amount: num(x.discount_amount),
+        items: r.items.filter(i => i.option_id === x.id).sort((a, b) => a.sort - b.sort).map(i => ({
+          id: i.id, service_id: i.service_id, names: i.names ?? {}, teeth: i.teeth, arch: i.arch, material_key: i.material_key,
+          material_names: i.material_names, lab_days: 0, extra_days: 0, unit_price: num(i.unit_price) ?? 0, qty: num(i.qty) ?? 0,
+          price_override: num(i.price_override),
+        })),
+      }))
+    // The lines in the copy's language from the words copied onto each item; no instalment offer, no recommendation text.
+    const views = patientOptions(options, { lang, services: [], settings: { planInstalments: null, planPayAllDiscountPct: 0 }, deposit: 0, doctorName: null })
+    const visits = r.visits.filter(v => v.plan_id === p.id).sort((a, b) => a.seq - b.seq)
+    const payments = r.payments.filter(v => v.plan_id === p.id).sort((a, b) => a.seq - b.seq)
+    const snaps = r.snapshots.filter(v => v.plan_id === p.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const head = [p.title?.trim() ? esc(p.title.trim()) : tr('patientExport.treatmentPlan'), tr('patientExport.planVersion', { n: p.version }), tr(PLAN_STATUS_KEY[p.status] ?? 'patientExport.planDraft')]
+    const deposit = num(p.deposit)
+    return `<h3>${head.join(' · ')}</h3>
+    <table>
+      <tr><th>${tr('patientExport.planMade')}</th><td>${date(p.created_at)}</td></tr>
+      <tr><th>${tr('patientExport.visitDoctor')}</th><td>${esc(p.doctor_name ?? '—')}</td></tr>
+      ${p.prices_valid_until ? `<tr><th>${tr('patientExport.planValidUntil')}</th><td>${date(p.prices_valid_until)}</td></tr>` : ''}
+      ${p.accepted_at ? `<tr><th>${tr('patientExport.planAcceptedOn')}</th><td>${date(p.accepted_at)}</td></tr>` : ''}
+      ${deposit !== null && deposit > 0 ? `<tr><th>${tr('patientExport.planDeposit')}</th><td>${money(deposit)}</td></tr>` : ''}
+      ${p.note?.trim() ? `<tr><th>${tr('patientExport.planNote')}</th><td style="white-space:pre-wrap">${esc(p.note)}</td></tr>` : ''}
+    </table>
+    ${views.length ? `<table><thead><tr><th>${tr('patientExport.planOption')}</th><th>${tr('patientExport.work')}</th><th class="num">${tr('patientExport.total')}</th></tr></thead><tbody>`
+      + views.map(v => `<tr><td>${esc(v.heading)}${v.subtitle ? `<br><span class="muted">${esc(v.subtitle)}</span>` : ''}`
+        + `${p.chosen_option_id === v.id ? `<br><strong>${tr('patientExport.planChosen')}</strong>` : ''}${options.find(x => x.id === v.id)?.doctor_recommends ? `<br>${tr('patientExport.planRecommended')}` : ''}</td>`
+        + `<td>${v.lines.map(esc).join('<br>') || '—'}</td><td class="num">${money(v.total)}${v.discount > 0 ? `<br><span class="muted">−${money(v.discount)}</span>` : ''}</td></tr>`).join('')
+      + '</tbody></table>' : none}
+    ${visits.length ? `<p><strong>${tr('patientExport.planVisits')}</strong></p><table><tbody>`
+      + visits.map(v => `<tr><td class="nw">${v.seq}</td><td class="nw">${v.start ? date(v.start, 'dd.MM.yyyy HH:mm') : date(v.day)}</td><td>${esc(v.kind ?? '')}</td><td class="nw">${v.chair_min ? tr('patientExport.minutes', { n: v.chair_min }) : ''}</td></tr>`).join('')
+      + '</tbody></table>' : ''}
+    ${payments.length ? `<p><strong>${tr('patientExport.planPayments')}</strong></p><table><tbody>`
+      + payments.map(x => `<tr><td class="nw">${date(x.due)}</td><td>${esc(x.kind)}</td><td class="num">${money(Number(x.amount))}</td></tr>`).join('')
+      + '</tbody></table>' : ''}
+    ${snaps.length ? `<p><strong>${tr('patientExport.planSnapshots')}</strong></p><table><tbody>`
+      + snaps.map(x => `<tr><td class="nw">${date(x.created_at, 'dd.MM.yyyy HH:mm')}</td><td>${tr(x.kind === 'accepted' ? 'patientExport.planSnapshotAccepted' : 'patientExport.planSnapshotPresented')}</td><td class="mono">SHA-256 ${esc(x.sha256)}</td></tr>`).join('')
+      + '</tbody></table>' : ''}`
+  }).join('')
 }
 
 /** The access copy as HTML (printed to PDF). Built from `ownRecords` only. */
@@ -157,7 +298,8 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     h1{font-size:18pt;margin:0 0 4px} h2{font-size:12pt;margin:22px 0 6px}
     table{border-collapse:collapse;width:100%} th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top;font-size:9.5pt}
     thead th{background:#f3f4f6;font-weight:600} th{font-weight:600;white-space:nowrap}
-    .nw{white-space:nowrap} .num{text-align:right;white-space:nowrap} .muted{color:#666}</style></head><body>
+    .nw{white-space:nowrap} .num{text-align:right;white-space:nowrap} .muted{color:#666}
+    h3{font-size:10.5pt;margin:14px 0 4px} .mono{font-family:ui-monospace,monospace;font-size:8pt;word-break:break-all}</style></head><body>
     <h1>${esc(patient.nimi)}</h1>
     <p class="muted">${tr('patientExport.madeBy', { clinic: o.clinicName, date: format(o.now ?? new Date(), 'dd.MM.yyyy') })}</p>
 
@@ -179,7 +321,7 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
       + '</tbody></table>' : none}
 
     <h2>${tr('patientExport.treatmentPlans')}</h2>
-    ${none}
+    ${plansSection(r.plans, o, tr)}
 
     <h2>${tr('patientExport.consents')}</h2>
     <table><tr><th>${tr('patientExport.marketing')}</th><td>${tr(CONSENT_KEY[consent])}${patient.nousoleku_aeg ? ` (${date(patient.nousoleku_aeg)})` : ''}</td></tr></table>

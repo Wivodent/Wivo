@@ -201,3 +201,42 @@ wivo-2.0-spec.md or an approved plan.
       licence that names it anyway is not refused by any build.
     - **To decide.** Keep it, or drop the dependency (a later web view of
       plans outside the patient card would be the reason).
+
+11. **"Back to doctor view" needs the app lock, and Wivo has none** (step
+    5.2, treatment plans release 2)
+    - **Context.** docs/PLAN-TREATMENT-PLAN.md 8.3 and Q7 (decided: default):
+      leaving the patient's full-screen options view "needs the app lock (or a
+      long press plus the PIN), so a patient holding the screen can't wander
+      into the app". Wivo has no app lock and no PIN: nothing locks the
+      desktop app today, and no PIN is stored anywhere.
+    - **Built (conservative default).** A long press (1.5 s, mouse, finger or
+      keyboard) on "Back to doctor view", then a code from the signed-in
+      person's authenticator app (the existing FreshCodeDialog, sql/120's
+      fresh code; nothing new is stored). Escape and the app's shortcuts do
+      nothing while the view is open. A project without the second factor has
+      no code to ask, and then the long press alone leaves (the database
+      refuses plans to such a session anyway, sql/098). If the code cannot be
+      checked (no connection), the view stays until the app is restarted.
+    - **To decide.** Keep the authenticator code, or build a real app lock
+      (a short PIN per person, set in Settings, or locking the whole app after
+      a time) and use it here.
+
+12. **Two tables about a patient are not in the access copy** (step 5.2, the
+    new patient-tables guard)
+    - **Context.** docs/PLAN-TREATMENT-PLAN.md 10 asks for a guard: every
+      table with a `patient_id` (or reaching a patient through a plan) is
+      read by "Export for the patient" or on a written exempt list with the
+      reason. Built (sql/test/patientTablesInCopy.test.ts), it finds two the
+      copy has never read: `patient_teeth` (the tooth chart's hand marks:
+      missing, implant ..., with a note) and `payment_plans` (the clinic's
+      own instalment plan; its invoices and payments are in the copy).
+      `profiles.patient_id` is the patient login's link, not a record.
+    - **Built (conservative default).** All three are on the exempt list with
+      their reasons; the copy's content outside the plans is as Kevin decided
+      it on 2026-12-01.
+    - **To decide.** Whether the copy gains "Teeth marked on the chart" (each
+      tooth's mark and its note) and the instalment plan as such (total,
+      count, status). Both are the patient's data under Art. 15; the tooth
+      marks are health data. Adding them is a small change in
+      patientExportData.ts and moves them from the exempt list to the read
+      list.

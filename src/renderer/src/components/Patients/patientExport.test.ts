@@ -12,7 +12,7 @@ import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
 import type { Visit } from '../../types/visit'
 import type { InvoiceFull, Payment } from '../../types/invoice'
-import { exportDocument, ownRecords, shadeCell, type ExportRecords } from './patientExportData'
+import { NO_PLANS, exportDocument, ownRecords, shadeCell, type ExportPlans, type ExportRecords } from './patientExportData'
 
 const ME = 'p-anna'
 const patient = {
@@ -49,6 +49,7 @@ const raw: ExportRecords = {
   payments: [payment('pay2', 'j2', null, 50), payment('pay3', 'o5', null, 777.77), payment('pay1', null, 'inv1', 100)],
   files: [{ file_id: 'f1', job_id: 'j1', file_name: 'mine_xray.jpg' }, { file_id: 'f2', job_id: 'o3', file_name: 'OTHER-FILE.stl' }],
   shares: [{ job_id: 'j2', partner_name: 'Dentiks Lab' }, { job_id: 'o4', partner_name: 'OTHER-PARTNER' }],
+  plans: NO_PLANS,
 }
 const opts = { lang: 'en' as const, clinicName: 'Wivo Clinic', money: true, stageLabel: (k: string) => (k === 'disain' ? 'Design' : k), now: new Date('2026-12-01') }
 
@@ -124,5 +125,96 @@ describe('what the copy holds', () => {
     expect(shadeCell('en', mine[0])).toBe('A2')
     expect(shadeCell('en', { ...mine[0], kondivarv: 'ND3' })).toBe('A2 (tooth) · ND3 (stump)')
     expect(shadeCell('en', { ...mine[0], varv: null, work_items: [], kondivarv: 'ND3' })).toBe('ND3 (stump)')
+  })
+})
+
+/**
+ * Treatment plans in the copy (docs/PLAN-TREATMENT-PLAN.md 10): her plans,
+ * drafts marked, each option's lines and total, the chosen one, the visits
+ * and the schedule when there are any, every snapshot's date and hash.
+ * Never who makes the work, a lab price or a lab note, and never another
+ * patient's plan.
+ */
+describe('treatment plans in the copy', () => {
+  const PARTNER_ORG = 'org-PARTNER-ID'
+  const item = (id: string, plan_id: string, option_id: string, more: Record<string, unknown> = {}) => ({
+    id, plan_id, option_id, service_id: 'emax', names: { nimi: 'e.max crown', en: 'Crown' }, teeth: [21, 22], arch: null,
+    material_key: 'emax', material_names: { nimi: 'e.max layered', en: 'pressed ceramic' }, shade: 'A2', shade_later: false,
+    unit_price: 420, qty: 2, price_override: null, sort: 0,
+    // What the copy must never hold, passed in anyway (a caller that selected *).
+    made_by: 'partner', partner_org: PARTNER_ORG, lab_note: 'LAB-NOTE-CONTACT-LIGHT', lab_days: 5, extra_days: 4,
+    case_item: { restoration: 'crown', materjal: 'PARTNER-CASE' }, ...more,
+  })
+  const plans = {
+    plans: [
+      { id: 'pl1', patient_id: ME, version: 2, status: 'presented', title: 'Lower left and front', doctor_name: 'Dr. Kask', prices_valid_until: '2027-01-10',
+        chosen_option_id: 'opA', deposit: 500, accepted_at: null, note: 'Bring the X-ray', created_at: '2026-12-10T10:00:00Z' },
+      { id: 'pl0', patient_id: ME, version: 1, status: 'draft', title: 'First idea', doctor_name: 'Dr. Kask', prices_valid_until: null,
+        chosen_option_id: null, deposit: null, accepted_at: null, note: null, created_at: '2026-12-01T10:00:00Z' },
+      { id: 'plX', patient_id: 'p-other-1', version: 1, status: 'accepted', title: 'OTHER-PATIENT-PLAN', doctor_name: 'Dr. Other', prices_valid_until: null,
+        chosen_option_id: null, deposit: null, accepted_at: null, note: 'OTHER-NOTE', created_at: '2026-12-02T10:00:00Z' },
+    ],
+    options: [
+      { id: 'opA', plan_id: 'pl1', label: 'A', title: 'Bridge', subtitle: 'Fewer visits', doctor_recommends: true, discount_pct: 5, discount_amount: null, sort: 0 },
+      { id: 'opB', plan_id: 'pl1', label: 'B', title: null, subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 1 },
+      { id: 'op0', plan_id: 'pl0', label: 'A', title: null, subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 0 },
+      { id: 'opX', plan_id: 'plX', label: 'A', title: 'OTHER-OPTION', subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 0 },
+    ],
+    items: [
+      item('i1', 'pl1', 'opA'),
+      item('i2', 'pl1', 'opB', { service_id: 'ext', names: { nimi: 'Extraction' }, teeth: [47], material_key: null, material_names: null, unit_price: 90, qty: 1, price_override: 75 }),
+      item('i0', 'pl0', 'op0', { names: { nimi: 'Draft crown' }, unit_price: 300, qty: 1 }),
+      item('iX', 'plX', 'opX', { names: { nimi: 'OTHER-ITEM' } }),
+      // An item claiming her plan but sitting in another patient's option: dropped.
+      item('iY', 'pl1', 'opX', { names: { nimi: 'CROSSED-ITEM' } }),
+    ],
+    visits: [{ id: 'v1', plan_id: 'pl1', seq: 1, kind: 'surgery', day: '2026-12-15', start: '2026-12-15T09:00:00Z', chair_min: 90 },
+      { id: 'vX', plan_id: 'plX', seq: 1, kind: 'OTHER-VISIT-KIND', day: '2026-12-16', start: null, chair_min: 30 }],
+    payments: [{ id: 'pp1', plan_id: 'pl1', seq: 1, kind: 'deposit', due: '2026-12-10', amount: 500 },
+      { id: 'ppX', plan_id: 'plX', seq: 1, kind: 'deposit', due: '2026-12-10', amount: 4321.09 }],
+    snapshots: [{ id: 's1', plan_id: 'pl1', kind: 'presented', sha256: 'a'.repeat(64), created_at: '2026-12-10T10:05:00Z' },
+      { id: 'sX', plan_id: 'plX', kind: 'accepted', sha256: 'f'.repeat(64), created_at: '2026-12-02T10:05:00Z' }],
+  } as unknown as ExportPlans
+  const withPlans = { ...raw, plans }
+  const html = exportDocument(patient, withPlans, opts)
+
+  it('ownRecords keeps her two plans with their own rows only, and only the fields the copy may hold', () => {
+    const r = ownRecords(ME, withPlans).plans
+    expect(r.plans.map(p => p.id).sort()).toEqual(['pl0', 'pl1'])
+    expect(r.options.map(o => o.id).sort()).toEqual(['op0', 'opA', 'opB'])
+    expect(r.items.map(i => i.id).sort()).toEqual(['i0', 'i1', 'i2'])
+    expect(r.visits.map(v => v.id)).toEqual(['v1'])
+    expect(r.payments.map(v => v.id)).toEqual(['pp1'])
+    expect(r.snapshots.map(v => v.id)).toEqual(['s1'])
+    const text = JSON.stringify(r)
+    for (const s of [PARTNER_ORG, 'LAB-NOTE', 'PARTNER-CASE', 'made_by', 'lab_days', 'extra_days', 'partner']) expect(text, s).not.toContain(s)
+  })
+
+  it('her plans: version, status (the draft marked), lines in the copy\'s language, totals, the chosen option, visits, schedule and the snapshot\'s hash', () => {
+    for (const s of ['Lower left and front', 'version 2', 'Given to you', 'First idea', 'Draft', 'Dr. Kask', 'Bring the X-ray',
+      'Crown 21, 22, pressed ceramic', 'Extraction 47', 'Bridge', 'Fewer visits', 'Chosen', 'The doctor recommended this option',
+      '798.00 €', '−42.00 €', '75.00 €', '10.01.2027', '500.00 €', 'Payment schedule', 'Visits', `SHA-256 ${'a'.repeat(64)}`, '10.12.2026']) expect(html, s).toContain(s)
+  })
+
+  it('never who makes the work, a lab note, a changed-price marker, or another patient\'s plan', () => {
+    for (const s of [PARTNER_ORG, 'LAB-NOTE', 'PARTNER-CASE', 'Partner', 'partner', 'In-house', 'Price changed', 'e.max layered',
+      'OTHER-PATIENT-PLAN', 'OTHER-NOTE', 'OTHER-OPTION', 'OTHER-ITEM', 'CROSSED-ITEM', 'OTHER-VISIT-KIND', '4321.09', 'f'.repeat(64), 'Dr. Other']) {
+      expect(html, s).not.toContain(s)
+    }
+  })
+
+  it('no plans: "None."; without treatment_plans.read: left out, and it says so', () => {
+    expect(exportDocument(patient, raw, opts)).toMatch(/Treatment plans<\/h2>\s*<p class="muted">None\.<\/p>/)
+    const without = exportDocument(patient, withPlans, { ...opts, plans: false })
+    expect(without).toContain('Treatment plans are left out')
+    expect(without).not.toContain('Lower left and front')
+  })
+
+  it('the export reads the plans by the patient\'s id, and the items without who makes them or the lab\'s note', () => {
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toMatch(/from\('treatment_plans'\)\s*\.select\([^)]*\)\s*\.eq\('patient_id', patientId\)/)
+    const cols = src.match(/PLAN_ITEM_EXPORT_COLUMNS = '([^']+)'/)![1]
+    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item']) expect(cols, c).not.toContain(c)
+    expect(src).toContain("can('treatment_plans.read')")
   })
 })

@@ -54,7 +54,7 @@ export interface PatientPlans {
   items: ItemRow[]
 }
 
-const PLAN_COLUMNS = 'id, org_id, patient_id, version, previous_id, status, title, doctor_id, language, prices_valid_until, chosen_option_id, deposit, deposit_invoice_id, created_at, updated_at'
+const PLAN_COLUMNS = 'id, org_id, patient_id, version, previous_id, status, title, doctor_id, language, prices_valid_until, chosen_option_id, deposit, deposit_invoice_id, note, created_at, updated_at'
 const OPTION_COLUMNS = 'id, org_id, plan_id, label, title, subtitle, doctor_recommends, discount_pct, discount_amount, sort'
 const ITEM_COLUMNS = 'id, org_id, plan_id, option_id, service_id, names, teeth, arch, material_key, material_names, made_by, partner_org, lab_days, extra_days, shade, shade_later, unit_price, qty, price_override, case_item, lab_note, sort'
 
@@ -145,6 +145,41 @@ export function useDeletePlanDraft() {
       const { data, error } = await supabase.from('treatment_plans').delete().eq('id', id).select('id')
       if (error) throw error
       if (!data?.length) throw new Error('not deleted')
+    },
+    onSettled: (_r, _e, { patientId }) => { void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) }) },
+  })
+}
+
+/**
+ * Presenting (sql/175 present_treatment_plan): the `presented` snapshot of
+ * what the patient is shown (the lines and totals in the plan's language),
+ * the status, the prices' validity and the audit entry `plan_present`.
+ */
+export function usePresentPlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ planId, shown }: { planId: string; patientId: string; shown: unknown }) => {
+      const { data, error } = await supabase.rpc('present_treatment_plan', { p_plan: planId, p_shown: shown })
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
+      return data as { snapshot: string; sha256: string; prices_valid_until: string | null }
+    },
+    onSettled: (_r, _e, { patientId }) => { void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) }) },
+  })
+}
+
+/** The plan's language (the patient's), or the option the patient chose: both plain columns of the plan. */
+export function useUpdatePlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ planId, patch }: { planId: string; patientId: string; patch: { language?: string; chosen_option_id?: string | null } }) => {
+      const { error } = await supabase.from('treatment_plans').update(patch).eq('id', planId)
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
     },
     onSettled: (_r, _e, { patientId }) => { void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) }) },
   })

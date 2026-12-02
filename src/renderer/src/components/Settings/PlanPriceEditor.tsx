@@ -233,13 +233,16 @@ function NamesFields({ names, onChange, placeholder, compact }: {
 /**
  * The clinic's treatment plan defaults (5.6), owner-set like the rest of the
  * price list: the package discount a new option starts from and the most a
- * doctor may enter, the longest visit the split makes, and whether every scan
- * of an option shares one visit. Arithmetic only.
+ * doctor may enter, the longest visit the split makes, whether every scan of
+ * an option shares one visit, the deposit, how many days presented prices
+ * hold, and the clinic's own interest-free instalments (months; empty: off,
+ * and the patient sees no monthly amount, 4.7). Arithmetic only.
  */
 export function PlanDefaults() {
   const { setPlanSetting } = useSettings()
   const s = usePlanSettings()
-  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin'>, label: string, max: number) => (
+  const [months, setMonths] = useState(s.planInstalments ? String(s.planInstalments) : '')
+  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin' | 'planDeposit' | 'planValidDays'>, label: string, max: number) => (
     <div className="w-36">
       <label className="label">{label}</label>
       <input type="number" min={0} max={max} className="input text-sm" value={s[key]}
@@ -253,6 +256,19 @@ export function PlanDefaults() {
         {field('planDiscountPct', t('planPrice.defaultDiscount'), 100)}
         {field('planDiscountMaxPct', t('planPrice.maxDiscount'), 100)}
         {field('planMaxVisitMin', t('planPrice.longestVisit'), 600)}
+        {field('planDeposit', t('planPrice.deposit'), 1_000_000)}
+        {field('planValidDays', t('planPrice.validDays'), 365)}
+        {/* The clinic's own interest-free instalments (4.7): empty is off; the patient's view then shows no monthly amount. */}
+        <div className="w-44">
+          <label className="label">{t('planPrice.instalments')}</label>
+          <input type="number" min={2} max={60} className="input text-sm" value={months} placeholder={t('planPrice.instalmentsOff')}
+            onChange={e => {
+              // What is typed stays in the field ("1" on the way to "12"); below 2 months is off.
+              setMonths(e.target.value)
+              const n = Math.round(num(e.target.value))
+              setPlanSetting('planInstalments', e.target.value.trim() === '' || n < 2 ? null : Math.min(n, 60))
+            }} />
+        </div>
         <label className="flex items-center gap-1.5 text-xs text-ink-soft pb-2">
           <input type="checkbox" checked={s.planScanTogether} onChange={e => setPlanSetting('planScanTogether', e.target.checked)} />
           {t('planPrice.scansTogether')}
