@@ -142,3 +142,20 @@ describe('signing out on the phone', () => {
     expect(unsubscribe).not.toHaveBeenCalled()
   })
 })
+
+describe('the public key a phone subscribes with (sql/171)', () => {
+  const projectKey = 'B'.repeat(87)
+
+  it('the clinic\'s project\'s own key, when it serves one', async () => {
+    const { pickVapidKey } = await import('./push')
+    expect(pickVapidKey({ data: projectKey, error: null }, 'built-in')).toBe(projectKey)
+  })
+
+  it('else the key built into the app: none in the Vault, a database before sql/171, or no answer', async () => {
+    const { pickVapidKey } = await import('./push')
+    expect(pickVapidKey({ data: null, error: null }, 'built-in')).toBe('built-in')
+    expect(pickVapidKey({ data: null, error: { code: 'PGRST202' } }, 'built-in')).toBe('built-in')
+    expect(pickVapidKey({ data: projectKey, error: { code: 'x' } }, 'built-in')).toBe('built-in')
+    expect(pickVapidKey({ data: 'not a key', error: null }, 'built-in')).toBe('built-in')
+  })
+})

@@ -30,6 +30,8 @@
     "job:shots": "node scripts/job-preview-shots.mjs",
     "connect:preview": "vite --config vite.connect-preview.config.ts",
     "connect:shots": "node scripts/connect-preview-shots.mjs",
+    "updates:preview": "vite --config vite.updates-preview.config.ts",
+    "updates:shots": "node scripts/updates-preview-shots.mjs",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {

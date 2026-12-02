@@ -10,6 +10,7 @@ import { LicenseBanner } from './components/LicenseBanner'
 import { LicenceUpdatedBanner } from './components/LicenceUpdatedBanner'
 import { UpdateStaleBanner } from './components/UpdateStaleBanner'
 import { DatabaseUpdateBanner } from './components/DatabaseUpdateBanner'
+import { DatabaseWait } from './components/DatabaseWait'
 import { ProfileProblemBanner } from './components/ProfileProblemBanner'
 import { Board } from './components/Board/Board'
 import { TableView } from './components/TableView/TableView'
@@ -535,6 +536,7 @@ function AppContent() {
         )}
         <UpdateStaleBanner />
         <DatabaseUpdateBanner />
+        <DatabaseWait />
         <ProfileProblemBanner />
         <main className="theme-page flex-1 overflow-hidden flex flex-col">
           {view === 'overview' && (

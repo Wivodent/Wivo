@@ -4,6 +4,7 @@
  * reads a key or the network; the clinic comes from clinics/<id>.json
  * (scripts/clinic-config.mjs).
  */
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { transform } from 'esbuild'
@@ -178,12 +179,113 @@ export function nextMinimum({ asked, previous, appVersion, compareVersions }) {
   return minimum
 }
 
+// ─── Database packages (docs/DB-UPDATES-PLAN.md, docs/RELEASE.md §5) ─────────
+
+/**
+ * The read-only checks a database package carries. Each returns NO rows on a
+ * healthy database, so `wivo-update` adopts a hand-built database only when
+ * all of them find nothing, and an approver reads "0" after an install.
+ * Left out of sql/checks/: production_check.sql (Wivo's old production
+ * project only), scheduled_jobs.sql (a report: it always has rows) and
+ * sign_in_account.sql (a template for one address).
+ */
+export const PACKAGE_CHECKS = ['schema_check.sql', 'trigger_check.sql', 'orphan_users.sql']
+
+/** How long after signing an automatic install may take a package. Automatic installs are not built: packages are manual_only. */
+export const AUTO_AFTER_DAYS = 7
+
+/**
+ * Whether this release ships a database package, and which migrations it
+ * brings (what the approvers see). Packages are cumulative (every migration
+ * is in every package; the clinic's ledger decides what runs), so a package
+ * is needed only when there are migrations no listed package has: after the
+ * newest listed package's last migration, or, before the first package,
+ * after the published release's `schema`. `force` (--database): a package
+ * even when nothing is new, as the baseline a hand-built database adopts.
+ * Null: no package.
+ */
+export function databasePlan({ previous, migrations, publishedSchema, force = false }) {
+  const latest = [...(previous?.versions ?? [])].sort((a, b) => compareXyz(b.version, a.version))[0]
+  const packaged = latest?.migrations?.at(-1)?.replace(/^migrations\//, '') ?? null
+  const brings = migrationsAfter(migrations, packaged ?? publishedSchema).map(f => `migrations/${f}`)
+  if (!brings.length && !force) return null
+  return { brings }
+}
+
+/**
+ * Every numbered migration in sql/, in order, and PACKAGE_CHECKS, as base64
+ * of their exact bytes. Throws, naming them, when a migration fails
+ * `transactionSafe` (shared/release): it would end the install's one
+ * transaction. Refused, never stripped: a migration is never edited.
+ */
+export function databaseFiles({ sqlDir, transactionSafe, read = p => readFileSync(p), list = d => readdirSync(d) }) {
+  const names = migrationFiles(list(sqlDir))
+  const unsafe = names.filter(f => !transactionSafe(Buffer.from(read(join(sqlDir, f))).toString('utf8')))
+  if (unsafe.length) {
+    throw new Error(`not transaction-safe: ${unsafe.join(', ')}. Every migration of a package runs inside one transaction (no COMMIT, BEGIN, VACUUM, CONCURRENTLY…). Nothing was built or signed`)
+  }
+  const files = {}
+  for (const f of names) files[`migrations/${f}`] = Buffer.from(read(join(sqlDir, f))).toString('base64')
+  for (const c of PACKAGE_CHECKS) files[`checks/${c}`] = Buffer.from(read(join(sqlDir, 'checks', c))).toString('base64')
+  return { migrations: names.map(f => `migrations/${f}`), files }
+}
+
+/** The migrations among a package's files (base64) that `transactionSafe` refuses. */
+export function unsafeMigrations(files, transactionSafe) {
+  return Object.entries(files)
+    .filter(([path, b64]) => path.startsWith('migrations/') && !transactionSafe(Buffer.from(b64, 'base64').toString('utf8')))
+    .map(([path]) => path)
+}
+
+/**
+ * The manifest the update key signs for a package: every file with its
+ * sha256 and exact size, in the order given (migrations first, in the order
+ * they run). `manual_only`: an approver installs it; automatic installs are
+ * not built yet (decided 2026-11-05).
+ */
+export function manifestPayload({ keyId, version, now, files, fromMin }) {
+  return {
+    v: 1,
+    key_id: keyId,
+    channel: 'stable',
+    version,
+    from_min: fromMin,
+    created_at: now.toISOString(),
+    manual_only: true,
+    auto_after: new Date(now.getTime() + AUTO_AFTER_DAYS * 86_400_000).toISOString(),
+    files: Object.entries(files).map(([path, b64]) => {
+      const bytes = Buffer.from(b64, 'base64')
+      return { path, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
+    }),
+  }
+}
+
+/** The list's entry for a signed package: its exact bytes, and what the approvers read before they press Install. */
+export function packageEntry({ manifest, file, bytes, note, brings }) {
+  return {
+    version: manifest.version,
+    package: file,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    size: bytes.length,
+    manual_only: manifest.manual_only,
+    auto_after: manifest.auto_after,
+    ...(note ? { note } : {}),
+    migrations: brings,
+  }
+}
+
 /**
  * The next list. What the previous list carried (database packages,
- * withdrawals, revocations) is kept: a list only grows (§5a). The minimum
- * desktop version is `minVersion` (from nextMinimum): none when null.
+ * withdrawals, revocations) is kept: a list only grows (§5a). `database`: a
+ * new package's entry, added (never replacing one: a version is published
+ * once). The minimum desktop version is `minVersion` (from nextMinimum):
+ * none when null.
  */
-export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null }) {
+export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null, database = null }) {
+  const versions = previous?.versions ?? []
+  if (database && versions.some(e => e.version === database.version)) {
+    throw new Error(`the list already names a database package ${database.version}; a version is published once`)
+  }
   return {
     v: 1,
     key_id: keyId,
@@ -191,7 +293,7 @@ export function indexPayload({ keyId, serial, now, days, app, previous, minVersi
     serial,
     generated_at: now.toISOString(),
     expires: new Date(now.getTime() + days * 86_400_000).toISOString(),
-    versions: previous?.versions ?? [],
+    versions: database ? [...versions, database] : versions,
     withdrawn: previous?.withdrawn ?? [],
     revocations: previous?.revocations ?? [],
     app,
@@ -218,10 +320,11 @@ export function appPayload({ keyId, version, file, sha512, size, schema, now, bu
  * the signed list, then latest.yml last, so no desktop is ever pointed at an
  * installer the list doesn't name yet.
  */
-export function uploadPlan({ installer, blockmap, list, feed, repo }) {
+export function uploadPlan({ installer, blockmap, pkg = null, list, feed, repo }) {
   if (!repo) throw new Error('uploadPlan needs the clinic\'s repository')
   const up = files => ['release', 'upload', RELEASE_TAG, ...files, '--repo', repo, '--clobber']
-  return [up(blockmap ? [installer, blockmap] : [installer]), up([list]), up([feed])]
+  // The database package before the list that names it, like the installer.
+  return [up(blockmap ? [installer, blockmap] : [installer]), ...(pkg ? [up([pkg])] : []), up([list]), up([feed])]
 }
 
 export const releaseUrl = (repo, file) => `https://github.com/${repo}/releases/download/${RELEASE_TAG}/${file}`

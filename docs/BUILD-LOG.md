@@ -158,6 +158,160 @@ B1, B2. Tests: 352 files, 4 191 tests green; both typechecks clean.
 
 ---
 
+## Step 2: self-serve step 3, signed database packages and the first install
+
+**Built on `testing`. Two migrations, written, not applied: sql/170, sql/171.**
+Plan: docs/DB-UPDATES-PLAN.md §6 (items 1–6), then
+docs/PLAN-SELF-SERVE-ONBOARDING.md §6.0's first install and §6.3's secrets made
+inside the project. Tests: 356 files, 4 249 tests green; both
+typechecks clean. Nothing deployed, nothing connected to any project.
+
+**Decisions taken as the plan recommends** (DB-UPDATES-PLAN §7, no recorded
+decision): 1, adopt for Dentiks's hand-built database; 2, `wivo-update` reads
+its list from function secrets (`WIVO_BUILD`, `WIVO_RELEASES_REPO`); 3, Edge
+Functions stay a manual deploy (a package with `functions/` is refused); 5, the
+desktop waits for its database (it does not install and run read-only).
+
+**Database packages in the release tool** (scripts/release.mjs, release-lib.mjs)
+- `npm run release -- --clinic <id>` packs `database.json` when sql/ has a
+  migration no listed package has yet (`--database` forces one): every
+  `sql/NNN_*.sql` in order (cumulative) and three read-only checks.
+- **Only three checks go into a package:** `schema_check.sql`,
+  `trigger_check.sql`, `orphan_users.sql`, the ones that find no rows on a
+  healthy database. Left out: `production_check.sql` (production only),
+  `scheduled_jobs.sql` (a report, always rows) and `sign_in_account.sql` (a
+  template). With them, adopt could never pass.
+- `transactionSafe` (moved into shared/release, so the tool and `wivo-update`
+  run the same function) is run on every migration at build and again at
+  sign: refused by name, never stripped, nothing signed.
+- `release:sign`: YubiKey C's update key signs the **manifest first** (its own
+  PIN round, one touch), because the list names the signed package's exact
+  bytes; the package is checked with `wivo-update`'s own `checkPackage`; then
+  the list and the release statement as before. The list gets a `versions`
+  entry: sha256, exact size, `manual_only`, the migrations it brings, the
+  optional `--note`.
+- `release:publish` uploads the installer, the package, `updates.json`, then
+  `latest.yml`, and reads the package back too.
+- Tests (scripts/releaseTool.test.ts): the bytes the key signed are the bytes
+  `checkPackage` verifies; a non-transaction-safe migration is refused before
+  the key is asked; upload order; a refreshed list keeps the package.
+
+**Adopt** (supabase/functions/_shared/wivoUpdate.ts, sql/170 `adopt_approval`)
+- `{ action: 'adopt' }`: the owner, with a code under 5 minutes old, only while
+  there is no instance and the ledger is empty.
+- The newest listed package (or the one asked for) is fetched and checked as
+  for an install; its read-only checks run **first** and must all find
+  nothing; then, in one transaction: the instance (stable), claimed for the
+  owner's clinic; the list and its keys; **one ledger row per migration with
+  the signed manifest's sha256, mode `setup`, nothing run**; the job secret in
+  the Vault; the nightly check scheduled; the adoption in
+  `wivo_update_install` and the clinic's audit log. Refusals are recorded.
+- In the app: Settings → Licence, the database block shows **"Set up database
+  updates"** to the owner while the project is not set up (screenshots:
+  docs/updates-preview/, `npm run updates:shots`).
+- Tests on PGlite with the real migrations and the real checks
+  (wivoUpdate.test.ts, new wivoUpdateSetup.test.ts): who may adopt; a drifted
+  database is refused with nothing written; adopt records every migration with
+  its signed sha256 and runs none; it cannot run twice; **the next package
+  installs only the new migration**.
+
+**Where `wivo-update` reads its list** (`sourcesFromEnv`)
+- `WIVO_BUILD` + `WIVO_RELEASES_REPO`, through the same `updateSourcesFor` /
+  `clinicReleaseSource` as the desktop. Unknown build, a clinic build without
+  a repository, or main's repository: no source (tested). The shared channel
+  (queue step 4) plugs in by config: a build whose sources shared/release
+  knows.
+
+**The desktop waits for its database** (src/main/databaseWait.ts, updater.ts,
+components/DatabaseWait.tsx, sql/170 `ledger_has`)
+- A staged update whose release names a `schema` stays staged: Settings →
+  Updates says "<v> is downloaded and waits for this clinic's database
+  update". The window asks `ledger_has(schema)` every 5 minutes and right after
+  an install; when the database has it, the main process marks it ready and it
+  installs at the next start (or with "Restart and update").
+- A database that is not set up for database updates (no instance), or older
+  than sql/170, does not make anyone wait: as before.
+
+**The nightly check** (sql/170 `wivo_schedule_update_check`): pg_cron, 03:23
+UTC, `{ "action": "check" }` with the job secret (else the Vault's service
+key); scheduled only on an instance: by the migration where one exists, else
+by adopt or the first install.
+
+**Onboarding's additions** (sql/171, wivoUpdate.ts)
+- **The first install** on an empty project: `{ action: 'first_install' }` with
+  `Authorization: Bearer <WIVO_SETUP_SECRET>` (at least 32 characters; nothing
+  else opens it), only when `public` has no table. Every migration in order,
+  then the instance, the ledger, the project's secrets and jobs, in one
+  transaction; then the checks. Returns the project's publishable key, never
+  a secret. sql/052 and 056 run with a stand-in for the pasted key
+  (docs/OPEN-QUESTIONS.md, 4). Tested on an empty PGlite: all migrations, the
+  checks find nothing, refused once done.
+- **Secrets made inside the project** (`wivo_make_secrets`): the functions
+  address, a random job secret (made by the database), and the push key pair
+  (made by `wivo-update`), each only where missing, none returned.
+- **Functions read the Vault:** `send-notifications` takes the push pair from
+  the Vault when it is there (else its function secrets, as Dentiks has them),
+  and accepts the job secret as well as the service key. `wivo-update` accepts
+  the job secret for `check`.
+- **The apps read the public push key** from `vapid_public_key()` (stable),
+  and fall back to the built-in `VITE_VAPID_PUBLIC_KEY`.
+- **Not in this step** (later queue steps): the owner claim (§6.5), the
+  organisation row and audit record of §6.3 step 6, Settings → E-mail (§9),
+  OAuth / Connect Supabase, the platform, function bundles in packages.
+
+**Migrations (written, not applied)**
+- **sql/170_db_packages.sql:** `adopt_approval()`, `ledger_has(file)` (both
+  stable, signed-in users), `wivo_schedule_update_check()` (no app role).
+  Check: sql/maintenance/check-db-packages.sql.
+- **sql/171_project_secrets.sql:** `wivo_make_secrets`,
+  `wivo_first_install_finish` (no app role), `wivo_is_job_secret`,
+  `wivo_push_keys` (the service role only), `vapid_public_key()` (stable,
+  signed-in users). Check: sql/maintenance/check-project-secrets.sql.
+- No new table. Both end with `lock_anon_functions()`. The schema check is
+  regenerated. Nothing changes on a project that is not an instance.
+
+**The security review is the gate** (DB-UPDATES-PLAN §5): nothing of this
+reaches Dentiks before it. Kevin starts it: `/code-review` at its highest
+level over the update path (the files in docs/CLINIC-ROLLOUT.md §6.0), and the
+adversarial run on a fresh empty project with made-up data (never the test
+copy or Dentiks). Findings fixed and re-tested first.
+
+**What Kevin does, in order** (step by step, in Estonian: docs/CLINIC-ROLLOUT.md §6)
+1. **The review** above, including the first install on the fresh project
+   (§6.8): set `WIVO_SETUP_SECRET`, one call, **write down how long it took**
+   (the Edge Function time limit; a baseline if it doesn't fit), delete the
+   secret, call again: refused.
+2. **The test copy:** apply 170, then 171, each on its own, `notify pgrst,
+   'reload schema';`, then the two maintenance checks (all `ok`) and
+   `schema_check.sql` (no rows).
+3. **Deploy to the test copy:** `wivo-update` and `send-notifications`
+   (`--project-ref jhqyvancrzykxhzwnost --no-verify-jwt --use-api`); secrets
+   `WIVO_BUILD=dentiks`, `WIVO_RELEASES_REPO=Wivodent/wivo-dentiks-releases`.
+4. **The next Dentiks release** (from `testing`): the build prints the database
+   package that brings 170 and 171. Apply 170 and 171 to Dentiks by hand
+   before signing (the last time). Sign: the PIN twice, three touches.
+   Publish.
+5. **Adopt the test copy:** `npm run dev:test`, sign in as its owner, Settings
+   → Licence → **Set up database updates**, fresh code. Expect "Database
+   updates are set up"; the block then shows the version, Stable, the list,
+   and "set up" in the history. Read-only checks: the ledger has as many rows
+   as the package has migrations; `wivo-update-check` is scheduled. A worker
+   does not see the button.
+6. **Dentiks:** deploy the same two functions with
+   `--project-ref fwsrnsdrlrlmjfkkkhvp`, the same two secrets; then Dentiks's
+   owner presses **Set up database updates**.
+7. **The next release with a migration (172 on):** do **not** apply it by
+   hand. Publish; the test copy's owner installs "Database update <v>" first
+   (Settings, fresh code), then Dentiks's owner. A Dentiks desktop that
+   downloaded the release first says it waits for the database update, and
+   installs at the first start after Dentiks's owner installed the package.
+
+**Open questions** (docs/OPEN-QUESTIONS.md): 3, read-only checks before an
+install; 4, the first install and sql/052, 056; 5, the test copy's migrations
+through packages (CLAUDE.md's wording).
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

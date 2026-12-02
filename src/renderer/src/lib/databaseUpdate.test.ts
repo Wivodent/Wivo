@@ -39,3 +39,21 @@ describe('what wivo-update answered, in words', () => {
     }
   })
 })
+
+describe('setting up database updates on a database built before them (adopt)', () => {
+  it('offered to the owner only, and only while the project is not set up', async () => {
+    const { offersSetup } = await import('./databaseUpdate')
+    expect(offersSetup({ owner: true, instance: false })).toBe(true)
+    expect(offersSetup({ owner: true, instance: true })).toBe(false)
+    expect(offersSetup({ owner: false, instance: false })).toBe(false)
+    expect(offersSetup(null)).toBe(false)
+  })
+
+  it('its refusals are sentences that name no database command', () => {
+    for (const r of ['not_owner', 'already_set_up', 'checks_found_rows']) {
+      const text = updateReasonText(r)
+      expect(text).not.toContain(r)
+      expect(text).not.toMatch(/sql|migration/i)
+    }
+  })
+})

@@ -59,6 +59,8 @@ const wivoAPI = {
     subscribe<UpdateState>('wivo:update-state', cb),
   /** Install the staged update now instead of at the next launch. */
   installNow: (): Promise<void> => ipcRenderer.invoke('wivo:install-now'),
+  /** The clinic's database has the migration the staged update waits for (lib/databaseWait.ts). */
+  databaseReady: (schema: string): Promise<void> => ipcRenderer.invoke('wivo:database-ready', schema),
   /** Force a check. For Seaded, and for "press this and tell me what it says". */
   checkNow: (): Promise<void> => ipcRenderer.invoke('wivo:check-now'),
   /** Which installer this is and where its updates come from (docs/RELEASE.md). */

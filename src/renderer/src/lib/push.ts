@@ -8,7 +8,35 @@
  */
 import { supabase } from './supabase'
 
-export const VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
+/** The key built into this app (VITE_VAPID_PUBLIC_KEY): used when the clinic's database serves none. */
+export const BUILD_VAPID_PUBLIC_KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
+
+/**
+ * The public key to subscribe with: the clinic's project's own (sql/171
+ * vapid_public_key, made inside the project at its first install,
+ * docs/PLAN-SELF-SERVE-ONBOARDING.md 6.3), else the one built into the app.
+ * send-notifications signs with the matching pair the same way round.
+ */
+export function pickVapidKey(fromDb: { data: unknown; error: unknown }, build: string): string {
+  return !fromDb.error && typeof fromDb.data === 'string' && /^[A-Za-z0-9_-]{87}$/.test(fromDb.data) ? fromDb.data : build
+}
+
+let vapidKey: Promise<string> | null = null
+
+/** Asked once per session; an answer that failed (offline, signed out) is asked again next time. */
+export function vapidPublicKey(): Promise<string> {
+  vapidKey ??= (async () => {
+    try {
+      const { data, error } = await supabase.rpc('vapid_public_key')
+      if (error && error.code !== 'PGRST202') vapidKey = null
+      return pickVapidKey({ data, error }, BUILD_VAPID_PUBLIC_KEY)
+    } catch {
+      vapidKey = null
+      return BUILD_VAPID_PUBLIC_KEY
+    }
+  })()
+  return vapidKey
+}
 
 /** 'lost': this person had it on here, but the browser no longer holds the subscription. */
 export type PushState = 'unsupported' | 'not-configured' | 'denied' | 'off' | 'on' | 'lost'
@@ -127,11 +155,11 @@ export async function syncPushWith(env: PushEnv): Promise<PushState> {
   return 'on'
 }
 
-function browserPushEnv(): PushEnv {
+async function browserPushEnv(): Promise<PushEnv> {
   const supported = pushSupported()
   return {
     supported,
-    configured: !!VAPID_PUBLIC_KEY,
+    configured: supported && !!(await vapidPublicKey()),
     permission: () => Notification.permission,
     subscription: async () => {
       const reg = await navigator.serviceWorker.getRegistration()
@@ -155,22 +183,26 @@ let syncing: Promise<PushState> | null = null
 
 /** This browser's push state, checked against the server and repaired where it can be. One at a time. */
 export function syncPushSubscription(): Promise<PushState> {
-  syncing ??= syncPushWith(browserPushEnv()).finally(() => { syncing = null })
+  syncing ??= browserPushEnv().then(syncPushWith).finally(() => { syncing = null })
   return syncing
 }
 
 /** Must run from a tap (the permission prompt needs one). */
 export async function enablePush(): Promise<PushState> {
   if (!pushSupported()) return 'unsupported'
-  if (!VAPID_PUBLIC_KEY) return 'not-configured'
+  // Asked before the permission prompt, awaited after it: the prompt must come straight from the tap
+  // (an iPhone refuses it after a wait). The switch shows only where a key exists (syncPushSubscription).
+  const key = vapidPublicKey()
   const permission = await Notification.requestPermission()
+  const vapid = await key
+  if (!vapid) return 'not-configured'
   if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off'
   const reg = await navigator.serviceWorker.ready
   // Always a fresh endpoint: one left over from another account on this phone
   // stays theirs (sql/091 refuses it) and is dropped once the push service
   // reports it gone.
   await (await reg.pushManager.getSubscription())?.unsubscribe()
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) })
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapid) })
   const json = sub.toJSON()
   const { error } = await supabase.rpc('save_push_subscription', {
     p_endpoint: json.endpoint, p_p256dh: json.keys?.p256dh, p_auth: json.keys?.auth, p_user_agent: navigator.userAgent,

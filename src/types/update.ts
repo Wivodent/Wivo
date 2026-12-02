@@ -25,6 +25,12 @@ export type UpdateState =
   | { stage: 'downloading'; version: string; percent: number }
   /** Downloaded and staged. Installs at the NEXT launch, not on quit. */
   | { stage: 'ready'; version: string }
+  /**
+   * Downloaded, signed, and staged, but the release needs a migration
+   * (`schema`) the clinic's database has not installed yet: it installs at
+   * the first start after the database update (main/databaseWait.ts).
+   */
+  | { stage: 'waitingDatabase'; version: string; schema: string }
   | { stage: 'installing'; version: string }
   /**
    * Never fatal to the app: the user keeps working on the version they have.

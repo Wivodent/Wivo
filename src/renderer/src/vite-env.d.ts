@@ -56,6 +56,8 @@ interface Window {
       cb: (s: import('../../types/update').UpdateState) => void
     ) => () => void
     installNow: () => Promise<void>
+    /** The clinic's database has the migration a staged update waits for (lib/databaseWait.ts). Older preloads lack it. */
+    databaseReady?: (schema: string) => Promise<void>
     checkNow: () => Promise<void>
     /** Where this installer's updates come from (docs/RELEASE.md). Older preloads lack it. */
     updateInfo?: () => Promise<import('../../types/update').UpdateInfo>

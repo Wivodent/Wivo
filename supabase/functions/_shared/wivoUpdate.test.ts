@@ -269,9 +269,10 @@ describe('the function itself (wivo-update/index.ts)', () => {
   const source = readFileSync(join(__dirname, '..', 'wivo-update', 'index.ts'), 'utf8')
   const config = readFileSync(join(__dirname, '..', '..', 'config.toml'), 'utf8')
 
-  it('pins the roots and the addresses from shared/release, in its own code', () => {
-    expect(source).toContain("import { PINNED_ROOTS, UPDATE_SOURCES } from '../_shared/generated/release.ts'")
-    expect(source).toContain('pinned: PINNED_ROOTS, sources: UPDATE_SOURCES')
+  it('pins the roots from shared/release, in its own code; reads the addresses from its secrets as the desktop does', () => {
+    expect(source).toContain("import { PINNED_ROOTS } from '../_shared/generated/release.ts'")
+    expect(source).toContain('pinned: PINNED_ROOTS, sources: sourcesFromEnv(env)')
+    expect(source).toContain("setupSecret: env('WIVO_SETUP_SECRET') ?? null")
   })
 
   it('has the gateway\'s JWT check off, checks the token through the database, and passes the version on', () => {

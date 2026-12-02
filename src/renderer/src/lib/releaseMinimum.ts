@@ -35,6 +35,10 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   // sql/155: the step pay lines Payroll shows.
   'my_step_pay_lines',
   'open_questions', 'partner_orgs', 'partner_stock', 'pay_settings', 'preview_order_reference', 'team_accounts', 'update_status',
+  // sql/170: may the owner set up database updates; has the database the migration a desktop update waits for.
+  'adopt_approval', 'ledger_has',
+  // sql/171: the public push key the project made for itself.
+  'vapid_public_key',
 ])
 
 /**

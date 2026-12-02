@@ -1,14 +1,25 @@
 /**
- * wivo-update: each clinic's own updater (docs/ARCHITECTURE-INSTANCES.md 5b, 5g).
- *   { action: 'check' }               the project's scheduled job (its service key), or an approver
- *   { action: 'install', version }    an approver, with a code under 5 minutes old
+ * wivo-update: each clinic's own updater (docs/ARCHITECTURE-INSTANCES.md 5b, 5g;
+ * docs/DB-UPDATES-PLAN.md).
+ *   { action: 'check' }                    the project's scheduled job (its job secret or service key), or an approver
+ *   { action: 'install', version }         an approver, with a code under 5 minutes old
+ *   { action: 'adopt', version? }          the owner, with a code under 5 minutes old, once (a database built by hand)
+ *   { action: 'first_install', version? }  the one-time setup secret, once, on an empty project
  *
  * Everything that decides is in ../_shared/wivoUpdate.ts, tested against the
  * real migrations. This file only connects it: the project's own database
  * connection (SUPABASE_DB_URL, which Supabase gives every Edge Function), the
- * network, the pinned roots and the published addresses (shared/release, in
- * this function's own code), and the caller's token, which the database
- * checks (update_approval, sql/120).
+ * network, the pinned roots (shared/release, in this function's own code),
+ * where the signed list is published (its function secrets, sourcesFromEnv),
+ * and the caller's token, which the database checks (update_approval,
+ * sql/120; adopt_approval, sql/170).
+ *
+ * Function secrets (docs/CLINIC-ROLLOUT.md):
+ *   WIVO_BUILD, WIVO_RELEASES_REPO   where the signed list is read, as the desktop of that build reads it;
+ *   WIVO_CHANNEL                     `test` for a test project's new instance, else `stable`;
+ *   WIVO_SETUP_SECRET                a first install only; deleted right after it.
+ * None is a key to anything: the address is not trusted (signatures are), and
+ * the setup secret opens only the first install of an empty project.
  *
  * The gateway's JWT check is OFF (verify_jwt = false in supabase/config.toml;
  * deploy with --no-verify-jwt), as for account-security: the caller's token
@@ -19,8 +30,10 @@
  */
 import postgres from 'npm:postgres@3.4.5'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
-import { handleUpdateRequest, limitedFetcher, type Db } from '../_shared/wivoUpdate.ts'
-import { PINNED_ROOTS, UPDATE_SOURCES } from '../_shared/generated/release.ts'
+import {
+  channelFromEnv, functionsUrlFromEnv, handleUpdateRequest, limitedFetcher, publishableKeyFromEnv, sourcesFromEnv, type Db,
+} from '../_shared/wivoUpdate.ts'
+import { PINNED_ROOTS } from '../_shared/generated/release.ts'
 import { isServiceRequest } from '../_shared/serviceAuth.ts'
 import { APP_ALLOWED_HEADERS, callerVersionHeaders } from '../_shared/appVersion.ts'
 
@@ -57,9 +70,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   })
   try {
     const answer = await handleUpdateRequest(authorization, body, {
-      updater: { db: asDb(sql), fetch: limitedFetcher(fetch), pinned: PINNED_ROOTS, sources: UPDATE_SOURCES },
+      updater: {
+        db: asDb(sql), fetch: limitedFetcher(fetch), pinned: PINNED_ROOTS, sources: sourcesFromEnv(env),
+        channel: channelFromEnv(env), functionsUrl: functionsUrlFromEnv(env),
+      },
       isService: a => isServiceRequest(a, env),
       asUser: fn => asUser.rpc(fn),
+      setupSecret: env('WIVO_SETUP_SECRET') ?? null,
+      publishableKey: publishableKeyFromEnv(env),
     })
     return json(answer.status, answer.body)
   } catch (e) {

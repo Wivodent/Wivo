@@ -45,3 +45,53 @@ wivo-2.0-spec.md or an approved plan.
      build step 4) may use `seq` from the start (its readers are all new
      builds), which is what the plan intends; and whether §8.4's sentence about
      older desktops should be corrected.
+
+3. **Read-only checks before an install** (step 2, database packages)
+   - **Context.** docs/DB-UPDATES-PLAN.md §4 says: "Before each install: the
+     read-only checks also run first, and the install is refused if they
+     already return rows." A package's `schema_check.sql` describes the schema
+     *after* its migrations, so on the database before the install it always
+     finds the new objects missing: every install would be refused.
+   - **Built (conservative default).** The checks run first, as a gate, only
+     where the database must already be exactly what the package builds: the
+     one-time adopt (nothing written unless they find nothing). On an install
+     they run after the migrations, and their row counts are recorded and
+     shown, as before.
+   - **To decide.** Whether an install should also run a pre-check, which would
+     need each package to carry the previous version's schema check (or a
+     check generated for "before this package").
+
+4. **The first install and sql/052, 056** (step 2, onboarding §6.3)
+   - **Context.** sql/052 and sql/056 refuse to run until a person pastes a
+     service key into them (`<SERVICE_ROLE_KEY>`), and 052 points the invoice
+     job at Wivo's old production project. A first install by `wivo-update` has
+     no key to paste and must never be given one. Migrations are never edited
+     (CLAUDE.md).
+   - **Built (conservative default).** The files are not changed. For exactly
+     those two files, and only that literal, `wivo-update` runs them with a
+     stand-in that passes their check and is no key
+     (`eyJ.wivo-first-install.no-key`, wivoUpdate.ts `firstInstallText`), as
+     scripts/fresh-schema.mjs and the test harness already do; the ledger keeps
+     the signed files' sha256. `wivo_first_install_finish()` (sql/171) then
+     removes the stand-in from the Vault and the production-pointing invoice
+     job. A test fails if any other migration contains the placeholder.
+   - **To decide.** Whether this is acceptable for the first install, or
+     whether new clinics should start from a baseline (docs/MIGRATIONS.md §1)
+     that has neither file, which the time limit may require anyway (measure in
+     docs/CLINIC-ROLLOUT.md §6.8).
+
+5. **The test copy's migrations through packages** (step 2)
+   - **Context.** CLAUDE.md: "Kevin applies every migration himself in the
+     Supabase SQL Editor, in order, on the test copy." The work queue asks to
+     adopt the test copy first and install the first database package there,
+     before Dentiks. After the test copy adopts, its migrations would arrive
+     through Settings → Updates (Kevin, as the test copy's owner), not the SQL
+     Editor.
+   - **Built (conservative default).** Nothing in CLAUDE.md changed. The steps
+     (docs/CLINIC-ROLLOUT.md §6) still have Kevin apply 170 and 171 by hand on
+     the test copy; adopting it and installing later packages there is the
+     rehearsal the queue asks for, done by Kevin.
+   - **To decide.** Whether CLAUDE.md's sentence should say "through a signed
+     package installed by Kevin in Settings → Updates, once the test copy has
+     adopted" (Kevin applies it), and whether the test copy should stay on
+     Dentiks's list (`WIVO_BUILD=dentiks`) or get a test channel of its own.

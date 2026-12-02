@@ -1,6 +1,9 @@
 # A clinic's database updates through `wivo-update`: the plan (first: Dentiks)
 
-**Status: a plan only (2026-11-25), no code.** For the next night's build.
+**Status: built on `testing` (2026-12-02, docs/BUILD-LOG.md step 2): §6 items
+1–6, with Kevin's recommended options for decisions 1, 2, 3 and 5. Not deployed
+anywhere; §5's security review is the gate before anything reaches Dentiks
+(docs/CLINIC-ROLLOUT.md §6).** Written as a plan on 2026-11-25.
 Phase 1, parts 2, 3 and 5 of docs/ARCHITECTURE-INSTANCES.md §9, narrowed to
 what Riga needs first. Desktop releases are already signed and automatic
 (docs/RELEASE.md); this is the database's half. Names follow the clinic: the

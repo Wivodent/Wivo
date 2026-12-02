@@ -41,6 +41,9 @@ export function updateReasonText(reason: string): string {
     ledger_missing: 'dbUpdate.reasonHistory',
     out_of_order: 'dbUpdate.reasonHistory',
     not_set_up: 'dbUpdate.reasonHistory',
+    not_owner: 'dbUpdate.reasonNotOwner',
+    already_set_up: 'dbUpdate.reasonAlreadySetUp',
+    checks_found_rows: 'dbUpdate.reasonDatabaseDiffers',
   }
   return known[reason] ? t(known[reason]) : t('dbUpdate.reasonOther', { code: reason })
 }
@@ -64,3 +67,25 @@ export const installDatabaseUpdate = (version: string) => call({ action: 'instal
 
 /** Fetches and checks the list now, instead of at the night's check. */
 export const checkDatabaseUpdates = () => call({ action: 'check' })
+
+/**
+ * Sets up database updates for a database that was built before them
+ * (docs/DB-UPDATES-PLAN.md 2.2): once, by the owner, right after a fresh
+ * code. The clinic's own `wivo-update` checks that the database is exactly
+ * what Wivo's newest signed package builds, then records it, changing
+ * nothing else in it.
+ */
+export const setUpDatabaseUpdates = () => call({ action: 'adopt' })
+
+/** Whether to offer that: the owner, in a project that isn't set up for database updates yet. */
+export function offersSetup(a: { owner?: unknown; instance?: unknown } | null): boolean {
+  return !!a && a.owner === true && a.instance === false
+}
+
+/** sql/170 adopt_approval, as the person: null in a database before it, and without the second factor. */
+export async function fetchSetupApproval(): Promise<{ owner?: unknown; instance?: unknown } | null> {
+  const { data, error } = await supabase.rpc('adopt_approval')
+  if (error?.code === 'PGRST202') return null
+  if (error) throw error
+  return (data as { owner?: unknown; instance?: unknown } | null) ?? null
+}

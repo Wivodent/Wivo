@@ -23,6 +23,17 @@
  *   desktop that may still save (docs/RELEASE.md §6a); `off` removes it. Not given:
  *   the published minimum stays.
  * `--first` on the build and sign steps: nothing is published yet.
+ *
+ * DATABASE PACKAGES (docs/RELEASE.md §5, docs/DB-UPDATES-PLAN.md): when the
+ * release has migrations no published package has, the build also packs
+ * `database.json` (every migration in sql/ and the read-only checks; a
+ * migration that would end the install's transaction is refused, never
+ * stripped), and sign has the update key sign its manifest first (a third
+ * touch, in its own PIN round, because the list names the signed package's
+ * exact bytes), then writes `wivo-update-<version>.json` and lists it.
+ * `--database` on the build: a package even when nothing is new (the
+ * baseline a hand-built database adopts). `--note "…"`: what the approvers
+ * read (optional).
  * `--release-version x.y.z` on sign and publish: another version than package.json's.
  * (In PowerShell npm may drop the `--`; the options still arrive, scripts/clinic-config.mjs cliOptions.)
  *
@@ -40,9 +51,9 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { cliOptions, loadClinic, phoneBranchCommand } from './clinic-config.mjs'
 import {
-  RELEASE_TAG, SIGNERS, SLOTS, appPayload, certificatePayload, indexPayload, keysFor, latestYml,
-  listDays, loadTs, migrationFiles, migrationsAfter, minVersionOption, minimumLine, nextMinimum, releaseUrl, uploadPlan,
-  releaseBranchProblem, versionProblem,
+  RELEASE_TAG, SIGNERS, SLOTS, appPayload, certificatePayload, databaseFiles, databasePlan, indexPayload, keysFor, latestYml,
+  listDays, loadTs, manifestPayload, migrationFiles, migrationsAfter, minVersionOption, minimumLine, nextMinimum, packageEntry,
+  releaseUrl, uploadPlan, releaseBranchProblem, unsafeMigrations, versionProblem,
 } from './release-lib.mjs'
 import { loadRelease } from './yubikey/load-release.mjs'
 import { signStatements } from './yubikey/sign-statements.mjs'
@@ -189,6 +200,16 @@ async function build() {
   let minimum
   try { minimum = nextMinimum({ asked, previous: published?.index, appVersion: version, compareVersions: R.compareVersions }) } catch (e) { fail(e.message) }
 
+  // The database package, before the installer is built: a refused migration stops it here.
+  const migrations = migrationFiles(readdirSync(join(ROOT, 'sql')))
+  const database = databasePlan({ previous: published?.index, migrations, publishedSchema: published?.app?.schema ?? null, force: has('--database') })
+  let packed = null
+  if (database) {
+    try { packed = databaseFiles({ sqlDir: join(ROOT, 'sql'), transactionSafe: R.transactionSafe }) } catch (e) { fail(e.message) }
+  }
+  const note = flag('--note')
+  if (note !== undefined && (!note.trim() || note.length > 2000)) fail('--note must be 1 to 2000 characters')
+
   console.log(`${NAME} release ${version} · ${REPO} · published now: ${published?.app?.version ?? 'nothing'}\n`)
   const r = spawnSync(process.execPath, [join(ROOT, 'scripts/build-clinic.mjs'), '--clinic', clinic.id], { cwd: ROOT, stdio: 'inherit' })
   if (r.status !== 0) process.exit(r.status ?? 1)
@@ -197,7 +218,6 @@ async function build() {
   const exe = join(ROOT, `dist-${clinic.id}`, file)
   if (!existsSync(exe)) fail(`dist-${clinic.id}/${file} is missing after the build`)
   const facts = fileFacts(exe)
-  const migrations = migrationFiles(readdirSync(join(ROOT, 'sql')))
   const schema = migrations[migrations.length - 1]
   const newMigrations = migrationsAfter(migrations, published?.app?.schema ?? null)
 
@@ -208,8 +228,14 @@ async function build() {
   const blockmap = existsSync(`${exe}.blockmap`) ? `${file}.blockmap` : null
   if (blockmap) copyFileSync(`${exe}.blockmap`, join(dir, blockmap))
   writeFileSync(join(dir, 'latest.yml'), latestYml({ version, file, sha512: facts.sha512, size: facts.size, releaseDate: new Date().toISOString() }))
+  if (packed) {
+    writeFileSync(join(dir, 'database.json'), JSON.stringify({
+      version, brings: database.brings, ...(note ? { note } : {}), migrations: packed.migrations, files: packed.files,
+    }) + '\n')
+  }
   writeFileSync(join(dir, 'release.json'), JSON.stringify({
     build: BUILD, version, file, blockmap, ...facts, commit: git('rev-parse', 'HEAD'), branch, schema, new_migrations: newMigrations,
+    database: packed ? { package: R.packageFileName(version), brings: database.brings } : null,
     ...(asked !== undefined ? { min_version: asked } : {}),
     first: !published, previous: published ? { version: published.app?.version ?? null, schema: published.app?.schema ?? null, serial: published.index.serial } : null,
     built_at: new Date().toISOString(),
@@ -219,8 +245,14 @@ async function build() {
   console.log(`  Installer: ${file}\n  SHA-256:   ${facts.sha256}`)
   console.log(`  Database:  this version expects ${schema}`)
   if (!published) console.log(`  First release: ${NAME}'s database must already be at that migration (its baseline). Settings → Database shows it.`)
-  else if (newMigrations.length) console.log(`  NEW since ${published.app?.version}: ${newMigrations.join(', ')}\n  Run them in ${NAME}'s database BEFORE signing (docs/RELEASE.md §5).`)
+  else if (newMigrations.length) console.log(`  NEW since ${published.app?.version}: ${newMigrations.join(', ')}`)
   else console.log(`  No new migrations since ${published.app?.version}.`)
+  if (packed) {
+    console.log(`  Database package ${R.packageFileName(version)}: ${packed.migrations.length} migrations (cumulative) and ${Object.keys(packed.files).length - packed.migrations.length} checks;`)
+    console.log(`    it brings ${database.brings.length ? database.brings.join(', ') : 'nothing new (the baseline to adopt)'}.`)
+    console.log(`    ${NAME}'s owner installs it in Settings → Updates once its database is set up for database updates;`)
+    console.log(`    until then, apply new migrations by hand BEFORE signing (docs/RELEASE.md §5).`)
+  } else if (newMigrations.length) console.log(`  Run them in ${NAME}'s database BEFORE signing (docs/RELEASE.md §5).`)
   console.log(`  ${minimumLine(minimum, published?.index)}`)
   console.log(`\nNext: npm run release:sign ${ON}   (YubiKey C)`)
 }
@@ -265,9 +297,23 @@ async function sign() {
   const problem = versionProblem(published?.app?.version ?? null, version, R.compareVersions)
   if (problem) fail(problem)
 
+  // The database package: checked again on the very bytes about to be signed.
+  const dbFile = join(dir, 'database.json')
+  const database = existsSync(dbFile) ? JSON.parse(readFileSync(dbFile, 'utf8')) : null
+  if (database) {
+    if (database.version !== version || !database.files || !Array.isArray(database.brings)) fail(`${SHOWN}/${version}/database.json is not this release's. Build again.`)
+    const unsafe = unsafeMigrations(database.files, R.transactionSafe)
+    if (unsafe.length) fail(`not transaction-safe: ${unsafe.join(', ')}. Every migration of a package runs inside one transaction. Nothing was signed.`)
+    if ((published?.index.versions ?? []).some(e => e.version === version)) fail(`the published list already names a database package ${version}. Nothing was signed.`)
+  }
+
   if (rel.new_migrations.length) {
     console.log(`\nThis release needs these migrations in ${NAME}'s database:\n  ${rel.new_migrations.join('\n  ')}`)
-    if (!has('--migrations-applied') && !(await confirm(`Are they applied in ${NAME}'s database (after the test copy)? Type yes: `))) {
+    if (database) {
+      console.log(`They come in database package ${version}. Once ${NAME}'s database is set up for database updates`)
+      console.log(`(Settings → Updates), its owner installs the package there; its desktops wait for it. Until then, apply them by hand.`)
+    }
+    if (!has('--migrations-applied') && !(await confirm(`Is ${NAME}'s database ready for them (set up for database updates, or applied by hand after the test copy)? Type yes: `))) {
       fail("apply them first (docs/RELEASE.md §5). Nothing was signed.")
     }
   }
@@ -279,11 +325,32 @@ async function sign() {
     minimum = nextMinimum({ asked: asked !== undefined ? asked : rel.min_version, previous: published?.index, appVersion: version, compareVersions: R.compareVersions })
   } catch (e) { fail(e.message) }
 
+  // First the package's manifest (update key, one touch): the list must name the signed package's exact bytes.
+  let pkg = null
+  let entry = null
+  if (database) {
+    const manifest = manifestPayload({ keyId: keys.update.id, version, now, files: database.files, fromMin: R.FROM_ANY })
+    const pm = await R.prepare('manifest', manifest)
+    const migrationCount = manifest.files.filter(f => f.path.startsWith('migrations/')).length
+    console.log(`\nDatabase package ${version}: ${migrationCount} migrations (cumulative), ${manifest.files.length - migrationCount} checks; new: ${database.brings.join(', ') || 'none'}.`)
+    const ms = signOnKey(letter, [{ id: 'manifest', label: `Database package ${version}, ${manifest.files.length} files (update key)`, slot: SLOTS.update, bytes: pm.statement, publicKey: keys.update.publicKey, keyId: keys.update.id }])
+    const packaged = { manifest: R.assemble('manifest', pm.payloadB64, ms.get('manifest')), certificates: trust.certificates, files: database.files }
+    const bytes = Buffer.from(JSON.stringify(packaged))
+    // wivo-update's own check, on these bytes.
+    const checked = await R.checkPackage(JSON.parse(bytes.toString('utf8')), await R.trustFrom(trust.roots, []), now, 'stable', bytes.length)
+    if (!checked.ok) fail(`the signed package does not pass wivo-update's own check (${checked.reason}). Nothing was written.`)
+    pkg = { file: R.packageFileName(version), bytes }
+    entry = packageEntry({ manifest, file: pkg.file, bytes, note: database.note, brings: database.brings })
+  }
+
   const app = appPayload({ keyId: keys.app.id, version, file: rel.file, sha512: rel.sha512, size: rel.size, schema: rel.schema, now, build: BUILD })
-  const index = indexPayload({
-    keyId: keys.update.id, serial: (published?.index.serial ?? 0) + 1, now, days,
-    app: { version, file: rel.file, sha512: rel.sha512, size: rel.size }, previous: published?.index, minVersion: minimum,
-  })
+  let index
+  try {
+    index = indexPayload({
+      keyId: keys.update.id, serial: (published?.index.serial ?? 0) + 1, now, days,
+      app: { version, file: rel.file, sha512: rel.sha512, size: rel.size }, previous: published?.index, minVersion: minimum, database: entry,
+    })
+  } catch (e) { fail(`${e.message}. Nothing was written.`) }
   const pi = await R.prepare('index', index)
   const pa = await R.prepare('app', app)
   console.log(`\nWhat is signed:\n  Wivo ${version} for ${BUILD}, commit ${rel.commit.slice(0, 10)}\n  ${rel.file}, ${rel.size} bytes\n  SHA-256 ${rel.sha256}\n  list serial ${index.serial}, expires ${index.expires}\n  ${minimumLine(minimum, published?.index)}`)
@@ -298,8 +365,13 @@ async function sign() {
   }
   const ok = await appAccepts(list, version, facts, published)
   if (!ok.ok) fail(`the signed release does not pass the app's own check (${ok.reason}). Nothing was written.`)
+  if (pkg) {
+    const listed = R.checkListed(index, version, entry.sha256, pkg.bytes.length)
+    if (!listed.ok) fail(`the list does not name the package as signed (${listed.reason}). Nothing was written.`)
+    writeFileSync(join(dir, pkg.file), pkg.bytes)
+  }
   writeFileSync(join(dir, 'updates.json'), JSON.stringify(list, null, 2) + '\n')
-  console.log(`\nSigned, and checked with the app's own code: ${SHOWN}/${version}/updates.json\nNext: npm run release:publish ${ON}`)
+  console.log(`\nSigned, and checked with the app's own code: ${SHOWN}/${version}/updates.json${pkg ? ` and ${pkg.file}` : ''}\nNext: npm run release:publish ${ON}`)
 }
 
 // ─── publish ──────────────────────────────────────────────────────────────────
@@ -313,7 +385,7 @@ async function readBack(files) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const wrong = []
     for (const [name, path] of files) {
-      const got = await fetchPublished(name, 2 * 1024 * 1024)
+      const got = await fetchPublished(name, Math.max(2 * 1024 * 1024, statSync(path).size + 1))
       if (!got || Buffer.compare(Buffer.from(got), readFileSync(path)) !== 0) wrong.push(name)
     }
     if (!wrong.length) return true
@@ -333,6 +405,18 @@ async function publish() {
   if (!signed) fail('updates.json is not a list')
   const published = await readPublished()
 
+  // The signed database package, when this release has one: uploaded before the list that names it,
+  // and only when that list names exactly these bytes.
+  const pkgPath = refresh ? null : join(dir, R.packageFileName(version))
+  const packageFiles = pkgPath && existsSync(pkgPath) ? [[R.packageFileName(version), pkgPath]] : []
+  if (packageFiles.length) {
+    const t = await R.trustFrom(trust.roots, R.listedRevocations(signed.index))
+    const idx = await R.checkSigned('index', signed.index, signed.certificates, t, new Date())
+    const bytes = readFileSync(pkgPath)
+    const listed = idx.ok ? R.checkListed(idx.payload, version, sha('sha256', bytes, 'hex'), bytes.length) : { ok: false, reason: idx.reason }
+    if (!listed.ok) fail(`${R.packageFileName(version)} is not what updates.json names (${listed.reason}): sign again`)
+  }
+
   let rel = null
   if (!refresh) {
     rel = JSON.parse(readFileSync(join(dir, 'release.json'), 'utf8'))
@@ -340,7 +424,7 @@ async function publish() {
     if (facts.sha512 !== rel.sha512) fail(`${rel.file} has changed since it was signed`)
     const already = published && published.list.index === signed.index
     if (has('--check')) {
-      console.log((await readBack([['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])) ? 'Published, and the same as here.' : 'Not the same yet.')
+      console.log((await readBack([...packageFiles, ['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])) ? 'Published, and the same as here.' : 'Not the same yet.')
       return
     }
     if (!already) {
@@ -363,14 +447,14 @@ async function publish() {
 
   const plan = refresh
     ? [['release', 'upload', RELEASE_TAG, list, '--repo', REPO, '--clobber']]
-    : uploadPlan({ installer: join(dir, rel.file), blockmap: rel.blockmap ? join(dir, rel.blockmap) : null, list, feed: join(dir, 'latest.yml'), repo: REPO })
+    : uploadPlan({ installer: join(dir, rel.file), blockmap: rel.blockmap ? join(dir, rel.blockmap) : null, pkg: packageFiles[0]?.[1] ?? null, list, feed: join(dir, 'latest.yml'), repo: REPO })
   for (const argv of plan) {
     console.log(`gh ${argv.slice(0, 3).join(' ')} ${argv.slice(3, -3).map(p => p.split(/[\\/]/).pop()).join(' ')}`)
     if (gh(argv).status !== 0) fail('the upload stopped (above says why). Run the same command again: uploads replace what is there.')
   }
 
   console.log('\nReading it back from the public address…')
-  const same = await readBack(refresh ? [['updates.json', list]] : [['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])
+  const same = await readBack(refresh ? [['updates.json', list]] : [...packageFiles, ['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])
   if (!refresh) {
     console.log(`\n${same ? 'Published' : 'Uploaded'}: Wivo ${version} for ${NAME}.`)
     console.log(`  Installer: ${releaseUrl(REPO, rel.file)}\n  SHA-256:   ${rel.sha256}`)

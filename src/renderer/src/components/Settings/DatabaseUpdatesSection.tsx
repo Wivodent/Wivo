@@ -13,6 +13,7 @@ import { format } from 'date-fns'
 import { DatabaseZap, RefreshCw } from 'lucide-react'
 import { useUpdateStatus } from '../../hooks/useUpdateStatus'
 import { checkDatabaseUpdates, updateReasonText } from '../../lib/databaseUpdate'
+import { DatabaseSetupSection } from './DatabaseSetupSection'
 import { t, dateLocale } from '@/lib/i18n'
 
 const when = (iso: string) => format(new Date(iso), 'd MMM yyyy HH:mm', { locale: dateLocale })
@@ -22,7 +23,9 @@ export function DatabaseUpdatesSection() {
   const qc = useQueryClient()
   const [checking, setChecking] = useState(false)
   const [answer, setAnswer] = useState<string | null>(null)
-  if (!status) return null
+  // Not an instance yet: the owner may set database updates up (a database built before them).
+  if (!status) return <DatabaseSetupSection />
+
 
   async function checkNow() {
     setChecking(true)
@@ -76,7 +79,8 @@ export function DatabaseUpdatesSection() {
               <li key={n} className="text-ink">
                 <span className="text-ink-muted tabular-nums">{when(i.at)}</span>{' · '}
                 {i.from ? `${i.from} → ` : ''}{i.to}{' · '}
-                {i.result === 'installed' ? t('dbUpdate.resultInstalled') : i.result === 'failed' ? t('dbUpdate.resultFailed') : t('dbUpdate.resultRefused')}
+                {i.mode === 'setup' && i.result === 'installed' ? t('dbUpdate.resultSetUp')
+                  : i.result === 'installed' ? t('dbUpdate.resultInstalled') : i.result === 'failed' ? t('dbUpdate.resultFailed') : t('dbUpdate.resultRefused')}
                 {i.by ? ` · ${i.by}` : i.mode === 'automatic' ? ` · ${t('dbUpdate.automatic')}` : ''}
                 {i.reason ? <span className="text-ink-muted"> · {updateReasonText(i.reason)}</span> : null}
               </li>

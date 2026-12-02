@@ -241,11 +241,31 @@ interface PendingPush {
  * an hour (pending_pushes). Twenty phones at a time, ten seconds each at most.
  */
 export const PUSH_BATCH = 500
-async function sendPushes(deps: SenderDeps, dry: boolean): Promise<SenderResult['pushes']> {
+
+/** The contact the push services see when no VAPID_SUBJECT is set (a project set up without function secrets). */
+export const DEFAULT_VAPID_SUBJECT = 'https://wivodent.com'
+
+/**
+ * The push key pair: the one the project made in its own Vault at its first
+ * install (sql/171 wivo_push_keys, onboarding 6.3), else the function
+ * secrets, as every project set up by hand has them. The apps read the
+ * public key the same way round (vapid_public_key, else the built-in one),
+ * so the pair that signs is the pair the phones subscribed with.
+ */
+async function pushKeys(deps: SenderDeps): Promise<{ pub: string; priv: string; subject: string } | null> {
+  const subject = deps.env('VAPID_SUBJECT') || DEFAULT_VAPID_SUBJECT
+  const { data, error } = await deps.rpc('wivo_push_keys', {})
+  const vault = !error && data && typeof data === 'object' && !Array.isArray(data) ? data as { public?: unknown; private?: unknown } : null
+  if (typeof vault?.public === 'string' && typeof vault.private === 'string') return { pub: vault.public, priv: vault.private, subject }
   const pub = deps.env('VAPID_PUBLIC_KEY')
   const priv = deps.env('VAPID_PRIVATE_KEY')
-  const subject = deps.env('VAPID_SUBJECT')
-  if (!pub || !priv || !subject) return { sent: 0, gone: 0, error: 'VAPID keys not set' }
+  return pub && priv && deps.env('VAPID_SUBJECT') ? { pub, priv, subject } : null
+}
+
+async function sendPushes(deps: SenderDeps, dry: boolean): Promise<SenderResult['pushes']> {
+  const keys = await pushKeys(deps)
+  if (!keys) return { sent: 0, gone: 0, error: 'VAPID keys not set' }
+  const { pub, priv, subject } = keys
   const { data, error } = await deps.rpc('pending_pushes', { p_limit: PUSH_BATCH })
   if (error) return { sent: 0, gone: 0, error: error.message }
   const rows = (data ?? []) as PendingPush[]

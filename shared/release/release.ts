@@ -808,6 +808,29 @@ export function checkListed(
   return { ok: true, entry }
 }
 
+/**
+ * A migration must run inside the install's one transaction (5b): no
+ * statement that ends it, starts another, or can't run in one. The release
+ * tool refuses these before signing (scripts/release.mjs), and `wivo-update`
+ * refuses them again before running: the same function in both. Dollar-quoted
+ * bodies and comments are skipped, so PL/pgSQL's own BEGIN and END don't
+ * count. A refused migration is never "cleaned": it is fixed in a new file.
+ */
+export function transactionSafe(sql: string): boolean {
+  const code = sql
+    .replace(/\$([A-Za-z_]*)\$[\s\S]*?\$\1\$/g, ' ')
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/'(?:[^']|'')*'/g, "''")
+  return !/\b(commit|rollback|savepoint|vacuum|concurrently)\b|\bbegin\s*(;|transaction\b|work\b|isolation\b)|\bstart\s+transaction\b|\balter\s+system\b|\bcreate\s+database\b|\bdrop\s+database\b/i.test(code)
+}
+
+/** The oldest version a cumulative package updates from: any, because the ledger decides what runs (planInstall). */
+export const FROM_ANY = '0.0.0'
+
+/** A database package's file name next to the list: `wivo-update-<version>.json`. */
+export const packageFileName = (version: string): string => `wivo-update-${version}.json`
+
 // ─── Planning an install ──────────────────────────────────────────────────────
 
 /** A migration this database has applied (sql/119 wivo_schema_migration). */
