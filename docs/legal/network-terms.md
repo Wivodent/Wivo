@@ -19,7 +19,7 @@ Wivo Network lets dental technicians, doctors, clinics and labs ("users") find d
 **What Wivo never holds:**
 
 - **Your orders, files, messages, prices and ratings go directly from your browser to the clinic you send them to.** They are stored in that clinic's own database, which runs in the clinic's own account.
-- **Wivo's systems never receive or store order content, messages, files or file names, and Wivo cannot read them.**
+- **Wivo's servers never receive or store the content of your orders, messages, files or file names.** They travel from your browser straight to the clinic's own database. Wivo's software runs on your device and in the clinic's own systems, and Wivo has access to a clinic's database only during its setup and during support the clinic asks for.
 
 ### Who stores what
 
@@ -94,7 +94,7 @@ Wivo Network is provided "as is", to the extent the law allows.
 
 ## 10. Suspension and ending
 
-- You may stop using Wivo Network at any time. To delete your account, write to [CONTACT EMAIL].
+- You may stop using Wivo Network at any time. To delete your account, write to privacy@wivodent.com.
 - We may suspend or close an account that breaks these terms, puts the service or other users at risk, or that the law requires us to stop. Where we can, we tell you first and give the reason.
 - When your account is deleted, the clinics you sent orders to keep their own records, as their own business records.
 
@@ -108,6 +108,6 @@ These terms are governed by the law of the Republic of Estonia. Disputes are set
 
 ## 13. Contact
 
-Treial OÜ, Laada tn 8-1, 44310 Rakvere, Estonia, [CONTACT EMAIL].
+Treial OÜ, Laada tn 8-1, 44310 Rakvere, Estonia, privacy@wivodent.com.
 
 How we handle personal data is described in the Wivo Network Privacy Notice.

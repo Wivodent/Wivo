@@ -13,7 +13,7 @@ Version 2026-11-draft. Effective from [EFFECTIVE DATE].
 **Between**
 
 - **The clinic** (controller): [CLINIC NAME], registry code [CLINIC REG CODE], [CLINIC ADDRESS], represented by [NAME, ROLE].
-- **Wivo** (processor): Treial OÜ, registry code 16401540, Laada tn 8-1, 44310 Rakvere, Estonia, treialbusiness@gmail.com, represented by Kevin Treial, Member of the Management Board.
+- **Wivo** (processor): Treial OÜ, registry code 16401540, Laada tn 8-1, 44310 Rakvere, Estonia, privacy@wivodent.com, represented by Kevin Treial, Member of the Management Board.
 
 This agreement is part of the Wivo licence agreement between the parties and meets Article 28 of the General Data Protection Regulation (EU) 2016/679 ("GDPR").
 
@@ -23,8 +23,8 @@ This agreement is part of the Wivo licence agreement between the parties and mee
 - The Wivo app runs on the clinic's own computers and phones, signed in as the clinic's own people, and talks to the clinic's project directly.
 - **What Wivo Network holds:** Wivo Network (operated by Wivo) holds only Network user accounts, the clinic directory and connection states, and (proposed) the order summary in section 2a. None of it is patient data.
 - **What goes to the clinic's project:** orders, files, file names and messages from Network users go from their browser directly to the clinic's project. The same is true of the clinic's answers, notices, ratings and invoices.
-- **Wivo's systems never receive or store order content, messages or files.** That includes the Network and Wivo's hosting of the web app's files. Wivo cannot read them.
-- **[LAWYER]** Is this promise worded rightly? Wivo ships the code that runs in the browser and in the clinic's server functions, and has administrator access during setup (section 2).
+- **Wivo's servers never receive or store the content of your orders, messages, files or file names.** They travel from your browser straight to the clinic's own database. Wivo's software runs on your device and in the clinic's own systems, and Wivo has access to a clinic's database only during its setup and during support the clinic asks for. That includes the Network and Wivo's hosting of the web app's files.
+- Proposed answer to question 34: worded as above, without "Wivo cannot read them", because Wivo ships the code that runs in the browser and in the clinic's server functions, and has administrator access during setup (section 2).
 - **The clinic and its Network clients** handle patient data in orders under the Wivo Network Connection Terms (network-connection-terms.md). Wivo is not a party to them.
 
 ## 1a. Who stores what
@@ -142,11 +142,10 @@ Liability follows the licence agreement and GDPR article 82. This agreement is g
 
 | Sub-processor | What for | Where | Transfer safeguard |
 |---|---|---|---|
-| Supabase, Inc. | Wivo Network database, sign-in and server functions; the pass that tells the clinic who a Network user is | EU, Frankfurt (Germany) | EU–US Data Privacy Framework or Standard Contractual Clauses: US company |
+| Supabase Pte. Ltd. (Singapore); Supabase, Inc. (USA) gives it technical support | Wivo Network database, sign-in and server functions; the pass that tells the clinic who a Network user is | EU, Frankfurt (Germany) | Standard Contractual Clauses (access from Singapore and the United States) |
 | Cloudflare, Inc. | Serving the files of the clinic's phone and /network web app (Cloudflare Pages); sees page requests and IP addresses, not the clinic's data | Global network | EU–US Data Privacy Framework or Standard Contractual Clauses: US company |
-| GitHub, Inc. | Hosting Wivo's signed update packages and desktop releases; no clinic data | United States / global | EU–US Data Privacy Framework or Standard Contractual Clauses |
 
-Not sub-processors of Wivo (the clinic's own contracts): the clinic's Supabase organisation and project; Resend (notice e-mails); the clinic's mail host (invoice e-mails).
+Not sub-processors of Wivo: GitHub, which only hosts Wivo's signed update packages and holds no clinic data; and, as the clinic's own contracts, the clinic's Supabase organisation and project; Resend (notice e-mails); the clinic's mail host (invoice e-mails).
 
 ## Annex 3: Technical and organisational measures
 

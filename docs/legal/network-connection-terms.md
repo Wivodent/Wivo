@@ -51,18 +51,17 @@ Version 2026-12-draft. Effective from [EFFECTIVE DATE].
 
 **What Wivo never receives:**
 
-- **Wivo's systems never receive or store** order content, messages, files or
-  file names.
+- **Wivo's servers never receive or store** the content of orders, messages,
+  files or file names.
 - **How they travel:** they go from the sender's browser straight to the
   clinic's own database and storage, which is in the clinic's own Supabase
   account.
-- **Wivo has no access** to that database after the clinic's setup.
+- **Wivo's software** runs on the user's device and in the clinic's own
+  systems. Wivo has access to a clinic's database only during its setup and
+  during support the clinic asks for.
 
-**[LAWYER]:** Is the promise worded rightly?
-
-- Wivo ships the code that runs in the browser.
-- Wivo has administrator access during setup.
-- AUDIT-NETWORK-DATA 7.6 has the details.
+Proposed answer to question 34: the wording above. AUDIT-NETWORK-DATA 7.6 has
+the details.
 
 ## 3. Roles for patient data
 
@@ -129,11 +128,13 @@ Version 2026-12-draft. Effective from [EFFECTIVE DATE].
 - **While connected:** the clinic keeps orders, messages, files and ratings
   as its own records.
 - **After the connection ends:** the clinic keeps them for as long as the law
-  requires it to keep them, and no longer than [RETENTION PERIOD].
-  - **[LAWYER]:** the period. MDR gives at least 10 or 15 years for the
-    device documentation. Accounting law gives 7 years for invoices in
-    Estonia, and [LV] in Latvia. What applies to messages and photos that are
-    not part of the device documentation?
+  requires it to keep them, and no longer than these periods:
+  - **Device documentation (MDR):** 10 years, and 15 years for implantable
+    devices.
+  - **Other content (messages, photos):** 3 years after the connection ends.
+  - **Invoices:** 7 years in Estonia; in Latvia at least 5 years for source
+    documents and 10 years for accounting registers.
+  - **[LAWYER]:** confirm the periods, above all the 3 years.
 - **Afterwards:** when the period ends, the clinic deletes the data, or
   removes the patient reference from it.
   - **Today:** Wivo deletes nothing automatically, so this is the clinic's
@@ -174,7 +175,7 @@ Version 2026-12-draft. Effective from [EFFECTIVE DATE].
   counts only.
 - **When it is offered:** before a connection ends, whoever ends it, and
   before a clinic stops taking orders through Wivo Network. Notice is given
-  [NOTICE PERIOD] ahead.
+  30 days ahead.
 - **[LAWYER]:** the period. Is the export enough to meet an access or
   portability request (art. 15 and 20) from the client?
 
@@ -194,7 +195,7 @@ Version 2026-12-draft. Effective from [EFFECTIVE DATE].
 ## 10. Security incidents
 
 - **Notice between the parties:** each party tells the other without undue
-  delay, and within [48] hours of becoming aware, of a personal data breach
+  delay, and within 48 hours of becoming aware, of a personal data breach
   that affects the data of orders between them.
   - **What the notice says:** what happened, which data and which orders, and
     what is being done.
@@ -266,7 +267,7 @@ agreement)?
     parties agree otherwise;
   - §6 to §10 continue to apply to what was exchanged.
 - **When the clinic stops using Wivo or Wivo Network:** it gives its clients
-  the copy in §8, or the chance to make it, [NOTICE PERIOD] before.
+  the copy in §8, or the chance to make it, 30 days before.
 - **When Wivo closes an account or Wivo Network:** the clinic's records stay
   in the clinic's own database.
 
