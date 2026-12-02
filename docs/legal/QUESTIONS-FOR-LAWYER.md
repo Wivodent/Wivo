@@ -133,7 +133,7 @@ remain. Each has our proposed position; please confirm or change it.
     SMTP set for the Network). Should we list it separately, or move to our own
     mail provider before launch?
 
-    **Proposed answer:** Supabase's built-in sender is for testing only. Replace it with Wivo's own e-mail service before launch and name it in the notice. Do not claim "Wivo sees no data" meanwhile: the Network's accounts are Wivo's own data.
+    **Proposed answer:** Supabase's built-in sender is for testing only. Replace it with Wivo's own e-mail service before launch and name it in the notice. This does not break "Wivo never sees your data": Network accounts are Wivo's own data, not clinic data.
 16. **GitHub** hosts update packages and releases (no clinic data). Does it
     belong in Annex 2?
 
@@ -236,7 +236,7 @@ network-privacy.md and clinic-dpa.md.
     - May the clinic switch it off?
     - For how long must it last?
 
-    **Proposed answer:** A contractual promise, not a right: art. 15 gives a copy, not a portal. The clinic may switch it off. It lasts as long as the clinic keeps the data (Connection Terms 6).
+    **Proposed answer:** A contractual promise, not a right: art. 15 gives a copy, not a portal. The clinic may switch it off, provided it gives the client a copy on request (Connection Terms 8). It lasts as long as the clinic keeps the data (Connection Terms 6).
 32. **"Download my orders".**
     - Does it meet an access or portability request (art. 15 and 20)?
     - What notice must a clinic give its clients before it stops using Wivo
@@ -250,7 +250,7 @@ network-privacy.md and clinic-dpa.md.
     - Is the summary free of personal data about patients?
     - What happens to it when a clinic leaves the Network?
 
-    **Proposed answer:** Wivo's side: contract with the user (the history is part of the service). Clinic's side: its own choice (off by default) and the Connection Terms. The confirmed price is known to the client, so it is not a secret against the client. The summary holds no patient data by design. When a clinic leaves, the summary stays as the user's history until the account is deleted.
+    **Proposed answer:** Wivo's side: contract with the user (the history is part of the service). Clinic's side: its own choice (off by default) and the Connection Terms. The confirmed price is the clinic's business information, so sending it to Wivo needs the clinic's explicit opt-in, which is off by default. The summary holds no patient data by design. When a clinic leaves, the summary stays as the user's history until the account is deleted.
 34. **The wording "Wivo never stores or sees order content".**
     - Is it right while Wivo ships the code that runs in the browser and has
       administrator access during setup?
