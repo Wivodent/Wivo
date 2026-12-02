@@ -50,12 +50,18 @@ export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too'
       </button>
       {open && (
         <MouthMapDialog onClose={() => setOpen(false)}>
-          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={jobMapRow} noGroupLegend />
+          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={jobMapRow} noGroupLegend fill />
         </MouthMapDialog>
       )}
     </>
   )
 }
+
+/** The dialog: the window's height less the margin, a column on a phone, map and items side by side from lg. */
+export const MOUTH_MAP_DIALOG =
+  'card relative flex w-full flex-col overflow-y-auto p-4 shadow-panel h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] lg:h-[calc(100dvh-4rem)]'
+/** The map is 962 x 1296 (lib/mouthMap): at the dialog's height it is ~0.7 of it wide; 60% of the dialog. */
+export const MOUTH_MAP_DIALOG_MAX_WIDTH = 'min(1280px, calc((100dvh - 4rem) * 1.2))'
 
 function MouthMapDialog({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -65,10 +71,14 @@ function MouthMapDialog({ children, onClose }: { children: React.ReactNode; onCl
     return () => { back?.focus?.() }
   }, [])
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/30 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/30 p-2 sm:p-4 lg:p-8" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      {/* As tall as the window allows, always (Kevin, 2026-12-02): the map fits
+          itself to the height of this box, so the box may not take the height of
+          what is in it. Wide enough for the map at that height to be ~60% of it. */}
       <div ref={ref} role="dialog" aria-modal="true" aria-label={t('jobDetail.mouthMap')}
         onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
-        className="card relative w-full max-w-[960px] max-h-[90vh] overflow-y-auto p-4 shadow-panel">
+        style={{ maxWidth: MOUTH_MAP_DIALOG_MAX_WIDTH }}
+        className={MOUTH_MAP_DIALOG}>
         <button type="button" onClick={onClose} aria-label={t('flow.close')}
           className="absolute right-3 top-3 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <X size={18} />

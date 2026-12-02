@@ -12,7 +12,7 @@ vi.mock('@/stores/useSettings', () => ({
   useToothChart: () => 28,
 }))
 
-const { JobMouthMapButton, jobMapRow, MOUTH_MAP_BUTTON } = await import('./JobMouthMap')
+const { JobMouthMapButton, jobMapRow, MOUTH_MAP_BUTTON, MOUTH_MAP_DIALOG } = await import('./JobMouthMap')
 const { CaseMapView } = await import('../Network/CaseMapView')
 
 /** The job from the test copy: a crown on 13 and an implant bridge 12–21. */
@@ -73,6 +73,32 @@ describe('the Mouth map dialog\'s legend', () => {
   it('the job page passes it', async () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
-    expect(readFileSync(join(__dirname, 'JobMouthMap.tsx'), 'utf8')).toContain('row={jobMapRow} noGroupLegend />')
+    expect(readFileSync(join(__dirname, 'JobMouthMap.tsx'), 'utf8')).toContain('row={jobMapRow} noGroupLegend fill />')
+  })
+})
+
+// Kevin, 2026-12-02: the map was ~280 px wide in a 960 px dialog. It is the
+// main thing: ~60% of the width, as tall as the window; the items beside it.
+describe('the size of the Mouth map dialog', () => {
+  const grid = (html: string) => html.match(/<div class="(lg:grid[^"]*)"/)?.[1] ?? ''
+  it('fill: the map 3 parts, the items 2, one row as tall as the dialog, the items scroll on their own', () => {
+    const html = renderToStaticMarkup(<CaseMapView kase={testJob()} toothChart={28} title="Mouth map" card={false} row={jobMapRow} noGroupLegend fill />)
+    expect(grid(html)).toContain('lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')
+    expect(grid(html)).toContain('lg:grid-rows-[minmax(0,1fr)]')
+    expect(html).toMatch(/<ul class="[^"]*lg:overflow-y-auto/)
+    // An order page keeps its own layout.
+    const order = renderToStaticMarkup(<CaseMapView kase={testJob()} toothChart={28} title="Order" row={jobMapRow} />)
+    expect(grid(order)).toContain('lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]')
+  })
+  it('nothing around the map scrolls: overflow-x auto would make overflow-y auto, and the map would fit itself to it', () => {
+    const html = renderToStaticMarkup(<CaseMapView kase={testJob()} toothChart={28} title="Mouth map" card={false} row={jobMapRow} noGroupLegend fill />)
+    const upToChart = html.slice(0, html.indexOf('data-chart='))
+    expect(upToChart).not.toMatch(/overflow-(x|y)?-?(auto|scroll)/)
+  })
+  it('the dialog is as tall as the window, not as tall as what is in it', () => {
+    const cls = MOUTH_MAP_DIALOG.split(' ')
+    expect(cls).toContain('lg:h-[calc(100dvh-4rem)]')
+    expect(cls).toContain('h-[calc(100dvh-1rem)]')
+    expect(cls.some(c => c.startsWith('max-h-'))).toBe(false)
   })
 })

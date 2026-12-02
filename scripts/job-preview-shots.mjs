@@ -40,6 +40,10 @@ const SHOTS = [
   { name: 'settings-search', query: '?page=settings&theme=contrast', steps: [], type: ['input[type=search]', 'vat'], scroll: 'main .overflow-y-auto' },
   { name: 'payexport-light', query: '?page=payexport&theme=hele', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
   { name: 'payexport-contrast', query: '?page=payexport&theme=contrast', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
+  // The Mouth map dialog (2026-12-02): as the window shows it, a desktop, a laptop and a phone.
+  { name: 'mouthmap-desktop', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1920, 1080] },
+  { name: 'mouthmap-laptop', query: '?theme=contrast', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
+  { name: 'mouthmap-phone', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [390, 844], mobile: true },
 ]
 
 const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
@@ -88,8 +92,8 @@ try {
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
   for (const shot of SHOTS) {
-    const [w, h] = [1280, 900]
-    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+    const [w, h] = shot.size ?? [1280, 900]
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })
     await send('Page.navigate', { url: `${base}${shot.query}` })
     await run(`for (let i = 0; i < 100; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await settle()
@@ -98,6 +102,15 @@ try {
     if (shot.type) await run(`const el = document.querySelector(${JSON.stringify(shot.type[0])}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(shot.type[1])}); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return true`)
     if (shot.dialog) await run(`for (let i = 0; i < 60; i++) { if (document.querySelector('[role=dialog]')) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
+    // A shot with its own size is the window as it is (a dialog as tall as the window).
+    if (shot.size) {
+      await settle()
+      const png = await send('Page.captureScreenshot', { format: 'png' })
+      const file = join(OUT, `${shot.name}.png`)
+      writeFileSync(file, Buffer.from(png.result.data, 'base64'))
+      console.log(file)
+      continue
+    }
     // The whole page, not only the window: the window made as tall as the page.
     const area = JSON.stringify(shot.scroll ?? '.job-page')
     const height = Math.max(h, Math.ceil(Number(await run(`const s = document.querySelector(${area}); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : document.documentElement.scrollHeight`)) || h))

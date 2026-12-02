@@ -26,7 +26,7 @@ export interface CaseMapRow {
   price?: number | null
 }
 
-export function CaseMapView({ kase, toothChart, row, title, footer, card = true, noGroupLegend = false }: {
+export function CaseMapView({ kase, toothChart, row, title, footer, card = true, noGroupLegend = false, fill = false }: {
   kase: CaseState
   toothChart: 28 | 32
   row: (item: CaseItem, n: number) => CaseMapRow
@@ -37,19 +37,32 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true,
   card?: boolean
   /** No incisor / canine legend under the map: the items beside it are the legend (the job page, as the patient card). */
   noGroupLegend?: boolean
+  /**
+   * Fills a dialog of fixed height (the job page's Mouth map, Kevin
+   * 2026-12-02): on a wide screen the map takes about 60% of the width and
+   * all of the height, the items beside it scroll on their own; on a phone
+   * the map is full width and the items under it.
+   */
+  fill?: boolean
 }) {
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase])
   const chart = chartTeeth(toothChart, kase)
   const none = () => {}
   return (
-    <section className={`${card ? 'card rounded-2xl p-4 ' : ''}space-y-3`} aria-label={title}>
+    <section className={`${card ? 'card rounded-2xl p-4 ' : ''}space-y-3${fill ? ' lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' : ''}`} aria-label={title}>
       <p className="text-sm font-bold">{title}</p>
-      <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
-        <div className="overflow-x-auto">
+      <div className={fill
+        ? 'lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6'
+        : 'lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4'}>
+        {/* No overflow here: an overflow-x of auto makes overflow-y auto too, and
+            the map (MouthMap useAvailableHeight) would fit itself to this box,
+            which is only as tall as the map: it shrank to its 380 px floor,
+            ~280 px wide (2026-12-02). The square chart scrolls sideways itself. */}
+        <div className="min-w-0">
           <CaseChart kase={kase} colors={colors} selection={[]} anchor={null} activeId={null} mirror={false} readOnly
             minWidth={320} chart={chart} onTooth={none} onSweep={none} onMenu={none} noGroupLegend={noGroupLegend} />
         </div>
-        <ul className="mt-3 space-y-2 lg:mt-0">
+        <ul className={`mt-3 space-y-2 lg:mt-0${fill ? ' lg:overflow-y-auto lg:pr-1' : ''}`}>
           {kase.items.map((item, n) => {
             const r = row(item, n)
             const details = r.details.filter(Boolean)
