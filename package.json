@@ -34,6 +34,8 @@
     "connect:shots": "node scripts/connect-preview-shots.mjs",
     "updates:preview": "vite --config vite.updates-preview.config.ts",
     "updates:shots": "node scripts/updates-preview-shots.mjs",
+    "plan:preview": "vite --config vite.plan-preview.config.ts",
+    "plan:shots": "node scripts/plan-preview-shots.mjs",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {

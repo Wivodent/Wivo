@@ -34,6 +34,75 @@ export interface PublicPlanStep {
   ootaegPaevad?: number
   /** Which Dentas appointment type books this particular visit. */
   dentasService?: string
+
+  // -- Treatment plans only (docs/PLAN-TREATMENT-PLAN.md 5.1). Never public:
+  //    toPublicCatalogue copies none of them (publicQuote.test.ts checks).
+  /** What happens at this step, for the plan's visit chips and visit type. */
+  liik?: PlanStepKind
+  /** The wait before it is the material's lab days plus its extra days (a fit after a scan), in working days. */
+  ootabLaborit?: boolean
+  /** The treatment's price is paid at this step. One per treatment; none marked = the last step. */
+  arveldab?: boolean
+}
+
+// -- Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.1) --------------------------
+//
+// The clinic's own entries, and only those: Wivo ships no treatment, no step,
+// no wait and no material. A new clinic's list has no plan part at all.
+
+/** The languages a patient reads a plan in (the options view and the PDF). */
+export const PLAN_LANGS = ['en', 'et', 'ru', 'lv'] as const
+export type PlanLang = (typeof PLAN_LANGS)[number]
+/** The patient's words in each language; a missing one falls back to `nimi`. */
+export type PlanNames = Partial<Record<PlanLang, string>>
+
+/** What one unit of the price is: a tooth, a bridge unit, a jaw, the whole mouth once, or once. */
+export const PLAN_UNIT_KINDS = ['tooth', 'bridge', 'arch', 'mouth', 'item'] as const
+export type PlanUnitKind = (typeof PLAN_UNIT_KINDS)[number]
+
+/** How the mouth map draws a planned item: dashed outline, red cross, screw, dot, nothing. */
+export const PLAN_MARKS = ['restoration', 'extraction', 'implant', 'surface', 'none'] as const
+export type PlanMark = (typeof PLAN_MARKS)[number]
+
+export const PLAN_STEP_KINDS = ['treatment', 'surgery', 'scan', 'fit', 'check', 'other'] as const
+export type PlanStepKind = (typeof PLAN_STEP_KINDS)[number]
+
+/** One material a treatment can be made in, with its patient price per unit. */
+export interface PlanMaterial {
+  /** Stable key: plan items keep it. */
+  key: string
+  nimi: string
+  nimed?: PlanNames
+  /** Patient price per unit of the treatment's `kind`. */
+  hind: number
+  teeb: 'in_house' | 'partner'
+  /** The partner organisation (an active partnership, partner_orgs()). Never shown to a patient. */
+  partnerOrg?: string
+  /** Working days from the scan to "ready". */
+  laboriPaevad: number
+  /** The partner's transport and slack, shown as "+4 days". */
+  lisaPaevad: number
+  /** A shade is asked for. */
+  toon: boolean
+  /** Hidden from new plans, kept for old ones. */
+  arhiivis?: boolean
+}
+
+/** A service's part in treatment plans. Absent: not offered in plans. */
+export interface PublicServicePlan {
+  /** Offered in the builder's list. */
+  pakutav: boolean
+  kind: PlanUnitKind
+  marks: PlanMark
+  /** Add Job's kind of restoration (shared/case RESTORATIONS), for the map and the job made later. */
+  restoration?: string
+  /** The work type a job from this treatment gets (work types are keyed by name). */
+  workType?: string
+  /** The price per unit when there is no material and no calculator price. */
+  hind?: number
+  nimed?: PlanNames
+  /** Empty: one price. */
+  materjalid: PlanMaterial[]
 }
 
 /**
@@ -171,6 +240,13 @@ export interface PublicService {
     labWorkTypes?: string[]
     markus?: string
   }
+
+  /**
+   * INTERNAL. The service's part in treatment plans (docs/PLAN-TREATMENT-PLAN.md
+   * 5.1): never public. The allowlist mapper copies nothing from it, and
+   * patient_price_list() (sql/174) gives it to treatment_plans.read holders.
+   */
+  raviplaan?: PublicServicePlan
 }
 
 /** A brand-new service, ready for the settings editor to fill in. */

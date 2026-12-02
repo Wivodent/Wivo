@@ -1,4 +1,4 @@
-import { Cake, Loader2, Mail, Pencil, Phone, Save, Stethoscope, Trash2, X } from 'lucide-react'
+import { Cake, ClipboardList, Loader2, Mail, Pencil, Phone, Save, Stethoscope, Trash2, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { differenceInYears, format, isValid, parseISO } from 'date-fns'
 import type { Patient, PatientInput } from '../../types/patient'
@@ -19,13 +19,15 @@ interface PatientHeaderCardProps {
   onDelete: () => void
   saving?: boolean
   deleteConfirm: boolean
+  /** The treatment plan builder for this patient; absent without the module or treatment_plans.write. */
+  onNewPlan?: () => void
 }
 
 // View-first identity card. It deliberately owns NO state: `editing`, `form` and
 // `deleteConfirm` all live in PatientProfile, because the ravikaart panel edits
 // the same form object and the two must never drift apart.
 export function PatientHeaderCard({
-  patient, editing, form, onField, onEdit, onSave, onCancel, onDelete, saving, deleteConfirm
+  patient, editing, form, onField, onEdit, onSave, onCancel, onDelete, saving, deleteConfirm, onNewPlan
 }: PatientHeaderCardProps) {
   const phoneExample = fieldExamples(clinicCountry(useAuth().clinic)).phone
   // Imported rows can carry a junk sünniaeg, so parseISO alone is not enough —
@@ -147,10 +149,18 @@ export function PatientHeaderCard({
               </button>
             </>
           ) : (
-            <button onClick={onEdit} className="btn-ghost">
-              <Pencil size={14} />
-              {t('patients.edit')}
-            </button>
+            <>
+              {onNewPlan && (
+                <button type="button" onClick={onNewPlan} className="btn-primary" data-new-plan>
+                  <ClipboardList size={14} />
+                  {t('plan.title')}
+                </button>
+              )}
+              <button onClick={onEdit} className="btn-ghost">
+                <Pencil size={14} />
+                {t('patients.edit')}
+              </button>
+            </>
           )}
           {/* Two-step delete: the parent flips deleteConfirm on the first click
               and performs the delete on the second, so this stays stateless */}

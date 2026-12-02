@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   AlertTriangle, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, Globe, Plus, Trash2,
 } from 'lucide-react'
@@ -6,6 +6,8 @@ import type { PublicService, PublicPlanStep } from '@shared/portal/publicService
 import { publicPriceRange, publicPlanSummary, publishProblems } from '@shared/portal/publicQuote'
 import { useSettings } from '../../stores/useSettings'
 import { CalculatorEditor } from './CalculatorEditor'
+import { PlanDefaults, PlanPriceEditor, STEP_KIND_LABEL } from './PlanPriceEditor'
+import { PLAN_STEP_KINDS, type PlanStepKind } from '@shared/portal/publicService'
 import { t } from '@/lib/i18n'
 import { translate } from '@shared/i18n'
 
@@ -62,6 +64,8 @@ export function PublicServicesSection() {
         {t('settings.serviceServices', { avaldatud })}
         {teenused.length > avaldatud && t('settings.draftOrWithIssuesDraftsOr', { teenused, avaldatud, value: teenused.length - avaldatud })}
       </p>
+
+      <PlanDefaults />
 
       <div className="space-y-1.5 mb-3">
         {teenused.length === 0 && (
@@ -267,9 +271,13 @@ function ServiceRow({
 
           <CalculatorEditor teenus={teenus} onPatch={onPatch} />
 
+          {/* Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.1): never on the website. */}
+          <PlanPriceEditor teenus={teenus} onPatch={onPatch} />
+
           <PlanEditor
             sammud={teenus.samm}
             broneeritavSamm={teenus.broneeritavSamm}
+            planOn={!!teenus.raviplaan}
             onChange={samm => onPatch({ samm })}
             onBookable={broneeritavSamm => onPatch({ broneeritavSamm })}
           />
@@ -320,14 +328,17 @@ function ServiceRow({
   )
 }
 
-function PlanEditor({ sammud, broneeritavSamm, onChange, onBookable }: {
+function PlanEditor({ sammud, broneeritavSamm, planOn, onChange, onBookable }: {
   sammud: PublicPlanStep[]
   broneeritavSamm: number
+  /** The service is in treatment plans: each step also says its kind, a lab wait and where it is paid. */
+  planOn: boolean
   onChange: (s: PublicPlanStep[]) => void
   onBookable: (i: number) => void
 }) {
   const patch = (i: number, p: Partial<PublicPlanStep>) =>
     onChange(sammud.map((s, n) => (n === i ? { ...s, ...p } : s)))
+  const billsGroup = useId()
 
   return (
     <div>
@@ -350,7 +361,8 @@ function PlanEditor({ sammud, broneeritavSamm, onChange, onBookable }: {
       )}
       <div className="space-y-1.5">
         {sammud.map((s, i) => (
-          <div key={i} className="flex items-center gap-2">
+          <div key={i} className="space-y-1">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onBookable(i)}
@@ -389,6 +401,25 @@ function PlanEditor({ sammud, broneeritavSamm, onChange, onBookable }: {
             >
               <Trash2 size={12} />
             </button>
+            </div>
+            {planOn && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-[30px] text-[11px] text-ink-soft" data-plan-step>
+                <select className="input text-xs py-1 w-auto" value={s.liik ?? ''} aria-label={t('planPrice.stepKind')}
+                  onChange={e => patch(i, { liik: (e.target.value || undefined) as PlanStepKind | undefined })}>
+                  <option value="">{t('planPrice.stepKind')}</option>
+                  {PLAN_STEP_KINDS.map(k => <option key={k} value={k}>{STEP_KIND_LABEL(k)}</option>)}
+                </select>
+                <label className="flex items-center gap-1">
+                  <input type="checkbox" checked={!!s.ootabLaborit} onChange={e => patch(i, { ootabLaborit: e.target.checked || undefined })} />
+                  {t('planPrice.waitsForLab')}
+                </label>
+                <label className="flex items-center gap-1">
+                  <input type="radio" name={billsGroup} checked={sammud.findIndex(x => x.arveldab) === i || (!sammud.some(x => x.arveldab) && i === sammud.length - 1)}
+                    onChange={() => onChange(sammud.map((x, n) => ({ ...x, arveldab: n === i ? true : undefined })))} />
+                  {t('planPrice.paidHere')}
+                </label>
+              </div>
+            )}
           </div>
         ))}
       </div>

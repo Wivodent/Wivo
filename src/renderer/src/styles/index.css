@@ -239,6 +239,14 @@
   --c-page-ink-muted: 201 205 234;
 }
 
+/* The treatment plan builder (TreatmentPlan/PlanBuilder): a whole-window
+   view with role=dialog, which the surface rule below would make dark. In
+   Contrast it is navy outside its cards, like every page. */
+:root[data-theme='contrast'] .plan-page[role='dialog'] {
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 201 205 234;
+}
+
 /* Every surface states the dark set itself, so nothing inside a card,
    dialog, dropdown, popover, toast or field can inherit an on-background
    colour from above, whatever a future rule sets on the page. */

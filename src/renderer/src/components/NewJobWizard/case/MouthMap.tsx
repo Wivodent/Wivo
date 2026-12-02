@@ -28,13 +28,13 @@
  * (styles/index.css, --c-map-*): dark on a light page or card, light on
  * Contrast's navy page, each at least 4.5:1.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react'
 import type { ChartTeeth } from '@shared/case'
 import { MAP_LAYOUTS, mapImage, toothGroup, type MapTooth, type ToothGroup } from '@/lib/mouthMap'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { chartModel, connectorColor, toothLabel, type ToothState } from './chartModel'
+import { EXTRACTION_RED, chartModel, connectorColor, toothLabel, type ToothState } from './chartModel'
 
 const SELECTED = '#2563eb'
 const ACCENT = 'rgb(var(--c-accent))'
@@ -111,7 +111,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -120,6 +120,13 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
   const H = layout.height
   const upperDrawn = mirror ? [...chart.upper].reverse() : chart.upper
   const lowerDrawn = mirror ? [...chart.lower].reverse() : chart.lower
+  // The plan layer (docs/PLAN-TREATMENT-PLAN.md 7): "Only plan" draws the
+  // planned work as the case, on today's missing teeth; "Plan on top" draws
+  // today's case with the planned teeth dashed over it.
+  const layer = plan && plan.view !== 'today' ? plan : null
+  const onlyPlan = layer?.view === 'only'
+  const kase = useMemo(() => (onlyPlan && layer ? { items: layer.kase.items, missing: today.missing } : today), [onlyPlan, layer, today])
+  const colors = onlyPlan && layer ? layer.colors : todayColors
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
   const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper: upperDrawn, lower: lowerDrawn, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const [hover, setHover] = useState<number | null>(null)
@@ -207,6 +214,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
       <g key={`o${fdi}`}>
         {s.pontic && s.color && line(s.color, 4, '12 8')}
         {s.missing && !s.owner && line('#64748b', 3, '8 8')}
+        {layer && plannedLine(fdi, line)}
         {hover === fdi && !readOnly && line(ACCENT, 3, undefined, 'opacity-60')}
         {editing && line(ACCENT, 6)}
         {selected && line(SELECTED, 6)}
@@ -231,6 +239,38 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
         )}
       </g>
     )
+  }
+
+  /** A planned tooth: dashed in its colour (an extraction is a cross instead, drawn in plannedMark). */
+  function plannedLine(fdi: number, line: (stroke: string, width: number, dash?: string) => ReactElement) {
+    const p = layer?.marks.get(fdi)
+    return p && p.mark !== 'extraction' && p.mark !== 'none' ? line(p.color, 6, '16 10') : null
+  }
+
+  /** The plan's marks on a tooth: the extraction cross, a planned implant, a surface dot. */
+  function plannedMark(fdi: number) {
+    const p = layer?.marks.get(fdi)
+    const box = layout.teeth[String(fdi)]
+    if (!p || !box) return null
+    const x = mx(box.cx)
+    const r = Math.min(box.w, box.h) * 0.32
+    if (p.mark === 'extraction') {
+      return (
+        <g key={`p${fdi}`} data-plan-mark="extraction">
+          <path d={`M${x - r} ${box.cy - r} L${x + r} ${box.cy + r} M${x + r} ${box.cy - r} L${x - r} ${box.cy + r}`}
+            stroke="#ffffff" strokeWidth="14" strokeLinecap="round" />
+          <path d={`M${x - r} ${box.cy - r} L${x + r} ${box.cy + r} M${x + r} ${box.cy - r} L${x - r} ${box.cy + r}`}
+            stroke={EXTRACTION_RED} strokeWidth="8" strokeLinecap="round" />
+        </g>
+      )
+    }
+    if (p.mark === 'implant') {
+      return <circle key={`p${fdi}`} data-plan-mark="implant" cx={x} cy={box.cy} r="16" fill="#ffffff" stroke={p.color} strokeWidth="5" strokeDasharray="6 4" />
+    }
+    if (p.mark === 'surface') {
+      return <circle key={`p${fdi}`} data-plan-mark="surface" cx={x} cy={box.cy} r="11" fill={p.color} stroke="#ffffff" strokeWidth="3" />
+    }
+    return null
   }
 
   function badge(fdi: number) {
@@ -272,6 +312,7 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
             return c && at ? <circle key={`c${a}-${b}`} cx={mx(at[0])} cy={at[1]} r="11" fill={c} stroke="#ffffff" strokeWidth="3" /> : null
           })}
           {chart.all.map(fdi => marks(fdi, model.get(fdi)!))}
+          {layer && chart.all.map(plannedMark)}
           {chart.all.map(fdi => {
             const box = layout.teeth[String(fdi)]
             if (!box) return null
@@ -340,7 +381,10 @@ export function MouthMap({ kase, colors, selection, anchor, activeId, mirror, di
     const s = model.get(fdi)!
     const left = mirror ? W - box.x - box.w : box.x
     const clip = `polygon(${box.poly.map(([u, v]) => `${((mirror ? 1 - u : u) * 100).toFixed(1)}% ${(v * 100).toFixed(1)}%`).join(', ')})`
-    const label = toothLabel(fdi, s, selection.includes(fdi))
+    const planned = layer?.marks.get(fdi)
+    const label = planned
+      ? `${toothLabel(fdi, s, selection.includes(fdi))}, ${planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')}`
+      : toothLabel(fdi, s, selection.includes(fdi))
     const props = toothProps(fdi)
     return (
       <button

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chartTeeth, type CaseState, type ChartTeeth } from '@shared/case'
 import type { Mods } from './useCaseEditor'
+import type { PlanLayer } from './chartModel'
 import { MouthMap } from './MouthMap'
 import { SquareChart } from './SquareChart'
 
@@ -40,6 +41,8 @@ export interface CaseChartProps {
   holdToSelect?: boolean
   /** DEV ONLY (the chart preview): the mouth map draws each gum's ridge line, tooth centre and number's place. */
   debug?: boolean
+  /** A treatment plan drawn over the case (the plan builder). Absent: the map as always. */
+  plan?: PlanLayer | null
 }
 
 /** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */

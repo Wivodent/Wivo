@@ -292,6 +292,8 @@ const SAMPLE_OVERRIDE: Record<string, unknown> = {
   // sql/169: a version and a build id, as their patterns accept them.
   'app_device_seen.version': '2.4.0',
   'app_device_seen.build': 'dentiks',
+  // sql/175: a JSON object (its check names the word 'object', not a value).
+  'treatment_plan_snapshots.data': '{}',
 }
 
 /**

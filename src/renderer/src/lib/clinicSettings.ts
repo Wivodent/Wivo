@@ -60,6 +60,15 @@ export interface ClinicSettingsRow {
     caseCatalog?: Partial<import('@shared/case/catalog').CaseCatalog>
     /** Settings → Case setup → Tooth chart: 28 (no wisdom teeth) or 32. Absent: 28. */
     toothChart?: 28 | 32
+    /** Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.6). Each absent: its default (shared/plan). */
+    planDeposit?: number
+    planValidDays?: number
+    planDiscountPct?: number
+    planDiscountMaxPct?: number
+    planPayAllDiscountPct?: number
+    planInstalments?: number | null
+    planScanTogether?: boolean
+    planMaxVisitMin?: number
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -164,6 +173,15 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       // defaults stay the defaults rather than being frozen on first save.
       caseCatalog: s.caseCatalog,
       toothChart: s.toothChart,
+      // Treatment plans (5.6): undefined drops out of the JSON, so a default stays a default.
+      planDeposit: s.planDeposit,
+      planValidDays: s.planValidDays,
+      planDiscountPct: s.planDiscountPct,
+      planDiscountMaxPct: s.planDiscountMaxPct,
+      planPayAllDiscountPct: s.planPayAllDiscountPct,
+      planInstalments: s.planInstalments,
+      planScanTogether: s.planScanTogether,
+      planMaxVisitMin: s.planMaxVisitMin,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -233,6 +251,14 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   kapslimasinad: 'pricing',
   tooValikud: 'pricing',
   caseCatalog: 'pricing',
+  planDeposit: 'pricing',
+  planValidDays: 'pricing',
+  planDiscountPct: 'pricing',
+  planDiscountMaxPct: 'pricing',
+  planPayAllDiscountPct: 'pricing',
+  planInstalments: 'pricing',
+  planScanTogether: 'pricing',
+  planMaxVisitMin: 'pricing',
   toothChart: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',

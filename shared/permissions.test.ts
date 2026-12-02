@@ -233,11 +233,30 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
   })
 
   it('doctor: orders and the patient card; secretary: jobs, no calendar; IT: files only', () => {
-    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.read', 'patients.write'])
-    // sql/163: the secretary handles Network orders.
-    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders'])
+    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.read', 'patients.write', 'treatment_plans.read', 'treatment_plans.write'])
+    // sql/163: the secretary handles Network orders; sql/174: reads treatment plans.
+    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders', 'treatment_plans.read'])
     expect(ROLE_PRESETS.secretary).not.toContain('visits.read')
     expect(ROLE_PRESETS.it).toEqual(['files.write'])
+  })
+
+  it('treatment plans (sql/174, decision 2): owner, admin and doctor read and write, the secretary reads, a technician nothing', () => {
+    for (const p of ['treatment_plans.read', 'treatment_plans.write'] as const) {
+      expect(ADMIN_PERMISSIONS).toContain(p)
+      expect(decidePermission(p, worker([], { isOrgAdmin: true }))).toBe(true)
+      expect(decidePermission(p, { ...worker([]), role: 'owner' })).toBe(true)
+      expect(ROLE_PRESETS.doctor).toContain(p)
+      expect(ROLE_PRESETS.technician).not.toContain(p)
+      expect(PERMISSION_MODULE[p]).toBe('treatment_plans')
+      // A patient login: nothing (has_perm, sql/165).
+      expect(decidePermission(p, { ...worker([p]), role: 'patient' })).toBe(false)
+    }
+    expect(ROLE_PRESETS.secretary).toContain('treatment_plans.read')
+    expect(ROLE_PRESETS.secretary).not.toContain('treatment_plans.write')
+    // A switched-off module refuses the write, never the read.
+    const off = worker(['treatment_plans.read', 'treatment_plans.write'], { moduleOn: m => m !== 'treatment_plans' })
+    expect(decidePermission('treatment_plans.write', off)).toBe(false)
+    expect(decidePermission('treatment_plans.read', off)).toBe(true)
   })
 
   it('no preset hands out the update approval or the money pages', () => {

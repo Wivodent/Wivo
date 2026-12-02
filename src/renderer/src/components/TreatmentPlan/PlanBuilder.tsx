@@ -1,0 +1,543 @@
+/**
+ * The treatment plan builder (docs/PLAN-TREATMENT-PLAN.md 8.2, the board
+ * PlanBuilder): step 1 of a plan, in the app's language.
+ *
+ *   left    the clinic's treatments offered in plans, in the clinic's own
+ *           order (offeredInPlans): nothing sorted, highlighted or chosen;
+ *   middle  the mouth map: today's mouth (mouthToday) and the plan over it,
+ *           Today / Plan on top / Only plan;
+ *   right   options A to D, the items, the item being edited (material,
+ *           shade or "Decide later", the price and "Change price", the lab
+ *           note), the live total with the package discount, and the
+ *           estimate "about 4 visits, about 4 months, ready earliest ...".
+ *
+ * The doctor decides the treatment. Wivo only adds up prices and times
+ * (the footer, always shown). No default material, shade or treatment; the
+ * options keep the doctor's order; "Doctor recommends" is the doctor's,
+ * off by default.
+ *
+ * Save draft writes the rows (useSavePlanDraft). Release 1 ends here: the
+ * options view, the PDF, visits and payment come in later releases.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, Save, Trash2, X } from 'lucide-react'
+import { format, isValid, parseISO } from 'date-fns'
+import { chartTeeth, teethLabel } from '@shared/case'
+import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
+import {
+  OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, offeredInPlans, optionTotals,
+} from '@shared/plan'
+import { NETWORK_LANGUAGES } from '@shared/i18n'
+import type { Job } from '../../types/job'
+import type { Patient } from '../../types/patient'
+import { useAuth } from '../../context/AuthContext'
+import { usePipeline } from '../../context/PipelineContext'
+import { usePermissions } from '../../hooks/usePermissions'
+import { usePatientTeeth } from '../../hooks/usePatientTeeth'
+import { usePartnerOrgs } from '../../hooks/usePartners'
+import { useProfileNames } from '../../hooks/useProfileNames'
+import { PlansNotAvailable, draftOf, usePatientPlans, usePatientPriceList, useSavePlanDraft } from '../../hooks/useTreatmentPlans'
+import { usePlanSettings, useToothChart, useWorkTypes } from '@/stores/useSettings'
+import { useHoldRestart } from '../../lib/restartGuard'
+import { confirmDialog } from '../../lib/confirm'
+import { CaseChart } from '../NewJobWizard/case/CaseChart'
+import { ShadeField } from '../NewJobWizard/case/ItemFields'
+import { EXTRACTION_RED, PLAN_VIEWS, type PlanView } from '../NewJobWizard/case/chartModel'
+import { mouthToday } from '../Patients/mouthToday'
+import {
+  addTeeth, copyOption, isEditable, itemsWithoutTeeth, newItem, newOption, newPlan, planLayerOf, relabel,
+  repriced, setRecommended, toggleTooth, withMaterial, type ItemDraft, type OptionDraft, type PlanDraft,
+} from './planDraft'
+import { UNIT_KIND_LABEL } from '../Settings/PlanPriceEditor'
+import { t, dateLocale } from '@/lib/i18n'
+
+/** "3 120 €" / "420.50 €". */
+export const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
+
+const VIEW_LABEL = (v: PlanView): string => ({ today: t('plan.viewToday'), plan: t('plan.viewPlanOnTop'), only: t('plan.viewOnlyPlan') })[v]
+const langLabel = (l: string): string => NETWORK_LANGUAGES.find(x => x.key === l)?.label ?? l.toUpperCase()
+const day = (s: string | null | undefined): string => {
+  const d = s ? parseISO(s) : null
+  return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : ''
+}
+
+export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new Date() }: {
+  patient: Patient
+  patientJobs: Job[]
+  /** A saved plan to open; null: a new draft. */
+  planId: string | null
+  onClose: () => void
+  /** Today, for the estimate (the preview fixes it). */
+  now?: Date
+}) {
+  const settings = usePlanSettings()
+  const priceList = usePatientPriceList()
+  const plans = usePatientPlans(patient.id)
+  const { user, displayName } = useAuth()
+  const perms = usePermissions()
+  const save = useSavePlanDraft()
+  const services = useMemo(() => priceList.data?.services ?? [], [priceList.data])
+  const offered = useMemo(() => offeredInPlans(services), [services])
+  const byId = useMemo(() => new Map(services.map(s => [s.id, s])), [services])
+
+  const saved = useMemo(() => (planId ? draftOf(plans.data, planId) : null), [plans.data, planId])
+  // A new plan starts as an empty draft with option A: nothing to save until the doctor adds to it.
+  const [initial] = useState<PlanDraft | null>(() => (planId ? saved : newPlan(patient.id, user?.id ?? null, settings)))
+  const [draft, setDraft] = useState<PlanDraft | null>(initial)
+  const [base, setBase] = useState<PlanDraft | null>(initial)
+  useEffect(() => {
+    if (planId && saved && !draft) { setDraft(saved); setBase(saved) }
+  }, [planId, saved, draft])
+
+  const [optionId, setOptionId] = useState<string | null>(null)
+  const [itemId, setItemId] = useState<string | null>(null)
+  const [brush, setBrush] = useState<string | null>(null)
+  const [view, setView] = useState<PlanView>('plan')
+  const [error, setError] = useState<string | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+
+  const option = draft?.options.find(o => o.id === optionId) ?? draft?.options[0]
+  const item = option?.items.find(i => i.id === itemId) ?? null
+  const canWrite = perms.can('treatment_plans.write') && !!draft && isEditable(draft.status)
+  const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(base)
+  useHoldRestart(dirty)
+
+  // Today's mouth, as on the patient card.
+  const { types } = useWorkTypes()
+  const toothChart = useToothChart()
+  const { doneStageKey } = usePipeline()
+  const { data: teethRows = [] } = usePatientTeeth()
+  const marks = useMemo(() => new Map(teethRows.filter(r => r.patient_id === patient.id).map(r => [r.fdi, r.staatus] as const)), [teethRows, patient.id])
+  const today = useMemo(() => mouthToday(patientJobs, types, marks, doneStageKey), [patientJobs, types, marks, doneStageKey])
+  const layer = useMemo(() => planLayerOf(option, services, view), [option, services, view])
+  const chart = chartTeeth(toothChart, { items: [...today.kase.items, ...layer.kase.items], missing: today.kase.missing })
+
+  const { data: partners = [] } = usePartnerOrgs()
+  const partnerName = (org: string | null | undefined): string | null => {
+    const p = org ? partners.find(x => x.org_id === org && x.status === 'active') : undefined
+    return p ? p.name : null
+  }
+  const { data: names } = useProfileNames(draft?.doctor_id && draft.doctor_id !== user?.id ? [draft.doctor_id] : [])
+  const doctorName = draft?.doctor_id && draft.doctor_id !== user?.id ? names?.get(draft.doctor_id)?.full_name ?? '' : displayName
+
+  if (priceList.error instanceof PlansNotAvailable || plans.error instanceof PlansNotAvailable) {
+    return <Shell onClose={onClose}><p className="p-6 text-sm text-page-muted">{t('app.notAvailableYet')}</p></Shell>
+  }
+  if (!draft || priceList.isLoading) {
+    return <Shell onClose={onClose}><p className="flex items-center gap-2 p-6 text-sm text-page-muted"><Loader2 size={14} className="animate-spin" /> {t('plan.loading')}</p></Shell>
+  }
+
+  // ── Editing ────────────────────────────────────────────────────────────────
+  const update = (fn: (d: PlanDraft) => PlanDraft) => setDraft(d => (d ? fn(d) : d))
+  const updateOption = (id: string, fn: (o: OptionDraft) => OptionDraft) =>
+    update(d => ({ ...d, options: d.options.map(o => (o.id === id ? fn(o) : o)) }))
+  const updateItem = (id: string, fn: (i: ItemDraft) => ItemDraft) =>
+    option && updateOption(option.id, o => ({ ...o, items: o.items.map(i => (i.id === id ? fn(i) : i)) }))
+  const addItem = (it: ItemDraft) => {
+    if (!option) return
+    updateOption(option.id, o => ({ ...o, items: [...o.items, { ...it, sort: o.items.length }] }))
+    setItemId(it.id)
+  }
+
+  const pickTreatment = (s: PublicService) => {
+    if (!canWrite) return
+    const kind = s.raviplaan?.kind ?? 'item'
+    if (kind === 'mouth' || kind === 'item') {
+      addItem(newItem(s, [], null, option?.items.length ?? 0))
+      setBrush(null)
+      return
+    }
+    // A per-tooth treatment: the next tooth tapped starts its item.
+    setBrush(s.id)
+    setItemId(null)
+  }
+  const onTooth = (tooth: number) => {
+    if (!canWrite || !option) return
+    if (item && (!brush || brush === item.service_id)) {
+      updateItem(item.id, i => toggleTooth(i, byId.get(i.service_id), tooth))
+      return
+    }
+    const s = brush ? byId.get(brush) : undefined
+    if (s) {
+      const kind = s.raviplaan?.kind
+      addItem(kind === 'arch'
+        ? newItem(s, [], tooth >= 31 ? 'lower' : 'upper', option.items.length)
+        : newItem(s, [tooth], null, option.items.length))
+      return
+    }
+    // No treatment picked: a tap on a planned tooth opens its item.
+    const hit = option.items.find(i => i.teeth.includes(tooth))
+    if (hit) { setItemId(hit.id); setBrush(hit.service_id) }
+  }
+  const onSweep = (teeth: number[], start: number) => {
+    if (!canWrite || !option) return
+    if (item && (!brush || brush === item.service_id)) { updateItem(item.id, i => addTeeth(i, byId.get(i.service_id), teeth)); return }
+    const s = brush ? byId.get(brush) : undefined
+    if (s && (s.raviplaan?.kind === 'tooth' || s.raviplaan?.kind === 'bridge')) addItem(newItem(s, teeth, null, option.items.length))
+    else onTooth(start)
+  }
+  const removeItem = (id: string) => {
+    if (!option) return
+    updateOption(option.id, o => ({ ...o, items: o.items.filter(i => i.id !== id) }))
+    if (itemId === id) setItemId(null)
+  }
+  const addOption = () => {
+    if (!option || draft.options.length >= OPTION_LABELS.length) return
+    const next = copyOption(option, OPTION_LABELS[draft.options.length], draft.options.length)
+    update(d => ({ ...d, options: [...d.options, next] }))
+    setOptionId(next.id)
+    setItemId(null)
+  }
+  const removeOption = async (id: string) => {
+    if (draft.options.length < 2) return
+    if (!(await confirmDialog({ message: t('plan.removeOptionConfirm'), danger: true }))) return
+    update(d => ({ ...d, options: relabel(d.options.filter(o => o.id !== id)) }))
+    setOptionId(null)
+    setItemId(null)
+  }
+
+  const missingTeeth = itemsWithoutTeeth(draft, services)
+  const onSave = async () => {
+    setError(null)
+    if (missingTeeth.length) { setError(t('plan.tapTeethFirst', { items: missingTeeth.map(m => `${m.option}: ${m.item.names.nimi ?? ''}`).join(', ') })); return }
+    try {
+      await save.mutateAsync({ draft, saved: base })
+      const next = { ...draft, isNew: false }
+      setDraft(next)
+      setBase(next)
+      setSavedAt(Date.now())
+    } catch (e) {
+      setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet') : t('plan.saveFailed'))
+    }
+  }
+  const close = async () => {
+    if (dirty && !(await confirmDialog({ message: t('plan.leaveUnsaved'), confirmLabel: t('plan.leave'), cancelLabel: t('plan.keepEditing'), danger: true }))) return
+    onClose()
+  }
+
+  const totals = option ? optionTotals(option) : { treatment: 0, discount: 0, total: 0 }
+  const estimate = option ? estimateOption(option.items, services, settings, localDay(now), priceList.data?.closed ?? []) : null
+
+  return (
+    <Shell onClose={close} wide>
+      {/* ── Header: the patient, the doctor, the date; Save draft ──────────── */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink-faint/20 px-4 py-3 sm:px-6">
+        <button type="button" onClick={close} className="flex items-center gap-1.5 text-sm font-medium text-page-muted hover:text-page-ink">
+          <ArrowLeft size={15} /> {patient.nimi}
+        </button>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold text-page-ink">{t('plan.title')}</h2>
+          <p className="text-xs text-page-muted">
+            {[doctorName ? t('plan.byDoctor', { doctor: doctorName }) : null, day(localDay(now)), t('plan.version', { n: draft.version }), STATUS_LABEL(draft.status)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <input className="input text-sm w-56" value={draft.title ?? ''} disabled={!canWrite} placeholder={t('plan.planTitlePlaceholder')}
+          aria-label={t('plan.planTitle')} onChange={e => update(d => ({ ...d, title: e.target.value }))} />
+        <select className="input text-sm w-auto" value={draft.language ?? ''} disabled={!canWrite} aria-label={t('plan.patientLanguage')} title={t('plan.patientLanguage')}
+          onChange={e => update(d => ({ ...d, language: (e.target.value || null) as PlanLang | null }))}>
+          <option value="">{t('plan.clinicLanguage')}</option>
+          {PLAN_LANGS.map(l => <option key={l} value={l}>{langLabel(l)}</option>)}
+        </select>
+        {canWrite && (
+          <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-primary disabled:opacity-40" data-plan-save>
+            {save.isPending ? <Loader2 size={14} className="animate-spin" /> : savedAt && !dirty ? <Check size={14} /> : <Save size={14} />}
+            {savedAt && !dirty ? t('plan.saved') : t('plan.saveDraft')}
+          </button>
+        )}
+      </header>
+      {error && (
+        <div role="alert" className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-6">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}
+        </div>
+      )}
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:p-6 lg:grid-cols-[minmax(180px,220px)_minmax(0,1fr)_minmax(320px,400px)]">
+        {/* ── Left: what to do, in the clinic's own order ───────────────────── */}
+        <section className="card space-y-2 self-start p-3" aria-label={t('plan.whatToDo')} data-plan-rail>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t('plan.whatToDo')}</h3>
+          {offered.length === 0 && <p className="text-sm text-ink-muted">{t('plan.noTreatments')}</p>}
+          <ul className="space-y-1">
+            {offered.map(s => (
+              <li key={s.id}>
+                <button type="button" disabled={!canWrite} aria-pressed={brush === s.id} onClick={() => pickTreatment(s)}
+                  className={`w-full rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-60 ${brush === s.id ? 'border-accent bg-accent/10 font-semibold text-accent' : 'border-ink-faint/25 text-ink hover:bg-bg-sidebar'}`}>
+                  {s.nimi}
+                  <span className="block text-[11px] font-normal text-ink-muted">{UNIT_KIND_LABEL(s.raviplaan!.kind)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-[11px] text-ink-muted">{t('plan.pickThenTap')}</p>
+        </section>
+
+        {/* ── Middle: the mouth map, today and the plan ──────────────────────── */}
+        <section className="card min-w-0 space-y-2 self-start p-3" aria-label={t('plan.mouth')}>
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t('plan.mapView')}>
+            {PLAN_VIEWS.map(v => (
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+                className={`min-h-[32px] rounded-lg border px-3 text-xs font-semibold ${view === v ? 'border-accent bg-accent/10 text-accent' : 'border-ink-faint/30 text-ink-soft hover:bg-bg-sidebar'}`}>
+                {VIEW_LABEL(v)}
+              </button>
+            ))}
+          </div>
+          <div data-plan-map className="mx-auto w-full max-w-[640px]">
+            <CaseChart kase={today.kase} colors={today.colors} selection={item?.teeth ?? []} anchor={null} activeId={null}
+              mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer} readOnly={!canWrite}
+              onTooth={onTooth} onSweep={onSweep} onMenu={onTooth} />
+          </div>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label={t('plan.mapLegend')}>
+            <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm bg-ink-faint/60" />{t('plan.legendThere')}</li>
+            <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 rounded-sm border-2 border-dashed border-accent" />{t('plan.legendPlanned')}</li>
+            <li className="flex items-center gap-1.5"><span aria-hidden="true" className="text-base font-black leading-none" style={{ color: EXTRACTION_RED }}>×</span>{t('plan.legendExtraction')}</li>
+          </ul>
+        </section>
+
+        {/* ── Right: options, items, the item, the total ─────────────────────── */}
+        <section className="card min-w-0 space-y-3 self-start p-3" aria-label={t('plan.options')}>
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t('plan.options')}>
+            {draft.options.map(o => (
+              <span key={o.id} className="flex items-center">
+                <button type="button" role="tab" aria-selected={o.id === option?.id} onClick={() => { setOptionId(o.id); setItemId(null) }}
+                  className={`min-h-[34px] rounded-lg border px-3 text-sm font-semibold ${o.id === option?.id ? 'border-accent bg-accent text-white' : 'border-ink-faint/30 text-ink hover:bg-bg-sidebar'}`}>
+                  {t('plan.optionLabel', { label: o.label })}
+                </button>
+                {canWrite && draft.options.length > 1 && o.id === option?.id && (
+                  <button type="button" onClick={() => void removeOption(o.id)} className="p-1 text-ink-faint hover:text-red-600"
+                    aria-label={t('plan.removeOption', { label: o.label })} title={t('plan.removeOption', { label: o.label })}><X size={13} /></button>
+                )}
+              </span>
+            ))}
+            {canWrite && draft.options.length < OPTION_LABELS.length && (
+              <button type="button" onClick={addOption} className="min-h-[34px] rounded-lg border border-dashed border-ink-faint/40 px-3 text-sm text-ink-soft hover:bg-bg-sidebar">
+                <Plus size={13} className="inline" /> {t('plan.addOption', { label: OPTION_LABELS[draft.options.length] })}
+              </button>
+            )}
+          </div>
+
+          {option && (
+            <div className="space-y-2 rounded-xl border border-ink-faint/20 p-3" role="tabpanel">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input className="input text-sm" value={option.title ?? ''} disabled={!canWrite} placeholder={t('plan.optionTitlePlaceholder')}
+                  aria-label={t('plan.optionTitle')} onChange={e => updateOption(option.id, o => ({ ...o, title: e.target.value }))} />
+                <input className="input text-sm" value={option.subtitle ?? ''} disabled={!canWrite} placeholder={t('plan.optionSubtitlePlaceholder')}
+                  aria-label={t('plan.optionSubtitle')} onChange={e => updateOption(option.id, o => ({ ...o, subtitle: e.target.value }))} />
+              </div>
+              <label className="flex items-center gap-2 text-xs text-ink-soft">
+                <input type="checkbox" disabled={!canWrite} checked={option.doctor_recommends}
+                  onChange={e => update(d => ({ ...d, options: setRecommended(d.options, e.target.checked ? option.id : null) }))} />
+                {t('plan.doctorRecommends', { doctor: doctorName || t('plan.theDoctor') })}
+              </label>
+
+              {option.items.length === 0 && <p className="text-sm text-ink-muted">{t('plan.noItems')}</p>}
+              <ul className="space-y-1.5" aria-label={t('plan.items')}>
+                {option.items.map(i => {
+                  const s = byId.get(i.service_id)
+                  return (
+                    <li key={i.id}>
+                      <button type="button" onClick={() => { setItemId(i.id); setBrush(i.service_id) }} aria-pressed={i.id === item?.id}
+                        className={`w-full rounded-lg border p-2.5 text-left ${i.id === item?.id ? 'border-accent bg-accent/5' : 'border-ink-faint/20 hover:bg-bg-sidebar'}`} data-plan-item>
+                        <span className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 break-words text-sm font-semibold text-ink">
+                            {i.names.nimi ?? s?.nimi ?? i.service_id}
+                            {i.teeth.length > 0 && <span className="font-normal text-ink-muted"> · {teethLabel(i.teeth)}</span>}
+                            {i.arch && <span className="font-normal text-ink-muted"> · {archLabel(i.arch)}</span>}
+                          </span>
+                          <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{eur(itemTotal(i))}</span>
+                        </span>
+                        <span className="block text-xs text-ink-muted">
+                          {[
+                            i.material_names?.nimi,
+                            i.material_key ? makerLine(i, partnerName(i.partner_org)) : null,
+                            i.shade_later ? t('plan.shadeLater') : i.shade,
+                            i.price_override !== null ? t('plan.priceChanged') : i.qty > 1 ? `${i.qty} × ${eur(i.unit_price)}` : null,
+                          ].filter(Boolean).join(' · ')}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              {item && (
+                <ItemCard key={item.id} item={item} service={byId.get(item.service_id)} canWrite={canWrite} partnerName={partnerName}
+                  onChange={fn => updateItem(item.id, fn)} onRemove={() => removeItem(item.id)} onDone={() => { setItemId(null); setBrush(null) }} />
+              )}
+
+              {/* The live total: the package discount is the doctor's, within the clinic's maximum. */}
+              <div className="space-y-1 border-t border-ink-faint/15 pt-2 text-sm" data-plan-totals>
+                <div className="flex justify-between"><span className="text-ink-soft">{t('plan.treatmentTotal')}</span><span className="tabular-nums">{eur(totals.treatment)}</span></div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-ink-soft">
+                    {t('plan.packageDiscount')}
+                    <input type="number" min={0} max={settings.planDiscountMaxPct} step="0.5" disabled={!canWrite} className="input w-20 py-1 text-sm"
+                      value={option.discount_pct ?? ''} aria-label={t('plan.packageDiscountPct')}
+                      onChange={e => {
+                        const v = e.target.value === '' ? null : clampDiscountPct(Number(e.target.value), settings)
+                        updateOption(option.id, o => ({ ...o, discount_pct: v || null, discount_amount: null }))
+                      }} />
+                    %
+                  </label>
+                  <span className="tabular-nums">{totals.discount > 0 ? `−${eur(totals.discount)}` : eur(0)}</span>
+                </div>
+                <div className="flex justify-between text-base font-bold"><span>{t('plan.total')}</span><span className="tabular-nums">{eur(totals.total)}</span></div>
+                {estimate && estimate.visits > 0 && (
+                  <p className="text-xs text-ink-muted" data-plan-estimate>
+                    {t('plan.estimate', { visits: estimate.visits, months: estimate.months, date: day(estimate.readyEarliest) })}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <footer className="border-t border-ink-faint/20 px-4 py-2 text-center text-xs font-medium text-page-muted sm:px-6" data-plan-footer>
+        {t('plan.footer')}
+      </footer>
+    </Shell>
+  )
+}
+
+export const STATUS_LABEL = (s: PlanDraft['status']): string => ({
+  draft: t('plan.statusDraft'), presented: t('plan.statusPresented'), accepted: t('plan.statusAccepted'),
+  replaced: t('plan.statusReplaced'), declined: t('plan.statusDeclined'), cancelled: t('plan.statusCancelled'),
+})[s]
+
+const archLabel = (a: 'upper' | 'lower' | 'both'): string =>
+  a === 'upper' ? t('wizard.upperJaw') : a === 'lower' ? t('wizard.lowerJaw') : t('plan.bothJaws')
+
+/** "In-house", or "Partner: Dentiks · +4 days" (never "maker": wivo-2.0-spec, 4.3). */
+function makerLine(i: Pick<ItemDraft, 'made_by' | 'extra_days'>, partner: string | null): string {
+  if (i.made_by !== 'partner') return t('plan.inHouse')
+  const who = partner ? t('plan.partnerNamed', { name: partner }) : t('plan.partnerNotConnected')
+  return i.extra_days > 0 ? `${who} · ${t('plan.plusDays', { n: i.extra_days })}` : who
+}
+
+/** The item being edited: material, shade or "Decide later", price, lab note. */
+function ItemCard({ item, service, canWrite, partnerName, onChange, onRemove, onDone }: {
+  item: ItemDraft
+  service: PublicService | undefined
+  canWrite: boolean
+  partnerName: (org: string | null | undefined) => string | null
+  onChange: (fn: (i: ItemDraft) => ItemDraft) => void
+  onRemove: () => void
+  onDone: () => void
+}) {
+  const materials = (service?.raviplaan?.materjalid ?? []).filter(m => !m.arhiivis || m.key === item.material_key)
+  const material = materials.find(m => m.key === item.material_key)
+  const [editPrice, setEditPrice] = useState(item.price_override !== null)
+  const listTotal = itemTotal({ ...item, price_override: null })
+  const asksShade = material ? material.toon : false
+
+  return (
+    <div className="space-y-3 rounded-xl border border-accent/40 bg-accent/5 p-3" data-plan-item-card>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-bold text-ink">
+          {item.names.nimi ?? service?.nimi}
+          {item.teeth.length > 0 && <span className="font-normal text-ink-muted"> · {teethLabel(item.teeth)}</span>}
+        </p>
+        <button type="button" onClick={onDone} className="text-xs font-semibold text-accent">{t('plan.done')}</button>
+      </div>
+      {!service && <p className="text-xs text-amber-700">{t('plan.notInPriceList')}</p>}
+
+      {materials.length > 0 && (
+        <fieldset className="space-y-1.5">
+          <legend className="mb-1 text-xs font-semibold text-ink-soft">{t('plan.material')}</legend>
+          {materials.map(m => {
+            const partner = m.teeb === 'partner' ? partnerName(m.partnerOrg) : null
+            // A material whose partnership ended is kept on an old item, never offered for a new choice.
+            const unusable = m.teeb === 'partner' && !partner && m.key !== item.material_key
+            return (
+              <button key={m.key} type="button" disabled={!canWrite || unusable} aria-pressed={m.key === item.material_key}
+                onClick={() => onChange(i => withMaterial(i, service, i.material_key === m.key ? null : m.key))}
+                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-50 ${m.key === item.material_key ? 'border-accent bg-white ring-2 ring-accent/40 dark:bg-transparent' : 'border-ink-faint/25 hover:bg-bg-sidebar'}`}>
+                <span className="min-w-0">
+                  <span className="font-semibold text-ink">{m.nimi}</span>
+                  <span className="block text-xs text-ink-muted">
+                    {m.teeb === 'partner'
+                      ? `${partner ? t('plan.partnerNamed', { name: partner }) : t('plan.partnerNotConnected')}${m.lisaPaevad > 0 ? ` · ${t('plan.plusDays', { n: m.lisaPaevad })}` : ''}`
+                      : t('plan.inHouse')}
+                  </span>
+                </span>
+                <span className="shrink-0 tabular-nums text-ink">{t('plan.perUnit', { price: eur(m.hind), unit: UNIT_KIND_LABEL(service!.raviplaan!.kind).toLowerCase() })}</span>
+              </button>
+            )
+          })}
+        </fieldset>
+      )}
+
+      {asksShade && (
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" disabled={!canWrite} checked={item.shade_later}
+              onChange={e => onChange(i => ({ ...i, shade_later: e.target.checked, shade: e.target.checked ? null : i.shade }))} />
+            {t('plan.shadeLater')}
+          </label>
+          {!item.shade_later && canWrite && (
+            <ShadeField value={item.shade ? { base: item.shade } : undefined}
+              onChange={sh => onChange(i => repriced({ ...i, shade: sh.base ?? null }, service))} />
+          )}
+          {!canWrite && item.shade && <p className="text-sm">{item.shade}</p>}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <p className="text-xs font-semibold text-ink-soft">{t('plan.price')}</p>
+        <p className="text-sm tabular-nums text-ink">
+          {item.qty > 0 ? `${item.qty} × ${eur(item.unit_price)} = ${eur(listTotal)}` : t('plan.tapTeeth')}
+        </p>
+        {canWrite && !editPrice && (
+          <button type="button" onClick={() => setEditPrice(true)} className="text-xs font-semibold text-accent">{t('plan.changePrice')}</button>
+        )}
+        {editPrice && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="number" min={0} step="0.01" disabled={!canWrite} className="input w-32 text-sm" aria-label={t('plan.priceByHand')}
+              value={item.price_override ?? ''} placeholder={String(listTotal)}
+              onChange={e => onChange(i => ({ ...i, price_override: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) }))} />
+            {item.price_override !== null && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-200">{t('plan.priceChanged')}</span>}
+            {canWrite && (
+              <button type="button" className="text-xs text-ink-soft underline" onClick={() => { onChange(i => ({ ...i, price_override: null })); setEditPrice(false) }}>
+                {t('plan.useListPrice')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {service?.raviplaan?.restoration && (
+        <div>
+          <label className="label">{t('plan.labNote')}</label>
+          <textarea className="input min-h-[60px] text-sm" disabled={!canWrite} value={item.lab_note ?? ''} maxLength={2000}
+            placeholder={t('plan.labNotePlaceholder')} onChange={e => onChange(i => ({ ...i, lab_note: e.target.value }))} />
+          <p className="mt-1 text-[11px] text-ink-faint">{t('plan.labNoteHelp')}</p>
+        </div>
+      )}
+
+      {canWrite && (
+        <button type="button" onClick={onRemove} className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:underline">
+          <Trash2 size={12} /> {t('plan.removeItem')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** The builder's frame: the whole window, over the patient card. */
+function Shell({ children, onClose, wide }: { children: React.ReactNode; onClose: () => void; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div role="dialog" aria-modal="true" aria-label={t('plan.title')} data-plan-builder
+      className={`theme-page plan-page fixed inset-0 z-50 flex flex-col bg-bg ${wide ? '' : 'items-start'}`}>
+      {!wide && (
+        <div className="flex w-full justify-end p-3">
+          <button type="button" onClick={onClose} className="btn-ghost" aria-label={t('plan.close')}><X size={16} /></button>
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}

@@ -50,6 +50,9 @@ export const MODULE_KEYS = [
   'jobs', 'payroll', 'stock', 'invoices', 'patients', 'stats', 'partners', 'ratings',
   // Orders from outside through the Wivo Network (docs/PLAN-NETWORK-1.md). Off unless the licence names it.
   'portal',
+  // Treatment plans: the builder, the options, visits and payment (docs/PLAN-TREATMENT-PLAN.md 5.8).
+  // A build before it ignores the name (licenceModules), so a licence naming it is safe everywhere.
+  'treatment_plans',
 ] as const
 
 export type LicenceModule = (typeof MODULE_KEYS)[number]
@@ -66,6 +69,8 @@ export const isModuleKey = (s: string): s is LicenceModule => MODULE_SET.has(s)
  */
 export const MODULE_REQUIRES: Partial<Record<LicenceModule, readonly LicenceModule[]>> = {
   ratings: ['jobs'],
+  // A plan is made from the patient card.
+  treatment_plans: ['patients'],
 }
 
 /** Why this set of modules cannot be issued, or null when it is fine. */

@@ -97,11 +97,11 @@ const YUBIKEYS = {
 
 /** Must equal MODULE_KEYS in shared/license/token.ts (the test checks). */
 const MODULES = [
-  'jobs', 'payroll', 'stock', 'invoices', 'patients', 'stats', 'partners', 'ratings', 'portal',
+  'jobs', 'payroll', 'stock', 'invoices', 'patients', 'stats', 'partners', 'ratings', 'portal', 'treatment_plans',
 ]
 
-/** Must equal MODULE_REQUIRES there. A rating is given on a job. */
-const REQUIRES = { ratings: ['jobs'] }
+/** Must equal MODULE_REQUIRES there. A rating is given on a job; a treatment plan is made from the patient card. */
+const REQUIRES = { ratings: ['jobs'], treatment_plans: ['patients'] }
 
 /** Must equal LICENCE_SIGNING_DOMAIN there. Keeps a licence out of the updater. */
 const DOMAIN = 'WIVO-LICENCE-1'

@@ -39,6 +39,8 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   'adopt_approval', 'ledger_has',
   // sql/171: the public push key the project made for itself.
   'vapid_public_key',
+  // sql/174: the patient price list the treatment plan builder prices from.
+  'patient_price_list',
 ])
 
 /**

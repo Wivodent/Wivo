@@ -631,6 +631,174 @@ no anon database function; 9, the lost-code fallback.
 
 ---
 
+## Step 5.1: treatment plans, release 1: the builder
+
+**Built on `testing`. Two migrations, written, not applied: sql/174 and
+sql/175.** Plan: docs/PLAN-TREATMENT-PLAN.md §12 steps 1–4 (with Kevin's
+decisions of 2026-12-02, §15). Tests: 372 files, 4 436 tests green; both
+typechecks clean. Nothing deployed, nothing connected to any project.
+
+**Renumbered.** The plan's sql/170–173 are now 174–177 (self-serve took
+170–173): docs/PLAN-TREATMENT-PLAN.md and docs/ROADMAP-2.5.md (block C rows)
+say so.
+
+**1. The arithmetic** (`shared/plan/`, pure, no imports outside `shared/`)
+- `itemTotal`, `optionTotals` (the package discount once, on the option's
+  total; a fixed amount or a percentage; never below zero), `unitPriceFor`
+  (material → calculator with its tiers → plan price → none: never guessed),
+  `qtyFor`, `offeredInPlans` (the clinic's `jarjekord`, nothing else).
+- `splitIntoVisits` / `estimateOption` (§6.2–6.3): calendar arithmetic over the
+  clinic's own steps; working days less the closed days; scans together; the
+  longest visit. No steps at all: one visit.
+- `paymentSchedule` (§6.4): per visit (pro rata discount, cents on the last,
+  the deposit off the first payment above zero and carried on), all at once
+  (on top of the package discount), the clinic's own instalments.
+- `planSettingsOf` (§5.6, `clinic_settings.pricing`, each key with its
+  default), `forbiddenWords` (§14, en/et/ru/lv), `nameIn`, `missingNames`.
+- Fixtures 1–4 from the boards: 3 120 / −156 / 2 964; the four visits
+  (surgery + extraction; all scans; bridge + crown 17 fits; the e.max fit);
+  678 / 0 / 988 / 798 after the 500 deposit; 2 875.08 all at once; 12 ×
+  205.33; a 1 500 deposit carried to visit 3. A test reads the module for
+  built-in steps, waits, prices, materials and stray numbers.
+
+**2. The plan layer on the mouth map**
+- `CaseChart` / `MouthMap` / `SquareChart` take an optional `plan`
+  (`PlanLayer`: the view, the planned items, each tooth's mark): Today / Plan
+  on top (planned teeth dashed in their colour, an extraction a red cross, a
+  planned implant a dashed ring, a filling a dot) / Only plan (the plan drawn
+  as the case). Screen readers hear "planned" / "planned extraction".
+- **Existing maps unchanged:** mapUnchanged.test.tsx hashes the whole markup
+  of the mouth map and the square chart (28/32, mirrored, read only), the
+  hashes taken BEFORE the layer existed; "Today" draws byte for byte the map
+  without a plan.
+- `mouthMapSvg()` (lib/mouthMapSvg.ts): one static SVG string from the map's
+  layout for the PDF (JavaScript off there): outlines, colours, the plan's
+  marks, the FDI numbers; no picture, script or link; the title escaped.
+
+**3. sql/174, the module, the permissions, the price list's plan part**
+- `patient_price_list()`: stable, security definer, the second factor; the
+  caller's own clinic only; `treatment_plans.read` holders get the list
+  without `sisemine`, owners and admins with it; plus the clinic's closed
+  days (only those of `broneering`) for the estimate. The answer is
+  `{services, closed}` (see deviations).
+- Default grants (§5.8): both keys to every worker with `org_role` doctor or
+  exactly the doctor preset; read to exactly the secretary preset (jobs.read,
+  network.orders); a permission already set stays as it is.
+  sql/maintenance/check-patient-price-list.sql lists who has them, by name.
+- The app: `treatment_plans` in `MODULE_KEYS` (and make-license's list),
+  needing `patients` (docs/OPEN-QUESTIONS.md 10); `treatment_plans.read` /
+  `.write` in `PERMISSION_KEYS`, `PERMISSION_MODULE`, `ADMIN_PERMISSIONS`; the
+  doctor preset gets both, the secretary read, the technician nothing; Team's
+  labels; Settings → Licence's module name; docs/PERMISSIONS.md. A licence
+  naming the module is read by older builds as before (an unknown name is
+  dropped: tested).
+- Settings → Patient price list: per service a **Treatment plans** part
+  (offered in the builder; price per tooth / bridge unit / jaw / mouth /
+  once; the map mark; Add Job's kind and the work type; the price per unit;
+  the patient's words in en, et, ru, lv; materials with the patient price per
+  unit, in-house or a partner (active partnerships only), lab days, extra
+  days, shade asked, archived); each step's kind, "waits for the lab" and
+  "paid at this visit"; a warning when a plan price is outside the website's
+  range; **Treatment plan settings** (the starting and the largest package
+  discount, the longest visit, scans together). Nothing is offered until the
+  owner turns it on: a new clinic's list has no plan part.
+- The allowlist test: `toPublicCatalogue` with a fully filled plan part
+  returns exactly what it returned without it, and none of its values.
+
+**4. sql/175 and the builder**
+- Tables `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`,
+  `treatment_plan_snapshots` as §5.2–5.4 and 5.7 (`org_id`, RLS by
+  `has_perm_or_admin`, `ensure_mfa_policies`, nothing for anon; snapshots
+  read only). Guards: the patient, doctor, previous version and chosen option
+  are the clinic's own; an item takes its option's plan and clinic, an option
+  its plan's; at most four options; at most one "Doctor recommends" (partial
+  unique index); the language defaults to the clinic's; the app may not set
+  the status, the acceptance, the validity or the version (only the
+  functions, marking their own write); a draft is deleted, a presented plan
+  is not; **the freeze** after accepting (only the links, and accepted →
+  replaced / cancelled); a snapshot is never changed or deleted except with
+  its patient; its SHA-256 is computed in the database. Plans go with the
+  patient (cascade).
+- `present_treatment_plan(plan, shown)` (for release 2): the `presented`
+  snapshot (no partner, lab note, lab days or override marker), the status,
+  valid until today + `planValidDays` (kept while valid), the audit entry
+  `plan_present` with the hash, version, option count and language only.
+- Audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept`
+  (the constraint redefined with the full list; Settings → Audit log names
+  them). sql/maintenance/check-treatment-plans.sql.
+- **The builder** (components/TreatmentPlan/PlanBuilder.tsx), over the patient
+  card: the patient, the doctor, the date, the title, the patient's language,
+  Save draft; on the left the clinic's treatments in its order, nothing
+  picked; the map with Today / Plan on top / Only plan and its legend; on the
+  right options A–D (+ Option B copies the current one; removing relabels),
+  the doctor's title, sub-line and "… recommends this option" (off), the
+  items with price, material, "In-house" / "Partner: Dentiks · +4 days", the
+  shade or "Decide later", "Price changed"; the item card (material with its
+  price per unit and who makes it, an ended partnership "Partner not
+  connected" and not choosable; the shade or "Decide later"; "Change price";
+  the note for the lab); the live total with the package discount (capped by
+  the clinic's maximum) and "≈ 4 visits · about 4 months · ready earliest …";
+  the footer line, always. Leaving with unsaved changes asks; a database
+  without the migrations says "not available yet".
+- Entry points: "Treatment plan" in the patient card's header (write) and the
+  **Treatment plans** panel on Details & visits (each plan's version, status,
+  option totals, the chosen one, the deposit; marked sensitive). Both need
+  the module, the clinical side and the permission (`planAccess`).
+- Screenshots: docs/plan-preview/ (`npm run plan:shots`, `npm run
+  plan:preview`): the builder in Light and Contrast, an open item, Only plan,
+  Today, option B, a new plan, a laptop and a narrow window; the panel; the
+  price list's plan part.
+
+**Tests:** shared/plan/plan.test.ts; shared/portal/publicQuote.test.ts (the
+allowlist); sql/test/patientPriceList.test.ts and treatmentPlans.test.ts
+(PGlite: the reader, the grants on a database before 174, leak tests for each
+table and actor (another clinic, no permission, read only, a patient login,
+password only, anon), the guards, presenting, the freeze, the cascade, both
+read-only checks); rlsTenantIsolation, requireMfa, anonFunctions and
+securityAdvisor cover the new tables; mapUnchanged.test.tsx;
+TreatmentPlan/planDraft.test.ts and treatmentPlanScreens.test.tsx (the
+board's Plan A in the builder shows 3120 € / −156 € / 2964 €, the rail's
+order, the map layer, `mouthMapSvg`, the gate, and §14's wording test over
+every plan key in en, et, ru).
+
+**Deviations from the plan**
+- `patient_price_list()` returns `{services, closed}`: the estimate needs the
+  clinic's closed days, which a doctor cannot read otherwise (`broneering` is
+  owner-only). Nothing else of `broneering` is given.
+- "Next · compare options" and "Show to patient" are not on the builder yet:
+  they open release 2's screens, and a button that does nothing was left out.
+- A draft is not kept locally while editing (§8.2): Save draft writes the
+  rows; leaving with unsaved changes asks, and a restart waits.
+- A bridge's pontics are set in Add Job when the job is made (release 4); the
+  item's case item carries the kind, teeth, material and shade.
+- `XXXX-XXXX-XXXX-XXXX` (the claim code's placeholder from step 4) is added to
+  noHardcodedText's not-language list: that guard already failed on `testing`.
+
+**Kevin, to test** (apply sql/174, then sql/175, each on its own in the SQL
+Editor on the test copy, then `notify pgrst, 'reload schema';`; run both
+read-only checks)
+1. check-patient-price-list.sql and check-treatment-plans.sql: all ok; the
+   doctors and secretaries listed are the ones you expect.
+2. Settings → Patient price list: enter the board's five treatments (Crown:
+   Zirconia 320 / Metal-ceramic 240 in-house; e.max layered 420, partner
+   Dentiks, 5 + 4 days; Implant 1 150 with Surgery 60 min "paid at this
+   visit" and Scan after 90 days; Bridge: Zirconia 240 per unit; Extraction
+   90), with their steps (scan, then a fit that "waits for the lab"). The
+   website preview is unchanged.
+3. A patient → "Treatment plan": build the board's Plan A (extraction 47,
+   implant 36, bridge 35–37 zirconia, e.max 21 22 A2, crown 17 zirconia
+   "Decide later"), package discount 5 %: **3 120 / −156 / 2 964**, "≈ 4
+   visits". Save draft, close, open it again from Details & visits →
+   Treatment plans.
+4. + Option B (a copy): change it, set "recommends" on B, then on A (one at a
+   time); remove B.
+5. As a secretary (read): the panel and the plan open read only. As a
+   technician: no panel and no button. With the module off in the licence:
+   no panel and no button for anyone.
+6. Settings → Audit log is unchanged until release 2 presents a plan.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

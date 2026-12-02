@@ -20,6 +20,9 @@ import { NotesPanel } from './NotesPanel'
 import { LastModifiedPanel } from './LastModifiedPanel'
 import { VisitsPanel } from './VisitsPanel'
 import { VisitForm } from '../CalendarView/VisitForm'
+import { TreatmentPlansPanel } from '../TreatmentPlan/TreatmentPlansPanel'
+import { PlanBuilder } from '../TreatmentPlan/PlanBuilder'
+import { usePlanAccess } from '../TreatmentPlan/planAccess'
 import type { Visit } from '../../types/visit'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
@@ -101,6 +104,9 @@ export function PatientProfile({
   // Visits are edited through the same side panel the calendar uses — one form,
   // one place the validation lives.
   const [visitForm, setVisitForm] = useState<{ visit: Visit | null } | null>(null)
+  // The treatment plan builder (docs/PLAN-TREATMENT-PLAN.md 8.1): a saved plan, or a new one (null).
+  const [builder, setBuilder] = useState<{ planId: string | null } | null>(null)
+  const plans = usePlanAccess()
 
   // Disarm the delete confirm after a few seconds. Without this the trash button
   // stays armed for as long as the profile is mounted, so a click now and an
@@ -241,6 +247,7 @@ export function PatientProfile({
               onDelete={handleDelete}
               saving={updatePatient.isPending || deletePatient.isPending}
               deleteConfirm={deleteConfirm}
+              onNewPlan={plans.write ? () => setBuilder({ planId: null }) : undefined}
             />
           </div>
           <div className="lg:col-span-2">
@@ -285,6 +292,10 @@ export function PatientProfile({
                 />
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                {plans.on && (
+                  <TreatmentPlansPanel patient={patient} onOpen={planId => setBuilder({ planId })}
+                    onNew={plans.write ? () => setBuilder({ planId: null }) : undefined} />
+                )}
                 {money && <InvoicesPanel stats={stats} payments={patientPayments} />}
                 <PatientFilesPanel jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick} />
                 <LastModifiedPanel patient={patient} patientJobs={patientJobs} />
@@ -293,6 +304,10 @@ export function PatientProfile({
           )}
         </div>
       </div>
+
+      {builder && plans.on && (
+        <PlanBuilder patient={patient} patientJobs={patientJobs} planId={builder.planId} onClose={() => setBuilder(null)} />
+      )}
 
       <AnimatePresence>
         {visitForm && (

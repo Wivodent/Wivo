@@ -29,7 +29,7 @@ export interface AuditEntry {
 export type Names = ReadonlyMap<string, string>
 const NO_NAMES: Names = new Map()
 
-/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/173). */
+/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/175). */
 export const AUDIT_ACTIONS = [
   'create', 'edit', 'view', 'download', 'upload', 'file_deleted', 'share', 'unshare', 'stage_move', 'partnership',
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'link_jobs',
   // sql/173: the clinic set up by provisioning, and its owner claim.
   'setup', 'claim',
+  // sql/175: treatment plans (presenting now; a new version, cancelling and accepting later).
+  'plan_present', 'plan_version', 'plan_cancel', 'plan_accept',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -58,6 +60,8 @@ export function actionLabel(a: string): string {
     stage_done: t('audit.stageDone'), step_pay_edit: t('audit.stepPayEdit'), convert_step: t('audit.convertStep'),
     link_jobs: t('audit.linkJobs'),
     setup: t('audit.setup'), claim: t('audit.claim'),
+    plan_present: t('audit.planPresent'), plan_version: t('audit.planVersion'),
+    plan_cancel: t('audit.planCancel'), plan_accept: t('audit.planAccept'),
   } as Record<string, string>)[a] ?? a
 }
 

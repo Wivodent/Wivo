@@ -1,0 +1,278 @@
+/**
+ * The treatment plan builder's draft (docs/PLAN-TREATMENT-PLAN.md 5.2-5.4,
+ * 8.2): the plan, its options A to D and their items, as the screen edits
+ * them, and the rows they are saved as. Pure: no React, no database.
+ *
+ * The doctor decides the treatment. Nothing here picks a treatment, a
+ * material or a shade: an item has exactly what the doctor tapped and chose,
+ * and a new item has no material and no shade until the doctor picks one.
+ */
+import { ITEM_COLORS, csv, isRestoration, type CaseItem, type CaseState } from '@shared/case'
+import type { PlanLang, PlanMark, PlanMaterial, PlanNames, PublicService } from '@shared/portal/publicService'
+import {
+  OPTION_LABELS, clampDiscountPct, qtyFor, unitPriceFor,
+  type PlanItemLike, type PlanSettings, type PlanStatus,
+} from '@shared/plan'
+import { EXTRACTION_RED, type PlanLayer, type PlanView } from '../NewJobWizard/case/chartModel'
+
+export interface ItemDraft extends PlanItemLike {
+  /** The doctor's name for it (the clinic's `nimi`) and the patient's words, copied when added. */
+  names: PlanNames & { nimi?: string }
+  arch: 'upper' | 'lower' | 'both' | null
+  material_names: (PlanNames & { nimi?: string }) | null
+  made_by: 'in_house' | 'partner'
+  /** The doctor's view only. */
+  partner_org: string | null
+  shade: string | null
+  shade_later: boolean
+  case_item: CaseItem | null
+  lab_note: string | null
+  sort: number
+}
+
+export interface OptionDraft {
+  id: string
+  label: string
+  title: string | null
+  subtitle: string | null
+  doctor_recommends: boolean
+  discount_pct: number | null
+  discount_amount: number | null
+  sort: number
+  items: ItemDraft[]
+}
+
+export interface PlanDraft {
+  id: string
+  /** Not saved yet. */
+  isNew: boolean
+  patient_id: string
+  doctor_id: string | null
+  title: string | null
+  language: PlanLang | null
+  status: PlanStatus
+  version: number
+  options: OptionDraft[]
+}
+
+/** The rows as the database holds them (sql/175). */
+export interface PlanRow {
+  id: string; org_id: string; patient_id: string; version: number; previous_id: string | null; status: PlanStatus
+  title: string | null; doctor_id: string | null; language: PlanLang; prices_valid_until: string | null
+  chosen_option_id: string | null; deposit: number | null; deposit_invoice_id: string | null; created_at: string; updated_at: string
+}
+export interface OptionRow {
+  id: string; org_id: string; plan_id: string; label: string; title: string | null; subtitle: string | null
+  doctor_recommends: boolean; discount_pct: number | null; discount_amount: number | null; sort: number
+}
+export interface ItemRow {
+  id: string; org_id: string; plan_id: string; option_id: string; service_id: string; names: Record<string, string>
+  teeth: number[]; arch: 'upper' | 'lower' | 'both' | null; material_key: string | null; material_names: Record<string, string> | null
+  made_by: 'in_house' | 'partner'; partner_org: string | null; lab_days: number; extra_days: number
+  shade: string | null; shade_later: boolean; unit_price: number | string; qty: number | string
+  price_override: number | string | null; case_item: CaseItem | null; lab_note: string | null; sort: number
+}
+
+const newId = (): string => crypto.randomUUID()
+const n = (v: number | string | null | undefined): number => (v === null || v === undefined || v === '' ? 0 : Number(v))
+const nOrNull = (v: number | string | null | undefined): number | null => (v === null || v === undefined || v === '' ? null : Number(v))
+
+/** A plan's editable status: a draft or a plan given to the patient, not yet accepted. */
+export const isEditable = (status: PlanStatus): boolean => status === 'draft' || status === 'presented'
+
+export function newOption(label: string, settings: Pick<PlanSettings, 'planDiscountPct' | 'planDiscountMaxPct'>, sort: number): OptionDraft {
+  const pct = clampDiscountPct(settings.planDiscountPct, settings)
+  return {
+    id: newId(), label, title: null, subtitle: null, doctor_recommends: false,
+    discount_pct: pct > 0 ? pct : null, discount_amount: null, sort, items: [],
+  }
+}
+
+export function newPlan(patientId: string, doctorId: string | null, settings: Pick<PlanSettings, 'planDiscountPct' | 'planDiscountMaxPct'>): PlanDraft {
+  return {
+    id: newId(), isNew: true, patient_id: patientId, doctor_id: doctorId, title: null, language: null,
+    status: 'draft', version: 1, options: [newOption(OPTION_LABELS[0], settings, 0)],
+  }
+}
+
+/** A copy of an option as the start of the next one ("+ Option B"): the same items, new ids, not recommended. */
+export function copyOption(from: OptionDraft, label: string, sort: number): OptionDraft {
+  return {
+    ...from, id: newId(), label, sort, doctor_recommends: false, title: null, subtitle: null,
+    items: from.items.map(i => ({ ...i, id: newId(), case_item: i.case_item ? { ...i.case_item } : null })),
+  }
+}
+
+/** The labels A, B, C, D in the doctor's order, after one is removed. */
+export function relabel(options: readonly OptionDraft[]): OptionDraft[] {
+  return options.map((o, i) => ({ ...o, label: OPTION_LABELS[i] ?? o.label, sort: i }))
+}
+
+/** "Doctor recommends": set by the doctor on one option, or none. */
+export function setRecommended(options: readonly OptionDraft[], id: string | null): OptionDraft[] {
+  return options.map(o => ({ ...o, doctor_recommends: o.id === id }))
+}
+
+const materialOf = (service: PublicService | undefined, key: string | null): PlanMaterial | undefined =>
+  key ? service?.raviplaan?.materjalid.find(m => m.key === key) : undefined
+
+/** The case item Add Job takes at the scan visit (release 4), for a treatment that makes lab work. */
+function caseItemOf(item: Pick<ItemDraft, 'id' | 'teeth' | 'shade'>, service: PublicService | undefined, material: PlanMaterial | undefined): CaseItem | null {
+  const plan = service?.raviplaan
+  if (!plan?.restoration || !isRestoration(plan.restoration) || item.teeth.length === 0) return null
+  const teeth = csv(item.teeth)
+  return {
+    id: item.id,
+    too: plan.workType ?? service?.nimi ?? '',
+    hambad: teeth,
+    restoration: plan.restoration,
+    ...(plan.restoration === 'bridge' || plan.restoration === 'implant_bridge' ? { bridge: true } : {}),
+    ...(plan.marks === 'implant' ? { implantaadid: teeth } : {}),
+    ...(material ? { materjal: material.nimi } : {}),
+    ...(item.shade ? { shade: { base: item.shade } } : {}),
+  }
+}
+
+/** Price, quantity and the case item again, after the teeth or the material changed. */
+export function repriced(item: ItemDraft, service: PublicService | undefined): ItemDraft {
+  const kind = service?.raviplaan?.kind ?? 'item'
+  const qty = qtyFor(kind, item.teeth, item.arch)
+  const material = materialOf(service, item.material_key)
+  const unit = service ? unitPriceFor(service, item.material_key, qty) : null
+  return {
+    ...item,
+    qty: Math.max(qty, kind === 'tooth' || kind === 'bridge' ? 0 : 1),
+    unit_price: unit ?? 0,
+    case_item: caseItemOf(item, service, material),
+  }
+}
+
+/** A new item of a treatment on these teeth: no material, no shade, the list price. */
+export function newItem(service: PublicService, teeth: readonly number[], arch: ItemDraft['arch'], sort: number): ItemDraft {
+  const base: ItemDraft = {
+    id: newId(), service_id: service.id, teeth: [...teeth].sort((a, b) => a - b), arch,
+    names: { nimi: service.nimi, ...(service.raviplaan?.nimed ?? {}) },
+    material_key: null, material_names: null, made_by: 'in_house', partner_org: null, lab_days: 0, extra_days: 0,
+    shade: null, shade_later: false, unit_price: 0, qty: 1, price_override: null, case_item: null, lab_note: null, sort,
+  }
+  return repriced(base, service)
+}
+
+/** The doctor picked a material: its price, who makes it and its days come with it. */
+export function withMaterial(item: ItemDraft, service: PublicService | undefined, key: string | null): ItemDraft {
+  const m = materialOf(service, key)
+  return repriced({
+    ...item,
+    material_key: m ? m.key : null,
+    material_names: m ? { nimi: m.nimi, ...(m.nimed ?? {}) } : null,
+    made_by: m?.teeb ?? 'in_house',
+    partner_org: m?.teeb === 'partner' ? m.partnerOrg ?? null : null,
+    lab_days: m?.laboriPaevad ?? 0,
+    extra_days: m?.lisaPaevad ?? 0,
+    // A material that asks no shade drops the one chosen for the last.
+    ...(m && !m.toon ? { shade: null, shade_later: false } : {}),
+  }, service)
+}
+
+/** A tooth tapped with this item's treatment: in or out of the item. */
+export function toggleTooth(item: ItemDraft, service: PublicService | undefined, tooth: number): ItemDraft {
+  const kind = service?.raviplaan?.kind ?? 'item'
+  if (kind === 'arch') {
+    const jaw = tooth >= 31 ? 'lower' : 'upper'
+    const has = new Set(item.arch === 'both' ? ['upper', 'lower'] : item.arch ? [item.arch] : [])
+    if (has.has(jaw)) has.delete(jaw)
+    else has.add(jaw)
+    const arch = has.size === 2 ? 'both' : has.size === 1 ? ([...has][0] as 'upper' | 'lower') : null
+    return repriced({ ...item, arch }, service)
+  }
+  if (kind === 'mouth' || kind === 'item') return item
+  const teeth = item.teeth.includes(tooth) ? item.teeth.filter(t => t !== tooth) : [...item.teeth, tooth].sort((a, b) => a - b)
+  return repriced({ ...item, teeth }, service)
+}
+
+/** Teeth swept with this item's treatment: all of them in the item. */
+export function addTeeth(item: ItemDraft, service: PublicService | undefined, teeth: readonly number[]): ItemDraft {
+  const kind = service?.raviplaan?.kind ?? 'item'
+  if (kind !== 'tooth' && kind !== 'bridge') return item
+  return repriced({ ...item, teeth: [...new Set([...item.teeth, ...teeth])].sort((a, b) => a - b) }, service)
+}
+
+/** The items that cannot be saved yet: a per-tooth treatment with no tooth, a per-jaw one with no jaw. */
+export function itemsWithoutTeeth(d: PlanDraft, services: readonly PublicService[]): { option: string; item: ItemDraft }[] {
+  const byId = new Map(services.map(s => [s.id, s]))
+  return d.options.flatMap(o => o.items
+    .filter(i => {
+      const kind = byId.get(i.service_id)?.raviplaan?.kind
+      return ((kind === 'tooth' || kind === 'bridge') && i.teeth.length === 0) || (kind === 'arch' && !i.arch)
+    })
+    .map(item => ({ option: o.label, item })))
+}
+
+const MARK_WEIGHT: Record<PlanMark, number> = { none: 0, restoration: 1, surface: 2, implant: 3, extraction: 4 }
+
+/** The planned work of an option, drawn on the mouth map (chartModel PlanLayer). */
+export function planLayerOf(option: OptionDraft | undefined, services: readonly PublicService[], view: PlanView): PlanLayer {
+  const byId = new Map(services.map(s => [s.id, s]))
+  const items: CaseItem[] = []
+  const colors = new Map<string, string>()
+  const marks: PlanLayer['marks'] = new Map()
+  const missing: number[] = []
+  ;(option?.items ?? []).forEach((item, i) => {
+    const service = byId.get(item.service_id)
+    const mark = service?.raviplaan?.marks ?? 'restoration'
+    const color = mark === 'extraction' ? EXTRACTION_RED : ITEM_COLORS[i % ITEM_COLORS.length]
+    colors.set(item.id, color)
+    // Two items on one tooth (a bridge over a planned implant): the stronger mark shows.
+    for (const t of item.teeth) if (MARK_WEIGHT[mark] >= MARK_WEIGHT[marks.get(t)?.mark ?? 'none']) marks.set(t, { mark, color })
+    if (mark === 'extraction') missing.push(...item.teeth)
+    else if (item.case_item) items.push(item.case_item)
+    else if (mark !== 'none' && item.teeth.length) items.push({ id: item.id, too: item.names.nimi ?? '', hambad: csv(item.teeth), restoration: 'other' })
+  })
+  const kase: CaseState = { items, missing }
+  return { view, kase, colors, marks }
+}
+
+/** The draft from the saved rows: options in the doctor's order, items in theirs. */
+export function draftFromRows(plan: PlanRow, options: readonly OptionRow[], items: readonly ItemRow[]): PlanDraft {
+  return {
+    id: plan.id, isNew: false, patient_id: plan.patient_id, doctor_id: plan.doctor_id, title: plan.title,
+    language: plan.language, status: plan.status, version: plan.version,
+    options: options
+      .filter(o => o.plan_id === plan.id)
+      .sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label))
+      .map(o => ({
+        id: o.id, label: o.label, title: o.title, subtitle: o.subtitle, doctor_recommends: o.doctor_recommends,
+        discount_pct: nOrNull(o.discount_pct), discount_amount: nOrNull(o.discount_amount), sort: o.sort,
+        items: items
+          .filter(i => i.option_id === o.id)
+          .sort((a, b) => a.sort - b.sort)
+          .map(i => ({
+            id: i.id, service_id: i.service_id, names: i.names ?? {}, teeth: [...(i.teeth ?? [])], arch: i.arch,
+            material_key: i.material_key, material_names: i.material_names, made_by: i.made_by, partner_org: i.partner_org,
+            lab_days: n(i.lab_days), extra_days: n(i.extra_days), shade: i.shade, shade_later: i.shade_later,
+            unit_price: n(i.unit_price), qty: n(i.qty), price_override: nOrNull(i.price_override),
+            case_item: i.case_item, lab_note: i.lab_note, sort: i.sort,
+          })),
+      })),
+  }
+}
+
+/** What Save draft writes: the plan, its options and its items, as rows. */
+export function rowsOfDraft(d: PlanDraft, orgId: string) {
+  const plan = {
+    id: d.id, org_id: orgId, patient_id: d.patient_id, doctor_id: d.doctor_id, title: d.title?.trim() || null,
+    ...(d.language ? { language: d.language } : {}),
+  }
+  const options = d.options.map((o, i) => ({
+    id: o.id, org_id: orgId, plan_id: d.id, label: o.label, title: o.title?.trim() || null, subtitle: o.subtitle?.trim() || null,
+    doctor_recommends: o.doctor_recommends, discount_pct: o.discount_pct, discount_amount: o.discount_amount, sort: i,
+  }))
+  const items = d.options.flatMap(o => o.items.map((it, i) => ({
+    id: it.id, org_id: orgId, plan_id: d.id, option_id: o.id, service_id: it.service_id, names: it.names, teeth: it.teeth,
+    arch: it.arch, material_key: it.material_key, material_names: it.material_names, made_by: it.made_by,
+    partner_org: it.partner_org, lab_days: it.lab_days, extra_days: it.extra_days, shade: it.shade_later ? null : it.shade,
+    shade_later: it.shade_later, unit_price: it.unit_price, qty: it.qty > 0 ? it.qty : 1, price_override: it.price_override,
+    case_item: it.case_item, lab_note: it.lab_note?.trim() || null, sort: i,
+  })))
+  return { plan, options, items }
+}

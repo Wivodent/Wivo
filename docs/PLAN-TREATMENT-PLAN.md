@@ -1,7 +1,9 @@
 # Treatment plan: build, options, visits and payment, accept
 
-**Status: plan, with Kevin's decisions of 2026-12-02 (§15). No code, no
-migration.**
+**Status: plan, with Kevin's decisions of 2026-12-02 (§15). Release 1 (§12
+steps 1–4) is built on `testing` (docs/BUILD-LOG.md, step 5.1); sql/174 and
+sql/175 are written, not applied. The migrations are renumbered: the plan's
+170–173 are 174–177, because self-serve onboarding took 170–173.**
 
 **The boards:** PlanBuilder, PlanOptions and PlanVisits on the design canvas
 (claude.ai/artifact/HbCQZ9Wyj6NJQbEKbyc8ot).
@@ -72,7 +74,7 @@ docs/ROADMAP-2.5.md, T4).
 8. **Everything the patient sees, the tablet options view and the PDF, is in
    en, et, ru and lv from v1** (decision 4). The rest of the app's Latvian
    is separate work (ROADMAP-2.5 L2).
-9. **Migrations:** four, sql/170 to sql/173, each with the build step that
+9. **Migrations:** four, sql/174 to sql/177, each with the build step that
    needs it (§11). **Ten small commits in four releases** (§12).
 10. **v1 leaves out:**
     - a drawn signature (decision 3: after the lawyer);
@@ -406,12 +408,12 @@ it is entered today, in Add Job's partner share, when the job is made
    `ootabLaborit` and `arveldab` never appear in its output.
 2. **Reading inside the clinic:** `public_services` is read today only
    through `clinic_settings_private()`, by owners and admins (sql/102). A
-   new reader, `patient_price_list()` (sql/170), gives it to
+   new reader, `patient_price_list()` (sql/174), gives it to
    `treatment_plans.read` holders. It is stable, security definer, needs the
    second factor, and leaves out `sisemine` for everyone but owners and
    admins.
 
-### 5.2 `treatment_plans` (sql/171)
+### 5.2 `treatment_plans` (sql/175)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -441,7 +443,7 @@ it is entered today, in Add Job's partner share, when the job is made
   different things.
 - `previous_id` chains the versions.
 
-### 5.3 `treatment_plan_options` (sql/171)
+### 5.3 `treatment_plan_options` (sql/175)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -456,7 +458,7 @@ it is entered today, in Add Job's partner share, when the job is made
 **Totals are never stored on an editable row.** They are computed by
 `shared/plan/` from the items. The accepted snapshot (§5.7) freezes them.
 
-### 5.4 `treatment_plan_items` (sql/171)
+### 5.4 `treatment_plan_items` (sql/175)
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -479,7 +481,7 @@ it is entered today, in Add Job's partner share, when the job is made
 | `lab_note` | text null | The doctor's note for the lab. It goes onto the job. It is checked like any text a partner reads: the identity check refuses names (`identity_hit`, sql/092) when the job is shared. |
 | `sort` | int | |
 
-### 5.5 Visits, steps and payments of an option (sql/172)
+### 5.5 Visits, steps and payments of an option (sql/176)
 
 **`treatment_plan_visits`:** the visits of the **chosen** option, made by
 Auto-split and edited by hand.
@@ -540,7 +542,7 @@ These keys go in `clinic_settings.pricing` (jsonb; shared, owner writes):
 The TypeScript shape is `lib/clinicSettings.ts`. These are not secret:
 every member already reads `pricing`.
 
-### 5.7 Snapshots: what the patient was given (sql/171)
+### 5.7 Snapshots: what the patient was given (sql/175)
 
 **`treatment_plan_snapshots`:**
 
@@ -609,7 +611,7 @@ permissions below are what the database enforces.
 | Technician | – | – | The `technician` preset is unchanged |
 | A patient-role login | – | – | `has_perm` refuses it (sql/165) |
 
-**Existing members:** sql/170 grants them the way sql/163 did:
+**Existing members:** sql/174 grants them the way sql/163 did:
 - both keys to every member whose `org_role` is `doctor`, or whose grants
   are exactly the doctor preset (`jobs.read`, `jobs.write`,
   `patients.read`, `patients.write`);
@@ -984,7 +986,7 @@ language (ROADMAP-2.5 L4's formatter where it exists).
 
 ---
 
-## 9. States and the key functions (sql/171–173)
+## 9. States and the key functions (sql/175–177)
 
 ### 9.1 States
 
@@ -1048,7 +1050,7 @@ negative line on the first. The schedule row gets its `invoice_id`.
 ### 9.3 Other functions
 
 All of them end with `lock_anon_functions()`:
-- **`patient_price_list()`** (sql/170): `stable`, as §5.1.
+- **`patient_price_list()`** (sql/174): `stable`, as §5.1.
 - **`present_treatment_plan(p_plan)`:** writes the snapshot, sets the
   status and `prices_valid_until`, and audits.
 - **`new_treatment_plan_version(p_plan)`:** copies an accepted plan (options,
@@ -1105,7 +1107,7 @@ All of them end with `lock_anon_functions()`:
 
 ## 11. Migrations
 
-The next free number is 170. Each migration ships with the build step that
+The next free number was 170; self-serve onboarding took 170 to 173, so these are 174 to 177 (renumbered 2026-12-02). Each migration ships with the build step that
 needs it (§12).
 - Kevin applies each one on the test copy.
 - Production is never migrated.
@@ -1116,10 +1118,10 @@ All are ASCII, regenerate `sql/checks/`, and end with
 
 | File | What | Tests |
 |---|---|---|
-| **170_patient_price_list_plans.sql** | `patient_price_list()` (stable, security definer, the second factor; owners and admins get everything, `treatment_plans.read` holders get it without `sisemine`); the default grants of §5.8 to existing doctors and secretaries; a read-only check in `sql/maintenance/` | the function refuses a member without the permission and another clinic, leaves out `sisemine` for a doctor, refuses without the second factor; `anonFunctions` |
-| **171_treatment_plans.sql** | `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`, `treatment_plan_snapshots`; RLS; the one-recommendation index; the language check (en, et, ru, lv); the freeze trigger; `present_treatment_plan`; the audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept` (the constraint redefined with the full list) | leak tests per table (another clinic; no permission; patient role); `rlsTenantIsolation` covers the new tables; `requireMfa`; a draft can be deleted, a presented one can't; a snapshot can't be updated; at most one "recommends"; the trigger refuses changes after accepting; `anonFunctions` |
-| **172_treatment_plan_visits.sql** | `treatment_plan_visits`, `treatment_plan_steps`, `treatment_plan_payments`; RLS; `link_plan_job` | leak tests; `link_plan_job` refuses another patient's job and another clinic's |
-| **173_accept_treatment_plan.sql** | `accept_treatment_plan`, `new_treatment_plan_version`, `cancel_treatment_plan`; the SQL totals twin | accept without a fresh code is refused; with one it books N visits, makes one deposit invoice (one payment only with `payments.write`), the schedule, the hash and the audit row; expired prices are refused; the totals twin equals fixtures 1 and 3; a new version keeps v1 and moves the deposit |
+| **174_patient_price_list_plans.sql** | `patient_price_list()` (stable, security definer, the second factor; owners and admins get everything, `treatment_plans.read` holders get it without `sisemine`); the default grants of §5.8 to existing doctors and secretaries; a read-only check in `sql/maintenance/` | the function refuses a member without the permission and another clinic, leaves out `sisemine` for a doctor, refuses without the second factor; `anonFunctions` |
+| **175_treatment_plans.sql** | `treatment_plans`, `treatment_plan_options`, `treatment_plan_items`, `treatment_plan_snapshots`; RLS; the one-recommendation index; the language check (en, et, ru, lv); the freeze trigger; `present_treatment_plan`; the audit actions `plan_present`, `plan_version`, `plan_cancel`, `plan_accept` (the constraint redefined with the full list) | leak tests per table (another clinic; no permission; patient role); `rlsTenantIsolation` covers the new tables; `requireMfa`; a draft can be deleted, a presented one can't; a snapshot can't be updated; at most one "recommends"; the trigger refuses changes after accepting; `anonFunctions` |
+| **176_treatment_plan_visits.sql** | `treatment_plan_visits`, `treatment_plan_steps`, `treatment_plan_payments`; RLS; `link_plan_job` | leak tests; `link_plan_job` refuses another patient's job and another clinic's |
+| **177_accept_treatment_plan.sql** | `accept_treatment_plan`, `new_treatment_plan_version`, `cancel_treatment_plan`; the SQL totals twin | accept without a fresh code is refused; with one it books N visits, makes one deposit invoice (one payment only with `payments.write`), the schedule, the hash and the audit row; expired prices are refused; the totals twin equals fixtures 1 and 3; a new version keeps v1 and moves the deposit |
 
 No migration touches `jobs`, `visits`, `invoices`, `payments`, `patients` or
 the `clinic_settings` table. The price list's new fields live in its jsonb.
@@ -1148,7 +1150,7 @@ are being tested.
    cross, Today / Plan on top / Only plan, and `mouthMapSvg` for the PDF.
    Existing maps are unchanged. *Test:* chart tests and `chart:shots`, and
    byte-equal snapshots of today's maps.
-3. **sql/170, the module and the price list's plan part:**
+3. **sql/174, the module and the price list's plan part:**
    - the `treatment_plans` module and the two keys in the app (presets,
      admin list, labels, docs/PERMISSIONS.md);
    - the "Treatment plans" part of Settings → Patient price list;
@@ -1156,7 +1158,7 @@ are being tested.
 
    *Test:* the function and grant tests; enter the boards' five treatments
    on the test copy; the website preview is unchanged.
-4. **sql/171 and step 1, the builder:**
+4. **sql/175 and step 1, the builder:**
    - from the patient card: drafts, options A–D, items, material, shade or
      "Decide later", price override, live totals;
    - the Treatment plans panel on Details & visits.
@@ -1180,10 +1182,10 @@ are being tested.
 
 **Release 3: visits, payment and accept (steps 7–8)**
 
-7. **sql/172 and step 3, visits and payment:** Auto-split, drag, + Visit,
+7. **sql/176 and step 3, visits and payment:** Auto-split, drag, + Visit,
    days and times, the pay modes (per visit, all at once, own instalments),
    the schedule. *Test:* the board's 4 visits and 678 / 0 / 988 / 798.
-8. **sql/173 and step 4, accept:**
+8. **sql/177 and step 4, accept:**
    - the checklist, the fresh code, booking, the deposit invoice, the
      schedule, the freeze;
    - "New version" and "Cancel plan".
@@ -1263,7 +1265,7 @@ are being tested.
 |---|---|---|
 | Q1 | The patient price list | **Separate patient prices, in the one existing Settings → Patient price list** (the one online booking and the website use), extended for plans. No second patient price list (§4.1, §5.1). |
 | Q2 | The licence | **A new paid licence module, `treatment_plans`** (§5.8). |
-| Q3 | Who gets the permissions by default | **Owner, admin and doctors: read and write. Secretary: read. Technicians: none** (§5.8). Existing doctors and secretaries get them in sql/170. |
+| Q3 | Who gets the permissions by default | **Owner, admin and doctors: read and write. Secretary: read. Technicians: none** (§5.8). Existing doctors and secretaries get them in sql/174. |
 | Q4 | The signature | **No drawn signature in v1:** a fresh code and the tick. A drawn signature later, after the lawyer (§4.2). |
 | Q5 | The discounts | **Decided: default.** The package discount is the doctor's entry per option, starting from the clinic's default (`planDiscountPct`) and capped by its maximum (`planDiscountMaxPct`). "All at once" is applied on top of it, as on the board (§5.6, §6.4). |
 | Q6 | Instalments and the deposit's paperwork | **Decided: default.** The clinic's own interest-free instalments are enough for v1; a financing partner later, with the lawyer. The deposit is paid first and the instalments cover the rest. The deposit invoice says "Deposit (advance payment)", with the clinic's usual VAT treatment; the accountant checks the wording before release 3 (§4.7, §6.4, §9.2). |

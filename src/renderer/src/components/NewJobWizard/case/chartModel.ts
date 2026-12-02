@@ -8,7 +8,30 @@ import {
   ALL_TEETH, OVERLAY, JOINED, teethOf, ponticsOf, implantsOf, hasScrewAccess, restorationLabel,
   type CaseItem, type CaseState,
 } from '@shared/case'
+import type { PlanMark } from '@shared/portal/publicService'
 import { t } from '@/lib/i18n'
+
+/**
+ * The treatment plan's layer (docs/PLAN-TREATMENT-PLAN.md 7): what the doctor
+ * planned, drawn over what exists. "Today" draws no plan; "Plan on top" draws
+ * the planned teeth dashed in their colour over today's solid state, an
+ * extraction as a red cross; "Only plan" draws the planned work as the case.
+ * A map without a layer is drawn exactly as before.
+ */
+export const PLAN_VIEWS = ['today', 'plan', 'only'] as const
+export type PlanView = (typeof PLAN_VIEWS)[number]
+
+export interface PlanLayer {
+  view: PlanView
+  /** The planned work as case items: drawn as the case in "Only plan". */
+  kase: CaseState
+  colors: Map<string, string>
+  /** Each planned tooth: how it is marked and in which colour. */
+  marks: Map<number, { mark: PlanMark; color: string }>
+}
+
+/** Red, for the extraction cross (also in the builder's legend). */
+export const EXTRACTION_RED = '#dc2626'
 
 export interface ToothState {
   owner: CaseItem | null

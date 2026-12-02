@@ -735,4 +735,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'chat.cannotSee': "{name} neredz šo darbu",
   'chat.giveAccess': "Piešķirt piekļuvi",
   'chat.askForAccess': "Viņam paziņos, kad kāds piešķirs piekļuvi",
+  // The mouth map's plan layer (treatment plans): a planned tooth's spoken words.
+  'plan.mapPlanned': "plānots",
+  'plan.mapExtraction': "plānota ekstrakcija",
 }

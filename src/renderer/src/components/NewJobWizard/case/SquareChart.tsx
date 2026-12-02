@@ -9,16 +9,21 @@ import type { ChartTeeth } from '@shared/case'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { chartModel, connectorColor, toothLabel } from './chartModel'
+import { EXTRACTION_RED, chartModel, connectorColor, toothLabel } from './chartModel'
 import { useMemo, useRef } from 'react'
 
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase, colors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
+  // The plan layer, as on the mouth map (MouthMap.tsx).
+  const layer = plan && plan.view !== 'today' ? plan : null
+  const onlyPlan = layer?.view === 'only'
+  const kase = useMemo(() => (onlyPlan && layer ? { items: layer.kase.items, missing: today.missing } : today), [onlyPlan, layer, today])
+  const colors = onlyPlan && layer ? layer.colors : todayColors
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
   const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper, lower, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const cols = upper.length
@@ -41,7 +46,10 @@ export function SquareChart({ kase, colors, selection, anchor, activeId, mirror,
     const isAnchor = anchor === tooth
     const curve = curveOf(idx)
     const conn = row[idx + 1] != null ? connectorColor(model, tooth, row[idx + 1]) : null
-    const label = toothLabel(tooth, s, selected)
+    const planned = layer?.marks.get(tooth)
+    const label = planned
+      ? `${toothLabel(tooth, s, selected)}, ${planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')}`
+      : toothLabel(tooth, s, selected)
 
     const fill: React.CSSProperties = owner
       ? pontic
@@ -85,6 +93,13 @@ export function SquareChart({ kase, colors, selection, anchor, activeId, mirror,
             <span aria-hidden="true" className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-accent text-white flex items-center justify-center">
               <Check size={11} strokeWidth={3} />
             </span>
+          )}
+          {/* Planned: dashed in its colour; an extraction a red cross. */}
+          {planned && planned.mark !== 'extraction' && planned.mark !== 'none' && (
+            <span aria-hidden="true" data-plan-mark={planned.mark} className="pointer-events-none absolute -inset-[4px] rounded-[10px] border-[3px] border-dashed" style={{ borderColor: planned.color }} />
+          )}
+          {planned?.mark === 'extraction' && (
+            <span aria-hidden="true" data-plan-mark="extraction" className="pointer-events-none absolute inset-0 flex items-center justify-center text-2xl font-black leading-none" style={{ color: EXTRACTION_RED }}>×</span>
           )}
           {/* Screw access: a channel through the crown. */}
           {screw && (

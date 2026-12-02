@@ -142,6 +142,18 @@ describe('v2: the modules a licence allows', () => {
     expect([...licenceModules(v2({ modules: ['jobs', 'teleport'] }))]).toEqual(['jobs'])
   })
 
+  it('treatment_plans is a module; a build that has not heard of it keeps the ones it knows', () => {
+    expect(MODULE_KEYS).toContain('treatment_plans')
+    expect([...licenceModules(v2({ modules: ['jobs', 'treatment_plans'] }))]).toEqual(['jobs', 'treatment_plans'])
+    // An older build's list (before 2.5): the same filter over its own names. The
+    // licence naming the new module still opens every module that build knows.
+    const before = new Set(['jobs', 'payroll', 'stock', 'invoices', 'patients', 'stats', 'partners', 'ratings', 'portal'])
+    const issued = ['jobs', 'patients', 'treatment_plans']
+    expect(issued.filter(m => before.has(m))).toEqual(['jobs', 'patients'])
+    expect(moduleSetProblem(issued)).toBeNull()
+    expect(moduleSetProblem(['jobs', 'treatment_plans'])).toMatch(/treatment_plans needs patients/)
+  })
+
   it('a v2 token survives the round trip through parseToken', () => {
     const parsed = parseToken(`WIVO1.${encodePayload(v2())}.AAAA`)
     expect(parsed?.payload.org).toBe(ORG)

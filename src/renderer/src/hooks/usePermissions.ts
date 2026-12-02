@@ -30,6 +30,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; descripti
   'files.write':     { label: t('usePermissions.addFiles'), description: t('usePermissions.addsFilesToJobsOnTheirStage') },
   'updates.install': { label: t('usePermissions.installUpdates'), description: t('usePermissions.approvesWivoUpdates') },
   'network.orders':  { label: t('usePermissions.networkOrders'), description: t('usePermissions.networkOrdersHelp') },
+  'treatment_plans.read':  { label: t('usePermissions.viewTreatmentPlans'), description: t('usePermissions.viewTreatmentPlansHelp') },
+  'treatment_plans.write': { label: t('usePermissions.editTreatmentPlans'), description: t('usePermissions.editTreatmentPlansHelp') },
 }
 
 export const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS) as PermissionKey[]

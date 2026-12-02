@@ -6,6 +6,7 @@ import {
 } from '../config/workTypes'
 import { DEFAULT_VISIT_TYPES, visitTypeHexIn, type VisitType } from '../config/visitTypes'
 import { customThemeCss, normaliseCustomTheme, type CustomTheme } from '../lib/customTheme'
+import { PLAN_SETTING_KEYS, planSettingsOf, type PlanSettingKey, type PlanSettings } from '@shared/plan'
 import { emptyPublicService, slugify, type PublicService } from '@shared/portal/publicService'
 import {
   CLINIC_COLUMNS, COLUMN_OF, toRow as toClinicRow,
@@ -195,6 +196,19 @@ export interface WivoSettings {
   caseCatalog?: Partial<CaseCatalog>
   /** Settings → Case setup → Tooth chart: 28 teeth (no wisdom teeth) or 32. Undefined: 28. In `pricing`. */
   toothChart?: 28 | 32
+  /**
+   * Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.6): money and calendar
+   * arithmetic, in `pricing`. Undefined: the default (shared/plan
+   * PLAN_SETTINGS_DEFAULTS), read through usePlanSettings().
+   */
+  planDeposit?: number
+  planValidDays?: number
+  planDiscountPct?: number
+  planDiscountMaxPct?: number
+  planPayAllDiscountPct?: number
+  planInstalments?: number | null
+  planScanTogether?: boolean
+  planMaxVisitMin?: number
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.
@@ -564,6 +578,8 @@ function loadSettings(): WivoSettings {
       tooValikud: normaliseOptions(stored.tooValikud),
       caseCatalog: stored.caseCatalog && typeof stored.caseCatalog === 'object' ? normaliseCatalog(stored.caseCatalog) : undefined,
       toothChart: isToothChartMode(stored.toothChart) ? stored.toothChart : undefined,
+      // Treatment plans (5.6): kept as stored; read through planSettingsOf, which checks each.
+      ...Object.fromEntries(PLAN_SETTING_KEYS.filter(k => stored[k] !== undefined).map(k => [k, stored[k]])),
       materjalid: strList(stored.materjalid, def.materjalid),
       tooTuubid: (() => {
         const base = mergeLegacyPrices(
@@ -931,6 +947,11 @@ export function useSettings() {
     setSettings(prev => ({ ...prev, toothChart: mode }), ['pricing'])
   }, [setSettings])
 
+  /** One treatment plan setting (Settings -> Patient price list), in `pricing`. */
+  const setPlanSetting = useCallback(<K extends PlanSettingKey>(key: K, value: WivoSettings[K]) => {
+    setSettings(prev => ({ ...prev, [key]: value }), ['pricing'])
+  }, [setSettings])
+
   /** The case catalog, whole (Settings → Case setup). */
   const setCaseCatalog = useCallback((catalog: CaseCatalog) => {
     setSettings(prev => ({ ...prev, caseCatalog: catalog }), ['pricing'])
@@ -1217,7 +1238,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, addCatalogueType, setPaneeliSuund,
+    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setPlanSetting, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
@@ -1259,6 +1280,12 @@ export function useWorkTypes() {
 export function useToothChart(): 28 | 32 {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
   return settings.toothChart ?? 28
+}
+
+/** The clinic's treatment plan settings, each missing one at its default (shared/plan). */
+export function usePlanSettings(): PlanSettings {
+  const settings = useSyncExternalStore(subscribe, getSnapshot)
+  return planSettingsOf(settings)
 }
 
 /** The clinic's case catalog, with the defaults for every section it has not saved. */

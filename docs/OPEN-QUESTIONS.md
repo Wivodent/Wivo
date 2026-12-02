@@ -186,3 +186,18 @@ wivo-2.0-spec.md or an approved plan.
      its id; (c) a lost code means
      a new claim code set through a signed database update (no Wivo access,
      but a package per clinic). (b) works today without code.
+
+10. **`treatment_plans` needs `patients` in a licence** (step 5.1, treatment
+    plans release 1)
+    - **Context.** docs/PLAN-TREATMENT-PLAN.md 5.8 makes `treatment_plans` a
+      new paid module and says nothing about what it depends on. Every entry
+      point is on the patient card (8.1), which the `patients` module opens;
+      a licence with `treatment_plans` and without `patients` would sell a
+      module with no way in.
+    - **Built (conservative default).** `MODULE_REQUIRES.treatment_plans =
+      ['patients']` (shared/license/token.ts, and `REQUIRES` in
+      scripts/make-license.mjs): the issuing tool refuses such a set, as it
+      refuses `ratings` without `jobs`. The app reads licences as before: a
+      licence that names it anyway is not refused by any build.
+    - **To decide.** Keep it, or drop the dependency (a later web view of
+      plans outside the patient card would be the reason).

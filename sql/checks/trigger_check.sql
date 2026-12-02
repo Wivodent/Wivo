@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 77.
+-- Expected rows: 81.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -83,6 +83,10 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
+    ('trigger', 'public.treatment_plan_items.treatment_plan_items_guard', 'CREATE TRIGGER treatment_plan_items_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_items FOR EACH ROW EXECUTE FUNCTION treatment_plan_items_guard()'),
+    ('trigger', 'public.treatment_plan_options.treatment_plan_options_guard', 'CREATE TRIGGER treatment_plan_options_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_options FOR EACH ROW EXECUTE FUNCTION treatment_plan_options_guard()'),
+    ('trigger', 'public.treatment_plan_snapshots.treatment_plan_snapshots_guard', 'CREATE TRIGGER treatment_plan_snapshots_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_snapshots FOR EACH ROW EXECUTE FUNCTION treatment_plan_snapshots_guard()'),
+    ('trigger', 'public.treatment_plans.treatment_plans_guard', 'CREATE TRIGGER treatment_plans_guard BEFORE INSERT OR UPDATE ON public.treatment_plans FOR EACH ROW EXECUTE FUNCTION treatment_plans_guard()'),
     ('trigger', 'public.wivo_instance.wivo_instance_guard', 'CREATE TRIGGER wivo_instance_guard BEFORE DELETE OR UPDATE ON public.wivo_instance FOR EACH ROW EXECUTE FUNCTION wivo_instance_guard()'),
     ('trigger', 'public.wivo_instance.wivo_instance_no_truncate', 'CREATE TRIGGER wivo_instance_no_truncate BEFORE TRUNCATE ON public.wivo_instance FOR EACH STATEMENT EXECUTE FUNCTION wivo_no_truncate()'),
     ('trigger', 'public.wivo_owner_claim.wivo_owner_claim_guard', 'CREATE TRIGGER wivo_owner_claim_guard BEFORE UPDATE ON public.wivo_owner_claim FOR EACH ROW EXECUTE FUNCTION wivo_owner_claim_guard()'),

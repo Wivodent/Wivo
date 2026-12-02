@@ -17,6 +17,7 @@ export const MODULE_LABEL: Record<LicenceModule, () => string> = {
   partners: () => t('settings.modulePartners'),
   portal: () => t('settings.modulePortal'),
   ratings:  () => t('settings.moduleRatings'),
+  treatment_plans: () => t('settings.moduleTreatmentPlans'),
 }
 
 const seatsText = (n: number | null): string => (n === null ? t('settings.unlimited2') : String(n))
