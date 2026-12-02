@@ -306,7 +306,8 @@ export function PatientProfile({
       </div>
 
       {builder && plans.on && (
-        <PlanBuilder patient={patient} patientJobs={patientJobs} planId={builder.planId} onClose={() => setBuilder(null)} />
+        <PlanBuilder key={builder.planId ?? 'new'} patient={patient} patientJobs={patientJobs} planId={builder.planId} onClose={() => setBuilder(null)}
+          onOpenPlan={id => setBuilder({ planId: id })} />
       )}
 
       <AnimatePresence>

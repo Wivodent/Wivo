@@ -4,7 +4,8 @@
  * clinical meaning: the deposit, how long prices hold, the discounts, the
  * longest visit and whether scans share a visit.
  */
-import type { PlanSettings } from './types'
+import type { PlanSettings, PlanStepKind } from './types'
+import { PLAN_STEP_KINDS } from '../portal/publicService'
 
 export const PLAN_SETTINGS_DEFAULTS: PlanSettings = {
   planDeposit: 500,
@@ -15,6 +16,7 @@ export const PLAN_SETTINGS_DEFAULTS: PlanSettings = {
   planInstalments: null,
   planScanTogether: true,
   planMaxVisitMin: 120,
+  planVisitTypes: {},
 }
 
 const num = (v: unknown, lo: number, hi: number): number | undefined => {
@@ -37,7 +39,19 @@ export function planSettingsOf(raw: unknown): PlanSettings {
     planInstalments: months !== undefined ? Math.round(months) : null,
     planScanTogether: typeof r.planScanTogether === 'boolean' ? r.planScanTogether : d.planScanTogether,
     planMaxVisitMin: num(r.planMaxVisitMin, 15, 600) ?? d.planMaxVisitMin,
+    planVisitTypes: visitTypesOf(r.planVisitTypes),
   }
+}
+
+/** The visit type per step kind, as stored: only the known kinds, only a name. */
+function visitTypesOf(raw: unknown): Partial<Record<PlanStepKind, string>> {
+  const out: Partial<Record<PlanStepKind, string>> = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const k of PLAN_STEP_KINDS) {
+    const v = (raw as Record<string, unknown>)[k]
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim()
+  }
+  return out
 }
 
 /** The doctor's package discount, kept within 0 and the clinic's maximum. */

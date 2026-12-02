@@ -78,6 +78,7 @@ vi.mock('../../hooks/useTreatmentPlans', async importOriginal => {
     useSavePlanDraft: () => ({ mutateAsync: async () => {}, isPending: false }),
     usePresentPlan: () => ({ mutateAsync: async () => ({ snapshot: 's', sha256: '0'.repeat(64), prices_valid_until: '2027-01-10' }), isPending: false }),
     useUpdatePlan: () => ({ mutateAsync: async () => {}, isPending: false }),
+    usePlanBoardRows: () => ({ data: undefined, isLoading: false, error: null }),
   }
 })
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'doc' }, displayName: 'Kask', clinicId: 'org', clinic: null }) }))
@@ -115,6 +116,12 @@ describe('the builder (step 4): the board\'s Plan A', async () => {
   })
 
   // Release 2 (8.2, 8.3): step 2 is reached from the builder.
+  // Release 3 (8.4): steps 3 and 4 are reached from the builder.
+  it('has "Visits & payment"', () => {
+    expect(html).toContain('data-plan-visits-open')
+    expect(text).toContain(t('plan.visitsStep'))
+  })
+
   it('has "Show to patient" and "Next · compare options"', () => {
     expect(html).toContain('data-plan-show')
     expect(text).toContain(t('plan.showToPatient'))

@@ -22,7 +22,7 @@
  * the app. The options keep the doctor's order, never by price.
  */
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, FileDown, Loader2, MonitorPlay } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay } from 'lucide-react'
 import { chartTeeth, type CaseState } from '@shared/case'
 import { PLAN_LANGS, type PlanLang } from '@shared/portal/publicService'
 import { PLAN_LANG_NAMES, planDate, planMoney, pt, type PatientOptionView } from '@shared/plan'
@@ -58,6 +58,8 @@ export interface PlanOptionsProps {
   onPdf?: () => void
   /** The doctor may write: presenting and the PDF. */
   canPresent?: boolean
+  /** The doctor's view: on to Visits & payment (release 3). */
+  onNext?: () => void
 }
 
 export function PlanOptions(p: PlanOptionsProps) {
@@ -89,6 +91,11 @@ function DoctorScreen(p: PlanOptionsProps) {
               <MonitorPlay size={14} /> {t('plan.showToPatient')}
             </button>
           </>
+        )}
+        {p.onNext && (
+          <button type="button" onClick={p.onNext} disabled={p.busy} className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-50" data-plan-next-visits>
+            {t('plan.nextVisits')} <ArrowRight size={14} />
+          </button>
         )}
       </header>
       {p.error && <p role="alert" className="mx-4 mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-6">{p.error}</p>}

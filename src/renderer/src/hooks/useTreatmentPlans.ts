@@ -9,9 +9,14 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import type { PublicService } from '@shared/portal/publicService'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import type { PayMode, PaymentSchedule, VisitBoard } from '@shared/plan'
+import type { PaymentMethod } from '../types/invoice'
 import {
   draftFromRows, rowsOfDraft, type ItemRow, type OptionRow, type PlanDraft, type PlanRow,
 } from '../components/TreatmentPlan/planDraft'
+import {
+  paymentRowsOf, rowsOfBoard, type PlanPaymentRow, type PlanStepRow, type PlanVisitRow,
+} from '../components/TreatmentPlan/planBoardRows'
 
 /** The function or table is not there yet: the clinic's database has not been updated. */
 export const notInstalled = (e: { code?: string } | null | undefined): boolean =>
@@ -54,7 +59,7 @@ export interface PatientPlans {
   items: ItemRow[]
 }
 
-const PLAN_COLUMNS = 'id, org_id, patient_id, version, previous_id, status, title, doctor_id, language, prices_valid_until, chosen_option_id, deposit, deposit_invoice_id, note, created_at, updated_at'
+const PLAN_COLUMNS = 'id, org_id, patient_id, version, previous_id, status, title, doctor_id, language, prices_valid_until, chosen_option_id, pay_mode, deposit, deposit_invoice_id, payment_plan_id, accepted_at, accepted_hash, note, created_at, updated_at'
 const OPTION_COLUMNS = 'id, org_id, plan_id, label, title, subtitle, doctor_recommends, discount_pct, discount_amount, sort'
 const ITEM_COLUMNS = 'id, org_id, plan_id, option_id, service_id, names, teeth, arch, material_key, material_names, made_by, partner_org, lab_days, extra_days, shade, shade_later, unit_price, qty, price_override, case_item, lab_note, sort'
 
@@ -167,6 +172,224 @@ export function usePresentPlan() {
       return data as { snapshot: string; sha256: string; prices_valid_until: string | null }
     },
     onSettled: (_r, _e, { patientId }) => { void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) }) },
+  })
+}
+
+// ── Release 3: visits, payment and accept (sql/177, 178) ─────────────────────
+
+export interface PlanSnapshotRow { id: string; kind: 'presented' | 'accepted'; sha256: string; created_at: string }
+
+export interface PlanBoardData {
+  visits: PlanVisitRow[]
+  steps: PlanStepRow[]
+  payments: PlanPaymentRow[]
+  snapshots: PlanSnapshotRow[]
+}
+
+export const planBoardKey = (planId: string) => ['treatment_plan_board', planId] as const
+
+const VISIT_COLUMNS = 'id, org_id, plan_id, option_id, seq, kind, day, start, chair_min, wait_note, visit_id'
+const STEP_COLUMNS = 'id, org_id, plan_id, item_id, step_no, title, kind, chair_min, wait_days, wait_lab, plan_visit_id, bills, job_id'
+const PAYMENT_COLUMNS = 'id, org_id, plan_id, seq, kind, plan_visit_id, due, amount, deposit_applied, invoice_id'
+
+/** A plan's visits, steps, schedule and the dates of its snapshots. */
+export function usePlanBoardRows(planId: string | null, enabled = true) {
+  return useQuery<PlanBoardData>({
+    queryKey: planBoardKey(planId ?? ''),
+    enabled: enabled && !!planId,
+    queryFn: async () => {
+      const [visits, steps, payments, snapshots] = await Promise.all([
+        supabase.from('treatment_plan_visits').select(VISIT_COLUMNS).eq('plan_id', planId!).order('seq'),
+        supabase.from('treatment_plan_steps').select(STEP_COLUMNS).eq('plan_id', planId!),
+        supabase.from('treatment_plan_payments').select(PAYMENT_COLUMNS).eq('plan_id', planId!).order('seq'),
+        supabase.from('treatment_plan_snapshots').select('id, kind, sha256, created_at').eq('plan_id', planId!).order('created_at'),
+      ])
+      for (const r of [visits, steps, payments, snapshots]) {
+        if (r.error) {
+          if (notInstalled(r.error)) throw new PlansNotAvailable()
+          throw r.error
+        }
+      }
+      return {
+        visits: (visits.data ?? []) as unknown as PlanVisitRow[],
+        steps: (steps.data ?? []) as unknown as PlanStepRow[],
+        payments: (payments.data ?? []) as unknown as PlanPaymentRow[],
+        snapshots: (snapshots.data ?? []) as unknown as PlanSnapshotRow[],
+      }
+    },
+  })
+}
+
+/**
+ * Save draft on Visits & payment: the plan's choice, pay mode and deposit;
+ * the option's visits, then its steps, then what was removed; the draft
+ * schedule replaced. The database checks each (RLS, the option's plan, the
+ * freeze); a step that fails stops the rest.
+ */
+export function useSavePlanBoard() {
+  const qc = useQueryClient()
+  const { clinicId } = useAuth()
+  return useMutation({
+    mutationFn: async (a: {
+      planId: string; patientId: string; optionId: string; itemIds: string[]
+      board: VisitBoard; schedule: PaymentSchedule; payMode: PayMode
+      /** null: the deposit moved from the version before, and is not changed here. */
+      deposit: number | null
+      saved: PlanBoardData | undefined
+      waitNote: (visitId: string) => string | null
+    }) => {
+      if (!clinicId) throw new Error('no clinic')
+      const p = await supabase.from('treatment_plans')
+        .update({ chosen_option_id: a.optionId, pay_mode: a.payMode, ...(a.deposit !== null ? { deposit: a.deposit } : {}) }).eq('id', a.planId)
+      if (p.error) throw p.error
+      const { visits, steps } = rowsOfBoard(a.board, { orgId: clinicId, planId: a.planId, optionId: a.optionId }, a.waitNote)
+      if (visits.length) {
+        const v = await supabase.from('treatment_plan_visits').upsert(visits, { onConflict: 'id' })
+        if (v.error) {
+          if (notInstalled(v.error)) throw new PlansNotAvailable()
+          throw v.error
+        }
+      }
+      if (steps.length) {
+        const s = await supabase.from('treatment_plan_steps').upsert(steps, { onConflict: 'id' })
+        if (s.error) throw s.error
+      }
+      const items = new Set(a.itemIds)
+      const keptSteps = new Set(steps.map(s => s.id))
+      const keptVisits = new Set(visits.map(v => v.id))
+      const goneSteps = (a.saved?.steps ?? []).filter(s => items.has(s.item_id) && !keptSteps.has(s.id)).map(s => s.id)
+      const goneVisits = (a.saved?.visits ?? []).filter(v => v.option_id === a.optionId && !keptVisits.has(v.id)).map(v => v.id)
+      if (goneSteps.length) {
+        const d = await supabase.from('treatment_plan_steps').delete().in('id', goneSteps)
+        if (d.error) throw d.error
+      }
+      if (goneVisits.length) {
+        const d = await supabase.from('treatment_plan_visits').delete().in('id', goneVisits)
+        if (d.error) throw d.error
+      }
+      const old = await supabase.from('treatment_plan_payments').delete().eq('plan_id', a.planId)
+      if (old.error) throw old.error
+      const rows = paymentRowsOf(a.schedule, a.board, { orgId: clinicId, planId: a.planId })
+      if (rows.length) {
+        const ins = await supabase.from('treatment_plan_payments').insert(rows)
+        if (ins.error) throw ins.error
+      }
+    },
+    onSettled: (_r, _e, a) => {
+      void qc.invalidateQueries({ queryKey: planBoardKey(a.planId) })
+      void qc.invalidateQueries({ queryKey: patientPlansKey(a.patientId) })
+    },
+  })
+}
+
+export interface AcceptResult {
+  sha256: string
+  visits_booked: number
+  deposit_invoice: string | null
+  deposit_number: string | null
+  deposit_paid: boolean
+  deposit_moved: boolean
+  payment_plan: string | null
+  old_visits: { id: string; algus: string }[]
+}
+
+function afterPlanChange(qc: ReturnType<typeof useQueryClient>, planId: string, patientId: string): void {
+  void qc.invalidateQueries({ queryKey: planBoardKey(planId) })
+  void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) })
+  void qc.invalidateQueries({ queryKey: ['visits'] })
+  void qc.invalidateQueries({ queryKey: ['invoices'] })
+  void qc.invalidateQueries({ queryKey: ['payments'] })
+  void qc.invalidateQueries({ queryKey: ['payment_plans'] })
+  void qc.invalidateQueries({ queryKey: ['treatment_plan_invoices'] })
+}
+
+/** Accept (sql/178 accept_treatment_plan): called right after a fresh code (FreshCodeDialog). */
+export function useAcceptPlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { planId: string; patientId: string; optionId: string; payMode: PayMode; depositMethod: PaymentMethod | null; agreed: boolean }) => {
+      const { data, error } = await supabase.rpc('accept_treatment_plan', {
+        p_plan: a.planId, p_option: a.optionId, p_pay_mode: a.payMode, p_deposit_method: a.depositMethod, p_agreed: a.agreed,
+      })
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
+      return data as AcceptResult
+    },
+    onSettled: (_r, _e, a) => afterPlanChange(qc, a.planId, a.patientId),
+  })
+}
+
+/** "New version" (sql/178 new_treatment_plan_version): the draft's id (an open one is returned again). */
+export function useNewPlanVersion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { planId: string; patientId: string }) => {
+      const { data, error } = await supabase.rpc('new_treatment_plan_version', { p_plan: a.planId })
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
+      return data as string
+    },
+    onSettled: (_r, _e, a) => { void qc.invalidateQueries({ queryKey: patientPlansKey(a.patientId) }) },
+  })
+}
+
+/** "Cancel plan" (sql/178 cancel_treatment_plan): its booked visits, listed for the user. */
+export function useCancelPlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { planId: string; patientId: string; reason: string }) => {
+      const { data, error } = await supabase.rpc('cancel_treatment_plan', { p_plan: a.planId, p_reason: a.reason })
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
+      return data as { visits: { id: string; algus: string }[]; deposit_invoice: string | null }
+    },
+    onSettled: (_r, _e, a) => afterPlanChange(qc, a.planId, a.patientId),
+  })
+}
+
+/** "Invoice this visit" (sql/178 invoice_plan_payment): a draft invoice, the deposit taken off where it was. */
+export function useInvoicePlanPayment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { paymentId: string; planId: string; patientId: string }) => {
+      const { data, error } = await supabase.rpc('invoice_plan_payment', { p_payment: a.paymentId })
+      if (error) throw error
+      return data as string
+    },
+    onSettled: (_r, _e, a) => afterPlanChange(qc, a.planId, a.patientId),
+  })
+}
+
+/** The plan's invoices' numbers and states: only for payments.read (RLS); everyone else gets none. */
+export function usePlanInvoices(ids: readonly string[]) {
+  const key = [...new Set(ids)].sort()
+  return useQuery<{ id: string; number: string; status: string }[]>({
+    queryKey: ['treatment_plan_invoices', ...key],
+    enabled: key.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('invoices').select('id, number, status').in('id', key)
+      if (error) return []
+      return (data ?? []) as { id: string; number: string; status: string }[]
+    },
+  })
+}
+
+/** Booked visits the user chose to cancel after a new version or a cancelled plan (visits.write). */
+export function useCancelBookedVisits() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data, error } = await supabase.from('visits').update({ staatus: 'tuhistatud', updated_at: new Date().toISOString() }).in('id', ids).select('id')
+      if (error) throw error
+      if ((data ?? []).length !== ids.length) throw new Error('not cancelled')
+    },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['visits'] }) },
   })
 }
 

@@ -54,7 +54,10 @@ describe('the PDF: the export recorded, then the plan presented (sql/176)', () =
     expect(rows[0]).toMatchObject({ object: 'csv:treatment_plan_pdf', detail: { kind: 'treatment_plan_pdf', rows: 1, filters: { options: 1, language: 'lv' } } })
     expect(rows[1].detail).toMatchObject({ sha256: r.sha256, options: 1, language: 'lv' })
     const logged = JSON.stringify(rows)
-    for (const s of ['Anna', anna, 'Kronis', '420', '21', partner.clinicId, 'LAB-NOTE']) expect(logged, s).not.toContain(s)
+    for (const s of [anna, partner.clinicId]) expect(logged, s).not.toContain(s)
+    // The words and numbers, without the entries' own ids, the plan's uuid and the hash (hex digits can spell "21").
+    const words = logged.replace(r.sha256, '').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '').replace(/"id":\d+/g, '')
+    for (const s of ['Anna', 'Kronis', '420', '21', 'LAB-NOTE']) expect(words, s).not.toContain(s)
   })
 
   it('the snapshot of what was shown holds no partner and no lab note', async () => {

@@ -60,6 +60,9 @@ export interface PlanRow {
   id: string; org_id: string; patient_id: string; version: number; previous_id: string | null; status: PlanStatus
   title: string | null; doctor_id: string | null; language: PlanLang; prices_valid_until: string | null
   chosen_option_id: string | null; deposit: number | null; deposit_invoice_id: string | null; note?: string | null; created_at: string; updated_at: string
+  /** sql/175 columns that release 3 reads. */
+  pay_mode?: 'per_visit' | 'instalments' | 'all_at_once' | null; payment_plan_id?: string | null
+  accepted_at?: string | null; accepted_hash?: string | null
 }
 export interface OptionRow {
   id: string; org_id: string; plan_id: string; label: string; title: string | null; subtitle: string | null

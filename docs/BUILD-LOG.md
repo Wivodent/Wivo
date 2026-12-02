@@ -967,6 +967,209 @@ sql/maintenance/check-treatment-plan-pdf.sql: all ok)
 
 ---
 
+## Step 5.3: treatment plans, release 3: visits, payment and accept
+
+**Built on `testing`. Two migrations, written, not applied: sql/177 and
+sql/178.** Plan: docs/PLAN-TREATMENT-PLAN.md §12 steps 7–8 (§5.5, §5.7, §5.8,
+§6.3–6.4, §8.4, §8.5, §9). Tests: 380 files, 4 533 tests green;
+both typechecks clean. Nothing deployed, nothing connected to any project.
+
+**1. The board** (`shared/plan/visitBoard.ts`, pure)
+- `boardFromSplit` (Auto-split over the clinic's own steps; a step keeps its
+  id when split again), `moveStep` (never refused; the chair times and the
+  visits' kinds follow), `addVisit`, `removeVisit` (only an empty one),
+  `setVisit` (day, time, length; the visits re-number by day), `earlyMarks`
+  ("earlier than the step before it plus its wait": calendar days, or the
+  lab's working days less the closed days), `splitOf` (the board as the
+  schedule reads it), `boardProblems` (no visit, a visit with no time, work
+  at no visit), `withMissingItems` / `withoutGoneItems` (a treatment added or
+  removed in the builder after the split). `paymentSchedule` gains each row's
+  `depositApplied` (the "Less deposit" line of the visit's invoice).
+- The plan settings gain `planVisitTypes` (the calendar's visit type a booked
+  plan visit gets, by its main kind; §9.2 "mapped in settings").
+
+**2. sql/177_treatment_plan_visits.sql**
+- `treatment_plan_visits` (option, seq, kind, day, start, chair time, wait
+  note, the booked `visit_id`), `treatment_plan_steps` (item, step number,
+  title, kind, chair time, the wait before it, the visit, `bills`, `job_id`;
+  one row per item and step), `treatment_plan_payments` (seq, kind, visit,
+  due, amount, `deposit_applied`, `invoice_id`), each with `org_id`, RLS by
+  `treatment_plans.read` / `.write`, `ensure_mfa_policies`, nothing for anon.
+- Guards: a visit takes its option's plan and clinic, a step its item's; a
+  step goes to a visit of its own option, a payment to one of its plan; a
+  time sets the day in the clinic's own clock; **the freeze extended**: after
+  accepting nothing changes but the links (`visit_id`, `job_id`,
+  `invoice_id`), which only the functions set and which may always go back to
+  empty (deleting the booking, the job or a draft invoice empties them).
+- `link_plan_job(steps, job)`: an accepted plan's steps, the same clinic's
+  job of the same patient (another patient's, another clinic's, a job with no
+  patient: refused); audited `link_jobs`. Release 4 calls it.
+- Read-only check: sql/maintenance/check-treatment-plan-visits.sql. The 175
+  check now counts only its own four tables' policies (it counted every
+  `treatment_plan%` table and would have failed on 177).
+
+**3. sql/178_accept_treatment_plan.sql**
+- **The totals twin**: `treatment_plan_option_totals(option)` and
+  `treatment_plan_schedule(option, mode, deposit, all-at-once %, months)`,
+  the arithmetic of shared/plan from the rows (functions only).
+- **`accept_treatment_plan(plan, option, pay mode, deposit method,
+  agreed)`**: security definer; the caller's clinic, `treatment_plans.write`,
+  `fresh_second_factor(120)`, a draft or presented plan, prices still valid,
+  the option is the plan's and has treatment, every visit has a time, every
+  piece of work (and every item) at a visit, the agreement; then the schedule
+  from the twin (the draft's rows replaced), a `planeeritud` visit per plan
+  visit (time, length, the mapped type, the note "Raviplaan v1, visiit 1/4:
+  extraction 47, implant 36" in the clinic's language), the **deposit
+  invoice** issued with one line in the invoice language and the clinic's
+  VAT, its **payment only for `payments.write` with a method** (the invoice
+  then paid), the clinic's own instalments as the app makes them (the
+  `payment_plans` row and its numbered invoices), the `accepted` snapshot and
+  its SHA-256, the previous version `replaced`, the audit entry `plan_accept`
+  (hash, version, option letter, pay mode, visits, booked, deposit paid or
+  moved: never a price or a tooth).
+- **`new_treatment_plan_version(plan)`**: an accepted plan's options, items,
+  visits (with their bookings) and steps copied into a draft v + 1; the
+  deposit invoice moves (no new deposit); an open new version is returned
+  again. On accepting it, a booking at the same time is kept, the rest is
+  booked anew, and the old version's bookings no longer used are **listed**,
+  never cancelled (OPEN-QUESTIONS 14).
+- **`cancel_treatment_plan(plan, reason)`**: an accepted plan `cancelled`
+  (`closed_at`, `closed_reason`, new columns); its booked visits listed; a
+  refund stays a credit note of the deposit invoice, by `payments.write`.
+- **`invoice_plan_payment(payment)`** ("Invoice this visit"): a draft invoice
+  of a visit's (or all-at-once) payment, the plan's amount and "Less deposit
+  (invoice no. N)" as a negative line; `payments.write` only; once.
+- `treatment_plans_guard` (sql/175) redefined: the closing columns are the
+  functions', a link may always be emptied. Read-only check:
+  sql/maintenance/check-accept-treatment-plan.sql. The invoice and visit
+  words in et, lv, ru, en are written as U&'' escapes (the file stays ASCII).
+
+**4. The screens**
+- **Visits & payment** (`PlanVisits.tsx`, in `PlanVisitsStep.tsx`), from the
+  builder's new "Visits & payment" button and "Compare options" → "Next ·
+  visits & payment": the option (A, B …), Auto-split, + Visit; each visit with
+  its day, time (the app's 24-hour field), length, the wait before it, its
+  work as chips coloured by kind, "Booked" once accepted, and "Paid at this
+  visit"; a chip **drags** to another visit, or from the keyboard: pick it,
+  then "Move here" (or "Take off the visits"); work placed too early is marked
+  and explained, never blocked; changing a day lists the calendar's visits of
+  that day (times, lengths and types only, no names). "How the patient pays":
+  per visit, all at once ("3 % off · 2 875.08 €"), the clinic's own
+  instalments only when on; the deposit (fixed when it moved from v1); the
+  schedule with the deposit first. Save draft writes the visits, steps and
+  the draft schedule.
+- **Accept** (`PlanAccept.tsx`): the checklist (PDF given = a presented
+  snapshot; the deposit "received now" with the method for Edit payments,
+  else "Deposit invoiced; reception records the payment"; moved; none; "The
+  patient agreed to option A in person"), what stops it, **"Accept plan ·
+  book 4 visits"** → the authenticator code (FreshCodeDialog, as the
+  database update and the patient view's exit) → the result (visits booked,
+  the deposit invoice paid / open / kept, the fingerprint) and the earlier
+  version's left-over visits with "Cancel these visits" (Edit visits) or
+  "Keep them".
+- **An accepted plan** opens read only: the booked visits, the frozen
+  schedule (the database's numbers) with each invoice and **"Invoice this
+  visit"** for Edit payments, **"New version"** (opens the new draft) and
+  **"Cancel plan"** (with the reason; its bookings listed). The builder
+  follows the plan's status from the database.
+- **The PDF** gains the chosen option's visits and how the patient pays, in
+  the plan's language (patient dictionary: "Your visits, option A", "Visit
+  1", "How you pay", "Deposit, when you accept the plan", "At visit 3",
+  "Instalment 3 of 12", in en, et, ru, lv), once the plan is split.
+- **Settings → Patient price list → Treatment plan settings** gains the "all
+  at once" discount and the visit type per step kind.
+
+**Tests:** shared/plan/visitBoard.test.ts (fixture 2 on the board, fixture 3
+from it, the moves and marks, re-split keeps ids, visits by hand);
+TreatmentPlan/planVisits.test.tsx (the board's screen: four visits, 678 / 0 /
+988 / 798, nine draggable chips, the schedule with the deposit first, the pay
+modes, a moved fit marked; read only with "Invoice this visit"; the Accept
+checklist with and without Edit payments, moved, none, problems, agreed; the
+result and left-over visits; the rows saved and read back; the PDF's section
+in four languages with no partner or lab note; the accepted schedule; the
+refusals in words; the wording rule over every `plan.*` / `planPrice.*` key);
+sql/test/treatmentPlanVisits.test.ts (PGlite: leak tests for the three tables
+and each actor, the parents, a step's option, the clock, no link from the app,
+the freeze and an emptied link, the cascade, `link_plan_job`, the read-only
+checks); sql/test/acceptTreatmentPlan.test.ts (PGlite: the twin equals fixtures
+1, 3 and 4; no fresh code (or a code 10 minutes old) refused and nothing
+changed; another clinic, read only, password only, anon, no agreement,
+instalments off, a visit with no time, work at no visit, a treatment with no
+step, expired prices; with a code: 4 visits booked, one deposit invoice in
+Latvian, VAT exempt, no payment for a doctor without Edit payments, the frozen
+schedule, the snapshot's hash, the audit row with no price or tooth, every
+edit refused; the payment and "paid" with Edit payments and a method; the
+instalments' plan and 12 invoices; VAT on top still 500; v2 keeps v1, moves
+the deposit, keeps two bookings, rebooks one, lists two, cancels none, v1
+replaced; cancelling; "Invoice this visit"; the read-only check);
+patientTablesInCopy (the visits and payments are in the copy, the steps
+exempt with the reason). treatmentPlanPdf.test.ts no longer fails when a hash
+or an id happens to contain "21".
+
+**Screenshots** (`npm run plan:shots`, docs/plan-preview/): visits-light,
+visits-contrast, visits-moved (a fit moved to visit 1, marked), visits-narrow,
+accept-light, accept-contrast, accept-code (the authenticator code),
+visits-accepted (booked, frozen, "Invoice this visit", New version, Cancel
+plan); the earlier shots again (the preview plan is now "given to the
+patient", with option A chosen).
+
+**Deviations from the plan**
+- **"Make jobs" at the scan visit is release 4** (§12 step 9), as the step
+  said; `link_plan_job` is written and tested now (§11 177).
+- **"Invoice this visit" makes a draft** (numbered when reception issues it,
+  as every invoice since sql/149) and is offered on the plan, not yet on the
+  calendar's visit (OPEN-QUESTIONS 15).
+- **A visit moved in a new version is booked anew**, its old booking listed
+  (OPEN-QUESTIONS 14).
+- **Cancelling needs a reason**, kept on the plan (`closed_reason`, new
+  columns on `treatment_plans` in 178, set only by the function); the audit
+  entry holds no text.
+- **A plan with no presented snapshot can be accepted**: the PDF line of the
+  checklist shows it unticked, as §9.2 lists no such check.
+- **The visit type** of a booked visit comes from a new pricing key,
+  `planVisitTypes` (empty: no type), as §9.2's "mapped in settings".
+- **The deposit's VAT and words** wait for the accountant (OPEN-QUESTIONS 13).
+- The day picker shows the calendar's visits of that day by time only, with
+  no patient's name.
+
+**Kevin, to test** (apply sql/177, then sql/178, each on its own in the SQL
+Editor on the test copy, after 174–176, then `notify pgrst, 'reload
+schema';`; run sql/maintenance/check-treatment-plan-visits.sql and
+check-accept-treatment-plan.sql (all ok) and check-treatment-plans.sql again)
+1. Settings → Patient price list → Treatment plan settings: "All at once"
+   discount 3 %; map the step kinds to visit types (e.g. Surgery → your
+   surgery type).
+2. The board's Plan A (release 1's test) → **Visits & payment**: four visits
+   (surgery + extraction; all scans; bridge + crown 17; the e.max), "Paid at
+   this visit" **678 / 0 / 988 / 798**, the schedule 500 first, total 2 964.
+   All at once: 2 875.08 €. Drag the e.max fit to visit 1: it moves and is
+   marked; move it back (drag, or click it and "Move here"). Change a day:
+   that day's calendar visits are listed. Give every visit a time; Save draft;
+   close and open again: the same.
+3. **Next · accept** as a doctor without Edit payments: "Deposit invoiced;
+   reception records the payment"; tick "The patient agreed…" → **Accept plan
+   · book 4 visits** → the authenticator code (an old code is refused:
+   wait 2 minutes after the last code before trying "Accept" without one).
+   The 4 visits are in the calendar with the plan's note; Invoices has the
+   deposit invoice (issued, open, one line); Settings → Audit log has
+   "plan_accept" with no price.
+4. The plan opens read only: editing anything is refused. As someone with
+   Edit payments: "Invoice this visit" on visit 1 → a draft invoice 1 178 €
+   less deposit (−500 €) = 678 €.
+5. Accept another plan as the owner with "Deposit received now · Card": the
+   deposit invoice is paid. With "Clinic's own instalments" 12 and pay mode
+   instalments: Invoices → Payment plans has the plan and its 12 invoices.
+6. **New version** on an accepted plan: v2 opens as a draft; move one visit's
+   time, remove a visit; accept: the left-over bookings of v1 are listed
+   ("Cancel these visits" / "Keep them"); v1 shows "Replaced"; no second
+   deposit invoice.
+7. **Cancel plan** (a reason): its booked visits are listed, nothing is
+   cancelled until you choose.
+8. Make the PDF of a split plan: the visits and "How you pay" in the plan's
+   language.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

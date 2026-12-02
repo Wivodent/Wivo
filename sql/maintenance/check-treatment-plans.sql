@@ -16,7 +16,8 @@ select 'each has the second-factor policy (sql/098)',
 union all
 select 'reading needs treatment_plans.read, writing treatment_plans.write',
        (select count(*) from pg_policies
-         where schemaname = 'public' and tablename like 'treatment_plan%'
+         where schemaname = 'public'
+           and tablename in ('treatment_plans', 'treatment_plan_options', 'treatment_plan_items', 'treatment_plan_snapshots')
            and ((cmd = 'SELECT' and qual like '%treatment_plans.read%')
                 or (cmd in ('INSERT', 'UPDATE', 'DELETE') and coalesce(qual, with_check) like '%treatment_plans.write%'))) = 13
 union all

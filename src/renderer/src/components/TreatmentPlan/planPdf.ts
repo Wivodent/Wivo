@@ -7,8 +7,9 @@
  * with its map, its lines, its total and the monthly amount (when the
  * clinic's own instalments are on), "{doctor} recommends" where the doctor
  * set it; the deposit sentence; "Prices valid until ..."; the doctor's note;
- * the version. All in the plan's language, from the patient dictionary, never
- * `t()`.
+ * the version; once the plan is split (release 3), the chosen option's visits
+ * and how the patient pays. All in the plan's language, from the patient
+ * dictionary, never `t()`.
  *
  * It never holds a partner, a lab price, a cost, a lab note or a changed-price
  * marker: it is built only from PatientOptionView, which has no field for any
@@ -18,7 +19,7 @@
  * the plan is presented (the `presented` snapshot and `plan_present`), and
  * only then is the file made. If either fails, there is no file.
  */
-import { pt, planDate, planMoney, type PatientOptionView, type PlanLang } from '@shared/plan'
+import { pt, planDate, planMoney, type PatientOptionView, type PaymentRow, type PlanLang } from '@shared/plan'
 
 export interface PlanPdfInput {
   lang: PlanLang
@@ -38,6 +39,37 @@ export interface PlanPdfInput {
   options: readonly PatientOptionView[]
   /** Each option's static map (mouthMapSvg), in the options' order. */
   maps: readonly string[]
+  /** The chosen option's visits and how the patient pays, once the plan is split into visits (release 3). */
+  schedule?: PlanPdfSchedule | null
+}
+
+export interface PlanPdfSchedule {
+  /** The option's letter. */
+  label: string
+  visits: readonly { seq: number; day: string; time: string | null }[]
+  rows: readonly PaymentRow[]
+  total: number
+}
+
+/** The visits and the payments, in the plan's language (patient dictionary only). */
+export function scheduleHtml(L: PlanLang, s: PlanPdfSchedule): string {
+  const money = (n: number) => esc(planMoney(L, n))
+  const instalments = s.rows.filter(r => r.kind === 'instalment').length
+  let k = 0
+  const what = (r: PaymentRow): string => {
+    if (r.kind === 'deposit') return pt(L, 'depositRow')
+    if (r.kind === 'all') return pt(L, 'payAllAtOnce', { n: r.visitSeq ?? 1 })
+    if (r.kind === 'instalment') return pt(L, 'instalmentN', { n: ++k, count: instalments })
+    return pt(L, 'payAtVisit', { n: r.visitSeq ?? '' })
+  }
+  return `
+    <section class="sched">
+      <h2>${esc(pt(L, 'visitsTitle', { label: s.label }))}</h2>
+      <table>${s.visits.map(v => `<tr><td>${esc(pt(L, 'visitN', { n: v.seq }))}</td><td>${esc(planDate(L, v.day))}${v.time ? ` ${esc(v.time)}` : ''}</td></tr>`).join('')}</table>
+      <h2>${esc(pt(L, 'scheduleTitle'))}</h2>
+      <table>${s.rows.map(r => `<tr><td>${esc(what(r))}</td><td>${r.due ? esc(planDate(L, r.due)) : ''}</td><td class="num">${money(r.amount)}</td></tr>`).join('')}
+        <tr class="sum"><td>${esc(pt(L, 'total'))}</td><td></td><td class="num">${money(s.total)}</td></tr></table>
+    </section>`
 }
 
 const esc = (s: unknown): string =>
@@ -84,6 +116,9 @@ export function planPdfHtml(i: PlanPdfInput): string {
     .muted{color:#555} .small{font-size:9pt;margin:2px 0}
     .legend{font-size:8.5pt;color:#555;margin:6px 0 0}
     .foot{margin-top:12px;font-size:9.5pt} .foot p{margin:3px 0}
+    .sched{margin-top:12px;break-inside:avoid} .sched h2{margin:8px 0 4px}
+    .sched table{border-collapse:collapse;width:100%;font-size:9.5pt} .sched td{padding:2px 6px;border-bottom:1px solid #e2e8f0}
+    .sched .num{text-align:right;white-space:nowrap} .sched .sum td{font-weight:700;border-top:1px solid #111}
     .note{margin-top:10px;padding:8px;border-left:3px solid #94a3b8;background:#f8fafc;white-space:pre-wrap}
     </style></head><body>
     <header>
@@ -97,6 +132,7 @@ export function planPdfHtml(i: PlanPdfInput): string {
     </header>
     <div class="grid">${cards}</div>
     <p class="legend">${esc(pt(L, 'mapLegend'))}</p>
+    ${i.schedule && i.schedule.visits.length ? scheduleHtml(L, i.schedule) : ''}
     ${i.note?.trim() ? `<div class="note"><strong>${esc(pt(L, 'noteFromDoctor'))}</strong><br>${esc(i.note.trim())}</div>` : ''}
     <div class="foot">
       ${i.deposit > 0 ? `<p>${esc(pt(L, 'deposit', { amount: planMoney(L, i.deposit) }))}</p>` : ''}

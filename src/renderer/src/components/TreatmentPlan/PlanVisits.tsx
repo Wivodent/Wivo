@@ -1,0 +1,323 @@
+/**
+ * Step 3 of a plan, Visits & payment (docs/PLAN-TREATMENT-PLAN.md 8.4, the
+ * board PlanVisits): the chosen option split into visits, and how the patient
+ * pays. In the app's language (the doctor's screen).
+ *
+ *   visits   Auto-split and + Visit; each visit with its day, its time, its
+ *            length, its work (chips) and "paid at this visit". A chip moves
+ *            to another visit by dragging it, or from the keyboard: pick it,
+ *            then "Move here". A move is never refused: work placed earlier
+ *            than the step before it plus its wait is only marked. Changing a
+ *            day lists that day's visits already in the calendar (times only),
+ *            so a clash is visible.
+ *   payment  per visit, all at once (the clinic's discount on top), or the
+ *            clinic's own instalments when on; the deposit; the schedule with
+ *            the deposit first.
+ *
+ * Accepted (read only): the booked visits and the frozen schedule, with
+ * "Invoice this visit" for Edit payments. "Make jobs" at the scan visit is
+ * release 4. The doctor decides the treatment; Wivo only adds up prices and
+ * times.
+ */
+import { useState } from 'react'
+import { AlertTriangle, CalendarCheck2, CalendarPlus, GripVertical, Loader2, MoveRight, Receipt, Shuffle, Trash2 } from 'lucide-react'
+import { format, isValid, parseISO } from 'date-fns'
+import { teethLabel } from '@shared/case'
+import {
+  earlyMarks, moveStep, ordered, removeVisit, setVisit, addVisit, waitBefore,
+  type BoardStep, type PayMode, type PaymentSchedule, type PlanStepKind, type VisitBoard,
+} from '@shared/plan'
+import type { ItemDraft } from './planDraft'
+import type { PlanPaymentRow } from './planBoardRows'
+import { TimeInput } from '../ui/TimeInput'
+import { t, dateLocale } from '@/lib/i18n'
+
+/** A step kind in words (the same words as Settings -> Patient price list). */
+export const STEP_KIND_LABEL = (k: PlanStepKind): string => ({
+  treatment: t('plan.stepTreatment'), surgery: t('plan.stepSurgery'), scan: t('plan.stepScan'),
+  fit: t('plan.stepFit'), check: t('plan.stepCheck'), other: t('plan.stepOther'),
+})[k]
+
+/** "3 120 €" / "420.50 €". */
+const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
+const dayLabel = (s: string | null | undefined): string => {
+  const d = s ? parseISO(s) : null
+  return d && isValid(d) ? format(d, 'EEE d MMM yyyy', { locale: dateLocale }) : ''
+}
+
+/** The chip colour of a step's kind (the board's colours; text and a border, readable in both themes). */
+export const KIND_CHIP: Record<PlanStepKind, string> = {
+  surgery: 'border-rose-400/60 bg-rose-500/10',
+  scan: 'border-sky-400/60 bg-sky-500/10',
+  fit: 'border-emerald-400/60 bg-emerald-500/10',
+  treatment: 'border-amber-400/60 bg-amber-500/10',
+  check: 'border-violet-400/60 bg-violet-500/10',
+  other: 'border-ink-faint/40 bg-ink-faint/10',
+}
+
+export interface DayVisit { start: string; minutes: number; type: string | null }
+
+export interface PlanVisitsProps {
+  optionLabel: string
+  board: VisitBoard
+  /** The option's items, for the chips' words (the doctor's names and the teeth). */
+  items: readonly ItemDraft[]
+  closed: readonly string[]
+  schedule: PaymentSchedule
+  payMode: PayMode
+  /** The clinic's own instalments: the months, or null when off. */
+  instalmentMonths: number | null
+  payAllPct: number
+  /** The all-at-once total, for its label. */
+  allAtOnceTotal: number
+  deposit: number
+  /** The deposit moved from the version before (9.3): not changed here. */
+  depositMoved: boolean
+  /** Accepted, or no treatment_plans.write: nothing moves. */
+  readOnly: boolean
+  /** Today, 'YYYY-MM-DD' (+ Visit starts there). */
+  today: string
+  newId: () => string
+  onBoard: (b: VisitBoard) => void
+  onAutoSplit: () => void
+  onPayMode: (m: PayMode) => void
+  onDeposit: (n: number) => void
+  /** A visit's day is being changed: the calendar's visits of that day are asked for. */
+  onDayFocus?: (day: string) => void
+  /** The calendar's visits (times only) of the day last asked for. */
+  dayInfo?: { day: string; loading: boolean; visits: DayVisit[] } | null
+  /** Accepted: the frozen schedule's rows, their invoices, and "Invoice this visit". */
+  frozen?: {
+    payments: readonly PlanPaymentRow[]
+    invoiceNo: (id: string) => string | null
+    canInvoice: boolean
+    busyId: string | null
+    onInvoice: (paymentId: string) => void
+  }
+}
+
+export function PlanVisits(p: PlanVisitsProps) {
+  const board = ordered(p.board)
+  const [moving, setMoving] = useState<string | null>(null)
+  const [dayOpen, setDayOpen] = useState<string | null>(null)
+  const marks = earlyMarks(board, p.closed)
+  const itemOf = new Map(p.items.map(i => [i.id, i]))
+  const paidAt = new Map<number, number>()
+  for (const r of p.schedule.rows) if (r.visitSeq !== null && (r.kind === 'visit' || r.kind === 'all')) paidAt.set(r.visitSeq, (paidAt.get(r.visitSeq) ?? 0) + r.amount)
+  const unplaced = board.steps.filter(s => !s.visitId)
+
+  const move = (stepId: string, to: string | null) => {
+    if (p.readOnly) return
+    p.onBoard(moveStep(board, stepId, to))
+    setMoving(null)
+  }
+  const onDrop = (to: string | null) => (e: React.DragEvent) => {
+    e.preventDefault()
+    const id = e.dataTransfer.getData('text/plain')
+    if (id) move(id, to)
+  }
+
+  const chip = (s: BoardStep) => {
+    const item = itemOf.get(s.itemId)
+    const name = item?.names.nimi ?? s.title
+    const early = marks.has(s.id)
+    return (
+      <li key={s.id}>
+        <button type="button" draggable={!p.readOnly} disabled={p.readOnly}
+          onDragStart={e => { e.dataTransfer.setData('text/plain', s.id); e.dataTransfer.effectAllowed = 'move' }}
+          onClick={() => !p.readOnly && setMoving(m => (m === s.id ? null : s.id))}
+          onKeyDown={e => { if (e.key === 'Escape') setMoving(null) }}
+          aria-pressed={moving === s.id}
+          aria-label={t('plan.chipLabel', { work: `${name}${item?.teeth.length ? ` ${teethLabel(item.teeth)}` : ''}`, step: s.title || STEP_KIND_LABEL(s.kind) })}
+          className={`flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs text-ink ${KIND_CHIP[s.kind]} ${moving === s.id ? 'ring-2 ring-accent' : ''} ${p.readOnly ? 'cursor-default' : 'cursor-grab'}`}
+          data-plan-chip={s.id}>
+          {!p.readOnly && <GripVertical size={12} className="shrink-0 text-ink-faint" aria-hidden="true" />}
+          <span className="min-w-0 break-words">
+            <span className="font-semibold">{name}</span>
+            {item && item.teeth.length > 0 && <span> · {teethLabel(item.teeth)}</span>}
+            <span className="text-ink-muted"> · {s.title || STEP_KIND_LABEL(s.kind)}</span>
+          </span>
+          {early && (
+            <span className="flex shrink-0 items-center gap-0.5 text-amber-700 dark:text-amber-300" title={t('plan.earlyMark')} data-plan-early>
+              <AlertTriangle size={12} aria-hidden="true" /><span className="sr-only">{t('plan.earlyMark')}</span>
+            </span>
+          )}
+        </button>
+      </li>
+    )
+  }
+
+  const moveHere = (to: string | null, label: string) => moving && board.steps.find(s => s.id === moving)?.visitId !== to && (
+    <button type="button" onClick={() => move(moving, to)} className="flex items-center gap-1 rounded-lg border border-dashed border-accent px-2 py-1 text-xs font-semibold text-accent" data-plan-move-here>
+      <MoveRight size={12} /> {label}
+    </button>
+  )
+
+  return (
+    <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]" data-plan-visits>
+      {/* ── The visits ────────────────────────────────────────────────────── */}
+      <section className="card min-w-0 space-y-3 self-start p-3" aria-label={t('plan.visitsTitle', { label: p.optionLabel })}>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="min-w-0 flex-1 text-base font-bold text-ink">{t('plan.visitsTitle', { label: p.optionLabel })}</h3>
+          {!p.readOnly && (
+            <>
+              <button type="button" onClick={p.onAutoSplit} className="btn-ghost border border-ink-faint/30 text-sm" data-plan-autosplit>
+                <Shuffle size={14} /> {t('plan.autoSplit')}
+              </button>
+              <button type="button" onClick={() => p.onBoard(addVisit(board, board.visits[board.visits.length - 1]?.day ?? p.today, p.newId))}
+                className="btn-ghost border border-ink-faint/30 text-sm" data-plan-add-visit>
+                <CalendarPlus size={14} /> {t('plan.addVisit')}
+              </button>
+            </>
+          )}
+        </div>
+        {!p.readOnly && <p className="text-xs text-ink-muted">{t('plan.visitsNote')}</p>}
+        {board.visits.length === 0 && <p className="text-sm text-ink-muted">{t('plan.noVisits')}</p>}
+
+        <ol className="space-y-2">
+          {board.visits.map(v => {
+            const at = board.steps.filter(s => s.visitId === v.id)
+            const wait = waitBefore(board, v.id)
+            const day = dayOpen === v.id && p.dayInfo?.day === v.day ? p.dayInfo : undefined
+            return (
+              <li key={v.id} onDragOver={e => { if (!p.readOnly) e.preventDefault() }} onDrop={onDrop(v.id)}
+                className="rounded-xl border border-ink-faint/25 p-3" data-plan-visit={v.seq}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-ink">{t('plan.visitN', { n: v.seq })}</span>
+                  <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold text-ink-soft ${KIND_CHIP[v.kind]}`}>{STEP_KIND_LABEL(v.kind)}</span>
+                  {v.bookedId && <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"><CalendarCheck2 size={12} /> {t('plan.booked')}</span>}
+                  <span className="flex-1" />
+                  <span className="text-sm tabular-nums text-ink" data-plan-paid-at>{t('plan.paidAtVisit', { amount: eur(paidAt.get(v.seq) ?? 0) })}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <label className="flex flex-col text-xs text-ink-soft">{t('plan.visitDay')}
+                    <input type="date" className="input mt-0.5 w-40 py-1 text-sm" value={v.day} disabled={p.readOnly}
+                      onFocus={() => { setDayOpen(v.id); p.onDayFocus?.(v.day) }}
+                      onChange={e => { if (e.target.value) { setDayOpen(v.id); p.onDayFocus?.(e.target.value); p.onBoard(setVisit(board, v.id, { day: e.target.value })) } }} />
+                  </label>
+                  <label className="flex flex-col text-xs text-ink-soft">{t('plan.visitTime')}
+                    <TimeInput className={`input mt-0.5 block w-24 py-1 text-sm ${!v.time && !p.readOnly ? 'border-amber-500' : ''}`} value={v.time ?? ''} disabled={p.readOnly}
+                      onChange={e => p.onBoard(setVisit(board, v.id, { time: e.target.value || null }))} data-plan-time />
+                  </label>
+                  <label className="flex flex-col text-xs text-ink-soft">{t('plan.visitLength')}
+                    <input type="number" min={0} max={600} step={5} className="input mt-0.5 w-20 py-1 text-sm" value={v.chairMin} disabled={p.readOnly}
+                      onChange={e => p.onBoard(setVisit(board, v.id, { chairMin: Math.max(0, Math.min(600, Number(e.target.value) || 0)) }))} />
+                  </label>
+                  {wait && <span className="pb-1.5 text-xs text-ink-muted">{wait.lab ? t('plan.afterLabDays', { n: wait.days }) : t('plan.afterDays', { n: wait.days })}</span>}
+                  {!p.readOnly && at.length === 0 && (
+                    <button type="button" onClick={() => p.onBoard(removeVisit(board, v.id))} className="mb-1 p-1 text-ink-faint hover:text-red-600"
+                      aria-label={t('plan.removeVisit', { n: v.seq })} title={t('plan.removeVisit', { n: v.seq })}><Trash2 size={14} /></button>
+                  )}
+                </div>
+                {day && (
+                  <div className="mt-2 rounded-lg bg-bg-sidebar p-2 text-xs text-ink-soft" data-plan-day-visits>
+                    <p className="font-semibold">{t('plan.thatDay', { day: dayLabel(v.day) })}</p>
+                    {day.loading ? <p><Loader2 size={12} className="inline animate-spin" /></p>
+                      : day.visits.length === 0 ? <p>{t('plan.thatDayFree')}</p>
+                      : <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{day.visits.map((x, i) => (
+                          <li key={i} className="tabular-nums">{format(new Date(x.start), 'HH:mm')}–{format(new Date(new Date(x.start).getTime() + x.minutes * 60_000), 'HH:mm')}{x.type ? ` · ${x.type}` : ''}</li>
+                        ))}</ul>}
+                  </div>
+                )}
+                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t('plan.workAtVisit', { n: v.seq })}>
+                  {at.map(chip)}
+                  {at.length === 0 && <li className="text-xs text-ink-muted">{t('plan.emptyVisit')}</li>}
+                  <li>{moveHere(v.id, t('plan.moveHere'))}</li>
+                </ul>
+              </li>
+            )
+          })}
+        </ol>
+
+        {(unplaced.length > 0 || (moving && board.steps.find(s => s.id === moving)?.visitId)) && !p.readOnly && (
+          <div onDragOver={e => e.preventDefault()} onDrop={onDrop(null)} className="rounded-xl border border-dashed border-amber-500/60 p-3" data-plan-unplaced>
+            <p className="text-sm font-semibold text-ink">{t('plan.notAtVisit')}</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {unplaced.map(chip)}
+              <li>{moveHere(null, t('plan.moveOff'))}</li>
+            </ul>
+          </div>
+        )}
+        {marks.size > 0 && (
+          <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-200" data-plan-early-note>
+            <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('plan.earlyNote')}
+          </p>
+        )}
+      </section>
+
+      {/* ── How the patient pays ──────────────────────────────────────────── */}
+      <section className="card min-w-0 space-y-3 self-start p-3" aria-label={t('plan.howPays')} data-plan-pay>
+        <h3 className="text-base font-bold text-ink">{t('plan.howPays')}</h3>
+        <fieldset className="space-y-1.5" disabled={p.readOnly}>
+          <legend className="sr-only">{t('plan.howPays')}</legend>
+          <PayChoice mode="per_visit" current={p.payMode} onPick={p.onPayMode} label={t('plan.payPerVisit')} />
+          <PayChoice mode="all_at_once" current={p.payMode} onPick={p.onPayMode}
+            label={p.payAllPct > 0 ? t('plan.payAllAtOnceOff', { pct: p.payAllPct, amount: eur(p.allAtOnceTotal) }) : t('plan.payAllAtOnce')} />
+          {p.instalmentMonths && (
+            <PayChoice mode="instalments" current={p.payMode} onPick={p.onPayMode}
+              label={t('plan.payInstalments', { months: p.instalmentMonths, amount: eur(p.schedule.rows.find(r => r.kind === 'instalment')?.amount ?? 0) })} />
+          )}
+        </fieldset>
+        <label className="flex items-center justify-between gap-2 text-sm text-ink-soft">
+          {t('plan.depositField')}
+          <input type="number" min={0} step="10" className="input w-28 py-1 text-sm" value={p.deposit} disabled={p.readOnly || p.depositMoved}
+            onChange={e => p.onDeposit(Math.max(0, Number(e.target.value) || 0))} data-plan-deposit />
+        </label>
+        {p.depositMoved && <p className="text-xs text-ink-muted">{t('plan.depositMovedNote')}</p>}
+
+        <table className="w-full text-sm" data-plan-schedule>
+          <tbody>
+            {p.schedule.rows.map(r => {
+              const frozen = p.frozen?.payments.find(x => x.seq === r.seq)
+              const invoiceNo = frozen?.invoice_id ? p.frozen!.invoiceNo(frozen.invoice_id) : null
+              return (
+                <tr key={r.seq} className="border-b border-ink-faint/15 align-top">
+                  <td className="py-1.5 pr-2 text-ink-muted">{r.due ? dayLabel(r.due) : t('plan.onAccepting')}</td>
+                  <td className="py-1.5 pr-2 text-ink">
+                    {scheduleWhat(r)}
+                    {r.depositApplied > 0 && <span className="block text-xs text-ink-muted">{t('plan.lessDeposit', { amount: eur(r.depositApplied) })}</span>}
+                    {p.frozen && frozen && (
+                      frozen.invoice_id
+                        ? <span className="block text-xs text-ink-muted"><Receipt size={11} className="inline" /> {invoiceNo ? t('plan.invoicedNo', { number: invoiceNo }) : t('plan.invoiced')}</span>
+                        : p.frozen.canInvoice && (r.kind === 'visit' || r.kind === 'all') && r.amount + r.depositApplied > 0 && (
+                          <button type="button" onClick={() => p.frozen!.onInvoice(frozen.id)} disabled={p.frozen.busyId === frozen.id}
+                            className="mt-0.5 block text-xs font-semibold text-accent hover:underline disabled:opacity-50" data-plan-invoice-visit>
+                            {t('plan.invoiceVisit')}
+                          </button>
+                        )
+                    )}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums text-ink">{eur(r.amount)}</td>
+                </tr>
+              )
+            })}
+            <tr className="font-bold">
+              <td className="pt-2" />
+              <td className="pt-2">{t('plan.total')}</td>
+              <td className="pt-2 text-right tabular-nums" data-plan-schedule-total>{eur(p.schedule.total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  )
+}
+
+function PayChoice({ mode, current, onPick, label }: { mode: PayMode; current: PayMode; onPick: (m: PayMode) => void; label: string }) {
+  return (
+    <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${current === mode ? 'border-accent bg-accent/5 font-semibold text-ink' : 'border-ink-faint/25 text-ink-soft'}`}>
+      <input type="radio" name="plan-pay-mode" checked={current === mode} onChange={() => onPick(mode)} />
+      {label}
+    </label>
+  )
+}
+
+/** A schedule row's words: "Deposit", "Visit 2", "All at once, visit 1", "Instalment 3". */
+export function scheduleWhat(r: PaymentSchedule['rows'][number]): string {
+  switch (r.kind) {
+    case 'deposit': return t('plan.depositRow')
+    case 'all': return t('plan.allAtOnceRow', { n: r.visitSeq ?? 1 })
+    case 'instalment': return t('plan.instalmentRow')
+    default: return t('plan.visitN', { n: r.visitSeq ?? '' })
+  }
+}

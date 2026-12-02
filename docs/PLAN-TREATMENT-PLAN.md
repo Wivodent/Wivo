@@ -6,7 +6,10 @@ sql/175 are written, not applied. Release 2 (§12 steps 5–6) is built on
 `testing` (docs/BUILD-LOG.md, step 5.2), with sql/176 (the PDF as a recorded
 export), written, not applied. The migrations are renumbered: the plan's
 170–173 are 174–178, because self-serve onboarding took 170–173 and the PDF's
-export kind took 176; release 3's are 177 and 178.**
+export kind took 176; release 3's are 177 and 178. Release 3 (§12 steps 7–8)
+is built on `testing` (docs/BUILD-LOG.md, step 5.3), with sql/177 (visits,
+steps, payments, `link_plan_job`) and sql/178 (accepting, versions,
+cancelling, invoicing a visit), written, not applied.**
 
 **The boards:** PlanBuilder, PlanOptions and PlanVisits on the design canvas
 (claude.ai/artifact/HbCQZ9Wyj6NJQbEKbyc8ot).

@@ -240,3 +240,60 @@ wivo-2.0-spec.md or an approved plan.
       marks are health data. Adding them is a small change in
       patientExportData.ts and moves them from the exempt list to the read
       list.
+
+13. **The deposit invoice's words and VAT, before release 3 ships** (step
+    5.3, treatment plans release 3)
+    - **Context.** docs/PLAN-TREATMENT-PLAN.md Q6 (decided: default): the
+      deposit invoice says "Deposit (advance payment)", "with the clinic's
+      usual VAT treatment; the accountant checks the wording before release
+      3". A plan's amounts are what the patient pays; an invoice line is net
+      and the invoice adds its VAT.
+    - **Built (conservative default).** sql/178: the deposit invoice is issued
+      on accepting, one line "Deposit (advance payment), treatment plan v2"
+      (et "Ettemaks (deposiit), raviplaan v2", lv "Depozīts (avansa
+      maksājums), ārstēšanas plāns v2"), in the clinic's invoice language
+      (Settings → Invoices, else its country's), the clinic's VAT exactly as
+      automatic invoicing takes it (`kmVaba` with its note, else `kmMaar`).
+      With VAT on top, the line's net is worked back so the invoice comes to
+      the deposit (500 € with 21 %: 413.22 + 86.78). The same for the
+      instalment invoices and "Invoice this visit" ("Less deposit (invoice no.
+      N)" as a negative line). A clinic that is VAT exempt (the usual case for
+      treatment) sees the amounts as they are.
+    - **To decide (the accountant).** The wording in et, lv and en; whether
+      an advance payment invoice for exempt treatment needs anything more
+      (e.g. "advance payment" as a document type, or no VAT line at all);
+      whether a clinic that charges VAT on treatment should have the plan's
+      prices read as net instead.
+
+14. **A new version's booked visits: kept, rebooked or listed** (step 5.3)
+    - **Context.** §9.3: on accepting a new version, "the old version's
+      booked visits that are not in the new one are listed for the user to
+      cancel or keep. Nothing is cancelled silently." The plan does not say
+      what happens to a visit that IS in the new version but at another time.
+    - **Built (conservative default).** "New version" copies the visits with
+      their bookings. On accepting it, a visit whose booking still exists
+      (booked, not cancelled) at the same time keeps it; any other visit is
+      booked anew. The old version's bookings the new one no longer uses (a
+      removed visit, or one moved to another time) are listed after
+      accepting, with "Cancel these visits" (Edit visits) or "Keep them";
+      nothing in the calendar is moved or cancelled by itself.
+    - **To decide.** Whether a visit moved in the new version should move its
+      booking instead (one booking changed, nothing to list), which changes a
+      calendar entry without the receptionist seeing it happen.
+
+15. **"Invoice this visit" makes a draft, and "Make jobs" waits for release
+    4** (step 5.3)
+    - **Context.** §9.2: the invoices for each visit "are offered on the
+      visit, the way a job's invoice is offered today". §8.4's "Make jobs" at
+      the scan visit is release 4 (§12 step 9).
+    - **Built (conservative default).** On an accepted plan, each visit's row
+      of the schedule has "Invoice this visit" for Edit payments
+      (sql/178 `invoice_plan_payment`): a DRAFT invoice to the patient (no
+      number until it is issued, as every new invoice since sql/149), the
+      plan's amount and, where the deposit was taken off, "Less deposit
+      (invoice no. N)" as a negative line. Reception checks and issues it in
+      Invoices. It is offered on the plan's Visits & payment screen, not yet
+      on the visit in the calendar. `link_plan_job` is in sql/177 and tested;
+      nothing calls it until release 4.
+    - **To decide.** Whether the visit's invoice should be issued at once
+      (numbered) and offered from the calendar's visit too.

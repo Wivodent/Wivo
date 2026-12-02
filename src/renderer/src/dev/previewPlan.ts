@@ -5,8 +5,9 @@
  * RPCs by name; a write answers as saved; anything else answers empty.
  */
 import type { PublicService } from '@shared/portal/publicService'
-import { PLAN_SETTINGS_DEFAULTS } from '@shared/plan'
+import { PLAN_SETTINGS_DEFAULTS, boardFromSplit, paymentSchedule, setVisit, splitIntoVisits, splitOf } from '@shared/plan'
 import { newItem, newOption, withMaterial, type ItemDraft, type OptionDraft } from '../components/TreatmentPlan/planDraft'
+import { paymentRowsOf, rowsOfBoard } from '../components/TreatmentPlan/planBoardRows'
 
 const ORIGIN = 'https://preview.invalid'
 
@@ -47,12 +48,41 @@ export function previewOptions(list: readonly PublicService[]): OptionDraft[] {
   ]
 }
 
-function rowsOf(list: readonly PublicService[]) {
+const CLOSED = ['2026-12-24', '2026-12-25', '2027-03-26', '2027-03-29']
+
+/**
+ * Release 3: Plan A split into its four visits (fixture 2), each with a time,
+ * and its schedule (500, then 678 / 0 / 988 / 798). `accepted`: as accepting
+ * leaves it (booked visits, the frozen schedule, the deposit invoice).
+ */
+function boardRowsOf(list: readonly PublicService[], options: OptionDraft[], accepted: boolean) {
+  const a = options[0]
+  let n = 0
+  const board0 = boardFromSplit(splitIntoVisits(a.items, list, PLAN_SETTINGS_DEFAULTS, '2026-12-14', CLOSED), () => 'pv-' + String(++n))
+  const times = ['09:00', '10:30', '14:00', '09:30']
+  const board = board0.visits.reduce((b, v, i) => setVisit(b, v.id, { time: times[i] ?? '09:00' }), board0)
+  const ids = { orgId: 'preview-clinic', planId: 'plan-1', optionId: a.id }
+  const { visits, steps } = rowsOfBoard(board, ids, () => null)
+  const schedule = paymentSchedule(a, splitOf(board), 'per_visit', 500, PLAN_SETTINGS_DEFAULTS)
+  return {
+    treatment_plan_visits: visits.map((v, i) => ({ ...v, visit_id: accepted ? 'visit-' + String(i + 1) : null })),
+    treatment_plan_steps: steps.map(x => ({ ...x, job_id: null })),
+    treatment_plan_payments: paymentRowsOf(schedule, board, ids).map((r, i) => ({
+      ...r, id: 'pay-' + String(i + 1), due: r.due ?? '2026-12-11', invoice_id: accepted && r.kind === 'deposit' ? 'inv-deposit' : null,
+    })),
+  }
+}
+
+function rowsOf(list: readonly PublicService[], accepted: boolean) {
   const options = previewOptions(list)
-  const plan = { id: 'plan-1', org_id: 'preview-clinic', patient_id: 'patient-anna', version: 1, previous_id: null, status: 'draft', title: 'Lower left and front',
-    doctor_id: 'preview-user', language: 'lv', prices_valid_until: null, chosen_option_id: null, deposit: null, deposit_invoice_id: null,
+  const plan = { id: 'plan-1', org_id: 'preview-clinic', patient_id: 'patient-anna', version: 1, previous_id: null, status: accepted ? 'accepted' : 'presented',
+    title: 'Lower left and front', doctor_id: 'preview-user', language: 'lv', prices_valid_until: '2027-01-10', chosen_option_id: 'opt-A', pay_mode: 'per_visit',
+    deposit: 500, deposit_invoice_id: accepted ? 'inv-deposit' : null, accepted_at: accepted ? '2026-12-11T10:00:00Z' : null,
     created_at: '2026-12-11T09:30:00Z', updated_at: '2026-12-11T09:30:00Z' }
   return {
+    ...boardRowsOf(list, options, accepted),
+    treatment_plan_snapshots: [{ id: 'snap-1', plan_id: 'plan-1', kind: 'presented', sha256: 'a'.repeat(64), created_at: '2026-12-11T09:40:00Z' }],
+    invoices: accepted ? [{ id: 'inv-deposit', number: '2026-0042', status: 'makstud' }] : [],
     treatment_plans: [plan],
     treatment_plan_options: options.map(o => ({ id: o.id, org_id: 'preview-clinic', plan_id: 'plan-1', label: o.label, title: o.title, subtitle: o.subtitle,
       doctor_recommends: o.doctor_recommends, discount_pct: o.discount_pct, discount_amount: o.discount_amount, sort: o.sort })),
@@ -60,14 +90,14 @@ function rowsOf(list: readonly PublicService[]) {
   }
 }
 
-export function installPlanPreviewFetch(list: readonly PublicService[]): void {
+export function installPlanPreviewFetch(list: readonly PublicService[], accepted = false): void {
   const ROWS: Record<string, Record<string, unknown>[]> = {
-    ...rowsOf(list),
+    ...rowsOf(list, accepted),
     patient_teeth: [{ patient_id: 'patient-anna', fdi: 18, staatus: 'puudub', markus: null }],
     profiles: [{ id: 'preview-user', full_name: 'Kevin', role: 'owner' }],
   }
   const RPC: Record<string, unknown> = {
-    patient_price_list: { services: list, closed: ['2026-12-24', '2026-12-25', '2027-03-26', '2027-03-29'] },
+    patient_price_list: { services: list, closed: CLOSED },
     partner_orgs: [{ partnership_id: 'p1', org_id: 'org-dentiks', name: 'Dentiks', country: 'LV', status: 'active', share_stock: false, default_visibility: 'partial', roles: [], i_am_inviter: true }],
   }
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })

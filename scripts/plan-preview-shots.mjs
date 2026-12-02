@@ -1,10 +1,11 @@
 /**
- * DEV ONLY: screenshots of treatment plans, releases 1 and 2
+ * DEV ONLY: screenshots of treatment plans, releases 1 to 3
  * (dev/planPreview.tsx): the builder with the board's Plan A in Light and
  * Contrast, its map views, a new plan, a laptop and a narrow window; the
  * patient card's Treatment plans panel; Settings -> Patient price list with
  * its treatment plan part; the options for the patient in en, et, ru and lv,
- * the doctor's look at them, and the PDF's page.
+ * the doctor's look at them, and the PDF's page; Visits & payment, a moved
+ * chip, Accept with its code, and an accepted plan.
  * By a headless Edge or Chrome, with no database.
  *
  *   npm run plan:shots             → docs/plan-preview/*.png
@@ -65,6 +66,18 @@ const SHOTS = [
   // The PDF's page (the HTML printToPDF gets), in Latvian and in English.
   { name: 'pdf-lv', query: '?page=pdf&plang=lv', steps: [], size: [900, 1300] },
   { name: 'pdf-en', query: '?page=pdf&plang=en', steps: [], size: [900, 1300] },
+  // Release 3: Visits & payment (the board PlanVisits): Plan A in four visits, 678 / 0 / 988 / 798, the deposit first.
+  { name: 'visits-light', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }], size: [1440, 1100] },
+  { name: 'visits-contrast', query: '?page=builder&theme=contrast', steps: [{ css: '[data-plan-visits-open]' }], size: [1440, 1100] },
+  // A chip moved by the keyboard's "Move here": the e.max fit to visit 1, marked "earlier than the step before it plus its wait".
+  { name: 'visits-moved', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-visit="4"] [data-plan-chip]' }, { css: '[data-plan-visit="1"] [data-plan-move-here]' }], size: [1440, 1100] },
+  { name: 'visits-narrow', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }], size: [820, 1180] },
+  // Accept: the checklist, and the fresh code asked on "Accept plan · book 4 visits".
+  { name: 'accept-light', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-next-accept]' }], size: [1440, 900] },
+  { name: 'accept-contrast', query: '?page=builder&theme=contrast', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-next-accept]' }, { css: '[data-plan-check-agreed] input' }], size: [1440, 900] },
+  { name: 'accept-code', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-next-accept]' }, { css: '[data-plan-check-agreed] input' }, { css: '[data-plan-accept-button]' }], dialog: true, size: [1440, 900] },
+  // Accepted: the booked visits, the frozen schedule, "Invoice this visit", New version and Cancel plan.
+  { name: 'visits-accepted', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }], size: [1440, 1100] },
 ]
 
 const server = await createServer({ configFile: resolve('vite.plan-preview.config.ts'), logLevel: 'error' })

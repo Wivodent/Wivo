@@ -22,6 +22,7 @@ export const PATIENT_TEXT_KEYS = [
   'total', 'discountIncluded', 'monthly', 'choose', 'chosen', 'deposit', 'validUntil',
   'vatIncluded', 'vatAdded', 'vatNotIncluded', 'upperJaw', 'lowerJaw', 'bothJaws', 'noItems',
   'pdfTitle', 'patient', 'date', 'doctorLabel', 'version', 'noteFromDoctor', 'mapLegend', 'mapOf', 'language', 'right', 'left',
+  'visitsTitle', 'visitN', 'scheduleTitle', 'depositRow', 'payAtVisit', 'payAllAtOnce', 'instalmentN',
 ] as const
 export type PatientTextKey = (typeof PATIENT_TEXT_KEYS)[number]
 
@@ -59,6 +60,13 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Language',
     right: 'Right',
     left: 'Left',
+    visitsTitle: 'Your visits, option {label}',
+    visitN: 'Visit {n}',
+    scheduleTitle: 'How you pay',
+    depositRow: 'Deposit, when you accept the plan',
+    payAtVisit: 'At visit {n}',
+    payAllAtOnce: 'All at once, at visit {n}',
+    instalmentN: 'Instalment {n} of {count}',
   },
   et: {
     yourOptions: 'Teie ravivõimalused',
@@ -93,6 +101,13 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Keel',
     right: 'Parem',
     left: 'Vasak',
+    visitsTitle: 'Teie visiidid, variant {label}',
+    visitN: 'Visiit {n}',
+    scheduleTitle: 'Kuidas te maksate',
+    depositRow: 'Ettemaks, kui plaani kinnitate',
+    payAtVisit: 'Visiidil {n}',
+    payAllAtOnce: 'Korraga, visiidil {n}',
+    instalmentN: 'Osamakse {n}/{count}',
   },
   ru: {
     yourOptions: 'Ваши варианты лечения',
@@ -127,6 +142,13 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Язык',
     right: 'Справа',
     left: 'Слева',
+    visitsTitle: 'Ваши визиты, вариант {label}',
+    visitN: 'Визит {n}',
+    scheduleTitle: 'Как вы платите',
+    depositRow: 'Предоплата, когда вы принимаете план',
+    payAtVisit: 'На визите {n}',
+    payAllAtOnce: 'Всё сразу, на визите {n}',
+    instalmentN: 'Взнос {n} из {count}',
   },
   lv: {
     yourOptions: 'Jūsu ārstēšanas iespējas',
@@ -161,6 +183,13 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Valoda',
     right: 'Labā',
     left: 'Kreisā',
+    visitsTitle: 'Jūsu vizītes, variants {label}',
+    visitN: 'Vizīte {n}',
+    scheduleTitle: 'Kā jūs maksājat',
+    depositRow: 'Avanss, kad pieņemat plānu',
+    payAtVisit: 'Vizītē {n}',
+    payAllAtOnce: 'Visu uzreiz, vizītē {n}',
+    instalmentN: 'Iemaksa {n} no {count}',
   },
 }
 

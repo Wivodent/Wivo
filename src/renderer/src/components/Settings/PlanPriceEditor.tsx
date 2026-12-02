@@ -12,7 +12,7 @@
 import { useState } from 'react'
 import { AlertTriangle, ClipboardList, Plus, Trash2 } from 'lucide-react'
 import {
-  PLAN_LANGS, PLAN_MARKS, PLAN_UNIT_KINDS,
+  PLAN_LANGS, PLAN_MARKS, PLAN_STEP_KINDS, PLAN_UNIT_KINDS,
   type PlanMark, type PlanStepKind, type PlanMaterial, type PlanNames, type PlanUnitKind, type PublicService, type PublicServicePlan,
 } from '@shared/portal/publicService'
 import { RESTORATIONS, restorationLabel, type Restoration } from '@shared/case'
@@ -239,10 +239,11 @@ function NamesFields({ names, onChange, placeholder, compact }: {
  * and the patient sees no monthly amount, 4.7). Arithmetic only.
  */
 export function PlanDefaults() {
-  const { setPlanSetting } = useSettings()
+  const { setPlanSetting, settings } = useSettings()
   const s = usePlanSettings()
   const [months, setMonths] = useState(s.planInstalments ? String(s.planInstalments) : '')
-  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin' | 'planDeposit' | 'planValidDays'>, label: string, max: number) => (
+  const visitTypes = settings.visiidiTyybid ?? []
+  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin' | 'planDeposit' | 'planValidDays' | 'planPayAllDiscountPct'>, label: string, max: number) => (
     <div className="w-36">
       <label className="label">{label}</label>
       <input type="number" min={0} max={max} className="input text-sm" value={s[key]}
@@ -258,6 +259,7 @@ export function PlanDefaults() {
         {field('planMaxVisitMin', t('planPrice.longestVisit'), 600)}
         {field('planDeposit', t('planPrice.deposit'), 1_000_000)}
         {field('planValidDays', t('planPrice.validDays'), 365)}
+        {field('planPayAllDiscountPct', t('planPrice.payAllPct'), 100)}
         {/* The clinic's own interest-free instalments (4.7): empty is off; the patient's view then shows no monthly amount. */}
         <div className="w-44">
           <label className="label">{t('planPrice.instalments')}</label>
@@ -275,6 +277,22 @@ export function PlanDefaults() {
         </label>
       </div>
       <p className="mt-1 text-[11px] text-ink-faint">{t('planPrice.defaultsHelp')}</p>
+      {/* Release 3: a booked plan visit's type in the calendar, by its main kind (sql/178). */}
+      <div className="mt-3" data-plan-visit-types>
+        <p className="text-xs font-semibold text-ink-soft">{t('planPrice.visitTypes')}</p>
+        <div className="mt-1 flex flex-wrap gap-3">
+          {PLAN_STEP_KINDS.map(k => (
+            <label key={k} className="w-36 text-xs text-ink-soft">{STEP_KIND_LABEL(k)}
+              <select className="input mt-0.5 text-sm" value={s.planVisitTypes[k] ?? ''}
+                onChange={e => setPlanSetting('planVisitTypes', { ...s.planVisitTypes, [k]: e.target.value || undefined })}>
+                <option value="">{t('planPrice.noVisitType')}</option>
+                {visitTypes.map(v => <option key={v.nimi} value={v.nimi}>{v.nimi}</option>)}
+              </select>
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-ink-faint">{t('planPrice.visitTypesHelp')}</p>
+      </div>
     </details>
   )
 }

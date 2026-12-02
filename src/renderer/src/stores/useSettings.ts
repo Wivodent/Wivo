@@ -209,6 +209,8 @@ export interface WivoSettings {
   planInstalments?: number | null
   planScanTogether?: boolean
   planMaxVisitMin?: number
+  /** A booked plan visit's visit type, by its main kind (sql/178 reads it). */
+  planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.

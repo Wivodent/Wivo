@@ -6,7 +6,11 @@
  * for the patient (PlanOptions, full screen) and the doctor's look at them,
  * and the PDF's page, each in the plan's language.
  *
- *   ?page=builder|new|panel|settings|options|compare|pdf&theme=hele|contrast&plang=en|et|ru|lv
+ *   ?page=builder|new|panel|settings|options|compare|pdf&theme=hele|contrast&plang=en|et|ru|lv&state=accepted
+ *
+ * Release 3: the builder's "Visits & payment" (and "Next · accept") opens
+ * steps 3 and 4 on the plan's saved visits; state=accepted shows the plan as
+ * accepting leaves it.
  *
  *   npm run plan:preview  -> http://localhost:5189/plan-preview.html
  *   npm run plan:shots    -> docs/plan-preview/*.png
@@ -60,7 +64,7 @@ try {
 } catch { /* private window */ }
 
 const { installPlanPreviewFetch, previewOptions, PREVIEW_PATIENT, PREVIEW_JOBS } = await import('./previewPlan')
-installPlanPreviewFetch(LIST)
+installPlanPreviewFetch(LIST, q.get('state') === 'accepted')
 
 const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { PlanBuilder }, { TreatmentPlansPanel }, { PublicServicesSection }] = await Promise.all([
   import('react'), import('react-dom/client'), import('@tanstack/react-query'), import('../context/PipelineContext'),

@@ -53,7 +53,7 @@ export interface OptionTotals {
 /** The settings' names, as stored in clinic_settings.pricing. */
 export const PLAN_SETTING_KEYS = [
   'planDeposit', 'planValidDays', 'planDiscountPct', 'planDiscountMaxPct',
-  'planPayAllDiscountPct', 'planInstalments', 'planScanTogether', 'planMaxVisitMin',
+  'planPayAllDiscountPct', 'planInstalments', 'planScanTogether', 'planMaxVisitMin', 'planVisitTypes',
 ] as const
 export type PlanSettingKey = (typeof PLAN_SETTING_KEYS)[number]
 
@@ -68,4 +68,6 @@ export interface PlanSettings {
   planInstalments: number | null
   planScanTogether: boolean
   planMaxVisitMin: number
+  /** The clinic's visit type (clinic_settings.visit_types) a booked plan visit gets, by its main kind. Empty: none. */
+  planVisitTypes: Partial<Record<PlanStepKind, string>>
 }

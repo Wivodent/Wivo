@@ -20,16 +20,18 @@
  * opens step 2 for the doctor (PlanOptions), "Show to patient" the patient's
  * full-screen view in the plan's language; both save the draft first. The
  * PDF is made from the doctor's step 2 (8.6: recorded, presented, then the
- * file). Visits and payment come in release 3.
+ * file). "Visits & payment" opens steps 3 and 4 (PlanVisitsStep: the visits,
+ * how the patient pays, Accept), also on an accepted plan (read only, with
+ * "New version" and "Cancel plan").
  */
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, MonitorPlay, Plus, Save, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarRange, Check, Loader2, MonitorPlay, Plus, Save, Trash2, X } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
   OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, missingPatientNames, offeredInPlans, optionTotals,
-  patientOptions, pt, shownForSnapshot, vatOf,
+  ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf,
 } from '@shared/plan'
 import { NETWORK_LANGUAGES } from '@shared/i18n'
 import type { Job } from '../../types/job'
@@ -41,14 +43,16 @@ import { usePatientTeeth } from '../../hooks/usePatientTeeth'
 import { usePartnerOrgs } from '../../hooks/usePartners'
 import { useProfileNames } from '../../hooks/useProfileNames'
 import {
-  PlansNotAvailable, draftOf, usePatientPlans, usePatientPriceList, usePresentPlan, useSavePlanDraft, useUpdatePlan,
+  PlansNotAvailable, draftOf, usePatientPlans, usePatientPriceList, usePlanBoardRows, usePresentPlan, useSavePlanDraft, useUpdatePlan,
 } from '../../hooks/useTreatmentPlans'
 import { recordExport } from '../../lib/exportAudit'
 import { downloadFile } from '../../lib/exports'
 import { mouthMapSvg } from '../../lib/mouthMapSvg'
 import { describeError } from '../Patients/errors'
 import { PlanOptions } from './PlanOptions'
-import { makePlanPdf, planPdfHtml } from './planPdf'
+import { makePlanPdf, planPdfHtml, type PlanPdfSchedule } from './planPdf'
+import { PlanVisitsStep } from './PlanVisitsStep'
+import { boardFromRows } from './planBoardRows'
 import { usePlanSettings, useToothChart, useWorkTypes } from '@/stores/useSettings'
 import { useHoldRestart } from '../../lib/restartGuard'
 import { confirmDialog } from '../../lib/confirm'
@@ -73,12 +77,14 @@ const day = (s: string | null | undefined): string => {
   return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : ''
 }
 
-export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new Date() }: {
+export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan, now = new Date() }: {
   patient: Patient
   patientJobs: Job[]
   /** A saved plan to open; null: a new draft. */
   planId: string | null
   onClose: () => void
+  /** Another plan to open in the builder (a new version, release 3). */
+  onOpenPlan?: (planId: string) => void
   /** Today, for the estimate (the preview fixes it). */
   now?: Date
 }) {
@@ -108,19 +114,28 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
   const [error, setError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   // Step 2: the doctor's look at the options, or the patient's full-screen view (and where it goes back to).
-  const [stage, setStage] = useState<'build' | 'compare' | 'patient'>('build')
+  const [stage, setStage] = useState<'build' | 'compare' | 'patient' | 'visits' | 'accept'>('build')
   const [returnTo, setReturnTo] = useState<'build' | 'compare'>('build')
   const [busy, setBusy] = useState(false)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [validUntil, setValidUntil] = useState<string | null>(null)
   const present = usePresentPlan()
   const updatePlan = useUpdatePlan()
+  // The saved visits and schedule (release 3), for the PDF; a database without them has none.
+  const boardRows = usePlanBoardRows(planId)
 
   const option = draft?.options.find(o => o.id === optionId) ?? draft?.options[0]
   const item = option?.items.find(i => i.id === itemId) ?? null
   const canWrite = perms.can('treatment_plans.write') && !!draft && isEditable(draft.status)
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(base)
   useHoldRestart(dirty)
+  // The status is the database's (presented, accepted, a new version replacing it): the screen follows it.
+  const savedStatus = plans.data?.plans.find(p => p.id === draft?.id)?.status
+  useEffect(() => {
+    if (!savedStatus) return
+    setDraft(d => (d && d.status !== savedStatus ? { ...d, status: savedStatus } : d))
+    setBase(b => (b && b.status !== savedStatus ? { ...b, status: savedStatus } : b))
+  }, [savedStatus])
 
   // Today's mouth, as on the patient card.
   const { types } = useWorkTypes()
@@ -343,6 +358,21 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
       setBusy(false)
     }
   }
+  /** The chosen option's saved visits and schedule, for the PDF (release 3); none before the plan is split. */
+  const pdfSchedule = (): PlanPdfSchedule | null => {
+    const o = draft.options.find(x => x.id === chosen)
+    if (!o || !boardRows.data) return null
+    const board = boardFromRows(boardRows.data.visits, boardRows.data.steps, o.id, new Set(o.items.map(i => i.id)))
+    if (!board.visits.length) return null
+    const s = paymentSchedule(o, splitOf(board), planRow?.pay_mode ?? 'per_visit', deposit, settings)
+    return { label: o.label, visits: ordered(board).visits.map(v => ({ seq: v.seq, day: v.day, time: v.time })), rows: s.rows, total: s.total }
+  }
+  const openVisits = async () => {
+    if (!hasItems) { setError(t('plan.addTreatmentFirst')); return }
+    if (canWrite && !(await ready())) return
+    setError(null)
+    setStage('visits')
+  }
   const makePdf = async () => {
     setBusy(true)
     setError(null)
@@ -361,7 +391,7 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
         html: until => planPdfHtml({
           lang, clinicName: clinic?.name ?? '', patientName: patient.nimi, doctorName: doctorName || null, today: day0,
           version: draft.version, title: draft.title, note: planRow?.note ?? null, validUntil: until, deposit,
-          vat: vatOf(draft.options, services), options: views, maps,
+          vat: vatOf(draft.options, services), options: views, maps, schedule: pdfSchedule(),
         }),
         toPdf: async html => (window.wivo?.htmlToPdf ? window.wivo.htmlToPdf(html) : undefined),
         save: downloadFile,
@@ -373,6 +403,15 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
     }
   }
 
+  if (stage === 'visits' || stage === 'accept') {
+    return (
+      <Shell onClose={() => setStage('build')} wide>
+        <PlanVisitsStep patient={patient} draft={draft} planRow={planRow} services={services} closed={priceList.data?.closed ?? []}
+          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onOpenPlan={onOpenPlan} />
+      </Shell>
+    )
+  }
+
   if (stage !== 'build') {
     const optionsProps = {
       lang, views: viewsIn(lang), layers, today: todayMouth, toothChart, patientName: patient.nimi, doctorName: doctorName || null,
@@ -381,7 +420,7 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
     return (
       <Shell onClose={() => { if (stage === 'compare') setStage('build') }} wide>
         <PlanOptions mode="doctor" {...optionsProps} onBack={() => setStage('build')}
-          onShowToPatient={() => void showToPatient('compare')} onPdf={() => void makePdf()} />
+          onShowToPatient={() => void showToPatient('compare')} onPdf={() => void makePdf()} onNext={() => setStage('visits')} />
         {stage === 'patient' && <PlanOptions mode="patient" {...optionsProps} onChoose={id => void choose(id)} onBack={backToDoctor} />}
       </Shell>
     )
@@ -407,6 +446,12 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, now = new D
           <option value="">{t('plan.clinicLanguage')}</option>
           {PLAN_LANGS.map(l => <option key={l} value={l}>{langLabel(l)}</option>)}
         </select>
+        {hasItems && !draft.isNew && (
+          <button type="button" onClick={() => void openVisits()} disabled={busy || save.isPending}
+            className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-visits-open>
+            <CalendarRange size={14} /> {t('plan.visitsStep')}
+          </button>
+        )}
         {canWrite && (
           <button type="button" onClick={() => void showToPatient('build')} disabled={busy || save.isPending}
             className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-show>

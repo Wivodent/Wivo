@@ -23,6 +23,8 @@ export interface PaymentRow {
   /** null: on accepting (the deposit). */
   due: string | null
   amount: number
+  /** How much of the deposit this payment took (its invoice's "Less deposit" line). */
+  depositApplied: number
 }
 
 export interface PaymentSchedule {
@@ -65,12 +67,12 @@ export function paymentSchedule(
   }
   const dep = round2(Math.min(Math.max(Number.isFinite(deposit) ? deposit : 0, 0), total))
   const rows: PaymentRow[] = []
-  const push = (kind: PaymentRow['kind'], visitSeq: number | null, due: string | null, amount: number) =>
-    rows.push({ seq: rows.length + 1, kind, visitSeq, due, amount: round2(amount) })
+  const push = (kind: PaymentRow['kind'], visitSeq: number | null, due: string | null, amount: number, depositApplied = 0) =>
+    rows.push({ seq: rows.length + 1, kind, visitSeq, due, amount: round2(amount), depositApplied: round2(depositApplied) })
   if (dep > 0) push('deposit', null, null, dep)
 
   if (mode === 'all_at_once') {
-    push('all', visits[0]?.seq ?? null, firstDay, total - dep)
+    push('all', visits[0]?.seq ?? null, firstDay, total - dep, dep)
     return { rows, total, deposit: dep }
   }
 
@@ -99,12 +101,13 @@ export function paymentSchedule(
   let carry = dep
   visits.forEach((v, i) => {
     let amount = net[i]
+    let off = 0
     if (carry > 0 && amount > 0) {
-      const off = Math.min(carry, amount)
+      off = Math.min(carry, amount)
       amount = round2(amount - off)
       carry = round2(carry - off)
     }
-    push('visit', v.seq, v.day, amount)
+    push('visit', v.seq, v.day, amount, off)
   })
   return { rows, total, deposit: dep }
 }

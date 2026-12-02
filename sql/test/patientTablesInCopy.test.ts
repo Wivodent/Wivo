@@ -25,6 +25,7 @@ const COPY = readFileSync(join(__dirname, '..', '..', 'src', 'renderer', 'src', 
 const READ = [
   'jobs', 'visits', 'invoices',
   'treatment_plans', 'treatment_plan_options', 'treatment_plan_items', 'treatment_plan_snapshots',
+  'treatment_plan_visits', 'treatment_plan_payments',
 ]
 
 /** In no copy, and why. Adding a line here is a decision: write the reason a patient's copy does without it. */
@@ -35,6 +36,9 @@ const EXEMPT: Record<string, string> = {
   payment_plans:
     'The clinic\'s own instalment plan: its invoices are in the copy (with payments.read), each with its payments; the row itself '
     + 'holds the plan\'s settings (total, count, day). OPEN-QUESTIONS 12 asks whether to list it as such.',
+  treatment_plan_steps:
+    'Which piece of work happens at which visit (sql/177): the copy shows each plan\'s visits and its items already; '
+    + 'the rows add the clinic\'s own step names and the job made from it, which the jobs in the copy show as themselves.',
   patient_teeth:
     'The tooth chart\'s hand marks (missing, implant ...). Not in the copy yet: OPEN-QUESTIONS 12 asks to add them '
     + '(the conservative default keeps the copy as Kevin decided it on 2026-12-01).',
