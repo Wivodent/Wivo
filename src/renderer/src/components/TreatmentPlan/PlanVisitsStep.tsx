@@ -8,8 +8,10 @@
  * Accepting is the database's (sql/178 accept_treatment_plan): it recomputes
  * the totals and the schedule itself, books the visits, invoices the deposit
  * (and records its payment only for Edit payments), and freezes the plan.
+ * On an accepted plan, "Make jobs" at the scan visit (PlanJobs, release 4)
+ * for someone who may make plans and jobs.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
@@ -24,7 +26,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useHoldRestart } from '../../lib/restartGuard'
 import {
   PlansNotAvailable, useAcceptPlan, useCancelBookedVisits, useCancelPlan, useInvoicePlanPayment, useNewPlanVersion,
-  usePlanBoardRows, usePlanInvoices, useSavePlanBoard, type AcceptResult,
+  usePlanBoardRows, usePlanInvoices, usePlanJobCodes, useSavePlanBoard, type AcceptResult,
 } from '../../hooks/useTreatmentPlans'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
 import { describeError } from '../Patients/errors'
@@ -32,6 +34,10 @@ import { isEditable, type PlanDraft, type PlanRow } from './planDraft'
 import { openingBoard, type PlanPaymentRow } from './planBoardRows'
 import { PlanVisits, type DayVisit } from './PlanVisits'
 import { LeftVisits, PlanAccept } from './PlanAccept'
+import { jobItemsOf, jobsByVisit, visitsToMakeJobs } from './planJobRows'
+
+// "Make jobs" with Add Job inside it: loaded when a doctor opens it, not with the plan.
+const PlanJobs = lazy(() => import('./PlanJobs').then(m => ({ default: m.PlanJobs })))
 import { t } from '@/lib/i18n'
 
 const newId = (): string => crypto.randomUUID()
@@ -133,6 +139,13 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [busyPayment, setBusyPayment] = useState<string | null>(null)
+  // "Make jobs" at a scan visit of the accepted plan (8.4): which visit's list is open.
+  const [makingAt, setMakingAt] = useState<string | null>(null)
+  const canMakeJobs = canWrite && draft.status === 'accepted' && perms.can('jobs.write')
+  const stepRows = rows.data?.steps ?? []
+  const jobItems = useMemo(() => jobItemsOf(option?.items ?? [], services), [option, services])
+  const madeByVisit = useMemo(() => (board ? jobsByVisit(board, stepRows, jobItems) : new Map<string, string[]>()), [board, stepRows, jobItems])
+  const jobCodes = usePlanJobCodes([...madeByVisit.values()].flat())
 
   const start = addDays(today, 1)
   const split = (b?: VisitBoard) => boardFromSplit(splitIntoVisits(option?.items ?? [], services, settings, start, closed), newId, b)
@@ -316,6 +329,13 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
           </div>
         )}
         {!result && <LeftVisits leftVisits={leftVisits} canCancelVisits={perms.can('visits.write')} onCancelVisits={ids => void cancelLeft(ids)} onKeepVisits={() => setLeftVisits([])} busy={cancelVisits.isPending} />}
+        {makingAt && accepted && board.visits.some(v => v.id === makingAt) && stage === 'visits' && !result && (
+          <Suspense fallback={<p className="flex items-center gap-2 text-sm text-page-muted"><Loader2 size={14} className="animate-spin" /> {t('plan.loading')}</p>}>
+            <PlanJobs key={makingAt} patient={patient} planId={draft.id} visit={board.visits.find(v => v.id === makingAt)!} board={board}
+              items={option.items} services={services} closed={closed} stepRows={stepRows} jobCodes={jobCodes.data ?? new Map()}
+              onClose={() => setMakingAt(null)} />
+          </Suspense>
+        )}
         {stage === 'accept' && canEdit || result
           ? (
             <PlanAccept optionLabel={option.label} total={schedule.total} payModeLabel={PAY_MODE_LABEL(payMode)} visits={board.visits.length}
@@ -331,7 +351,12 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               deposit={depositMoved ? Number(planRow?.deposit ?? 0) : deposit} depositMoved={depositMoved} readOnly={!canEdit} today={today} newId={newId}
               onBoard={setBoard} onAutoSplit={() => setBoard(split(board))} onPayMode={setPayMode} onDeposit={setDeposit}
               onDayFocus={setDayAsked} dayInfo={dayAsked ? { day: dayAsked, loading: day.isLoading, visits: day.data ?? [] } : null}
-              frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }} />
+              frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }}
+              jobs={accepted ? {
+                made: new Map([...madeByVisit].map(([v, ids]) => [v, ids.map(id => jobCodes.data?.get(id) ?? '')])),
+                makeAt: canMakeJobs ? visitsToMakeJobs(board, stepRows, jobItems) : new Set<string>(),
+                onMake: setMakingAt,
+              } : undefined} />
           )}
         {!editable && planRow?.deposit_invoice_id && (
           <p className="text-center text-xs text-ink-muted">

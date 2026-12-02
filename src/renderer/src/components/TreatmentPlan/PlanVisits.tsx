@@ -15,12 +15,13 @@
  *            the deposit first.
  *
  * Accepted (read only): the booked visits and the frozen schedule, with
- * "Invoice this visit" for Edit payments. "Make jobs" at the scan visit is
- * release 4. The doctor decides the treatment; Wivo only adds up prices and
- * times.
+ * "Invoice this visit" for Edit payments; at a visit where lab work starts
+ * (a scan), "Make jobs" (PlanJobs, 8.4), and on every visit the jobs made
+ * from its work ("-> Job 2026-0142"). The doctor decides the treatment; Wivo
+ * only adds up prices and times.
  */
 import { useState } from 'react'
-import { AlertTriangle, CalendarCheck2, CalendarPlus, GripVertical, Loader2, MoveRight, Receipt, Shuffle, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CalendarCheck2, CalendarPlus, GripVertical, Hammer, Loader2, MoveRight, Receipt, Shuffle, Trash2 } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import { teethLabel } from '@shared/case'
 import {
@@ -93,6 +94,14 @@ export interface PlanVisitsProps {
     canInvoice: boolean
     busyId: string | null
     onInvoice: (paymentId: string) => void
+  }
+  /** Accepted: the jobs made from each visit's work, and "Make jobs" where lab work starts without one. */
+  jobs?: {
+    /** By plan visit: the job numbers ('' when the job cannot be read). */
+    made: ReadonlyMap<string, readonly string[]>
+    /** The visits offering "Make jobs" (only for someone who may make jobs and plans). */
+    makeAt: ReadonlySet<string>
+    onMake: (visitId: string) => void
   }
 }
 
@@ -217,6 +226,20 @@ export function PlanVisits(p: PlanVisitsProps) {
                       : <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{day.visits.map((x, i) => (
                           <li key={i} className="tabular-nums">{format(new Date(x.start), 'HH:mm')}–{format(new Date(new Date(x.start).getTime() + x.minutes * 60_000), 'HH:mm')}{x.type ? ` · ${x.type}` : ''}</li>
                         ))}</ul>}
+                  </div>
+                )}
+                {(p.jobs?.made.get(v.id)?.length || p.jobs?.makeAt.has(v.id)) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2" data-plan-visit-jobs>
+                    {(p.jobs?.made.get(v.id) ?? []).map((code, i) => (
+                      <span key={i} className="flex items-center gap-1 rounded-full border border-emerald-400/60 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-ink" data-plan-to-job>
+                        <ArrowRight size={12} aria-hidden="true" /> {code ? t('plan.toJob', { code }) : t('plan.toJobNoCode')}
+                      </span>
+                    ))}
+                    {p.jobs?.makeAt.has(v.id) && (
+                      <button type="button" onClick={() => p.jobs!.onMake(v.id)} className="btn-ghost border border-accent text-xs font-semibold text-accent" data-plan-make-jobs>
+                        <Hammer size={13} /> {t('plan.makeJobs')}
+                      </button>
+                    )}
                   </div>
                 )}
                 <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t('plan.workAtVisit', { n: v.seq })}>

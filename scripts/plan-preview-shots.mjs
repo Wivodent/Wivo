@@ -1,11 +1,13 @@
 /**
- * DEV ONLY: screenshots of treatment plans, releases 1 to 3
+ * DEV ONLY: screenshots of treatment plans, releases 1 to 4
  * (dev/planPreview.tsx): the builder with the board's Plan A in Light and
  * Contrast, its map views, a new plan, a laptop and a narrow window; the
  * patient card's Treatment plans panel; Settings -> Patient price list with
  * its treatment plan part; the options for the patient in en, et, ru and lv,
  * the doctor's look at them, and the PDF's page; Visits & payment, a moved
- * chip, Accept with its code, and an accepted plan.
+ * chip, Accept with its code, and an accepted plan; release 4's "Make jobs"
+ * at the scan visit and Add Job opened from it, the patient card's "Show
+ * plan", and a new plan with tooth 21 picked.
  * By a headless Edge or Chrome, with no database.
  *
  *   npm run plan:shots             → docs/plan-preview/*.png
@@ -78,6 +80,20 @@ const SHOTS = [
   { name: 'accept-code', query: '?page=builder&theme=hele', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-next-accept]' }, { css: '[data-plan-check-agreed] input' }, { css: '[data-plan-accept-button]' }], dialog: true, size: [1440, 900] },
   // Accepted: the booked visits, the frozen schedule, "Invoice this visit", New version and Cancel plan.
   { name: 'visits-accepted', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }], size: [1440, 1100] },
+  // Release 4: "Make jobs" at the scan visit: the board's three jobs (bridge with the implant, the e.max by the partner,
+  // crown 17 "Decide later"), then Add Job opened pre-filled for the first.
+  { name: 'jobs-light', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }], size: [1440, 1100] },
+  { name: 'jobs-contrast', query: '?page=builder&theme=contrast&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }], size: [1440, 1100] },
+  { name: 'jobs-addjob', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }, { css: '[data-plan-job-open]', nth: 1 }, { wait: '[role=dialog][aria-modal=true]' }], size: [1440, 1000] },
+  { name: 'jobs-addjob-case', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }, { css: '[data-plan-job-open]', nth: 1 }, { wait: '[role=dialog][aria-modal=true]' }, /^Continue/], size: [1440, 1000] },
+  { name: 'jobs-addjob-review', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }, { css: '[data-plan-job-open]', nth: 1 }, { wait: '[role=dialog][aria-modal=true]' }, /^Continue/, /^Continue/], size: [1440, 1400] },
+  // Crown 17, "Decide later" in the plan: Add Job asks for its shade before going on.
+  { name: 'jobs-addjob-shade', query: '?page=builder&theme=hele&state=accepted', steps: [{ css: '[data-plan-visits-open]' }, { css: '[data-plan-make-jobs]' }, { wait: '[data-plan-jobs]' }, { css: '[data-plan-job-open]', nth: 2 }, { wait: '[role=dialog][aria-modal=true]' }, /^Continue/, /^Continue/], size: [1440, 1000] },
+  // The patient card: "Show plan" on Mouth & history, and tooth 21's card with "Plan on 21".
+  { name: 'mouth-plan', query: '?page=mouth&theme=hele', steps: [], size: [1440, 1000] },
+  { name: 'mouth-plan-contrast', query: '?page=mouth&theme=contrast', steps: [], size: [1440, 1000] },
+  // "Plan on 21": a new plan with tooth 21 picked, waiting for the doctor's treatment.
+  { name: 'builder-tooth-21', query: '?page=new&theme=hele&teeth=21', steps: [], size: [1440, 900] },
 ]
 
 const server = await createServer({ configFile: resolve('vite.plan-preview.config.ts'), logLevel: 'error' })
@@ -142,7 +158,15 @@ try {
     await send('Page.navigate', { url: `${base}${shot.query}` })
     await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('[data-plan-builder], main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await settle()
-    for (const step of shot.steps) await (step && typeof step === 'object' && 'css' in step ? clickCss(step) : click(step))
+    for (const step of shot.steps) {
+      // A step that loads code on its own (Add Job inside "Make jobs"): wait for what it shows first.
+      if (step && typeof step === 'object' && 'wait' in step) {
+        await run(`for (let i = 0; i < 300; i++) { if (document.querySelector(${JSON.stringify(step.wait)})) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+        await settle()
+        continue
+      }
+      await (step && typeof step === 'object' && 'css' in step ? clickCss(step) : click(step))
+    }
     // Typed into a field, as a person would (the search).
     if (shot.type) await run(`const el = document.querySelector(${JSON.stringify(shot.type[0])}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(shot.type[1])}); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return true`)
     if (shot.dialog) await run(`for (let i = 0; i < 60; i++) { if (document.querySelector('[role=dialog]')) return true; await new Promise(r => setTimeout(r, 100)) } return false`)

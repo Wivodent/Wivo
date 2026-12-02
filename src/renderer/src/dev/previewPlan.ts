@@ -95,6 +95,8 @@ export function installPlanPreviewFetch(list: readonly PublicService[], accepted
     ...rowsOf(list, accepted),
     patient_teeth: [{ patient_id: 'patient-anna', fdi: 18, staatus: 'puudub', markus: null }],
     profiles: [{ id: 'preview-user', full_name: 'Kevin', role: 'owner' }],
+    // Add Job opened from "Make jobs" (release 4) links the patient it is given.
+    patients: [{ id: 'patient-anna', nimi: 'Anna Tamm', clinic_id: 'preview-clinic' }],
   }
   const RPC: Record<string, unknown> = {
     patient_price_list: { services: list, closed: CLOSED },

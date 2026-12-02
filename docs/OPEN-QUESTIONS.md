@@ -297,3 +297,43 @@ wivo-2.0-spec.md or an approved plan.
       nothing calls it until release 4.
     - **To decide.** Whether the visit's invoice should be issued at once
       (numbered) and offered from the calendar's visit too.
+
+16. **"Make jobs" is on the plan's visit, not yet on the calendar's** (step
+    5.4)
+    - **Context.** §8.4: "At the scan visit (once accepted), the visit's
+      panel in the plan, and the visit in the calendar, offer Make jobs."
+    - **Built (conservative default).** "Make jobs" is on the accepted plan's
+      Visits & payment screen, on each visit where lab work starts (a scan,
+      or a step the next one waits for the lab after) and has no job yet.
+      The calendar's visit does not offer it: the calendar would have to
+      find the plan from its booked visit (`treatment_plan_visits.visit_id`),
+      read the patient price list and the plan's rows, and open the plan's
+      screens from the calendar, for someone with both Edit jobs and
+      treatment_plans.write. Nothing in the calendar changed.
+    - **To decide.** Whether the calendar's visit should get "Make jobs" (or
+      only "Open the treatment plan", which then offers it).
+
+17. **Joining jobs of different makers is refused** (step 5.4)
+    - **Context.** Q11: "One job per item, joined for connected teeth with
+      the same maker; the doctor can split or join them."
+    - **Built (conservative default).** The doctor splits any job into one
+      per item and joins any jobs of ONE maker (in-house, or the same
+      partner). Joining in-house work with a partner's, or two partners', is
+      refused with "Only work of one maker can be one job": a job is shared
+      with one partner or none (`share_job`), and a joined job would send the
+      in-house work to the partner too.
+    - **To decide.** Whether a mixed job should be allowed (shared with the
+      partner for its stages only).
+
+18. **Add Job's own draft opens before a plan's job** (step 5.4)
+    - **Context.** Add Job keeps one unfinished job on this computer (its
+      draft). "New job on 21" already leaves another patient's draft as it
+      was. A plan's job brings a whole case.
+    - **Built (conservative default).** A plan's job replaces only a blank
+      draft, and resumes its own draft (the same group of the same visit)
+      as it was. Any other unfinished job opens first, as it was, with
+      "Start over" (which then gives the plan's job); "Make jobs" says so
+      before it opens Add Job. A job made from that other draft is not
+      linked to the plan.
+    - **To decide.** Whether a plan's jobs should keep drafts of their own,
+      apart from Add Job's one draft.

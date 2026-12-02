@@ -77,11 +77,13 @@ const day = (s: string | null | undefined): string => {
   return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : ''
 }
 
-export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan, now = new Date() }: {
+export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClose, onOpenPlan, now = new Date() }: {
   patient: Patient
   patientJobs: Job[]
   /** A saved plan to open; null: a new draft. */
   planId: string | null
+  /** "Plan on 21" from a tooth's card: these teeth picked, waiting for the doctor's treatment. */
+  initialTeeth?: number[]
   onClose: () => void
   /** Another plan to open in the builder (a new version, release 3). */
   onOpenPlan?: (planId: string) => void
@@ -110,6 +112,8 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan,
   const [optionId, setOptionId] = useState<string | null>(null)
   const [itemId, setItemId] = useState<string | null>(null)
   const [brush, setBrush] = useState<string | null>(null)
+  // "Plan on 21": the tooth is picked; the treatment the doctor picks next starts on it. Nothing is chosen for them.
+  const [picked, setPicked] = useState<number[]>(() => (planId ? [] : [...(initialTeeth ?? [])]))
   const [view, setView] = useState<PlanView>('plan')
   const [error, setError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -177,6 +181,15 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan,
   const pickTreatment = (s: PublicService) => {
     if (!canWrite) return
     const kind = s.raviplaan?.kind ?? 'item'
+    if (picked.length && (kind === 'tooth' || kind === 'bridge' || kind === 'arch')) {
+      addItem(kind === 'arch'
+        ? newItem(s, [], picked[0] >= 31 ? 'lower' : 'upper', option?.items.length ?? 0)
+        : newItem(s, picked, null, option?.items.length ?? 0))
+      setPicked([])
+      setBrush(s.id)
+      return
+    }
+    setPicked([])
     if (kind === 'mouth' || kind === 'item') {
       addItem(newItem(s, [], null, option?.items.length ?? 0))
       setBrush(null)
@@ -188,6 +201,12 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan,
   }
   const onTooth = (tooth: number) => {
     if (!canWrite || !option) return
+    // Teeth picked and no treatment yet: a tap adds or removes a tooth from the pick.
+    if (picked.length && !brush && !item) {
+      setPicked(p => (p.includes(tooth) ? p.filter(x => x !== tooth) : [...p, tooth].sort((a, b) => a - b)))
+      return
+    }
+    setPicked([])
     if (item && (!brush || brush === item.service_id)) {
       updateItem(item.id, i => toggleTooth(i, byId.get(i.service_id), tooth))
       return
@@ -487,7 +506,9 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan,
               </li>
             ))}
           </ul>
-          <p className="text-[11px] text-ink-muted">{t('plan.pickThenTap')}</p>
+          {picked.length > 0 && canWrite
+            ? <p className="text-xs font-semibold text-accent" data-plan-picked>{t('plan.toothPicked', { teeth: teethLabel(picked) })}</p>
+            : <p className="text-[11px] text-ink-muted">{t('plan.pickThenTap')}</p>}
         </section>
 
         {/* ── Middle: the mouth map, today and the plan ──────────────────────── */}
@@ -501,7 +522,7 @@ export function PlanBuilder({ patient, patientJobs, planId, onClose, onOpenPlan,
             ))}
           </div>
           <div data-plan-map className="mx-auto w-full max-w-[640px]">
-            <CaseChart kase={todayMouth.kase} colors={todayMouth.colors} selection={item?.teeth ?? []} anchor={null} activeId={null}
+            <CaseChart kase={todayMouth.kase} colors={todayMouth.colors} selection={item?.teeth ?? picked} anchor={null} activeId={null}
               mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer} readOnly={!canWrite}
               onTooth={onTooth} onSweep={onSweep} onMenu={onTooth} />
           </div>

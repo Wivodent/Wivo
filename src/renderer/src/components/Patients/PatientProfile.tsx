@@ -22,6 +22,7 @@ import { VisitsPanel } from './VisitsPanel'
 import { VisitForm } from '../CalendarView/VisitForm'
 import { TreatmentPlansPanel } from '../TreatmentPlan/TreatmentPlansPanel'
 import { PlanBuilder } from '../TreatmentPlan/PlanBuilder'
+import { useShownPlan } from '../TreatmentPlan/shownPlan'
 import { usePlanAccess } from '../TreatmentPlan/planAccess'
 import type { Visit } from '../../types/visit'
 import { t } from '@/lib/i18n'
@@ -105,8 +106,11 @@ export function PatientProfile({
   // one place the validation lives.
   const [visitForm, setVisitForm] = useState<{ visit: Visit | null } | null>(null)
   // The treatment plan builder (docs/PLAN-TREATMENT-PLAN.md 8.1): a saved plan, or a new one (null).
-  const [builder, setBuilder] = useState<{ planId: string | null } | null>(null)
+  // "Plan on 21" (a tooth's card): a new plan with those teeth picked.
+  const [builder, setBuilder] = useState<{ planId: string | null; teeth?: number[] } | null>(null)
   const plans = usePlanAccess()
+  // "Show plan" on Mouth & history: the accepted (else latest) plan, only with treatment plans on.
+  const shownPlan = useShownPlan(patient.id, plans.on)
 
   // Disarm the delete confirm after a few seconds. Without this the trash button
   // stays armed for as long as the profile is mounted, so a click now and an
@@ -266,7 +270,8 @@ export function PatientProfile({
         <div role="tabpanel" id="patient-tab-mouth" aria-labelledby="patient-tab-mouth-btn" hidden={tab !== 'mouth'}>
           {tab === 'mouth' && (
             <PatientMouthTab patient={patient} patientJobs={patientJobs} orderRefs={orderRefs}
-              onJobClick={onJobClick} onRevisionClick={onRevisionClick} onNewJob={onNewJob} onError={onError} />
+              onJobClick={onJobClick} onRevisionClick={onRevisionClick} onNewJob={onNewJob} onError={onError}
+              plan={plans.on ? shownPlan : null} onPlanTooth={plans.write ? teeth => setBuilder({ planId: null, teeth }) : undefined} />
           )}
         </div>
 
@@ -306,7 +311,8 @@ export function PatientProfile({
       </div>
 
       {builder && plans.on && (
-        <PlanBuilder key={builder.planId ?? 'new'} patient={patient} patientJobs={patientJobs} planId={builder.planId} onClose={() => setBuilder(null)}
+        <PlanBuilder key={builder.planId ?? `new-${builder.teeth?.join(',') ?? ''}`} patient={patient} patientJobs={patientJobs} planId={builder.planId}
+          initialTeeth={builder.teeth} onClose={() => setBuilder(null)}
           onOpenPlan={id => setBuilder({ planId: id })} />
       )}
 

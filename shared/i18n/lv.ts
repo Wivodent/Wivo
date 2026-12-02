@@ -547,6 +547,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'wizardRules.caseImplantNone': "{item}: atzīmējiet vismaz vienu implantu.",
   'wizardRules.caseToothTwice': "{item}: zobs {tooth} ir divās pozīcijās.",
   'wizardRules.caseNoMaterial': "{item}: materiāls nav izvēlēts.",
+  'wizardRules.caseShadeFromPlan': "{item}: izvēlieties toni. Ārstēšanas plānā tas tika atlikts uz vēlāku laiku.",
   'caseChart.clearTeeth': "Notīrīt šos zobus",
   'caseChart.editItem': "Rediģēt šo pozīciju",
   'caseChart.implantHere': "Implants uz šī zoba",

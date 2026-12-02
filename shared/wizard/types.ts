@@ -230,6 +230,14 @@ export interface NewJobState {
    * cleared; not user data (the wizard's dirty check leaves it out).
    */
   selectTeeth?: number[]
+  /**
+   * The treatment plan group this job is made for (NewJobStateInit.seedKey),
+   * kept with the draft so a closed and reopened plan job resumes as it was
+   * and is linked to its plan only when it is that group's.
+   */
+  seedKey?: string
+  /** Case item ids whose shade must be chosen before the job is made (a plan's "Decide later"). */
+  requireShade?: string[]
 }
 
 export interface NewJobStateInit {
@@ -245,6 +253,18 @@ export interface NewJobStateInit {
   patient?: WizardPatient
   /** With `patient`: the teeth to have selected on the case step. */
   teeth?: number[]
+  /**
+   * A treatment plan's job at the scan visit (docs/PLAN-TREATMENT-PLAN.md
+   * 8.4): the case it starts with, the job's description (the doctor's notes
+   * for the lab), the case items whose shade must be chosen here ("Decide
+   * later" in the plan), and the key of that group of the plan. A draft of
+   * the same key is resumed as it was; a blank draft gives way to it; any
+   * other draft is not overwritten.
+   */
+  case?: CaseState
+  description?: string
+  requireShade?: string[]
+  seedKey?: string
 }
 
 /**
@@ -346,12 +366,14 @@ export function createEmptyNewJobState(init: NewJobStateInit = {}): NewJobState 
     switches: {},
     patient: init.patient ?? null,
     ...(init.teeth?.length ? { selectTeeth: [...init.teeth] } : {}),
+    ...(init.seedKey ? { seedKey: init.seedKey } : {}),
+    ...(init.requireShade?.length ? { requireShade: [...init.requireShade] } : {}),
     orderSource: null,
     orderDoctor: null,
     optionsByType: {},
     customer: null,
     customerReference: '',
-    description: '',
+    description: init.description ?? '',
     notes: '',
     pricing: { useDiscount: false, hind: null, disainHind: null, overridden: false },
     currentStep: 1,

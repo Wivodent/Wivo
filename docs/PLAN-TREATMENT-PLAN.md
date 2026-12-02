@@ -9,7 +9,10 @@ export), written, not applied. The migrations are renumbered: the plan's
 export kind took 176; release 3's are 177 and 178. Release 3 (§12 steps 7–8)
 is built on `testing` (docs/BUILD-LOG.md, step 5.3), with sql/177 (visits,
 steps, payments, `link_plan_job`) and sql/178 (accepting, versions,
-cancelling, invoicing a visit), written, not applied.**
+cancelling, invoicing a visit), written, not applied. Release 4 (§12 steps
+9–10: jobs at the scan visit, "Show plan", "Plan on 21") is built on
+`testing` (docs/BUILD-LOG.md, step 5.4) with no migration; the four releases'
+migrations are 174, 175, 176, 177 and 178, applied in that order.**
 
 **The boards:** PlanBuilder, PlanOptions and PlanVisits on the design canvas
 (claude.ai/artifact/HbCQZ9Wyj6NJQbEKbyc8ot).

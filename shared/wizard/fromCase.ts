@@ -14,7 +14,7 @@
 import type { CaseState } from '../case/types'
 import { parseTeeth } from '../case/teeth'
 import { archOf } from '../case/teeth'
-import { makeTypeKey, type ArchSelection, type NewJobState } from './types'
+import { createEmptyNewJobState, makeTypeKey, type ArchSelection, type NewJobState, type NewJobStateInit } from './types'
 
 export type CaseDerived = Pick<NewJobState,
   'jobTypes' | 'selectedTeeth' | 'selectedArch' | 'materialByType' | 'machineByType' | 'implantsByType'
@@ -95,5 +95,28 @@ export function keepDesignSplit(prev: CaseState, designByType: Record<string, nu
       const { disain_hambad: _old, ...rest } = item
       return kept.length > 0 && kept.length < teeth.length ? { ...rest, disain_hambad: kept.join(',') } : rest
     }),
+  }
+}
+
+/**
+ * A new wizard state from its seed, with a case when the seed has one (a
+ * treatment plan's job, docs/PLAN-TREATMENT-PLAN.md 8.4): the case's items
+ * and the per-type fields worked out from them, as the case editor writes
+ * them. Without a case: createEmptyNewJobState as it always was.
+ */
+export function newJobStateFrom(init: NewJobStateInit = {}): NewJobState {
+  const empty = createEmptyNewJobState(init)
+  if (!init.case || init.case.items.length === 0) return empty
+  const kase: CaseState = {
+    items: init.case.items.map(i => ({ ...i, ...(i.shade ? { shade: { ...i.shade } } : {}) })),
+    missing: [...(init.case.missing ?? [])],
+  }
+  const { productionMethod, ...fields } = wizardFieldsFromCase(kase)
+  return {
+    ...empty,
+    case: kase,
+    ...fields,
+    machine: kase.items.find(i => i.masina?.trim())?.masina ?? empty.machine,
+    ...(productionMethod ? { productionMethod } : {}),
   }
 }

@@ -5,13 +5,18 @@
  * history, its hand mark, the files of its jobs and "New job on 21"; every
  * job below, in the job history table.
  *
+ * With treatment plans (docs/PLAN-TREATMENT-PLAN.md 8.1): "Show plan" draws
+ * the accepted (else the latest) plan's chosen option dashed over the mouth
+ * today, and a tooth's card offers "Plan on 21" (the builder with that tooth
+ * picked) to someone who may make plans.
+ *
  * Visits are not in a tooth's history: a visit has no teeth yet
  * (docs/PLAN-PATIENT-CARD.md, migration 4).
  */
 import { useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { format, parseISO, isValid } from 'date-fns'
-import { Plus, Paperclip, Smile } from 'lucide-react'
+import { ClipboardList, Plus, Paperclip, Smile } from 'lucide-react'
 import { chartTeeth, restorationLabel, teethLabel, teethOf } from '@shared/case'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
@@ -24,6 +29,8 @@ import { jobFileListQuery, fileTypeLabel, type JobFileRow } from '../Files/JobFi
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import { TOOTH_STATE_MAP } from '../../config/teeth'
 import { MOUTH_COLOR, MOUTH_KINDS, mouthToday, type MouthKind, type ToothEntry } from './mouthToday'
+import { EXTRACTION_RED } from '../NewJobWizard/case/chartModel'
+import type { ShownPlan } from '../TreatmentPlan/shownPlan'
 import { JobHistoryPanel } from './JobHistoryPanel'
 import { PanelCard } from './PanelCard'
 import { t, dateLocale } from '@/lib/i18n'
@@ -41,7 +48,7 @@ const day = (s: string | null | undefined): string => {
   return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : '—'
 }
 
-export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, onRevisionClick, onNewJob, onError, initialTooth }: {
+export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, onRevisionClick, onNewJob, onError, initialTooth, plan, initialShowPlan, onPlanTooth }: {
   patient: Patient
   patientJobs: Job[]
   orderRefs: Map<string, string>
@@ -52,6 +59,12 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
   onError: (err: unknown) => void
   /** The tooth shown first (the chart preview); none: "Click a tooth". */
   initialTooth?: number
+  /** The plan "Show plan" draws (useShownPlan); absent without treatment plans or without a plan. */
+  plan?: ShownPlan | null
+  /** "Show plan" on when the tab opens (the preview). */
+  initialShowPlan?: boolean
+  /** "Plan on 21": the builder with these teeth picked; absent without treatment_plans.write. */
+  onPlanTooth?: (teeth: number[]) => void
 }) {
   const { types } = useWorkTypes()
   const toothChart = useToothChart()
@@ -63,15 +76,30 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
   const statusMarks = useMemo(() => new Map([...marks].map(([fdi, r]) => [fdi, r.staatus] as const)), [marks])
   const mouth = useMemo(() => mouthToday(patientJobs, types, statusMarks, doneStageKey), [patientJobs, types, statusMarks, doneStageKey])
   const [tooth, setTooth] = useState<number | null>(initialTooth ?? null)
-  const chart = chartTeeth(toothChart, mouth.kase)
+  const [showPlan, setShowPlan] = useState(!!initialShowPlan)
+  const layer = showPlan && plan ? plan.layer : undefined
+  const chart = chartTeeth(toothChart, layer ? { items: [...mouth.kase.items, ...layer.kase.items], missing: mouth.kase.missing } : mouth.kase)
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4 items-start">
         <PanelCard title={t('patients.mouthToday')} icon={Smile}>
+          {plan && (
+            <div className="flex flex-wrap items-center gap-2" data-show-plan>
+              <button type="button" aria-pressed={showPlan} onClick={() => setShowPlan(v => !v)}
+                className={`flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${showPlan ? 'border-accent bg-accent/10 text-accent' : 'border-ink-faint/30 text-ink-soft hover:bg-bg-sidebar'}`}>
+                <ClipboardList size={14} aria-hidden="true" /> {t('plan.showPlan')}
+              </button>
+              {showPlan && (
+                <span className="text-xs text-ink-muted" data-shown-plan>
+                  {t('plan.shownPlan', { n: plan.plan.version, label: plan.option.label, status: planStatusWord(plan.plan.status) })}
+                </span>
+              )}
+            </div>
+          )}
           <div data-patient-mouth className="mx-auto w-full max-w-[560px]">
             <CaseChart kase={mouth.kase} colors={mouth.colors} selection={tooth != null ? [tooth] : []} anchor={null} activeId={null}
-              mirror={false} chart={chart} minWidth={320} noGroupLegend
+              mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer}
               onTooth={n => setTooth(n)} onSweep={(_teeth, start) => setTooth(start)} onMenu={n => setTooth(n)} />
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1.5" aria-label={t('patients.mouthToday')}>
@@ -82,6 +110,12 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
                 {MOUTH_KIND_LABEL(k)}
               </li>
             ))}
+            {layer && (
+              <>
+                <li className="flex items-center gap-1.5 text-xs text-ink-soft"><span aria-hidden="true" className="h-3 w-3 rounded-sm border-2 border-dashed border-accent" />{t('plan.legendPlanned')}</li>
+                <li className="flex items-center gap-1.5 text-xs text-ink-soft"><span aria-hidden="true" className="text-base font-black leading-none" style={{ color: EXTRACTION_RED }}>×</span>{t('plan.legendExtraction')}</li>
+              </>
+            )}
           </ul>
           <p className="text-xs text-ink-muted">{t('patients.mouthHint')}</p>
         </PanelCard>
@@ -89,13 +123,18 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
         <ToothCard tooth={tooth} entries={tooth != null ? mouth.history.get(tooth) ?? [] : []}
           kind={tooth != null ? kindOfTooth(tooth, mouth) : null}
           mark={tooth != null ? marks.get(tooth) ?? null : null}
-          patientId={patient.id} orderRefs={orderRefs} onJobClick={onJobClick} onNewJob={onNewJob} onError={onError} />
+          patientId={patient.id} orderRefs={orderRefs} onJobClick={onJobClick} onNewJob={onNewJob} onPlanTooth={onPlanTooth} onError={onError} />
       </div>
 
       <JobHistoryPanel jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick} onRevisionClick={onRevisionClick} />
     </div>
   )
 }
+
+const planStatusWord = (s: ShownPlan['plan']['status']): string => ({
+  draft: t('plan.statusDraft'), presented: t('plan.statusPresented'), accepted: t('plan.statusAccepted'),
+  replaced: t('plan.statusReplaced'), declined: t('plan.statusDeclined'), cancelled: t('plan.statusCancelled'),
+})[s]
 
 /** "Implant bridge · Zirkoonsild": the kind, and the work type when it says something else. */
 export function entryTitle(e: Pick<ToothEntry, 'item'>): string {
@@ -111,7 +150,7 @@ function kindOfTooth(tooth: number, mouth: ReturnType<typeof mouthToday>): Mouth
 }
 
 /** One tooth: what it is today, every job on it (newest first), its hand mark, its jobs' files, and a new job on it. */
-export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, onJobClick, onNewJob, onError }: {
+export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, onJobClick, onNewJob, onPlanTooth, onError }: {
   tooth: number | null
   entries: ToothEntry[]
   kind: MouthKind | null
@@ -120,6 +159,8 @@ export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, on
   orderRefs: Map<string, string>
   onJobClick: (job: Job) => void
   onNewJob?: (teeth: number[]) => void
+  /** "Plan on 21" (treatment_plans.write, the module, the clinical side); absent otherwise. */
+  onPlanTooth?: (teeth: number[]) => void
   onError: (err: unknown) => void
 }) {
   const canMark = usePermissions().can('patients.write')
@@ -222,6 +263,11 @@ export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, on
       {onNewJob && (
         <button type="button" onClick={() => onNewJob([tooth])} className="btn-primary w-full justify-center">
           <Plus size={16} aria-hidden="true" /> {t('patients.newJobOnTooth', { n: tooth })}
+        </button>
+      )}
+      {onPlanTooth && (
+        <button type="button" onClick={() => onPlanTooth([tooth])} className="btn-ghost w-full justify-center border border-ink-faint/30" data-plan-on-tooth>
+          <ClipboardList size={16} aria-hidden="true" /> {t('plan.planOnTooth', { n: tooth })}
         </button>
       )}
     </section>

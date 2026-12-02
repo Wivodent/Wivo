@@ -407,3 +407,40 @@ export function useUpdatePlan() {
     onSettled: (_r, _e, { patientId }) => { void qc.invalidateQueries({ queryKey: patientPlansKey(patientId) }) },
   })
 }
+
+/**
+ * "Make jobs" at the scan visit (8.4): after Add Job has made the job, its id
+ * is written to the group's steps (sql/177 link_plan_job: an accepted plan,
+ * the plan's own patient's job of the same clinic).
+ */
+export function useLinkPlanJob() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ stepIds, jobId }: { stepIds: string[]; jobId: string; planId: string }) => {
+      const { error } = await supabase.rpc('link_plan_job', { p_step_ids: stepIds, p_job: jobId })
+      if (error) {
+        if (notInstalled(error)) throw new PlansNotAvailable()
+        throw error
+      }
+    },
+    onSettled: (_r, _e, { planId }) => {
+      void qc.invalidateQueries({ queryKey: planBoardKey(planId) })
+      void qc.invalidateQueries({ queryKey: ['plan_job_codes'] })
+    },
+  })
+}
+
+/** The job numbers of the jobs made from a plan ("-> Job 2026-0142"); a job the person cannot read has none. */
+export function usePlanJobCodes(ids: readonly string[]) {
+  const key = [...new Set(ids)].sort()
+  return useQuery<Map<string, string>>({
+    queryKey: ['plan_job_codes', key],
+    enabled: key.length > 0,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('jobs').select('id, job_code').in('id', key)
+      if (error) return new Map()
+      return new Map((data ?? []).map(j => [j.id as string, (j.job_code as string | null) ?? '']))
+    },
+  })
+}

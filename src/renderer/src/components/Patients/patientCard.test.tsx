@@ -111,7 +111,7 @@ describe('Add Job from the patient card', () => {
 
   it('a draft of another patient is not overwritten; the seed is not user data; the case step reads it once', () => {
     const wiz = readFileSync(join(__dirname, '../NewJobWizard/state/useNewJobWizard.ts'), 'utf8')
-    expect(wiz).toContain('if (init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {')
+    expect(wiz).toContain('if (!seeded && init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {')
     expect(wiz).toContain('const { currentStep: _step, status: _status, selectTeeth: _select, ...data } = s')
     const editor = readFileSync(join(__dirname, '../NewJobWizard/case/useCaseEditor.ts'), 'utf8')
     expect(editor).toContain('useState<number[]>(() => state.selectTeeth ?? [])')

@@ -1170,6 +1170,244 @@ check-accept-treatment-plan.sql (all ok) and check-treatment-plans.sql again)
 
 ---
 
+## Step 5.4: treatment plans, release 4: jobs at the scan visit, Show plan
+
+**Built on `testing`. No migration.** Plan: docs/PLAN-TREATMENT-PLAN.md §12
+steps 9–10 (§5.4, §5.5, §5.9, §7, §8.1, §8.4; Q11). Tests: 384 files,
+4 572 tests green; both typechecks clean. Nothing deployed, nothing
+connected to any project.
+
+**1. The jobs of a visit** (`shared/plan/planJobs.ts`, pure)
+- `jobItemsAt`: the items whose lab work starts at a visit: Add Job's case
+  item (copied when the plan was built, §5.4) and a step there that is a
+  scan, or that the next step waits for the lab after.
+- `defaultJobGroups` (Q11): one job per item, joined for connected teeth
+  (the same tooth, or neighbours in one jaw, 11 and 21 too) with the same
+  maker (in-house, or the same partner). The board's Plan A gives its three
+  jobs: the bridge 35–37 with the implant 36, the e.max 21 22, the crown 17.
+  `splitJobGroup`, `joinJobGroups`, `canJoinJobs` (one maker only, see
+  OPEN-QUESTIONS 17).
+- `planJobSeed`: Add Job's pre-fill for one group: the case (the case items,
+  their shade; a planned implant under other work of the group folds into
+  it, "36 on an implant" of the bridge, as the board's one job; a work type
+  the clinic does not have is left empty for Add Job to ask; new ids, so the
+  job holds no id of the plan), the shades left for later (required), the
+  deadline (the working day before the earliest fit visit, less the
+  clinic's closed days, 17:00; `workingDayBefore`), the notes for the lab
+  (the job's description), the partner (only when all the work is one
+  partner's), the steps to link (each item's start step and every one
+  after it), and a key for the group. No price, visit day, plan or option.
+
+**2. Add Job takes a plan's job** (`NewJobWizard`, `useNewJobWizard`,
+`shared/wizard`)
+- New props `initialCase` (a `CaseState`), `initialDescription`,
+  `requireShade`, `seedKey`, `initialShare` (a `ShareSpec`) and
+  `afterCreate`. `newJobStateFrom(init)` builds the state from the case as
+  the case editor writes it (the per-type fields from `wizardFieldsFromCase`).
+- **The draft is not overwritten** (as "New job on 21"): a plan's job takes
+  the place of a blank draft only; the same group's draft resumes as it was
+  (the doctor's own deadline kept); any other unfinished job opens first, as
+  it was, and "Start over" gives the plan's job (OPEN-QUESTIONS 18).
+  `openingState` is the boot, exported and tested.
+- **"Decide later" must be decided here:** `validateCase` refuses an item
+  of `requireShade` with no shade ("Crown 17: choose the shade. It was left
+  for later in the treatment plan.", en/et/ru/lv).
+- The partner (`initialShare`: lab work, partial as always, no stages, no
+  price) is pre-filled in "Assign stages to a partner" only on the plan's own
+  job; the doctor picks the stages and enters the partner's price there, as
+  today. Every check of the wizard is unchanged; nothing is made without
+  "Create job".
+- `afterCreate` runs after the insert and the share, with the seed key the
+  job was made with; the job's id is written to the steps only for the
+  plan's own job (`linkAfterCreate` → `link_plan_job`, sql/177); a failure is
+  a warning on the success screen, the job stays.
+
+**3. The screens**
+- **Visits & payment** (accepted plan): on a visit where lab work starts with
+  no job yet, **"Make jobs"** (only for treatment_plans.write and Edit jobs);
+  on every visit, the jobs made from its work: **"→ Job 2026-0142"**
+  (`planJobRows.ts`, the numbers read from `jobs`).
+- **"Make jobs"** (`PlanJobs.tsx`, loaded when opened): "Jobs from visit 2",
+  each job with its items, material, shade or "shade: choose it in Add Job",
+  "In-house" / "Partner: Dentiks" / "Partner not connected", the deadline,
+  the lab note; pick two and **Join** (one maker), **Split**; **Open in Add
+  Job**; "Jobs made"; a warning when Add Job holds another unfinished job.
+- **The patient card, Mouth & history: "Show plan"** (with the module, the
+  clinical side and treatment_plans.read): the accepted plan's chosen option,
+  else the latest open plan's (chosen, else its first option with work),
+  dashed over the mouth today with the extraction cross and the implant
+  ring (release 1's layer), "Plan, version 1 · option A · Accepted", and the
+  legend. Off by default; a cancelled, declined or replaced plan is never
+  shown (`shownPlan.ts`).
+- **A tooth's card: "Plan on 21"** (treatment_plans.write, the module, the
+  clinical side): a new plan with 21 picked, "Picked: 21. Choose its
+  treatment above."; the treatment the doctor picks next starts on it
+  (another tap adds or removes a tooth). Nothing is chosen for the doctor.
+- i18n: 26 `plan.*` keys and `wizardRules.caseShadeFromPlan` in en, et, ru
+  (and lv for the wizard rule); §14's wording test covers them.
+
+**Tests:** shared/plan/planJobs.test.ts (the start of the work, neighbours,
+the board's three jobs, different makers split and the same partner joins,
+split / join / one maker, the seed of each job: the folded implant, the
+deadline before the fit less the closed days, the partner, the lab note,
+"Decide later" required and its error in Add Job, an unknown work type left
+empty, new ids, the key, no price or day; the wizard state from a seed);
+NewJobWizard/state/planSeed.test.ts (no draft, a blank draft, the same job
+resumed with its own deadline, another job's draft not overwritten, Start
+over, the link after the insert and the share); TreatmentPlan/planJobs.test.tsx
+("Make jobs" only at the scan visit and only while something has no job,
+"→ Job …", the gate, the list, join only for one maker, the other-draft
+warning, the partner pre-filled as lab work, the link only for the plan's
+own job and a failure said, "Show plan"'s choice and its layer on the map,
+"Plan on 21"'s gate, the builder's pick, the wording rule);
+sql/test/planJobPartner.test.ts (PGlite: the board's plan accepted, the
+e.max job linked and shared partial; `partner_job_view` and `partner_jobs()`
+as the partner hold the work, the lab note and the shade, and no plan,
+option, item, step or visit id, plan title or note, plan price, deposit,
+visit day or patient name; no plan table readable and `link_plan_job`
+refused for the partner; a lab note naming the patient refused on sharing,
+WV001). patientCard.test.tsx follows the wizard's changed condition.
+
+**Screenshots** (`npm run plan:shots`, docs/plan-preview/): jobs-light,
+jobs-contrast (the three jobs of visit 2), jobs-addjob (Add Job opened, the
+patient linked), jobs-addjob-case (the e.max on 21 22, shade A2),
+jobs-addjob-review (the partner pre-filled, due 25 Mar 17:00),
+jobs-addjob-shade (crown 17 stopped: "choose the shade"), mouth-plan,
+mouth-plan-contrast ("Show plan" and "Plan on 21"), builder-tooth-21; the
+earlier shots again. The preview starts every shot without Add Job's draft.
+
+**Deviations from the plan**
+- **"Make jobs" is on the plan's visit only,** not on the calendar's visit
+  (OPEN-QUESTIONS 16).
+- **Joining is for one maker only** (OPEN-QUESTIONS 17).
+- **Another unfinished job in Add Job opens first** (OPEN-QUESTIONS 18).
+- **A planned implant under a bridge of the same job is folded into it**
+  (the bridge with 36 on an implant), so Add Job does not see one tooth
+  twice; alone, it is its own implant crown job.
+- **The job's case items get new ids** (not the plan item's): a partner
+  reading the work items learns no id of the plan.
+- **A work type the clinic does not have** (an entry with no "Work type of
+  its job") is left empty in Add Job, which asks for it.
+- **"Plan on 21" opens a new plan**, as the header's "Treatment plan" does,
+  not an open draft.
+- **What's new** is not written into release-notes/: its folders are named
+  by version, the next one (2.4.1) is Dentiks's hotfix with Devices only,
+  and the treatment plans' version is not decided. The draft is below.
+- Add Job's partner section still says "the patient's age" in its help text
+  (partners.labWorkHelp); sql/167 stopped giving partners the age. Left as
+  it is (not this step's text); worth a fix of its own.
+
+**What's new, draft** (for the version that ships treatment plans; copy into
+release-notes/<version>/en.md, et.md, ru.md when it is decided)
+
+en:
+```
+## Treatment plans (with the Treatment plans module)
+
+- **Plan a patient's treatment** from the patient card ("Treatment plan"):
+  options A to D priced from Settings → Patient price list, the plan drawn
+  dashed on the mouth map, the total with the package discount, and about
+  how many visits it takes. The doctor decides the treatment; Wivo only adds
+  up prices and times.
+- **Show the options to the patient** on the whole screen, in English,
+  Estonian, Russian or Latvian, or give them as a PDF.
+- **Visits and payment:** the plan split into visits, the deposit first, per
+  visit, all at once or the clinic's own instalments. Accepting books the
+  visits and invoices the deposit, with a code from your authenticator app.
+- **Jobs at the scan visit:** "Make jobs" opens Add Job filled in from the
+  plan (the work, the shade, the due date, the partner); the visit then
+  shows the job's number.
+- On the patient card, **Show plan** draws the plan over the mouth today, and
+  a tooth's card has **Plan on 21**.
+```
+et:
+```
+## Raviplaanid (moodul Raviplaanid)
+
+- **Koosta patsiendi raviplaan** patsiendi kaardilt („Raviplaan"):
+  variandid A–D hindadega Seaded → Patsiendi hinnakirjast, plaan
+  katkendjoonega suu kaardil, summa paketi allahindlusega ja ligikaudne
+  visiitide arv. Ravi otsustab arst; Wivo ainult liidab hinnad ja ajad.
+- **Näita variante patsiendile** täisekraanil inglise, eesti, vene või läti
+  keeles või anna need PDF-ina.
+- **Visiidid ja makse:** plaan visiitideks jagatud, ettemaks esimesena,
+  visiidi kaupa, korraga või kliiniku enda osamaksetena. Kinnitamine
+  broneerib visiidid ja teeb ettemaksu arve, autentimisrakenduse koodiga.
+- **Tööd skannivisiidil:** „Tee tööd" avab töö lisamise plaani järgi
+  täidetuna (töö, toon, tähtaeg, partner); visiidil on siis töö number.
+- Patsiendi kaardil **Näita plaani** joonistab plaani tänase suu peale ja
+  hamba kaardil on **Plaan hambale 21**.
+```
+ru:
+```
+## Планы лечения (модуль «Планы лечения»)
+
+- **Составьте план лечения** с карточки пациента («План лечения»): варианты
+  A–D с ценами из Настройки → Прайс-лист для пациентов, план пунктиром на
+  схеме зубов, сумма со скидкой на пакет и примерное число визитов. Решение
+  о лечении принимает врач; Wivo только складывает цены и сроки.
+- **Покажите варианты пациенту** на весь экран на английском, эстонском,
+  русском или латышском или дайте их в PDF.
+- **Визиты и оплата:** план по визитам, предоплата первой, по визитам,
+  сразу или собственной рассрочкой клиники. Принятие плана записывает
+  визиты и выставляет счёт на предоплату, с кодом из приложения
+  аутентификации.
+- **Работы на визите сканирования:** «Создать работы» открывает «Добавить
+  работу», заполненную по плану (работа, оттенок, срок, партнёр); на
+  визите затем виден номер работы.
+- На карточке пациента **Показать план** рисует план поверх сегодняшних
+  зубов, а в карточке зуба есть **План на 21**.
+```
+A native speaker checks the Estonian and Russian (and the new `plan.*`
+texts) before it ships.
+
+**Kevin, to test** (no migration in this release; 174–178 applied as in the
+closing note below)
+1. Testing.md → "Raviplaan", step 6: on the accepted Plan A, Visits &
+   payment → visit 2 → **Make jobs**: three jobs (bridge 35–37 with the
+   implant 36, in-house; e.max 21 22, Partner: Dentiks; crown 17 "shade:
+   choose it in Add Job"), each due the working day before its fit visit at
+   17:00. Join job 1 and 2: refused (one maker); join 1 and 3, then Split.
+2. Job 1 → Open in Add Job: the patient linked, step 2 the bridge 35–37 with
+   36 on an implant, shade A2; create it: the visit shows "→ Job 2026-…".
+3. Crown 17: Add Job does not go on until a shade is chosen; choose A1,
+   create it.
+4. e.max: step 3 has Dentiks pre-filled as lab work; choose the stages and
+   the partner's price; create it. As Dentiks: the job shows the teeth,
+   material, shade, the note and the due date, and no name, plan, price or
+   visit day. A lab note with the patient's name is refused on sharing.
+5. With another unfinished job in Add Job: "Make jobs" warns; that job opens
+   first; "Start over" gives the plan's job; a job made from the other
+   draft is not linked to the plan.
+6. Testing.md step 7: Mouth & history → **Show plan** (the plan dashed,
+   "Plan, version 1 · option A · Accepted"); a tooth → **Plan on 21** (a new
+   plan, 21 picked; choose Crown). As a secretary: Show plan, no Plan on 21.
+   As a technician, or with the module off: neither.
+
+**The treatment plan, closing note (releases 1–4).** The four releases added
+five migrations, all written, none applied; release 4 adds none:
+
+| Order | File | Release | What | Read-only check (sql/maintenance/) |
+|---|---|---|---|---|
+| 1 | sql/174_patient_price_list_plans.sql | 1 | `patient_price_list()`, the default grants | check-patient-price-list.sql |
+| 2 | sql/175_treatment_plans.sql | 1 | plans, options, items, snapshots, RLS, the freeze, `present_treatment_plan`, the audit actions | check-treatment-plans.sql |
+| 3 | sql/176_treatment_plan_pdf_export.sql | 2 | the PDF's export kind | check-treatment-plan-pdf.sql |
+| 4 | sql/177_treatment_plan_visits.sql | 3 | visits, steps, payments, `link_plan_job` | check-treatment-plan-visits.sql |
+| 5 | sql/178_accept_treatment_plan.sql | 3 | the totals twin, accepting, new versions, cancelling, "Invoice this visit" | check-accept-treatment-plan.sql |
+
+**How Kevin applies them** (the test copy only; production is never
+migrated; Dentiks gets them in a signed package through `wivo-update`): in
+the Supabase SQL Editor, one file at a time, in the order 174, 175, 176, 177,
+178, each only after the one before it ran without an error; after each,
+`notify pgrst, 'reload schema';` as its own query, then that file's
+read-only check (all rows ok). After 177, run check-treatment-plans.sql
+again; after 178, all five checks once more. Then the test steps of 5.1,
+5.2, 5.3 and this step (Testing.md → "Raviplaan"). The clinic's licence must
+name the `treatment_plans` module (or have no module list), and the clinical
+side must be on.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

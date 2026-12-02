@@ -53,3 +53,10 @@ export function localDay(now: Date): string {
   const d = String(now.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+/** The working day before `day` (a job due the day before its fit visit). */
+export function workingDayBefore(day: string, closed: ReadonlySet<string>): string {
+  let d = addDays(day, -1)
+  for (let i = 0; i < 366 && !isWorkingDay(d, closed); i++) d = addDays(d, -1)
+  return d
+}

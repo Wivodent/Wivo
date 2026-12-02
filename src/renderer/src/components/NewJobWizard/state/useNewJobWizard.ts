@@ -27,10 +27,10 @@ import {
   validateStep,
 } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
-import { clearDraft, readDraft, writeDraft } from './draft'
+import { clearDraft, readDraft, writeDraft, type NewJobDraft } from './draft'
 import { wizardWorkItems } from './workItems'
 import { caseItemOf, newItemId } from '@shared/case'
-import { wizardFieldsFromCase, LAST_STEP, type CaseDerived } from '@shared/wizard'
+import { wizardFieldsFromCase, newJobStateFrom, LAST_STEP, type CaseDerived } from '@shared/wizard'
 
 /** The per-type fields without the workflow's production method (that stays the draft's own). */
 const withoutMethod = ({ productionMethod: _m, ...rest }: CaseDerived) => rest
@@ -137,8 +137,14 @@ function sanitize(
   // A draft is never resumed mid-insert.
   merged.status = 'draft'
 
+  // A treatment plan's job (init.case) never changes a restored draft: the
+  // same job, closed and opened again, resumes as it was (the doctor may have
+  // changed its deadline); another job's draft opens as it was, and "Start
+  // over" gives the plan's job.
+  const seeded = !!init.case
+
   let seededDeadline: string | null = null
-  if (init.deadline && init.deadline !== merged.deadline) {
+  if (!seeded && init.deadline && init.deadline !== merged.deadline) {
     merged.deadline = init.deadline
     merged.time = init.time ?? merged.time
     // Applied together: NewJobStateInit only carries a `date` when the clicked
@@ -150,7 +156,7 @@ function sanitize(
 
   // The patient card's "New job on 21": its patient and tooth, unless the
   // draft is another patient's (that draft is not overwritten; it opens as it was).
-  if (init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {
+  if (!seeded && init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {
     merged.patient = init.patient
     if (init.teeth?.length) merged.selectTeeth = [...init.teeth]
   }
@@ -178,6 +184,15 @@ function sanitize(
   return { state: merged, dropped, seededDeadline }
 }
 
+/**
+ * A draft with nothing in it: no patient, no work. A treatment plan's job
+ * (init.case) takes its place; any other draft is the user's work and opens
+ * as it was, with "Start over" giving the plan's job.
+ */
+export function isBlankDraft(s: Partial<NewJobState>): boolean {
+  return !s.patient?.name?.trim() && !(s.case?.items?.length) && !(s.jobTypes?.length)
+}
+
 /** Navigation and status are not user data — moving between steps is not an
  *  unsaved change, and the close dialog must not claim it is. */
 const dataOf = (s: NewJobState): string => {
@@ -185,31 +200,39 @@ const dataOf = (s: NewJobState): string => {
   return JSON.stringify(data)
 }
 
+/**
+ * What the wizard opens with: the saved draft (made safe, see sanitize), or a
+ * new state from the seed. A treatment plan's job (init.case) takes the place
+ * of a blank draft only; the same job's draft resumes as it was; any other
+ * draft opens as it was, and "Start over" gives the plan's job.
+ */
+export function openingState(found: NewJobDraft | null, types: readonly WorkType[], init: NewJobStateInit) {
+  const draft = found && init.case && found.state.seedKey !== init.seedKey && isBlankDraft(found.state) ? null : found
+  if (draft) {
+    const clean = sanitize(draft.state, types, init)
+    return {
+      state: clean.state,
+      restored: true,
+      savedAt: draft.savedAt || null,
+      dropped: clean.dropped,
+      seededDeadline: clean.seededDeadline,
+    }
+  }
+  return {
+    state: newJobStateFrom(init),
+    restored: false,
+    savedAt: null as string | null,
+    dropped: [] as string[],
+    seededDeadline: null as string | null,
+  }
+}
+
 export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
   const { types } = useWorkTypes()
 
   // `init` is captured once: the wizard is mounted fresh per open, and a
   // changing initial date must not overwrite what the user has already typed.
-  const [boot] = useState(() => {
-    const draft = readDraft()
-    if (draft) {
-      const clean = sanitize(draft.state, types, init)
-      return {
-        state: clean.state,
-        restored: true,
-        savedAt: draft.savedAt || null,
-        dropped: clean.dropped,
-        seededDeadline: clean.seededDeadline,
-      }
-    }
-    return {
-      state: createEmptyNewJobState(init),
-      restored: false,
-      savedAt: null as string | null,
-      dropped: [] as string[],
-      seededDeadline: null as string | null,
-    }
-  })
+  const [boot] = useState(() => openingState(readDraft(), types, init))
 
   const [state, setState] = useState<NewJobState>(boot.state)
   const [restored, setRestored] = useState(boot.restored)
@@ -263,7 +286,7 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
 
   const discardDraft = useCallback(() => {
     clearDraft()
-    const fresh = createEmptyNewJobState(init)
+    const fresh = newJobStateFrom(init)
     pristine.current = dataOf(fresh)
     setState(fresh)
     setDraftSavedAt(null)
