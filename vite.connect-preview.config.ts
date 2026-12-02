@@ -15,7 +15,12 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   root: resolve('src/renderer'),
   plugins: [react()],
-  define: { __APP_VERSION__: JSON.stringify('preview') },
+  define: {
+    __APP_VERSION__: JSON.stringify('preview'),
+    // "Create the owner account" imports the app's client: an address that never resolves, and nothing is sent.
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify('https://preview.invalid'),
+    'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify('preview-anon-key'),
+  },
   resolve: {
     alias: [
       { find: '@renderer', replacement: resolve('src/renderer/src') },

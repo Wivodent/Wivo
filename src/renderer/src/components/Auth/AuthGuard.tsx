@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { LoginPage } from './LoginPage'
+import { SignInOrClaim } from './OwnerClaim'
 import { ClinicSetupWizard } from './ClinicSetupWizard'
 import { MfaGate } from './MfaGate'
 import { Loader2 } from 'lucide-react'
 import wivoLogo from '../../assets/Wivo Logo.png'
+import { clearClaimPending } from '../../lib/ownerClaim'
 
 interface AuthGuardProps {
   children: ReactNode
@@ -12,6 +13,9 @@ interface AuthGuardProps {
 
 export function AuthGuard({ children }: AuthGuardProps) {
   const { status, needsClinicSetup } = useAuth()
+
+  // Someone signed in: whatever the owner claim was waiting to ask (lib/ownerClaim) is settled on this computer.
+  useEffect(() => { if (status === 'authenticated') clearClaimPending() }, [status])
 
   if (status === 'loading') {
     return (
@@ -22,8 +26,9 @@ export function AuthGuard({ children }: AuthGuardProps) {
     )
   }
 
+  // The sign-in, or "Create the owner account" for a clinic just connected that has no owner yet (OwnerClaim).
   if (status === 'none') {
-    return <LoginPage />
+    return <SignInOrClaim />
   }
 
   // The second factor comes before anything else, the clinic setup included.

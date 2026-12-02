@@ -6,6 +6,7 @@
 import type { ConnectRefusal, LicencePreview } from '@shared/license/connect'
 import { licenceAllowsApi, licenceConnection, normaliseOrigin, type LicencePayload } from '@shared/license/token'
 import type { TestCopyProblem } from './testCopy'
+import { markClaimPending } from './ownerClaim'
 import { t } from '@/lib/i18n'
 
 /**
@@ -55,16 +56,20 @@ export const hostOf = (url: string): string => {
 }
 
 /**
- * What comes after a licence is installed. Today: the app reloads and opens
- * on the sign-in, connected (the client is built once, when the app loads).
+ * What comes after a licence is installed: the app reloads, connected (the
+ * client is built once, when the app loads).
  *
- * THE HOOK FOR THE OWNER CLAIM (docs/PLAN-SELF-SERVE-ONBOARDING.md §6.5,
- * build step 5): a clinic provisioned by the platform has no owner yet. Then
- * this answers 'claim-owner', and the screen shows "Create the owner account"
- * (e-mail, password twice, claim code) before the sign-in. Not built here.
+ * The owner claim (docs/PLAN-SELF-SERVE-ONBOARDING.md §6.5): a clinic set up
+ * by provisioning has no owner yet, and nobody could sign in. Nothing can
+ * ask the clinic before the reload (there is no connection yet), so a licence
+ * that names its organisation is marked here ('check-owner'); the next
+ * sign-in screen asks the clinic's own `wivo-update` and shows "Create the
+ * owner account" instead while the clinic can still be claimed
+ * (components/Auth/OwnerClaim SignInOrClaim). A clinic with an owner, or
+ * with nothing to claim, opens on the sign-in as before.
  */
-export function afterConnect(): 'sign-in' {
-  return 'sign-in'
+export function afterConnect(org: string | null = null, mark: (org: string | null) => boolean = markClaimPending): 'check-owner' | 'sign-in' {
+  return mark(org) ? 'check-owner' : 'sign-in'
 }
 
 /**

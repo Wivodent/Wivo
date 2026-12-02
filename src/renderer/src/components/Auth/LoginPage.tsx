@@ -8,11 +8,19 @@ import { t, lang, setLang, LANGUAGES } from '@/lib/i18n'
 /**
  * Sign in, or "Forgot password?" as a screen of its own: only the address
  * and "Send link", then only the answer. The address typed carries across.
+ *
+ * From the owner claim (OwnerClaim.tsx): the address typed there, a note
+ * that the owner account is ready, and, while the clinic's answer about its
+ * owner is still missing, a way back to "Create the owner account".
  */
 type Screen = 'signIn' | 'forgot' | 'sent'
 
-export function LoginPage() {
-  const [email, setEmail] = useState('')
+export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
+  initialEmail?: string
+  notice?: string | null
+  onCreateOwner?: () => void
+} = {}) {
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -122,6 +130,7 @@ export function LoginPage() {
             </div>
           </div>
 
+          {notice && !error && <p role="status" className="text-sm text-ink-soft bg-bg-sidebar rounded-lg px-3 py-2">{notice}</p>}
           {error && (
             <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {error}
@@ -139,6 +148,12 @@ export function LoginPage() {
             className="block w-full text-center text-xs text-accent hover:underline disabled:opacity-50">
             {t('auth.forgotPassword')}
           </button>
+          {onCreateOwner && (
+            <button type="button" onClick={onCreateOwner} disabled={loading}
+              className="block w-full text-center text-xs text-accent hover:underline disabled:opacity-50">
+              {t('claim.createOwnerLink')}
+            </button>
+          )}
         </form>
         )}
 

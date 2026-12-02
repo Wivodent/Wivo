@@ -42,7 +42,7 @@ for (const state of states) {
     const file = join(OUT, `${state}-${theme === 'hele' ? 'light' : 'contrast'}.png`)
     await run([
       '--headless=new', `--user-data-dir=${profile}`, '--disable-gpu', '--hide-scrollbars', '--virtual-time-budget=3000',
-      `--window-size=${state.startsWith('web-') ? '500,900' : '1100,820'}`, `--screenshot=${file}`,
+      `--window-size=${state.startsWith('web-') ? '500,900' : state.startsWith('desktop-claim') ? '1100,1000' : '1100,820'}`, `--screenshot=${file}`,
       `${base}?state=${state}&theme=${theme}`,
     ])
     console.log(file)

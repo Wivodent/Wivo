@@ -141,3 +141,48 @@ wivo-2.0-spec.md or an approved plan.
      for desktops only, with every database on stable; then sql/172 is simply
      never applied anywhere, and beta desktops must only get releases whose
      `schema` stable already has.
+
+8. **The claim is callable before sign-in, but no database function is**
+   (step 4, the owner claim)
+   - **Context.** Plan §6.5 step 3 says `wivo-update`'s `claim` action is
+     "anon-callable for this alone, so `anon_allowed_functions()` names it
+     with the reason", and §16 lists "`claim` named in
+     `anon_allowed_functions()`". `anon_allowed_functions()` (sql/101) is about
+     database functions the anon key may run. The queue's text for this step
+     preferred keeping every claim function off the anon key.
+   - **Built (conservative default).** Nothing new is callable with the anon
+     key, or by any app role, at the database level: the six functions of
+     sql/173 run only over `wivo-update`'s own database connection, and the
+     claim table has RLS on with every privilege revoked (service_role
+     included). The only door before sign-in is the Edge Function itself
+     (gateway JWT check already off for `wivo-update`), which checks the input,
+     hashes the code, and lets the database decide. `anon_allowed_functions()`
+     is unchanged, and sql/test/anonFunctions.test.ts still lists only
+     `pre_request()` and `require_mfa_for_api()`.
+   - **To decide.** Whether §6.5 step 3 and §16 should be reworded to "the
+     `claim` action of `wivo-update` is reachable before sign-in; no database
+     function is", which is what is built.
+
+9. **The lost-code fallback makes a second organisation** (step 4, the owner
+   claim)
+   - **Context.** §6.5 step 5: with a lost or expired code, the buyer adds
+     the owner in their own dashboard (*Authentication* → *Users* → *Add
+     user*), "then the app's existing first-clinic flow attaches them to the
+     organisation". The existing first-clinic flow (ClinicSetupWizard) does
+     not attach anyone to an organisation: it **creates a new one**. On a
+     provisioned project that would be a second organisation, with another id
+     than the one the licence names, while the provisioned one stays ownerless
+     (its claim then answers "owned" only for an owner of that organisation).
+   - **Built (conservative default).** Nothing: the fallback stays
+     documentation, as the queue says. sql/173 counts any owner of the
+     provisioned organisation as "owned", so a fallback that does attach the
+     owner closes the claim too (tested).
+   - **To decide.** One of: (a) the first-clinic flow, on a project whose
+     instance names an ownerless organisation, offers to become that
+     organisation's owner instead of making a new one (a new database
+     function for a signed-in user with no clinic; it needs its own security
+     review: anyone the buyer adds in the dashboard first would win); (b) the
+     fallback stays "a new organisation", and Wivo signs a new licence naming
+     its id; (c) a lost code means
+     a new claim code set through a signed database update (no Wivo access,
+     but a package per clinic). (b) works today without code.

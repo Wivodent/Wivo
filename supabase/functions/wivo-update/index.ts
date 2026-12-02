@@ -5,6 +5,11 @@
  *   { action: 'install', version }         an approver, with a code under 5 minutes old
  *   { action: 'adopt', version? }          the owner, with a code under 5 minutes old, once (a database built by hand)
  *   { action: 'first_install', version? }  the one-time setup secret, once, on an empty project
+ *   { action: 'setup_clinic', ... }        the one-time setup secret: the organisation row, no owner, and
+ *                                          the owner claim code's HASH (onboarding 6.3 step 6)
+ *   { action: 'claim_status', org }        before sign-in: may this clinic still be claimed (onboarding 6.5)
+ *   { action: 'claim', org, email, password, code }
+ *                                          before sign-in: the first owner's account, once, with the claim code
  *
  * Everything that decides is in ../_shared/wivoUpdate.ts, tested against the
  * real migrations. This file only connects it: the project's own database
@@ -28,7 +33,10 @@
  * is checked by PostgREST on the first call, made as that user.
  *
  * Env (the platform's): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_DB_URL, and
- * the service key as for send-notifications.
+ * the service key as for send-notifications. The service key is used for one
+ * thing only: the owner claim creates the owner's account through Auth's
+ * admin API (and removes it again if the owner cannot be recorded). The claim
+ * code and the password are never logged or stored (../_shared/ownerClaim.ts).
  */
 import postgres from 'npm:postgres@3.4.5'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
@@ -36,11 +44,35 @@ import {
   channelFromEnv, functionsUrlFromEnv, handleUpdateRequest, limitedFetcher, publishableKeyFromEnv, sourcesFromEnv, type Db,
 } from '../_shared/wivoUpdate.ts'
 import { PINNED_ROOTS } from '../_shared/generated/release.ts'
-import { isServiceRequest } from '../_shared/serviceAuth.ts'
+import { isServiceRequest, serviceClientKey } from '../_shared/serviceAuth.ts'
+import { authFailure, type ClaimAuth } from '../_shared/ownerClaim.ts'
 import { APP_ALLOWED_HEADERS, callerVersionHeaders } from '../_shared/appVersion.ts'
 
 const env = (name: string) => Deno.env.get(name)
 const noSession = { persistSession: false, autoRefreshToken: false }
+
+/**
+ * The owner claim's account (onboarding 6.5): Auth's admin API with the
+ * project's own service key. Made on first use, so a project without the key
+ * still runs every other action (createClient refuses an empty key).
+ */
+// deno-lint-ignore no-explicit-any
+let service: any = null
+const serviceClient = () => {
+  const key = serviceClientKey(env)
+  if (!key) return null
+  service ??= createClient(env('SUPABASE_URL') ?? '', key, { auth: noSession })
+  return service
+}
+const claimAuth: ClaimAuth = {
+  createUser: async (email, password) => {
+    const client = serviceClient()
+    if (!client) return { userId: null, failure: 'auth' }
+    const { data, error } = await client.auth.admin.createUser({ email, password, email_confirm: true })
+    return { userId: data?.user?.id ?? null, failure: error ? authFailure(error) : (data?.user?.id ? null : 'auth') }
+  },
+  deleteUser: async (userId) => { await serviceClient()?.auth.admin.deleteUser(userId) },
+}
 
 // A bearer token, not a cookie: any origin may ask, only an approver or the project's own job gets an answer.
 const cors = {
@@ -80,6 +112,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       asUser: fn => asUser.rpc(fn),
       setupSecret: env('WIVO_SETUP_SECRET') ?? null,
       publishableKey: publishableKeyFromEnv(env),
+      claimAuth,
     })
     return json(answer.status, answer.body)
   } catch (e) {

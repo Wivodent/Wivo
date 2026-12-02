@@ -443,6 +443,194 @@ notes that `--publish-shared` orders by `seq`.
 
 ---
 
+## Step 4: the owner claim (self-serve §6.5)
+
+**Built on `testing`. One migration, written, not applied: sql/173.** Plan:
+docs/PLAN-SELF-SERVE-ONBOARDING.md §6.5, §6.3 step 6 (the organisation row and
+its audit record, which step 2 did not build), §6.0, §1, §16, §17 (decision
+15: the code lives 14 days). Tests: 366 files, 4 367 tests green; both
+typechecks clean. Nothing deployed, nothing connected to any project, no
+network in any test.
+
+**Which step this is.** Kevin's queue called this "self-serve step 5". The
+plan's §13 step 5 is Dentiks's move (M0–M4, release work Kevin runs; its code
+side, the M2 bridge rule, was built in step 1). The owner claim belongs to
+§13 step 3's onboarding additions, and was built as the queue's text says.
+
+**The organisation row** (sql/173 `wivo_setup_clinic`; `wivo-update`
+`{ action: 'setup_clinic', org, name, code_prefix?, country, language,
+claim_sha256 }`)
+- Only with the one-time setup secret (`WIVO_SETUP_SECRET`, as the first
+  install), only once the first install has made the project an instance with
+  no clinic, only while the project has no clinic at all.
+- Makes the clinic with the id the provisioning side chose (the licence names
+  it) and **no owner** (`created_by` empty, no profile), claims the instance
+  for it (`wivo_instance_claim`), stores the claim code's SHA-256 with its
+  time, and records the setup in the clinic's own audit log (new action
+  `setup`: name, country, language, prefix, until when the code works; never
+  the hash).
+- A retry for the same organisation answers `already` and changes nothing;
+  another organisation is refused.
+- **A separate action after `first_install`**, not inside its transaction as
+  §6.3 step 6 lists it (the queue allowed either). It keeps the first install
+  unchanged and retry-safe on its own; the setup secret guards both.
+
+**The claim** (sql/173, supabase/functions/_shared/ownerClaim.ts)
+- `{ action: 'claim_status', org }` before sign-in: `none`, `open` (with when
+  it expires), `owned`, `locked` (until) or `expired`. Never the hash.
+- `{ action: 'claim', org, email, password, code }` before sign-in. The input
+  is checked first (address, password 10–72 bytes, something that can be a
+  code: not counted). Then, in one database transaction holding the claim's
+  row lock: `wivo_claim_try` decides (`none`, `owned`, `locked`, `expired`,
+  `wrong` with tries left, or `match`); only on `match` is the account made
+  (Auth's admin API, the project's own service key, `email_confirm` on: the
+  clinic has no e-mail connected yet, §9), and `wivo_claim_finish` checks
+  everything again and makes it the owner (profile: the clinic, role and
+  org_role `owner`), the claim used for good. If the owner cannot be
+  recorded, the account is deleted again. Two claims at once: the second
+  waits on the lock, then finds the clinic owned.
+- **Rules, in the database:** only while the organisation has no owner (any
+  owner, also one made another way) and the claim is unused; the code under
+  **14 days** old; **three wrong codes in a row lock claiming for an hour**
+  (then three new tries); the hashes compared as digests of digests (the time
+  taken says nothing about the stored one, as `wivo_is_job_secret`); one use;
+  the hash and its time never change, a use is never undone (a guard trigger).
+- **Every attempt in the clinic's audit log** (new action `claim`): claimed
+  (by the new owner), wrong code (tries left, or locked until), locked,
+  expired, owned, failed (the code was right, Auth refused: `email_taken`,
+  `weak_password`, `auth`, `error`). No password, no code, no hash, and no
+  address typed (an attempt that fails is anyone's). Settings → Audit log
+  shows them in words (en, et, ru).
+- **Nothing new is callable with the anon key at the database level.** The
+  claim table: `org_id`, RLS on, no policy, every privilege revoked from anon,
+  authenticated **and service_role**, the second-factor policy
+  (`ensure_mfa_policies()`). The six functions: no app role may run them;
+  only `wivo-update` over its own database connection. `anon_allowed_functions()`
+  is unchanged (docs/OPEN-QUESTIONS.md 8: the plan's text says the claim is
+  named there).
+- `wivo-update/index.ts` gains a service client (`serviceClientKey`, as
+  team-account) used only to create, or remove again, the owner's account.
+- **A known limit:** anyone with the licence's organisation id can lock
+  claiming for an hour with three wrong codes, again and again. The code
+  stays safe (80 bits, three tries an hour); the buyer's way out is the
+  lost-code fallback, or waiting.
+
+**The tool for Step 0** (scripts/setup-clinic.mjs, `npm run setup-clinic`)
+- `--url https://<ref>.supabase.co --name … --country … --language …
+  [--prefix …] [--org <uuid>] [--dry-run]`; the setup secret from
+  `WIVO_SETUP_SECRET` or asked for, hidden, never an argument.
+- Refuses production, the test copy and every `clinics/*.json` project before
+  anything is sent (`refusedRef`).
+- Makes the code with Node's crypto RNG (16 characters from 32, no I, O, 0,
+  1; `XXXX-XXXX-XXXX-XXXX`), sends **only its hash**, prints the organisation
+  id and the code **once** (and on a retry, no new code: the first stands).
+- The code's rules are one file, shared/onboarding/claimCode.ts, copied for
+  the Edge Functions (`_shared/generated/claimCode.ts`); the tool's own copy
+  is checked against it by its test. `provision-clinic` (§13 step 7) will call
+  the same setup later.
+
+**The app** (desktop; the web app does not need it)
+- "Connect Wivo to your clinic" now marks the licence's organisation before
+  the reload (`afterConnect(org)` in lib/connectClinic.ts). The next sign-in
+  screen (`SignInOrClaim`, components/Auth/OwnerClaim.tsx, from AuthGuard)
+  asks the clinic's own `wivo-update` once: `open`, `locked` or `expired`
+  shows **"Create the owner account"** (e-mail, password twice, claim code,
+  the clinic's name); `owned` or `none` shows the sign-in and forgets the
+  mark; no answer shows the sign-in with "New clinic? Create the owner
+  account". Any sign-in clears the mark. Nothing changes for a build with its
+  own address (Dentiks) or for anyone who did not just connect.
+- On success: signs in with the new account; MfaGate then requires the
+  authenticator at once (nobody skips it), and the profile already has its
+  clinic, so no first-clinic wizard. If the sign-in fails, the sign-in screen
+  opens with the address filled in and "The owner account is ready".
+- Errors in plain words: wrong code (with tries left), locked (try again after
+  HH:MM), expired (14 days; contact Wivo support), "This clinic already has an
+  owner", the address already has an account, no connection. en, et, ru.
+- Screenshots: docs/connect-preview/desktop-claim*.png (open, wrong, locked,
+  expired, owned, the sign-in after a claim; Light and Contrast),
+  `npm run connect:shots`.
+
+**Tests**
+- sql/test/ownerClaim.test.ts (PGlite, real migrations): the organisation row
+  once, after the first install, no owner, retry harmless, audit record;
+  three wrong codes lock for an hour and the right code waits; open at 13
+  days 23 hours, expired at 14 days; owner set once, a second claim refused
+  and recorded; a member of another clinic cannot be made owner; the guard;
+  no audit entry holds the code, the hash or an address; anon, a signed-in
+  owner and service_role run nothing and read nothing; ASCII only.
+- supabase/functions/_shared/ownerClaim.test.ts: through
+  `handleUpdateRequest` on PGlite with a made-up Auth: setup only with the
+  secret; input refused before the database and not counted; the lockout;
+  Auth's refusals keep the claim open and are recorded; an owner that cannot
+  be recorded leaves no account; one use; expired; nothing to claim.
+- shared/onboarding/claimCode.test.ts, scripts/setupClinic.test.ts (no
+  network: a made-up fetch), src/renderer/src/lib/ownerClaim.test.ts,
+  components/Auth/OwnerClaim.test.tsx (the screen's states rendered),
+  auditSearch and connectClinic tests extended; securityAdvisor lists the new
+  locked-shut table. The generic RLS leak test covers the new table.
+
+**Migration (written, not applied)**
+- **sql/173_owner_claim.sql:** `wivo_owner_claim` (org_id, RLS, no app
+  privilege, `ensure_mfa_policies()`), its guard, `wivo_setup_clinic`,
+  `wivo_claim_status` (stable), `wivo_claim_try`, `wivo_claim_finish`,
+  `wivo_claim_failed`, `wivo_claim_audit`, `wivo_claim_hash_matches`;
+  `audit_log_action_valid` redefined with the full list plus `setup` and
+  `claim`. Ends with `lock_anon_functions()`. Nothing changes on a project
+  without a claim (Dentiks, the test copy). Check:
+  sql/maintenance/check-owner-claim.sql. Schema and trigger checks
+  regenerated.
+
+**What Kevin does and tests**
+1. **Nothing changes now:** `npm run dev:test` signs in as before (the test
+   copy has no claim; nothing is asked unless a licence was just connected
+   through "Connect Wivo to your clinic").
+2. **Apply sql/173** on the test copy when convenient (on its own, then
+   `notify pgrst, 'reload schema';`), then sql/maintenance/check-owner-claim.sql
+   (all `ok`) and `schema_check.sql` (no rows). Dentiks gets it with its next
+   database package.
+3. **The real test, on a fresh demo project** (never the test copy, never a
+   clinic: it creates a clinic and an account), as the first-install
+   rehearsal of step 2 (docs/CLINIC-ROLLOUT.md §6.8):
+   1. deploy `wivo-update` (`--project-ref <demo ref> --no-verify-jwt
+      --use-api`), set `WIVO_SETUP_SECRET`, run the first install;
+   2. `npm run setup-clinic -- --url https://<demo ref>.supabase.co --name
+      "Wivo demo" --country EE --language et` (the secret asked hidden): note
+      the organisation id and the code;
+   3. run it again with `--org <that id>`: "already set up", no new code;
+   4. delete `WIVO_SETUP_SECRET`;
+   5. sign a licence for the demo project with `--org <that id>`; on a machine
+      with the shared build (or main's build without `.env`): connect with it;
+      Wivo shows "Create the owner account";
+   6. a wrong code three times: "tries left 2", "1", then locked until a time
+      an hour away; the right code is refused while locked;
+   7. after the hour, the right code with a new address and password: Wivo
+      signs in and asks for the authenticator at once; after it, the app
+      opens with the clinic and its name;
+   8. on another Windows user, connect the same licence: it opens on the
+      sign-in, not on the claim (the clinic has its owner). "This clinic
+      already has an owner" shows only to a claim screen that was already
+      open when someone else claimed (or the code was used another way);
+   9. Settings → Audit log: the setup, the wrong codes, the lock, the claim
+      and the refusal, none showing a code or an address.
+4. **Decide** docs/OPEN-QUESTIONS.md 8 (the plan's wording about
+   `anon_allowed_functions()`) and 9 (the lost-code fallback makes a second
+   organisation).
+
+**Not in this step (later)**
+- The platform's worker making the code and putting it in the welcome e-mail
+  and status page (§7, step 10), and `provision-clinic` (step 7), which will
+  call the same setup.
+- The setup record of §6.4 step 6 (access granted, revoked, checked) beyond
+  the `setup` entry written here.
+- The web app's claim screen (owner set-up is on the desktop).
+- Settings → E-mail (§9): until then the owner's address is not verified by
+  e-mail.
+
+**Open questions** (docs/OPEN-QUESTIONS.md): 8, the claim before sign-in with
+no anon database function; 9, the lost-code fallback.
+
+---
+
 ## Step 7 (done early, plan only): docs/PLAN-LOCATIONS.md
 
 Written while step 1 was being built, because it touches no code (commit

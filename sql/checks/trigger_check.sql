@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 76.
+-- Expected rows: 77.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -85,6 +85,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
     ('trigger', 'public.wivo_instance.wivo_instance_guard', 'CREATE TRIGGER wivo_instance_guard BEFORE DELETE OR UPDATE ON public.wivo_instance FOR EACH ROW EXECUTE FUNCTION wivo_instance_guard()'),
     ('trigger', 'public.wivo_instance.wivo_instance_no_truncate', 'CREATE TRIGGER wivo_instance_no_truncate BEFORE TRUNCATE ON public.wivo_instance FOR EACH STATEMENT EXECUTE FUNCTION wivo_no_truncate()'),
+    ('trigger', 'public.wivo_owner_claim.wivo_owner_claim_guard', 'CREATE TRIGGER wivo_owner_claim_guard BEFORE UPDATE ON public.wivo_owner_claim FOR EACH ROW EXECUTE FUNCTION wivo_owner_claim_guard()'),
     ('trigger', 'public.wivo_schema_migration.wivo_schema_migration_append_only', 'CREATE TRIGGER wivo_schema_migration_append_only BEFORE DELETE OR UPDATE ON public.wivo_schema_migration FOR EACH ROW EXECUTE FUNCTION wivo_append_only()'),
     ('trigger', 'public.wivo_schema_migration.wivo_schema_migration_no_truncate', 'CREATE TRIGGER wivo_schema_migration_no_truncate BEFORE TRUNCATE ON public.wivo_schema_migration FOR EACH STATEMENT EXECUTE FUNCTION wivo_no_truncate()'),
     ('trigger', 'public.wivo_trust.wivo_trust_append_only', 'CREATE TRIGGER wivo_trust_append_only BEFORE DELETE OR UPDATE ON public.wivo_trust FOR EACH ROW EXECUTE FUNCTION wivo_append_only()'),

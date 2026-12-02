@@ -29,7 +29,7 @@ export interface AuditEntry {
 export type Names = ReadonlyMap<string, string>
 const NO_NAMES: Names = new Map()
 
-/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/155). */
+/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/173). */
 export const AUDIT_ACTIONS = [
   'create', 'edit', 'view', 'download', 'upload', 'file_deleted', 'share', 'unshare', 'stage_move', 'partnership',
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = [
   'stage_done', 'step_pay_edit', 'convert_step',
   // sql/166: old jobs a person linked to a patient.
   'link_jobs',
+  // sql/173: the clinic set up by provisioning, and its owner claim.
+  'setup', 'claim',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -55,6 +57,7 @@ export function actionLabel(a: string): string {
     update: t('audit.update'), stage_start: t('audit.stageStart'), stage_edit: t('audit.stageEdit'),
     stage_done: t('audit.stageDone'), step_pay_edit: t('audit.stepPayEdit'), convert_step: t('audit.convertStep'),
     link_jobs: t('audit.linkJobs'),
+    setup: t('audit.setup'), claim: t('audit.claim'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -239,6 +242,28 @@ function updateText(d: Record<string, unknown>): string {
   }
 }
 
+/** The clinic set up by provisioning (sql/173): its name, and until when its owner claim code works. */
+function setupText(d: Record<string, unknown>): string {
+  if (d.step !== 'clinic') return ''
+  const until = typeof d.claim_expires === 'string' ? format(new Date(d.claim_expires), 'd MMM yyyy', { locale: dateLocale }) : ''
+  return t('audit.setupDetail', { name: String(d.name ?? ''), date: until })
+}
+
+/** One attempt at the owner claim (sql/173): only its result, never a code or an address. */
+function claimText(d: Record<string, unknown>): string {
+  switch (d.result) {
+    case 'claimed': return t('audit.claimClaimed')
+    case 'wrong_code': return typeof d.locked_until === 'string'
+      ? t('audit.claimWrongLocked', { time: format(new Date(d.locked_until), 'd MMM yyyy HH:mm', { locale: dateLocale }) })
+      : t('audit.claimWrong')
+    case 'locked': return t('audit.claimLocked')
+    case 'expired': return t('audit.claimExpired')
+    case 'owned': return t('audit.claimOwned')
+    case 'failed': return d.reason === 'email_taken' ? t('audit.claimFailedEmail') : t('audit.claimFailed')
+    default: return ''
+  }
+}
+
 /** A change to a job's own stages (sql/123): which stage, and what. */
 function stageEditText(d: Record<string, unknown>): string {
   const stage = String(d.stage ?? '')
@@ -287,6 +312,8 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.action === 'permission') return permissionText(d)
   if (e.action === 'file_deleted') return t('audit.fileDeletedDetail', { type: label(FILE_TYPE_LABELS, String(d.type ?? '')), version: Number(d.version ?? 0) })
   if (e.action === 'update') return updateText(d)
+  if (e.action === 'setup') return setupText(d)
+  if (e.action === 'claim') return claimText(d)
   return ''
 }
 
@@ -308,6 +335,8 @@ export function entryWhat(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.object === 'update:list') return t('audit.updateListObject')
   if (e.object === 'update:key') return t('audit.updateKeyObject')
   if (e.object.startsWith('update:')) return t('audit.updateObject', { version: e.object.slice(7) })
+  if (e.object === 'setup') return t('audit.setupObject')
+  if (e.object === 'claim') return t('audit.claimObject')
   return e.object
 }
 

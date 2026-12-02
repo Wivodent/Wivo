@@ -229,3 +229,23 @@ describe('who made it, after their account is gone (sql/115)', () => {
     expect(describeEntry(e)).toBe(`${t('auditField.shade')} A1 → A2`)
   })
 })
+
+describe('the clinic set up by provisioning, and its owner claim (sql/173)', () => {
+  it('the setup names the clinic and until when its claim code works', () => {
+    const e = entry({ action: 'setup', object: 'setup', job_code: null, user_name: null,
+      detail: { step: 'clinic', name: 'Hammaslabor OY', country: 'EE', language: 'et', claim_expires: '2026-12-16T10:00:00Z' } })
+    expect(describeEntry(e)).toContain('Hammaslabor OY')
+    expect(entryWhat(e)).toBe(t('audit.setupObject'))
+    expect(actionLabel('setup')).toBe(t('audit.setup'))
+  })
+
+  it('each claim attempt in words of its own: only its result', () => {
+    const results = [{ result: 'claimed' }, { result: 'wrong_code', tries_left: 2 }, { result: 'wrong_code', locked_until: '2026-12-02T15:00:00Z' },
+      { result: 'locked' }, { result: 'expired' }, { result: 'owned' }, { result: 'failed', reason: 'email_taken' }, { result: 'failed', reason: 'auth' }]
+    const texts = results.map(detail => describeEntry(entry({ action: 'claim', object: 'claim', job_code: null, detail })))
+    expect(new Set(texts).size).toBe(results.length)
+    for (const text of texts) expect(text.length).toBeGreaterThan(5)
+    expect(entryWhat(entry({ action: 'claim', object: 'claim', job_code: null }))).toBe(t('audit.claimObject'))
+    expect(actionLabel('claim')).toBe(t('audit.claim'))
+  })
+})

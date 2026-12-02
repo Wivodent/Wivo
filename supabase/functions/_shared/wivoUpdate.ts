@@ -26,12 +26,15 @@
  * they ask for is looked up in a list this function fetched and checked
  * itself, and every byte installed is checked against Wivo's signature first.
  *
+ * The clinic's organisation row and its first owner (onboarding 6.3 step 6,
+ * 6.5) are ./ownerClaim.ts, dispatched from handleUpdateRequest below.
+ *
  * Not here yet: Edge Functions in a package (the functions token, 5c, phase
- * 1 slice 3), automatic installs (after Riga is running), the owner claim
- * (onboarding 6.5).
+ * 1 slice 3), automatic installs (after Riga is running).
  */
 import * as release from './generated/release.ts'
 import type { Channel, Fetcher, Index, IndexEntry, Manifest, RootKey, SerialFloor, Trust } from './generated/release.ts'
+import { claim, claimStatus, setupClinic, type ClaimAuth } from './ownerClaim.ts'
 
 export type { Fetcher }
 export { limitedFetcher } from './generated/release.ts'
@@ -577,6 +580,8 @@ export interface RequestDeps {
   publishableKey?: string | null
   /** The push key pair for a first install (makePushKeys). */
   pushKeys?: () => Promise<{ publicKey: string; privateKey: string }>
+  /** Auth's admin API with the project's own service key, for the owner claim (ownerClaim.ts). */
+  claimAuth?: ClaimAuth
 }
 
 export interface Answer {
@@ -619,10 +624,26 @@ const statusOf = (reason: string): number => (reason.includes(' ') ? 500 : 409)
  *   { action: 'install', version }         an approver with a code under 5 minutes old
  *   { action: 'adopt', version? }          the owner with a code under 5 minutes old, while there is no instance
  *   { action: 'first_install', version? }  the one-time setup secret, on an empty project
+ *   { action: 'setup_clinic', ... }        the one-time setup secret: the organisation row and the claim's hash (ownerClaim.ts)
+ *   { action: 'claim_status', org }        anyone, before sign-in: may this clinic still be claimed?
+ *   { action: 'claim', org, email, password, code }  anyone, before sign-in: the first owner (ownerClaim.ts)
  */
 export async function handleUpdateRequest(authorization: string | null, body: unknown, deps: RequestDeps): Promise<Answer> {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  if (!['check', 'install', 'adopt', 'first_install'].includes(b.action as string)) return no(400, 'bad_request')
+  const actions = ['check', 'install', 'adopt', 'first_install', 'setup_clinic', 'claim_status', 'claim']
+  if (!actions.includes(b.action as string)) return no(400, 'bad_request')
+
+  // The first owner (onboarding 6.5). The claim needs no token: the code is the proof, and the database decides.
+  if (b.action === 'setup_clinic') {
+    if (!isSetupRequest(authorization, deps.setupSecret)) return no(401, 'not_setup')
+    return setupClinic(deps.updater.db, b)
+  }
+  if (b.action === 'claim_status') return claimStatus(deps.updater.db, b)
+  if (b.action === 'claim') {
+    if (!deps.claimAuth) return no(503, 'not_available')
+    return claim(deps.updater.db, deps.claimAuth, b)
+  }
+
   if (b.action === 'install' && !release.isVersion(b.version)) return no(400, 'bad_request')
   if ((b.action === 'adopt' || b.action === 'first_install') && b.version !== undefined && !release.isVersion(b.version)) {
     return no(400, 'bad_request')

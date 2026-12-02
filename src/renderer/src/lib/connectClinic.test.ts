@@ -47,8 +47,13 @@ describe('previewFromBridge', () => {
     for (const text of texts) expect(text.trim().length).toBeGreaterThan(10)
     expect(new Set(texts).size).toBe(all.length)
   })
-  it('after connecting: the sign-in (the owner claim, §6.5, hooks in here later)', () => {
+  it('after connecting: the sign-in, or, for a licence that names its organisation, a question about its owner first (§6.5)', () => {
     expect(afterConnect()).toBe('sign-in')
+    const marked: (string | null)[] = []
+    const mark = (org: string | null) => { marked.push(org); return org !== null }
+    expect(afterConnect('7a1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b', mark)).toBe('check-owner')
+    expect(afterConnect(null, mark)).toBe('sign-in')
+    expect(marked).toEqual(['7a1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b', null])
   })
 })
 

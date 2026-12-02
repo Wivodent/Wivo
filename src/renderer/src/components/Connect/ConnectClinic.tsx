@@ -10,8 +10,9 @@
  * checks its signature, the screen shows the clinic's name and asks, and
  * only then is the licence saved and the app reloaded, now connected.
  *
- * The owner claim (§6.5) comes after this screen; its hook is
- * lib/connectClinic afterConnect.
+ * The owner claim (§6.5) comes after this screen: lib/connectClinic
+ * afterConnect marks the licence's organisation, and the sign-in screen
+ * asks the clinic whether it still has no owner (components/Auth/OwnerClaim).
  */
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, KeyRound, FileUp, ArrowLeft, Building2 } from 'lucide-react'
@@ -92,8 +93,10 @@ export function ConnectClinic({
         setBusy(false)
         return
       }
-      // afterConnect: 'sign-in' today; the owner claim (§6.5) hooks in here.
-      if (afterConnect() === 'sign-in') reload()
+      // Either way the app reloads, connected: to the sign-in, or (a clinic with no owner
+      // yet, §6.5) to "Create the owner account" (lib/connectClinic afterConnect).
+      afterConnect(preview?.org ?? null)
+      reload()
     } catch {
       setError(t('connect.couldNotSave'))
       setBusy(false)
