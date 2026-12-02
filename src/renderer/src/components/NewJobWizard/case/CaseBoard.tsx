@@ -39,6 +39,7 @@ import { useWideScreen } from '@/hooks/useWideScreen'
 import { CaseDetails } from './CaseDetails'
 import { QuickJobsButton } from './QuickJobs'
 import { ToothMenu, type ToothMenuActions } from './ToothMenu'
+import { SelectionBar } from './SelectionBar'
 import type { PlanStep } from './usePlanSteps'
 import { useItemOptions } from '../production/OptionGroupButtons'
 
@@ -92,10 +93,10 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
       if (typing || mod || e.altKey) return
       const n = Number(e.key)
       if (Number.isInteger(n) && n >= 1 && n <= RAIL.length) { editor.setBrush(RAIL[n - 1].brush); setSaid(brushLabel(RAIL[n - 1].brush)); return }
-      if (e.key === 'Escape' && (editor.selection.length > 0 || editor.activeId || editor.anchor != null)) {
+      if (e.key === 'Escape' && (editor.selection.length > 0 || editor.activeId || editor.anchor != null || editor.rangeFrom != null)) {
         // Consumed here so the wizard (or the job page) does not close: the first Escape lets go of the selection.
         e.preventDefault()
-        editor.setSelection([])
+        editor.clearSelection()
         editor.setActiveId(null)
       }
     }
@@ -113,21 +114,22 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
 
   const actions: ToothMenuActions = {
     make: (teeth, r) => { editor.applyTo(teeth, r); setSaid(t('caseEditor.made', { what: restorationLabel(r), teeth: teethLabel(teeth) })) },
-    missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.setSelection([]) },
+    missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
     sameAs: (source, teeth) => {
       const r = sameAsTooth(kase, source, teeth)
       editor.commit(r.state, r.made)
       if (r.made[0]) editor.setActiveId(r.made[0])
-      editor.setSelection([])
+      editor.clearSelection()
     },
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
-    clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
-    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.setSelection([]) },
+    clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.clearSelection() },
     options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
+    select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
 
   /** Case details' "Copy from…": this item takes that item's settings and keeps its teeth; one Undo step. */
@@ -183,7 +185,6 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
             <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.upper)}>{t('caseEditor.upper')}</button>
             <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.lower)}>{t('caseEditor.lower')}</button>
             <button type="button" className={TOOL} onClick={() => selectRow(editor.chart.all)}>{t('caseEditor.all')}</button>
-            <button type="button" className={TOOL} disabled={editor.selection.length === 0} onClick={() => editor.setSelection([])}>{t('caseEditor.clear')}</button>
             <span className="w-px h-7 bg-ink-faint/30 mx-1" aria-hidden="true" />
             <button type="button" className={TOOL} disabled={!editor.canUndo} onClick={editor.undo} title={t('caseEditor.undoKey')} aria-label={t('caseEditor.undo')}>
               <Undo2 size={18} aria-hidden="true" /> <span className="hidden sm:inline">{t('caseEditor.undo')}</span>
@@ -221,6 +222,9 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
             </ul>
           )}
 
+          {/* What is selected, right above the map, with Clear (2.4.1). */}
+          <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+
           {show3d ? (
             <ToothPicker
               items={[
@@ -237,7 +241,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
               kase={kase}
               colors={colors}
               selection={editor.selection}
-              anchor={editor.anchor}
+              anchor={editor.rangeFrom ?? editor.anchor}
               activeId={editor.activeId}
               mirror={mirror}
               chart={editor.chart}
@@ -259,7 +263,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
       />
 
       {menu && (
-        <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} x={menu.x} y={menu.y} actions={actions}
+        <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} selected={editor.selection.includes(menu.tooth)} x={menu.x} y={menu.y} actions={actions}
           onClose={() => {
             const tooth = menu.tooth
             setMenu(null)

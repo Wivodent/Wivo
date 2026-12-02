@@ -37,6 +37,7 @@ import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CaseP
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { flowForCreate, doersForCreate } from '../components/NewJobWizard/case/useCaseFlow'
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
+import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
 import { useItemOptions } from '../components/NewJobWizard/production/OptionGroupButtons'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
@@ -84,16 +85,17 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const itemOptions = useItemOptions()
   const actions: ToothMenuActions = {
     make: (teeth, r) => editor.applyTo(teeth, r),
-    missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.setSelection([]) },
+    missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
-    sameAs: (source, teeth) => { const r = sameAsTooth(kase, source, teeth); editor.commit(r.state, r.made); editor.setSelection([]) },
+    sameAs: (source, teeth) => { const r = sameAsTooth(kase, source, teeth); editor.commit(r.state, r.made); editor.clearSelection() },
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
-    clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.setSelection([]) },
-    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.setSelection([]) },
+    clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.clearSelection() },
     options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
+    select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
 
   async function create() {
@@ -156,11 +158,11 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.upper)}>{t('caseEditor.upper')}</button>
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.lower)}>{t('caseEditor.lower')}</button>
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.all)}>{t('caseEditor.all')}</button>
-          <button type="button" className={TOOL} disabled={editor.selection.length === 0} onClick={() => editor.setSelection([])}>{t('caseEditor.clear')}</button>
           <button type="button" className={TOOL} disabled={!editor.canUndo} onClick={editor.undo} aria-label={t('caseEditor.undo')}><Undo2 size={18} aria-hidden="true" /></button>
           <button type="button" className={TOOL} disabled={!editor.canRedo} onClick={editor.redo} aria-label={t('caseEditor.redo')}><Redo2 size={18} aria-hidden="true" /></button>
         </div>
-        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
+        <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
       </div>
@@ -237,7 +239,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
-          teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]}
+          teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}
           onClose={() => setMenu(null)} />
       )}
     </main>

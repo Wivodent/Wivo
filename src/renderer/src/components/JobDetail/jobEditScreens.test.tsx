@@ -69,6 +69,15 @@ describe('Edit job: the work is Add Job\'s case board', () => {
     expect(html).not.toMatch(/€/)
   })
 
+  it('2.4.1\'s tooth selection is Edit job\'s too: the selection bar above the map, and no toolbar Clear', () => {
+    const kase = startCaseOf(EDIT_JOBS.bridge, TYPES)
+    const html = renderToStaticMarkup(<JobCaseEditor state={newJobStateFrom({ case: kase })} patch={() => {}} jobFinish={finish} lockedTypes={[]} />)
+    expect(html).toContain('data-selection-bar=""')
+    expect(html).toContain(t('caseChart.noneSelected'))
+    // The only Clear is the bar's (shown with a selection); the toolbar's own is gone.
+    expect(html).not.toContain(`>${t('caseEditor.clear')}</button>`)
+  })
+
   it('a wide window: What │ chart │ How, as Add Job', () => {
     screen.wide = true
     try {

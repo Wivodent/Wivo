@@ -1674,3 +1674,34 @@ The phone has no Edit job.
 5. A worker without Payments: no prices in Case details, no Price card.
 6. Two computers: change another field of the same job on one while
    editing on the other; Save keeps both.
+
+---
+
+## 2.4.1's tooth selection brought to `testing` (cherry-pick of `64b3700`)
+
+- **What:** the tooth-selection fix released to Dentiks as 2.4.1:
+  - a click adds or removes a tooth;
+  - the selection bar with Clear;
+  - the selection is empty again after making something;
+  - "Select from here to…" and "Select whole arch";
+  - a bridge from its end teeth makes the inside tooth a pontic;
+  - with nothing selected, a click on an item's tooth opens the item.
+- **The conflicts:** `useCaseEditor.ts` (kept Edit job's `settleCase` and
+  `lockedTypes`, with `Mods` now coming from `toothSelection.ts`) and
+  `StepCase.tsx`. Add Job's board moved to `case/CaseBoard.tsx` in the Edit job
+  change, so 2.4.1's edits to `StepCase.tsx` were applied to `CaseBoard.tsx`
+  instead:
+  - the selection bar above the map;
+  - the toolbar's Clear removed;
+  - `clearSelection` after making something;
+  - Escape also cancels a range;
+  - the tooth menu's selection actions and `selected`;
+  - the range start drawn as the anchor.
+- **Edit job has the same selection,** because it uses the same `CaseBoard`
+  and `useCaseEditor`. A new test in `jobEditScreens.test.tsx` checks that
+  Edit job shows the selection bar and no toolbar Clear.
+- **Tests:** 389 files, 4 681 tests green; both typechecks clean.
+- **Kevin:** in Edit job on a bridge job:
+  1. click 14 and 16: both stay selected and the bar says so;
+  2. Clear empties the selection;
+  3. with nothing selected, a click on 15 opens the bridge.

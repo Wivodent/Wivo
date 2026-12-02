@@ -121,7 +121,9 @@ export function applyRestoration(
     }
   } else if (JOINED.has(r)) {
     for (const s of spansByArch(chosen)) {
-      const pontics = s.filter(t => state.missing.includes(t))
+      // Pontics: the missing teeth inside, and the teeth inside that were not chosen
+      // (14 and 16 chosen, Bridge: 15 is the pontic; 2.4.1, Kevin 2026-12-02). The ends are always chosen.
+      const pontics = s.filter(t => state.missing.includes(t) || !chosen.includes(t))
       const implants = r === 'implant_bridge' ? [s[0], s[s.length - 1]].filter((t, i, a) => a.indexOf(t) === i) : []
       groups.push({ teeth: s, implants, pontics: r === 'implant_bridge' ? s.filter(t => !implants.includes(t)) : pontics })
     }

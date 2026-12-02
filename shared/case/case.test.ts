@@ -60,8 +60,26 @@ describe('bridges', () => {
     expect(caseProblems(s)).toEqual([])
   })
 
+  it('a tooth inside that was not chosen is a pontic too: 14 and 16 chosen, 15 the pontic (2.4.1)', () => {
+    const s = apply(EMPTY_CASE, [14, 16], 'bridge')
+    expect(teethOf(s.items[0])).toEqual([16, 15, 14])
+    expect(ponticsOf(s.items[0])).toEqual([15])
+    // Not marked missing by it: a pontic says the tooth is replaced, the chart's Missing stays as it was.
+    expect(s.missing).toEqual([])
+    expect(caseProblems(s)).toEqual([])
+    // Every tooth chosen and none missing: no pontic.
+    expect(ponticsOf(apply(EMPTY_CASE, [14, 15, 16], 'bridge').items[0])).toEqual([])
+    // Two gaps: both pontics; the ends always carry it.
+    expect(ponticsOf(apply(EMPTY_CASE, [13, 16], 'bridge').items[0])).toEqual([15, 14])
+    // Across the midline.
+    expect(ponticsOf(apply(EMPTY_CASE, [12, 22], 'bridge').items[0])).toEqual([11, 21])
+    // An implant bridge is as before: implants at the ends, the rest pontics.
+    const ib = apply(EMPTY_CASE, [14, 16], 'implant_bridge').items[0]
+    expect(ponticsOf(ib)).toEqual([15])
+  })
+
   it('a pontic marked by hand; never all of them; an end pontic needs "cantilever"', () => {
-    let s = apply(EMPTY_CASE, [24, 26], 'bridge')
+    let s = apply(EMPTY_CASE, [24, 25, 26], 'bridge')
     s = togglePontic(s, 25)
     s = togglePontic(s, 26)
     expect(caseProblems(s).map(p => p.code)).toEqual(['bridge_end_pontic'])

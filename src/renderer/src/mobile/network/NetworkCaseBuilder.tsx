@@ -22,6 +22,7 @@ import { useCaseEditor } from '../../components/NewJobWizard/case/useCaseEditor'
 import { CaseChart } from '../../components/NewJobWizard/case/CaseChart'
 import { CaseRail } from '../../components/NewJobWizard/case/CaseRail'
 import { QuickJobsButton } from '../../components/NewJobWizard/case/QuickJobs'
+import { SelectionBar } from '../../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, MENU_RESTORATIONS, type ToothMenuActions } from '../../components/NewJobWizard/case/ToothMenu'
 import { WivoIcon } from '../../components/icons/WivoIcon'
 import { RESTORATION_ICON } from '../../components/NewJobWizard/case/restorationIcons'
@@ -51,15 +52,16 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
 
   const actions: ToothMenuActions = {
     make: (teeth, r) => editor.applyTo(teeth, r),
-    missing: teeth => { editor.commit(markMissing(k, teeth)); editor.setSelection([]) },
+    missing: teeth => { editor.commit(markMissing(k, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(k, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(k, tooth)),
-    sameAs: (source, teeth) => { const r = sameAsTooth(k, source, teeth); editor.commit(r.state, r.made); editor.setSelection([]) },
+    sameAs: (source, teeth) => { const r = sameAsTooth(k, source, teeth); editor.commit(r.state, r.made); editor.clearSelection() },
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(k, id)),
-    clear: teeth => { editor.commit(resetTeeth(k, teeth)); editor.setSelection([]) },
-    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(k, id, teeth)); editor.setSelection([]) },
+    clear: teeth => { editor.commit(resetTeeth(k, teeth)); editor.clearSelection() },
+    removeFromItem: (id, teeth) => { editor.commit(shrinkItem(k, id, teeth)); editor.clearSelection() },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
+    select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
   const change = (id: string, p: Partial<CaseItem>) => editor.commit(updateItem(k, id, p))
 
@@ -83,12 +85,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
             onClick={editor.undo} aria-label={t('caseEditor.undo')}><Undo2 size={16} aria-hidden="true" /></button>
           <button type="button" className="min-h-10 rounded-xl border border-ink-faint/40 px-3 disabled:opacity-40" disabled={!editor.canRedo}
             onClick={editor.redo} aria-label={t('caseEditor.redo')}><Redo2 size={16} aria-hidden="true" /></button>
-          {editor.selection.length > 0 && (
-            <button type="button" className="min-h-10 rounded-xl border border-ink-faint/40 px-3 text-sm" onClick={() => editor.setSelection([])}>
-              {t('caseEditor.clear')}</button>
-          )}
         </div>
-        <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId}
+        <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+        <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect />
         <p className="text-center text-sm text-ink-muted">{t('networkCase.holdHint')}</p>
@@ -178,7 +177,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
 
       {menu && (
         <ToothMenu kase={k} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
-          teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} onClose={() => setMenu(null)} />
+          teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)} onClose={() => setMenu(null)} />
       )}
     </div>
   )
