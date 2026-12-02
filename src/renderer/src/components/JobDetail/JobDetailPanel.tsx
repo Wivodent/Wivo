@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  X, Trash2, Euro, Check, Calendar, Save, Loader2, Cpu, Calculator, Pencil, Zap, UserRound, Building2, ChevronDown, ChevronUp, Banknote, Link2
+  X, Trash2, Euro, Check, Calendar, Save, Loader2, Cpu, Calculator, Pencil, Zap, UserRound, Building2, Banknote
 } from 'lucide-react'
-import type { Job, JobInput, StageKey, Revision } from '../../types/job'
-import { MATERIAL_SHADES, jobWorkItems, workItemDesigner } from '../../types/job'
+import type { Job, JobInput, StageKey, Revision, WorkItem } from '../../types/job'
+import { jobWorkItems, workItemDesigner } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
 import { MarkSentButton } from '../Network/MarkSent'
 import { JobOrderThread } from '../Network/OrderThread'
@@ -12,21 +12,29 @@ import { JobFeedback } from '../Feedback/Feedback'
 import { JobDelivery } from '../Delivery/JobDelivery'
 import { JobDeleteDialog } from '../JobDelete/JobDeleteDialog'
 import { stageChipStyle } from '../../config/pipeline'
-import { ToothPicker } from '../teeth/ToothPicker'
-import { ShadePicker } from './ShadePicker'
 import { RevisionBlock } from './RevisionBlock'
-import { WorkItemsField } from './WorkItemsField'
-import { AbutmentField } from './AbutmentField'
 import { RevisionEditFullscreen } from './RevisionEditFullscreen'
 import { PatientPicker } from '../Patients/PatientPicker'
 import { JobReadView } from './JobReadView'
 import { JobTimeline } from './JobTimeline'
 import { OptionDoers } from './OptionDoers'
 import { StatusPill } from '../ui/StatusPill'
+import { SectionCard } from '../ui/SectionCard'
 import { useSettings, useWorkTypes, calcProduction, countSmallTeeth, countLargeTeeth, workTypePriceFor, priceBookOf } from '../../stores/useSettings'
 import { quoteJob } from '@shared/pricing/quote'
-import { workTypeRules } from '@shared/wizard'
-import { JobCaseDetails } from './JobCaseDetails'
+import { jobRules, keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
+import {
+  EMPTY_CASE, ITEM_COLORS, restorationLabel, teethLabel, teethOf, updateItem, type CaseState,
+} from '@shared/case'
+import { jsonEqual } from '@shared/concurrency/merge'
+import { JobCaseEditor } from './JobCaseEditor'
+import { JobFlowNow, useJobHasFlow } from './JobFlowNow'
+import {
+  CASE_COLUMNS, addedItems, caseChanged, formFromJob, formWithCase, jobEditChanges, newJobInput, rebaseCase, startCaseOf,
+  type EditStart,
+} from './jobEdit'
+import { DesignSplit } from '../NewJobWizard/production/DesignSplit'
+import { useWizardPriceBook } from '../NewJobWizard/case/useWizardPriceBook'
 
 const toothCountOf = (h: string) => h.split(',').filter(tooth => tooth.trim()).length
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
@@ -35,7 +43,6 @@ import { useCustomers } from '../../hooks/useCustomers'
 import { DELIVERY_LABEL } from '../../types/customer'
 import { useMarkJobsPaid, usePayments, useInvoices } from '../../hooks/useInvoices'
 import { useWorkerRates } from '../../hooks/useWorkerPay'
-import { toggleImplantTooth, toggleDesignTooth } from '../../types/job'
 import { jobPaymentState } from '../../lib/jobPayments'
 import { jobMaterialDetail } from '../../lib/finance'
 import { usesCapsules } from '@shared/pricing/priceBook'
@@ -43,16 +50,12 @@ import { jobCosts } from '../../lib/jobCosts'
 import { CostBreakdown } from './CostBreakdown'
 import { MarkPaidDialog } from './MarkPaidDialog'
 import { usePermissions } from '../../hooks/usePermissions'
-import { workTypeImage } from '../../lib/workTypeImages'
-import { normalizeDateTime, toLocalInput, fromLocalInput } from '../../lib/dates'
-import { DieShadePicker } from './DieShadePicker'
-import { SecondMaterialField } from './SecondMaterialField'
-import { splitMaterials, joinMaterials, materialList } from '@shared/pricing/materials'
+import { materialList } from '@shared/pricing/materials'
 import { t } from '@/lib/i18n'
 import { describeError } from '../Patients/errors'
 import { useHoldRestart } from '../../lib/restartGuard'
 import { useFreshJobOnOpen, useUpdateJob } from '../../hooks/useJobs'
-import { changedFields, isConflict, type FieldConflict } from '@shared/concurrency/guardedSave'
+import { isConflict, type FieldConflict } from '@shared/concurrency/guardedSave'
 import { ConflictBanner } from '../ui/ConflictBanner'
 import { jobFieldLabel } from '../../lib/conflictLabels'
 import { useMarkJobSeen } from '../../hooks/useJobActivity'
@@ -190,7 +193,7 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
   }, priceBookOf(settings)).unpriced
 
   return (
-    <div className="border border-ink-faint/20 rounded-xl p-4 space-y-4">
+    <div className="card p-5 space-y-4">
       <p className="text-sm font-semibold text-ink flex items-center gap-2">
         <Euro size={15} className="text-accent" />
         {t('jobDetail.priceAndPayment')}
@@ -478,72 +481,6 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
   )
 }
 
-/**
- * The form as a job stands: what Edit starts from. Filled again from the
- * latest job each time Edit is pressed, never from a copy made when the job
- * was opened (2.2.3): what somebody else saved meanwhile is in the form.
- */
-function formFromJob(job: Job): JobInput {
-  // Migrate legacy single-revision fields into revisions array
-  let revisions: Revision[] = job.revisions ?? []
-  if (revisions.length === 0 && job.muudatused) {
-    revisions = [{
-      id: crypto.randomUUID(),
-      ts: job.updated_at,
-      note: job.muudatused,
-      hambad: job.rev_hambad ?? undefined,
-      varv: job.rev_varv ?? undefined,
-      deadline: job.uus_valmis ?? undefined,
-    }]
-  }
-
-  return {
-    status: job.status,
-    kuupaev: job.kuupaev,
-    patsient: job.patsient,
-    patient_id: job.patient_id ?? null,
-    customer_id: job.customer_id ?? null,
-    customer_ref: job.customer_ref ?? '',
-    delivery_status: job.delivery_status ?? 'labor',
-    delivered_at: job.delivered_at ?? null,
-    too: job.too ?? '',
-    kirjeldus: job.kirjeldus ?? '',
-    materjal: job.materjal ?? '',
-    masina: job.masina ?? '',
-    // Left UNDEFINED when the job has none, never null: an undefined key is
-    // dropped from the JSON, so a clinic that has not run sql/063 yet never
-    // sends a column that does not exist.
-    ...(typeof job.materjali_yhikud === 'number'
-      ? { materjali_yhikud: job.materjali_yhikud }
-      : {}),
-    print_id: job.print_id ?? '',
-    disain_id: job.disain_id ?? '',
-    varv: job.varv ?? '',
-    kondivarv: job.kondivarv ?? '',
-    hambad: job.hambad ?? '',
-    work_items: Array.isArray(job.work_items) ? job.work_items.map(i => ({ ...i })) : [],
-    extras: Array.isArray(job.extras) ? job.extras.map(e => ({ ...e })) : [],
-    // Was missing entirely, so opening a saved job blanked its ad-hoc costs
-    // in the form. They survived in the DB only until the next edit added
-    // one — then the save wrote a one-item list over the lot.
-    extra_costs: Array.isArray(job.extra_costs) ? job.extra_costs.map(c => ({ ...c })) : [],
-    // Copied, never shared: editing the form must not mutate the cached row.
-    kulu_yle: { ...(job.kulu_yle ?? {}) },
-    valmis_aeg: toLocalInput(job.valmis_aeg),
-    valmis_kuupaev: job.valmis_kuupaev ?? null,
-    kiirtoo: job.kiirtoo ?? false,
-    mudel: job.mudel ?? false,
-    mudel_id: job.mudel_id ?? '',
-    revisions,
-    hind: job.hind,
-    disain_hind: job.disain_hind ?? null,
-    assigned_to: job.assigned_to ?? null,
-    designed_by: job.designed_by ?? null,
-    makstud: job.makstud,
-    makse_kuupaev: job.makse_kuupaev ?? ''
-  }
-}
-
 export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, saving, position = 'side', initialDate, highlightRevisionId, highlightNoteId, onOpenPatient }: JobDetailPanelProps) {
   // An update restart waits while a job's form is open (lib/restartGuard).
   useHoldRestart()
@@ -582,12 +519,9 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   const { data: clinicWorkers = [] } = useClinicProfiles()
   const { stages, doneStageKey } = usePipeline()
   const [form, setForm] = useState<JobInput>(EMPTY_FORM)
-  const [activeWorkItemId, setActiveWorkItemId] = useState<string | null>(null)
   const [editingRevId, setEditingRevId] = useState<string | null>(null)
   // Revision overlay on read view: '__new__' = add, revision id = edit, null = hidden
   const [quickRevisionId, setQuickRevisionId] = useState<string | null>(null)
-  const [showAllTypes, setShowAllTypes] = useState(false)
-  const [abutmentOpenFor, setAbutmentOpenFor] = useState<string | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   // Opening an existing job shows it, it does not offer to change it. A new job
   // has nothing to look at, so it starts in the form.
@@ -597,28 +531,68 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // from the patient history lands on that revision instead of the original.
   const [activeRevId, setActiveRevId] = useState<string | null>(highlightRevisionId ?? null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  // Where this edit started: the job as it stood and the form made from it.
-  // The save sends only what differs from that form, and only over that job
-  // (2.2.3); somebody else's save in between is kept, never overwritten.
-  const editStart = useRef<{ row: Job; form: JobInput } | null>(null)
+  // Where this edit started: the job as it stood, the form made from it and the
+  // case it opened as. The save sends only what differs from that, and only over
+  // that job (2.2.3); somebody else's save in between is kept, never overwritten.
+  const editStart = useRef<EditStart | null>(null)
+  // The work, as Add Job's case editor edits it (JobCaseEditor): the case the
+  // form opened with (`caseStart`; an unchanged case writes nothing) and the one
+  // being edited, inside a wizard state (the editor's own shape).
+  const caseStart = useRef<{ kase: CaseState; stored: WorkItem[] }>({ kase: EMPTY_CASE, stored: [] })
+  const [caseWiz, setCaseWiz] = useState<NewJobState>(() => newJobStateFrom({}))
+  // A new number for each edit: the case editor (and its Undo) starts afresh.
+  const [editKey, setEditKey] = useState(0)
+  const kase: CaseState = caseWiz.case ?? EMPTY_CASE
+  /** The wizard state's patch, as the case editor and DesignSplit send it. */
+  const patchCase = useCallback((p: Partial<NewJobState>) => setCaseWiz(s => {
+    const next = { ...s, ...p }
+    // The designer's teeth (DesignSplit, per type key) go onto the items they belong to.
+    if (p.designByType && !p.case && s.case) next.case = keepDesignSplit(s.case, p.designByType, s.case)
+    return next
+  }), [])
+  /** A change of the case made beside the editor (a designer per item). */
+  const setCase = useCallback((fn: (k: CaseState) => CaseState) => setCaseWiz(s => {
+    const before = s.case ?? EMPTY_CASE
+    const after = fn(before)
+    return after === before ? s : { ...s, case: after }
+  }), [])
+  /** Open the case editor on this case: it is also where the edit's comparison starts. */
+  const openCase = useCallback((k: CaseState, stored: WorkItem[]) => {
+    caseStart.current = { kase: k, stored }
+    setCaseWiz(newJobStateFrom({ case: k }))
+    setEditKey(n => n + 1)
+  }, [])
+  // The items the job opened with: their work type is chosen (a change of material keeps it).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lockedTypes = useMemo(() => caseStart.current.kase.items.map(i => i.id), [editKey])
   // "Duplicate": the form holds a copy that is saved as a NEW job.
   const [copying, setCopying] = useState(false)
   // Somebody else changed the same thing first: shown above the form, nothing written.
   const [conflict, setConflict] = useState<{ conflicts: FieldConflict[]; current: Job; mine: Partial<JobInput> } | null>(null)
   const updateJob = useUpdateJob()
+  // A flow job's status is its flow's: no Status buttons (JobFlowNow). null: still reading its steps.
+  const hasFlow = useJobHasFlow(job?.id)
+  // "Edit flow" from Edit job: each new number opens it on the job page (JobTimeline → JobSteps).
+  const [flowEditAsk, setFlowEditAsk] = useState(0)
+  const [flowBlocked, setFlowBlocked] = useState(false)
+  // The price each item has in Case details: as the job's client pays it.
+  const priceBook = useWizardPriceBook({ orderSource: form.order_source ?? null, customer: form.customer_id ?? null })
 
   /** Edit the job as it stands now. */
   const startEditing = useCallback(() => {
     if (!job) return
     const f = formFromJob(job)
+    const k = startCaseOf(job, wt.types)
     hindAutoRef.current = job.hind == null
     setForm(f)
-    editStart.current = { row: job, form: f }
+    editStart.current = { row: job, form: f, kase: k }
+    openCase(k, job.work_items ?? [])
     setCopying(false)
     setConflict(null)
     setSaveError(null)
+    setFlowBlocked(false)
     setEditing(true)
-  }, [job])
+  }, [job, wt.types, openCase])
 
   // Auto-price mode: on for new jobs OR existing jobs with no price set
   const hindAutoRef = useRef(false)
@@ -629,13 +603,14 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     if (job) {
       const f = formFromJob(job)
       setForm(f)
-      editStart.current = { row: job, form: f }
+      editStart.current = { row: job, form: f, kase: startCaseOf(job, wt.types) }
     } else {
       setForm({
         ...EMPTY_FORM,
         masina: settings.defaultMachine ?? '',
         valmis_aeg: initialDate ?? '',
       })
+      openCase(EMPTY_CASE, [])
     }
     setDeleteConfirm(false)
     setEditing(job == null)
@@ -650,17 +625,20 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     setForm(f => ({ ...f, [key]: val }))
   }, [])
 
-  /** A worker's name for display. Empty for "nobody", never a raw uuid. */
-  const workerNameOf = useCallback((id: string | null | undefined): string =>
-    (id ? clinicWorkers.find(w => w.id === id)?.full_name : '') || '',
-  [clinicWorkers])
+  // The form with the case's work in it, as it would be saved: what the price,
+  // the costs and the capsules read while editing.
+  const liveForm = useMemo(() => {
+    if (!editing) return form
+    const f = formWithCase(form, kase, caseStart.current.kase, caseStart.current.stored, settings.kapslimasinad)
+    return f.work_items.length > 0
+      ? { ...f, too: f.work_items[0].too, hambad: [...new Set(f.work_items.flatMap(i => teethOf(i)))].join(',') }
+      : f
+  }, [editing, form, kase, settings.kapslimasinad])
+  const workChanged = editing && caseChanged(kase, caseStart.current.kase)
+
   // Two work items or more and the designer is asked per item instead of once
   // for the job — the two controls are alternatives, never both at once.
-  const designerPerItem = form.work_items.length > 1
-  // Two different answers among the items — the only case worth badging a chip.
-  const splitDesign = new Set(
-    form.work_items.map(i => workItemDesigner(i, form.designed_by))
-  ).size > 1
+  const designerPerItem = kase.items.length > 1
 
   // What this job is worth, by the same rules the repricer and the web order
   // form use — see shared/pricing/quote.ts. Every work item is priced on its
@@ -668,36 +646,49 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // one type spread across all the teeth.
   const quote = useMemo(() => quoteJob({
     items: jobWorkItems({
-      work_items: form.work_items,
-      too: form.too,
-      hambad: form.hambad,
+      work_items: liveForm.work_items,
+      too: liveForm.too,
+      hambad: liveForm.hambad,
     }).map(i => ({ too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null })),
-    materjal: form.materjal,
-    kiirtoo: form.kiirtoo,
-    mudel: form.mudel,
+    materjal: liveForm.materjal,
+    kiirtoo: liveForm.kiirtoo,
+    mudel: liveForm.mudel,
     useDiscount,
   }, priceBookOf(settings)),
-  [form.work_items, form.too, form.hambad, form.materjal, form.kiirtoo, form.mudel, useDiscount, settings])
+  [liveForm.work_items, liveForm.too, liveForm.hambad, liveForm.materjal, liveForm.kiirtoo, liveForm.mudel, useDiscount, settings])
 
-  // Live auto-price (new jobs only). Leaves the field ALONE when any part of
-  // the job cannot be priced: this used to write `teeth * hambaHind` even when
-  // that rate was 0, stamping a free job onto the record. A gap is not a price.
+  // Live auto-price (a new job, or a job with no price yet once its work is
+  // changed: opening and saving a job unchanged writes nothing). Leaves the
+  // field ALONE when any part of the job cannot be priced: this used to write
+  // `teeth * hambaHind` even when that rate was 0, stamping a free job onto
+  // the record. A gap is not a price.
   useEffect(() => {
     if (!hindAutoRef.current) return
+    if (job && !copying && !workChanged) return
     if (quote.unpriced.length > 0) return
     if (quote.production === 0) return
     set('hind', quote.production)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quote.production, quote.unpriced.length])
+  }, [quote.production, quote.unpriced.length, workChanged])
 
-  // Auto-calculate: small teeth + large teeth from settings, plus design fee
+  /** Edit job's "Edit flow": the job page's own, when nothing here is left unsaved. */
+  const openEditFlow = useCallback(() => {
+    if (!job) return
+    const start = editStart.current ?? { row: job, form: formFromJob(job), kase: startCaseOf(job, wt.types) }
+    const pending = jobEditChanges({ start, form, kase, doneStageKey, today: new Date().toISOString().slice(0, 10), capsuleMachines: settings.kapslimasinad })
+    if (Object.keys(pending).length > 0) { setFlowBlocked(true); return }
+    setFlowBlocked(false)
+    setEditing(false)
+    setFlowEditAsk(n => n + 1)
+  }, [job, wt.types, form, kase, doneStageKey, settings.kapslimasinad])
+
   // The revision currently being viewed, if any — drives both the timeline and
   // the read view so they never disagree about what is on screen.
   const activeRev = job && activeRevId
     ? (job.revisions ?? []).find(r => r.id === activeRevId) ?? null
     : null
 
-  const hambad = form.hambad ?? ''
+  const hambad = liveForm.hambad ?? ''
 
   // Capsules. Computed ONCE, here, because three places need the same answer —
   // the field, the save guard and the price hint — and a rule with three
@@ -711,19 +702,19 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     // is a cartridge on a Midas and a bottle on a Pro2 — so keying this off the
     // material asked for a capsule count on every machine in the lab, and
     // refused to save a finished job until it got one.
-    if (!usesCapsules(form.masina, settings.kapslimasinad)) return null
-    const mat = form.work_items.find(i => i.materjal)?.materjal ?? (form.materjal ?? '')
+    if (!usesCapsules(liveForm.masina, settings.kapslimasinad)) return null
+    const mat = liveForm.work_items.find(i => i.materjal)?.materjal ?? (liveForm.materjal ?? '')
     if (!mat) return null
-    const teeth = form.work_items.length > 0
-      ? form.work_items.map(i => i.hambad).filter(Boolean).join(',')
+    const teeth = liveForm.work_items.length > 0
+      ? liveForm.work_items.map(i => i.hambad).filter(Boolean).join(',')
       : hambad
-    const arg = { materjal: mat, hambad: teeth, masina: form.masina }
+    const arg = { materjal: mat, hambad: teeth, masina: liveForm.masina }
     const hambaPohine = jobMaterialDetail(
       { ...arg, materjali_yhikud: null }, settings.materialCosts, settings.materialPrices,
     )
     if (!hambaPohine || hambaPohine.tykihind <= 0) return null
     const sisestatud = jobMaterialDetail(
-      { ...arg, materjali_yhikud: form.materjali_yhikud }, settings.materialCosts, settings.materialPrices,
+      { ...arg, materjali_yhikud: liveForm.materjali_yhikud }, settings.materialCosts, settings.materialPrices,
     )
     return {
       tykihind: hambaPohine.tykihind,
@@ -740,12 +731,12 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // Before "Valmis" the plate may not exist yet either, and this is the last
   // moment before the figure lands in the month's costs.
   const kapselPuudu = !!kapsel
-    && form.status === doneStageKey && form.materjali_yhikud == null
+    && form.status === doneStageKey && liveForm.materjali_yhikud == null
   const smallCount = countSmallTeeth(hambad)
   const largeCount = countLargeTeeth(hambad)
-  const typePriceInfo = workTypePriceFor(form.too, settings.tooTuubid, toothCountOf(hambad), useDiscount)
-  const prodPrice = typePriceInfo?.amount ?? (form.materjal
-    ? calcProduction(hambad, form.materjal, settings.materialPrices)
+  const typePriceInfo = workTypePriceFor(liveForm.too, settings.tooTuubid, toothCountOf(hambad), useDiscount)
+  const prodPrice = typePriceInfo?.amount ?? (liveForm.materjal
+    ? calcProduction(hambad, liveForm.materjal, settings.materialPrices)
     : 0)
   const hasCalc = prodPrice > 0 || settings.designFee > 0
 
@@ -758,111 +749,43 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     // plate has been seen, and this is the last moment before the figure enters
     // the month's costs, where correcting it means correcting a paid period.
     if (kapselPuudu) {
-      setSaveError(t('jobDetail.enterTheNumberOfCapsulesIs', { masina: form.masina }))
+      setSaveError(t('jobDetail.enterTheNumberOfCapsulesIs', { masina: liveForm.masina }))
       return
     }
-    const clean = (form: JobInput): JobInput => {
-      const designerPerItem = form.work_items.length > 1
-      return {
-      ...form,
-      // Sync denormalized too/hambad from work_items if items exist
-      too: form.work_items.length > 0
-        ? form.work_items[0].too
-        : (form.too || null),
-      hambad: form.work_items.length > 0
-        ? [...new Set(form.work_items.flatMap(i => i.hambad.split(',').filter(tooth => tooth.trim())))].join(',') || null
-        : (form.hambad || null),
-      // Whichever control was on screen is the one that decides. Split, every
-      // item carries its own answer, so nothing still leans on the flat column
-      // — an item left inheriting would silently change hands the moment that
-      // column moved. Unsplit, no item carries one at all, so the single field
-      // above cannot be quietly overridden by a leftover from when it was.
-      work_items: designerPerItem
-        ? form.work_items.map(i => ({ ...i, designed_by: workItemDesigner(i, form.designed_by) }))
-        : form.work_items.map(({ designed_by: _unset, ...i }) => i),
-      kirjeldus: form.kirjeldus || null,
-      materjal: (form.work_items.length > 1
-        ? form.work_items[0]?.materjal ?? form.materjal
-        : form.materjal) || null,
-      masina: (form.work_items.length > 1
-        ? form.work_items[0]?.masina ?? form.masina
-        : form.masina) || null,
-      // Same as materjal and masina: the flat column follows the first item, so
-      // anything reading `job.designed_by` on its own — a bulk assign, an older
-      // report — sees a name the job actually has. The pay engine reads the
-      // items themselves and never depends on this.
-      designed_by: form.work_items.length > 1
-        ? workItemDesigner(form.work_items[0], form.designed_by)
-        : form.designed_by,
-      print_id: form.print_id || null,
-      disain_id: form.disain_id || null,
-      // Follows the flag. The field is only on screen while Mudel is on, so
-      // keeping a value after it is switched off would store an ID for a model
-      // this job no longer has — invisible in the form, visible in the export.
-      mudel_id: form.mudel ? (form.mudel_id || null) : null,
-      // The workflow's `printed_model` rule follows the same flag (docs/
-      // WORKFLOW-STAGES.md §10). Only where the column exists: a row read from a
-      // database without sql/122 has no such key, and writing it would be refused.
-      // A NEW job always sends it, like the wizard does; useCreateJob drops it
-      // again for a database that lacks the column.
-      ...(!job || 'printed_model' in job ? { printed_model: form.mudel } : {}),
-      varv: form.varv || null,
-      kondivarv: form.kondivarv || null,
-      // The form holds LOCAL wall time; the column is timestamptz. Sending the
-      // naive string made Postgres apply the server's timezone (UTC on
-      // Supabase), so a 15:00 deadline was stored as 15:00Z and read back as
-      // 18:00 everywhere except this form, which sliced the string. normalize
-      // first (repairs a half-typed time), then stamp the real offset.
-      valmis_aeg: fromLocalInput(normalizeDateTime(form.valmis_aeg)),
-      disain_hind: form.disain_hind,
-      // Clear legacy fields on save
-      muudatused: null,
-      rev_hambad: null,
-      rev_varv: null,
-      uus_valmis: null,
-      makse_kuupaev: form.makse_kuupaev || null
-    } as JobInput
-    }
-    const cleaned = clean(form)
-    // Moving a job into the done stage from the form stamps the day it was
-    // finished, the same as dragging it there (App.withCompletionDate).
-    const withDone = (input: JobInput): JobInput =>
-      input.status === doneStageKey && !input.valmis_kuupaev
-        ? { ...input, valmis_kuupaev: new Date().toISOString().slice(0, 10) }
-        : input
+    const today = new Date().toISOString().slice(0, 10)
+    // Edit job's form and case → what is written (jobEdit.ts): the case's work
+    // in the columns only where the case changed.
+    const start = job ? editStart.current ?? { row: job, form: formFromJob(job), kase: startCaseOf(job, wt.types) } : null
+    const changesNow = () => jobEditChanges({ start: start!, form, kase, doneStageKey, today, capsuleMachines: settings.kapslimasinad })
     try {
       if (!job) {
-        await onSave(cleaned)
+        await onSave(newJobInput({ form, kase, start: caseStart.current.kase, stored: [], doneStageKey, today, job: null }))
         return
       }
       if (copying) {
         if (!onCreateCopy) return
-        await onCreateCopy(withDone(cleaned))
+        await onCreateCopy(newJobInput({ form, kase, start: caseStart.current.kase, stored: caseStart.current.stored, doneStageKey, today, job }))
         setCopying(false)
         setEditing(false)
         return
       }
       // Only what this person changed, over the job as it stood when they
       // pressed Edit (2.2.3). A stage, a doer or a price somebody else set in
-      // the meantime is not sent back with the old value.
-      const start = editStart.current ?? { row: job, form: formFromJob(job) }
-      const changes: Partial<JobInput> = changedFields(clean(start.form), withDone(cleaned))
-      // A job from before revisions were a list: the form turned its old
-      // single revision into one, and the save writes that and clears the old fields.
-      if (start.row.muudatused || start.row.rev_hambad || start.row.rev_varv || start.row.uus_valmis) {
-        Object.assign(changes, { revisions: cleaned.revisions, muudatused: null, rev_hambad: null, rev_varv: null, uus_valmis: null })
+      // the meantime is not sent back with the old value. Nothing changed:
+      // nothing is written.
+      const changes = changesNow()
+      if (Object.keys(changes).length > 0) {
+        await updateJob.mutateAsync({ id: job.id, base: start!.row, ...changes } as Partial<Job> & { id: string; base: Job })
       }
-      await updateJob.mutateAsync({ id: job.id, base: start.row, ...changes } as Partial<Job> & { id: string; base: Job })
       editStart.current = null
       setConflict(null)
       setEditing(false)
     } catch (err: unknown) {
       if (isConflict(err) && err.current && job && !copying) {
-        const start = editStart.current ?? { row: job, form: formFromJob(job) }
         setConflict({
           conflicts: err.conflicts,
           current: err.current as unknown as Job,
-          mine: changedFields(clean(start.form), withDone(cleaned)),
+          mine: changesNow(),
         })
         return
       }
@@ -874,17 +797,25 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
    * "Reload": the job as it is stored now, with this person's own changes
    * kept wherever nobody else touched the same field. The fields both
    * changed show the other person's value; saving again saves what is shown.
+   * The work is the case: kept where nobody else changed it (rebaseCase),
+   * else the job's as stored now.
    */
   function reloadAfterConflict(): void {
     if (!conflict) return
     const latest = formFromJob(conflict.current)
+    const latestKase = startCaseOf(conflict.current, wt.types)
     const theirs = new Set(conflict.conflicts.map(c => c.field))
     const next = { ...latest } as Record<string, unknown>
+    const caseColumn = (k: string) => (CASE_COLUMNS as readonly string[]).includes(k)
     for (const k of Object.keys(conflict.mine)) {
-      if (!theirs.has(k) && k in form) next[k] = (form as unknown as Record<string, unknown>)[k]
+      if (!theirs.has(k) && k in form && !caseColumn(k)) next[k] = (form as unknown as Record<string, unknown>)[k]
     }
+    const caseClash = [...theirs].some(caseColumn)
+    const mine = caseClash ? latestKase : rebaseCase(kase, caseStart.current.kase, latestKase)
     setForm(next as unknown as JobInput)
-    editStart.current = { row: conflict.current, form: latest }
+    editStart.current = { row: conflict.current, form: latest, kase: latestKase }
+    openCase(latestKase, conflict.current.work_items ?? [])
+    if (!jsonEqual(mine, latestKase)) setCaseWiz(newJobStateFrom({ case: mine }))
     setConflict(null)
     setSaveError(null)
   }
@@ -912,7 +843,11 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
         exit={isSheet ? { y: '100%' } : { x: '100%' }}
         transition={{ type: 'spring', damping: 28, stiffness: 300 }}
         className={
-          isFullscreen
+          // Edit job is Add Job's page (2026-12-02): the whole window, as the wizard has it,
+          // whichever way the job page itself is shown.
+          editing
+            ? 'fixed left-0 right-0 bottom-0 top-0 md:top-3 bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden md:rounded-t-2xl border-t border-ink-faint/15'
+            : isFullscreen
             ? 'fixed left-0 right-0 bottom-0 top-8 bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
             : isBottom
               ? 'fixed left-0 right-0 bottom-0 h-panel bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
@@ -1032,6 +967,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             <div className="theme-page job-page flex-1 overflow-y-auto">
               <JobTimeline
                 job={job}
+                openEditFlow={flowEditAsk}
                 status={activeRev?.status ?? job.status}
                 isRevision={!!activeRev}
                 finishedAt={activeRev ? (activeRev.deadline ?? null) : undefined}
@@ -1077,6 +1013,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                     kuupaev: new Date().toISOString().split('T')[0],
                   })
                   editStart.current = null
+                  // The copy's work is the job's, in the case editor (unchanged items are copied as stored).
+                  openCase(startCaseOf(job, wt.types), job.work_items ?? [])
                   setConflict(null)
                   setCopying(true)
                   setEditing(true)
@@ -1085,8 +1023,9 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             </div>
           </>
         ) : (
-        /* Scrollable form body */
-        <form id="job-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+        /* The form: Add Job's page (Kevin, 2026-12-02). The job's own fields,
+           Add Job's case editor for the work, then the money and the revisions. */
+        <form id="job-form" onSubmit={handleSubmit} className="theme-page wizard-page flex-1 overflow-y-auto" data-job-edit="">
           {conflict && (
             <ConflictBanner
               className="mx-6 mt-4"
@@ -1094,803 +1033,268 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
               onReload={reloadAfterConflict}
             />
           )}
-          <div className={
-            isFullscreen
-              ? 'px-6 py-5 grid grid-cols-[1fr_minmax(400px,2fr)_1fr] gap-x-6 items-start'
-              : isBottom
-                ? 'px-6 py-5 grid grid-cols-2 gap-x-8 items-start'
-                : 'px-6 py-5 space-y-5'
-          }>
+          <div className="px-4 md:px-8 py-6 flex flex-col gap-5">
+            <div className="grid gap-5 xl:grid-cols-2 items-start">
 
-            {/* ── LEFT / SINGLE COLUMN ── metadata fields */}
-            <div className="space-y-5">
-
-              {/* Status */}
-              <div>
-                <label className="label">{t('jobDetail.status')}</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {stages.map(s => (
-                    <button
-                      key={s.key}
-                      type="button"
-                      onClick={() => setForm(f => ({
-                        ...f,
-                        status: s.key as StageKey,
-                        // Fill the completion date the moment the job lands on
-                        // the done stage, so it is visible and correctable here
-                        // rather than being stamped invisibly on save. Never
-                        // cleared on the way back out — a date that was true
-                        // once does not stop being true because someone
-                        // reopened the job.
-                        valmis_kuupaev: s.key === doneStageKey && !f.valmis_kuupaev
-                          ? new Date().toISOString().slice(0, 10)
-                          : f.valmis_kuupaev,
-                      }))}
-                      // Selected state comes from the stage's hex, so a recoloured
-                      // stage reads the same here as on the board and in the pills.
-                      style={form.status === s.key ? stageChipStyle(s.hex) : undefined}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all duration-100 ${
-                        form.status === s.key
-                          ? 'border-current'
-                          : 'bg-bg-sidebar text-ink-muted border-transparent hover:border-ink-faint/40'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Kiirtöö + Mudel toggles */}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => set('kiirtoo', !form.kiirtoo)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-semibold transition-all duration-150 ${
-                    form.kiirtoo
-                      ? 'bg-orange-50 border-orange-400 text-orange-700'
-                      : 'bg-bg-sidebar border-ink-faint/30 text-ink-muted hover:border-ink-faint/60'
-                  }`}
-                >
-                  <Zap size={14} className={form.kiirtoo ? 'text-orange-500 fill-orange-400' : ''} />
-                  {/* The multiplier is configurable (Seaded → Hinnad). A fixed
-                      "2×" here contradicted the price the same panel shows. */}
-                  {form.kiirtoo ? t('jobDetail.rushPrice', { kiirtooKordaja: settings.kiirtooKordaja }) : t('jobDetail.rush')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => set('mudel', !form.mudel)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-semibold transition-all duration-150 ${
-                    form.mudel
-                      ? 'bg-amber-50 border-amber-400 text-amber-700'
-                      : 'bg-bg-sidebar border-ink-faint/30 text-ink-muted hover:border-ink-faint/60'
-                  }`}
-                >
-                  <Cpu size={14} className={form.mudel ? 'text-amber-500' : ''} />
-                  {form.mudel ? `${t('jobDetail.model')}${settings.mudeliHind > 0 ? ` — ${settings.mudeliHind}€` : ''}` : t('jobDetail.model')}
-                </button>
-              </div>
-
-              {/* Mudel ID — right under the toggle that creates it, not down in
-                  the Print ID / Disain ID pair: the model is a separate print
-                  with its own job number, and it only exists while Mudel is on. */}
-              {form.mudel && (
-                <div>
-                  <label className="label">{t('jobDetail.modelID')}</label>
-                  <input
-                    type="text"
-                    value={form.mudel_id ?? ''}
-                    onChange={e => set('mudel_id', e.target.value)}
-                    placeholder={t('jobDetail.modelJobNo')}
-                    className="input font-mono"
+              {/* ── The job: its status, dates, patient and who ordered it ── */}
+              <SectionCard title={t('jobEdit.jobTitle')} subtitle={t('jobEdit.jobSub')}>
+                {/* Status: a flow job's is its flow's (read only, Edit flow on the job page);
+                    any other job keeps its buttons. Nothing while the steps are being read. */}
+                {job && !copying && hasFlow === true ? (
+                  <JobFlowNow
+                    job={job}
+                    onEditFlow={openEditFlow}
+                    editFlowBlocked={flowBlocked}
+                    addedItems={addedItems(kase, caseStart.current.kase).length}
                   />
-                </div>
-              )}
-
-              {/* Kuupäev + Tähtaeg + Kellaaeg */}
-              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
-                <div>
-                  <label className="label">{t('jobDetail.date')}</label>
-                  <input
-                    type="date"
-                    value={form.kuupaev}
-                    onChange={e => set('kuupaev', e.target.value)}
-                    required
-                    className="input"
-                  />
-                </div>
-                <div>
-                  <label className="label">{t('jobDetail.dueDate')}</label>
-                  <input
-                    type="date"
-                    value={(form.valmis_aeg ?? '').split('T')[0] || ''}
-                    onChange={e => {
-                      const time = (form.valmis_aeg ?? '').split('T')[1] || '12:00'
-                      set('valmis_aeg', e.target.value ? `${e.target.value}T${time}` : '')
-                    }}
-                    className="input"
-                  />
-                </div>
-                <div>
-                  <label className="label">{t('jobDetail.time')}</label>
-                  {/* Was a free-text box that wrote every keystroke straight into
-                      `valmis_aeg` — so typing "12:00" stored `…T1`, then `…T12`,
-                      and whichever half-finished string was there on save stayed
-                      in the row. `valmis_aeg` is a text column, so Postgres took
-                      it, and every view that later formatted that job threw
-                      "Invalid time value". A native time input can only produce
-                      a complete HH:MM or nothing, which is what the wizard's
-                      deadline field already used. */}
-                  <TimeInput
-                    value={(form.valmis_aeg ?? '').split('T')[1]?.slice(0, 5) || ''}
-                    onChange={e => {
-                      const date = (form.valmis_aeg ?? '').split('T')[0]
-                      if (!date) return
-                      set('valmis_aeg', `${date}T${e.target.value || '12:00'}`)
-                    }}
-                    className="input w-[110px]"
-                  />
-                </div>
-              </div>
-
-              {/* Patsient */}
-              <PatientPicker
-                name={form.patsient}
-                patientId={form.patient_id}
-                onChange={(nimi, pid) => setForm(f => ({ ...f, patsient: nimi, patient_id: pid }))}
-                required
-              />
-
-              {/* Who ordered it. The customer is the paying party — the patient
-                  is who the work is for. A lab bills the practice, not the
-                  person in the chair, so these are two different questions. */}
-              <div className="grid grid-cols-2 gap-3">
-                <CustomerSelect
-                  value={form.customer_id}
-                  onChange={id => set('customer_id', id)}
-                />
-                <div>
-                  <label className="label">{t('jobDetail.clientReference')}</label>
-                  <input
-                    value={form.customer_ref ?? ''}
-                    onChange={e => set('customer_ref', e.target.value || null)}
-                    placeholder={t('jobDetail.eGA2291')}
-                    className="input"
-                  />
-                  <p className="text-[10px] text-ink-faint mt-1">
-                    {t('jobDetail.theClinicSOwnCaseNumber')}
-                  </p>
-                </div>
-              </div>
-
-              {/* Everything that only exists once the bench is finished.
-                  Shown at the done stage and nowhere else: on work still in
-                  progress a completion date is a guess and a handover state is
-                  noise, and asking for either at that point was the thing that
-                  made this form confusing. */}
-              {form.status === doneStageKey && (
-                <div className="rounded-xl border border-ink-faint/25 bg-bg-sidebar/40 p-3 space-y-3">
-                  <p className="text-xs font-semibold text-ink-soft">{t('jobDetail.done')}</p>
-
-                  {/* The date payroll pays on. It is stamped automatically when
-                      the job reaches this stage, but it was never editable —
-                      so a job finished on the 30th could not be moved into the
-                      next month's wages, which is a correction a lab makes. */}
+                ) : (!job || copying || hasFlow === false) ? (
                   <div>
-                    <label className="label">{t('jobDetail.completionDate')}</label>
-                    <input
-                      type="date"
-                      value={form.valmis_kuupaev ?? ''}
-                      onChange={e => set('valmis_kuupaev', e.target.value || null)}
-                      className="input w-auto"
-                    />
-                    <p className="text-[10px] text-ink-faint mt-1">
-                      {t('jobDetail.whenTheJobWasActuallyFinished')}
-                    </p>
-                  </div>
-
-                  {/* Where the work physically is. The pipeline ending here says
-                      the bench has finished with it — not that the practice has
-                      it in their hands. Those are different days. */}
-                  <div>
-                    <label className="label">{t('jobDetail.delivery')}</label>
-                    <div className="flex items-center gap-1 bg-bg-sidebar rounded-lg p-0.5 w-fit">
-                      {(['labor', 'teel', 'yle_antud'] as const).map(d => (
+                    <label className="label">{t('jobDetail.status')}</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {stages.map(s => (
                         <button
-                          key={d}
+                          key={s.key}
                           type="button"
                           onClick={() => setForm(f => ({
                             ...f,
-                            delivery_status: d,
-                            // Stamped when it leaves, cleared if that is undone —
-                            // a handover date on work still at the lab is a lie.
-                            delivered_at: d === 'yle_antud'
-                              ? (f.delivered_at ?? new Date().toISOString())
-                              : null,
+                            status: s.key as StageKey,
+                            // Fill the completion date the moment the job lands on
+                            // the done stage, so it is visible and correctable here
+                            // rather than being stamped invisibly on save. Never
+                            // cleared on the way back out — a date that was true
+                            // once does not stop being true because someone
+                            // reopened the job.
+                            valmis_kuupaev: s.key === doneStageKey && !f.valmis_kuupaev
+                              ? new Date().toISOString().slice(0, 10)
+                              : f.valmis_kuupaev,
                           }))}
-                          className={`text-xs font-medium px-3 py-1 rounded-md transition-colors ${
-                            form.delivery_status === d ? 'chip-active' : 'text-ink-muted hover:text-ink'
+                          // Selected state comes from the stage's hex, so a recoloured
+                          // stage reads the same here as on the board and in the pills.
+                          style={form.status === s.key ? stageChipStyle(s.hex) : undefined}
+                          className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all duration-100 ${
+                            form.status === s.key
+                              ? 'border-current'
+                              : 'bg-bg-sidebar text-ink-muted border-transparent hover:border-ink-faint/40'
                           }`}
                         >
-                          {DELIVERY_LABEL[d]}
+                          {s.label}
                         </button>
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
+                ) : null}
 
-              {/* Töö — multi-select grid (in fullscreen, this moves to center column) */}
-              <div className={isFullscreen ? 'hidden' : ''}>
-                <label className="label">{t('jobDetail.workTypeChooseOneOrMore')}</label>
-                <div className="grid grid-cols-3 gap-2 mb-2">
-                  {(showAllTypes || form.work_items.length === 0
-                    // Archived types (2.3.2) only where this job already has them.
-                    ? settings.tooTuubid.filter(type => !type.arhiivis || form.work_items.some(i => i.too === type.nimi))
-                    : settings.tooTuubid.filter(type => form.work_items.some(i => i.too === type.nimi))
-                  ).map(type => {
-                    const hasItem = form.work_items.some(i => i.too === type.nimi)
-                    const img = workTypeImage(type.nimi, type.pilt)
-                    return (
-                      <button
-                        key={type.nimi}
-                        type="button"
-                        onClick={() => {
-                          if (hasItem) {
-                            const next = form.work_items.filter(i => i.too !== type.nimi)
-                            setForm(f => ({ ...f, work_items: next, too: next[0]?.too ?? '' }))
-                          } else {
-                            // The type's own kind (Settings → Prices → Type), else its words.
-                            const isBridge = workTypeRules(type.nimi, settings.tooTuubid).isBridge
-                            const item = { id: crypto.randomUUID(), too: type.nimi, hambad: '', ...(isBridge ? { bridge: true } : {}) }
-                            const next = [...form.work_items, item]
-                            setForm(f => ({ ...f, work_items: next, too: next[0]?.too ?? type.nimi }))
-                          }
-                        }}
-                        className={`relative rounded-xl border-2 overflow-hidden text-center transition-all duration-150 ${
-                          hasItem
-                            ? 'border-accent bg-accent/5 shadow-card'
-                            : 'border-ink-faint/25 bg-white hover:border-accent/40 hover:shadow-sm'
-                        }`}
-                      >
-                        {hasItem && (
-                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-accent flex items-center justify-center z-10">
-                            <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 text-white"><path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                          </span>
-                        )}
-                        <span className="flex h-14 items-center justify-center p-1.5">
-                          {img
-                            ? <img src={img} alt="" className="h-full object-contain" />
-                            : <span className="w-5 h-5 rounded-full" style={{ backgroundColor: type.hex }} />}
-                        </span>
-                        <span className={`block px-1 pb-1.5 text-[11px] font-semibold truncate ${
-                          hasItem ? 'text-accent' : 'text-ink'
-                        }`}>
-                          {type.nimi}
-                        </span>
-                        {type.hind != null && (
-                          <span className={`block px-1 pb-1 text-[9px] tabular-nums ${
-                            hasItem ? 'text-accent/70' : 'text-ink-faint'
-                          }`}>
-                            {type.hind.toFixed(0)} € / {type.hinnaTyyp === 'hammas' ? t('jobDetail.tooth2') : t('jobDetail.job2')}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-                {form.work_items.length > 0 && (
+                {/* Kiirtöö + Mudel toggles */}
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowAllTypes(!showAllTypes)}
-                    className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink px-2 py-1 rounded-lg transition-colors mb-2"
+                    onClick={() => set('kiirtoo', !form.kiirtoo)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-semibold transition-all duration-150 ${
+                      form.kiirtoo
+                        ? 'bg-orange-50 border-orange-400 text-orange-700'
+                        : 'bg-bg-sidebar border-ink-faint/30 text-ink-muted hover:border-ink-faint/60'
+                    }`}
                   >
-                    {showAllTypes ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    {showAllTypes ? t('jobDetail.hide') : t('jobDetail.showAll', { tooTuubidCount: settings.tooTuubid.length })}
+                    <Zap size={14} className={form.kiirtoo ? 'text-orange-500 fill-orange-400' : ''} />
+                    {/* The multiplier is configurable (Seaded → Hinnad). A fixed
+                        "2×" here contradicted the price the same panel shows. */}
+                    {form.kiirtoo ? t('jobDetail.rushPrice', { kiirtooKordaja: settings.kiirtooKordaja }) : t('jobDetail.rush')}
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => set('mudel', !form.mudel)}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 text-sm font-semibold transition-all duration-150 ${
+                      form.mudel
+                        ? 'bg-amber-50 border-amber-400 text-amber-700'
+                        : 'bg-bg-sidebar border-ink-faint/30 text-ink-muted hover:border-ink-faint/60'
+                    }`}
+                  >
+                    <Cpu size={14} className={form.mudel ? 'text-amber-500' : ''} />
+                    {form.mudel ? `${t('jobDetail.model')}${settings.mudeliHind > 0 ? ` — ${settings.mudeliHind}€` : ''}` : t('jobDetail.model')}
+                  </button>
+                </div>
 
-                {/* Selected types as chips — click to activate, + to duplicate */}
-                {form.work_items.length > 0 && (() => {
-                  // Count instances per type for numbering (Sild 1, Sild 2)
-                  const typeCountMap = new Map<string, number>()
-                  form.work_items.forEach(i => typeCountMap.set(i.too, (typeCountMap.get(i.too) ?? 0) + 1))
-                  const typeSeenMap = new Map<string, number>()
-
-                  return (
-                  <div className="flex items-center gap-1.5 flex-wrap mb-3">
-                    {form.work_items.map(item => {
-                      const hex = settings.tooTuubid.find(type => type.nimi === item.too)?.hex ?? '#94A3B8'
-                      const isActive = item.id === activeWorkItemId
-                      const teethCount = item.hambad.split(',').filter(tooth => tooth.trim()).length
-                      const typeTotal = typeCountMap.get(item.too) ?? 1
-                      const seen = (typeSeenMap.get(item.too) ?? 0) + 1
-                      typeSeenMap.set(item.too, seen)
-                      const label = typeTotal > 1 ? `${item.too} ${seen}` : item.too
-
-                      return (
-                        <div key={item.id} className="flex items-center gap-0">
-                          <button
-                            type="button"
-                            onClick={() => setActiveWorkItemId(isActive ? null : item.id)}
-                            className={`flex items-center gap-1.5 text-xs font-medium pl-2.5 pr-1.5 py-1.5 rounded-l-lg border-2 border-r-0 transition-all ${
-                              isActive
-                                ? 'border-accent bg-accent/10'
-                                : 'border-transparent hover:border-ink-faint/30'
-                            }`}
-                            style={{ backgroundColor: isActive ? undefined : `${hex}15` }}
-                          >
-                            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: hex }} />
-                            <span style={{ color: isActive ? '#0AB6C4' : hex }}>{label}</span>
-                            {teethCount > 0 && (
-                              <span className="text-[10px] text-ink-faint">{teethCount}</span>
-                            )}
-                            {item.materjal && (
-                              <span className="text-[9px] text-ink-faint bg-bg-sidebar/50 px-1 py-0.5 rounded truncate max-w-[80px]">
-                                {item.materjal}
-                              </span>
-                            )}
-                            {/* First name of this item's designer, and only
-                                when the job is actually split between two of
-                                them — stamping one name on every chip would say
-                                nothing the Disainija field does not. */}
-                            {splitDesign && (() => {
-                              const d = workItemDesigner(item, form.designed_by)
-                              return (
-                                <span
-                                  title={t('jobDetail.designer', { value: workerNameOf(d) || '—' })}
-                                  className="text-[9px] text-accent bg-accent/10 px-1 py-0.5 rounded truncate max-w-[70px]"
-                                >
-                                  <Pencil size={9} className="inline -mt-0.5" aria-hidden="true" /> {workerNameOf(d).split(' ')[0] || '—'}
-                                </span>
-                              )
-                            })()}
-                            {/* Bridge toggle */}
-                            <span
-                              role="button"
-                              onClick={e => {
-                                e.stopPropagation()
-                                setForm(f => ({
-                                  ...f,
-                                  work_items: f.work_items.map(i => i.id === item.id ? { ...i, bridge: !i.bridge } : i)
-                                }))
-                              }}
-                              title={item.bridge ? t('jobDetail.removeBridgeMark') : t('jobDetail.markAsBridge')}
-                              className={`text-[10px] px-1 py-0.5 rounded transition-colors ${
-                                item.bridge ? 'bg-accent/20 text-accent' : 'text-ink-faint hover:text-ink-muted'
-                              }`}
-                            >
-                              {item.bridge ? t('jobDetail.bridge') : <Link2 size={11} aria-label={t('jobDetail.bridge')} />}
-                            </span>
-                          </button>
-                          {/* + add another / × remove */}
-                          <button
-                            type="button"
-                            title={t('jobDetail.addAnother', { too: item.too })}
-                            onClick={e => {
-                              e.stopPropagation()
-                              const newItem = { id: crypto.randomUUID(), too: item.too, hambad: '', ...(item.bridge ? { bridge: true } : {}) }
-                              setForm(f => {
-                                const idx = f.work_items.findIndex(i => i.id === item.id)
-                                const next = [...f.work_items]
-                                next.splice(idx + 1, 0, newItem)
-                                return { ...f, work_items: next }
-                              })
-                              setActiveWorkItemId(newItem.id)
-                            }}
-                            className={`text-[10px] font-bold px-1 py-1.5 border-2 border-l-0 transition-colors ${
-                              isActive
-                                ? 'border-accent bg-accent/5 text-accent hover:bg-accent/15'
-                                : 'border-transparent text-ink-faint hover:text-ink-muted'
-                            }`}
-                            style={{ backgroundColor: isActive ? undefined : `${hex}08` }}
-                          >
-                            +
-                          </button>
-                          <button
-                            type="button"
-                            title={t('jobDetail.remove')}
-                            onClick={e => {
-                              e.stopPropagation()
-                              setForm(f => {
-                                const next = f.work_items.filter(i => i.id !== item.id)
-                                return { ...f, work_items: next, too: next[0]?.too ?? '' }
-                              })
-                              if (activeWorkItemId === item.id) setActiveWorkItemId(null)
-                            }}
-                            className={`text-[10px] font-bold px-1 py-1.5 rounded-r-lg border-2 border-l-0 transition-colors ${
-                              isActive
-                                ? 'border-accent bg-accent/5 text-red-400 hover:text-red-500 hover:bg-red-50'
-                                : 'border-transparent text-ink-faint hover:text-red-400'
-                            }`}
-                            style={{ backgroundColor: isActive ? undefined : `${hex}08` }}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      )
-                    })}
-                    <p className="text-[10px] text-ink-faint">
-                      {activeWorkItemId ? t('jobDetail.clickTheTeeth') : t('jobDetail.chooseATypeToMarkTeeth')}
-                    </p>
-                  </div>
-                  )
-                })()}
-
-                {/* Shared odontogram for all work items (hidden in fullscreen — shown in center column) */}
-                {!isFullscreen && form.work_items.length > 0 && (
-                  <div className="bg-bg-sidebar rounded-xl p-3">
-                    <ToothPicker
-                      items={form.work_items}
-                      activeItemId={activeWorkItemId}
-                      colorMap={Object.fromEntries(settings.tooTuubid.map(type => [type.nimi, type.hex]))}
-                      // Only offered for work that CAN sit on an implant — the
-                      // same rule that decides whether an abutment code is
-                      // asked for, so the two can never disagree.
-                      onToggleImplant={(() => {
-                        const it = form.work_items.find(i => i.id === activeWorkItemId)
-                        if (!it || !workTypeRules(it.too, wt.types).supportsAbutment) return undefined
-                        return (tooth: number) => setForm(f => ({
-                          ...f,
-                          work_items: f.work_items.map(item =>
-                            item.id === activeWorkItemId
-                              ? { ...item, implantaadid: toggleImplantTooth(item, tooth) }
-                              : item
-                          ),
-                        }))
-                      })()}
-                      // Only when this item HAS a designer — with nobody named
-                      // there is nothing to split, and the technician did all
-                      // of it by definition.
-                      onToggleDesign={(() => {
-                        const it = form.work_items.find(i => i.id === activeWorkItemId)
-                        if (!it || !workItemDesigner(it, form.designed_by)) return undefined
-                        return (tooth: number) => setForm(f => ({
-                          ...f,
-                          work_items: f.work_items.map(item =>
-                            item.id === activeWorkItemId
-                              ? { ...item, disain_hambad: toggleDesignTooth(item, tooth) }
-                              : item
-                          ),
-                        }))
-                      })()}
-                      onToggleTooth={tooth => {
-                        if (!activeWorkItemId) return
-                        const s = String(tooth)
-                        // Check if tooth belongs to another item
-                        const otherOwner = form.work_items.find(i => i.id !== activeWorkItemId && i.hambad.split(',').map(tooth => tooth.trim()).includes(s))
-                        if (otherOwner) return // tooth belongs to another item — don't steal it
-                        setForm(f => ({
-                          ...f,
-                          work_items: f.work_items.map(item => {
-                            if (item.id !== activeWorkItemId) return item
-                            const teeth = new Set(item.hambad.split(',').map(tooth => tooth.trim()).filter(Boolean))
-                            teeth.has(s) ? teeth.delete(s) : teeth.add(s)
-                            return { ...item, hambad: [...teeth].join(',') }
-                          })
-                        }))
-                      }}
+                {/* Mudel ID — right under the toggle that creates it: the model is a
+                    separate print with its own job number, and it only exists while Mudel is on. */}
+                {form.mudel && (
+                  <div>
+                    <label className="label">{t('jobDetail.modelID')}</label>
+                    <input
+                      type="text"
+                      value={form.mudel_id ?? ''}
+                      onChange={e => set('mudel_id', e.target.value)}
+                      placeholder={t('jobDetail.modelJobNo')}
+                      className="input font-mono"
                     />
                   </div>
                 )}
-              </div>
 
-              {/* Kirjeldus */}
-              <div>
-                <label className="label">{t('jobDetail.description')}</label>
-                <textarea
-                  value={form.kirjeldus ?? ''}
-                  onChange={e => set('kirjeldus', e.target.value)}
-                  placeholder={t('jobDetail.jobDescription')}
-                  rows={2}
-                  className="input resize-none"
+                {/* Kuupäev + Tähtaeg + Kellaaeg */}
+                <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                  <div>
+                    <label className="label">{t('jobDetail.date')}</label>
+                    <input
+                      type="date"
+                      value={form.kuupaev}
+                      onChange={e => set('kuupaev', e.target.value)}
+                      required
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">{t('jobDetail.dueDate')}</label>
+                    <input
+                      type="date"
+                      value={(form.valmis_aeg ?? '').split('T')[0] || ''}
+                      onChange={e => {
+                        const time = (form.valmis_aeg ?? '').split('T')[1] || '12:00'
+                        set('valmis_aeg', e.target.value ? `${e.target.value}T${time}` : '')
+                      }}
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">{t('jobDetail.time')}</label>
+                    {/* A native time input can only produce a complete HH:MM or
+                        nothing: a half-typed "…T1" in valmis_aeg broke every
+                        view that formatted the job. */}
+                    <TimeInput
+                      value={(form.valmis_aeg ?? '').split('T')[1]?.slice(0, 5) || ''}
+                      onChange={e => {
+                        const date = (form.valmis_aeg ?? '').split('T')[0]
+                        if (!date) return
+                        set('valmis_aeg', `${date}T${e.target.value || '12:00'}`)
+                      }}
+                      className="input w-[110px]"
+                    />
+                  </div>
+                </div>
+
+                {/* Patsient */}
+                <PatientPicker
+                  name={form.patsient}
+                  patientId={form.patient_id}
+                  onChange={(nimi, pid) => setForm(f => ({ ...f, patsient: nimi, patient_id: pid }))}
+                  required
                 />
-              </div>
 
-              {/* Materjal — per-work-item when items exist, otherwise global */}
-              <div>
-                {(() => {
-                  const activeItem = form.work_items.find(i => i.id === activeWorkItemId)
-                  const hasItems = form.work_items.length > 1
-                  // Two materials are one string, "Apex Base + Apex Teeth"
-                  // (shared/pricing/materials): the controls below edit the
-                  // first, SecondMaterialField the second.
-                  const [currentMat, secondMat] = splitMaterials(
-                    hasItems && activeItem ? activeItem.materjal : form.materjal)
-                  const setFull = (val: string) => {
-                    if (hasItems && activeItem) {
-                      setForm(f => ({
-                        ...f,
-                        work_items: f.work_items.map(i => i.id === activeItem.id ? { ...i, materjal: val || undefined } : i),
-                        materjal: f.work_items[0]?.id === activeItem.id ? val : f.materjal,
-                      }))
-                    } else {
-                      // A lone item follows the field: it is what the cost and
-                      // the job sheet read, and it used to keep the old answer.
-                      setForm(f => ({
-                        ...f,
-                        materjal: val,
-                        work_items: f.work_items.length === 1
-                          ? [{ ...f.work_items[0], materjal: val || undefined }]
-                          : f.work_items,
-                      }))
-                    }
-                  }
-                  const setMat = (val: string) => setFull(joinMaterials(val, secondMat))
-                  const sortedMats = [...settings.materjalid].sort((a, b) => b.length - a.length)
-                  const baseMat = sortedMats.find(m => currentMat === m || currentMat.startsWith(m + ' ')) ?? null
-                  const shades = baseMat ? MATERIAL_SHADES[baseMat] : undefined
-                  const currentShade = baseMat && currentMat !== baseMat ? currentMat.slice(baseMat.length + 1) : null
-                  return (
-                    <>
-                      <label className="label">
-                        {t('jobDetail.material2')}
-                        {hasItems && activeItem && (
-                          <span className="text-accent font-normal ml-1">
-                            — {activeItem.too}
-                          </span>
-                        )}
-                        {hasItems && !activeItem && (
-                          <span className="text-ink-faint font-normal ml-1">— {t('jobDetail.chooseAWorkItem')}</span>
-                        )}
-                      </label>
-                      <div className="flex gap-2 mb-2 flex-wrap">
-                        {settings.materjalid.map(m => {
-                          const active = baseMat === m
-                          return (
-                            <button
-                              key={m}
-                              type="button"
-                              disabled={hasItems && !activeItem}
-                              onClick={() => setMat(active ? '' : m)}
-                              className={`text-xs px-3 py-1.5 rounded-lg border transition-all duration-100 font-medium ${
-                                active
-                                  ? 'bg-accent text-white border-accent'
-                                  : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-                              } disabled:opacity-30 disabled:cursor-not-allowed`}
-                            >
-                              {m}
-                            </button>
-                          )
-                        })}
-                      </div>
-                      {shades && (
-                        <div className="flex items-center gap-1.5 flex-wrap mb-2 pl-1">
-                          <span className="text-[10px] text-ink-faint font-semibold uppercase tracking-wide">{t('jobDetail.shade')}</span>
-                          {shades.map(shade => (
-                            <button
-                              key={shade}
-                              type="button"
-                              onClick={() => setMat(currentShade === shade ? baseMat! : `${baseMat} ${shade}`)}
-                              className={`text-xs px-2 py-0.5 rounded border transition-all duration-100 font-medium ${
-                                currentShade === shade
-                                  ? 'bg-accent text-white border-accent'
-                                  : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-                              }`}
-                            >
-                              {shade}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                {/* Who ordered it. The customer is the paying party — the patient
+                    is who the work is for. A lab bills the practice, not the
+                    person in the chair, so these are two different questions. */}
+                <div className="grid grid-cols-2 gap-3">
+                  <CustomerSelect
+                    value={form.customer_id}
+                    onChange={id => set('customer_id', id)}
+                  />
+                  <div>
+                    <label className="label">{t('jobDetail.clientReference')}</label>
+                    <input
+                      value={form.customer_ref ?? ''}
+                      onChange={e => set('customer_ref', e.target.value || null)}
+                      placeholder={t('jobDetail.eGA2291')}
+                      className="input"
+                    />
+                    <p className="text-[10px] text-ink-faint mt-1">
+                      {t('jobDetail.theClinicSOwnCaseNumber')}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Everything that only exists once the bench is finished: the
+                    completion date payroll pays on, and where the work physically is. */}
+                {form.status === doneStageKey && (
+                  <div className="rounded-xl border border-ink-faint/25 bg-bg-sidebar/40 p-3 space-y-3">
+                    <p className="text-xs font-semibold text-ink-soft">{t('jobDetail.done')}</p>
+                    <div>
+                      <label className="label">{t('jobDetail.completionDate')}</label>
                       <input
-                        type="text"
-                        value={currentMat}
-                        disabled={hasItems && !activeItem}
-                        onChange={e => setMat(e.target.value)}
-                        placeholder={hasItems && !activeItem ? t('jobDetail.chooseAWorkItemFirst') : t('jobDetail.orTypeFreely')}
-                        className="input disabled:opacity-30"
+                        type="date"
+                        value={form.valmis_kuupaev ?? ''}
+                        onChange={e => set('valmis_kuupaev', e.target.value || null)}
+                        className="input w-auto"
                       />
-                      <SecondMaterialField
-                        too={hasItems ? activeItem?.too : (form.work_items[0]?.too ?? form.too)}
-                        first={currentMat}
-                        second={secondMat}
-                        onChange={val => setFull(joinMaterials(currentMat, val))}
-                        disabled={hasItems && !activeItem}
-                        tone="light"
-                      />
-                    </>
-                  )
-                })()}
-              </div>
-
-              {/* Masin — per-work-item when multiple items exist */}
-              <div>
-                {(() => {
-                  const activeItem = form.work_items.find(i => i.id === activeWorkItemId)
-                  const hasItems = form.work_items.length > 1
-                  const currentMachine = hasItems && activeItem ? (activeItem.masina ?? '') : (form.masina ?? '')
-                  const setMachine = (val: string) => {
-                    if (hasItems && activeItem) {
-                      setForm(f => ({
-                        ...f,
-                        work_items: f.work_items.map(i => i.id === activeItem.id ? { ...i, masina: val || undefined } : i),
-                        masina: f.work_items[0]?.id === activeItem.id ? val : f.masina,
-                      }))
-                    } else {
-                      set('masina', val)
-                      // A capsule count recorded for one printer is not a fact
-                      // about another. Cleared on the way OUT of a capsule
-                      // machine only — never invented on the way in.
-                      if (!usesCapsules(val, settings.kapslimasinad)) {
-                        set('materjali_yhikud', null)
-                      }
-                    }
-                  }
-                  return (
-                    <>
-                      <label className="label flex items-center gap-1.5">
-                        <Cpu size={11} /> {t('jobDetail.machine')}
-                        {hasItems && activeItem && (
-                          <span className="text-accent font-normal ml-1">— {activeItem.too}</span>
-                        )}
-                        {hasItems && !activeItem && (
-                          <span className="text-ink-faint font-normal ml-1">— {t('jobDetail.chooseAWorkItem')}</span>
-                        )}
-                      </label>
-                      <div className="flex gap-2 flex-wrap">
-                        {settings.masinad.map(m => (
+                      <p className="text-[10px] text-ink-faint mt-1">
+                        {t('jobDetail.whenTheJobWasActuallyFinished')}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="label">{t('jobDetail.delivery')}</label>
+                      <div className="flex items-center gap-1 bg-bg-sidebar rounded-lg p-0.5 w-fit">
+                        {(['labor', 'teel', 'yle_antud'] as const).map(d => (
                           <button
-                            key={m}
+                            key={d}
                             type="button"
-                            disabled={hasItems && !activeItem}
-                            onClick={() => setMachine(currentMachine === m ? '' : m)}
-                            className={`px-4 py-1.5 rounded-lg text-sm font-semibold border-2 transition-all duration-100 ${
-                              currentMachine === m
-                                ? 'bg-accent text-white border-accent'
-                                : 'bg-bg-sidebar text-ink-muted border-ink-faint/30 hover:border-accent/40'
-                            } disabled:opacity-30 disabled:cursor-not-allowed`}
+                            onClick={() => setForm(f => ({
+                              ...f,
+                              delivery_status: d,
+                              // Stamped when it leaves, cleared if that is undone —
+                              // a handover date on work still at the lab is a lie.
+                              delivered_at: d === 'yle_antud'
+                                ? (f.delivered_at ?? new Date().toISOString())
+                                : null,
+                            }))}
+                            className={`text-xs font-medium px-3 py-1 rounded-md transition-colors ${
+                              form.delivery_status === d ? 'chip-active' : 'text-ink-muted hover:text-ink'
+                            }`}
                           >
-                            {m}
+                            {DELIVERY_LABEL[d]}
                           </button>
                         ))}
                       </div>
-                    </>
-                  )
-                })()}
-              </div>
-
-              {/* Capsules used. Not a correction to a computed number —
-                  it IS the number. Two teeth on one capsule cost one capsule,
-                  and nothing in Seaded had to be told the capacity, because
-                  nothing in Seaded can see the plate. */}
-              {kapsel && (
-                <div>
-                  <label className="label flex items-center gap-1.5">
-                    <Cpu size={11} /> {t('jobDetail.capsules')}
-                    {kapselPuudu && <span className="text-amber-600" title={t('jobDetail.requiredOnAFinishedJob')}>*</span>}
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number" min={0} step={1}
-                      value={form.materjali_yhikud ?? ''}
-                      onChange={e => set(
-                        'materjali_yhikud',
-                        e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0),
-                      )}
-                      placeholder="—"
-                      className={`input w-24 ${kapselPuudu ? 'border-amber-400 bg-amber-50' : ''}`}
-                    />
-                    <span className="text-xs text-ink-muted tabular-nums">
-                      × {kapsel.tykihind.toFixed(2)} € ={' '}
-                      <strong className="text-ink">{kapsel.summa.toFixed(2)} €</strong>
-                    </span>
-                    {form.materjali_yhikud != null && (
-                      <button
-                        type="button"
-                        onClick={() => set('materjali_yhikud', null)}
-                        className="text-[11px] text-ink-faint hover:text-ink"
-                      >
-                        {t('jobDetail.clear2')}
-                      </button>
-                    )}
+                    </div>
                   </div>
-                  <p className={`text-[10px] mt-1 ${kapselPuudu ? 'text-amber-700' : 'text-ink-faint'}`}>
-                    {kapselPuudu
-                      ? t('jobDetail.theCapsuleCountIsRequiredOn')
-                      : t('jobDetail.leftEmptyItIsCountedBy', { hammasteJargi: kapsel.hammasteJargi.toFixed(2) })}
-                  </p>
-                </div>
-              )}
-
-              {/* Kruvi / abutment for the active work item. Rendered here as
-                  well as inside WorkItemsField because the two job-page layouts
-                  draw the chips differently — the side panel has its own — and
-                  the field used to live only in the fullscreen one, so whether
-                  an abutment could be recorded depended on the panel position
-                  chosen in Seaded. */}
-              {!isFullscreen && (() => {
-                const activeItem = form.work_items.find(i => i.id === activeWorkItemId)
-                if (!activeItem) return null
-                if (!workTypeRules(activeItem.too, wt.types).supportsAbutment) return null
-                return (
-                  <AbutmentField
-                    item={activeItem}
-                    open={abutmentOpenFor === activeItem.id}
-                    onToggleOpen={() => setAbutmentOpenFor(
-                      abutmentOpenFor === activeItem.id ? null : activeItem.id
-                    )}
-                    onChange={patch => setForm(f => ({
-                      ...f,
-                      work_items: f.work_items.map(i =>
-                        i.id === activeItem.id ? { ...i, ...patch } : i
-                      ),
-                    }))}
-                  />
-                )
-              })()}
-
-              {/* Teostaja + Disainija — what worker pay is calculated from.
-                  Two fields because design is compensated separately: often the
-                  same person, sometimes not, sometimes outsourced (leave empty).
-
-                  Disainija is ONE field or one PER WORK ITEM, never both: a job
-                  holding crowns and laminates is routinely designed by two
-                  people, and showing the job-level select above the per-item
-                  rows asked the same question twice with no way to tell which
-                  answer won. Same shape the machine picker above already has. */}
-              <div className="grid grid-cols-2 gap-4">
-                <WorkerSelect
-                  label={t('jobDetail.doneBy')}
-                  value={form.assigned_to}
-                  onChange={v => set('assigned_to', v)}
-                />
-                {!designerPerItem && (
-                  <WorkerSelect
-                    label={t('jobDetail.designer2')}
-                    value={form.designed_by}
-                    onChange={v => setForm(f => ({
-                      ...f,
-                      designed_by: v,
-                      // One field governs, so no item may quietly override it.
-                      // Without this, dropping a split job back to a single work
-                      // item would leave that item's own designer in force and
-                      // the field on screen saying someone else.
-                      work_items: f.work_items.map(({ designed_by: _drop, ...i }) => i),
-                    }))}
-                  />
                 )}
-              </div>
+              </SectionCard>
 
-              {/* Disainija, tööosa kaupa. The job-level field is gone while this
-                  is up — each row already carries the answer for its own item,
-                  seeded from whatever the job said. */}
-              {designerPerItem && (
-                <div>
-                  <label className="label flex items-center gap-1.5">
-                    <UserRound size={11} /> {t('jobDetail.designer2')}
-                    <span className="text-ink-faint font-normal ml-1">— {t('jobDetail.perWorkItem')}</span>
-                  </label>
-                  <div className="space-y-1.5">
-                    {form.work_items.map((item, idx) => {
-                      const hex = settings.tooTuubid.find(type => type.nimi === item.too)?.hex ?? '#94A3B8'
-                      // "Sild 1" / "Sild 2" only when the type actually repeats,
-                      // same rule as the chips above.
-                      const repeats = form.work_items.filter(i => i.too === item.too).length > 1
-                      const nth = form.work_items.slice(0, idx + 1).filter(i => i.too === item.too).length
-                      return (
+              {/* ── Who makes it, and the job's own references ── */}
+              <SectionCard title={t('jobEdit.whoTitle')} subtitle={t('jobEdit.whoSub')}>
+                {/* Teostaja + Disainija — what worker pay is calculated from.
+                    Disainija is ONE field or one PER WORK ITEM, never both. */}
+                <div className="grid grid-cols-2 gap-4">
+                  <WorkerSelect
+                    label={t('jobDetail.doneBy')}
+                    value={form.assigned_to}
+                    onChange={v => set('assigned_to', v)}
+                  />
+                  {!designerPerItem && (
+                    <WorkerSelect
+                      label={t('jobDetail.designer2')}
+                      value={form.designed_by}
+                      onChange={v => {
+                        set('designed_by', v)
+                        // One field governs, so no item may quietly override it.
+                        setCase(k => k.items.some(i => i.designed_by !== undefined)
+                          ? { ...k, items: k.items.map(({ designed_by: _drop, ...i }) => i) }
+                          : k)
+                      }}
+                    />
+                  )}
+                </div>
+
+                {/* Disainija, tööosa kaupa: each row carries the answer for its own item. */}
+                {designerPerItem && (
+                  <div>
+                    <label className="label flex items-center gap-1.5">
+                      <UserRound size={11} /> {t('jobDetail.designer2')}
+                      <span className="text-ink-faint font-normal ml-1">— {t('jobDetail.perWorkItem')}</span>
+                    </label>
+                    <div className="space-y-1.5">
+                      {kase.items.map((item, idx) => (
                         <div key={item.id} className="flex items-center gap-2">
-                          <span className="flex items-center gap-1.5 text-xs font-medium w-[110px] flex-shrink-0">
-                            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: hex }} />
-                            <span className="truncate" style={{ color: hex }}>
-                              {repeats ? `${item.too} ${nth}` : item.too}
+                          <span className="flex items-center gap-1.5 text-xs font-medium w-[150px] flex-shrink-0 min-w-0">
+                            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: ITEM_COLORS[idx % ITEM_COLORS.length] }} />
+                            <span className="text-ink break-words">
+                              {restorationLabel(item.restoration ?? 'other')} {teethLabel(teethOf(item))}
                             </span>
                           </span>
                           <select
                             // The EFFECTIVE designer, so a row never shows "—"
                             // for an item that is in fact inheriting a name.
-                            value={workItemDesigner(item, form.designed_by) ?? ''}
+                            value={workItemDesigner(item as WorkItem, form.designed_by) ?? ''}
                             onChange={e => {
-                              // Always explicit — null for nobody, so picking
-                              // "—" means nobody rather than falling back to
-                              // whoever the job used to name.
+                              // Always explicit — null for nobody.
                               const v = e.target.value || null
-                              setForm(f => ({
-                                ...f,
-                                work_items: f.work_items.map(i =>
-                                  i.id === item.id ? { ...i, designed_by: v } : i
-                                ),
-                              }))
+                              setCase(k => updateItem(k, item.id, { designed_by: v }))
                             }}
                             className="input text-xs flex-1 min-w-0"
                           >
@@ -1900,172 +1304,198 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                             ))}
                           </select>
                         </div>
-                      )
-                    })}
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Which teeth the designer did, when not all of them (Add Job's step 3). */}
+                <DesignSplit
+                  state={{ ...caseWiz, designer: form.designed_by }}
+                  patch={patchCase}
+                  toothTypes={jobRules(caseWiz.jobTypes, wt.types).toothTypes}
+                />
+
+                {/* Capsules used. Not a correction to a computed number — it IS the number. */}
+                {kapsel && (
+                  <div>
+                    <label className="label flex items-center gap-1.5">
+                      <Cpu size={11} /> {t('jobDetail.capsules')}
+                      {kapselPuudu && <span className="text-amber-600" title={t('jobDetail.requiredOnAFinishedJob')}>*</span>}
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number" min={0} step={1}
+                        value={form.materjali_yhikud ?? ''}
+                        onChange={e => set(
+                          'materjali_yhikud',
+                          e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0),
+                        )}
+                        placeholder="—"
+                        className={`input w-24 ${kapselPuudu ? 'border-amber-400 bg-amber-50' : ''}`}
+                      />
+                      <span className="text-xs text-ink-muted tabular-nums">
+                        × {kapsel.tykihind.toFixed(2)} € ={' '}
+                        <strong className="text-ink">{kapsel.summa.toFixed(2)} €</strong>
+                      </span>
+                      {form.materjali_yhikud != null && (
+                        <button
+                          type="button"
+                          onClick={() => set('materjali_yhikud', null)}
+                          className="text-[11px] text-ink-faint hover:text-ink"
+                        >
+                          {t('jobDetail.clear2')}
+                        </button>
+                      )}
+                    </div>
+                    <p className={`text-[10px] mt-1 ${kapselPuudu ? 'text-amber-700' : 'text-ink-faint'}`}>
+                      {kapselPuudu
+                        ? t('jobDetail.theCapsuleCountIsRequiredOn')
+                        : t('jobDetail.leftEmptyItIsCountedBy', { hammasteJargi: kapsel.hammasteJargi.toFixed(2) })}
+                    </p>
+                  </div>
+                )}
+
+                {/* Print ID + Disain ID */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="label">{t('common.printId')}</label>
+                    <input
+                      type="text"
+                      value={form.print_id ?? ''}
+                      onChange={e => set('print_id', e.target.value)}
+                      placeholder={t('jobDetail.sprintRayJobNo')}
+                      className="input"
+                    />
+                  </div>
+                  <div>
+                    <label className="label">{t('jobDetail.designID')}</label>
+                    <input
+                      type="text"
+                      value={form.disain_id ?? ''}
+                      onChange={e => set('disain_id', e.target.value)}
+                      placeholder={t('jobDetail.designReference')}
+                      className="input"
+                    />
                   </div>
                 </div>
-              )}
 
-              {/* Print ID + Disain ID */}
-              <div className="grid grid-cols-2 gap-4">
+                {/* Kirjeldus */}
                 <div>
-                  <label className="label">{t('common.printId')}</label>
-                  <input
-                    type="text"
-                    value={form.print_id ?? ''}
-                    onChange={e => set('print_id', e.target.value)}
-                    placeholder={t('jobDetail.sprintRayJobNo')}
-                    className="input"
+                  <label className="label">{t('jobDetail.description')}</label>
+                  <textarea
+                    value={form.kirjeldus ?? ''}
+                    onChange={e => set('kirjeldus', e.target.value)}
+                    placeholder={t('jobDetail.jobDescription')}
+                    rows={3}
+                    className="input resize-none"
                   />
                 </div>
-                <div>
-                  <label className="label">{t('jobDetail.designID')}</label>
-                  <input
-                    type="text"
-                    value={form.disain_id ?? ''}
-                    onChange={e => set('disain_id', e.target.value)}
-                    placeholder={t('jobDetail.designReference')}
-                    className="input"
-                  />
-                </div>
-              </div>
-
-              {/* Värv */}
-              <div>
-                <label className="label">{t('jobDetail.shadeVITA')}</label>
-                <ShadePicker value={form.varv ?? null} onChange={v => set('varv', v)} />
-              </div>
-
-              {/* Köndivärv — the stump under the crown, not the crown. Sits
-                  directly below the tooth shade because the two are read
-                  together: the ingot is chosen from the pair, never from the
-                  target shade alone. */}
-              <div>
-                <label className="label">{t('jobDetail.stumpShadeVITAND')}</label>
-                <p className="text-[11px] text-ink-faint mb-1.5 leading-snug">
-                  {t('jobDetail.theShadeOfThePreparedStump')}
-                </p>
-                <DieShadePicker value={form.kondivarv ?? null} onChange={v => set('kondivarv', v)} />
-              </div>
-
-              {/* Valmis aeg moved to top row with Kuupäev */}
-
+              </SectionCard>
             </div>
 
-            {/* ── CENTER COLUMN (fullscreen: work types + odontogram) ── */}
-            {isFullscreen && (
-              <div className="space-y-3 sticky top-0">
-                <label className="label">{t('jobDetail.workTypeAndTeeth')}</label>
-                <WorkItemsField
-                  jobDesignedBy={form.designed_by}
-                  value={form.work_items}
-                  onChange={items => {
-                    setForm(f => ({ ...f, work_items: items, too: items[0]?.too ?? '' }))
-                  }}
-                  activeId={activeWorkItemId}
-                  onActiveChange={setActiveWorkItemId}
-                  looseTeeth={form.hambad ?? ''}
-                  onLooseTeethChange={v => set('hambad', v)}
-                  typeColumns={5}
-                />
-              </div>
-            )}
+            {/* ── The work: Add Job's case editor ── */}
+            <h3 className="text-lg font-bold text-page-ink">{t('jobEdit.workTitle')}</h3>
+            <JobCaseEditor
+              key={editKey}
+              state={caseWiz}
+              patch={patchCase}
+              book={money ? priceBook : undefined}
+              lockedTypes={lockedTypes}
+              jobFinish={{
+                value: { dieShade: form.kondivarv || null, glaze: null, texture: null },
+                onChange: p => { if ('dieShade' in p) set('kondivarv', p.dieShade ?? '') },
+                only: ['dieShade'],
+              }}
+            />
 
-            {/* ── RIGHT COLUMN (bottom/fullscreen) / continuation (side mode) ── */}
-            <div className="space-y-5">
-              {/* The case as it reads (2.3.2): kind, material, shade, implants per item. */}
-              <JobCaseDetails job={form} />
-              {/* No work type selected — hint (non-fullscreen only, fullscreen shows it in center) */}
-              {!isFullscreen && form.work_items.length === 0 && (
-              <div className="bg-bg-sidebar rounded-xl p-4 text-center">
-                <p className="text-xs text-ink-faint">{t('jobDetail.chooseAWorkTypeAboveTo')}</p>
-              </div>
-              )}
-
-              {/* Extra services picker */}
-              {settings.lisateenused.length > 0 && (
-                <div>
-                  <label className="label">{t('jobDetail.extraServices')}</label>
-                  <div className="flex flex-wrap gap-1.5 mb-2">
-                    {settings.lisateenused.map(svc => {
-                      const added = (form.extras ?? []).find(e => e.id === svc.id)
-                      return (
-                        <button
-                          key={svc.id}
-                          type="button"
-                          onClick={() => {
-                            if (added) {
-                              setForm(f => ({ ...f, extras: (f.extras ?? []).filter(e => e.id !== svc.id) }))
-                            } else {
-                              setForm(f => ({ ...f, extras: [...(f.extras ?? []), { id: svc.id, nimi: svc.nimi, hind: svc.hind }] }))
-                            }
-                          }}
-                          className={`text-xs px-2.5 py-1.5 rounded-lg border-2 font-medium transition-all ${
-                            added
-                              ? 'border-accent bg-accent/10 text-accent'
-                              : 'border-ink-faint/25 text-ink-muted hover:border-accent/40'
-                          }`}
-                        >
-                          {svc.nimi} · {svc.hind.toFixed(0)}€
-                        </button>
-                      )
-                    })}
-                  </div>
-                  {(form.extras ?? []).length > 0 && (
-                    <div className="space-y-1 mb-2">
-                      {(form.extras ?? []).map(ext => (
-                        <div key={ext.id} className="flex items-center gap-2 text-xs">
-                          <span className="text-ink flex-1">{ext.nimi}</span>
-                          <div className="relative w-20">
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={ext.hind}
-                              onChange={e => {
-                                const v = parseFloat(e.target.value) || 0
-                                setForm(f => ({ ...f, extras: (f.extras ?? []).map(x => x.id === ext.id ? { ...x, hind: v } : x) }))
-                              }}
-                              className="input py-1 text-xs pr-6 text-right"
-                            />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-ink-faint">€</span>
-                          </div>
-                        </div>
-                      ))}
-                      <p className="text-[11px] text-ink-muted">
-                        {t('jobDetail.extraServicesTotal')} <strong className="tabular-nums">{(form.extras ?? []).reduce((s, e) => s + e.hind, 0).toFixed(2)} €</strong>
-                      </p>
+            <div className="grid gap-5 xl:grid-cols-2 items-start">
+              <div className="flex flex-col gap-5">
+                {/* Extra services picker */}
+                {settings.lisateenused.length > 0 && (
+                  <div className="card p-5">
+                    <label className="label">{t('jobDetail.extraServices')}</label>
+                    <div className="flex flex-wrap gap-1.5 mb-2">
+                      {settings.lisateenused.map(svc => {
+                        const added = (form.extras ?? []).find(e => e.id === svc.id)
+                        return (
+                          <button
+                            key={svc.id}
+                            type="button"
+                            onClick={() => {
+                              if (added) {
+                                setForm(f => ({ ...f, extras: (f.extras ?? []).filter(e => e.id !== svc.id) }))
+                              } else {
+                                setForm(f => ({ ...f, extras: [...(f.extras ?? []), { id: svc.id, nimi: svc.nimi, hind: svc.hind }] }))
+                              }
+                            }}
+                            className={`text-xs px-2.5 py-1.5 rounded-lg border-2 font-medium transition-all ${
+                              added
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-ink-faint/25 text-ink-muted hover:border-accent/40'
+                            }`}
+                          >
+                            {svc.nimi} · {svc.hind.toFixed(0)}€
+                          </button>
+                        )
+                      })}
                     </div>
-                  )}
-                </div>
-              )}
+                    {(form.extras ?? []).length > 0 && (
+                      <div className="space-y-1 mb-2">
+                        {(form.extras ?? []).map(ext => (
+                          <div key={ext.id} className="flex items-center gap-2 text-xs">
+                            <span className="text-ink flex-1">{ext.nimi}</span>
+                            <div className="relative w-20">
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={ext.hind}
+                                onChange={e => {
+                                  const v = parseFloat(e.target.value) || 0
+                                  setForm(f => ({ ...f, extras: (f.extras ?? []).map(x => x.id === ext.id ? { ...x, hind: v } : x) }))
+                                }}
+                                className="input py-1 text-xs pr-6 text-right"
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-ink-faint">€</span>
+                            </div>
+                          </div>
+                        ))}
+                        <p className="text-[11px] text-ink-muted">
+                          {t('jobDetail.extraServicesTotal')} <strong className="tabular-nums">{(form.extras ?? []).reduce((s, e) => s + e.hind, 0).toFixed(2)} €</strong>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
-              {/* Pricing block — after teeth in both modes. Price and payment:
-                  payments.read only (sql/102); hidden, the values are kept as they are. */}
-              {money && <PricingBlock
-                form={form} set={set} settings={settings}
-                smallCount={smallCount} largeCount={largeCount}
-                prodPrice={prodPrice} hasCalc={hasCalc}
-                onHindChange={v => { hindAutoRef.current = false; set('hind', v) }}
-                useDiscount={useDiscount} onDiscountChange={setUseDiscount}
-                onRequestMarkPaid={job ? () => setPaidDialog(true) : undefined}
-                paidSoFar={job ? jobPayments.filter(p => p.job_id === job.id)
-                  .reduce((s, p) => s + Number(p.amount), 0) : 0}
-                allRates={workerRates}
-              />}
+                {/* Price and payment: payments.read only (sql/102); hidden, the values are kept as they are. */}
+                {money && <PricingBlock
+                  form={liveForm} set={set} settings={settings}
+                  smallCount={smallCount} largeCount={largeCount}
+                  prodPrice={prodPrice} hasCalc={hasCalc}
+                  onHindChange={v => { hindAutoRef.current = false; set('hind', v) }}
+                  useDiscount={useDiscount} onDiscountChange={setUseDiscount}
+                  onRequestMarkPaid={job ? () => setPaidDialog(true) : undefined}
+                  paidSoFar={job ? jobPayments.filter(p => p.job_id === job.id)
+                    .reduce((s, p) => s + Number(p.amount), 0) : 0}
+                  allRates={workerRates}
+                />}
+              </div>
 
               {/* Muudatused */}
-              <RevisionBlock
-                value={form.revisions}
-                autoExpandId={activeRevId ?? highlightRevisionId}
-                autoEditId={editingRevId}
-                onAutoEditDone={() => setEditingRevId(null)}
-                onChange={revs => set('revisions', revs)}
-                jobAssignedTo={form.assigned_to}
-                jobDesignedBy={form.designed_by}
-                jobMasina={form.masina}
-              />
+              <div className="card p-5">
+                <RevisionBlock
+                  value={form.revisions}
+                  autoExpandId={activeRevId ?? highlightRevisionId}
+                  autoEditId={editingRevId}
+                  onAutoEditDone={() => setEditingRevId(null)}
+                  onChange={revs => set('revisions', revs)}
+                  jobAssignedTo={form.assigned_to}
+                  jobDesignedBy={form.designed_by}
+                  jobMasina={liveForm.masina}
+                />
+              </div>
             </div>
-
           </div>
         </form>
         )}

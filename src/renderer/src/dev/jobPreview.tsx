@@ -3,12 +3,15 @@
  * TF-FO-261201-001 with its Network order conversation, on made-up data and
  * with no database (dev/previewFetch). ?theme=hele|contrast; ?page=settings for
  * Settings' front page (the board SettingsHome), ?page=payexport for Payroll's
- * "Download pay" dialog (the board PayExport).
+ * "Download pay" dialog (the board PayExport). ?job=<kind> opens one of Edit
+ * job's jobs (dev/previewEditJobs: single, bridge, implantBridge, allOn4,
+ * flow, oldItems, preItems); its Edit button opens Edit job.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
  */
 import { installPreviewFetch, PREVIEW_JOB_ID, PREVIEW_DEVICE_ID } from './previewFetch'
+import { EDIT_JOBS, type EditJobKind } from './previewEditJobs'
 import '../styles/index.css'
 
 installPreviewFetch()
@@ -42,7 +45,9 @@ const PAYOUTS = [
 ]
 const PAY_NAMES: Record<string, string> = { p1: 'Mari-Liis', p2: 'Jaan', p3: 'Tehnik' }
 const page = q.get('page')
-const { data } = await supabase.from('jobs').select('*').eq('id', PREVIEW_JOB_ID)
+const editKind = q.get('job') as EditJobKind | null
+const jobId = editKind && EDIT_JOBS[editKind] ? EDIT_JOBS[editKind].id : PREVIEW_JOB_ID
+const { data } = await supabase.from('jobs').select('*').eq('id', jobId)
 const job = (data ?? [])[0]
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 

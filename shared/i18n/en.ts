@@ -6342,6 +6342,17 @@ export const en = {
   'patients.healthMarkCheckedHelp': "Records that you went through the health notes with the patient today.",
   'patientExport.healthLeftOut': "Health notes are left out: the person who made this copy may not see them.",
   'auditField.healthChecked': "Health notes checked",
+  'jobEdit.jobTitle': "Job",
+  'jobEdit.jobSub': "Status, dates, patient and who ordered it.",
+  'jobEdit.whoTitle': "Who makes it",
+  'jobEdit.whoSub': "The people, the references and the description.",
+  'jobEdit.workTitle': "Teeth & work",
+  'jobEdit.flowAllDone': "Every step is done",
+  'jobEdit.flowStatusHelp': ({ done, total }: Params) => `The status follows the steps (${done} of ${total} done). Steps are marked done on the job page.`,
+  'jobEdit.editFlowOnPage': "Edit flow on the job page",
+  'jobEdit.saveBeforeFlow': "Save or cancel your changes first, then edit the flow.",
+  'jobEdit.newItemsNotInFlow': ({ n }: Params) => `${n === 1 ? 'The new item has' : `${n} new items have`} no steps yet: after saving, give ${n === 1 ? 'it' : 'them'} steps with Edit flow on the job page.`,
+  'caseEditor.jobFinishInDescription': "The whole job's glaze and texture are in its description. Untick Same for all items to give this item its own.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

@@ -8,7 +8,8 @@
  * the same.
  */
 import { describe, it, expect } from 'vitest'
-import { caseOfJob, caseItemOf, restorationFor, caseMetaOf } from './legacy'
+import { caseOfJob, caseItemOf, restorationFor, caseMetaOf, caseForEdit } from './legacy'
+import { ownWhereDifferent } from './ops'
 import type { CaseItem } from './types'
 import type { WorkType } from '../pricing/workTypes'
 
@@ -81,5 +82,43 @@ describe('whole jobs', () => {
     expect(c.missing).toEqual([25, 26])
     expect(caseMetaOf(c)).toEqual({ missing: [25, 26] })
     expect(caseMetaOf({ items: [], missing: [] })).toBeNull()
+  })
+})
+
+describe('a job opened in Edit job (caseForEdit, 2026-12-02)', () => {
+  it("every stored field is kept; an item without a material, machine or shade shows the job's", () => {
+    const c = caseForEdit({ work_items: OLD_ITEMS, materjal: 'Zirconia', masina: 'Pro2', varv: 'A3' }, TYPES)
+    OLD_ITEMS.forEach((stored, n) => {
+      for (const [k, v] of Object.entries(stored)) expect(c.items[n][k as keyof CaseItem], `${stored.id}.${k}`).toEqual(v)
+    })
+    // Its own material stays its own; the others show the job's.
+    expect(c.items.map(i => i.materjal)).toEqual(['Zirconia', 'Crown HT A2', 'Zirconia', 'Zirconia', 'Zirconia', 'Zirconia', 'Zirconia', 'Zirconia', 'Zirconia'])
+    expect(c.items[1].masina).toBe('Ceramill')
+    // The job's shade on every item that takes one (takesFinish): not on the bar or the night guard.
+    expect(c.items.map(i => i.shade?.base ?? null)).toEqual(['A3', 'A3', 'A3', 'A3', null, null, 'A3', 'A3', 'A3'])
+  })
+
+  it("a shade an item already has wins: the job's is not spread over the others", () => {
+    const c = caseForEdit({ work_items: [{ id: 'a', too: 'Kroon', hambad: '11', shade: { base: 'B1' } }, { id: 'b', too: 'Kroon', hambad: '21' }], varv: 'A3' }, TYPES)
+    expect(c.items.map(i => i.shade?.base ?? null)).toEqual(['B1', null])
+  })
+
+  it('a job with only the old columns: one item, with its material and shade', () => {
+    const c = caseForEdit({ too: 'Sild', hambad: '24,25,26', materjal: 'Zirconia', varv: 'A2' }, TYPES)
+    expect(c.items).toEqual([{ id: 'legacy', too: 'Sild', hambad: '24,25,26', restoration: 'bridge', materjal: 'Zirconia', shade: { base: 'A2' } }])
+  })
+
+  it('items that disagree keep their own value; items that agree keep sharing', () => {
+    const c = ownWhereDifferent({ missing: [], items: [
+      { id: 'a', too: 'Kroon', hambad: '11', restoration: 'crown', materjal: 'e.max', shade: { base: 'A2' } },
+      { id: 'b', too: 'Kroon', hambad: '21', restoration: 'crown', materjal: 'Zirconia', shade: { base: 'A2' } },
+      { id: 'c', too: 'Öökaitse', hambad: '16', restoration: 'night_guard', materjal: 'PETG' },
+    ] })
+    expect(c.items.map(i => i.own)).toEqual([['material'], ['material'], undefined])
+    const same = { missing: [], items: [
+      { id: 'a', too: 'Kroon', hambad: '11', restoration: 'crown' as const, materjal: 'e.max', masina: '' },
+      { id: 'b', too: 'Kroon', hambad: '21', restoration: 'crown' as const, materjal: 'e.max' },
+    ] }
+    expect(ownWhereDifferent(same)).toBe(same)
   })
 })

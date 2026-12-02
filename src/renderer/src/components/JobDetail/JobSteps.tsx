@@ -53,10 +53,30 @@ export function stepNames(list: readonly FlowNode[], name: (n: FlowNode) => stri
   return [...new Set(list.map(name))].join(', ')
 }
 
-export function JobSteps({ job, phone = false }: {
+/** May I change this job's steps (Edit flow)? The database's answer (may_edit_job_stages). */
+export function useMayEditJobStages(jobId: string, enabled: boolean) {
+  return useQuery<boolean>({
+    queryKey: ['may_edit_job_stages', jobId],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error: err } = await supabase.rpc('may_edit_job_stages', { p_job: jobId })
+      if (err) { if (jobStagesUnavailable(err)) return false; throw err }
+      return data === true
+    },
+  })
+}
+
+export function JobSteps({ job, phone = false, openEdit = 0 }: {
   job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
+  /**
+   * Edit job's "Edit flow" (it has no flow editor of its own): each new
+   * number opens Edit flow here, once the steps and the permission are read,
+   * and brings it into view.
+   */
+  openEdit?: number
 }) {
   const { user, role, profile } = useAuth()
   const { stages: clinicStages, doneStageKey } = usePipeline()
@@ -84,16 +104,7 @@ export function JobSteps({ job, phone = false }: {
   const { data: messages = [] } = useConversation(job.id)
   const counts = useMemo(() => messageCounts(messages), [messages])
 
-  const { data: mayEdit = false } = useQuery<boolean>({
-    queryKey: ['may_edit_job_stages', job.id],
-    enabled: stages.length > 0,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error: err } = await supabase.rpc('may_edit_job_stages', { p_job: job.id })
-      if (err) { if (jobStagesUnavailable(err)) return false; throw err }
-      return data === true
-    },
-  })
+  const { data: mayEdit = false } = useMayEditJobStages(job.id, stages.length > 0)
 
   const saved = useMemo(() => jobNodes(stages, order, job.status, flow), [stages, order, job.status, flow])
   const stageOrder = useMemo(() => clinicStages.map(s => s.key), [clinicStages])
@@ -106,6 +117,15 @@ export function JobSteps({ job, phone = false }: {
   // One call at a time: `busy` disables the buttons only after the next render (a quick second click).
   // A hook: before the return below.
   const running = useRef(false)
+  // Edit job's "Edit flow": opened once per request, when it can be (a hook: before the return below).
+  const rootRef = useRef<HTMLDivElement>(null)
+  const opened = useRef(0)
+  useEffect(() => {
+    if (!openEdit || opened.current === openEdit || stages.length === 0 || !mayEdit || editing) return
+    opened.current = openEdit
+    setEditing(stepsFromNodes(saved, typed))
+    rootRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [openEdit, stages.length, mayEdit, editing, saved, typed])
 
   if (stages.length === 0) return null
 
@@ -154,7 +174,7 @@ export function JobSteps({ job, phone = false }: {
   const named = (list: FlowNode[]) => stepNames(list, n => `${labels.stage(n.stageKey).label} · ${doerLine(n, labels).text}`)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex flex-col">
           <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('flow.overall')}</span>

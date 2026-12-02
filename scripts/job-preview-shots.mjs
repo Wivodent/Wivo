@@ -4,6 +4,8 @@
  *
  *   npm run job:shots            → docs/job-preview/*.png
  *   NET_DEBUG=1 npm run job:shots → the page's errors too
+ *   ONLY=edit- npm run job:shots  → only the shots whose name starts so (Edit job's)
+ *   PORT=5190 npm run job:shots   → another port, when another preview holds 5183
  */
 import { createServer } from 'vite'
 import { spawn } from 'child_process'
@@ -23,8 +25,8 @@ const BROWSERS = [
 const browser = BROWSERS.find(p => existsSync(p))
 if (!browser) { console.error('No Edge or Chrome found: set CHROME=/path/to/browser'); process.exit(1) }
 
-const PORT = 5183
-const CDP = 9343
+const PORT = Number(process.env.PORT ?? 5183)
+const CDP = Number(process.env.CDP ?? 9343)
 const base = `http://localhost:${PORT}/job-preview.html`
 /** English, so the clicks below find their words. */
 const LANG = 'lang=en'
@@ -49,12 +51,21 @@ const SHOTS = [
   { name: 'mouthmap-desktop', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1920, 1080] },
   { name: 'mouthmap-laptop', query: '?theme=contrast', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
   { name: 'mouthmap-phone', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [390, 844], mobile: true },
+  // Edit job on Add Job's case editor (2026-12-02): every kind of job, Light and Contrast,
+  // a desktop (What │ chart │ How) and a laptop (one column), the whole form.
+  ...['single', 'bridge', 'implantBridge', 'allOn4', 'flow', 'oldItems', 'preItems'].flatMap(kind => [
+    ['light', 'hele'], ['contrast', 'contrast'],
+  ].flatMap(([tag, theme]) => [[1920, 1080], [1366, 768]].map(size => ({
+    name: `edit-${kind}-${tag}-${size[0]}`, query: `?job=${kind}&theme=${theme}`, steps: [/^Edit$/], size, full: 'form[data-job-edit]',
+    // The first item open in the item editor, as after a click on it in the legend.
+    pick: '[data-case-column="chart"] ul li:first-child button',
+  })))),
 ]
 
-const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
+const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error', server: { port: PORT, strictPort: true } })
 await server.listen()
 mkdirSync(OUT, { recursive: true })
-const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-job-preview')}`,
+const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), `wivo-job-preview-${CDP}`)}`,
   '--disable-gpu', '--hide-scrollbars', '--lang=en-US', 'about:blank'])
 let ws = null
 try {
@@ -96,7 +107,7 @@ try {
 
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
-  for (const shot of SHOTS) {
+  for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {
     const [w, h] = shot.size ?? [1280, 900]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })
     await send('Page.navigate', { url: `${base}${shot.query}` })
@@ -107,6 +118,26 @@ try {
     if (shot.type) await run(`const el = document.querySelector(${JSON.stringify(shot.type[0])}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(shot.type[1])}); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return true`)
     if (shot.dialog) await run(`for (let i = 0; i < 60; i++) { if (document.querySelector('[role=dialog]')) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
+    // The whole of a scrolling form at the window's width: the window made as tall as it.
+    if (shot.full) {
+      if (shot.pick) await run(`for (let i = 0; i < 40; i++) { const el = document.querySelector(${JSON.stringify(shot.pick)}); if (el) { el.click(); return true } await new Promise(r => setTimeout(r, 100)) } return false`)
+      await settle()
+      const sel = JSON.stringify(shot.full)
+      // Made as tall as the form until it stops growing (the mouth map takes the width it is given).
+      let height = h
+      for (let i = 0; i < 5; i++) {
+        const need = Math.max(h, Math.ceil(Number(await run(`const s = document.querySelector(${sel}); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : 0`)) || h))
+        if (need === height) break
+        height = need
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false })
+        await settle()
+      }
+      const png = await send('Page.captureScreenshot', { format: 'png' })
+      const file = join(OUT, `${shot.name}.png`)
+      writeFileSync(file, Buffer.from(png.result.data, 'base64'))
+      console.log(file)
+      continue
+    }
     // A shot with its own size is the window as it is (a dialog as tall as the window).
     if (shot.size) {
       await settle()

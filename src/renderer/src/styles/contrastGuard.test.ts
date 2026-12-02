@@ -259,6 +259,7 @@ describe('the Add Job wizard is a page in Contrast: navy outside its cards', () 
       ['components/NewJobWizard/WizardShell.tsx', []],
       ['components/NewJobWizard/steps/StepOrder.tsx', ['StepOrder']],
       ['components/NewJobWizard/steps/StepCase.tsx', ['StepCase']],
+      ['components/NewJobWizard/case/CaseBoard.tsx', ['CaseBoard']],
       ['components/NewJobWizard/steps/StepFinish.tsx', ['StepFinish']],
       ['components/NewJobWizard/steps/StepProduction.tsx', ['StepProduction']],
       ['components/NewJobWizard/case/CaseColumns.tsx', ['CaseColumns']],

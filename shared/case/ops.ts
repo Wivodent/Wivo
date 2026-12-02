@@ -241,6 +241,42 @@ export function setFieldOwn(state: CaseState, id: string, field: SharedField, ow
   return { ...state, items: state.items.map(i => (i.id === id ? next : i)) }
 }
 
+/** The same value, read as stored: absent, null and blank text are all "nothing said". */
+function sameSaid(a: unknown, b: unknown): boolean {
+  const none = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !v.trim())
+  if (none(a) || none(b)) return none(a) && none(b)
+  if (typeof a === 'object' && typeof b === 'object') {
+    const ka = Object.keys(a as object).filter(k => !none((a as Record<string, unknown>)[k]))
+    const kb = Object.keys(b as object).filter(k => !none((b as Record<string, unknown>)[k]))
+    return ka.length === kb.length && ka.every(k => sameSaid((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  }
+  return a === b
+}
+
+/**
+ * A stored case opened for editing (Edit job): a shared field ("Same for all
+ * items") whose value differs from an item sharing it is that item's own.
+ * Items made before the setting existed (two crowns, e.max and zirconia)
+ * were never meant to follow each other, so changing one changes that one
+ * only. Items that agree keep sharing, as Add Job made them. Pure; an item
+ * with nothing to add is the same object.
+ */
+export function ownWhereDifferent(state: CaseState): CaseState {
+  let changed = false
+  const items = state.items.map(item => {
+    const own = new Set(item.own ?? [])
+    for (const field of SHARED_FIELDS) {
+      if (own.has(field)) continue
+      const differs = sharingItems(state, item, field).some(o => FIELD_KEYS[field].some(k => !sameSaid(item[k], o[k])))
+      if (differs) own.add(field)
+    }
+    if (own.size === (item.own?.length ?? 0)) return item
+    changed = true
+    return { ...item, own: SHARED_FIELDS.filter(f => own.has(f)) }
+  })
+  return changed ? { ...state, items } : state
+}
+
 /** Is nothing said in this field on the item? */
 function fieldEmpty(item: CaseItem, field: SharedField): boolean {
   switch (field) {

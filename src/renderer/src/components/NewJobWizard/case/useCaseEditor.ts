@@ -55,13 +55,31 @@ const HISTORY_LIMIT = 100
 
 export interface Mods { shift?: boolean; ctrl?: boolean }
 
-export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }: {
+/**
+ * What every change of the case goes through before it is kept (`commit`):
+ * each item's `kruvid` worked out from its implant settings (withImplantCodes)
+ * and the designer's teeth kept with their items (keepDesignSplit). Pure, so
+ * Edit job can settle the case it opens with the same rule (JobDetail/jobEdit):
+ * an item nobody touched is then the same before and after any change.
+ */
+export function settleCase(prev: CaseState, designByType: Record<string, number[]>, next: CaseState): CaseState {
+  const out = { ...next, items: next.items.map(withImplantCodes) }
+  return keepDesignSplit(prev, designByType, out)
+}
+
+export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, lockedTypes }: {
   state: NewJobState
   patch: (p: Partial<NewJobState>) => void
   catalog: CaseCatalog
   /** The clinic's tooth chart (Settings → Case setup): 28 (no wisdom teeth) or 32. */
   toothChart?: 28 | 32
   types: readonly WorkType[]
+  /**
+   * Items whose work type is already chosen when the editor opens (Edit job:
+   * every item of the job). A change of material or method then keeps the
+   * type, as for a type chosen by hand; "Pick automatically" lets go of it.
+   */
+  lockedTypes?: readonly string[]
 }) {
   const kase: CaseState = state.case ?? EMPTY_CASE
   const [past, setPast] = useState<CaseState[]>([])
@@ -87,14 +105,12 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   /** The teeth the chart shows; a whole jaw is these (a case with a wisdom tooth shows all 32). */
   const chart = useMemo(() => chartTeeth(toothChart, kase, showWisdom), [toothChart, kase, showWisdom])
   /** Items whose work type was chosen by hand: a change of material does not re-pick it. */
-  const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set())
+  const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set(lockedTypes ?? []))
 
   /** THE way the case changes. `made`: new items to give a work type and label. */
   const commit = useCallback((next: CaseState, made: readonly string[] = [], record = true) => {
-    let out = made.length ? resolveItems(next, made, catalog, types) : next
-    out = { ...out, items: out.items.map(withImplantCodes) }
-    // A design split made on step 3 stays with its items through any change here.
-    out = keepDesignSplit(kase, state.designByType, out)
+    // A design split made on step 3 stays with its items through any change here (settleCase).
+    const out = settleCase(kase, state.designByType, made.length ? resolveItems(next, made, catalog, types) : next)
     if (record) {
       setPast(p => [...p.slice(-HISTORY_LIMIT + 1), kase])
       setFuture([])

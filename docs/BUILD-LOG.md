@@ -1561,3 +1561,116 @@ patient-health-hidden (a reader without the permission), Light and Contrast.
 **Later (not in this step):** once every machine runs the release with this
 step, the old columns can be dropped in a migration of their own (the
 minimum version first, docs/MIN-VERSION.md).
+
+---
+
+## Priority: Edit job on the case editor
+
+Kevin (2026-12-02): "Edit job still uses the OLD editor. Make Edit job use
+the same case editor as Add Job ... so editing looks and works exactly like
+adding." No migration.
+
+**What changed**
+- **Edit job is Add Job's page.** Pressing Edit opens the whole window (as
+  the wizard does, whatever the job page's position): a card "Job" (status,
+  Rush / Model, Model ID, date, due date and time, patient, client and its
+  reference, and at the done stage the completion date and delivery), a
+  card "Who makes it" (Done by, Designer or a designer per item, the
+  designer's teeth as on Add Job's step 3, capsules, Print ID, Design ID,
+  description), then **Teeth & work: Add Job's case board** (the brush rail
+  with Quick jobs, What | mouth map | How on a window 1280 px and wider, one
+  column narrower, the item legend, Case details with Copy from / Remove,
+  the tooth menu, Undo / Redo), then extra services, Price and payment
+  (payments.read only, as before) and Revisions. Delete, Duplicate and the
+  revisions overlay are unchanged.
+- **The board is one component** (`NewJobWizard/case/CaseBoard.tsx`), cut
+  out of StepCase; Add Job draws it with its steps and the case flow under
+  it, Edit job without them (`JobDetail/JobCaseEditor.tsx`).
+- **Gone from Edit job:** the square tooth chart, the work-type grid and its
+  chips, the per-field material / shade / machine buttons, the abutment
+  field and the separate VITA / stump shade pickers. The shade is the
+  item's (as in Add Job); the stump shade is the item editor's More (the
+  job's `kondivarv`). The job's glaze and texture have no column (Add Job
+  writes them into the description), so in Edit job More offers them as an
+  item's own only, and says so (OPEN-QUESTIONS 22).
+- **Status.** A job with its own flow (job_stage rows naming items, sql/159
+  `job_is_flow`) has no Status buttons: "Now / Next" read only, "x of y
+  done", and **Edit flow on the job page**, which leaves Edit job and opens
+  the job page's Edit flow (it asks to save or cancel first when something
+  is unsaved). Every other job (no steps, or a job from before the flow,
+  drawn as a line) keeps its Status buttons. While the steps are being
+  read, neither shows.
+- **Saving** (`JobDetail/jobEdit.ts`, pure): the form and the case are put
+  together and only what changed is sent, over the job as it stood (J1 /
+  2.2.3 conflict check kept; Reload after a conflict keeps my case where
+  nobody else changed it, `rebaseCase`).
+  - The case Edit job opens is `caseForEdit` (shared/case): `caseOfJob`
+    plus what the job says for its items (the job's material, machine and
+    shade on items without one; a "Same for all items" field whose value
+    differs between items is each item's own, so changing one crown never
+    changes another: OPEN-QUESTIONS 23), settled like every change
+    (`settleCase`).
+  - Unchanged case: no work column is sent. Changed: `work_items`, where an
+    item the edit did not touch is written **exactly as stored** (price
+    `hind`, implants with their specs and codes, options and their doers,
+    bridge, pontics, designer, design teeth); the flat `materjal`, `masina`,
+    `varv` follow the case only where its answer for them changed;
+    `case_meta` only when the missing teeth changed.
+  - Opening and saving with nothing changed writes nothing (no request).
+    Three old behaviours that broke that are fixed: a job already at the
+    done stage without a completion date is no longer stamped on every save
+    (only when moved there here); an old job's single revision is moved
+    into the list only with a real change; the auto price of a job without
+    a price runs only once its work changes.
+  - The flow (job_stage) is never written by Edit job; item ids are kept,
+    so the steps keep their items. An item added here has no steps until
+    Edit flow gives it some (OPEN-QUESTIONS 21).
+- Existing items keep their work type when their material changes (as a
+  type chosen by hand); "Let Wivo choose the work type again" is there.
+- Case details shows each item's price from the client's price list only
+  with payments.read.
+- The phone (mobile/MobileJob.tsx) has no edit form for the work (photos,
+  steps, delete only): nothing shared, unchanged. Revisions keep their own
+  editor (RevisionBlock / RevisionEditFullscreen, WorkItemsField), as asked.
+
+**Tests:** 388 files, 4 654 tests green; both typechecks clean.
+`JobDetail/jobEdit.test.ts` (35), with a fixture job of every kind
+(`dev/previewEditJobs.ts`: a crown with catalog material, three-part shade,
+option and item price; a bridge and a crown with missing teeth and an
+item's own material; an implant bridge with specs and codes; an All-on-4
+bar with rush, model, extras, extra costs and a cost override; a flow job;
+an old job with pre-2.3.2 items; a job from before work items with the old
+single revision): open + save = nothing; a commit that changes nothing =
+nothing; change then undo = nothing; one item's material changed = that
+item only (the other byte for byte as stored) and `materjal`; two crowns of
+different materials stay apart; a pontic made an implant keeps the other
+implants' specs and codes; an old item written untouched (no restoration
+added); the pre-items job writes its one item and moves the old revision; a
+flow job never sends `status` or `template_id`; a field beside the case
+sends only itself; the done-date rule; rebaseCase; Duplicate.
+`jobEditScreens.test.tsx` (12): the board for each kind, wide and stacked,
+no prices without the price book, the old pickers gone from the panel, a
+flow job's read-only status and Edit flow. `shared/case/legacy.test.ts` +4
+(caseForEdit, ownWhereDifferent).
+
+**Screenshots** (`ONLY=edit- npm run job:shots`, into docs/job-preview/, not
+tracked; `PORT=` / `CDP=` choose other ports):
+`edit-<kind>-<light|contrast>-<1920|1366>.png` for single, bridge,
+implantBridge, allOn4, flow, oldItems and preItems, the first item open.
+The phone has no Edit job.
+
+**Kevin, to test (`npm run dev:test`)**
+1. Open one job of each kind on the test copy (a crown, a bridge, an
+   implant bridge, an All-on-4, a flow job, an old job from before 2.3.2,
+   one from before work items). Edit, change nothing, Save: the audit log
+   shows no change and the job's "updated" time does not move.
+2. On a two-item job change one item's material: only that item (and, if it
+   is the first, the job's material) changes; its price and the other item
+   stay; Mouth map and Case details on the job page agree.
+3. A flow job: Edit shows Now / Next and no Status buttons; "Edit flow on
+   the job page" opens Edit flow; with an unsaved change it asks to save
+   first. A job without a flow: the Status buttons move it as before.
+4. Add an item to a flow job, save, then give it steps with Edit flow.
+5. A worker without Payments: no prices in Case details, no Price card.
+6. Two computers: change another field of the same job on one while
+   editing on the other; Save keeps both.

@@ -74,6 +74,13 @@ const takesShade = takesFinish
 export interface JobFinish {
   value: Finish
   onChange: (patch: Finish) => void
+  /**
+   * The job-level values there are a place for. Edit job: the stump shade
+   * only (`kondivarv`); a job's own glaze and texture were written into its
+   * description when it was made, so there they are an item's own. Absent:
+   * all three (Add Job).
+   */
+  only?: (keyof Finish)[]
 }
 
 /** Which half of the panel: what is made (left of the chart) or how it is made (right of it). */
@@ -461,7 +468,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
       </div>
 
       {jobFinish && takesFinish(r) && (
-        <ItemMore key={item.id} item={item} job={jobFinish.value}
+        <ItemMore key={item.id} item={item} job={jobFinish.value} jobOnly={jobFinish.only}
           many={editor.kase.items.filter(i => takesFinish(i.restoration ?? 'other')).length > 1}
           onJob={jobFinish.onChange}
           onItem={finish => change({ finish })}
@@ -493,10 +500,12 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
  * With one item there is nothing to share with and no checkbox (an item that
  * still has its own values keeps it, so they can be given back to the job).
  */
-export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen = false }: {
+export function ItemMore({ item, job, jobOnly, many, onJob, onItem, onShare, initialOpen = false }: {
   item: CaseItem
   /** The job's values. */
   job: Finish
+  /** The job-level values there are (JobFinish.only); absent: all three. */
+  jobOnly?: (keyof Finish)[]
   /** Does the case have more than one item that takes these? */
   many: boolean
   onJob: (patch: Finish) => void
@@ -512,6 +521,9 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
   const set = (p: Finish) => (same ? onJob(p) : onItem(cleanFinish({ ...item.finish, ...p })))
   const summary = [value.dieShade, value.glaze ? finishLabel(value.glaze) : null, value.texture ? finishLabel(value.texture) : null]
     .filter(Boolean).join(' · ')
+  // While it follows the job, only what the job has a place for.
+  const shows = (k: keyof Finish) => !same || !jobOnly || jobOnly.includes(k)
+  const hidden = (['dieShade', 'glaze', 'texture'] as const).some(k => !shows(k))
 
   return (
     <div className="rounded-xl border border-ink-faint/30">
@@ -523,7 +535,7 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-4 px-3 pb-3">
-          {(many || !same) && (
+          {(many || !same || !!jobOnly) && (
             <div>
               <label htmlFor={sameId} className="flex items-center gap-2.5 min-h-[44px] text-base text-ink cursor-pointer">
                 <input id={sameId} type="checkbox" className="h-5 w-5 accent-accent" checked={same} onChange={e => onShare(e.target.checked)} />
@@ -532,9 +544,10 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
               <p className="text-sm text-ink-muted">{t('caseEditor.sameForAllItemsHelp')}</p>
             </div>
           )}
-          <StumpShadeRow value={value.dieShade ?? null} onChange={dieShade => set({ dieShade })} />
-          <FinishChips label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={value.glaze ?? null} onChange={glaze => set({ glaze })} />
-          <FinishChips label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={value.texture ?? null} onChange={texture => set({ texture })} />
+          {shows('dieShade') && <StumpShadeRow value={value.dieShade ?? null} onChange={dieShade => set({ dieShade })} />}
+          {shows('glaze') && <FinishChips label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={value.glaze ?? null} onChange={glaze => set({ glaze })} />}
+          {shows('texture') && <FinishChips label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={value.texture ?? null} onChange={texture => set({ texture })} />}
+          {hidden && <p className="text-sm text-ink-muted">{t('caseEditor.jobFinishInDescription')}</p>}
         </div>
       )}
     </div>

@@ -170,8 +170,9 @@ describe('the charts that use it (read from the source)', () => {
   })
   it('the new-job form and the Network order form take a sweep as one change', () => {
     // 2.3.2: the new-job form's case chart sweeps a range and applies it on
-    // release (one Undo step); its 3D view is still this ToothPicker.
-    const wizard = read('../NewJobWizard/steps/StepCase.tsx')
+    // release (one Undo step); its 3D view is still this ToothPicker. The
+    // board is shared with Edit job (case/CaseBoard).
+    const wizard = read('../NewJobWizard/case/CaseBoard.tsx')
     expect(wizard).toContain('onSweep={editor.paintSweep}')
     expect(wizard).toContain('onPaintTeeth={teeth => editor.paintSweep(teeth, teeth[0])}')
     expect(wizard).toContain('<ToothPicker')

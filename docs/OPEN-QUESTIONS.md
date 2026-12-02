@@ -370,3 +370,40 @@ wivo-2.0-spec.md or an approved plan.
       data for the lab rather than health notes, and should go back to
       `patients.read` (a later migration moving the two fields back to
       `patients`, or into a table of their own).
+
+21. **An item added in Edit job is not put into the job's flow** (priority:
+    Edit job on the case editor)
+    - **Context.** A flow job's steps name their items (job_stage
+      `work_item_ids`, sql/159). Add Job builds each item's steps from the
+      template; Edit job never writes the flow (Kevin: "the flow is never
+      dropped or rebuilt by an edit that doesn't touch the flow").
+    - **Built (conservative default).** A new item is saved with no steps,
+      and Edit job says so ("give it steps with Edit flow on the job
+      page"). A removed item's steps stay until Edit flow changes them.
+    - **To decide.** Whether saving Edit job should add the template's
+      steps for a new item (and drop a removed item's undone steps) by
+      itself.
+
+22. **The job's own glaze and texture have no column** (priority: Edit job)
+    - **Context.** Add Job writes the job-level glaze and texture into the
+      description (composeKirjeldus); only the stump shade is a column
+      (`kondivarv`).
+    - **Built (conservative default).** In Edit job, More changes the job's
+      stump shade; glaze and texture are an item's own ("Same for all
+      items" off), stored on the item. The description keeps what Add Job
+      wrote.
+    - **To decide.** Whether glaze and texture should become job columns (a
+      migration), so Edit job can change them for the whole job.
+
+23. **Items made before "Same for all items" keep their differences**
+    (priority: Edit job)
+    - **Context.** Since 2026-11-30 an edit of shade, material, method or
+      machine reaches every item of the same kind that shares it. Jobs made
+      before had no such rule: two crowns, e.max and zirconia.
+    - **Built (conservative default).** When Edit job opens a job, a shared
+      field whose value differs between items is each item's own
+      (`ownWhereDifferent`); items that agree keep sharing, as Add Job made
+      them. Existing items also keep their work type when their material
+      changes.
+    - **To decide.** Nothing, unless Kevin wants Add Job's rule for old jobs
+      too.

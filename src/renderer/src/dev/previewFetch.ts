@@ -6,6 +6,8 @@
  * filtered by `col=eq.x` and `col=in.(a,b)`; RPCs by name; anything else
  * answers empty.
  */
+import { EDIT_JOBS, EDIT_JOB_STAGES } from './previewEditJobs'
+
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
 
@@ -29,7 +31,8 @@ const JOB = {
 }
 
 const ROWS: Record<string, Record<string, unknown>[]> = {
-  jobs: [JOB],
+  // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
+  jobs: [JOB, ...Object.values(EDIT_JOBS)] as unknown as Record<string, unknown>[],
   client_order: [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
   network_client: [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
@@ -53,7 +56,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
     { id: 'm6', order_id: ORDER_ID, from_client: true, body: 'Fits well, the patient is happy.', created_at: day(6, 16, 5), author_id: null, fit_state: 'fitted' },
   ],
   client_order_file: [],
-  job_stage: [],
+  job_stage: EDIT_JOB_STAGES,
   job_share: [],
   payments: [],
   invoices: [],
@@ -75,6 +78,8 @@ const RPC: Record<string, unknown> = {
     { id: 't2', job_id: PREVIEW_JOB_ID, author_id: 'preview-user', author_name: 'Kevin', mine: true, body: 'Thanks, milling tonight.', created_at: day(2, 12, 20), kind: 'comment', job_stage_id: null, is_question: false, mentions: [] },
   ],
   job_files: [],
+  // Edit flow is offered on the flow job (sql/155).
+  may_edit_job_stages: true,
 }
 
 function rowsFor(table: string, params: URLSearchParams): Record<string, unknown>[] {

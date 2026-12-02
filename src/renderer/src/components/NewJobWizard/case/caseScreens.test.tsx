@@ -635,7 +635,7 @@ describe('Add Job, wide: no duplicate, nothing cut', () => {
 
   it('nothing in Add Job\'s case screens is cut with an ellipsis', () => {
     const dir = join(__dirname)
-    for (const f of ['CasePanel.tsx', 'CaseDetails.tsx', 'ToothMenu.tsx', 'ItemFields.tsx', 'CaseRail.tsx', 'QuickJobs.tsx', 'CaseColumns.tsx']) {
+    for (const f of ['CasePanel.tsx', 'CaseDetails.tsx', 'ToothMenu.tsx', 'ItemFields.tsx', 'CaseRail.tsx', 'QuickJobs.tsx', 'CaseColumns.tsx', 'CaseBoard.tsx']) {
       expect(readFileSync(join(dir, f), 'utf8'), f).not.toMatch(/\btruncate\b/)
     }
   })

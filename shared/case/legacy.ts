@@ -9,7 +9,7 @@
  */
 import type { WorkType } from '../pricing/workTypes'
 import { restorationOfType } from './classify'
-import { implantsOf, teethOf } from './ops'
+import { implantsOf, ownWhereDifferent, takesFinish, teethOf } from './ops'
 import { csv } from './teeth'
 import type { CaseItem, CaseMeta, CaseState, Restoration } from './types'
 import { isRestoration, JOINED } from './types'
@@ -63,6 +63,43 @@ export function caseOfJob(job: JobLike, types: readonly WorkType[]): CaseState {
     items: stored.map(i => caseItemOf(i, types)),
     missing: Array.isArray(meta.missing) ? meta.missing.filter((t): t is number => Number.isInteger(t)) : [],
   }
+}
+
+/** A job as Edit job reads it: the case, and the job-level columns an item may lean on. */
+export interface EditableJobLike extends JobLike {
+  varv?: string | null
+}
+
+/**
+ * A job's case as Edit job opens it (Kevin, 2026-12-02: Edit job is Add Job's
+ * case editor). caseOfJob, plus what the old Edit page showed for every item
+ * but kept on the job, so the case editor shows the job as it is:
+ *
+ *   - an item without a material or a machine has the job's (`materjal`,
+ *     `masina`: what its price and cost have always read for it);
+ *   - when no item has a shade, the job's shade (`varv`) is every item's that
+ *     takes one (one shade for the whole job, as the old page asked it);
+ *   - a "Same for all items" field whose value differs from an item sharing
+ *     it is that item's own (ownWhereDifferent).
+ *
+ * Nothing stored is changed: what is added is only what the job already
+ * says. Edit job compares the case with this one, so a job opened and saved
+ * unchanged writes nothing (JobDetail/jobEdit).
+ */
+export function caseForEdit(job: EditableJobLike, types: readonly WorkType[]): CaseState {
+  const base = caseOfJob(job, types)
+  const mat = job.materjal?.trim() || ''
+  const mach = job.masina?.trim() || ''
+  const shade = job.varv?.trim() || ''
+  const anyShade = base.items.some(i => !!i.shade?.base?.trim())
+  const items = base.items.map(i => {
+    const out: CaseItem = { ...i }
+    if (mat && !i.materjal?.trim() && !i.materialId) out.materjal = mat
+    if (mach && !i.masina?.trim()) out.masina = mach
+    if (shade && !anyShade && takesFinish(i.restoration ?? 'other')) out.shade = { ...(i.shade ?? {}), base: shade }
+    return out
+  })
+  return ownWhereDifferent({ ...base, items })
 }
 
 /** `jobs.case_meta` for a case: null when there is nothing to say (an older database is never sent the column). */
