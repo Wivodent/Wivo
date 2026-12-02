@@ -130,7 +130,7 @@ function SelectionPanel({ editor, narrow }: {
     <div className="card p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-lg font-bold text-ink">{t('caseChart.teethHeading', { teeth: teethLabel(sel) })}</h3>
-        <button type="button" onClick={() => editor.setSelection([])} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
+        <button type="button" onClick={() => editor.clearSelection()} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
           aria-label={t('caseEditor.clearSelection')} title={t('caseEditor.clearSelection')}>
           <X size={18} />
         </button>
@@ -153,7 +153,7 @@ function SelectionPanel({ editor, narrow }: {
             <WivoIcon name={RESTORATION_ICON[r]} size={20} /> {restorationLabel(r)}
           </button>
         ))}
-        <button type="button" className={CHIP(false)} onClick={() => editor.commit(markMissing(editor.kase, sel))}>
+        <button type="button" className={CHIP(false)} onClick={() => { editor.commit(markMissing(editor.kase, sel)); editor.clearSelection() }}>
           <WivoIcon name="missing" size={20} /> {t('case.r.missing')}
         </button>
       </div>
@@ -331,7 +331,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         </div>
         {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. Once: on the What half. */}
         {what && (
-          <button type="button" onClick={() => { editor.setActiveId(null); editor.setSelection([]) }} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
+          <button type="button" onClick={() => { editor.setActiveId(null); editor.clearSelection() }} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
             aria-label={t('caseEditor.doneEditing')} title={t('caseEditor.doneEditing')}>
             <X size={18} />
           </button>
@@ -351,12 +351,12 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
                 {x.key === 'implant' ? t('caseChart.implantHere') : t('icon.pontic')}
               </button>
             ))}
-            <button type="button" className={CHIP(false)} onClick={() => { editor.commit(markMissing(editor.kase, here)); editor.setSelection([]) }}>
+            <button type="button" className={CHIP(false)} onClick={() => { editor.commit(markMissing(editor.kase, here)); editor.clearSelection() }}>
               <WivoIcon name="missing" size={18} /> {t('case.r.missing')}
             </button>
             <button type="button" className={`${CHIP(false)} disabled:opacity-40`} disabled={!canTakeOut(editor.kase, item, here)}
               title={canTakeOut(editor.kase, item, here) ? undefined : t('caseChart.bridgeEndsOnly')}
-              onClick={() => { editor.commit(shrinkItem(editor.kase, item.id, here)); editor.setSelection([]) }}>
+              onClick={() => { editor.commit(shrinkItem(editor.kase, item.id, here)); editor.clearSelection() }}>
               {t('caseChart.removeFromItem')}
             </button>
           </div>

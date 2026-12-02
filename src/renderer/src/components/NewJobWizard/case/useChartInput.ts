@@ -1,7 +1,9 @@
 /**
  * How a tooth chart is used, the same on the mouth map and the square chart:
- *   - pointer: a press and release on one tooth is a click (shift: range,
- *     ctrl / cmd: add or take away); pressing and moving across teeth of one
+ *   - pointer: a press and release on one tooth is a click (it adds the
+ *     tooth to the selection or takes it off: toothSelection.ts; shift: a
+ *     range; ctrl / cmd: the same as a click, also with a brush on);
+ *     pressing and moving across teeth of one
  *     jaw sweeps a range, applied on release as ONE change (one Undo);
  *   - right-click, or a long press with a finger or pen, opens the menu;
  *   - `holdToSelect` (the Network order form on a phone): a finger sweeps only

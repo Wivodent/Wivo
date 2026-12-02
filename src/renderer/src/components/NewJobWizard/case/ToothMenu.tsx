@@ -11,12 +11,17 @@
  * this item.
  * A tooth without an item keeps the list: what to make of it first.
  *
+ * Selecting (2.4.1, Kevin 2026-12-02): "Add to selection" (a tooth not
+ * selected yet), "Select from here to…" (the next click ends the range, along
+ * the jaw) and "Select whole arch". First on a tooth without an item; after
+ * the item's own actions on a tooth in one.
+ *
  * A real menu (role="menu"): arrows move, Enter chooses, Escape closes and
  * gives focus back to the tooth. "Copy from…" opens in place rather than
  * as a flyout, so it works the same with a finger and a keyboard.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoveHorizontal, Rows3, SquarePlus } from 'lucide-react'
 import {
   JOINED, ownerOf, ponticsOf, implantsOf, teethOf, teethLabel, restorationLabel, shrinkItem,
   type CaseItem, type CaseState, type Restoration,
@@ -50,6 +55,12 @@ export interface ToothMenuActions {
   removeFromItem?: (itemId: string, teeth: number[]) => void
   /** A 28-tooth chart: show the wisdom teeth for this job. Absent: they show already. */
   showWisdom?: () => void
+  /** Selecting from the menu (toothSelection.ts). Absent: no selection entries (a chart that does not select). */
+  select?: {
+    add: (tooth: number) => void
+    from: (tooth: number) => void
+    arch: (tooth: number) => void
+  }
 }
 
 /** Pontic and "Implant on this tooth" for one tooth of an item, in the order the menu and the panel show them. */
@@ -67,11 +78,13 @@ export function canTakeOut(kase: CaseState, item: CaseItem, teeth: readonly numb
   return !after || teethOf(after).length !== teethOf(item).length
 }
 
-export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
+export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose, actions }: {
   kase: CaseState
   tooth: number
   /** The teeth the menu acts on (the selection, or the tooth). */
   teeth: number[]
+  /** The tooth is in the selection already: no "Add to selection". */
+  selected?: boolean
   x: number
   y: number
   onClose: () => void
@@ -145,6 +158,21 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
       ))}
     </>
   )
+  const selecting = actions.select && (
+    <div role="group" aria-label={t('caseChart.selecting')}>
+      {!selected && (
+        <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.select!.add(tooth))}>
+          <SquarePlus size={18} aria-hidden="true" /> {t('caseChart.addToSelection')}
+        </button>
+      )}
+      <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.select!.from(tooth))}>
+        <MoveHorizontal size={18} aria-hidden="true" /> {t('caseChart.selectFrom')}
+      </button>
+      <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.select!.arch(tooth))}>
+        <Rows3 size={18} aria-hidden="true" /> {t('caseChart.selectArch')}
+      </button>
+    </div>
+  )
   const wisdom = actions.showWisdom && (
     <button type="button" role="menuitem" className={itemCls} onClick={run(actions.showWisdom)}>
       {t('caseChart.showWisdom')}
@@ -157,6 +185,8 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
       <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
         className="fixed z-[80] card p-1.5 shadow-panel max-h-[80vh] overflow-y-auto" style={{ left, top, width: W }}>
         <p className="px-3 pt-1 pb-1.5 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
+        {selecting}
+        {selecting && divider}
         {makeList}
         {missingItem}
         {sources.length > 0 && divider}
@@ -203,6 +233,8 @@ export function ToothMenu({ kase, tooth, teeth, x, y, onClose, actions }: {
         {t('caseChart.removeFromItem')}
       </button>
       {copyFrom}
+      {selecting && divider}
+      {selecting}
 
       {divider}
       <p className="px-3 pt-1 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t('caseChart.changeTo')}</p>

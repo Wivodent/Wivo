@@ -10,8 +10,10 @@
  * step with the implant settings.
  *
  * Two ways of working, on the same screen (item 14):
- *   - SELECT: click / shift-click / drag teeth, then say what they are (the
- *     panel's buttons, or the right-click / long-press menu).
+ *   - SELECT: click teeth (each click adds one, or takes it away again:
+ *     toothSelection.ts), shift-click or drag for a range, then say what they
+ *     are (the panel's buttons, or the right-click / long-press menu). Once
+ *     something is made of them, the selection is empty again.
  *   - A BRUSH: set its options, then click or sweep teeth to paint. The brush
  *     stays until another is chosen.
  */
@@ -26,6 +28,9 @@ import {
   type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
   type Method, type Restoration, type Shade,
 } from '@shared/case'
+import { clickTooth, addTooth, startRange, addArch, type Mods, type ToothSelection } from './toothSelection'
+
+export type { Mods } from './toothSelection'
 
 export type Brush = 'select' | Category
 
@@ -53,8 +58,6 @@ const emptySpec = (restoration: Restoration): BrushSpec => ({
 
 const HISTORY_LIMIT = 100
 
-export interface Mods { shift?: boolean; ctrl?: boolean }
-
 export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }: {
   state: NewJobState
   patch: (p: Partial<NewJobState>) => void
@@ -74,6 +77,8 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [anchor, setAnchor] = useState<number | null>(null)
+  /** The tooth menu's "Select from here to…": the range's first tooth, waiting for the click on its last. */
+  const [rangeFrom, setRangeFrom] = useState<number | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [brush, setBrushState] = useState<Brush>('select')
   const [specs, setSpecs] = useState<Record<Category, BrushSpec>>(() => ({
@@ -148,6 +153,7 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     setBrushState(b)
     brushItem.current = null
     setAnchor(null)
+    setRangeFrom(null)
     if (b !== 'select' && b !== 'bar') setSelection([])
   }, [])
 
@@ -162,8 +168,10 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     const s = { ...caseSpecOf(specs[CATEGORY_OF[restoration]], restoration), ...(extra ?? {}) }
     const r = applyRestoration(kase, teeth, s, { row: chart.row })
     commit(withSharedFields(r.state, r.made, catalog, types), r.made)
+    // Made: the selection is used up (2.4.1); the next click starts a new one.
     setSelection([])
     setAnchor(null)
+    setRangeFrom(null)
     if (r.made[0]) setActiveId(r.made[0])
     return r.made[0] ?? null
   }, [caseSpecOf, specs, kase, commit, chart, catalog, types])
@@ -180,6 +188,8 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     }
     commit(withSharedFields(next, made, catalog, types), made)
     setSelection([])
+    setAnchor(null)
+    setRangeFrom(null)
     if (made[0]) setActiveId(made[0])
   }, [kase, caseSpecOf, specs, commit, chart, catalog, types])
 
@@ -189,19 +199,37 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     return owners.size === 1 ? [...owners][0] : null
   }, [kase])
 
-  const select = useCallback((tooth: number, mods: Mods = {}) => {
-    let next: number[]
-    if (mods.shift && anchor != null && archOf(anchor) === archOf(tooth)) next = chartOrder([...new Set([...selection, ...span(anchor, tooth)])])
-    else if (mods.shift || mods.ctrl) next = selection.includes(tooth) ? selection.filter(t => t !== tooth) : chartOrder([...selection, tooth])
-    else next = selection.length === 1 && selection[0] === tooth ? [] : [tooth]
-    setSelection(next)
-    setAnchor(tooth)
-    setActiveId(ownerOfSelection(next))
-  }, [anchor, selection, ownerOfSelection])
+  /** The selection, its anchor and a waiting range, as one; the panel follows the item every selected tooth is in. */
+  const take = useCallback((next: ToothSelection) => {
+    setSelection(next.selection)
+    setAnchor(next.anchor)
+    setRangeFrom(next.rangeFrom)
+    setActiveId(ownerOfSelection(next.selection))
+  }, [ownerOfSelection])
+  const now = useMemo<ToothSelection>(() => ({ selection, anchor, rangeFrom }), [selection, anchor, rangeFrom])
+
+  /** A click on a tooth while selecting: it goes in, or out if it was in (toothSelection.ts). */
+  const select = useCallback((tooth: number, mods: Mods = {}) => take(clickTooth(now, tooth, mods)), [take, now])
+
+  /** The tooth menu: "Add to selection", "Select from here to…", "Select whole arch". */
+  const addToSelection = useCallback((tooth: number) => take(addTooth(now, tooth)), [take, now])
+  const selectFrom = useCallback((tooth: number) => take(startRange(now, tooth)), [take, now])
+  const selectArch = useCallback((tooth: number) => take(addArch(now, chart.row(archOf(tooth)))), [take, now, chart])
+
+  /** Cancel a waiting "Select from here to…": the teeth chosen so far stay. */
+  const cancelRange = useCallback(() => setRangeFrom(null), [])
+
+  /** Let go of the selection (Clear, Escape), and of a waiting "Select from here to…". */
+  const clearSelection = useCallback(() => {
+    setSelection([])
+    setAnchor(null)
+    setRangeFrom(null)
+  }, [])
 
   /** One tooth with the brush on (click, keyboard, 3D). */
   const paintTooth = useCallback((tooth: number, mods: Mods = {}) => {
-    if (brush === 'select' || mods.ctrl) { select(tooth, mods); return }
+    // Ctrl-click selects with a brush on too; so does the click that ends "Select from here to…".
+    if (brush === 'select' || mods.ctrl || rangeFrom != null) { select(tooth, mods); return }
     const b = specs[brush]
     const r = b.restoration
     const current = brushItem.current ? kase.items.find(i => i.id === brushItem.current) ?? null : null
@@ -241,11 +269,12 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
       return
     }
     brushItem.current = applyTo([tooth], r)
-  }, [brush, specs, kase, select, commit, applyTo, anchor, chart])
+  }, [brush, specs, kase, select, commit, applyTo, anchor, rangeFrom, chart])
 
   /** A sweep (drag) across teeth, as one change. `adding` false when it started on a tooth already painted. */
   const paintSweep = useCallback((teeth: number[], startTooth: number) => {
     if (teeth.length === 0) return
+    setRangeFrom(null)
     if (brush === 'select') {
       const removing = selection.includes(startTooth) && teeth.length > 1
       const next = removing ? selection.filter(t => !teeth.includes(t)) : chartOrder([...new Set([...selection, ...teeth])])
@@ -277,7 +306,8 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   return {
     kase, commit, undo, redo, canUndo: past.length > 0, canRedo: future.length > 0,
     chart, showWisdom, setShowWisdom,
-    selection, setSelection, anchor, activeId, setActiveId, active,
+    selection, setSelection, clearSelection, anchor, rangeFrom, activeId, setActiveId, active,
+    addToSelection, selectFrom, selectArch, cancelRange, takeSelection: take,
     brush, setBrush, spec, specs, setBrushSpec, caseSpecOf,
     applyTo, applyMany, select, paintTooth, paintSweep,
     typeLocked, lockType, isOverlay: (r: Restoration) => OVERLAY.has(r),

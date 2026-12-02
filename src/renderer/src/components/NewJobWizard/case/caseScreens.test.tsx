@@ -13,6 +13,7 @@ import {
 import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
 import { t } from '@/lib/i18n'
+import { en } from '@shared/i18n/en'
 
 const TYPES = [
   { nimi: 'Kroon', hex: '#111', hind: 300 }, { nimi: 'Sild', hex: '#222', liik: 'bridge', hind: 250 },
@@ -89,6 +90,30 @@ const stepProps = (state: NewJobState) => ({
 })
 
 describe('step 2 — Teeth & work', () => {
+  it('the selection bar above the map (2.4.1): nothing yet, then "Selected: 16, 14 · Clear"; Clear only in the bar', () => {
+    const empty = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    expect(empty).toContain('data-selection-bar')
+    expect(empty).toContain(t('caseChart.noneSelected'))
+    // The bar comes before the map.
+    expect(empty.indexOf('data-selection-bar')).toBeLessThan(empty.indexOf('data-chart="mouth-map"'))
+    // No Clear in the toolbar any more: one Clear, in the bar, when there is something to clear.
+    expect(empty).not.toContain(`>${t('caseEditor.clear')}</button>`)
+    const picked = renderToStaticMarkup(<StepCase {...stepProps({ ...stateWith(EMPTY_CASE), selectTeeth: [14, 16] })} />)
+    expect(picked).toContain(t('caseChart.selectedTeeth'))
+    expect(picked).toMatch(/tabular-nums font-bold[^>]*>16, 14</)
+    expect(picked).toMatch(new RegExp(`</svg> ${t('caseEditor.clear')}</button>`))
+    expect(picked.match(new RegExp(`> ?${t('caseEditor.clear')}</button>`, 'g'))).toHaveLength(1)
+  })
+
+  it('the help says a click adds a tooth and a second click takes it off (under the map, and the start card)', () => {
+    const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
+    expect(html).toContain(t('caseEditor.selectHint'))
+    expect(html).toContain(t('caseEditor.tipClick'))
+    expect(html).toContain(t('caseEditor.tipMenu').replace(/"/g, '&quot;'))
+    expect(en['caseEditor.tipClick']).toMatch(/every click adds one, a second click takes it off/)
+    expect(en['caseEditor.selectHint']).toMatch(/click a selected tooth to take it off/)
+  })
+
   it('an empty case: the rail (with Quick jobs at its foot), the chart and the start help', () => {
     const html = renderToStaticMarkup(<StepCase {...stepProps(stateWith(EMPTY_CASE))} />)
     // The clinic's chart is 28 teeth: no wisdom teeth; the mouth map's art and numbers.
@@ -511,11 +536,47 @@ describe('the menu and Case details', () => {
     expect(middle).toMatch(new RegExp(`disabled=""[^>]*>${t('caseChart.removeFromItem')}`))
   })
 
+  it('a pontic the bridge rule made (14 and 16 chosen, 15 between): the menu on 15 offers Pontic, ticked; pressed, 15 is an abutment and the toggle unticked', async () => {
+    const { togglePontic, ponticsOf } = await import('@shared/case')
+    const c = applyRestoration(EMPTY_CASE, [14, 16], { restoration: 'bridge', too: 'Sild' }).state
+    expect(ponticsOf(c.items[0])).toEqual([15])
+    const menu = (k: CaseState) => renderToStaticMarkup(<ToothMenu kase={k} tooth={15} teeth={[15]} x={10} y={10} onClose={() => {}} actions={noop} />)
+    const ticked = (html: string) => new RegExp(`role="menuitemcheckbox" aria-checked="(true|false)"[^>]*>(?:(?!</button>).)*${t('icon.pontic')}`).exec(html)?.[1]
+    expect(ticked(menu(c))).toBe('true')
+    // What the toggle runs (StepCase, the phone, the Network form: togglePontic on the tooth).
+    const after = togglePontic(c, 15)
+    expect(ponticsOf(after.items[0])).toEqual([])
+    expect(ticked(menu(after))).toBe('false')
+  })
+
   it('an implant bridge: "Implant on this tooth" before Pontic', () => {
     const c = applyRestoration(EMPTY_CASE, [34, 35, 36], { restoration: 'implant_bridge', too: 'Sild' }).state
     const html = renderToStaticMarkup(<ToothMenu kase={c} tooth={35} teeth={[35]} x={10} y={10} onClose={() => {}} actions={noop} />)
     expect(at(html, t('caseChart.implantHere'))).toBeLessThan(at(html, t('icon.pontic')))
     expect(at(html, t('icon.pontic'))).toBeLessThan(at(html, t('caseChart.changeTo')))
+  })
+
+  it('selecting from the menu (2.4.1): first on a tooth without an item; "Add to selection" only for a tooth not selected yet', () => {
+    const select = { add: () => {}, from: () => {}, arch: () => {} }
+    const html = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={14} teeth={[14]} x={10} y={10} onClose={() => {}} actions={{ ...noop, select }} />)
+    const order = [t('caseChart.addToSelection'), t('caseChart.selectFrom'), t('caseChart.selectArch'), t('case.r.crown')]
+    const places = order.map(x => at(html, x))
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+    const selected = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={14} teeth={[14, 15]} selected x={10} y={10} onClose={() => {}} actions={{ ...noop, select }} />)
+    expect(selected).not.toContain(t('caseChart.addToSelection'))
+    expect(selected).toContain(t('caseChart.selectFrom'))
+    expect(selected).toContain(t('caseChart.selectArch'))
+    // A chart that does not select (no select actions): none of them.
+    const none = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={14} teeth={[14]} x={10} y={10} onClose={() => {}} actions={noop} />)
+    expect(none).not.toContain(t('caseChart.selectFrom'))
+  })
+
+  it("selecting from the menu on a tooth in an item: after the item's own actions (Kevin, 2026-11-30), before Change to…", () => {
+    const select = { add: () => {}, from: () => {}, arch: () => {} }
+    const html = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={24} teeth={[24]} x={10} y={10} onClose={() => {}} actions={{ ...noop, select }} />)
+    const order = [t('icon.pontic'), t('caseChart.removeFromItem'), t('caseChart.addToSelection'), t('caseChart.selectArch'), t('caseChart.changeTo')]
+    const places = order.map(x => at(html, x))
+    expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 
   it('a tooth without an item keeps the list: what to make of it first', () => {

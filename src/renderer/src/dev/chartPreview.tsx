@@ -34,6 +34,9 @@ import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { useCaseEditor, type Brush } from '../components/NewJobWizard/case/useCaseEditor'
+import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
+import { ToothMenu } from '../components/NewJobWizard/case/ToothMenu'
+import { clickTooth, startRange, NO_SELECTION } from '../components/NewJobWizard/case/toothSelection'
 import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
 import { useCaseCatalog, useWorkTypes } from '@/stores/useSettings'
@@ -69,7 +72,19 @@ interface Preview {
    * Case details around the chart, at the window's width (wide from 1280 px).
    * Not drawn: the chart's toolbar and legend, and the flow under it.
    */
-  addJob?: { brush?: Brush }
+  addJob?: {
+    brush?: Brush
+    /** Teeth clicked in this order, as a person would (toothSelection clickTooth). */
+    clicks?: number[]
+    /** Then this made of them (the panel's button). */
+    make?: Restoration
+    /** After the clicks, the tooth menu's "Select from here to…" from this tooth (waiting for its last, unless rangeTo). */
+    rangeFrom?: number
+    /** Then this tooth clicked: the range's last. */
+    rangeTo?: number
+    /** The tooth menu open on this tooth. */
+    menu?: number
+  }
   /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open. */
   patient?: { tooth?: number }
 }
@@ -135,6 +150,11 @@ export const PREVIEWS: Record<string, Preview> = {
   'addjob-item': { title: 'Add Job, wide: the crown open: what on the left, how on the right', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-tooth': { title: 'Add Job, wide: tooth 11 of the implant bridge: its options and the kind on the left', kase: TEST_JOB, mode: 28, selection: [11], addJob: {} },
   'addjob-brush': { title: 'Add Job, wide: the bridge brush: its kinds on the left, material and shade on the right', kase: TEST_JOB, mode: 28, addJob: { brush: 'bridge' } },
+  'addjob-clicked': { title: 'Add Job (2.4.1): 14 clicked, then 16: both selected, in the bar above the map', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [14, 16] } },
+  'addjob-bridge-made': { title: 'Add Job (2.4.1): 14 and 16 clicked, Bridge: 14–16 with 15 the pontic; the selection is empty again', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [14, 16], make: 'bridge' } },
+  'addjob-range': { title: 'Add Job (2.4.1): 36 clicked, then the menu: "Select from here to…" on 13, waiting for the last tooth', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [36], rangeFrom: 13 } },
+  'addjob-range-done': { title: 'Add Job (2.4.1): 36, then "Select from here to…" 13 and 23 clicked: 13–23 across the midline, 36 kept', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [36], rangeFrom: 13, rangeTo: 23 } },
+  'addjob-menu': { title: 'Add Job (2.4.1): the tooth menu on 16 with 14 selected: Add to selection, Select from here to…, Select whole arch', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [14], menu: 16 } },
   'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
@@ -286,6 +306,22 @@ function AddJobPreview({ p }: { p: Preview }) {
     if (p.addJob?.brush) editor.setBrush(p.addJob.brush)
     if (p.selection) editor.setSelection(p.selection)
     if (p.editing != null) editor.setActiveId(p.kase.items[p.editing]?.id ?? null)
+    const a = p.addJob
+    if (a?.clicks) {
+      // As a person would: clicked one by one, by the same rules the chart uses (toothSelection).
+      let sel = a.clicks.reduce((s, tooth) => clickTooth(s, tooth), NO_SELECTION)
+      if (a.rangeFrom != null) sel = startRange(sel, a.rangeFrom)
+      if (a.rangeTo != null) sel = clickTooth(sel, a.rangeTo)
+      if (a.make) editor.applyTo(sel.selection, a.make)
+      else editor.takeSelection(sel)
+    }
+  }, [])
+  // The tooth menu: a right-click opens it, as on step 2 (a state may open it on a tooth to start with).
+  const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    if (p.addJob?.menu == null) return
+    const r = document.querySelector(`[data-case-fdi="${p.addJob.menu}"]`)?.getBoundingClientRect()
+    if (r) setMenu({ tooth: p.addJob.menu, x: r.left + r.width / 2, y: r.bottom })
   }, [])
   const kase = editor.kase
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
@@ -306,9 +342,19 @@ function AddJobPreview({ p }: { p: Preview }) {
         </SectionCard>
       }
       chart={<>
-        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.anchor} activeId={editor.activeId} mirror={false}
-          chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep} onMenu={() => {}} />
+        <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+        <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId} mirror={false}
+          chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep} onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
         <p className="min-h-[1.5rem] text-base text-page-muted">{t('caseEditor.selectHint')}</p>
+        {menu && (
+          <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} onClose={() => setMenu(null)}
+            teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}
+            actions={{
+              make: (teeth, r) => editor.applyTo(teeth, r), missing: () => {}, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {},
+              edit: id => editor.setActiveId(id), removeItem: () => {}, clear: () => {},
+              select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
+            }} />
+        )}
       </>}
     />
   )

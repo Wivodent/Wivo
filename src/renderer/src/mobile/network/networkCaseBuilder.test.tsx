@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { EMPTY_CASE, applyRestoration } from '@shared/case'
 import type { CatalogueItem } from '@shared/network/order'
 import { t } from '@/lib/i18n'
+import { en } from '@shared/i18n/en'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
 
 const catalog = [
@@ -19,6 +20,16 @@ describe('the Network case builder', () => {
     // Quick jobs open from the rail (a sheet on the phone): the button, not the tiles.
     expect(html).toContain(`aria-haspopup="dialog" aria-expanded="false" title="${t('quickJob.title')}"`)
     expect(html).not.toContain('All-on-4')
+  })
+
+  it('the selection bar above the chart and the help (2.4.1): a tap adds a tooth, a second tap takes it off', () => {
+    const html = renderToStaticMarkup(<NetworkCaseBuilder catalog={catalog} kase={EMPTY_CASE} onChange={() => {}} />)
+    expect(html).toContain('data-selection-bar')
+    expect(html).toContain(t('caseChart.noneSelected'))
+    expect(html.indexOf('data-selection-bar')).toBeLessThan(html.indexOf('data-case-fdi='))
+    expect(html).toContain(t('networkCase.help'))
+    expect(html).toContain(t('networkCase.holdHint'))
+    expect(en['networkCase.holdHint']).toMatch(/tap a selected tooth to take it off/)
   })
 
   it('the receiving clinic tooth chart: 32 when it chose 32; a case with a wisdom tooth always shows all 32', () => {

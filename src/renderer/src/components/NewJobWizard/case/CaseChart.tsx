@@ -15,7 +15,7 @@ export interface CaseChartProps {
   kase: CaseState
   colors: Map<string, string>
   selection: readonly number[]
-  /** The bridge brush's first tooth, waiting for the second. */
+  /** The bridge brush's first tooth waiting for the second, or "Select from here to…" waiting for its last (drawn pulsing). */
   anchor: number | null
   activeId: string | null
   mirror: boolean
