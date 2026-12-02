@@ -63,6 +63,8 @@ const wivoAPI = {
   checkNow: (): Promise<void> => ipcRenderer.invoke('wivo:check-now'),
   /** Which installer this is and where its updates come from (docs/RELEASE.md). */
   updateInfo: (): Promise<UpdateInfo> => ipcRenderer.invoke('wivo:update-info'),
+  /** This installation's random id (userData) and the platform, for Settings -> Devices (sql/169). */
+  installation: (): Promise<{ id: string | null; platform: string }> => ipcRenderer.invoke('wivo:installation'),
   /** The minimum version from the signed release list, and whether this build is below it (main/releaseMinimum.ts). From 2.2.1. */
   releaseMinimum: (): Promise<ReleaseMinimum> => ipcRenderer.invoke('wivo:release-minimum'),
   onReleaseMinimum: (cb: (m: ReleaseMinimum) => void): (() => void) => subscribe<ReleaseMinimum>('wivo:release-minimum', cb),

@@ -40,6 +40,11 @@ const SHOTS = [
   { name: 'settings-search', query: '?page=settings&theme=contrast', steps: [], type: ['input[type=search]', 'vat'], scroll: 'main .overflow-y-auto' },
   { name: 'payexport-light', query: '?page=payexport&theme=hele', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
   { name: 'payexport-contrast', query: '?page=payexport&theme=contrast', steps: ['Tehnik'], dialog: true, scroll: '[data-pay-download] .card' },
+  // Settings -> Devices (sql/169): the owner's list, a wide window and a phone's width.
+  { name: 'devices-light', query: '?page=settings&theme=hele', steps: [/^Devices/], size: [1440, 900] },
+  { name: 'devices-contrast', query: '?page=settings&theme=contrast', steps: [/^Devices/], size: [1440, 900] },
+  { name: 'devices-phone-light', query: '?page=settings&theme=hele', steps: [/^Devices/], size: [390, 844], mobile: true },
+  { name: 'devices-phone-contrast', query: '?page=settings&theme=contrast', steps: [/^Devices/], size: [390, 844], mobile: true },
   // The Mouth map dialog (2026-12-02): as the window shows it, a desktop, a laptop and a phone.
   { name: 'mouthmap-desktop', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1920, 1080] },
   { name: 'mouthmap-laptop', query: '?theme=contrast', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },

@@ -19,6 +19,7 @@ import { MobileSettings } from './MobileSettings'
 import { PhoneVersionGuard } from './PhoneVersionGuard'
 import { PushTurnOnNotice } from './PushTurnOnNotice'
 import { useWhatsNew } from '../components/WhatsNew'
+import { DeviceReporter } from '../lib/devices'
 import { t } from '@/lib/i18n'
 
 export function MobileApp() {
@@ -49,6 +50,7 @@ export function MobileApp() {
   return (
     <div className="theme-page min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <PhoneVersionGuard />
+      <DeviceReporter />
       <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-chrome-faint/20 bg-chrome text-chrome-text px-3 py-2"
         style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         {route.name === 'home' ? (

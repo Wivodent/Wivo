@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MyFeedback } from './Feedback/Feedback'
-import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText
+import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText, MonitorSmartphone
 } from 'lucide-react'
 import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES } from '../stores/useSettings'
 import { NotificationChannels } from './Settings/NotificationChannels'
@@ -33,6 +33,8 @@ import type { PipelineStage } from '../config/pipeline'
 import { LicenseSection } from './Settings/LicenseSection'
 import { UpdateSection } from './Settings/UpdateSection'
 import { DatabaseUpdatesSection } from './Settings/DatabaseUpdatesSection'
+import { DevicesSection } from './Settings/DevicesSection'
+import { isOrgAdmin } from '../lib/devices'
 import { PublicServicesSection } from './Settings/PublicServicesSection'
 import { EmailSection } from './Settings/EmailSection'
 import { slugify } from '@shared/portal/publicService'
@@ -65,7 +67,7 @@ const STAGE_PALETTE = [
   '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#64748B', '#0E1116'
 ]
 
-export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'juhtum' | 'litsents' | 'avalik' | 'broneering' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi'
+export type GroupKey = 'home' | 'maksud' | 'profiil' | 'turvalisus' | 'kliinik' | 'kasutajaliides' | 'etapid' | 'masinad' | 'hinnad' | 'kalender' | 'valikud' | 'juhtum' | 'litsents' | 'avalik' | 'broneering' | 'epost' | 'arved' | 'andmebaas' | 'partnerlused' | 'auditilogi' | 'seadmed'
 
 // Personal preferences vs clinic configuration.
 //
@@ -111,6 +113,8 @@ const NAV_GROUPS: { title: string; items: { key: GroupKey; label: string; icon: 
       // memory. Memory is wrong, and the way it is wrong is a feature that
       // quietly keeps its data on one computer.
       { key: 'andmebaas', label: t('settingsPage.database'), icon: Database },
+      // Every installation of the clinic, for the owner and admins (sql/169).
+      { key: 'seadmed', label: t('devices.title'), icon: MonitorSmartphone },
     ]
   },
   {
@@ -1516,6 +1520,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
       : !groupInLicence(k) ? false
       : PERSONAL_GROUPS.includes(k) ? true
       : k === 'etapid' ? can('pipeline.write')
+        // The device list is the owner's and the admins' only (sql/169 reads it so too).
+        : k === 'seadmed' ? isOrgAdmin(auth)
         : can('settings.read')
 
   /** The heading of an open group: the menu's name for it. */
@@ -1787,6 +1793,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
         {activeGroup === 'litsents' && <DatabaseUpdatesSection />}
 
         {activeGroup === 'andmebaas' && <MigrationStatus />}
+
+        {activeGroup === 'seadmed' && <DevicesSection />}
 
         {activeGroup === 'epost' && <EmailSection onOpenInvoices={() => setGroup('arved')} />}
         {/* Settings → Invoices: language, numbering, VAT and terms, VAT exempt, the clinic's details, the e-mail's letter. */}

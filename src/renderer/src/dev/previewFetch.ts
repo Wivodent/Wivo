@@ -10,6 +10,8 @@ const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
 
 export const PREVIEW_JOB_ID = 'job-tf-001'
+/** The preview's own installation (Settings -> Devices marks it "This device"). */
+export const PREVIEW_DEVICE_ID = '6f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f'
 const ORDER_ID = 'order-tf-001'
 
 const JOB = {
@@ -57,6 +59,14 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   invoices: [],
   patients: [],
   customers: [{ id: 'cust-oz', nimi: 'Ozola Dental' }],
+  // Settings -> Devices (sql/169): made up, newest seen first; d-reception is "This device" (dev/jobPreview).
+  app_device_seen: [
+    { id: PREVIEW_DEVICE_ID, kind: 'desktop', version: '2.4.1', build: 'dentiks', update_source: 'github.com/Wivodent/wivo-dentiks-releases', platform: 'win32', name: 'Reception PC', first_seen_at: day(-40, 8, 2), last_seen_at: day(8, 9, 41) },
+    { id: 'd-gary-phone', kind: 'phone', version: '2.4.1', build: 'web', update_source: null, platform: 'ios', name: null, first_seen_at: day(-30, 19, 5), last_seen_at: day(8, 9, 12) },
+    { id: 'd-milling', kind: 'desktop', version: '2.4.1', build: 'dentiks', update_source: 'github.com/Wivodent/wivo-dentiks-releases', platform: 'win32', name: 'Milling room', first_seen_at: day(-40, 8, 30), last_seen_at: day(8, 7, 55) },
+    { id: 'd-design', kind: 'desktop', version: '2.4.0', build: 'dentiks', update_source: 'github.com/Wivodent/wivo-dentiks-releases', platform: 'win32', name: null, first_seen_at: day(-38, 10, 0), last_seen_at: day(5, 17, 20) },
+    { id: 'd-tech-phone', kind: 'phone', version: '2.3.2', build: 'web', update_source: null, platform: 'android', name: null, first_seen_at: day(-20, 12, 0), last_seen_at: day(1, 15, 3) },
+  ],
 }
 
 const RPC: Record<string, unknown> = {

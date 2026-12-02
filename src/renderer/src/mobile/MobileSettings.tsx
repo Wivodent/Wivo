@@ -12,6 +12,7 @@ import { syncPushSubscription, enablePush, disablePush, needsHomeScreen, forgetP
 import { SoundSection } from '../components/Settings/SoundSection'
 import { NotificationChannels } from '../components/Settings/NotificationChannels'
 import { SecuritySection } from '../components/Settings/SecuritySection'
+import { DevicesSection } from '../components/Settings/DevicesSection'
 import { describeError } from '../components/Patients/errors'
 import { t, lang, setLang, type Lang } from '@/lib/i18n'
 import { useSettings, THEMES, MAIN_THEMES } from '../stores/useSettings'
@@ -75,6 +76,8 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
       )}
 
       <SecuritySection />
+      {/* The owner's and admins' list of the clinic's installations (sql/169); nothing for anyone else. */}
+      <DevicesSection />
       {/* Which build this is: shown only (lib/buildInfo). */}
       <p className="text-center text-[11px] text-page-muted">{versionLine('Wivo', __APP_VERSION__)}</p>
 

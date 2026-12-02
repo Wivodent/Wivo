@@ -289,6 +289,9 @@ const SAMPLE_OVERRIDE: Record<string, unknown> = {
   'client_order_message.from_client': true,
   // sql/148: at least one recipient.
   'invoice_send_log.recipients': ['someone@example.com'],
+  // sql/169: a version and a build id, as their patterns accept them.
+  'app_device_seen.version': '2.4.0',
+  'app_device_seen.build': 'dentiks',
 }
 
 /**

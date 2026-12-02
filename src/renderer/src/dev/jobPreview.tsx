@@ -8,7 +8,7 @@
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
  */
-import { installPreviewFetch, PREVIEW_JOB_ID } from './previewFetch'
+import { installPreviewFetch, PREVIEW_JOB_ID, PREVIEW_DEVICE_ID } from './previewFetch'
 import '../styles/index.css'
 
 installPreviewFetch()
@@ -18,6 +18,8 @@ document.documentElement.dataset.theme = theme
 // The settings store applies its own theme when it loads (stores/useSettings): give it this one.
 try {
   localStorage.setItem('wivo_lang', 'en')
+  // Settings -> Devices: this browser is the made-up "Reception PC".
+  localStorage.setItem('wivo.installation-id', PREVIEW_DEVICE_ID)
   const saved = JSON.parse(localStorage.getItem('wivo_settings_v2') ?? '{}') as Record<string, unknown>
   localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, teema: theme }))
 } catch { /* private window */ }

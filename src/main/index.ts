@@ -17,6 +17,7 @@ import { trackDownloads, mainBusy } from './busy'
 import { initSentryMain } from './sentry'
 import { chromiumLocaleFor, rememberedLanguage, rememberLanguage } from './uiLanguage'
 import { externalAllowed, isAppUrl } from './navigation'
+import { installationId } from './installationId'
 
 // Force 24-hour clock in all Chromium form controls (datetime-local, time)
 // Test mode (`npm run dev:test`) keeps everything in its own folder: the
@@ -193,6 +194,8 @@ app.whenReady().then(async () => {
   // Reported by the renderer on every boot; applies to Chromium's own
   // controls from the next launch. See src/main/uiLanguage.ts.
   ipcMain.handle('wivo:ui-language', (_e, lang: string) => rememberLanguage(lang))
+  // Settings -> Devices (sql/169): this installation's random id, and the platform.
+  ipcMain.handle('wivo:installation', () => ({ id: installationId(app.getPath('userData')), platform: process.platform }))
   registerWatchFolder()
 
   /**

@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react'
+import { DeviceReporter } from './lib/devices'
 import type { WizardPatient } from '@shared/wizard'
 import { isMenuPlace } from '@shared/permissions'
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
@@ -683,6 +684,8 @@ export default function App() {
             <RatingsLicenceSync />
             <UiPrefsSync />
             <LanguageSync />
+            {/* Settings -> Devices (sql/169): this installation says it is running. */}
+            <DeviceReporter />
             {/* ONE subscription to the updater for the whole app. The sidebar
                 footer and the toast both read from here; two separate mounts
                 used to mean two sets of polls and two IPC listeners that could

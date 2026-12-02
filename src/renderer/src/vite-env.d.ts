@@ -59,6 +59,8 @@ interface Window {
     checkNow: () => Promise<void>
     /** Where this installer's updates come from (docs/RELEASE.md). Older preloads lack it. */
     updateInfo?: () => Promise<import('../../types/update').UpdateInfo>
+    /** This installation's random id and the platform, for Settings -> Devices (sql/169). Older preloads lack it. */
+    installation?: () => Promise<{ id: string | null; platform: string }>
     /** The minimum version from the signed release list (main/releaseMinimum.ts). From 2.2.1. */
     releaseMinimum?: () => Promise<import('../../types/update').ReleaseMinimum>
     onReleaseMinimum?: (cb: (m: import('../../types/update').ReleaseMinimum) => void) => () => void

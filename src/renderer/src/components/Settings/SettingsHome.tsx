@@ -19,7 +19,7 @@
 import { useMemo, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { Search, Building2, Users, KeyRound, CalendarClock, Palette, Package, FileText, Coins, Euro, Globe, Network,
-  CalendarCheck, Mail, Handshake, Smartphone, ScrollText, Database, User, ShieldCheck, LifeBuoy, Lightbulb } from 'lucide-react'
+  CalendarCheck, Mail, Handshake, Smartphone, ScrollText, Database, User, ShieldCheck, LifeBuoy, Lightbulb, MonitorSmartphone } from 'lucide-react'
 import type { ViewMode } from '../../types/view'
 import type { GroupKey } from '../SettingsPage'
 import { useAuth } from '../../context/AuthContext'
@@ -187,6 +187,7 @@ export function SettingsHome({ allowed, onOpenGroup, onOpenView, onOpenCatalogue
       icon: { line: Smartphone }, tone: 'teal' as const, onClick: () => setPhones(true) } : null,
     g('auditilogi', t('audit.auditLog'), t('settingsHome.auditDesc'), { section: 'app', keywords: t('settingsHome.kwAudit'), icon: { line: ScrollText }, tone: 'slate' }),
     g('andmebaas', t('settingsPage.database'), t('settingsHome.databaseDesc'), { section: 'app', keywords: t('settingsHome.kwDatabase'), icon: { line: Database }, tone: 'slate' }),
+    g('seadmed', t('devices.title'), t('settingsHome.devicesDesc'), { section: 'app', keywords: t('settingsHome.kwDevices'), icon: { line: MonitorSmartphone }, tone: 'sky' }),
     g('profiil', t('settingsPage.profile'), t('settingsHome.profileDesc'), { section: 'app', keywords: t('settingsHome.kwProfile'), icon: { line: User }, tone: 'indigo' }),
     g('turvalisus', t('security.title'), t('settingsHome.securityDesc'), { section: 'app', keywords: t('settingsHome.kwSecurity'), icon: { line: ShieldCheck }, tone: 'emerald' }),
     contactHref ? { key: 'contact', section: 'app' as const, title: t('settingsHome.contact'), desc: t('settingsHome.contactDesc'), keywords: '', icon: { line: LifeBuoy }, tone: 'rose' as const, href: contactHref } : null,
