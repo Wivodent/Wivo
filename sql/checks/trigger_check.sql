@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 87.
+-- Expected rows: 89.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -77,11 +77,13 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.network_client.network_client_customer_country', 'CREATE TRIGGER network_client_customer_country AFTER INSERT OR UPDATE OF customer_id, country ON public.network_client FOR EACH ROW EXECUTE FUNCTION network_client_customer_country()'),
     ('trigger', 'public.network_client.network_client_relink_jobs', 'CREATE TRIGGER network_client_relink_jobs AFTER UPDATE OF customer_id ON public.network_client FOR EACH ROW EXECUTE FUNCTION network_client_relink_jobs()'),
     ('trigger', 'public.network_client.network_client_state_notices', 'CREATE TRIGGER network_client_state_notices AFTER UPDATE OF state ON public.network_client FOR EACH ROW EXECUTE FUNCTION network_client_state_notices()'),
+    ('trigger', 'public.patient_consents.patient_consents_guard', 'CREATE TRIGGER patient_consents_guard BEFORE INSERT OR DELETE OR UPDATE ON public.patient_consents FOR EACH ROW EXECUTE FUNCTION patient_consents_guard()'),
     ('trigger', 'public.patient_health.audit_patient_health', 'CREATE TRIGGER audit_patient_health AFTER INSERT OR UPDATE ON public.patient_health FOR EACH ROW EXECUTE FUNCTION audit_patient_health()'),
     ('trigger', 'public.patient_health.patient_health_guard', 'CREATE TRIGGER patient_health_guard BEFORE INSERT OR UPDATE ON public.patient_health FOR EACH ROW EXECUTE FUNCTION patient_health_guard()'),
     ('trigger', 'public.patient_teeth.audit_patient_tooth', 'CREATE TRIGGER audit_patient_tooth AFTER INSERT OR DELETE OR UPDATE ON public.patient_teeth FOR EACH ROW EXECUTE FUNCTION audit_patient_tooth()'),
     ('trigger', 'public.patients.audit_patient_change', 'CREATE TRIGGER audit_patient_change AFTER INSERT OR DELETE OR UPDATE ON public.patients FOR EACH ROW EXECUTE FUNCTION audit_patient_change()'),
     ('trigger', 'public.patients.patients_health_route', 'CREATE TRIGGER patients_health_route BEFORE INSERT OR UPDATE ON public.patients FOR EACH ROW EXECUTE FUNCTION patients_health_route()'),
+    ('trigger', 'public.patients.patients_preferred_doctor_check', 'CREATE TRIGGER patients_preferred_doctor_check BEFORE INSERT OR UPDATE ON public.patients FOR EACH ROW EXECUTE FUNCTION patients_preferred_doctor_check()'),
     ('trigger', 'public.profiles.audit_role_change', 'CREATE TRIGGER audit_role_change AFTER UPDATE OF role, org_role ON public.profiles FOR EACH ROW EXECUTE FUNCTION audit_role_change()'),
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),

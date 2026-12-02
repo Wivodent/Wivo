@@ -15,8 +15,12 @@
  * that only carries the name) is left out. Another patient with the same name
  * must never be in someone's copy.
  *
- * In the copy: personal data, jobs (date, references, work, teeth, material,
- * shade, status, made by, price), visits with their notes, consents, health
+ * In the copy: personal data (sex, language and the preferred doctor too,
+ * sql/181), jobs (date, references, work, teeth, material,
+ * shade, status, made by, price), visits with their notes and teeth (sql/182),
+ * consents (marketing, and the whole consent history of sql/180: the day,
+ * the consent, given or withdrawn, how, and when it was recorded; never who
+ * recorded it, the clinic's), health
  * notes (from patient_health, for someone with patients.health, sql/179;
  * otherwise the copy says they are left out), the patient's general notes (the dated ones and the free text,
  * Kevin 2026-12-01), invoices and payments, files. Never: pay, costs (lab
@@ -29,8 +33,9 @@ import { format } from 'date-fns'
 import { teethLabel, parseTeeth } from '@shared/case'
 import { translate, type Lang, type MessageKey } from '@shared/i18n'
 import type { Job, WorkItem } from '../../types/job'
-import type { Patient, PatientHealth } from '../../types/patient'
-import { CONSENT_KEY, HEALTH_FIELDS } from '../../types/patient'
+import type { Patient, PatientHealth, PatientSex } from '../../types/patient'
+import { ALL_HEALTH_FIELDS, CONSENT_KEY } from '../../types/patient'
+import { byNewest, type ConsentKind, type ConsentMethod, type PatientConsent } from '../../lib/patientConsents'
 import type { Visit, VisitStatus } from '../../types/visit'
 import type { InvoiceFull, InvoiceStatus, Payment, PaymentMethod } from '../../types/invoice'
 import { paidAmount, outstanding } from '../../types/invoice'
@@ -101,6 +106,8 @@ export interface ExportRecords {
   plans: ExportPlans
   /** The health notes (patient_health, sql/179): only for someone with patients.health. */
   health?: PatientHealth | null
+  /** The consent history (sql/180); none on a database without it. */
+  consents?: PatientConsent[]
 }
 
 /** A plan's rows, only the patient's plans, and only the fields the copy may hold. */
@@ -133,7 +140,7 @@ function ownPlans(patientId: string, raw: ExportPlans | undefined): ExportPlans 
 
 /** Only this patient's records, by id; everything else dropped, whatever the caller passed. */
 export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords {
-  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS, health: null }
+  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS, health: null, consents: [] }
   const jobs = raw.jobs.filter(j => j.patient_id === patientId)
   const jobIds = new Set(jobs.map(j => j.id))
   const invoices = raw.invoices.filter(i => i.patient_id === patientId)
@@ -147,11 +154,16 @@ export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords
     files: raw.files.filter(f => jobIds.has(f.job_id)),
     shares: raw.shares.filter(s => jobIds.has(s.job_id)),
     plans: ownPlans(patientId, raw.plans),
-    // The six notes and when they were checked; never who checked (the clinic's).
+    // The notes (the six, anticoagulants and smoker) and when they were checked; never who checked (the clinic's).
     health: raw.health && raw.health.patient_id === patientId
-      ? { ...Object.fromEntries(HEALTH_FIELDS.map(f => [f, raw.health![f] ?? null])) as Record<(typeof HEALTH_FIELDS)[number], string | null>,
+      ? { ...Object.fromEntries(ALL_HEALTH_FIELDS.map(f => [f, raw.health![f] ?? null])) as Record<(typeof ALL_HEALTH_FIELDS)[number], string | null>,
           patient_id: patientId, checked_at: raw.health.checked_at ?? null, checked_by: null }
       : null,
+    // The patient's consents, by id: the day, which, given or withdrawn, how, when recorded; never who recorded it.
+    consents: (raw.consents ?? []).filter(c => c.patient_id === patientId).map(c => ({
+      id: c.id, patient_id: c.patient_id, kind: c.kind, state: c.state, signed_on: c.signed_on, method: c.method,
+      recorded_at: c.recorded_at, recorded_by: null, recorded_by_name: null,
+    })).sort(byNewest),
   }
 }
 
@@ -206,8 +218,23 @@ export interface ExportOptions {
   plans?: boolean
   /** The health notes: only for someone with patients.health (else the copy says they are left out). */
   health?: boolean
+  /** The preferred doctor's name (sql/181), when the patient has one. */
+  preferredDoctorName?: string | null
   now?: Date
 }
+
+const SEX_KEY: Record<PatientSex, MessageKey> = { female: 'patients.sexFemale', male: 'patients.sexMale', other: 'patients.sexOther' }
+const LANGUAGE_KEY: Record<string, MessageKey> = {
+  et: 'patients.langEt', lv: 'patients.langLv', lt: 'patients.langLt', ru: 'patients.langRu',
+  en: 'patients.langEn', fi: 'patients.langFi', de: 'patients.langDe', uk: 'patients.langUk',
+}
+const CONSENT_KIND_KEY: Record<ConsentKind, MessageKey> = {
+  data_processing: 'patients.consentDataProcessing', sms_reminders: 'patients.consentSms', recording: 'patients.consentRecording',
+}
+const CONSENT_METHOD_KEY: Record<ConsentMethod, MessageKey> = {
+  paper: 'patients.consentMethodPaper', verbal: 'patients.consentMethodVerbal', electronic: 'patients.consentMethodElectronic',
+}
+const ANSWER_KEY: Record<string, MessageKey> = { yes: 'patients.answerYes', no: 'patients.answerNo', former: 'patients.smokerFormer' }
 
 const PLAN_STATUS_KEY: Record<ExportPlan['status'], MessageKey> = {
   draft: 'patientExport.planDraft', presented: 'patientExport.planPresented', accepted: 'patientExport.planAccepted',
@@ -299,6 +326,9 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     ['patientExport.treatmentNotes', h?.ravikaart ?? null], ['patientExport.allergies', h?.allergiad ?? null],
     ['patientExport.materialPrefs', h?.eelistused ?? null], ['patientExport.shadePrefs', h?.varvi_eelistus ?? null],
     ['patientExport.occlusion', h?.lougad ?? null], ['patientExport.tmj', h?.lougaliiges ?? null],
+    ['patientExport.anticoagulants', [h?.anticoagulants && ANSWER_KEY[h.anticoagulants] ? translate(o.lang, ANSWER_KEY[h.anticoagulants]) : h?.anticoagulants,
+      h?.anticoagulants_note?.trim()].filter(Boolean).join(' · ') || null],
+    ['patientExport.smoker', h?.smoker ? (ANSWER_KEY[h.smoker] ? translate(o.lang, ANSWER_KEY[h.smoker]) : h.smoker) : null],
   ]
   const consent = patient.turundusnousolek ?? 'kysimata'
   const visits = [...r.visits].sort((a, b) => b.algus.localeCompare(a.algus))
@@ -317,6 +347,9 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     <h2>${tr('patientExport.details')}</h2>
     <table>${row('patientExport.dateOfBirth', patient.synniaeg ? format(new Date(patient.synniaeg), 'dd.MM.yyyy') : null)}
     ${row('patientExport.phone', patient.telefon)}${row('patientExport.email', patient.email)}
+    ${patient.sex !== undefined ? row('patientExport.sex', patient.sex ? translate(o.lang, SEX_KEY[patient.sex]) : null) : ''}
+    ${patient.language !== undefined ? row('patientExport.language', patient.language ? (LANGUAGE_KEY[patient.language] ? translate(o.lang, LANGUAGE_KEY[patient.language]) : patient.language) : null) : ''}
+    ${patient.preferred_doctor_id !== undefined ? row('patientExport.preferredDoctor', patient.preferred_doctor_id ? o.preferredDoctorName ?? null : null) : ''}
     ${row('patientExport.referringDoctor', patient.arst)}${row('patientExport.clinic', patient.kliinik)}</table>
 
     <h2>${tr('patientExport.jobs')}</h2>
@@ -326,9 +359,10 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
 
     <h2>${tr('patientExport.visits')}</h2>
     ${visits.length ? `<table><thead><tr><th>${tr('patientExport.visitDate')}</th><th>${tr('patientExport.visitType')}</th><th>${tr('patientExport.visitDoctor')}</th>`
-      + `<th>${tr('patientExport.visitLength')}</th><th>${tr('patientExport.status')}</th><th>${tr('patientExport.visitNote')}</th></tr></thead><tbody>`
+      + `<th>${tr('patientExport.visitLength')}</th><th>${tr('patientExport.status')}</th><th>${tr('patientExport.teeth')}</th><th>${tr('patientExport.visitNote')}</th></tr></thead><tbody>`
       + visits.map(v => `<tr><td class="nw">${date(v.algus, 'dd.MM.yyyy HH:mm')}</td><td>${esc(v.tyyp ?? '—')}</td><td>${esc(v.arst ?? '—')}</td>`
-        + `<td class="nw">${tr('patientExport.minutes', { n: v.kestus_min })}</td><td>${tr(VISIT_KEY[v.staatus] ?? 'visit.scheduled')}</td><td>${esc(v.markus ?? '')}</td></tr>`).join('')
+        + `<td class="nw">${tr('patientExport.minutes', { n: v.kestus_min })}</td><td>${tr(VISIT_KEY[v.staatus] ?? 'visit.scheduled')}</td>`
+        + `<td>${esc(teethLabel(v.teeth ?? []) || '—')}</td><td>${esc(v.markus ?? '')}</td></tr>`).join('')
       + '</tbody></table>' : none}
 
     <h2>${tr('patientExport.treatmentPlans')}</h2>
@@ -336,6 +370,12 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
 
     <h2>${tr('patientExport.consents')}</h2>
     <table><tr><th>${tr('patientExport.marketing')}</th><td>${tr(CONSENT_KEY[consent])}${patient.nousoleku_aeg ? ` (${date(patient.nousoleku_aeg)})` : ''}</td></tr></table>
+    ${(r.consents ?? []).length ? `<h3>${tr('patientExport.consentHistory')}</h3><table><thead><tr><th>${tr('patients.consentDate')}</th>`
+      + `<th>${tr('patientExport.consentWhat')}</th><th>${tr('patientExport.consentState')}</th><th>${tr('patients.consentMethod')}</th><th>${tr('patientExport.consentRecorded')}</th></tr></thead><tbody>`
+      + (r.consents ?? []).map(c => `<tr><td class="nw">${date(c.signed_on)}</td><td>${tr(CONSENT_KIND_KEY[c.kind])}</td>`
+        + `<td>${tr(c.state === 'given' ? 'patients.consentGiven' : 'patients.consentWithdrawn')}</td>`
+        + `<td>${c.method ? tr(CONSENT_METHOD_KEY[c.method]) : '—'}</td><td class="nw">${date(c.recorded_at, 'dd.MM.yyyy HH:mm')}</td></tr>`).join('')
+      + '</tbody></table>' : ''}
 
     <h2>${tr('patientExport.health')}</h2>
     ${o.health === false ? `<p class="muted">${tr('patientExport.healthLeftOut')}</p>` : `<p class="muted">${tr('patientExport.healthNote')}</p>

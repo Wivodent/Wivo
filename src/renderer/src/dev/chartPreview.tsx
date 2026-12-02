@@ -46,10 +46,15 @@ import { PipelineProvider } from '../context/PipelineContext'
 import { PatientMouthTab } from '../components/Patients/PatientMouthTab'
 import { PatientTabs } from '../components/Patients/PatientTabs'
 import { RavikaartPanel, type HealthView } from '../components/Patients/RavikaartPanel'
+import { PersonalPanel } from '../components/Patients/PersonalPanel'
+import { ConsentPanel } from '../components/Patients/ConsentPanel'
+import { VisitTeethPicker } from '../components/CalendarView/VisitTeethPicker'
+import type { Profile } from '../lib/supabase'
+import type { PatientConsent } from '../lib/patientConsents'
 import { EMPTY_HEALTH, type PatientInput } from '../types/patient'
 import { buildOrderRefs } from '../components/Patients/derive'
 import type { Patient } from '../types/patient'
-import { PREVIEW_JOBS, PREVIEW_PATIENT_ID } from './previewPatient'
+import { PREVIEW_JOBS, PREVIEW_PATIENT_ID, PREVIEW_VISITS } from './previewPatient'
 import { FlowGraph, FlowList, type FlowItemInfo, type FlowLabels } from '../components/flow/FlowGraph'
 import { buildFlow, mergeNodes, nodeStates, setNodeSkipped, type FlowNode, type FlowSteps } from '@shared/workflow/flow'
 
@@ -91,6 +96,10 @@ interface Preview {
   patient?: { tooth?: number }
   /** The patient card's health notes panel (sql/179): with patients.health, or without it. */
   health?: 'shown' | 'hidden'
+  /** Details & visits, step 6b (sql/180-181): Personal, Consent (history open) and Health; `edit`: in Edit. */
+  details?: { edit?: boolean }
+  /** The visit form's teeth picker (sql/182), these teeth picked. */
+  visitTeeth?: number[]
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -164,7 +173,10 @@ export const PREVIEWS: Record<string, Preview> = {
   'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
   'patient-health': { title: 'Patient card, Details & visits: the health notes with patients.health, last checked, Mark checked', kase: EMPTY_CASE, mode: 28, health: 'shown' },
   'patient-health-hidden': { title: 'Patient card, Details & visits: patients.read without patients.health (no note reaches the app)', kase: EMPTY_CASE, mode: 28, health: 'hidden' },
-  'patient-tooth': { title: 'Patient card, Mouth & history: tooth 21 (the 2019 crown, the bridge in production), its files and New job', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
+  'patient-tooth': { title: 'Patient card, Mouth & history: tooth 21 (the 2019 crown, the bridge in production), its visits (step 6b), its files and New job', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
+  'patient-details': { title: 'Patient card, Details & visits (step 6b): Personal (sex, language, preferred doctor), consents with their history, health with anticoagulants and smoker', kase: EMPTY_CASE, mode: 28, details: {} },
+  'patient-details-edit': { title: 'Patient card, Details & visits (step 6b) in Edit: sex, language, preferred doctor, anticoagulants, smoker; recording a consent', kase: EMPTY_CASE, mode: 28, details: { edit: true } },
+  'visit-teeth': { title: 'Visit form (step 6b): the optional teeth picker, 21 and 22 picked', kase: EMPTY_CASE, mode: 28, visitTeeth: [21, 22] },
   'flow-split': { title: 'Case flow, Add Job, as built: every item its own lane; same step, same doer: "Do together"', kase: EMPTY_CASE, mode: 28, flow: { nodes: buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN], edit: true } },
   'flow-plan': { title: 'Case flow, Add Job: put together by hand (two designs, a branch, merged at glazing), one skipped', kase: EMPTY_CASE, mode: 28,
     flow: { nodes: (() => { const n = buildFlow(sharedSteps, ['V', 'C'], FLOW_ORDER); return buildFlow(setNodeSkipped(sharedSteps, n.find(x => x.stageKey === 'freesimine')!, true), ['V', 'C'], FLOW_ORDER) })(), items: [VENEERS, CROWN], edit: true } },
@@ -244,6 +256,26 @@ function Page() {
       </main>
     )
   }
+  if (p.details) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page min-h-screen space-y-4 px-6 py-5">
+          <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <DetailsPreview edit={!!p.details.edit} />
+        </div>
+      </main>
+    )
+  }
+  if (p.visitTeeth) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page min-h-screen space-y-4 px-6 py-5">
+          <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <div className="card w-[440px] p-5"><VisitTeethPreview teeth={p.visitTeeth} /></div>
+        </div>
+      </main>
+    )
+  }
   if (p.health) {
     return (
       <main className="theme-page min-h-screen bg-bg">
@@ -305,6 +337,43 @@ function HealthPreview({ shown }: { shown: boolean }) {
     health={health} healthForm={notes} onHealthField={() => {}} onMarkChecked={() => {}} />
 }
 
+/** Details & visits, step 6b: Personal, Consent and Health on a made-up patient (no database). */
+function DetailsPreview({ edit }: { edit: boolean }) {
+  const patient = {
+    id: PREVIEW_PATIENT_ID, nimi: 'Anna Sample', synniaeg: '1984-04-12', telefon: '+371 2000 0000', email: 'anna@example.com',
+    sex: 'female', language: 'lv', preferred_doctor_id: 'd1', turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'Prefers morning visits.',
+  } as Patient
+  const profiles = [
+    { id: 'd1', full_name: 'Dr. Meeme Luks', role: 'worker', org_role: 'doctor' },
+    { id: 'd2', full_name: 'Dr. Liis Kask', role: 'worker', org_role: 'doctor' },
+    { id: 'o1', full_name: 'Kevin Owner', role: 'owner', org_role: 'owner' },
+  ] as Profile[]
+  const history: PatientConsent[] = [
+    { id: 'c3', patient_id: PREVIEW_PATIENT_ID, kind: 'sms_reminders', state: 'withdrawn', signed_on: '2026-11-15', method: 'verbal', recorded_at: '2026-11-15T10:12:00Z', recorded_by: 'f1', recorded_by_name: 'Front Desk' },
+    { id: 'c2', patient_id: PREVIEW_PATIENT_ID, kind: 'sms_reminders', state: 'given', signed_on: '2026-10-01', method: 'paper', recorded_at: '2026-10-01T09:05:00Z', recorded_by: 'f1', recorded_by_name: 'Front Desk' },
+    { id: 'c1', patient_id: PREVIEW_PATIENT_ID, kind: 'data_processing', state: 'given', signed_on: '2026-10-01', method: 'paper', recorded_at: '2026-10-01T09:04:00Z', recorded_by: 'f1', recorded_by_name: 'Front Desk' },
+  ]
+  const notes = { ...EMPTY_HEALTH, ravikaart: 'Sensitive on 14.', allergiad: 'Latex', anticoagulants: 'yes', anticoagulants_note: 'Warfarin 5 mg', smoker: 'former' }
+  const health: HealthView = { see: true, edit: true, check: true, recordsCheck: true, extras: true, notes, checkedAt: '2026-11-30T09:00:00Z', checkedByName: 'Dr. Meeme Luks' }
+  const form = { ...patient } as unknown as PatientInput
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+      <div className="space-y-4">
+        <PersonalPanel patient={patient} editing={edit} form={form} onField={() => {}} profiles={profiles} />
+        <ConsentPanel patient={patient} supported history={history} canRecord onRecord={async () => {}}
+          initialShowHistory={!edit} initialRecord={edit ? 'recording' : undefined} />
+      </div>
+      <RavikaartPanel patient={patient} editing={edit} form={form} onField={() => {}} health={health} healthForm={notes} onHealthField={() => {}} onMarkChecked={() => {}} />
+    </div>
+  )
+}
+
+/** The visit form's teeth picker, open. */
+function VisitTeethPreview({ teeth }: { teeth: number[] }) {
+  const [picked, setPicked] = useState(teeth)
+  return <VisitTeethPicker teeth={picked} onChange={setPicked} initialOpen />
+}
+
 /** The patient card's tabs and its Mouth & history tab, on made-up jobs (dev/previewPatient). */
 function PatientPreview({ tooth }: { tooth?: number }) {
   const [client] = useState(() => new QueryClient())
@@ -314,7 +383,8 @@ function PatientPreview({ tooth }: { tooth?: number }) {
     <QueryClientProvider client={client}>
       <PipelineProvider>
         <PatientTabs tab="mouth" onTab={() => {}} />
-        <PatientMouthTab patient={patient} patientJobs={PREVIEW_JOBS} orderRefs={refs} onJobClick={() => {}} onNewJob={() => {}} onError={() => {}} initialTooth={tooth} />
+        <PatientMouthTab patient={patient} patientJobs={PREVIEW_JOBS} orderRefs={refs} onJobClick={() => {}} onNewJob={() => {}} onError={() => {}} initialTooth={tooth}
+          visits={PREVIEW_VISITS} onVisitClick={() => {}} onNewVisit={() => {}} />
       </PipelineProvider>
     </QueryClientProvider>
   )

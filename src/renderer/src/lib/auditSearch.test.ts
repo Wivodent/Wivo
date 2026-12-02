@@ -126,6 +126,17 @@ describe('an edit (sql/114), as the log shows it', () => {
     expect(describeEntry(e)).toBe(`${t('audit.fieldChanged', { field: t('auditField.name') })} · ${t('auditField.marketingConsent')} ${t('patient.notAsked')} → ${t('patient.allowed')}`)
   })
 
+  it('sql/181: sex and language as changed, the preferred doctor by name, anticoagulants and smoker as changed', () => {
+    const e = edit({ changes: { sex: 'changed', language: 'changed', preferred_doctor_id: { old: null, new: MARI }, anticoagulants: 'changed', smoker: 'changed' } },
+      { object: `patient:${MARI}`, job_code: null })
+    const d = describeEntry(e, new Map([[MARI, 'Dr. Mari Tamm']]))
+    for (const f of ['auditField.sex', 'auditField.language', 'auditField.anticoagulants', 'auditField.smoker'] as const) {
+      expect(d).toContain(t('audit.fieldChanged', { field: t(f) }))
+    }
+    expect(d).toContain(`${t('auditField.preferredDoctor')} ${t('audit.nobody')} → Dr. Mari Tamm`)
+    expect(d).not.toContain('preferred_doctor_id')
+  })
+
   it('the tooth chart: the tooth, its status in words', () => {
     const e = edit({ tooth: 16, changes: { staatus: { old: null, new: 'ravi' }, markus: 'changed' } }, { object: `patient:${MARI}`, job_code: null })
     expect(describeEntry(e)).toBe(`${t('audit.tooth', { n: 16 })}: ${t('auditField.toothStatus')} ${t('audit.toothUnmarked')} → ${t('audit.toothTreatment')}, ${t('audit.fieldChanged', { field: t('auditField.note') })}`)

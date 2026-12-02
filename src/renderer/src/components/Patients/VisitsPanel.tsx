@@ -6,6 +6,7 @@ import type { Visit } from '../../types/visit'
 import { VISIT_STATUS_LABEL, VISIT_STATUS_HEX } from '../../types/visit'
 import { useVisits } from '../../hooks/useVisits'
 import { stageChipStyle } from '../../config/pipeline'
+import { teethLabel } from '@shared/case'
 import { PanelCard } from './PanelCard'
 import { t } from '@/lib/i18n'
 
@@ -110,6 +111,10 @@ export function VisitsPanel({ patient, onVisitClick, onAddVisit }: VisitsPanelPr
                         {v.arst}
                         <span className="text-ink-faint">· {v.kestus_min} {t('common.minutesShort')}</span>
                       </p>
+                    )}
+                    {/* sql/182: the teeth the visit is about. */}
+                    {(v.teeth?.length ?? 0) > 0 && (
+                      <p className="text-[11px] text-ink-soft" data-visit-teeth-row>{t('patients.visitTeeth', { teeth: teethLabel(v.teeth!) })}</p>
                     )}
                     {v.markus?.trim() && (
                       <p className="text-[10px] text-ink-muted truncate">{v.markus}</p>

@@ -20,8 +20,8 @@ export function usePatientHealth(patientId: string | null | undefined) {
 
 export function useSavePatientHealth() {
   const qc = useQueryClient()
-  return useMutation<void, Error, { patientId: string; legacy: boolean; notes: HealthNotes }>({
-    mutationFn: ({ patientId, legacy, notes }) => savePatientHealth(patientId, legacy, notes),
+  return useMutation<void, Error, { patientId: string; legacy: boolean; notes: HealthNotes; extras?: boolean }>({
+    mutationFn: ({ patientId, legacy, notes, extras }) => savePatientHealth(patientId, legacy, notes, extras),
     onSuccess: (_d, v) => {
       void qc.invalidateQueries({ queryKey: [KEY, v.patientId] })
       if (v.legacy) void qc.invalidateQueries({ queryKey: ['patients'] })

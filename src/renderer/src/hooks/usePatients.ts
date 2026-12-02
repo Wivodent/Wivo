@@ -1,7 +1,22 @@
 import { useEffect, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase, getActiveClinicId } from '../lib/supabase'
-import { PATIENT_COLUMNS, type Patient, type PatientInput } from '../types/patient'
+import { PATIENT_COLUMNS, PATIENT_PROFILE_COLUMNS, type Patient, type PatientInput } from '../types/patient'
+
+/**
+ * Every patient of the clinic, by named columns (never `*` or a health note,
+ * sql/179), with sex, language and the preferred doctor where the database
+ * has them (sql/181). Before 181 those are left out (undefined on each row),
+ * and the card neither shows nor saves them.
+ */
+export async function fetchPatients(): Promise<Patient[]> {
+  const full = await supabase.from('patients').select(`${PATIENT_COLUMNS}, ${PATIENT_PROFILE_COLUMNS}`).order('nimi', { ascending: true })
+  if (!full.error) return full.data as unknown as Patient[]
+  if (full.error.code !== '42703' && full.error.code !== 'PGRST204') throw full.error
+  const { data, error } = await supabase.from('patients').select(PATIENT_COLUMNS).order('nimi', { ascending: true })
+  if (error) throw error
+  return data as unknown as Patient[]
+}
 
 const QUERY_KEY = ['patients']
 const JOBS_KEY = ['jobs']
@@ -30,15 +45,8 @@ export function usePatients() {
 
   return useQuery<Patient[]>({
     queryKey: QUERY_KEY,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('patients')
-        // Named columns: never the old health columns (sql/179, lib/patientHealth).
-        .select(PATIENT_COLUMNS)
-        .order('nimi', { ascending: true })
-      if (error) throw error
-      return data as unknown as Patient[]
-    }
+    // Named columns: never the old health columns (sql/179, lib/patientHealth).
+    queryFn: fetchPatients,
   })
 }
 

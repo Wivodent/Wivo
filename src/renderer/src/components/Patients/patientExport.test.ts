@@ -128,8 +128,57 @@ describe('what the copy holds', () => {
     for (const s of ['OTHER-ALLERGY', 'OLD-COLUMN']) expect(theirs, s).not.toContain(s)
     expect(ownRecords(ME, { ...raw, health: { ...raw.health!, patient_id: 'p-other-1' } }).health).toBeNull()
     const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
-    expect(src).toMatch(/from\('patient_health'\)\.select\(HEALTH_COLUMNS\)\.eq\('patient_id', patientId\)/)
+    // By the patient's id, through lib/patientHealth (with sql/181's two notes where they exist).
+    expect(src).toContain('await readHealthRow(patientId)')
+    const lib = readFileSync(join(__dirname, '..', '..', 'lib', 'patientHealth.ts'), 'utf8')
+    expect(lib).toMatch(/from\('patient_health'\)\.select\(`\$\{HEALTH_COLUMNS\}, \$\{HEALTH_EXTRA_COLUMNS\}`\)\.eq\('patient_id', patientId\)/)
+    expect(lib).toMatch(/from\('patient_health'\)\.select\(HEALTH_COLUMNS\)\.eq\('patient_id', patientId\)/)
     expect(src).toContain('health: health.allowed')
+  })
+
+  it('anticoagulants and smoker (sql/181) with the health notes, and left out with them', () => {
+    const withExtras: ExportRecords = { ...raw, health: { ...raw.health!, anticoagulants: 'yes', anticoagulants_note: 'Warfarin 5 mg', smoker: 'former' } }
+    const doc = exportDocument(patient, withExtras, opts)
+    expect(doc).toContain('Anticoagulants')
+    expect(doc).toContain('Yes · Warfarin 5 mg')
+    expect(doc).toContain('Former smoker')
+    const without = exportDocument(patient, withExtras, { ...opts, health: false })
+    for (const s of ['Warfarin', 'Former smoker']) expect(without, s).not.toContain(s)
+  })
+
+  it('sex, language and the preferred doctor (sql/181) in the details; none of the three on a database without them', () => {
+    const doc = exportDocument({ ...patient, sex: 'female', language: 'lv', preferred_doctor_id: 'doc-1' }, raw, { ...opts, preferredDoctorName: 'Dr. Meeme Luks' })
+    expect(doc).toContain('<th>Sex</th><td>Female</td>')
+    expect(doc).toContain('<th>Language</th><td>Latvian</td>')
+    expect(doc).toContain('<th>Preferred doctor</th><td>Dr. Meeme Luks</td>')
+    expect(doc).not.toContain('doc-1')
+    const before = exportDocument(patient, raw, opts)
+    for (const s of ['<th>Sex</th>', '<th>Language</th>', '<th>Preferred doctor</th>']) expect(before, s).not.toContain(s)
+  })
+
+  it('each visit\'s teeth (sql/182)', () => {
+    const doc = exportDocument(patient, { ...raw, visits: [{ ...raw.visits[0], teeth: [21, 22, 11] }] }, opts)
+    expect(doc).toContain('<td>11–22</td>')
+  })
+
+  it('the consent history (sql/180): hers only, newest first, the day, which, given or withdrawn, how, recorded; never who recorded it', () => {
+    const c = (id: string, patient_id: string, kind: 'data_processing' | 'sms_reminders' | 'recording', state: 'given' | 'withdrawn', signed_on: string) =>
+      ({ id, patient_id, kind, state, signed_on, method: 'paper' as const, recorded_at: `${signed_on}T12:00:00Z`, recorded_by: 'RECORDER-ID', recorded_by_name: 'RECORDER-NAME' })
+    const consents = [c('c1', ME, 'data_processing', 'given', '2026-10-01'), c('c2', ME, 'sms_reminders', 'withdrawn', '2026-11-15'),
+      c('c3', 'p-other-1', 'recording', 'given', '2026-11-20')]
+    const r = ownRecords(ME, { ...raw, consents })
+    expect(r.consents!.map(x => x.id)).toEqual(['c2', 'c1'])
+    expect(r.consents!.every(x => x.recorded_by === null && x.recorded_by_name === null)).toBe(true)
+    const doc = exportDocument(patient, { ...raw, consents }, opts)
+    expect(doc).toContain('Consent history')
+    expect(doc).toContain('SMS reminders')
+    expect(doc).toContain('Withdrawn')
+    expect(doc).toContain('Data processing')
+    expect(doc).toContain('On paper')
+    for (const s of ['RECORDER-ID', 'RECORDER-NAME', 'Recording consultations']) expect(doc, s).not.toContain(s)
+    expect(doc.indexOf('15.11.2026')).toBeLessThan(doc.indexOf('01.10.2026'))
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toContain(`from('patient_consents').select(CONSENT_COLUMNS).eq('patient_id', patientId)`)
   })
 
   it('without payments.read: no prices, invoices or payments, and it says so', () => {

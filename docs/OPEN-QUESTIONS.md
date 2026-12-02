@@ -407,3 +407,42 @@ wivo-2.0-spec.md or an approved plan.
       changes.
     - **To decide.** Nothing, unless Kevin wants Add Job's rule for old jobs
       too.
+
+24. **Marketing consent stays on `patients`, apart from the new consent
+    history** (step 6b)
+    - **Context.** sql/180 adds `patient_consents`, an append-only history
+      for data processing, SMS reminders and recording consultations. The
+      marketing consent is `patients.turundusnousolek` with
+      `nousoleku_aeg` (sql/053): every build up to 2.4.0 reads and writes it
+      there, and the marketing export reads it.
+    - **Built (conservative default).** Marketing stays where it is and the
+      Consent block shows it beside the three new ones ("changed with Edit,
+      above"). Its changes are in the audit log (old -> new), but it has no
+      history rows of its own and no "how" (paper, verbally ...).
+    - **To decide.** Whether marketing should move into `patient_consents`
+      too (a later migration: the history as the truth, the old columns kept
+      in step by a trigger until every machine runs the new build,
+      docs/MIN-VERSION.md).
+
+25. **Who recorded a consent is not in the patient's access copy** (step 6b)
+    - **Context.** Kevin's decision 5 (2026-12-01): the access copy holds
+      everything on the card that is about the patient; who in the clinic did
+      the work stays out. sql/180 keeps, for each consent entry, who recorded
+      it and their name then (so the clinic can prove it).
+    - **Built (conservative default).** The copy lists each entry's day, the
+      consent, given or withdrawn, how, and when it was recorded, but not who
+      recorded it (as for "Last checked", step 6a).
+    - **To decide.** With the lawyer, whether the patient's copy should name
+      the person who recorded each consent.
+
+26. **Anticoagulants and smoking are behind `patients.health`** (step 6b)
+    - **Context.** The board puts anticoagulants and smoker under Health
+      notes, for doctors only (GDPR Art. 9). sql/181 put them in
+      `patient_health`, so only `patients.health` reads them (owners, admins,
+      doctors). An assistant preparing a patient for surgery may need to know
+      about blood thinners.
+    - **Built (conservative default).** Health data: `patients.health` only,
+      like allergies (OPEN-QUESTIONS 19 asks the same for assistants).
+    - **To decide.** Together with 19: whether assistants get
+      `patients.health`, or a narrower right that shows allergies and
+      anticoagulants only.

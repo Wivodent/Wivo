@@ -15,9 +15,16 @@
  */
 import { supabase, getActiveClinicId } from './supabase'
 import type { PermissionKey } from '@shared/permissions'
-import { HEALTH_FIELDS, EMPTY_HEALTH, type HealthNotes, type PatientHealth } from '../types/patient'
+import { ALL_HEALTH_FIELDS, HEALTH_EXTRA_FIELDS, HEALTH_FIELDS, EMPTY_HEALTH, type HealthNotes, type PatientHealth } from '../types/patient'
 
 export const HEALTH_COLUMNS = `patient_id, ${HEALTH_FIELDS.join(', ')}, checked_at, checked_by`
+/** sql/181's two notes (anticoagulants, smoker), read where the database has them. */
+export const HEALTH_EXTRA_COLUMNS = HEALTH_EXTRA_FIELDS.join(', ')
+
+/** A column this database does not have yet (sql/181 not run): read again without it. */
+export function columnMissing(e: { code?: string } | null | undefined): boolean {
+  return e?.code === '42703' || e?.code === 'PGRST204'
+}
 
 /** sql/179 is not in this database: the notes are still on `patients`. */
 export function healthTableMissing(e: { code?: string } | null | undefined): boolean {
@@ -30,19 +37,29 @@ export interface HealthRead {
   legacy: boolean
   /** Null: no notes yet, or not this person's to read (the database said nothing). */
   health: PatientHealth | null
+  /** The database has sql/181's anticoagulants and smoker (false before it, and before 179). */
+  extras: boolean
+}
+
+/** The notes of one patient from patient_health, with sql/181's two where they exist. */
+export async function readHealthRow(patientId: string): Promise<{ data: PatientHealth | null; extras: boolean; error: { code?: string; message: string } | null }> {
+  const full = await supabase.from('patient_health').select(`${HEALTH_COLUMNS}, ${HEALTH_EXTRA_COLUMNS}`).eq('patient_id', patientId).maybeSingle()
+  if (!full.error || !columnMissing(full.error)) return { data: (full.data as PatientHealth | null) ?? null, extras: !full.error, error: full.error }
+  const six = await supabase.from('patient_health').select(HEALTH_COLUMNS).eq('patient_id', patientId).maybeSingle()
+  return { data: (six.data as PatientHealth | null) ?? null, extras: false, error: six.error }
 }
 
 /** The patient's notes: from patient_health, or, before sql/179, from patients as before. */
 export async function fetchPatientHealth(patientId: string): Promise<HealthRead> {
-  const { data, error } = await supabase.from('patient_health').select(HEALTH_COLUMNS).eq('patient_id', patientId).maybeSingle()
-  if (!error) return { legacy: false, health: (data as PatientHealth | null) ?? null }
+  const { data, extras, error } = await readHealthRow(patientId)
+  if (!error) return { legacy: false, health: data, extras }
   if (!healthTableMissing(error)) throw error
   const old = await supabase.from('patients').select(`id, ${HEALTH_FIELDS.join(', ')}`).eq('id', patientId).maybeSingle()
   if (old.error) throw old.error
-  if (!old.data) return { legacy: true, health: null }
+  if (!old.data) return { legacy: true, health: null, extras: false }
   const row = old.data as unknown as HealthNotes & { id: string }
-  const notes = Object.fromEntries(HEALTH_FIELDS.map(f => [f, row[f] ?? null])) as HealthNotes
-  return { legacy: true, health: { ...notes, patient_id: row.id, checked_at: null, checked_by: null } }
+  const notes = Object.fromEntries(HEALTH_FIELDS.map(f => [f, row[f] ?? null])) as Omit<HealthNotes, (typeof HEALTH_EXTRA_FIELDS)[number]>
+  return { legacy: true, health: { ...notes, patient_id: row.id, checked_at: null, checked_by: null }, extras: false }
 }
 
 /** Who sees and changes the notes. Before sql/179 the database knows only patients.read and .write. */
@@ -52,18 +69,24 @@ export function healthAccess(can: (p: PermissionKey) => boolean, legacy: boolean
   return { see, edit, check: edit && !legacy }
 }
 
-/** The six notes as typed: blank is nothing. */
+/** The notes as typed (the six, and sql/181's anticoagulants and smoker): blank is nothing. */
 export function healthNotesOf(h: Partial<HealthNotes> | null | undefined): HealthNotes {
-  return Object.fromEntries(HEALTH_FIELDS.map(f => [f, h?.[f]?.trim() ? h[f]! : null])) as HealthNotes
+  return Object.fromEntries(ALL_HEALTH_FIELDS.map(f => [f, h?.[f]?.trim() ? h[f]! : null])) as HealthNotes
 }
 
 export function healthChanged(a: Partial<HealthNotes> | null | undefined, b: Partial<HealthNotes> | null | undefined): boolean {
-  return HEALTH_FIELDS.some(f => (a?.[f] ?? '') !== (b?.[f] ?? ''))
+  return ALL_HEALTH_FIELDS.some(f => (a?.[f] ?? '') !== (b?.[f] ?? ''))
 }
 
-/** Saves the six notes (the clinic is the patient's: the database sets it). */
-export async function savePatientHealth(patientId: string, legacy: boolean, notes: HealthNotes): Promise<void> {
-  const values = healthNotesOf(notes)
+/**
+ * Saves the notes (the clinic is the patient's: the database sets it). Before
+ * sql/179 only the six, on patients; before sql/181 (`extras` false) without
+ * anticoagulants and smoker, which that database has no column for.
+ */
+export async function savePatientHealth(patientId: string, legacy: boolean, notes: HealthNotes, extras = false): Promise<void> {
+  const all = healthNotesOf(notes)
+  const fields: readonly (keyof HealthNotes)[] = legacy || !extras ? HEALTH_FIELDS : ALL_HEALTH_FIELDS
+  const values = Object.fromEntries(fields.map(f => [f, all[f]]))
   const { error } = legacy
     ? await supabase.from('patients').update({ ...values, updated_at: new Date().toISOString() }).eq('id', patientId)
     : await supabase.from('patient_health').upsert({ patient_id: patientId, org_id: getActiveClinicId(), ...values }, { onConflict: 'patient_id' })

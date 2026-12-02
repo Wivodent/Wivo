@@ -5,6 +5,7 @@ import type { Job } from '../../types/job'
 import { EMPTY_HEALTH, type HealthField, type HealthNotes, type Patient, type PatientInput } from '../../types/patient'
 import { useUpdatePatient, useDeletePatient } from '../../hooks/usePatients'
 import { usePatientHealth, useSavePatientHealth, useMarkHealthChecked } from '../../hooks/usePatientHealth'
+import { usePatientConsents, useRecordConsent } from '../../hooks/usePatientConsents'
 import { healthAccess, healthChanged, healthNotesOf } from '../../lib/patientHealth'
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { jobsForPatient, buildOrderRefs, patientStats } from './derive'
@@ -15,6 +16,8 @@ import { PatientExport } from './PatientExport'
 import { LinkOldJobs } from './LinkOldJobs'
 import { PatientStatStrip } from './PatientStatStrip'
 import { RavikaartPanel, type HealthView } from './RavikaartPanel'
+import { PersonalPanel } from './PersonalPanel'
+import { ConsentPanel } from './ConsentPanel'
 import { PatientMouthTab } from './PatientMouthTab'
 import { PatientTabs, type PatientTab } from './PatientTabs'
 import { PatientFilesPanel } from './PatientFilesPanel'
@@ -23,6 +26,7 @@ import { NotesPanel } from './NotesPanel'
 import { LastModifiedPanel } from './LastModifiedPanel'
 import { VisitsPanel } from './VisitsPanel'
 import { VisitForm } from '../CalendarView/VisitForm'
+import { useVisits, useVisitTeethSupported } from '../../hooks/useVisits'
 import { TreatmentPlansPanel } from '../TreatmentPlan/TreatmentPlansPanel'
 import { PlanBuilder } from '../TreatmentPlan/PlanBuilder'
 import { useShownPlan } from '../TreatmentPlan/shownPlan'
@@ -53,10 +57,13 @@ interface PatientProfileProps {
 // writes it through its own mutation, and it is an array — including it in the
 // dirty diff would compare references and leave the form permanently dirty.
 // The health notes are not here either: they are patient_health's (sql/179),
-// saved apart and only with patients.health.
+// saved apart and only with patients.health. Sex, language and the preferred
+// doctor (sql/181) are undefined on a database without them, and an undefined
+// field is never sent (JSON leaves it out), so that database is never asked
+// for a column it does not have.
 const FORM_FIELDS = [
   'nimi', 'synniaeg', 'telefon', 'email', 'arst', 'kliinik', 'markmed',
-  'turundusnousolek', 'nousoleku_aeg'
+  'turundusnousolek', 'nousoleku_aeg', 'sex', 'language', 'preferred_doctor_id'
 ] as const
 
 type FormField = (typeof FORM_FIELDS)[number]
@@ -73,6 +80,10 @@ function formFromPatient(p: Patient): PatientInput {
     // which is exactly what 'kysimata' says.
     turundusnousolek: p.turundusnousolek ?? 'kysimata',
     nousoleku_aeg: p.nousoleku_aeg ?? null,
+    // sql/181: copied as they are (undefined where the database has no such column).
+    sex: p.sex,
+    language: p.language,
+    preferred_doctor_id: p.preferred_doctor_id,
     markmed: p.markmed,
     markused: p.markused ?? []
   }
@@ -104,7 +115,7 @@ export function PatientProfile({
   const [armedAt, setArmedAt] = useState<number | null>(null)
   // Visits are edited through the same side panel the calendar uses — one form,
   // one place the validation lives.
-  const [visitForm, setVisitForm] = useState<{ visit: Visit | null } | null>(null)
+  const [visitForm, setVisitForm] = useState<{ visit: Visit | null; teeth?: number[] } | null>(null)
   // The treatment plan builder (docs/PLAN-TREATMENT-PLAN.md 8.1): a saved plan, or a new one (null).
   // "Plan on 21" (a tooth's card): a new plan with those teeth picked.
   const [builder, setBuilder] = useState<{ planId: string | null; teeth?: number[] } | null>(null)
@@ -131,11 +142,15 @@ export function PatientProfile({
   // The patient's visits: visits.read to see them, visits.write to book or change one.
   const canVisits = perms.can('visits.read')
   const canBook = perms.can('visits.write')
+  // sql/182: visits name teeth: a tooth's card lists them, and "+ Visit on 21".
+  const teethOn = useVisitTeethSupported()
+  const { data: allVisits = [] } = useVisits()
   const { data: invoices = [] } = useInvoices()
 
   // The health notes (sql/179): the database gives them only to patients.health.
   const healthQ = usePatientHealth(patient.id)
   const legacy = healthQ.data?.legacy ?? false
+  const healthExtras = healthQ.data?.extras ?? false
   const access = healthAccess(perms.can, legacy)
   const healthRow = access.see ? healthQ.data?.health ?? null : null
   const healthNotes = useMemo(() => healthNotesOf(healthRow), [healthRow])
@@ -145,8 +160,11 @@ export function PatientProfile({
   const [healthSeeded, setHealthSeeded] = useState(false)
   const editHealth = access.edit && healthSeeded
   const { data: profiles = [] } = useClinicProfiles()
+  // The consents (sql/180): read with patients.read, recorded with patients.write.
+  const consentsQ = usePatientConsents(patient.id)
+  const recordConsent = useRecordConsent()
   const health: HealthView = {
-    see: access.see, edit: editing ? editHealth : access.edit, check: access.check, recordsCheck: access.see && !legacy,
+    see: access.see, edit: editing ? editHealth : access.edit, check: access.check, recordsCheck: access.see && !legacy, extras: healthExtras,
     notes: healthRow ? healthNotes : null,
     checkedAt: healthRow?.checked_at ?? null,
     checkedByName: healthRow?.checked_by ? profiles.find(p => p.id === healthRow.checked_by)?.full_name ?? null : null,
@@ -215,13 +233,13 @@ export function PatientProfile({
     try {
       await updatePatient.mutateAsync({ id: patient.id, ...patch })
       // The notes apart, and only for patients.health with patients.write (the database checks it too).
-      if (healthDirty) await saveHealth.mutateAsync({ patientId: patient.id, legacy, notes: healthForm })
+      if (healthDirty) await saveHealth.mutateAsync({ patientId: patient.id, legacy, notes: healthForm, extras: healthExtras })
       setEditing(false)
       onDirtyChange?.(false)
     } catch (err) {
       onError(err)
     }
-  }, [form, patient.id, updatePatient, onError, healthDirty, saveHealth, legacy, healthForm])
+  }, [form, patient.id, updatePatient, onError, healthDirty, saveHealth, legacy, healthForm, healthExtras])
 
   const handleDelete = useCallback(async () => {
     if (!deleteConfirm) {
@@ -299,7 +317,9 @@ export function PatientProfile({
           {tab === 'mouth' && (
             <PatientMouthTab patient={patient} patientJobs={patientJobs} orderRefs={orderRefs}
               onJobClick={onJobClick} onRevisionClick={onRevisionClick} onNewJob={onNewJob} onError={onError}
-              plan={plans.on ? shownPlan : null} onPlanTooth={plans.write ? teeth => setBuilder({ planId: null, teeth }) : undefined} />
+              plan={plans.on ? shownPlan : null} onPlanTooth={plans.write ? teeth => setBuilder({ planId: null, teeth }) : undefined}
+              visits={canVisits ? allVisits : undefined} onVisitClick={canBook ? v => setVisitForm({ visit: v }) : undefined}
+              onNewVisit={canBook && teethOn ? teeth => setVisitForm({ visit: null, teeth }) : undefined} />
           )}
         </div>
 
@@ -310,6 +330,13 @@ export function PatientProfile({
           {tab === 'details' && (
             <>
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+                <div className="space-y-4">
+                  <PersonalPanel patient={patient} editing={editing} form={form} onField={onField} profiles={profiles} />
+                  <ConsentPanel patient={patient} supported={consentsQ.data?.supported ?? true} history={consentsQ.data?.history ?? []}
+                    canRecord={perms.can('patients.write')}
+                    onRecord={input => recordConsent.mutateAsync({ patientId: patient.id, ...input })}
+                    saving={recordConsent.isPending} />
+                </div>
                 <RavikaartPanel patient={patient} editing={editing} form={form} onField={onField}
                   health={health} healthForm={healthForm} onHealthField={onHealthField}
                   onMarkChecked={access.check ? () => markChecked.mutate(patient.id, { onError }) : undefined}
@@ -319,6 +346,8 @@ export function PatientProfile({
                     onVisitClick={v => { if (canBook) setVisitForm({ visit: v }) }}
                     onAddVisit={canBook ? () => setVisitForm({ visit: null }) : undefined} />
                 )}
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
                 <NotesPanel
                   patient={patient}
                   patientJobs={patientJobs}
@@ -326,8 +355,6 @@ export function PatientProfile({
                   onError={onError}
                   onOpenJobNote={onJobNoteClick}
                 />
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
                 {plans.on && (
                   <TreatmentPlansPanel patient={patient} onOpen={planId => setBuilder({ planId })}
                     onNew={plans.write ? () => setBuilder({ planId: null }) : undefined} />
@@ -350,8 +377,9 @@ export function PatientProfile({
       <AnimatePresence>
         {visitForm && (
           <VisitForm
-            key={visitForm.visit?.id ?? 'new'}
+            key={visitForm.visit?.id ?? `new-${visitForm.teeth?.join(',') ?? ''}`}
             visit={visitForm.visit}
+            prefillTeeth={visitForm.visit ? undefined : visitForm.teeth}
             // A new visit from the profile is pre-filled with this patient, so the
             // link is never left dangling.
             prefillPatient={visitForm.visit ? undefined : { id: patient.id, nimi: patient.nimi, arst: patient.arst }}

@@ -23,6 +23,12 @@ export interface Visit {
   kestus_min: number           // Kestus minutites
   markus: string | null
   staatus: VisitStatus
+  /**
+   * The teeth this visit is about (FDI), optional (sql/182): a tooth's
+   * history on the patient card lists its visits. Absent on a database
+   * without 182 (`select *` has no such column), and then never sent.
+   */
+  teeth?: number[]
   created_at: string
   updated_at: string
 }

@@ -62,11 +62,23 @@ production, allergy note), and + Visit, Treatment plan, + New job.
 2. **Consents other than marketing.** Data processing (when signed),
    SMS reminders and recording consultations: new columns, or a `consents`
    table with the time and who, so a consent can be proven.
+   **Written (sql/180, not applied; docs/BUILD-LOG.md step 6b):**
+   `patient_consents`, one row per event (given / withdrawn), append-only,
+   the current state derived; marketing stays on `patients`, shown beside
+   them (OPEN-QUESTIONS 24).
 3. **Patient fields the boards show and Wivo lacks:** sex, language,
    preferred doctor (`arst` is the referring doctor), anticoagulants,
    smoker. New `patients` columns.
+   **Written (sql/181, not applied):** sex, language and
+   `preferred_doctor_id` on `patients`; anticoagulants (with which medicine)
+   and smoker are health data, so in `patient_health` behind
+   `patients.health`, not on `patients`.
 4. **Visits on a tooth.** A visit has no teeth, so a tooth's history cannot
    show its visits. This needs `visits.hambad`, or a `visit_teeth` table.
+   **Written (sql/182, not applied):** `visits.teeth` (smallint[], FDI), a
+   column so the visit's own row level security covers it; the visit form's
+   optional teeth picker, "Visits on 21" and "+ Visit on 21" on a tooth's
+   card.
 5. **Files of the patient, not of a job** (an OPG, a signed consent). This
    needs `patient_files` with storage, RLS, an audit entry on download, and
    the same retention as job files.
@@ -103,7 +115,7 @@ The map only shows what was made and what was marked.
   - "New job on 21", which opens Add Job with the patient and the tooth
     already picked.
 
-  Visits are not listed there, because they have no teeth (migration 4).
+  Visits are listed there since sql/182 (migration 4, step 6b).
 - **All jobs** below: the existing job history table (date, reference,
   work, teeth, step, price for `payments.read`), unchanged.
 - **Details & visits**:

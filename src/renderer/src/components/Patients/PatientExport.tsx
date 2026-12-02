@@ -14,7 +14,10 @@
  * treatment_plans.read: drafts marked, never who makes the work, a lab price
  * or a lab note (the items are fetched without those columns). The health
  * notes (patient_health, sql/179) for someone with patients.health; for anyone
- * else the database gives none, and the copy says they are left out.
+ * else the database gives none, and the copy says they are left out. The
+ * consent history (patient_consents, sql/180), the patient's sex, language
+ * and preferred doctor (sql/181) and each visit's teeth (sql/182) where the
+ * database has them.
  * sql/test/patientTablesInCopy.test.ts fails for a table about a patient that
  * this copy neither reads nor exempts with a reason.
  *
@@ -28,7 +31,8 @@ import { supabase } from '../../lib/supabase'
 import { makeZip, type ZipEntry } from '../../lib/zip'
 import { useAuth } from '../../context/AuthContext'
 import type { Patient, PatientHealth } from '../../types/patient'
-import { HEALTH_COLUMNS, fetchPatientHealth, healthAccess, healthTableMissing } from '../../lib/patientHealth'
+import { fetchPatientHealth, healthAccess, healthTableMissing, readHealthRow } from '../../lib/patientHealth'
+import { CONSENT_COLUMNS, consentsTableMissing, type PatientConsent } from '../../lib/patientConsents'
 import type { PermissionKey } from '@shared/permissions'
 import type { Job } from '../../types/job'
 import type { Visit } from '../../types/visit'
@@ -62,7 +66,9 @@ export function PatientExport({ patient }: { patient: Patient }) {
       if (err) throw err
       const rawFiles = (data ?? []) as ExportFile[]
       const health = await fetchHealth(patient.id, perms.can)
-      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles, health: health.health })
+      const consents = await fetchConsents(patient.id)
+      const preferredDoctorName = await fetchDoctorName(patient.preferred_doctor_id)
+      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles, health: health.health, consents })
       const files = records.files
       const entries: ZipEntry[] = []
       for (const f of files) {
@@ -72,7 +78,9 @@ export function PatientExport({ patient }: { patient: Patient }) {
         entries.push({ name: `files/${f.file_name}`, data: new Uint8Array(await res.arrayBuffer()) })
       }
       const lang: Lang = clinic?.default_language ?? 'et'
-      const html = exportDocument(patient, records, { lang, clinicName: clinic?.name ?? '', money, plans: canPlans, health: health.allowed, stageLabel: k => stageMap[k]?.label ?? k })
+      const html = exportDocument(patient, records, {
+        lang, clinicName: clinic?.name ?? '', money, plans: canPlans, health: health.allowed, preferredDoctorName, stageLabel: k => stageMap[k]?.label ?? k,
+      })
       const base = `${patient.nimi} ${format(new Date(), 'yyyy-MM-dd')}`.replace(/[\\/:*?"<>|]/g, '')
       const pdf = await window.wivo?.htmlToPdf?.(html)
       entries.unshift(pdf
@@ -143,12 +151,28 @@ async function fetchOwn(patientId: string, money: boolean, canPlans: boolean): P
  * patients, for patients.read, as before.
  */
 async function fetchHealth(patientId: string, can: (p: PermissionKey) => boolean): Promise<{ allowed: boolean; health: PatientHealth | null }> {
-  const { data, error } = await supabase.from('patient_health').select(HEALTH_COLUMNS).eq('patient_id', patientId).maybeSingle()
+  // from('patient_health'), with sql/181's anticoagulants and smoker where they exist (lib/patientHealth readHealthRow).
+  const { data, error } = await readHealthRow(patientId)
   if (error && !healthTableMissing(error)) throw error
   const legacy = !!error
   if (!healthAccess(can, legacy).see) return { allowed: false, health: null }
   if (!legacy) return { allowed: true, health: (data as PatientHealth | null) ?? null }
   return { allowed: true, health: (await fetchPatientHealth(patientId)).health }
+}
+
+/** The patient's consent history (sql/180), by the patient's id; none before 180. */
+async function fetchConsents(patientId: string): Promise<PatientConsent[]> {
+  const { data, error } = await supabase.from('patient_consents').select(CONSENT_COLUMNS).eq('patient_id', patientId)
+  if (error && consentsTableMissing(error)) return []
+  if (error) throw error
+  return (data ?? []) as PatientConsent[]
+}
+
+/** The preferred doctor's name (sql/181): a member of the clinic, by id. */
+async function fetchDoctorName(id: string | null | undefined): Promise<string | null> {
+  if (!id) return null
+  const { data } = await supabase.from('profiles').select('id, full_name').eq('id', id).maybeSingle()
+  return (data as { full_name: string | null } | null)?.full_name ?? null
 }
 
 /** The plan's items, without who makes them, the lab's days, the lab note or the case for the lab. */

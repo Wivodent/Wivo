@@ -6,6 +6,7 @@
  */
 import type { Job } from '../types/job'
 import type { PatientTooth } from '../types/teeth'
+import type { Visit } from '../types/visit'
 import { t } from '@/lib/i18n'
 
 export const PREVIEW_PATIENT_ID = 'preview-patient'
@@ -45,6 +46,14 @@ export const PREVIEW_JOBS: Job[] = [
     { too: 'Kroon', restoration: 'crown', hambad: '13', materjal: 'Zirconia', shade: { base: 'A2' } },
     { too: 'Implantaadisild', restoration: 'implant_bridge', hambad: '12,11,21', pontics: '11', implantaadid: '12,21', materjal: 'Zirconia', shade: { base: 'A2' } },
   ], { status: 'disain', delivery_status: 'labor' }),
+]
+
+/** Anna's visits (sql/182): two name tooth 21, one 36, one no teeth. */
+export const PREVIEW_VISITS: Visit[] = [
+  { id: 'v1', patient_id: PREVIEW_PATIENT_ID, patsient: 'Anna Sample', arst: 'Dr. Meeme Luks', tyyp: 'Consultation', algus: '2026-11-03T09:00:00Z', kestus_min: 30, markus: null, staatus: 'toimunud', teeth: [21, 22], created_at: '', updated_at: '' },
+  { id: 'v2', patient_id: PREVIEW_PATIENT_ID, patsient: 'Anna Sample', arst: 'Dr. Meeme Luks', tyyp: 'Scan', algus: '2026-11-20T10:30:00Z', kestus_min: 45, markus: null, staatus: 'toimunud', teeth: [12, 11, 21], created_at: '', updated_at: '' },
+  { id: 'v3', patient_id: PREVIEW_PATIENT_ID, patsient: 'Anna Sample', arst: 'Dr. Meeme Luks', tyyp: 'Crown fit', algus: '2026-12-15T09:00:00Z', kestus_min: 60, markus: null, staatus: 'planeeritud', teeth: [12, 11, 21], created_at: '', updated_at: '' },
+  { id: 'v4', patient_id: PREVIEW_PATIENT_ID, patsient: 'Anna Sample', arst: 'Dr. Liis Kask', tyyp: 'Check-up', algus: '2026-08-01T09:00:00Z', kestus_min: 30, markus: null, staatus: 'toimunud', teeth: [36], created_at: '', updated_at: '' },
 ]
 
 const FILES: Record<string, { id: string; type: string; file_name: string; is_active: boolean }[]> = {

@@ -28,6 +28,8 @@ const READ = [
   'treatment_plan_visits', 'treatment_plan_payments',
   // sql/179: the health notes, for someone with patients.health (else the copy says they are left out).
   'patient_health',
+  // sql/180: the consent history (the day, which, given or withdrawn, how, when recorded; never who recorded it).
+  'patient_consents',
 ]
 
 /** In no copy, and why. Adding a line here is a decision: write the reason a patient's copy does without it. */

@@ -286,6 +286,26 @@ every read path, the old build), `src/renderer/src/components/Patients/healthNot
 179, or grant "Health notes" in Team after it. After 179:
 `sql/maintenance/check-patient-health.sql`.
 
+## sql/180-182: consents, patient fields, visits on teeth (step 6b)
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 2-4. No new permission.
+
+- **`patient_consents` (sql/180):** read with `patients.read`, recorded
+  with `patients.write`, as the patient. Append-only: no update or delete
+  grant, and a trigger refuses both for everyone (owner, service key, SQL
+  Editor) except the patient's or clinic's deletion. Who recorded an entry
+  and when are the database's. Another clinic, a patient-role login, anon
+  and a password-only session get nothing.
+- **Sex, language, preferred doctor (sql/181):** columns of `patients`, so
+  `patients.read` / `patients.write` as every other column. The preferred
+  doctor must be someone of the patient's clinic (checked by the database).
+- **Anticoagulants and smoker (sql/181):** health data, in `patient_health`,
+  so `patients.health` to read and `patients.health` with `patients.write`
+  to write (OPEN-QUESTIONS 26).
+- **Visit teeth (sql/182):** a column of `visits`, so exactly the visit's
+  rules: `visits.read` / `visits.write`, no patient-role login. A tooth's card
+  lists visits only for `visits.read`.
+
 ## The lawyer's answers that touch permissions (2026-11-05)
 
 All eight are in docs/ARCHITECTURE-INSTANCES.md ("The lawyer's answers", L1–L8). These three decide who may do what:

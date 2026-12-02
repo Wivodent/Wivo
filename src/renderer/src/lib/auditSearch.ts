@@ -122,13 +122,16 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   turundusnousolek: 'auditField.marketingConsent', nousoleku_aeg: 'auditField.consentTime',
   // the health notes (sql/179)
   checked_at: 'auditField.healthChecked',
+  // the patient's sex, language and preferred doctor; anticoagulants and smoker (sql/181)
+  sex: 'auditField.sex', language: 'auditField.language', preferred_doctor_id: 'auditField.preferredDoctor',
+  anticoagulants: 'auditField.anticoagulants', anticoagulants_note: 'auditField.anticoagulantsNote', smoker: 'auditField.smoker',
   // the tooth chart
   staatus: 'auditField.toothStatus', markus: 'auditField.note',
 }
 
 const fieldLabel = (k: string): string => (FIELD_LABELS[k] ? t(FIELD_LABELS[k]) : k)
 
-const MEMBER_FIELDS = new Set(['assigned_to', 'designed_by'])
+const MEMBER_FIELDS = new Set(['assigned_to', 'designed_by', 'preferred_doctor_id'])
 const BOOLEAN_FIELDS = new Set(['kiirtoo', 'mudel', 'makstud', 'bridge', 'taspidev'])
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 

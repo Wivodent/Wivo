@@ -5,6 +5,34 @@ import type { Visit, VisitInput } from '../types/visit'
 
 const QUERY_KEY = ['visits']
 
+/** A database without sql/182 refused the visit's teeth (no such column). */
+export const teethColumnMissing = (e: { code?: string; message?: string } | null | undefined): boolean =>
+  !!e && (e.code === 'PGRST204' || e.code === '42703') && /teeth/.test(e.message ?? '')
+
+/**
+ * Does this database keep a visit's teeth (sql/182)? Asked once by selecting
+ * the column with no rows (as Settings' migration list does). Until it
+ * answers, or when it cannot, the teeth picker stays hidden.
+ */
+export function useVisitTeethSupported(): boolean {
+  const { data } = useQuery({
+    queryKey: ['visits_teeth_supported'],
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { error } = await supabase.from('visits').select('teeth').limit(0)
+      return !error
+    },
+  })
+  return data === true
+}
+
+/** The visit without `teeth` when they are empty: what a database without sql/182 accepts. */
+function withoutEmptyTeeth<T extends { teeth?: number[] }>(row: T): T | null {
+  if (row.teeth && row.teeth.length) return null
+  const { teeth: _drop, ...rest } = row
+  return rest as T
+}
+
 // --- Fetch all visits + subscribe to realtime changes ---
 export function useVisits() {
   const qc = useQueryClient()
@@ -41,7 +69,11 @@ export function useCreateVisit() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: VisitInput) => {
-      const { data, error } = await supabase.from('visits').insert({ ...input, clinic_id: getActiveClinicId() }).select().single()
+      const row = { ...input, clinic_id: getActiveClinicId() }
+      let { data, error } = await supabase.from('visits').insert(row).select().single()
+      // Before sql/182: no teeth to keep. Saved without them, unless some were picked (then the error says so).
+      const bare = teethColumnMissing(error) ? withoutEmptyTeeth(row) : null
+      if (bare) ({ data, error } = await supabase.from('visits').insert(bare).select().single())
       if (error) throw error
       return data as Visit
     },
@@ -53,12 +85,10 @@ export function useUpdateVisit() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, ...patch }: Partial<Visit> & { id: string }) => {
-      const { data, error } = await supabase
-        .from('visits')
-        .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq('id', id)
-        .select()
-        .single()
+      const row = { ...patch, updated_at: new Date().toISOString() }
+      let { data, error } = await supabase.from('visits').update(row).eq('id', id).select().single()
+      const bare = teethColumnMissing(error) ? withoutEmptyTeeth(row) : null
+      if (bare) ({ data, error } = await supabase.from('visits').update(bare).eq('id', id).select().single())
       if (error) throw error
       return data as Visit
     },

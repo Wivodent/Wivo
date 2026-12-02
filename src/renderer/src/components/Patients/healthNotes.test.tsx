@@ -92,7 +92,7 @@ describe('the card', () => {
     // Never a form seeded before the notes loaded saved over them.
     expect(src).toContain('const editHealth = access.edit && healthSeeded')
     expect(src).toContain('setHealthSeeded(healthQ.isSuccess)')
-    expect(src).toContain('if (healthDirty) await saveHealth.mutateAsync({ patientId: patient.id, legacy, notes: healthForm })')
+    expect(src).toContain('if (healthDirty) await saveHealth.mutateAsync({ patientId: patient.id, legacy, notes: healthForm, extras: healthExtras })')
     expect(src).toContain('onMarkChecked={access.check ?')
     const fields = src.slice(src.indexOf('const FORM_FIELDS'), src.indexOf('] as const'))
     for (const f of HEALTH_FIELDS) expect(fields, f).not.toContain(`'${f}'`)

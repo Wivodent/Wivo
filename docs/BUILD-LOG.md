@@ -1705,3 +1705,161 @@ The phone has no Edit job.
   1. click 14 and 16: both stay selected and the bar says so;
   2. Clear empties the selection;
   3. with nothing selected, a click on 15 opens the bridge.
+
+---
+
+## Step 6b: patient card, consents, patient fields, visits on teeth
+
+**Built on `testing`. Migrations sql/180, 181 and 182 written, not applied.**
+Plan: docs/PLAN-PATIENT-CARD.md, "What needs a migration" 2, 3 and 4. Tests:
+393 files, 4 733 tests green; both typechecks clean. Nothing deployed, nothing connected to any
+project. Not in this step: patient files (5), the tooth history entries (7),
+the time slider (8), the internal note (waits for the lawyer).
+
+**1. Consents (sql/180)**
+- `patient_consents`: one row per event, never per consent: `kind`
+  (data_processing, sms_reminders, recording), `state` (given, withdrawn),
+  `signed_on` (the day the patient gave it; not in the future), `method`
+  (paper, verbal, electronic, optional), `recorded_at` and `recorded_by`
+  (the database's clock and the signed-in person, whatever the app sends),
+  `recorded_by_name` (their name then). `org_id` is set from the patient.
+- **Append-only, so a consent can be proven:** signed-in users may only
+  select and insert; a trigger refuses every update and every delete, for
+  the owner, the service key and the SQL Editor too, except the cascade of
+  the patient's (or clinic's) deletion. `recorded_by` has no foreign key (as
+  sql/115 for the audit log): deleting an account neither empties who
+  recorded a consent nor is refused by it.
+- RLS: read `patients.read`, record `patients.write`; another clinic, a
+  patient-role login, anon and a password-only session get nothing;
+  `ensure_mfa_policies()`; in the realtime publication.
+- The current state is derived (the latest entry of each kind by
+  `signed_on`, then `recorded_at`: `lib/patientConsents.currentConsents`),
+  never stored apart, so it cannot drift from the history.
+- **Marketing stays on `patients`** (turundusnousolek, nousoleku_aeg): old
+  builds and the marketing export read it there. No sync trigger; the card
+  shows it beside the three (OPEN-QUESTIONS 24).
+
+**2. Patient fields (sql/181)**
+- `patients.sex` (female / male / other), `patients.language` (a two- or
+  three-letter code), `patients.preferred_doctor_id` (a profile of the
+  patient's clinic, checked by a trigger; set to null when that account is
+  deleted). All nullable. `arst` stays the referring doctor.
+- **Anticoagulants and smoker are health data:**
+  `patient_health.anticoagulants` (yes / no), `anticoagulants_note` (which
+  medicine and dose) and `smoker` (no / yes / former), behind
+  `patients.health` by sql/179's own RLS (OPEN-QUESTIONS 26).
+  `patient_health_guard()` redefined so they stamp `updated_at` /
+  `updated_by` too.
+- `audit_field_rules()` redefined (as sql/179, plus six): sex, language and
+  the two notes as "changed" (never the value), the preferred doctor by name
+  (`member`).
+
+**3. Visits on teeth (sql/182)**
+- `visits.teeth smallint[] not null default '{}'`, only FDI teeth, a GIN
+  index.
+- **Why a column and not a `visit_teeth` table:** the teeth are part of the
+  visit, so the visit's own policies cover them exactly (`visits.read` /
+  `visits.write`, the clinic, no patient-role login, MFA: sql/064, 068, 165),
+  with no second set of policies that could drift from them; the visit and
+  its teeth save in one request; realtime already carries visits; old builds
+  ignore the extra column, create visits with no teeth and save their form
+  without touching it.
+
+**4. Old builds (2.4.0 on Dentiks)** keep working without a minimum version:
+`select *` on patients and visits returns the new columns, which they
+ignore; they save patients and visits with their own form's fields, never
+the new ones, so nothing is emptied; what they create gets nulls / no teeth.
+They never read `patient_consents` or `patient_health`. Tested in PGlite
+with the 2.4.0 forms' exact columns.
+
+**5. The app**
+- **Details & visits:** a new **Personal** panel (date of birth and age,
+  sex, phone, e-mail, language, preferred doctor; sex, language and doctor
+  chosen in the card's Edit, doctors first, never a patient login) and a new
+  **Consent and contact** panel (data processing, SMS reminders, recording,
+  each "Given 01.10.2026" / "Withdrawn ..." / "Not recorded" with how;
+  "Record" for `patients.write`: given or withdrawn, the day, how; marketing
+  beside them; "History (n)" with every entry, who recorded it and when).
+  The health panel has **Anticoagulants** (Not asked / No / Yes, and which
+  medicine) and **Smoker** (Not asked / No / Yes / Former smoker), only with
+  `patients.health`.
+- **Mouth & history:** a tooth's card lists **Visits on 21** (date, type,
+  doctor, state; a click opens the visit with `visits.write`) and offers
+  **+ Visit on 21** (a new visit with the patient and the tooth).
+- **The visit form** (calendar and card): an optional **Teeth** picker, the
+  mouth map closed until "Pick teeth"; a click adds a tooth, again removes
+  it, a sweep adds. The patient's Visits panel shows each visit's teeth.
+- **"Export for the patient":** sex, language and the preferred doctor;
+  each visit's teeth; the consent history (the day, which, given or
+  withdrawn, how, when recorded; never who recorded it, OPEN-QUESTIONS 25);
+  anticoagulants and smoker with the health notes (only for
+  `patients.health`, else left out as before). `patient_consents` is in
+  sql/test/patientTablesInCopy.test.ts's READ list.
+- **A database without the migrations** works as before: patients are read
+  without sql/181's columns (the three are hidden, and never sent: an
+  undefined field is left out of the save), the health panel without the two
+  notes, the consent panel shows marketing and "not available yet", the
+  teeth picker is hidden (a `limit 0` probe of `visits.teeth`) and a visit
+  is saved without teeth. Settings' migration list probes all three.
+- The audit log names the new fields ("Preferred doctor: nobody -> Dr ...").
+- i18n: 77 new keys in en, et and ru.
+- Dev: `scripts/chart-preview-shots.mjs` takes `PORT=` (another session held
+  5180).
+
+**Tests:** `sql/test/patientConsents.test.ts` (12: recorded with the
+database's clock and person; a withdrawal is a new row; patients.read reads,
+patients.write records; another clinic, a patient login, anon, aal1 nothing;
+another clinic's patient refused; no update or delete by the API, the owner,
+the service role or the SQL Editor; future dates and bad values refused; an
+account's deletion keeps who recorded; the patient's deletion cascades; an
+old build's save untouched; realtime; the read-only check),
+`sql/test/patientFields.test.ts` (12: the fields by patients.read / .write;
+leaks; values; the preferred doctor only of the clinic; the old build's
+`select *`, its form save keeping them, its insert; the audit; an account's
+deletion; anticoagulants and smoker never on patients, only for
+patients.health, written only with it, stamped, audited as "changed"; the
+read-only check), `sql/test/visitTeeth.test.ts` (6: visits.read / .write; a
+tooth's visits; leaks; FDI only; the old build; the read-only check),
+`auditEdits.test.ts` (the rules name the new columns),
+`realtimePublication.test.ts`, `patientTablesInCopy.test.ts`,
+`components/Patients/patientDetails.test.tsx` (16: Personal, the derived
+consent state, the consent panel with and without patients.write and
+sql/180, the two health notes, a tooth's visits, the picker, the form's
+wiring), `patientExport.test.ts` (4 new), `auditSearch.test.ts`,
+`healthNotes.test.tsx`.
+
+**Screenshots** (the chart preview, `PORT=5193
+STATES=patient-details,patient-details-edit,patient-tooth,visit-teeth npm run
+chart:shots`, into docs/chart-preview/, not tracked): patient-details,
+patient-details-edit, patient-tooth (now with its visits and "+ Visit on
+21"), visit-teeth; Light and Contrast.
+
+**Kevin, to apply (test copy first, in this order, each on its own)**
+1. `sql/180_patient_consents.sql`, then `notify pgrst, 'reload schema';`;
+   `sql/maintenance/check-patient-consents.sql`: every `ok` true.
+2. `sql/181_patient_fields.sql`, then the reload;
+   `sql/maintenance/check-patient-fields.sql`.
+3. `sql/182_visit_teeth.sql`, then the reload;
+   `sql/maintenance/check-visit-teeth.sql`.
+   (`sql/checks/schema_check.sql` is regenerated with all three.)
+
+**Kevin, to test (`npm run dev:test`)**
+- Details & visits: Edit, set sex, language and a preferred doctor, Save;
+  they show in Personal; the audit log has "Preferred doctor: ... -> ...".
+- Consent: record data processing as given (yesterday, on paper), then SMS
+  reminders given and later withdrawn: each shows its latest state; History
+  lists every entry with who recorded it; another computer sees it live.
+  Marketing still changes with Edit in the header.
+- A technician with View patients only: sees Personal and the consents, no
+  Record button, no health notes (no anticoagulants or smoker).
+- A doctor: Anticoagulants Yes "Warfarin 5 mg", Smoker Former; saved and
+  shown; the audit log says "changed", never the text.
+- Calendar: a new visit, Pick teeth, 21 and 22, save; edit it, the teeth are
+  there. The patient's Mouth & history, tooth 21: "Visits on 21" lists it;
+  "+ Visit on 21" opens a new visit with 21 picked.
+- "Export for the patient": the new personal fields, each visit's teeth,
+  the consent history (no name of who recorded), anticoagulants and smoker
+  only in a doctor's copy.
+- An installed 2.4.0 against the test copy: the patient list and card open;
+  saving a phone number keeps sex, language and doctor; the calendar opens;
+  moving or editing a visit keeps its teeth.

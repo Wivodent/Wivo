@@ -4,7 +4,8 @@ import { ArrowUpRight, Loader2, Save, Trash2, UserRound, X } from 'lucide-react'
 import { format } from 'date-fns'
 import type { Visit, VisitInput, VisitStatus } from '../../types/visit'
 import { EMPTY_VISIT, VISIT_STATUS_LABEL, VISIT_STATUS_HEX } from '../../types/visit'
-import { useVisits, useCreateVisit, useUpdateVisit, useDeleteVisit } from '../../hooks/useVisits'
+import { useVisits, useCreateVisit, useUpdateVisit, useDeleteVisit, useVisitTeethSupported } from '../../hooks/useVisits'
+import { VisitTeethPicker } from './VisitTeethPicker'
 import { PatientPicker } from '../Patients/PatientPicker'
 import { usePatients } from '../../hooks/usePatients'
 import { useSettings, useVisitTypes } from '../../stores/useSettings'
@@ -30,6 +31,8 @@ interface VisitFormProps {
    * free text and the note carries what they wrote.
    */
   prefillRequest?: { nimi: string; markus: string }
+  /** A new visit about these teeth (sql/182; e.g. from a tooth's card). */
+  prefillTeeth?: number[]
   /**
    * Fires with the visit that was just CREATED. The request inbox uses it to
    * link the two rows: without the id coming back, a confirmed request could
@@ -40,7 +43,7 @@ interface VisitFormProps {
 
 // datetime-local wants "YYYY-MM-DDTHH:mm" with no timezone suffix
 
-export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpenPatient, prefillPatient, prefillRequest, onCreated }: VisitFormProps) {
+export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpenPatient, prefillPatient, prefillRequest, prefillTeeth, onCreated }: VisitFormProps) {
   const createVisit = useCreateVisit()
   const updateVisit = useUpdateVisit()
   const deleteVisit = useDeleteVisit()
@@ -48,6 +51,8 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
   const { data: allVisits = [] } = useVisits()
   const { settings } = useSettings()
   const vt = useVisitTypes()
+  // sql/182: the teeth picker only where the database keeps a visit's teeth.
+  const teethOn = useVisitTeethSupported()
 
   const [form, setForm] = useState<VisitInput>(() =>
     visit
@@ -59,7 +64,8 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
           algus: toLocalInput(visit.algus),
           kestus_min: visit.kestus_min,
           markus: visit.markus,
-          staatus: visit.staatus
+          staatus: visit.staatus,
+          teeth: visit.teeth ?? []
         }
       : {
           ...EMPTY_VISIT,
@@ -68,6 +74,7 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
           patsient: prefillPatient?.nimi ?? prefillRequest?.nimi ?? '',
           arst: prefillPatient?.arst ?? null,
           markus: prefillRequest?.markus ?? null,
+          teeth: prefillTeeth ?? [],
           // The TIME is kept when there is one. It used to be thrown away and
           // replaced with 09:00, so clicking a 14:00 slot in the calendar
           // opened the form at nine — and a time chosen on the website would
@@ -127,6 +134,8 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
       // rather than the save error it should have been.
       algus: fromLocalInput(form.algus) ?? ''
     }
+    // A database without sql/182 has no such column: never sent there.
+    if (!teethOn) delete payload.teeth
     if (!payload.algus) {
       setError(t('calendarView.theVisitStartTimeIsMissing'))
       return
@@ -285,6 +294,10 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
               />
             </div>
           </div>
+
+          {teethOn && (
+            <VisitTeethPicker teeth={form.teeth ?? []} onChange={teeth => set('teeth', teeth)} />
+          )}
 
           <div>
             <label className="label">{t('calendarView.status')}</label>

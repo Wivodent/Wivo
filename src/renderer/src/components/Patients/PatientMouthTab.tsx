@@ -10,16 +10,19 @@
  * today, and a tooth's card offers "Plan on 21" (the builder with that tooth
  * picked) to someone who may make plans.
  *
- * Visits are not in a tooth's history: a visit has no teeth yet
- * (docs/PLAN-PATIENT-CARD.md, migration 4).
+ * A tooth's card lists the visits that name it (sql/182, visits.teeth;
+ * visits.read), newest first; a click opens the visit (visits.write).
  */
 import { useMemo, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { format, parseISO, isValid } from 'date-fns'
-import { ClipboardList, Plus, Paperclip, Smile } from 'lucide-react'
+import { CalendarClock, ClipboardList, Plus, Paperclip, Smile } from 'lucide-react'
 import { chartTeeth, restorationLabel, teethLabel, teethOf } from '@shared/case'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
+import type { Visit } from '../../types/visit'
+import { VISIT_STATUS_HEX, VISIT_STATUS_LABEL } from '../../types/visit'
+import { stageChipStyle } from '../../config/pipeline'
 import type { ManualToothStatus } from '../../types/teeth'
 import { useWorkTypes, useToothChart } from '@/stores/useSettings'
 import { usePipeline } from '../../context/PipelineContext'
@@ -48,7 +51,15 @@ const day = (s: string | null | undefined): string => {
   return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : '—'
 }
 
-export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, onRevisionClick, onNewJob, onError, initialTooth, plan, initialShowPlan, onPlanTooth }: {
+/** The patient's visits that name this tooth (sql/182), newest first: by id, or unlinked with the patient's name (as the visits panel). */
+export function visitsOnTooth(visits: readonly Visit[], patient: Pick<Patient, 'id' | 'nimi'>, tooth: number): Visit[] {
+  const key = patient.nimi.trim().toLowerCase()
+  return visits
+    .filter(v => (v.patient_id === patient.id || (!v.patient_id && v.patsient.trim().toLowerCase() === key)) && (v.teeth ?? []).includes(tooth))
+    .sort((a, b) => b.algus.localeCompare(a.algus))
+}
+
+export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, onRevisionClick, onNewJob, onError, initialTooth, plan, initialShowPlan, onPlanTooth, visits, onVisitClick, onNewVisit }: {
   patient: Patient
   patientJobs: Job[]
   orderRefs: Map<string, string>
@@ -65,6 +76,12 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
   initialShowPlan?: boolean
   /** "Plan on 21": the builder with these teeth picked; absent without treatment_plans.write. */
   onPlanTooth?: (teeth: number[]) => void
+  /** The clinic's visits (visits.read; useVisits in the card): a tooth's card lists the patient's that name it. Absent: none listed. */
+  visits?: readonly Visit[]
+  /** Opens a visit (visits.write); absent: the visits are listed, not opened. */
+  onVisitClick?: (visit: Visit) => void
+  /** "+ Visit on 21": a new visit about these teeth (visits.write, a database with sql/182). */
+  onNewVisit?: (teeth: number[]) => void
 }) {
   const { types } = useWorkTypes()
   const toothChart = useToothChart()
@@ -123,7 +140,8 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
         <ToothCard tooth={tooth} entries={tooth != null ? mouth.history.get(tooth) ?? [] : []}
           kind={tooth != null ? kindOfTooth(tooth, mouth) : null}
           mark={tooth != null ? marks.get(tooth) ?? null : null}
-          patientId={patient.id} orderRefs={orderRefs} onJobClick={onJobClick} onNewJob={onNewJob} onPlanTooth={onPlanTooth} onError={onError} />
+          patientId={patient.id} orderRefs={orderRefs} onJobClick={onJobClick} onNewJob={onNewJob} onPlanTooth={onPlanTooth} onError={onError}
+          visits={visits && tooth != null ? visitsOnTooth(visits, patient, tooth) : undefined} onVisitClick={onVisitClick} onNewVisit={onNewVisit} />
       </div>
 
       <JobHistoryPanel jobs={patientJobs} orderRefs={orderRefs} onJobClick={onJobClick} onRevisionClick={onRevisionClick} />
@@ -150,7 +168,7 @@ function kindOfTooth(tooth: number, mouth: ReturnType<typeof mouthToday>): Mouth
 }
 
 /** One tooth: what it is today, every job on it (newest first), its hand mark, its jobs' files, and a new job on it. */
-export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, onJobClick, onNewJob, onPlanTooth, onError }: {
+export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, onJobClick, onNewJob, onPlanTooth, onError, visits, onVisitClick, onNewVisit }: {
   tooth: number | null
   entries: ToothEntry[]
   kind: MouthKind | null
@@ -162,6 +180,10 @@ export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, on
   /** "Plan on 21" (treatment_plans.write, the module, the clinical side); absent otherwise. */
   onPlanTooth?: (teeth: number[]) => void
   onError: (err: unknown) => void
+  /** The visits naming this tooth (visitsOnTooth); absent without visits.read. */
+  visits?: Visit[]
+  onVisitClick?: (visit: Visit) => void
+  onNewVisit?: (teeth: number[]) => void
 }) {
   const canMark = usePermissions().can('patients.write')
   const setMark = useSetToothStatus()
@@ -219,6 +241,35 @@ export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, on
           </ol>
         )}
 
+      {visits && visits.length > 0 && (
+        <div className="space-y-1.5" data-tooth-visits>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t('patients.toothVisits', { n: tooth })}</p>
+          <ul className="space-y-1">
+            {visits.map(v => {
+              const body = (
+                <>
+                  <CalendarClock size={12} className="flex-shrink-0 text-ink-faint" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 break-words">
+                    <span className="font-semibold tabular-nums">{day(v.algus)}</span>
+                    {[v.tyyp, v.arst].filter(x => x?.trim()).map(x => ` · ${x}`).join('')}
+                  </span>
+                  <span className="flex-shrink-0 rounded-full px-1.5 text-[10px] font-medium" style={stageChipStyle(VISIT_STATUS_HEX[v.staatus])}>
+                    {VISIT_STATUS_LABEL[v.staatus]}
+                  </span>
+                </>
+              )
+              return (
+                <li key={v.id}>
+                  {onVisitClick
+                    ? <button type="button" onClick={() => onVisitClick(v)} className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs hover:bg-bg-sidebar">{body}</button>
+                    : <span className="flex items-center gap-2 px-1.5 py-1 text-xs">{body}</span>}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
       {mark && (
         <p className="text-sm text-ink-soft">
           {t('patients.markedByHand', { status: TOOTH_STATE_MAP[mark.staatus].label })}{mark.markus ? ` · ${mark.markus}` : ''}
@@ -263,6 +314,11 @@ export function ToothCard({ tooth, entries, kind, mark, patientId, orderRefs, on
       {onNewJob && (
         <button type="button" onClick={() => onNewJob([tooth])} className="btn-primary w-full justify-center">
           <Plus size={16} aria-hidden="true" /> {t('patients.newJobOnTooth', { n: tooth })}
+        </button>
+      )}
+      {onNewVisit && (
+        <button type="button" onClick={() => onNewVisit([tooth])} className="btn-ghost w-full justify-center border border-ink-faint/30" data-visit-on-tooth>
+          <CalendarClock size={16} aria-hidden="true" /> {t('patients.visitOnTooth', { n: tooth })}
         </button>
       )}
       {onPlanTooth && (
