@@ -337,3 +337,36 @@ wivo-2.0-spec.md or an approved plan.
       linked to the plan.
     - **To decide.** Whether a plan's jobs should keep drafts of their own,
       apart from Add Job's one draft.
+
+19. **Who else needs the allergies: assistants and secretaries lose them**
+    (step 6a, health notes for doctors only)
+    - **Context.** docs/PLAN-PATIENT-CARD.md item 1: "Health notes, for
+      doctors only". docs/PERMISSIONS.md's deliberate choices (Kevin,
+      2026-11-04) said `patients.read` covers the medical card; sql/179
+      changes that for the six health notes only (contacts, history and the
+      tooth chart stay on `patients.read`).
+    - **Built (conservative default).** `patients.health` for owners, admins,
+      every `org_role = 'doctor'` and every member whose grants are exactly
+      the doctor preset; nobody else. An assistant or secretary with
+      `patients.read` no longer sees the allergies. The owner can grant
+      "Health notes" in Team to anyone, and
+      sql/maintenance/check-patient-health-access.sql lists everyone who
+      loses them before 179 is applied.
+    - **To decide.** Whether assistants (`org_role = 'assistant'`), who may
+      prepare the patient for a visit, should get `patients.health` by
+      default too, or a narrower right (allergies only).
+
+20. **Material and shade preferences are behind `patients.health` too**
+    (step 6a)
+    - **Context.** The six columns moved together: treatment notes,
+      allergies, material preferences (`eelistused`), shade preferences
+      (`varvi_eelistus`), occlusion, TMJ; the code has labelled all six GDPR
+      Art. 9 since sql/001 and 003. A technician with `patients.read` used to
+      read the patient's shade and material preferences on the card.
+    - **Built (conservative default).** All six need `patients.health`. A
+      job's own shade, material and notes are unchanged (the job, not the
+      card), so the work itself still carries what the lab needs.
+    - **To decide.** Whether material and shade preferences are working
+      data for the lab rather than health notes, and should go back to
+      `patients.read` (a later migration moving the two fields back to
+      `patients`, or into a table of their own).

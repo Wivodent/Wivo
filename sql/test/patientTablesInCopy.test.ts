@@ -26,6 +26,8 @@ const READ = [
   'jobs', 'visits', 'invoices',
   'treatment_plans', 'treatment_plan_options', 'treatment_plan_items', 'treatment_plan_snapshots',
   'treatment_plan_visits', 'treatment_plan_payments',
+  // sql/179: the health notes, for someone with patients.health (else the copy says they are left out).
+  'patient_health',
 ]
 
 /** In no copy, and why. Adding a line here is a decision: write the reason a patient's copy does without it. */

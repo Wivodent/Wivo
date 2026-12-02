@@ -2,8 +2,11 @@ import { useState, useCallback, useMemo, useEffect } from 'react'
 import { ArrowLeft, ShieldAlert } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import type { Job } from '../../types/job'
-import type { Patient, PatientInput } from '../../types/patient'
+import { EMPTY_HEALTH, type HealthField, type HealthNotes, type Patient, type PatientInput } from '../../types/patient'
 import { useUpdatePatient, useDeletePatient } from '../../hooks/usePatients'
+import { usePatientHealth, useSavePatientHealth, useMarkHealthChecked } from '../../hooks/usePatientHealth'
+import { healthAccess, healthChanged, healthNotesOf } from '../../lib/patientHealth'
+import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { jobsForPatient, buildOrderRefs, patientStats } from './derive'
 import { usePayments, useInvoices } from '../../hooks/useInvoices'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -11,7 +14,7 @@ import { PatientHeaderCard } from './PatientHeaderCard'
 import { PatientExport } from './PatientExport'
 import { LinkOldJobs } from './LinkOldJobs'
 import { PatientStatStrip } from './PatientStatStrip'
-import { RavikaartPanel } from './RavikaartPanel'
+import { RavikaartPanel, type HealthView } from './RavikaartPanel'
 import { PatientMouthTab } from './PatientMouthTab'
 import { PatientTabs, type PatientTab } from './PatientTabs'
 import { PatientFilesPanel } from './PatientFilesPanel'
@@ -49,9 +52,10 @@ interface PatientProfileProps {
 // Fields the profile form owns. `markused` is deliberately absent: NotesPanel
 // writes it through its own mutation, and it is an array — including it in the
 // dirty diff would compare references and leave the form permanently dirty.
+// The health notes are not here either: they are patient_health's (sql/179),
+// saved apart and only with patients.health.
 const FORM_FIELDS = [
-  'nimi', 'synniaeg', 'telefon', 'email', 'arst', 'kliinik',
-  'ravikaart', 'allergiad', 'eelistused', 'varvi_eelistus', 'lougad', 'lougaliiges', 'markmed',
+  'nimi', 'synniaeg', 'telefon', 'email', 'arst', 'kliinik', 'markmed',
   'turundusnousolek', 'nousoleku_aeg'
 ] as const
 
@@ -65,12 +69,6 @@ function formFromPatient(p: Patient): PatientInput {
     email: p.email,
     arst: p.arst,
     kliinik: p.kliinik,
-    ravikaart: p.ravikaart,
-    allergiad: p.allergiad,
-    eelistused: p.eelistused,
-    varvi_eelistus: p.varvi_eelistus,
-    lougad: p.lougad,
-    lougaliiges: p.lougaliiges,
     // Defaulted for rows written before sql/053 — absent means nobody asked,
     // which is exactly what 'kysimata' says.
     turundusnousolek: p.turundusnousolek ?? 'kysimata',
@@ -97,6 +95,8 @@ export function PatientProfile({
   const [tab, setTab] = useState<PatientTab>('mouth')
   const updatePatient = useUpdatePatient()
   const deletePatient = useDeletePatient()
+  const saveHealth = useSavePatientHealth()
+  const markChecked = useMarkHealthChecked()
 
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<PatientInput>(() => formFromPatient(patient))
@@ -133,6 +133,25 @@ export function PatientProfile({
   const canBook = perms.can('visits.write')
   const { data: invoices = [] } = useInvoices()
 
+  // The health notes (sql/179): the database gives them only to patients.health.
+  const healthQ = usePatientHealth(patient.id)
+  const legacy = healthQ.data?.legacy ?? false
+  const access = healthAccess(perms.can, legacy)
+  const healthRow = access.see ? healthQ.data?.health ?? null : null
+  const healthNotes = useMemo(() => healthNotesOf(healthRow), [healthRow])
+  const [healthForm, setHealthForm] = useState<HealthNotes>(EMPTY_HEALTH)
+  // Typed only when the notes had loaded as editing began: a form seeded empty
+  // must never be saved over notes that arrived later.
+  const [healthSeeded, setHealthSeeded] = useState(false)
+  const editHealth = access.edit && healthSeeded
+  const { data: profiles = [] } = useClinicProfiles()
+  const health: HealthView = {
+    see: access.see, edit: editing ? editHealth : access.edit, check: access.check, recordsCheck: access.see && !legacy,
+    notes: healthRow ? healthNotes : null,
+    checkedAt: healthRow?.checked_at ?? null,
+    checkedByName: healthRow?.checked_by ? profiles.find(p => p.id === healthRow.checked_by)?.full_name ?? null : null,
+  }
+
   // A payment belongs to this patient if it settles one of their jobs or one of
   // their invoices. Both routes exist, so reading only one would under-report
   // exactly the clinics that use the other.
@@ -159,7 +178,8 @@ export function PatientProfile({
 
   // Only the fields this form owns; markused is written by NotesPanel and is an
   // array, so a reference compare would read permanently dirty.
-  const dirty = editing && FORM_FIELDS.some(k => (form[k] ?? '') !== (patient[k] ?? ''))
+  const healthDirty = editing && editHealth && healthChanged(healthForm, healthNotes)
+  const dirty = (editing && FORM_FIELDS.some(k => (form[k] ?? '') !== (patient[k] ?? ''))) || healthDirty
   useHoldRestart(dirty)
 
   useEffect(() => { onDirtyChange?.(dirty) }, [dirty, onDirtyChange])
@@ -169,11 +189,17 @@ export function PatientProfile({
     setForm(f => ({ ...f, [key]: val }))
   }, [])
 
+  const onHealthField = useCallback((key: HealthField, val: string | null) => {
+    setHealthForm(f => ({ ...f, [key]: val }))
+  }, [])
+
   const handleEdit = useCallback(() => {
     setForm(formFromPatient(patient))
+    setHealthForm(healthNotes)
+    setHealthSeeded(healthQ.isSuccess)
     setEditing(true)
     setDeleteConfirm(false)
-  }, [patient])
+  }, [patient, healthNotes, healthQ.isSuccess])
 
   const handleCancel = useCallback(() => {
     setEditing(false)
@@ -188,12 +214,14 @@ export function PatientProfile({
     ) as Partial<Patient>
     try {
       await updatePatient.mutateAsync({ id: patient.id, ...patch })
+      // The notes apart, and only for patients.health with patients.write (the database checks it too).
+      if (healthDirty) await saveHealth.mutateAsync({ patientId: patient.id, legacy, notes: healthForm })
       setEditing(false)
       onDirtyChange?.(false)
     } catch (err) {
       onError(err)
     }
-  }, [form, patient.id, updatePatient, onError])
+  }, [form, patient.id, updatePatient, onError, healthDirty, saveHealth, legacy, healthForm])
 
   const handleDelete = useCallback(async () => {
     if (!deleteConfirm) {
@@ -249,7 +277,7 @@ export function PatientProfile({
               onSave={handleSave}
               onCancel={handleCancel}
               onDelete={handleDelete}
-              saving={updatePatient.isPending || deletePatient.isPending}
+              saving={updatePatient.isPending || deletePatient.isPending || saveHealth.isPending}
               deleteConfirm={deleteConfirm}
               onNewPlan={plans.write ? () => setBuilder({ planId: null }) : undefined}
             />
@@ -282,7 +310,10 @@ export function PatientProfile({
           {tab === 'details' && (
             <>
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-                <RavikaartPanel patient={patient} editing={editing} form={form} onField={onField} />
+                <RavikaartPanel patient={patient} editing={editing} form={form} onField={onField}
+                  health={health} healthForm={healthForm} onHealthField={onHealthField}
+                  onMarkChecked={access.check ? () => markChecked.mutate(patient.id, { onError }) : undefined}
+                  marking={markChecked.isPending} />
                 {canVisits && (
                   <VisitsPanel patient={patient}
                     onVisitClick={v => { if (canBook) setVisitForm({ visit: v }) }}

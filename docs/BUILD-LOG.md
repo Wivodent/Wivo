@@ -1428,3 +1428,136 @@ Written while step 1 was being built, because it touches no code (commit
 - **Migrations:** none (plan only).
 - **Kevin:** answer §12's eight questions. The first is for the lawyer, before
   a chain is sold.
+
+## Step 6a: patient card, health notes for doctors only
+
+**Built on `testing`. Migration sql/179 written, not applied.** Plan:
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 1. Tests: 386 files,
+4 603 tests green;
+both typechecks clean. Nothing deployed, nothing connected to any project.
+
+**Why.** Anyone with `patients.read` read the six health notes (GDPR Art. 9:
+treatment notes, allergies, material and shade preferences, occlusion, TMJ)
+through the API, whatever the card showed. Now the database gives them only
+to the new permission `patients.health`.
+
+**1. The database (sql/179)**
+- `patient_health`: one row per patient, the six notes, `checked_at` /
+  `checked_by` (the database's clock and the signed-in person, whatever the
+  app sends; a check is never taken back), `updated_at` / `updated_by`.
+  `org_id` is set from the patient (nobody attaches a note to another
+  clinic's patient). RLS: read `patients.health` (owners and admins always),
+  insert and update also `patients.write`, delete nobody (the patient's
+  deletion cascades); a patient-role login, another clinic, anon and a
+  password-only session get nothing; `ensure_mfa_policies()`; in the
+  realtime publication; audited under the patient as "changed", never the
+  text ("Mark checked" as the time).
+- **The data moves in the same transaction:** every clinic patient's six
+  notes are copied verbatim and compared field by field; one difference
+  stops the migration with nothing changed.
+- **The old columns stay** (nothing dropped) but hold only "Health notes
+  moved: update Wivo to see them." for every patient of a clinic, so
+  `select *` and realtime show nobody a note. A row of no clinic (RLS shows
+  it to nobody) is left as it was.
+- **Old builds (2.4.0 on Dentiks) keep working; no minimum version is
+  needed first:** `patients_health_route` (before every insert and update
+  of `patients`) treats the moved text sent back as no change, so saving a
+  patient's other fields works; a note typed in an old build goes into
+  `patient_health` for `patients.health` when the note there is empty or
+  the same; anything else (overwriting a note the old build cannot see, or
+  no `patients.health`) is refused with "Update Wivo" (PT426, HTTP 426, as
+  sql/104), so nothing is overwritten unseen or lost. An old build shows
+  the moved text in the six fields (and in its own access copy) instead of
+  an empty allergy field. Emptying a field in an old build changes nothing.
+  - Not column privileges (as 102/117/118): a column privilege is the same
+    for every signed-in user, and `select *` with one column not granted is
+    refused whole. 2.4.0 reads `patients` with `*` in the list, the card,
+    Add Job's patient picker and after every save: they would fail for
+    everyone, doctors included.
+- **`patients.health` given to** every worker with `org_role = 'doctor'` and
+  every member whose grants are exactly the doctor preset (as sql/174 left
+  it, or before); a refusal already set stays. Owners have every permission;
+  admins have it without a grant. **A technician, assistant or secretary
+  with `patients.read` loses the notes** (OPEN-QUESTIONS 19, 20).
+- `audit_field_rules()` redefined (as sql/157) with patient_health's columns.
+- sql/checks regenerated (schema_check, trigger_check).
+
+**2. The app**
+- `shared/permissions.ts`: `patients.health` (module `patients`; the doctor
+  preset; ADMIN_PERMISSIONS; a read, so an expired licence keeps it, and
+  writing also needs `patients.write`). Team shows "Health notes" with its
+  help; `patients.write`'s help now says the notes need Health notes too.
+- `lib/patientHealth.ts`, `hooks/usePatientHealth.ts`: the notes from
+  `patient_health` (live), saved apart, "Mark checked". On a database
+  without 179 (no table) they are read and written on `patients` for
+  `patients.read` / `patients.write`, as before, and nothing is checked.
+- `usePatients` reads `PATIENT_COLUMNS`, never `*` or a note; `Patient` no
+  longer has the six fields.
+- The patient card (Details & visits): the health panel only with
+  `patients.health` ("Last checked by Dr Kask on 30.11.2026", or "Not
+  checked yet", and "Mark checked"); typed only with `patients.write` too,
+  and only when the notes had loaded as editing began. Without it the panel
+  is "Additional notes" with "Health notes are shown only to people with the
+  permission Health notes." The general notes stay for everyone.
+- "Export for the patient": the notes from `patient_health` (and when they
+  were last checked, never who) for `patients.health`; otherwise "Health
+  notes are left out: the person who made this copy may not see them".
+- The audit log names the permission and "Health notes checked".
+- i18n: 10 new keys in en, et, ru; `usePermissions.canEditPatientHealthData`
+  reworded.
+
+**Tests:** `sql/test/patientHealth.test.ts` (PGlite, 18: the move on a
+database with notes, verbatim, spaces kept, the orphan untouched,
+`updated_at` untouched, a second run changes nothing; the grants by role and
+both preset shapes, nobody else, a refusal kept; both read-only checks; the
+doctor, owner and admin read; `patients.read` alone gets no row, no note in
+`select *` on patients, a join, `patient_export`, any stable uuid RPC or the
+audit log, and writes nothing by the table or the old columns; another
+clinic, a patient login, anon and a password-only session nothing; no note
+on another clinic's patient; "Mark checked" stamped by the database and
+never taken back; the audit entry; no delete but by the patient's;
+realtime; the old build: the moved text sent back saves, a note into an
+empty field is routed, an overwrite or no permission refused with PT426 /
+update_required). `auditEdits.test.ts` (patient_health's columns all have a
+rule; a note's entry; an old build's note and the rest as two entries),
+`patientTablesInCopy.test.ts` (the copy reads patient_health),
+`realtimePublication.test.ts`, `shared/permissions.test.ts`,
+`components/Patients/healthNotes.test.tsx` (the gate, the panel with and
+without the permission, last checked, read only without `patients.write`,
+the card's wiring, and a scan that fails for code reading `patients` with
+`*`, no columns or a note), `patientExport.test.ts` (the notes from
+patient_health, left out without the permission, another patient's never).
+
+**Screenshots** (the chart preview: `STATES=patient-health,patient-health-hidden
+npm run chart:shots`, into docs/chart-preview/, not tracked):
+patient-health (the notes, last checked, Mark checked) and
+patient-health-hidden (a reader without the permission), Light and Contrast.
+
+**Kevin, before applying (test copy first)**
+1. `sql/maintenance/check-patient-health-access.sql` (read only): every
+   `LOSES` row reads the notes today and will not after 179. For each one
+   who needs them: set their `org_role` to doctor before 179, or grant
+   "Health notes" in Team after it.
+2. Run `sql/179_patient_health.sql` on its own, then
+   `notify pgrst, 'reload schema';` as a separate query.
+3. `sql/maintenance/check-patient-health.sql`: every `ok` true; the counts
+   of notes look right.
+
+**Kevin, to test (`npm run dev:test`)**
+- A doctor (or the owner): Details & visits shows the notes as before;
+  Edit, change the allergy, Save; "Mark checked" gives "Last checked by
+  <you> on <today>"; another computer sees it live.
+- A technician with View patients only: the panel says "Health notes are
+  shown only to people with the permission Health notes"; the general notes
+  still show; "Export for the patient" says the notes are left out.
+- Team: tick "Health notes" for that technician: the notes appear.
+- A doctor's access copy holds the notes and "Last checked on ...".
+- An installed 2.4.0 against the test copy: the patient list and card open;
+  the six fields show "Health notes moved: update Wivo to see them.";
+  saving a phone number works; typing over an allergy is refused with
+  "Update Wivo".
+- The audit log: "Health notes checked" and the changed note, no text.
+
+**Later (not in this step):** once every machine runs the release with this
+step, the old columns can be dropped in a migration of their own (the
+minimum version first, docs/MIN-VERSION.md).

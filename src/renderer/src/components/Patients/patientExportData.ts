@@ -17,7 +17,8 @@
  *
  * In the copy: personal data, jobs (date, references, work, teeth, material,
  * shade, status, made by, price), visits with their notes, consents, health
- * notes, the patient's general notes (the dated ones and the free text,
+ * notes (from patient_health, for someone with patients.health, sql/179;
+ * otherwise the copy says they are left out), the patient's general notes (the dated ones and the free text,
  * Kevin 2026-12-01), invoices and payments, files. Never: pay, costs (lab
  * cost, partner price, extra costs), a job's own notes or step threads (the
  * team's working notes), or who in the clinic did the work. A separate
@@ -28,8 +29,8 @@ import { format } from 'date-fns'
 import { teethLabel, parseTeeth } from '@shared/case'
 import { translate, type Lang, type MessageKey } from '@shared/i18n'
 import type { Job, WorkItem } from '../../types/job'
-import type { Patient } from '../../types/patient'
-import { CONSENT_KEY } from '../../types/patient'
+import type { Patient, PatientHealth } from '../../types/patient'
+import { CONSENT_KEY, HEALTH_FIELDS } from '../../types/patient'
 import type { Visit, VisitStatus } from '../../types/visit'
 import type { InvoiceFull, InvoiceStatus, Payment, PaymentMethod } from '../../types/invoice'
 import { paidAmount, outstanding } from '../../types/invoice'
@@ -98,6 +99,8 @@ export interface ExportRecords {
   files: ExportFile[]
   shares: ExportShare[]
   plans: ExportPlans
+  /** The health notes (patient_health, sql/179): only for someone with patients.health. */
+  health?: PatientHealth | null
 }
 
 /** A plan's rows, only the patient's plans, and only the fields the copy may hold. */
@@ -130,7 +133,7 @@ function ownPlans(patientId: string, raw: ExportPlans | undefined): ExportPlans 
 
 /** Only this patient's records, by id; everything else dropped, whatever the caller passed. */
 export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords {
-  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS }
+  if (!patientId) return { jobs: [], visits: [], invoices: [], payments: [], files: [], shares: [], plans: NO_PLANS, health: null }
   const jobs = raw.jobs.filter(j => j.patient_id === patientId)
   const jobIds = new Set(jobs.map(j => j.id))
   const invoices = raw.invoices.filter(i => i.patient_id === patientId)
@@ -144,6 +147,11 @@ export function ownRecords(patientId: string, raw: ExportRecords): ExportRecords
     files: raw.files.filter(f => jobIds.has(f.job_id)),
     shares: raw.shares.filter(s => jobIds.has(s.job_id)),
     plans: ownPlans(patientId, raw.plans),
+    // The six notes and when they were checked; never who checked (the clinic's).
+    health: raw.health && raw.health.patient_id === patientId
+      ? { ...Object.fromEntries(HEALTH_FIELDS.map(f => [f, raw.health![f] ?? null])) as Record<(typeof HEALTH_FIELDS)[number], string | null>,
+          patient_id: patientId, checked_at: raw.health.checked_at ?? null, checked_by: null }
+      : null,
   }
 }
 
@@ -196,6 +204,8 @@ export interface ExportOptions {
   stageLabel: (key: string) => string
   /** The treatment plans: only for someone with treatment_plans.read (else the copy says they are left out). */
   plans?: boolean
+  /** The health notes: only for someone with patients.health (else the copy says they are left out). */
+  health?: boolean
   now?: Date
 }
 
@@ -284,10 +294,11 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
   }).join('')
 
   const row = (k: MessageKey, v: string | null | undefined) => `<tr><th>${tr(k)}</th><td>${v?.trim() ? esc(v) : '—'}</td></tr>`
+  const h = r.health
   const health: [MessageKey, string | null][] = [
-    ['patientExport.treatmentNotes', patient.ravikaart], ['patientExport.allergies', patient.allergiad],
-    ['patientExport.materialPrefs', patient.eelistused], ['patientExport.shadePrefs', patient.varvi_eelistus],
-    ['patientExport.occlusion', patient.lougad], ['patientExport.tmj', patient.lougaliiges],
+    ['patientExport.treatmentNotes', h?.ravikaart ?? null], ['patientExport.allergies', h?.allergiad ?? null],
+    ['patientExport.materialPrefs', h?.eelistused ?? null], ['patientExport.shadePrefs', h?.varvi_eelistus ?? null],
+    ['patientExport.occlusion', h?.lougad ?? null], ['patientExport.tmj', h?.lougaliiges ?? null],
   ]
   const consent = patient.turundusnousolek ?? 'kysimata'
   const visits = [...r.visits].sort((a, b) => b.algus.localeCompare(a.algus))
@@ -327,8 +338,9 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     <table><tr><th>${tr('patientExport.marketing')}</th><td>${tr(CONSENT_KEY[consent])}${patient.nousoleku_aeg ? ` (${date(patient.nousoleku_aeg)})` : ''}</td></tr></table>
 
     <h2>${tr('patientExport.health')}</h2>
-    <p class="muted">${tr('patientExport.healthNote')}</p>
+    ${o.health === false ? `<p class="muted">${tr('patientExport.healthLeftOut')}</p>` : `<p class="muted">${tr('patientExport.healthNote')}</p>
     <table>${health.map(([k, v]) => row(k, v)).join('')}</table>
+    ${h?.checked_at ? `<p class="muted">${tr('patients.healthLastCheckedNoName', { date: format(new Date(h.checked_at), 'dd.MM.yyyy') })}</p>` : ''}`}
 
     <h2>${tr('patientExport.notes')}</h2>
     ${(() => {

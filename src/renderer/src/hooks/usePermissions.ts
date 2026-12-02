@@ -17,6 +17,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; descripti
   'jobs.delete':     { label: t('usePermissions.deleteJobs'), description: t('usePermissions.canDeleteAndRestoreJobs') },
   'patients.read':   { label: t('usePermissions.viewPatients'), description: t('usePermissions.seesThePatientListAndProfiles') },
   'patients.write':  { label: t('usePermissions.editPatients'), description: t('usePermissions.canEditPatientHealthData') },
+  // sql/179: the health notes, enforced by the database (patient_health).
+  'patients.health': { label: t('usePermissions.healthNotes'), description: t('usePermissions.healthNotesHelp') },
   'visits.read':     { label: t('usePermissions.viewVisits'), description: t('usePermissions.seesAllVisitsInTheCalendar') },
   'visits.write':    { label: t('usePermissions.manageVisits'), description: t('usePermissions.canBookAndEditVisits') },
   'stats.read':      { label: t('usePermissions.viewStatistics'), description: t('usePermissions.seesTheStatisticsAndReportsPage') },

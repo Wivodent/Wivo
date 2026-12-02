@@ -2709,7 +2709,7 @@ export const en = {
   'usePermissions.viewPatients': "View patients",
   'usePermissions.seesThePatientListAndProfiles': "Sees the patient list and profiles",
   'usePermissions.editPatients': "Edit patients",
-  'usePermissions.canEditPatientHealthData': "Can edit patient health data",
+  'usePermissions.canEditPatientHealthData': "Can add and edit patients; the health notes also need Health notes",
   'usePermissions.viewVisits': "View visits",
   'usePermissions.seesAllVisitsInTheCalendar': "Sees all visits in the calendar",
   'usePermissions.manageVisits': "Manage visits",
@@ -6332,6 +6332,16 @@ export const en = {
   'audit.planCancel': "Treatment plan cancelled",
   'audit.planAccept': "Treatment plan accepted",
   'audit.pdfTreatmentPlan': "Treatment plan",
+  'usePermissions.healthNotes': "Health notes",
+  'usePermissions.healthNotesHelp': "Sees the patients' health notes (allergies, treatment notes, preferences, bite); edits them with Edit patients",
+  'patients.healthOnlyWithPermission': "Health notes are shown only to people with the permission Health notes.",
+  'patients.healthLastChecked': "Last checked by {name} on {date}",
+  'patients.healthLastCheckedNoName': "Last checked on {date}",
+  'patients.healthNotChecked': "Not checked yet",
+  'patients.healthMarkChecked': "Mark checked",
+  'patients.healthMarkCheckedHelp': "Records that you went through the health notes with the patient today.",
+  'patientExport.healthLeftOut': "Health notes are left out: the person who made this copy may not see them.",
+  'auditField.healthChecked': "Health notes checked",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

@@ -233,7 +233,7 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
   })
 
   it('doctor: orders and the patient card; secretary: jobs, no calendar; IT: files only', () => {
-    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.read', 'patients.write', 'treatment_plans.read', 'treatment_plans.write'])
+    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.health', 'patients.read', 'patients.write', 'treatment_plans.read', 'treatment_plans.write'])
     // sql/163: the secretary handles Network orders; sql/174: reads treatment plans.
     expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders', 'treatment_plans.read'])
     expect(ROLE_PRESETS.secretary).not.toContain('visits.read')
@@ -257,6 +257,21 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
     const off = worker(['treatment_plans.read', 'treatment_plans.write'], { moduleOn: m => m !== 'treatment_plans' })
     expect(decidePermission('treatment_plans.write', off)).toBe(false)
     expect(decidePermission('treatment_plans.read', off)).toBe(true)
+  })
+
+  it('health notes (sql/179): owner, admin and the doctor preset; nobody else by default; a read, not a write', () => {
+    expect(ADMIN_PERMISSIONS).toContain('patients.health')
+    expect(decidePermission('patients.health', worker([], { isOrgAdmin: true }))).toBe(true)
+    expect(decidePermission('patients.health', { ...worker([]), role: 'owner' })).toBe(true)
+    expect(decidePermission('patients.health', worker(['patients.read', 'patients.write']))).toBe(false)
+    expect(decidePermission('patients.health', worker(['patients.health']))).toBe(true)
+    expect(decidePermission('patients.health', { ...worker(['patients.health']), role: 'patient' })).toBe(false)
+    expect(ROLE_PRESETS.doctor).toContain('patients.health')
+    for (const k of ROLE_PRESET_KEYS.filter(k => k !== 'doctor')) expect(ROLE_PRESETS[k]).not.toContain('patients.health')
+    expect(PERMISSION_MODULE['patients.health']).toBe('patients')
+    // Reading stays after the licence ends; writing a note also needs patients.write, which does not.
+    expect(isWritePermission('patients.health')).toBe(false)
+    expect(decidePermission('patients.health', worker(['patients.health'], { licenceCanWrite: false }))).toBe(true)
   })
 
   it('no preset hands out the update approval or the money pages', () => {

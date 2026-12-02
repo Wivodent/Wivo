@@ -120,6 +120,8 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   allergiad: 'auditField.allergies', eelistused: 'auditField.preferences', lougad: 'auditField.jaws',
   markmed: 'auditField.notes', varvi_eelistus: 'auditField.shadePreference', lougaliiges: 'auditField.jawJoint',
   turundusnousolek: 'auditField.marketingConsent', nousoleku_aeg: 'auditField.consentTime',
+  // the health notes (sql/179)
+  checked_at: 'auditField.healthChecked',
   // the tooth chart
   staatus: 'auditField.toothStatus', markus: 'auditField.note',
 }
@@ -147,6 +149,7 @@ const PERMISSION_LABELS: Record<string, MessageKey> = {
   // sql/161: "Give access" to one job (a mention of someone who could not see it).
   job_access: 'audit.jobAccess',
   'network.orders': 'usePermissions.networkOrders',
+  'patients.health': 'usePermissions.healthNotes',
 }
 
 const ROLE_LABELS: Record<string, MessageKey> = {

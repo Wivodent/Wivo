@@ -12,7 +12,9 @@
  * language and country rules are separate; DECISIONS.md D8). Treatment plans
  * are in it (docs/PLAN-TREATMENT-PLAN.md 10) for someone with
  * treatment_plans.read: drafts marked, never who makes the work, a lab price
- * or a lab note (the items are fetched without those columns).
+ * or a lab note (the items are fetched without those columns). The health
+ * notes (patient_health, sql/179) for someone with patients.health; for anyone
+ * else the database gives none, and the copy says they are left out.
  * sql/test/patientTablesInCopy.test.ts fails for a table about a patient that
  * this copy neither reads nor exempts with a reason.
  *
@@ -25,7 +27,9 @@ import { PackageOpen, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { makeZip, type ZipEntry } from '../../lib/zip'
 import { useAuth } from '../../context/AuthContext'
-import type { Patient } from '../../types/patient'
+import type { Patient, PatientHealth } from '../../types/patient'
+import { HEALTH_COLUMNS, fetchPatientHealth, healthAccess, healthTableMissing } from '../../lib/patientHealth'
+import type { PermissionKey } from '@shared/permissions'
 import type { Job } from '../../types/job'
 import type { Visit } from '../../types/visit'
 import type { InvoiceFull, Payment } from '../../types/invoice'
@@ -57,7 +61,8 @@ export function PatientExport({ patient }: { patient: Patient }) {
       const { data, error: err } = await supabase.rpc('patient_export', { p_patient: patient.id })
       if (err) throw err
       const rawFiles = (data ?? []) as ExportFile[]
-      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles })
+      const health = await fetchHealth(patient.id, perms.can)
+      const records = ownRecords(patient.id, { ...(await fetchOwn(patient.id, money, canPlans)), files: rawFiles, health: health.health })
       const files = records.files
       const entries: ZipEntry[] = []
       for (const f of files) {
@@ -67,7 +72,7 @@ export function PatientExport({ patient }: { patient: Patient }) {
         entries.push({ name: `files/${f.file_name}`, data: new Uint8Array(await res.arrayBuffer()) })
       }
       const lang: Lang = clinic?.default_language ?? 'et'
-      const html = exportDocument(patient, records, { lang, clinicName: clinic?.name ?? '', money, plans: canPlans, stageLabel: k => stageMap[k]?.label ?? k })
+      const html = exportDocument(patient, records, { lang, clinicName: clinic?.name ?? '', money, plans: canPlans, health: health.allowed, stageLabel: k => stageMap[k]?.label ?? k })
       const base = `${patient.nimi} ${format(new Date(), 'yyyy-MM-dd')}`.replace(/[\\/:*?"<>|]/g, '')
       const pdf = await window.wivo?.htmlToPdf?.(html)
       entries.unshift(pdf
@@ -130,6 +135,20 @@ async function fetchOwn(patientId: string, money: boolean, canPlans: boolean): P
       .flatMap(x => (name.get(x.partner_org) ? [{ job_id: x.job_id, partner_name: name.get(x.partner_org)! }] : []))
   }
   return { jobs: own, visits, invoices, payments, shares, plans: canPlans ? await fetchPlans(patientId) : NO_PLANS }
+}
+
+/**
+ * The health notes (sql/179), by the patient's id: for patients.health only
+ * (the database gives nobody else a row). Before sql/179 they are still on
+ * patients, for patients.read, as before.
+ */
+async function fetchHealth(patientId: string, can: (p: PermissionKey) => boolean): Promise<{ allowed: boolean; health: PatientHealth | null }> {
+  const { data, error } = await supabase.from('patient_health').select(HEALTH_COLUMNS).eq('patient_id', patientId).maybeSingle()
+  if (error && !healthTableMissing(error)) throw error
+  const legacy = !!error
+  if (!healthAccess(can, legacy).see) return { allowed: false, health: null }
+  if (!legacy) return { allowed: true, health: (data as PatientHealth | null) ?? null }
+  return { allowed: true, health: (await fetchPatientHealth(patientId)).health }
 }
 
 /** The plan's items, without who makes them, the lab's days, the lab note or the case for the lab. */

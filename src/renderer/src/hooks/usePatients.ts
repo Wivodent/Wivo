@@ -1,7 +1,7 @@
 import { useEffect, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase, getActiveClinicId } from '../lib/supabase'
-import type { Patient, PatientInput } from '../types/patient'
+import { PATIENT_COLUMNS, type Patient, type PatientInput } from '../types/patient'
 
 const QUERY_KEY = ['patients']
 const JOBS_KEY = ['jobs']
@@ -33,10 +33,11 @@ export function usePatients() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('patients')
-        .select('*')
+        // Named columns: never the old health columns (sql/179, lib/patientHealth).
+        .select(PATIENT_COLUMNS)
         .order('nimi', { ascending: true })
       if (error) throw error
-      return data as Patient[]
+      return data as unknown as Patient[]
     }
   })
 }
@@ -46,9 +47,9 @@ export function useCreatePatient() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (input: PatientInput) => {
-      const { data, error } = await supabase.from('patients').insert({ ...input, clinic_id: getActiveClinicId() }).select().single()
+      const { data, error } = await supabase.from('patients').insert({ ...input, clinic_id: getActiveClinicId() }).select(PATIENT_COLUMNS).single()
       if (error) throw error
-      return data as Patient
+      return data as unknown as Patient
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY })
   })
@@ -63,10 +64,10 @@ export function useUpdatePatient() {
         .from('patients')
         .update({ ...patch, updated_at: new Date().toISOString() })
         .eq('id', id)
-        .select()
+        .select(PATIENT_COLUMNS)
         .single()
       if (error) throw error
-      return data as Patient
+      return data as unknown as Patient
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEY })

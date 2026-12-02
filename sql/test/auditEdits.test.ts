@@ -45,11 +45,11 @@ const editJob = (id: string, set: string, params: unknown[] = [], actor = A.owne
   saved(actor, `update public.jobs set ${set}, updated_at = now() where id = $1`, [id, ...params])
 
 describe('the rules name every column', () => {
-  it('jobs, patients and the tooth chart: each column has a rule, and each rule a column', async () => {
+  it('jobs, patients, their health notes (sql/179) and the tooth chart: each column has a rule, and each rule a column', async () => {
     const { rows } = await db.query<{ tbl: string; col: string; has_rule: boolean; has_col: boolean }>(`
       with cols as (select table_name::text as tbl, column_name::text as col from information_schema.columns
-                     where table_schema = 'public' and table_name in ('jobs', 'patients', 'patient_teeth')),
-           rules as (select tbl, col from public.audit_field_rules() where tbl in ('jobs', 'patients', 'patient_teeth'))
+                     where table_schema = 'public' and table_name in ('jobs', 'patients', 'patient_health', 'patient_teeth')),
+           rules as (select tbl, col from public.audit_field_rules() where tbl in ('jobs', 'patients', 'patient_health', 'patient_teeth'))
       select coalesce(c.tbl, r.tbl) as tbl, coalesce(c.col, r.col) as col, r.col is not null as has_rule, c.col is not null as has_col
         from cols c full join rules r on r.tbl = c.tbl and r.col = c.col
        where r.col is null or c.col is null`)
@@ -251,10 +251,20 @@ describe('a patient', () => {
 
   it('edited: which fields changed, never their content; consent old → new', async () => {
     const e = await saved(A.ownerId, `update public.patients
-       set nimi = 'Mari Kask', telefon = '+372 5555 9999', allergiad = 'lateks', turundusnousolek = 'jah' where id = $1`, [patient])
+       set nimi = 'Mari Kask', telefon = '+372 5555 9999', turundusnousolek = 'jah' where id = $1`, [patient])
     expect(e).toEqual([{ org_id: A.clinicId, user_id: A.ownerId, action: 'edit', object: `patient:${patient}`, detail: { changes: {
-      nimi: 'changed', telefon: 'changed', allergiad: 'changed', turundusnousolek: { old: 'kysimata', new: 'jah' } } } }])
+      nimi: 'changed', telefon: 'changed', turundusnousolek: { old: 'kysimata', new: 'jah' } } } }])
     expect(await saved(A.ownerId, `update public.patients set nimi = 'Mari Kask', updated_at = now() where id = $1`, [patient])).toEqual([])
+  })
+
+  it('a health note (sql/179, patient_health): which one changed and who checked, under the patient; never what it says', async () => {
+    const e = await saved(A.ownerId, `insert into public.patient_health (patient_id, org_id, allergiad) values ($1, $2, 'lateks')`, [patient, A.clinicId])
+    expect(e).toEqual([{ org_id: A.clinicId, user_id: A.ownerId, action: 'edit', object: `patient:${patient}`, detail: { changes: { allergiad: 'changed' } } }])
+    expect(JSON.stringify(await saved(A.ownerId, `update public.patient_health set allergiad = 'lateks, nikkel', checked_at = now() where patient_id = $1`, [patient])))
+      .not.toContain('lateks')
+    // An old build's note typed into patients: the note's own entry, then the patient's for the rest.
+    const old = await saved(A.ownerId, `update public.patients set lougad = 'Klass II', telefon = '+372 5555 0000' where id = $1`, [patient])
+    expect(old.map(x => x.detail)).toEqual([{ changes: { lougad: 'changed' } }, { changes: { telefon: 'changed' } }])
   })
 
   it('the tooth chart: one entry per click, by tooth number; the same click again, none', async () => {

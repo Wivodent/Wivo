@@ -6,6 +6,8 @@
 export const PERMISSION_KEYS = [
   'jobs.read', 'jobs.write', 'jobs.delete',
   'patients.read', 'patients.write',
+  // sql/179: the patient's health notes (GDPR Art. 9), read and (with patients.write) written.
+  'patients.health',
   'visits.read', 'visits.write',
   'stats.read',
   'payments.read', 'payments.write',
@@ -50,7 +52,8 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
   technician: TECHNICIAN_PRESET,
   // Creates orders; the patient card and adding patients (§8, answer 6).
   // Treatment plans: reads and writes them (sql/174, Kevin 2026-12-02).
-  doctor: ['jobs.read', 'jobs.write', 'patients.read', 'patients.write', 'treatment_plans.read', 'treatment_plans.write'],
+  // The health notes: doctors only (sql/179, docs/PLAN-PATIENT-CARD.md).
+  doctor: ['jobs.read', 'jobs.write', 'patients.read', 'patients.write', 'patients.health', 'treatment_plans.read', 'treatment_plans.write'],
   // Payroll and the accountant's export; no jobs page (§8, answer 4).
   accountant: ['payroll.manage'],
   // Sees jobs with their patient; no calendar (§8, answer 5). Handles Network orders (sql/163).
@@ -65,7 +68,7 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
  * Permissions an organisation admin has without a grant: the database checks
  * these with has_perm_or_admin() (sql/102). An owner has every permission.
  */
-export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders', 'treatment_plans.read', 'treatment_plans.write']
+export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders', 'treatment_plans.read', 'treatment_plans.write', 'patients.health']
 
 /**
  * Which licence module each permission belongs to, or null for the core, which
@@ -76,7 +79,7 @@ export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'paym
 export const PERMISSION_MODULE: Record<PermissionKey, string | null> = {
   'jobs.read': 'jobs', 'jobs.write': 'jobs', 'jobs.delete': 'jobs',
   'pipeline.write': 'jobs', 'files.write': 'jobs',
-  'patients.read': 'patients', 'patients.write': 'patients',
+  'patients.read': 'patients', 'patients.write': 'patients', 'patients.health': 'patients',
   'visits.read': 'patients', 'visits.write': 'patients',
   'stats.read': 'stats',
   'payments.read': 'invoices', 'payments.write': 'invoices',

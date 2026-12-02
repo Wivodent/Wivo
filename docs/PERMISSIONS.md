@@ -22,6 +22,7 @@ In the database, `has_perm_or_admin(perm)` means `has_perm(perm)` (an owner has 
 | `payroll.manage` | everyone's pay: rates, hours, payouts and pay and tax settings; the costs on a job; material costs | yes; pay and tax settings **since 117**. Owners always; admins only with this permission (Kevin, 2026-11-04: one rule for all pay data) |
 | `stock.read` / `stock.write` | stock | yes |
 | `patients.*`, `visits.*` | patients and calendar | patients: writing |
+| `patients.health` **(new, 179)** | the patient's health notes (GDPR Art. 9): treatment notes, allergies, material and shade preferences, occlusion, TMJ, and "Last checked by … on …" with "Mark checked". Writing them also needs `patients.write`. Without it the card shows "Health notes are shown only to people with the permission Health notes", and the access copy says they are left out | **yes, since 179** (`patient_health`); owners and admins always; the doctor preset. sql/179 gave it to every doctor (by `org_role`, or grants exactly the doctor preset); a technician, assistant or secretary with `patients.read` **loses** the notes. sql/maintenance/check-patient-health-access.sql lists who keeps and who loses them, before 179 |
 | `visits.write` | booking requests: reading, adding, changing, deleting; Requests in the menu | **yes, since 116**; owners and admins always |
 | `stats.read` | Statistics in the menu | app only |
 | `settings.read`, `pipeline.write` | (barely used) | – |
@@ -227,9 +228,63 @@ Every member can read these, on purpose:
 
 - **Patient names on jobs.** Anyone who sees a job sees its patient's name (`jobs.patsient`) and patient link, without `patients.read`. For a technician that means their own jobs; with `jobs.read`, every job.
   - The board and the job need the name to tell the work apart.
-  - `patients.read` covers the patient record itself: contacts, medical card, history, tooth chart.
+  - `patients.read` covers the patient record itself: contacts, history, tooth chart. **Since sql/179 not the health notes** (the medical card's treatment notes, allergies, material and shade preferences, occlusion, TMJ): those need `patients.health` (below).
 - **Price lists in the clinic's settings** (`clinic_settings`: `work_types`, `materials`, `material_prices`, `pricing`). The job form needs them to price a job (sql/102).
 - **Partnerships** (`partnership`): who the clinic works with, the status, the data-processing agreement reference. A shared job shows its partner.
+
+## sql/179: health notes for doctors only
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 1. Before 179, anyone
+with `patients.read` read the six health columns of `patients` through the
+API, whatever the card showed.
+
+**Since sql/179:**
+- **`patient_health`**, one row per patient: the six notes, `checked_at`,
+  `checked_by` (the database's clock and the signed-in person, whatever the
+  app sends; a check is never taken back), `updated_at`, `updated_by`.
+  `org_id` is always the patient's clinic (a trigger sets it), so nobody
+  attaches a note to another clinic's patient.
+  - Read: `patients.health` (has_perm_or_admin: owners and admins always).
+  - Insert and update: `patients.health` and `patients.write` (as on
+    `patients`).
+  - Delete: nobody through the API; the patient's deletion takes it.
+  - A patient-role login, another clinic, anon and a password-only session:
+    nothing. In the realtime publication (RLS applies).
+  - Audited under the patient: which note changed ("changed"), never what
+    it says; "Mark checked" as the time.
+- **The old columns stay on `patients`** (nothing is dropped) but hold only
+  "Health notes moved: update Wivo to see them." for every patient of a
+  clinic. So `select *` (old builds, realtime) shows nobody a note.
+  - Why not column privileges, as 102/117/118: a column privilege is the
+    same for every signed-in user, and `select *` with one column not
+    granted is refused whole. Every build up to 2.4.0 reads patients with
+    `*`: the patient list, the card, Add Job's patient picker and creating
+    a patient would fail for everyone, doctors included, until they update.
+- **Old builds** (`patients_health_route`, before every insert and update of
+  patients): the moved text sent back is no change; a note typed in an old
+  build goes into `patient_health` for someone with `patients.health` when
+  the note there is empty or the same; anything else (overwriting a note the
+  old build cannot see, or no `patients.health`) is refused with "Update
+  Wivo" (HTTP 426), so nothing is overwritten unseen and nothing is lost.
+- **The app** reads patients by named columns (`PATIENT_COLUMNS`), never the
+  old ones; the notes through `lib/patientHealth.ts`. On a database without
+  179 (no table yet) it reads and writes them on `patients`, for
+  `patients.read` / `patients.write`, as before.
+- **The access copy** holds the notes when made by someone with
+  `patients.health`; otherwise it says "Health notes are left out: the
+  person who made this copy may not see them" (as the plans).
+
+Tests: `sql/test/patientHealth.test.ts` (the move, the grants, the checks,
+every read path, the old build), `src/renderer/src/components/Patients/healthNotes.test.tsx`
+(the panel, the gate, and a scan that fails for code reading patients with
+`*` or a note), `patientExport.test.ts`, `shared/permissions.test.ts`.
+
+**Before applying (Kevin, test copy first):** run
+`sql/maintenance/check-patient-health-access.sql`. Every row with
+`change = LOSES` is a member who reads the notes today and will not after
+179. For each one who needs them: make them a doctor (`org_role`) before
+179, or grant "Health notes" in Team after it. After 179:
+`sql/maintenance/check-patient-health.sql`.
 
 ## The lawyer's answers that touch permissions (2026-11-05)
 

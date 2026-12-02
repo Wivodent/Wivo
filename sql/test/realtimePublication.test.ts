@@ -48,8 +48,8 @@ describe('the realtime publication (sql/131, 132)', () => {
   it('fills a copy that came without them, and a second run changes nothing', async () => {
     const db = await freshDb()
     // Later migrations publish their own tables (136: job_seen; 138: the
-    // Network orders; 139: job_stage; 145: delivery_problem), each tested with its migration.
-    const LATER = ['job_seen', 'client_order', 'client_order_message', 'network_client', 'job_stage', 'delivery_problem']
+    // Network orders; 139: job_stage; 145: delivery_problem; 179: patient_health), each tested with its migration.
+    const LATER = ['job_seen', 'client_order', 'client_order_message', 'network_client', 'job_stage', 'delivery_problem', 'patient_health']
     const all = await published(db)
     expect(all).toEqual(expect.arrayContaining(LATER))
     const expected = all.filter(t => !LATER.includes(t))
@@ -79,7 +79,7 @@ describe('the realtime publication (sql/131, 132)', () => {
     await db.exec(`alter publication supabase_realtime drop table public.job_file, public.job_stage_person`)
     await db.exec(MIGRATIONS[1])
     expect(await published(db)).toEqual(expect.arrayContaining(['job_file', 'job_stage_person']))
-    expect((await published(db)).length).toBe(24)  // 22 + job_stage (sql/139) + delivery_problem (sql/145)
+    expect((await published(db)).length).toBe(25)  // 22 + job_stage (sql/139) + delivery_problem (sql/145) + patient_health (sql/179)
   }, 120_000)
 
   it('leaves replica identity as it is (the primary key): nothing needs the whole old row', async () => {

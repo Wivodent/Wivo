@@ -55,6 +55,10 @@ production, allergy note), and + Visit, Treatment plan, + New job.
    that the database enforces: the health fields in a table of their own
    with RLS, or a view that leaves them out, plus an RLS leak test. The
    "last checked by" line needs a column too.
+   **Written (sql/179, not applied; docs/BUILD-LOG.md step 6a,
+   docs/PERMISSIONS.md "sql/179"):** `patient_health` with `patients.health`,
+   "Last checked by … on …" and "Mark checked"; the old columns hold only a
+   "moved" text; old builds keep working.
 2. **Consents other than marketing.** Data processing (when signed),
    SMS reminders and recording consultations: new columns, or a `consents`
    table with the time and who, so a consent can be proven.

@@ -42,6 +42,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PipelineProvider } from '../context/PipelineContext'
 import { PatientMouthTab } from '../components/Patients/PatientMouthTab'
 import { PatientTabs } from '../components/Patients/PatientTabs'
+import { RavikaartPanel, type HealthView } from '../components/Patients/RavikaartPanel'
+import { EMPTY_HEALTH, type PatientInput } from '../types/patient'
 import { buildOrderRefs } from '../components/Patients/derive'
 import type { Patient } from '../types/patient'
 import { PREVIEW_JOBS, PREVIEW_PATIENT_ID } from './previewPatient'
@@ -72,6 +74,8 @@ interface Preview {
   addJob?: { brush?: Brush }
   /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open. */
   patient?: { tooth?: number }
+  /** The patient card's health notes panel (sql/179): with patients.health, or without it. */
+  health?: 'shown' | 'hidden'
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -138,6 +142,8 @@ export const PREVIEWS: Record<string, Preview> = {
   'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
+  'patient-health': { title: 'Patient card, Details & visits: the health notes with patients.health, last checked, Mark checked', kase: EMPTY_CASE, mode: 28, health: 'shown' },
+  'patient-health-hidden': { title: 'Patient card, Details & visits: patients.read without patients.health (no note reaches the app)', kase: EMPTY_CASE, mode: 28, health: 'hidden' },
   'patient-tooth': { title: 'Patient card, Mouth & history: tooth 21 (the 2019 crown, the bridge in production), its files and New job', kase: EMPTY_CASE, mode: 28, patient: { tooth: 21 } },
   'flow-split': { title: 'Case flow, Add Job, as built: every item its own lane; same step, same doer: "Do together"', kase: EMPTY_CASE, mode: 28, flow: { nodes: buildFlow(boardSteps, ['V', 'C'], FLOW_ORDER), items: [VENEERS, CROWN], edit: true } },
   'flow-plan': { title: 'Case flow, Add Job: put together by hand (two designs, a branch, merged at glazing), one skipped', kase: EMPTY_CASE, mode: 28,
@@ -218,6 +224,16 @@ function Page() {
       </main>
     )
   }
+  if (p.health) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page min-h-screen space-y-4 px-6 py-5">
+          <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <div className="max-w-md"><HealthPreview shown={p.health === 'shown'} /></div>
+        </div>
+      </main>
+    )
+  }
   if (p.patient) {
     return (
       <main className="theme-page min-h-screen bg-bg">
@@ -256,6 +272,17 @@ function Page() {
       </div>
     </main>
   )
+}
+
+/** The health notes panel (sql/179) on a made-up patient: as a doctor sees it, and as patients.read alone does. */
+function HealthPreview({ shown }: { shown: boolean }) {
+  const patient = { id: PREVIEW_PATIENT_ID, nimi: 'Anna Sample', markmed: 'Prefers morning visits.' } as Patient
+  const notes = { ...EMPTY_HEALTH, ravikaart: 'Sensitive on 14. Crown 21 fitted 2026-11.', allergiad: 'Latex', eelistused: 'No metal', varvi_eelistus: 'A2, A3', lougad: 'Class I' }
+  const health: HealthView = shown
+    ? { see: true, edit: true, check: true, recordsCheck: true, notes, checkedAt: '2026-11-30T09:00:00Z', checkedByName: 'Dr. Meeme Luks' }
+    : { see: false, edit: false, check: false, recordsCheck: false, notes: null, checkedAt: null, checkedByName: null }
+  return <RavikaartPanel patient={patient} editing={false} form={{ markmed: patient.markmed } as PatientInput} onField={() => {}}
+    health={health} healthForm={notes} onHealthField={() => {}} onMarkChecked={() => {}} />
 }
 
 /** The patient card's tabs and its Mouth & history tab, on made-up jobs (dev/previewPatient). */

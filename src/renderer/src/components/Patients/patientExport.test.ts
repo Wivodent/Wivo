@@ -17,7 +17,6 @@ import { NO_PLANS, exportDocument, ownRecords, shadeCell, type ExportPlans, type
 const ME = 'p-anna'
 const patient = {
   id: ME, nimi: 'Anna Aavik', synniaeg: '1984-04-12', telefon: '+372 5555 0001', email: 'anna@example.com', arst: 'Dr. Kask', kliinik: null,
-  ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
   turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'Prefers morning visits', markused: [{ id: 'n', ts: '2026-11-12T10:00:00Z', autor: 'NOTE-AUTHOR', tekst: 'Called about the crown, all fine' }],
   created_at: '', updated_at: '',
 } as Patient
@@ -50,6 +49,9 @@ const raw: ExportRecords = {
   files: [{ file_id: 'f1', job_id: 'j1', file_name: 'mine_xray.jpg' }, { file_id: 'f2', job_id: 'o3', file_name: 'OTHER-FILE.stl' }],
   shares: [{ job_id: 'j2', partner_name: 'Dentiks Lab' }, { job_id: 'o4', partner_name: 'OTHER-PARTNER' }],
   plans: NO_PLANS,
+  // sql/179: the notes come from patient_health, never from the patient row.
+  health: { patient_id: ME, ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
+    checked_at: '2026-11-30T09:00:00Z', checked_by: 'CHECKER-ID' },
 }
 const opts = { lang: 'en' as const, clinicName: 'Wivo Clinic', money: true, stageLabel: (k: string) => (k === 'disain' ? 'Design' : k), now: new Date('2026-12-01') }
 
@@ -113,6 +115,21 @@ describe('what the copy holds', () => {
     expect(html).toContain('12.11.2026')
     expect(html).not.toContain('NOTE-AUTHOR')
     expect(html).not.toContain('INTERNAL STEP NOTE')
+  })
+
+  it('the health notes from patient_health, when they were checked, never who checked; without patients.health left out, and it says so', () => {
+    expect(html).toContain('Last checked on 30.11.2026')
+    expect(html).not.toContain('CHECKER-ID')
+    const without = exportDocument(patient, raw, { ...opts, health: false })
+    for (const s of ['Sensitive on 14', 'Latex', 'Last checked']) expect(without, s).not.toContain(s)
+    expect(without).toContain('Health notes are left out')
+    // Another patient's notes never reach the copy, and the old columns on the row are never read.
+    const theirs = exportDocument({ ...patient, allergiad: 'OLD-COLUMN' } as Patient, { ...raw, health: { ...raw.health!, patient_id: 'p-other-1', allergiad: 'OTHER-ALLERGY' } }, opts)
+    for (const s of ['OTHER-ALLERGY', 'OLD-COLUMN']) expect(theirs, s).not.toContain(s)
+    expect(ownRecords(ME, { ...raw, health: { ...raw.health!, patient_id: 'p-other-1' } }).health).toBeNull()
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toMatch(/from\('patient_health'\)\.select\(HEALTH_COLUMNS\)\.eq\('patient_id', patientId\)/)
+    expect(src).toContain('health: health.allowed')
   })
 
   it('without payments.read: no prices, invoices or payments, and it says so', () => {
