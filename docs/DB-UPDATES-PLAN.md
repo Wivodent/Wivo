@@ -7,6 +7,13 @@ what Riga needs first. Desktop releases are already signed and automatic
 first is Dentiks, in Riga (clinics/dentiks.json); "Riga" below means its
 project and its people.
 
+> **See also (2026-12-02):** docs/PLAN-SELF-SERVE-ONBOARDING.md builds on this
+> plan and does not repeat it (its §6.0). It adds only what a new clinic needs:
+> the first install on an empty project with a one-time setup secret, secrets
+> made inside the project (Vault), the owner claim, and Settings → E-mail.
+> With the shared update channel (its §5), §2.3 below (`WIVO_BUILD`,
+> `WIVO_RELEASES_REPO` per clinic) becomes one address for every clinic.
+
 **Lühidalt (Kevin):** suur osa on juba olemas (pearaamat, kontroll, ühe
 tehinguga paigaldus, Seadete vaade, värske kood). Puudu on neli asja: (1)
 release-tööriist peab ehitama ja allkirjastama andmebaasi paketi, (2) Riia

@@ -2,6 +2,14 @@
 
 Status: **plan only, nothing built.** Written on 3 November 2026, on branch `testing`, after migration 097. Kevin reads this before anything is built. Claude never connects to production. Every command below that touches a real project is run by Kevin, or by GitHub Actions after Kevin approves.
 
+> **Superseded in part (2026-12-02).** For clinics, this plan is replaced by the
+> signed update path (docs/ARCHITECTURE-INSTANCES.md §5, docs/DB-UPDATES-PLAN.md):
+> no clinic gives Wivo or CI a token, and production is never migrated again
+> (RIGA-GO-LIVE.md). Still used from it: "add now, remove later", one
+> transaction per migration, the read-only checks, and the baseline (§1). How
+> it applies to Wivo's own projects (the demo test project, `wivo-platform`,
+> `wivo-admin`): docs/PLAN-SELF-SERVE-ONBOARDING.md §6.0.
+
 **The goal:**
 - A push to `testing` applies new migrations to the test copy by itself, then deploys the Edge Functions.
 - A release on `main` waits for Kevin to press **Approve** in GitHub. Then it applies the migrations to production and deploys the functions.
