@@ -25,6 +25,7 @@ import {
   EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
   applyRestoration, extendItem, shrinkItem, ownerOf, teethOf, removeItem, toggleImplant,
   resolveSpec, resolveItems, withImplantCodes, withSharedFields, archOf, span, chartOrder, chartTeeth,
+  missingUnder, bridgeOverMissing, sameAsTooth, specOf,
   type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
   type Method, type Restoration, type Shade,
 } from '@shared/case'
@@ -33,6 +34,20 @@ import { clickTooth, addTooth, startRange, addArch, type Mods, type ToothSelecti
 export type { Mods } from './toothSelection'
 
 export type Brush = 'select' | Category
+
+/**
+ * A crown (inlay, onlay, veneer, temporary) asked for on a tooth marked
+ * missing (2.4.2). It used to drop the mark without a word; now the editor
+ * asks: an implant crown, or a bridge pontic (`bridge`: the bridge it would
+ * be, null when no tooth on both sides can hold one).
+ */
+export interface MissingAsk {
+  teeth: number[]
+  restoration: Restoration
+  extra?: Partial<CaseSpec>
+  missing: number[]
+  bridge: number[] | null
+}
 
 /** What a brush paints with. Remembered per brush while the wizard is open. */
 export interface BrushSpec {
@@ -95,6 +110,8 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   const [showWisdom, setShowWisdom] = useState(false)
   /** The teeth the chart shows; a whole jaw is these (a case with a wisdom tooth shows all 32). */
   const chart = useMemo(() => chartTeeth(toothChart, kase, showWisdom), [toothChart, kase, showWisdom])
+  /** The question for a crown on a missing tooth, while it waits for an answer. */
+  const [missingAsk, setMissingAsk] = useState<MissingAsk | null>(null)
   /** Items whose work type was chosen by hand: a change of material does not re-pick it. */
   const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set())
 
@@ -171,6 +188,12 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   /** Apply a restoration to teeth (panel buttons, the menu, quick jobs). The options come from that kind's brush. */
   const applyTo = useCallback((teeth: readonly number[], restoration: Restoration, extra?: Partial<CaseSpec>) => {
     if (teeth.length === 0) return null
+    // A missing tooth under a crown: ask first (answerMissing), never drop the mark.
+    const gone = missingUnder(kase, teeth, extra?.restoration ?? restoration)
+    if (gone.length > 0) {
+      setMissingAsk({ teeth: chartOrder(teeth), restoration, extra, missing: gone, bridge: bridgeOverMissing(kase, teeth, chart.row) })
+      return null
+    }
     const s = { ...caseSpecOf(specs[CATEGORY_OF[restoration]], restoration), ...(extra ?? {}) }
     const r = applyRestoration(kase, teeth, s, { row: chart.row })
     commit(withSharedFields(r.state, r.made, catalog, types), r.made)
@@ -188,7 +211,11 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     const made: string[] = []
     for (const st of steps) {
       const base = caseSpecOf(specs[CATEGORY_OF[st.spec.restoration]], st.spec.restoration)
-      const r = applyRestoration(next, st.teeth, { ...base, ...st.spec, implant: { ...(base.implant ?? {}), ...(st.spec.implant ?? {}) } }, { row: chart.row })
+      // A quick job's crowns leave out a tooth marked missing: it stays missing (2.4.2).
+      const gone = missingUnder(next, st.teeth, st.spec.restoration)
+      const teeth = st.teeth.filter(t => !gone.includes(t))
+      if (teeth.length === 0) continue
+      const r = applyRestoration(next, teeth, { ...base, ...st.spec, implant: { ...(base.implant ?? {}), ...(st.spec.implant ?? {}) } }, { row: chart.row })
       next = r.state
       made.push(...r.made)
     }
@@ -270,6 +297,7 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     }
     // Single teeth, an implant crown, a partial denture, a guide or a wax-up: tooth by tooth into one item.
     if (current && current.restoration === r) {
+      if (!teethOf(current).includes(tooth) && missingUnder(kase, [tooth], r).length > 0) { applyTo([tooth], r); return }
       commit(teethOf(current).includes(tooth) ? shrinkItem(kase, current.id, [tooth]) : extendItem(kase, current.id, [tooth]))
       setActiveId(current.id)
       return
@@ -295,12 +323,60 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     const current = brushItem.current ? kase.items.find(i => i.id === brushItem.current) ?? null : null
     if (current && current.restoration === r) {
       const removing = teethOf(current).includes(startTooth)
+      if (!removing && missingUnder(kase, teeth, r).length > 0) { applyTo(teeth, r); return }
       commit(removing ? shrinkItem(kase, current.id, teeth) : extendItem(kase, current.id, teeth))
       setActiveId(current.id)
       return
     }
     brushItem.current = applyTo(JOINED.has(r) ? span(teeth[0], teeth[teeth.length - 1]) : teeth, r)
   }, [brush, selection, specs, kase, commit, applyTo, paintTooth, ownerOfSelection])
+
+  /**
+   * The answer to the missing-tooth question: an implant crown on each missing
+   * tooth (the others get what was asked for), or the bridge over them with
+   * each missing tooth a pontic. Either keeps the tooth marked missing; one
+   * Undo step. null: nothing is made.
+   */
+  const answerMissing = useCallback((choice: 'implant' | 'bridge' | null) => {
+    const ask = missingAsk
+    setMissingAsk(null)
+    if (!ask || !choice || (choice === 'bridge' && !ask.bridge)) return
+    const own = specs[CATEGORY_OF[ask.restoration]]
+    const steps: { teeth: number[]; spec: CaseSpec }[] = choice === 'bridge'
+      ? [{ teeth: ask.bridge!, spec: caseSpecOf(own, 'bridge') }]
+      : [
+          { teeth: ask.teeth.filter(t => !ask.missing.includes(t)), spec: { ...caseSpecOf(own, ask.restoration), ...(ask.extra ?? {}) } },
+          { teeth: ask.missing, spec: { ...caseSpecOf(own, 'implant_crown'), implant: specs.implant.implant } },
+        ]
+    let next = kase
+    const made: string[] = []
+    for (const st of steps) {
+      if (st.teeth.length === 0) continue
+      const r = applyRestoration(next, st.teeth, st.spec, { row: chart.row })
+      next = r.state
+      made.push(...r.made)
+    }
+    commit(withSharedFields(next, made, catalog, types), made)
+    setSelection([])
+    setAnchor(null)
+    setRangeFrom(null)
+    brushItem.current = null
+    if (made.length) setActiveId(made[made.length - 1])
+  }, [missingAsk, specs, caseSpecOf, kase, chart, commit, catalog, types])
+
+  /** "Copy from…" in the tooth menu: these teeth get what tooth `source` has; a missing one is asked about first. */
+  const sameAs = useCallback((source: number, teeth: readonly number[]) => {
+    const from = ownerOf(kase, source)
+    if (!from) return
+    const targets = teeth.filter(t => t !== source)
+    if (missingUnder(kase, targets, from.restoration ?? 'other').length > 0) { applyTo(targets, from.restoration ?? 'other', specOf(from)); return }
+    const r = sameAsTooth(kase, source, teeth)
+    commit(r.state, r.made)
+    if (r.made[0]) setActiveId(r.made[0])
+    setSelection([])
+    setAnchor(null)
+    setRangeFrom(null)
+  }, [kase, applyTo, commit])
 
   /** Work type chosen by hand for an item: kept when its material changes. */
   const lockType = useCallback((id: string, locked: boolean) => {
@@ -316,6 +392,7 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
     addToSelection, selectFrom, selectArch, cancelRange, takeSelection: take,
     brush, setBrush, spec, specs, setBrushSpec, caseSpecOf,
     applyTo, applyMany, select, paintTooth, paintSweep,
+    missingAsk, answerMissing, sameAs,
     typeLocked, lockType, isOverlay: (r: Restoration) => OVERLAY.has(r),
     defaultRestoration: DEFAULT_RESTORATION,
   }

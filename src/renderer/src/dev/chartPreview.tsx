@@ -36,6 +36,7 @@ import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { useCaseEditor, type Brush } from '../components/NewJobWizard/case/useCaseEditor'
 import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu } from '../components/NewJobWizard/case/ToothMenu'
+import { MissingToothDialog } from '../components/NewJobWizard/case/MissingToothDialog'
 import { clickTooth, startRange, NO_SELECTION } from '../components/NewJobWizard/case/toothSelection'
 import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
@@ -346,11 +347,12 @@ function AddJobPreview({ p }: { p: Preview }) {
         <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId} mirror={false}
           chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep} onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
         <p className="min-h-[1.5rem] text-base text-page-muted">{t('caseEditor.selectHint')}</p>
+        <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
         {menu && (
           <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} onClose={() => setMenu(null)}
             teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}
             actions={{
-              make: (teeth, r) => editor.applyTo(teeth, r), missing: () => {}, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {},
+              make: (teeth, r) => editor.applyTo(teeth, r), missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() }, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {},
               edit: id => editor.setActiveId(id), removeItem: () => {}, clear: () => {},
               select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
             }} />

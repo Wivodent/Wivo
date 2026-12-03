@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
 import {
-  ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
+  ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, removeItem,
   resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
 } from '@shared/case'
 import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
@@ -37,6 +37,7 @@ import { CaseDetails } from '../case/CaseDetails'
 import { QuickJobsButton } from '../case/QuickJobs'
 import { SelectionBar } from '../case/SelectionBar'
 import { ToothMenu, type ToothMenuActions } from '../case/ToothMenu'
+import { MissingToothDialog } from '../case/MissingToothDialog'
 import { usePlanSteps } from '../case/usePlanSteps'
 import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
 import { CaseFlow } from '../case/CaseFlow'
@@ -112,12 +113,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
-    sameAs: (source, teeth) => {
-      const r = sameAsTooth(kase, source, teeth)
-      editor.commit(r.state, r.made)
-      if (r.made[0]) editor.setActiveId(r.made[0])
-      editor.clearSelection()
-    },
+    sameAs: editor.sameAs,
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
@@ -270,6 +266,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
       <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
         <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} />
       </SectionCard>
+
+      <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} selected={editor.selection.includes(menu.tooth)} x={menu.x} y={menu.y} actions={actions}
