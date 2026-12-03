@@ -24,11 +24,12 @@ import {
   ownerOf, shrinkItem, togglePontic, toggleImplant, type CaseState,
   restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf, workTypesForKind,
   ownsField, sharingItems, setSharedField, setFieldOwn, type SharedField, takesFinish, ownFinish, shareFinish, cleanFinish,
+  isFramework, barOf, barIds, membersOf, setBarItems,
   type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
 } from '@shared/case'
 import { DIE_SHADES, dieShadeOf } from '@/config/dieShades'
 import { GLAZE_OPTIONS, TEXTURE_OPTIONS, finishLabel } from '../steps/StepMaterial'
-import type { WorkType } from '@shared/pricing/workTypes'
+import { frameworkTypeFor, type WorkType } from '@shared/pricing/workTypes'
 import { useSettings } from '@/stores/useSettings'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { OptionGroupsPicker } from '../production/OptionGroupButtons'
@@ -287,7 +288,13 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
     editor.commit(next)
   }
 
-  const kindChoices = RESTORATIONS_OF[CATEGORY_OF[r]]
+  const kindChoices = isFramework(item) ? [] : RESTORATIONS_OF[CATEGORY_OF[r]]
+  // A shared framework (docs/PLAN-FRAMEWORK.md §5.5): a bar's items, or the bar this item is on.
+  const bar = isFramework(item)
+  const members = bar ? membersOf(editor.kase, item) : []
+  const onBar = bar ? null : barOf(editor.kase, item.id)
+  const library = (settings.tooValikud ?? []) as { id: string }[]
+  const barOptions = editor.barsAllowed ? new Set(library.map(o => o.id).filter(id => frameworkTypeFor(types, id))) : undefined
 
   /**
    * Shade, material, method and machine are "Same for all items" by default
@@ -367,6 +374,37 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
               {t('caseChart.removeFromItem')}
             </button>
           </div>
+        </div>
+      )}
+
+      {bar && (
+        <div className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3" data-bar-panel={item.id}>
+          <span className={`text-base ${members.length ? 'text-ink' : 'font-semibold text-amber-700'}`}>
+            {members.length
+              ? t('framework.under', { items: members.map(o => `${restorationLabel(o.restoration ?? 'other')} ${teethLabel(teethOf(o))}`).join(', ') })
+              : t('framework.onNoItem')}
+          </span>
+          {editor.barsAllowed && (
+            <button type="button" className={`${CHIP(false)} self-start`} onClick={() => editor.editBar(item.id)}>
+              <WivoIcon name="bar" size={18} /> {t('framework.editBar')}
+            </button>
+          )}
+        </div>
+      )}
+      {onBar && (
+        <div className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3" data-on-bar={onBar.id}>
+          <span className="text-base text-ink">{t('framework.onBar', { teeth: teethLabel(teethOf(onBar)) })}</span>
+          {editor.barsAllowed && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={CHIP(false)} onClick={() => editor.editBar(onBar.id)}>
+                <WivoIcon name="bar" size={18} /> {t('framework.editBar')}
+              </button>
+              <button type="button" className={CHIP(false)}
+                onClick={() => editor.commit(setBarItems(editor.kase, onBar.id, barIds(onBar).filter(x => x !== item.id)))}>
+                {t('framework.takeOff')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -458,7 +496,8 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
 
       {!OVERLAY.has(r) && <DesignModeField catalog={catalog} value={item.designMode} onChange={designMode => change({ designMode })} />}
 
-      {item.too && <OptionGroupsPicker typeName={item.too} value={item.valikud} onChange={valikud => change({ valikud: Object.keys(valikud).length ? valikud : undefined })} />}
+      {item.too && <OptionGroupsPicker typeName={item.too} value={item.valikud} barOptions={barOptions}
+        onChange={valikud => editor.setOptions(item.id, Object.keys(valikud).length ? valikud : undefined)} />}
 
       <div>
         <label htmlFor={noteId} className={WIZARD_LABEL}>{t('caseEditor.note')}</label>

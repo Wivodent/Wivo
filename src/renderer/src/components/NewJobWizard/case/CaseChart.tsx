@@ -47,6 +47,8 @@ export interface CaseChartProps {
   history?: HistoryLayer | null
   /** The words for the patient's right and left (the plan's options view speaks the plan's language). Absent: the app's. */
   sides?: { right: string; left: string }
+  /** A bar's line under its teeth pressed: "Edit bar" (docs/PLAN-FRAMEWORK.md §5.2). Absent: the line is only drawn. */
+  onBar?: (barId: string) => void
 }
 
 /** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */

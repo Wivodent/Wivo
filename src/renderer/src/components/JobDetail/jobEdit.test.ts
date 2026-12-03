@@ -16,7 +16,7 @@ import { DEFAULT_WORK_TYPES, type WorkType } from '@shared/pricing/workTypes'
 import { newJobStateFrom, wizardFieldsFromCase } from '@shared/wizard'
 import type { Job } from '@/types/job'
 import { EDIT_JOBS, type EditJobKind } from '@/dev/previewEditJobs'
-import { settleCase } from '../NewJobWizard/case/useCaseEditor'
+import { settleEdit } from '../NewJobWizard/case/useCaseEditor'
 import {
   cleanForm, formFromJob, jobEditChanges, startCaseOf, rebaseCase, newJobInput, itemsToStore, CASE_COLUMNS, type EditStart,
 } from './jobEdit'
@@ -36,7 +36,7 @@ function open(job: Job): EditStart & { editing: CaseState } {
 }
 
 /** What the case editor does with every change: settled (useCaseEditor commit). */
-const commit = (prev: CaseState, next: CaseState): CaseState => settleCase(prev, wizardFieldsFromCase(prev).designByType, next)
+const commit = (prev: CaseState, next: CaseState): CaseState => settleEdit(prev, wizardFieldsFromCase(prev).designByType, next)
 
 const save = (s: EditStart, kase: CaseState, form = s.form) =>
   jobEditChanges({ start: s, form, kase, doneStageKey: DONE, today: TODAY })

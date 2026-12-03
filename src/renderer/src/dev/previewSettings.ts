@@ -7,12 +7,17 @@
 import { clinicLists, editorLists, type CaseCatalog } from '@shared/case'
 import { DEFAULT_WORK_TYPES, type WorkType } from '@shared/pricing/workTypes'
 
-const types = DEFAULT_WORK_TYPES as readonly WorkType[] as WorkType[]
+// The defaults, and two framework types (docs/PLAN-FRAMEWORK.md: the framework-* states): one stands for Metal bar.
+const types: WorkType[] = [
+  ...DEFAULT_WORK_TYPES,
+  { nimi: 'Titanium bar', hex: '#64748B', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas', katalog: 'titanium-bar' },
+  { nimi: 'PEEK bar', hex: '#94A3B8', raam: true, hind: 650, katalog: 'peek-bar' },
+]
 const settings = {
   masinad: ['Ceramill Motion 2', 'SprintRay Pro 95', 'Programat P710'],
   // The clinic's own Settings -> Materials: the editor's material list (2.4.3).
   materjalid: ['Zirkoon', 'E.max', 'Ivoclar IPS e.max CAD'],
-  tooValikud: [],
+  tooValikud: [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 144, yhik: 'hammas' as const }],
   tooTuubid: types,
   toothChart: 28 as const,
 }

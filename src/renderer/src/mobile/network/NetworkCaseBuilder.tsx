@@ -46,7 +46,8 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
   }, [onChange])
   // The receiving clinic's tooth chart (its catalogue says it, sql/158); a clinic before that: 28.
   const toothChart = catalog.find(c => c.tooth_chart === 32) ? 32 : 28
-  const editor = useCaseEditor({ state, patch, catalog: materials, types, toothChart })
+  // No shared bar in a Network order until order version 4 (docs/PLAN-FRAMEWORK.md §11): options stay options.
+  const editor = useCaseEditor({ state, patch, catalog: materials, types, toothChart, bars: false })
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
   const colors = useMemo(() => new Map(editor.kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [editor.kase.items])
   const k = editor.kase

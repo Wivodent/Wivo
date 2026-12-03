@@ -84,6 +84,27 @@ export function chartModel(kase: CaseState, colors: Map<string, string>): Map<nu
   return m
 }
 
+/**
+ * A bar's line under its teeth (docs/PLAN-FRAMEWORK.md §5.2): on one row of
+ * the chart, every shown tooth from its first to its last (a gap in its items
+ * is crossed: the bar is one piece), in the row's order.
+ */
+export interface BarLine {
+  bar: CaseItem
+  teeth: number[]
+}
+
+export function barLines(kase: CaseState, row: readonly number[]): BarLine[] {
+  const out: BarLine[] = []
+  for (const bar of kase.items) {
+    if (!bar.framework && !UNDER.has(bar.restoration ?? 'other')) continue
+    const at = teethOf(bar).map(t => row.indexOf(t)).filter(i => i >= 0)
+    if (at.length === 0) continue
+    out.push({ bar, teeth: row.slice(Math.min(...at), Math.max(...at) + 1) as number[] })
+  }
+  return out
+}
+
 /** The two teeth are neighbours in one bridge, implant bridge or bar: the colour of their connector, else null. */
 export function connectorColor(model: Map<number, ToothState>, a: number, b: number): string | null {
   const owner = model.get(a)?.owner

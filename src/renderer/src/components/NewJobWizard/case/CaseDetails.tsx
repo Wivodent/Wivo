@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pencil, Trash2, Copy, History } from 'lucide-react'
 import {
-  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf,
+  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf, isFramework, barIds,
   type CaseCatalog, type CaseItem,
 } from '@shared/case'
 import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
@@ -41,7 +41,7 @@ export function replacedOf(item: CaseItem): NonNullable<CaseItem['replaces']> {
 }
 
 export function CaseDetails({
-  items, missing, colorOf, catalog, book, steps, stepsOf, activeId, readOnly, onEdit, onCopyFrom, onRemove,
+  items, missing, colorOf, catalog, book, steps, stepsOf, activeId, readOnly, onEdit, onCopyFrom, onRemove, onEditBar,
 }: {
   items: CaseItem[]
   missing: number[]
@@ -57,6 +57,8 @@ export function CaseDetails({
   /** "Copy from…": item `id` takes the settings of item `sourceId`, keeping its own teeth. One Undo step. */
   onCopyFrom?: (id: string, sourceId: string) => void
   onRemove?: (id: string) => void
+  /** "Edit bar" on a bar's row (docs/PLAN-FRAMEWORK.md §5.5). Absent: no such button. */
+  onEditBar?: (barId: string) => void
 }) {
   const [copyFor, setCopyFor] = useState<string | null>(null)
   /** What the last copy did, said on its row ("Copied from 21 · Crown") for a few seconds. */
@@ -92,6 +94,10 @@ export function CaseDetails({
           const price = book ? itemPrice(item, book) : null
           const material = catalog ? materialOf(catalog, item.materialId) : null
           const sources = items.filter(o => canCopySettings(item, o))
+          // A bar's items, and the bar an item is on (docs/PLAN-FRAMEWORK.md §5.5).
+          const bar = isFramework(item)
+          const under = bar ? items.filter(o => o.id !== item.id && !isFramework(o) && barIds(item).includes(o.id)) : []
+          const onBar = bar ? null : items.find(b => b.id !== item.id && isFramework(b) && barIds(b).includes(item.id)) ?? null
           return (
             <li key={item.id}
               className={`rounded-xl border bg-bg-card p-3 flex flex-col gap-2 ${editing ? 'border-2' : 'border-ink-faint/30'}`}
@@ -134,6 +140,19 @@ export function CaseDetails({
                       {t('caseHistory.replaces', { what: restorationLabel(r.restoration).toLocaleLowerCase(), job: r.jobCode || t('caseHistory.anEarlierJob'), teeth: teethLabel(r.teeth) })}
                     </p>
                   ))}
+                  {bar && (
+                    <p className={`text-sm ${under.length ? 'text-ink-soft' : 'font-semibold text-amber-700'}`} data-bar-under={item.id}>
+                      {under.length
+                        ? t('framework.under', { items: under.map(o => `${restorationLabel(o.restoration ?? 'other')} ${teethLabel(teethOf(o))}`).join(', ') })
+                        : t('framework.onNoItem')}
+                    </p>
+                  )}
+                  {onBar && (
+                    <p className="text-sm text-ink-soft flex items-center gap-1.5" data-on-bar={onBar.id}>
+                      <span className="w-4 h-1.5 rounded-full flex-shrink-0" style={{ background: colorOf(onBar.id) }} aria-hidden="true" />
+                      {t('framework.onBar', { teeth: teethLabel(teethOf(onBar)) })}
+                    </p>
+                  )}
                   {item.note && <p className="text-sm text-ink-soft italic">{item.note}</p>}
                 </div>
                 {book && (
@@ -159,6 +178,12 @@ export function CaseDetails({
                     className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
                     <Pencil size={14} aria-hidden="true" /> {t('caseDetails.edit')}
                   </button>
+                  {bar && onEditBar && (
+                    <button type="button" onClick={() => onEditBar(item.id)} data-edit-bar={item.id}
+                      className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
+                      <WivoIcon name="bar" size={14} /> {t('framework.editBar')}
+                    </button>
+                  )}
                   {sources.length > 0 && (
                     <div className="relative" ref={copyFor === item.id ? menuRef : undefined}>
                       {/* "Copy", the whole "Copy from…" as its name and tooltip: "Kopeeri tööst…" read as cut off (Kevin, 2026-12-01). */}

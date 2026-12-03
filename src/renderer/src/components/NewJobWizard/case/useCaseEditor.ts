@@ -25,12 +25,17 @@ import {
   EMPTY_CASE, CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH,
   applyRestoration, extendItem, shrinkItem, ownerOf, teethOf, removeItem, toggleImplant,
   resolveSpec, resolveItems, withImplantCodes, withSharedFields, archOf, span, chartOrder, chartTeeth,
-  missingUnder, bridgeOverMissing, sameAsTooth, specOf, spansByArch,
+  missingUnder, bridgeOverMissing, sameAsTooth, specOf, spansByArch, settleFrameworks, updateItem,
   type CaseCatalog, type CaseItem, type CaseSpec, type CaseState, type Category, type ImplantSpec,
   type Method, type ReplacedWork, type Restoration, type Shade,
 } from '@shared/case'
 import { clickTooth, addTooth, startRange, addArch, type Mods, type ToothSelection } from './toothSelection'
 import { filledFrom, implantTeeth, replaceTargets, withRecorded, type RecordedFacts } from './recordedFacts'
+import {
+  askForAddBar, askForOption, applyExisting, applySame, applyWhich, editBarAsk, existingAsk, lastItemAsk,
+  type BarAsk, type WhichAnswer,
+} from './frameworkAsk'
+import { frameworkTypeFor } from '@shared/pricing/workTypes'
 
 export type { Mods } from './toothSelection'
 
@@ -111,7 +116,17 @@ export function settleCase(prev: CaseState, designByType: Record<string, number[
   return keepDesignSplit(prev, designByType, out)
 }
 
-export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, lockedTypes, recorded = null }: {
+/**
+ * A change made in the editor, settled: settleCase, then every bar's items
+ * and teeth (settleFrameworks, docs/PLAN-FRAMEWORK.md §5.6: a tooth added to
+ * a crown on a bar widens the bar). Not the case Edit job opens with: that
+ * is settleCase alone, so a stored bar is shown as stored (§9.3).
+ */
+export function settleEdit(prev: CaseState, designByType: Record<string, number[]>, next: CaseState): CaseState {
+  return settleFrameworks(settleCase(prev, designByType, next))
+}
+
+export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, lockedTypes, recorded = null, bars = true }: {
   state: NewJobState
   patch: (p: Partial<NewJobState>) => void
   catalog: CaseCatalog
@@ -131,6 +146,12 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, l
    * existing crown?". Absent (no linked patient, no patients.read): none.
    */
   recorded?: RecordedFacts | null
+  /**
+   * A shared framework (bar) can be made (docs/PLAN-FRAMEWORK.md §5). False:
+   * the Network's order form (a bar travels only with order version 4,
+   * step 8): options are stored as options, and no bar is offered.
+   */
+  bars?: boolean
 }) {
   const kase: CaseState = state.case ?? EMPTY_CASE
   const [past, setPast] = useState<CaseState[]>([])
@@ -165,14 +186,21 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, l
   const [recordedNote, setRecordedNote] = useState<RecordedNote | null>(null)
   /** Items whose work type was chosen by hand: a change of material does not re-pick it. */
   const [typeLocked, setTypeLocked] = useState<Set<string>>(() => new Set(lockedTypes ?? []))
+  /** A question about a bar, while it waits for an answer (FrameworkDialog). */
+  const [barAsk, setBarAsk] = useState<BarAsk | null>(null)
 
   /** THE way the case changes. `made`: new items to give a work type and label. */
   const commit = useCallback((next: CaseState, made: readonly string[] = [], record = true) => {
-    // A design split made on step 3 stays with its items through any change here (settleCase).
-    const out = settleCase(kase, state.designByType, made.length ? resolveItems(next, made, catalog, types) : next)
+    // A design split made on step 3 stays with its items through any change here; bars follow their items (settleEdit).
+    const out = settleEdit(kase, state.designByType, made.length ? resolveItems(next, made, catalog, types) : next)
     if (record) {
       setPast(p => [...p.slice(-HISTORY_LIMIT + 1), kase])
       setFuture([])
+      // A bar left on no item asks whether it goes too; an item added next to a bar asks whether it is on it (§5.4, §12).
+      if (bars) {
+        const ask = lastItemAsk(kase, out) ?? (made.length ? existingAsk(out, made) : null)
+        if (ask) setBarAsk(ask)
+      }
     }
     const derived = wizardFieldsFromCase(out)
     const { productionMethod, ...fields } = derived
@@ -473,6 +501,71 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, l
 
   const active: CaseItem | null = useMemo(() => kase.items.find(i => i.id === activeId) ?? null, [kase, activeId])
 
+  // ── A shared framework (bar): docs/PLAN-FRAMEWORK.md §5 ───────────────────
+
+  /**
+   * An item's options changed (the item editor, the tooth menu). An option a
+   * framework type stands for is not stored: it asks about a bar instead
+   * (§5.1). Everything else is stored as always.
+   */
+  const setOptions = useCallback((id: string, valikud: Record<string, string[]> | undefined) => {
+    const item = kase.items.find(i => i.id === id)
+    if (!item) return
+    const before = new Set(Object.values(item.valikud ?? {}).flat())
+    const added = Object.values(valikud ?? {}).flat().filter(o => !before.has(o))
+    const barOption = bars ? added.find(o => frameworkTypeFor(types, o)) : undefined
+    if (barOption) {
+      const ask = askForOption(kase, item, barOption, types)
+      if (ask) {
+        // The rest of the change is kept; the bar's option is not.
+        const kept = Object.fromEntries(Object.entries(valikud ?? {}).map(([g, ids]) => [g, ids.filter(o => o !== barOption)]).filter(([, ids]) => ids.length > 0))
+        const nextValikud = Object.keys(kept).length ? kept : undefined
+        if (JSON.stringify(nextValikud ?? null) !== JSON.stringify(item.valikud ?? null)) commit(updateItem(kase, id, { valikud: nextValikud }))
+        setBarAsk(ask)
+        return
+      }
+    }
+    commit(updateItem(kase, id, { valikud: valikud && Object.keys(valikud).length ? valikud : undefined }))
+  }, [kase, bars, types, commit])
+
+  /** "Add bar": the items on these (or none) ticked; a bar already on their jaw asks "Same bar as …?" first. */
+  const addBar = useCallback((itemIds: readonly string[] = []) => setBarAsk(askForAddBar(kase, itemIds, types)), [kase, types])
+  /** "Edit bar". */
+  const editBar = useCallback((barId: string) => setBarAsk(editBarAsk(kase, barId)), [kase])
+
+  const answerWhich = useCallback((answer: WhichAnswer | null) => {
+    const ask = barAsk
+    setBarAsk(null)
+    if (!ask || ask.kind !== 'which' || !answer) return
+    const r = applyWhich(kase, ask, answer, types)
+    // The bar's type was chosen in the dialog: a change of its material keeps it.
+    if (r.barId) setTypeLocked(s => new Set(s).add(r.barId!))
+    commit(r.state)
+  }, [barAsk, kase, types, commit])
+
+  const answerSame = useCallback((choice: 'same' | 'new' | null) => {
+    const ask = barAsk
+    setBarAsk(null)
+    if (!ask || ask.kind !== 'same' || !choice) return
+    const r = applySame(kase, ask, choice, types)
+    if ('ask' in r) setBarAsk(r.ask)
+    else commit(r.state)
+  }, [barAsk, kase, types, commit])
+
+  const answerExisting = useCallback((yes: boolean) => {
+    const ask = barAsk
+    setBarAsk(null)
+    if (!ask || ask.kind !== 'existing' || !yes) return
+    commit(applyExisting(kase, ask, true, types))
+  }, [barAsk, kase, types, commit])
+
+  const answerLastItem = useCallback((choice: 'remove' | 'keep') => {
+    const ask = barAsk
+    setBarAsk(null)
+    if (!ask || ask.kind !== 'lastItem' || choice === 'keep') return
+    commit(applyWhich(kase, { kind: 'which', barId: ask.barId, typeName: null, ticked: [] }, 'remove', types).state)
+  }, [barAsk, kase, types, commit])
+
   return {
     kase, commit, undo, redo, canUndo: past.length > 0, canRedo: future.length > 0,
     chart, showWisdom, setShowWisdom,
@@ -484,6 +577,7 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28, l
     replaceAsk, answerReplace, recordedNote, clearRecordedNote: () => setRecordedNote(null),
     typeLocked, lockType, isOverlay: (r: Restoration) => OVERLAY.has(r),
     defaultRestoration: DEFAULT_RESTORATION,
+    barsAllowed: bars, barAsk, setOptions, addBar, editBar, answerWhich, answerSame, answerExisting, answerLastItem,
   }
 }
 

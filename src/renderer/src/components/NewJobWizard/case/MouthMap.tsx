@@ -34,7 +34,8 @@ import { MAP_LAYOUTS, mapImage, toothGroup, type MapTooth, type ToothGroup } fro
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { EXTRACTION_RED, chartModel, connectorColor, historyLabel, toothLabel, type ToothState } from './chartModel'
+import { EXTRACTION_RED, barLines, chartModel, connectorColor, historyLabel, toothLabel, type ToothState } from './chartModel'
+import { teethLabel, teethOf } from '@shared/case'
 
 const SELECTED = '#2563eb'
 const ACCENT = 'rgb(var(--c-accent))'
@@ -111,7 +112,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides, history }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -322,6 +323,20 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
     )
   }
 
+  /**
+   * A bar under its teeth (docs/PLAN-FRAMEWORK.md §5.2): a thick line in the
+   * bar's colour on the inside of the arch, through every tooth from its first
+   * to its last, over a white halo. Pressed: Edit bar (when the map is editable).
+   */
+  const bars = useMemo(() => [...barLines(kase, chart.upper), ...barLines(kase, chart.lower)], [kase, chart])
+  const barPoints = (teeth: number[]) => teeth.map(fdi => {
+    const box = layout.teeth[String(fdi)]
+    if (!box) return null
+    const [ix, iy] = inward(box)
+    const reach = Math.min(box.w, box.h) * 0.62
+    return `${mx(box.cx + ix * reach).toFixed(1)},${(box.cy + iy * reach).toFixed(1)}`
+  }).filter(Boolean).join(' ')
+
   const groups: ToothGroup[] = ['incisor', 'canine', 'premolar', 'molar']
   const GROUP_KEY = { incisor: 'mouthMap.incisors', canine: 'mouthMap.canines', premolar: 'mouthMap.premolars', molar: 'mouthMap.molars' } as const
 
@@ -374,6 +389,12 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
               </g>
             )
           })}
+          {bars.map(({ bar, teeth }) => (
+            <g key={`bar${bar.id}`} data-bar-line={bar.id}>
+              <polyline points={barPoints(teeth)} fill="none" stroke="#ffffff" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={barPoints(teeth)} fill="none" stroke={colors.get(bar.id) ?? '#64748b'} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          ))}
           {/* The ticks last: on top of everything, inside the arch. */}
           {chart.all.map(badge)}
           {debug && (['upper', 'lower'] as const).map(arch => (
@@ -396,6 +417,18 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
 
         <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>
         <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
+
+        {/* Over the buttons, only the bar's line itself takes a press: Edit bar. */}
+        {onBar && !readOnly && !disabled && bars.length > 0 && (
+          <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 h-full w-full">
+            {bars.map(({ bar, teeth }) => (
+              <polyline key={bar.id} points={barPoints(teeth)} fill="none" stroke="transparent" strokeWidth="24" strokeLinecap="round"
+                style={{ pointerEvents: 'stroke', cursor: 'pointer' }} data-bar-edit={bar.id} onClick={() => onBar(bar.id)}>
+                <title>{t('framework.mapLine', { teeth: teethLabel(teethOf(bar)) })}</title>
+              </polyline>
+            ))}
+          </svg>
+        )}
 
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
           {mirror ? sides?.left ?? t('caseChart.left') : sides?.right ?? t('caseChart.right')}

@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2, History } from 'lucide-react'
 import {
   ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, removeItem,
-  resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
+  resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, isFramework, ownerOf, canBeOnBar,
   type CaseCatalog,
 } from '@shared/case'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -47,6 +47,8 @@ import { QuickJobsButton } from './QuickJobs'
 import { ToothMenu, type ToothMenuActions } from './ToothMenu'
 import { MissingToothDialog } from './MissingToothDialog'
 import { ReplaceDialog } from './ReplaceDialog'
+import { FrameworkDialog } from './FrameworkDialog'
+import { WivoIcon } from '@/components/icons/WivoIcon'
 import type { CaseHistory } from './caseHistory'
 import { menuLines } from './historyLines'
 import type { RecordedNote } from './useCaseEditor'
@@ -160,7 +162,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
     removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.clearSelection() },
-    options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
+    options: { of: itemOptions, set: editor.setOptions },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
     select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
@@ -175,6 +177,9 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
   }
 
   const selectRow = (row: readonly number[]) => editor.setSelection([...row])
+  /** "Add bar" (docs/PLAN-FRAMEWORK.md §5.1): offered while an item could be on one; the items on the selected teeth ticked. */
+  const canAddBar = editor.barsAllowed && kase.items.some(i => !canBeOnBar(kase, i))
+  const addBar = () => editor.addBar([...new Set(editor.selection.map(tt => ownerOf(kase, tt)?.id).filter((x): x is string => !!x))])
   const brushHelp = (b: Brush) => b === 'select' ? t('caseEditor.selectHint') : t('caseEditor.brushOn', { brush: brushLabel(b) })
 
   const details = (
@@ -191,6 +196,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
         onEdit={id => editor.setActiveId(id === editor.activeId ? null : id)}
         onCopyFrom={copyFrom}
         onRemove={id => editor.commit(removeItem(kase, id))}
+        onEditBar={editor.barsAllowed ? editor.editBar : undefined}
       />
       {warnings.length > 0 && (
         <ul className="space-y-1">
@@ -246,12 +252,20 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
                   <button type="button" onClick={() => editor.setActiveId(i.id === editor.activeId ? null : i.id)} aria-pressed={i.id === editor.activeId}
                     className={`flex items-center gap-2 rounded-full bg-bg-card px-3 min-h-[34px] text-sm text-ink border ${i.id === editor.activeId ? 'border-2 border-dashed' : 'border-ink-faint/30'} ${FOCUS_RING}`}
                     style={i.id === editor.activeId ? { borderColor: colorOf(i.id) } : undefined}>
-                    <span className={`w-3 h-3 ${OVERLAY.has(i.restoration ?? 'other') ? 'rounded-sm' : 'rounded-full'}`} style={{ background: colorOf(i.id) }} aria-hidden="true" />
+                    <span className={isFramework(i) ? 'w-4 h-1.5 rounded-full' : `w-3 h-3 ${OVERLAY.has(i.restoration ?? 'other') ? 'rounded-sm' : 'rounded-full'}`} style={{ background: colorOf(i.id) }} aria-hidden="true" />
                     <span className="font-semibold">{restorationLabel(i.restoration ?? 'other')}</span>
                     <span className="text-ink-muted tabular-nums">{teethLabel(teethOf(i))}</span>
                   </button>
                 </li>
               ))}
+              {canAddBar && (
+                <li>
+                  <button type="button" onClick={addBar} data-add-bar="legend"
+                    className={`flex items-center gap-1.5 rounded-full border border-dashed border-ink-faint/50 bg-bg-card px-3 min-h-[34px] text-sm text-ink-soft hover:text-ink hover:border-accent ${FOCUS_RING}`}>
+                    <WivoIcon name="bar" size={16} /> {t('framework.addBar')}
+                  </button>
+                </li>
+              )}
             </ul>
           )}
 
@@ -285,7 +299,8 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
           )}
 
           {/* What is selected, right above the map, with Clear (2.4.1). */}
-          <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+          <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange}
+            onAddBar={canAddBar && editor.selection.some(tt => ownerOf(kase, tt)) ? addBar : undefined} />
 
           {show3d ? (
             <ToothPicker
@@ -311,6 +326,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
               onSweep={editor.paintSweep}
               onMenu={(tooth, x, y) => setMenu({ tooth, x, y })}
               history={historyLayer}
+              onBar={editor.barsAllowed ? editor.editBar : undefined}
             />
           )}
 
@@ -327,6 +343,8 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
       <ReplaceDialog ask={editor.replaceAsk} onAnswer={editor.answerReplace} />
+      <FrameworkDialog ask={editor.barAsk} kase={kase} types={types} colorOf={colorOf} book={book}
+        onWhich={editor.answerWhich} onSame={editor.answerSame} onExisting={editor.answerExisting} onLastItem={editor.answerLastItem} />
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} selected={editor.selection.includes(menu.tooth)} x={menu.x} y={menu.y} actions={actions}

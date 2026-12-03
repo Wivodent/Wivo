@@ -9,13 +9,14 @@ import type { ChartTeeth } from '@shared/case'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { EXTRACTION_RED, chartModel, connectorColor, historyLabel, toothLabel } from './chartModel'
+import { EXTRACTION_RED, barLines, chartModel, connectorColor, historyLabel, toothLabel } from './chartModel'
+import { teethLabel, teethOf } from '@shared/case'
 import { useMemo, useRef } from 'react'
 
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides, history }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
@@ -29,6 +30,18 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
   const past = useMemo(() => (history ? chartModel(history.kase, history.colors) : null), [history])
   const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper, lower, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const cols = upper.length
+  // Each tooth's bars (docs/PLAN-FRAMEWORK.md §5.2): a line on the root side, joined to the next tooth of the same bar.
+  const barsAt = useMemo(() => {
+    const m = new Map<number, { id: string; color: string; teeth: string; last: boolean }[]>()
+    for (const row of [upper, lower]) {
+      for (const { bar, teeth } of barLines(kase, row)) {
+        teeth.forEach((tooth, i) => m.set(tooth, [...(m.get(tooth) ?? []), {
+          id: bar.id, color: colors.get(bar.id) ?? '#64748b', teeth: teethLabel(teethOf(bar)), last: i === teeth.length - 1,
+        }]))
+      }
+    }
+    return m
+  }, [kase, colors, upper, lower])
 
   function curveOf(index: number): number {
     const mid = (cols - 1) / 2
@@ -116,6 +129,13 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
             <span aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 bottom-1 w-2.5 h-2.5 rounded-full border-2 border-white bg-slate-900" />
           )}
         </button>
+        {/* A bar under the tooth: a line on the root side, reaching the next tooth of the bar. */}
+        {(barsAt.get(tooth) ?? []).map(b => (
+          <span key={b.id} data-bar-line={b.id} title={onBar ? t('framework.mapLine', { teeth: b.teeth }) : undefined}
+            onClick={onBar && !readOnly ? () => onBar(b.id) : undefined}
+            className={`absolute h-2 rounded-full ${isUpper ? '-top-5' : '-bottom-5'} ${onBar && !readOnly ? 'cursor-pointer' : 'pointer-events-none'}`}
+            style={{ left: 0, right: b.last ? 0 : -6, background: b.color, boxShadow: '0 0 0 2px #ffffff' }} />
+        ))}
         {/* The implant under the tooth: a post on the root side. */}
         {implant && (
           <span aria-hidden="true" className={`absolute left-1/2 -translate-x-1/2 w-2 h-3 rounded-sm bg-slate-800 ${isUpper ? '-top-3.5' : '-bottom-3.5'}`}

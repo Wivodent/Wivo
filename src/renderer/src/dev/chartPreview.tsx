@@ -23,7 +23,7 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import '../styles/index.css'
 import {
-  EMPTY_CASE, ITEM_COLORS, DEFAULT_CATALOG, applyRestoration, markMissing, chartTeeth, quickJobSteps,
+  EMPTY_CASE, ITEM_COLORS, DEFAULT_CATALOG, applyRestoration, markMissing, chartTeeth, quickJobSteps, makeBar, setBarItems,
   type CaseState, type CaseSpec, type Restoration,
 } from '@shared/case'
 import { createEmptyNewJobState, wizardFieldsFromCase, type NewJobState } from '@shared/wizard'
@@ -46,6 +46,7 @@ import { clickTooth, startRange, NO_SELECTION } from '../components/NewJobWizard
 import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
 import { useEditorCatalog, useWorkTypes } from '@/stores/useSettings'
+import type { WorkType } from '@shared/pricing/workTypes'
 import { t } from '@/lib/i18n'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PipelineProvider } from '../context/PipelineContext'
@@ -119,6 +120,14 @@ interface Preview {
    * `edit`: Edit job of her crown on 13 (that job left out of the history).
    */
   history?: { menu?: number; make?: { teeth: number[]; r: Restoration }; answer?: 'replace' | 'add'; off?: boolean; edit?: boolean }
+  /**
+   * A shared framework (docs/PLAN-FRAMEWORK.md §5) on the real case board:
+   * `ask` opens that question as a person would (Add bar with the bridge and
+   * the crowns ticked; crown 24 picking Metal bar beside a bar; Edit bar;
+   * crown 13 added next to the bar; the last item taken off); `editing` opens
+   * the bar in the item editor.
+   */
+  framework?: { ask?: 'which' | 'same' | 'edit' | 'existing' | 'last'; editing?: boolean }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -176,7 +185,24 @@ const TEST_JOB = build([
   [[12, 11, 21], spec('implant_bridge', { too: 'Implantaadisild', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
 ])
 
+// ─── A shared framework (bar) ───────────────────────────────────────────────
+/** Implant bridge 15–13 and crowns 12, 11 (zirconia), crown 24, crown 36. */
+const FW_ITEMS = build([
+  [[15, 13], spec('implant_bridge', { too: 'Implantaadisild', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+  [[12, 11], spec('crown', { too: 'Kroon', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+  [[24], spec('crown', { too: 'Kroon', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+  [[36], spec('crown', { too: 'Kroon', materialId: ZIRCONIA.id, materjal: ZIRCONIA_LABEL, shade: { base: 'A2' } })],
+])
+/** The same with a titanium bar under the bridge and the crowns 12, 11. */
+const FW_BAR = makeBar(FW_ITEMS, 'Titanium bar', FW_ITEMS.items.slice(0, 2).map(i => i.id), { materjal: 'Ti Grade 5', method: 'milled', masina: 'Ceramill Motion 2' }).state
+
 export const PREVIEWS: Record<string, Preview> = {
+  'framework-which-items': { title: 'Shared framework: Add bar with the implant bridge and the crowns ticked: "Which items are on this bar?" (crown 36 greyed: the other jaw), 15–11 · 5 units and its price', kase: FW_ITEMS, mode: 28, framework: { ask: 'which' } },
+  'framework-same-bar': { title: 'Shared framework: crown 24 picks Metal bar while the case has a bar on its jaw: "Same bar as Implant bridge 15–13 (Titanium bar)?"', kase: FW_BAR, mode: 28, framework: { ask: 'same' } },
+  'framework-edit-bar': { title: 'Shared framework: Edit bar (tick / untick, Remove bar)', kase: FW_BAR, mode: 28, framework: { ask: 'edit' } },
+  'framework-existing': { title: 'Shared framework: a crown 16 added beside the bar 15–11: "Is this on the existing bar (15–11)?"', kase: FW_BAR, mode: 28, framework: { ask: 'existing' } },
+  'framework-last-item': { title: 'Shared framework: the bar\'s last item taken off: "The bar is on no item now. Remove the bar too?"', kase: FW_BAR, mode: 28, framework: { ask: 'last' } },
+  'framework-map-line': { title: 'Shared framework: the bar under 15–11 on the map (a line in its colour), the bar open in the editor, "Under …" and "On the bar 15–11" in Case details', kase: FW_BAR, mode: 28, framework: { editing: true } },
   'addjob-start': { title: 'Add Job, wide: nothing picked yet (the help on the left)', kase: EMPTY_CASE, mode: 28, addJob: {} },
   'addjob-teeth': { title: 'Add Job, wide: teeth picked, what to make of them on the left', kase: TEST_JOB, mode: 28, selection: [23, 24], addJob: {} },
   'addjob-item': { title: 'Add Job, wide: the crown open: what on the left, how on the right', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
@@ -335,6 +361,16 @@ function Page() {
         <div className="theme-page min-h-screen space-y-4 px-6 py-5">
           <p className="text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
           <PatientPreview tooth={p.patient.tooth} day={p.patient.day} />
+        </div>
+      </main>
+    )
+  }
+  if (p.framework) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page wizard-page min-h-screen px-8 py-4">
+          <p className="mb-2 text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <FrameworkPreview p={p} />
         </div>
       </main>
     )
@@ -502,6 +538,28 @@ function HistoryPreview({ p }: { p: Preview }) {
     <CaseBoard editor={editor} catalog={catalog} types={types} jobFinish={{ value: { dieShade: null, glaze: null, texture: null }, onChange: () => {} }}
       history={history} onOpenJob={editing ? undefined : () => {}} initialShowHistory={!h.off} />
   )
+}
+
+/** The real case board (Add Job's step 2 and Edit job) with a shared framework, a question open as a person would open it. */
+function FrameworkPreview({ p }: { p: Preview }) {
+  const f = p.framework!
+  const { types } = useWorkTypes()
+  const catalog = useEditorCatalog()
+  const book = useMemo(() => ({ workTypes: types as WorkType[], materialPrices: {}, hambaHind: 0, kiirtooKordaja: 2, designFee: 0, mudeliHind: 0, options: [] }), [types])
+  const [state, setState] = useState<NewJobState>(() => ({ ...createEmptyNewJobState({ date: '2026-12-03' }), case: p.kase, ...wizardFieldsFromCase(p.kase) }))
+  const patch = useCallback((x: Partial<NewJobState>) => setState(s => ({ ...s, ...x })), [])
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart: p.mode })
+  const bar = p.kase.items.find(i => i.framework)
+  useLayoutEffect(() => {
+    const on = (tooth: number) => p.kase.items.find(i => !i.framework && i.hambad.split(',').includes(String(tooth)))!.id
+    if (f.ask === 'which') editor.addBar([on(15), on(12)])
+    if (f.ask === 'same') editor.setOptions(on(24), { framework: ['metal-bar'] })
+    if (f.ask === 'edit' && bar) editor.editBar(bar.id)
+    if (f.ask === 'existing') editor.applyTo([16], 'crown')
+    if (f.ask === 'last' && bar) editor.commit(setBarItems(p.kase, bar.id, []))
+    if (f.editing && bar) editor.setActiveId(bar.id)
+  }, [])
+  return <CaseBoard editor={editor} catalog={catalog} types={types} book={book} jobFinish={{ value: { dieShade: null, glaze: null, texture: null }, onChange: () => {} }} initialShowHistory={false} />
 }
 
 /** Add Job step 2 with the real editor, panel and Case details (no database: dev/previewSettings). */

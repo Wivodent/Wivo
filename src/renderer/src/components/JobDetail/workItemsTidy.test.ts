@@ -18,9 +18,11 @@ describe('marks stay with their teeth', () => {
   })
 
   it('the case editor keeps the design split on every change', () => {
-    // Every commit goes through settleCase, which keeps the split (and Edit job settles the case it opens the same way).
+    // Every commit goes through settleCase (inside settleEdit, which then settles the bars), which keeps the split
+    // (and Edit job settles the case it opens with settleCase alone).
     const editor = read('../NewJobWizard/case/useCaseEditor.ts')
     expect(editor).toContain('return keepDesignSplit(prev, designByType, out)')
-    expect(editor).toContain('const out = settleCase(kase, state.designByType,')
+    expect(editor).toContain('return settleFrameworks(settleCase(prev, designByType, next))')
+    expect(editor).toContain('const out = settleEdit(kase, state.designByType,')
   })
 })
