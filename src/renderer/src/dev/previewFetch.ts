@@ -21,10 +21,12 @@ const JOB = {
   too: 'Kroon', kirjeldus: null, materjal: 'Zirconia', masina: 'Ceramill Motion 2', print_id: null, disain_id: null, varv: 'A2', kondivarv: 'ND3',
   hambad: '13,12,11,21', valmis_aeg: day(4, 16, 0), valmis_kuupaev: '2026-11-28', kiirtoo: false, mudel: false, hind: 640, disain_hind: 0,
   makstud: false, makse_kuupaev: null, assigned_to: null, designed_by: null, revisions: [], markused: [], extras: [], extra_costs: [],
-  case_meta: null, template_id: null,
+  // 2.4.2: 11 marked missing (the bridge's pontic replaces it), typed values under "Other...".
+  case_meta: { missing: [11] }, template_id: null,
   work_items: [
-    { id: 'w1', too: 'Kroon', hambad: '13', restoration: 'crown', materjal: 'Zirconia', shade: { base: 'A2' } },
-    { id: 'w2', too: 'Implantaadisild', hambad: '12,11,21', restoration: 'implant_bridge', pontics: '11', implantaadid: '12,21', materjal: 'Zirconia', shade: { base: 'A2' } },
+    { id: 'w1', too: 'Kroon', hambad: '13', restoration: 'crown', materjal: 'Zirconia', methodOther: 'Sintered', shade: { base: 'A2' } },
+    { id: 'w2', too: 'Implantaadisild', hambad: '12,11,21', restoration: 'implant_bridge', pontics: '11', implantaadid: '12,21', materjal: 'Zolid Gen-X', shade: { base: 'A2' },
+      implantSpecs: { 12: { manufacturer: 'Bredent', platform: '4.0', connectionOther: 'Conical hybrid', scanBody: 'Bredent SB' }, 21: { manufacturer: 'Bredent', platform: '4.0' } } },
   ],
 }
 

@@ -85,6 +85,8 @@ interface Preview {
     rangeTo?: number
     /** The tooth menu open on this tooth. */
     menu?: number
+    /** Opened this many px above the window's bottom edge (2.4.2: it must flip up and fit). */
+    menuFromBottom?: number
   }
   /** The patient card's Mouth & history tab (dev/previewPatient), with this tooth open. */
   patient?: { tooth?: number }
@@ -156,6 +158,11 @@ export const PREVIEWS: Record<string, Preview> = {
   'addjob-range': { title: 'Add Job (2.4.1): 36 clicked, then the menu: "Select from here to…" on 13, waiting for the last tooth', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [36], rangeFrom: 13 } },
   'addjob-range-done': { title: 'Add Job (2.4.1): 36, then "Select from here to…" 13 and 23 clicked: 13–23 across the midline, 36 kept', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [36], rangeFrom: 13, rangeTo: 23 } },
   'addjob-menu': { title: 'Add Job (2.4.1): the tooth menu on 16 with 14 selected: Add to selection, Select from here to…, Select whole arch', kase: EMPTY_CASE, mode: 28, addJob: { clicks: [14], menu: 16 } },
+  'addjob-menu-bottom': { title: 'Add Job (2.4.2): the tooth menu opened 20 px above the bottom of the window: flipped up, all on screen, Missing first', kase: EMPTY_CASE, mode: 28, addJob: { menu: 36, menuFromBottom: 20 } },
+  'addjob-menu-item-bottom': { title: 'Add Job (2.4.2): the long menu of a tooth in an item, near the bottom: fits, scrolls', kase: build([[[34, 35, 36], spec('crown')]]), mode: 28, addJob: { menu: 35, menuFromBottom: 20 } },
+  'addjob-missing-ask': { title: 'Add Job (2.4.2): 15 is missing, Crown on it: implant crown or bridge pontic?', kase: build([], [15]), mode: 28, addJob: { clicks: [15], make: 'crown' } },
+  'addjob-missing-made': { title: 'Add Job (2.4.2): the answer: a bridge 14–16 with 15 the pontic, 15 still missing ("Replaces missing 15")', kase: build([[[14, 15, 16], spec('bridge')]], [15]), mode: 28, editing: 0, addJob: {} },
+  'addjob-material-other': { title: 'Add Job (2.4.2): a material typed under "Other…", and a typed method and scan body', kase: build([[[11, 21], spec('crown', { materjal: 'Zolid Gen-X', methodOther: 'Sintered' })], [[36], spec('implant_crown', { materjal: 'Zirkoon', implant: { manufacturer: 'Bredent', platform: '4.0', connectionOther: 'Conical hybrid', scanBody: 'Bredent SB' } })]]), mode: 28, editing: 0, addJob: {} },
   'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
@@ -319,10 +326,20 @@ function AddJobPreview({ p }: { p: Preview }) {
   }, [])
   // The tooth menu: a right-click opens it, as on step 2 (a state may open it on a tooth to start with).
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
+  // A state's menu stays open for the shot: the headless browser resizes the
+  // window after load, and the menu closes on a resize; it opens again there.
+  const pinned = p.addJob?.menu != null
   useLayoutEffect(() => {
     if (p.addJob?.menu == null) return
-    const r = document.querySelector(`[data-case-fdi="${p.addJob.menu}"]`)?.getBoundingClientRect()
-    if (r) setMenu({ tooth: p.addJob.menu, x: r.left + r.width / 2, y: r.bottom })
+    const tooth = p.addJob.menu
+    const open = () => {
+      const r = document.querySelector(`[data-case-fdi="${tooth}"]`)?.getBoundingClientRect()
+      if (r) setMenu({ tooth, x: r.left + r.width / 2, y: p.addJob?.menuFromBottom != null ? window.innerHeight - p.addJob.menuFromBottom : r.bottom })
+    }
+    open()
+    const again = () => setTimeout(open, 0)
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
   }, [])
   const kase = editor.kase
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase.items])
@@ -349,7 +366,7 @@ function AddJobPreview({ p }: { p: Preview }) {
         <p className="min-h-[1.5rem] text-base text-page-muted">{t('caseEditor.selectHint')}</p>
         <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
         {menu && (
-          <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} onClose={() => setMenu(null)}
+          <ToothMenu key={`${menu.x},${menu.y}`} kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} onClose={() => { if (!pinned) setMenu(null) }}
             teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}
             actions={{
               make: (teeth, r) => editor.applyTo(teeth, r), missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() }, togglePontic: () => {}, toggleImplant: () => {}, sameAs: () => {},

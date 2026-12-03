@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.4.2] — 2026-12-03
+
+**For Dentiks, from 2.4.1. A hotfix from `hotfix-2.4.2` (cut from
+`hotfix-2.4.1`): the clinic owner's reports on Add Job and Pay rates. No
+migration, no Edge Function**
+
+"What's new": release-notes/2.4.2. Steps: docs/RELEASE-2.4.2-DENTIKS.md.
+
+- **Materials:** Add Job's material list was Wivo's built-in catalogue and
+  never the clinic's Settings → Materials, which the job page, prices and
+  stock read. Now the clinic's own materials first, then the catalogue, then
+  "Other…"; Edit job shows a material not on the list as chosen.
+- **"Other…" in every case list** (material, method, machine, implant system,
+  platform, connection, Ti base, scan body): the typed value is kept on the
+  item (`materjal`, `methodOther`, `connectionOther`, …) and shown on Case
+  details, the job page, its print and Edit job.
+- **The tooth menu** always fits the window (flips up, scrolls, under the text
+  size zoom); Missing first on a tooth with nothing on it.
+- **A crown on a missing tooth** asks "implant crown or bridge pontic?"; the
+  tooth stays marked missing (an implant no longer wipes the mark). Missing
+  teeth on the job page and its print, and "Replaces missing 15" per item.
+- **Drafts, one per case** (`wivo_newjob_drafts_v2`): Add Job lists them first
+  (Continue / Start new job); a wizard writes and deletes only its own; the
+  2.4.1 draft is moved in, never dropped; a failed save is said.
+- **Pay rates:** own rates in bulk (people × steps × work types, duplicates
+  skipped and counted), Copy rules to…, the step column sticky, work types
+  hidden from the table (`hiddenInPayRates` on the work type).
+
+Database: none. Edge Functions: none.
+
 ## [2.4.1] — 2026-12-02
 
 **For Dentiks, from 2.4.0. A hotfix from `hotfix-2.4.1` (cut from
