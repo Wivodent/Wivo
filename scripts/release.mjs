@@ -216,6 +216,8 @@ function commitOf(version) {
 // ─── build ────────────────────────────────────────────────────────────────────
 
 async function build() {
+  // --refresh re-signs the published list; it never builds (docs/RELEASE.md §6, §6a).
+  if (has('--refresh')) fail(`the build has no --refresh: a new list for the published release is signed and published, not built:\n  npm run release:sign ${ON} --refresh\n  npm run release:publish ${ON} --refresh\n(docs/RELEASE.md §6 and §6a)`)
   const version = pkgVersion()
   if (!R.isVersion(version)) fail(`package.json's version "${version}" is not x.y.z`)
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD')

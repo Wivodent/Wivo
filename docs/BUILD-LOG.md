@@ -2890,3 +2890,22 @@ warning), workinghours-light / -contrast.
 7. An installed 2.4.x against the test copy: Edit flow -> Save flow: the
    dates stay (look again in this build). Change the due date in 2.4.x: the
    proposed dates move.
+
+## The release build refuses --refresh
+
+`npm run release -- --clinic <id> --refresh` (or `--channel <c> --refresh`)
+used to be read as an ordinary build. Now the build refuses it before it reads
+anything and names the two commands that make a new list for the published
+release (docs/RELEASE.md §6 and §6a):
+
+```
+npm run release:sign -- --clinic dentiks --refresh
+npm run release:publish -- --clinic dentiks --refresh
+```
+
+scripts/release.mjs `build()`; test in scripts/releaseTool.test.ts ("the build
+refuses --refresh"). No migration. hotfix-2.4.2 had no commit for this, so it
+was built here.
+
+**Kevin, to test:** `npm run release -- --clinic dentiks --refresh`: it stops
+at once with the two commands; nothing is built.

@@ -278,6 +278,9 @@ npm run release:publish -- --clinic dentiks --refresh
 
 `--days N` signs a shorter list.
 
+The build (`npm run release`) takes no `--refresh`: it refuses and names these
+two commands.
+
 ## 6a. The minimum version (from 2.2.1)
 
 The list can say which desktop version is the oldest that may still save:

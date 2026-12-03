@@ -261,6 +261,14 @@ describe('a new list for the published release (--refresh)', () => {
   it('refuses a list valid for more than 30 days', () => {
     expect(refusal(['sign', '--refresh', '--days', '31'])).toMatch(/1 to 30/)
   })
+
+  it('the build refuses --refresh and names the sign and publish commands, before it reads anything', () => {
+    const out = refusal(['build', '--refresh'])
+    expect(out).toMatch(/the build has no --refresh/)
+    expect(out).toContain(`npm run release:sign -- --clinic ${CLINIC} --refresh`)
+    expect(out).toContain(`npm run release:publish -- --clinic ${CLINIC} --refresh`)
+    expect(out).toMatch(/RELEASE\.md §6 and §6a/)
+  })
 })
 
 describe('the minimum version (--min-version, docs/RELEASE.md §6a)', () => {
