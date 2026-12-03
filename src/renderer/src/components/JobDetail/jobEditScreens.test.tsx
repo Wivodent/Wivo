@@ -23,6 +23,7 @@ const screen = vi.hoisted(() => ({ wide: false }))
 vi.mock('@/stores/useSettings', () => ({
   useWorkTypes: () => ({ types: TYPES }),
   useCaseCatalog: () => catalog,
+  useEditorCatalog: () => catalog,
   useToothChart: () => 28,
   useSettings: () => ({ settings: { masinad: ['Ceramill Motion 2'], tooValikud: [] } }),
 }))

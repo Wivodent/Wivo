@@ -21,7 +21,7 @@ import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from
 import {
   ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem, updateItem,
 } from '@shared/case'
-import { useSettings, useWorkTypes, useCaseCatalog, useToothChart } from '../stores/useSettings'
+import { useSettings, useWorkTypes, useEditorCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
 import { useCreateWorkflowJob } from '../hooks/useJobs'
 import { useCustomers } from '../hooks/useCustomers'
@@ -52,7 +52,7 @@ const TOOL = 'min-h-[44px] px-3 rounded-xl border border-ink-faint/40 bg-bg-card
 export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void }) {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const { stages } = usePipeline()
   const { data: templates = [] } = useWorkflowTemplates()
   const { data: customers = [] } = useCustomers()

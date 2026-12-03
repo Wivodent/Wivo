@@ -10,7 +10,7 @@ import { AlertCircle, Pencil } from 'lucide-react'
 import { ITEM_COLORS, EMPTY_CASE } from '@shared/case'
 import { quoteJob } from '@shared/pricing/quote'
 import type { StepId } from '@shared/wizard'
-import { useWorkTypes, useCaseCatalog } from '@/stores/useSettings'
+import { useWorkTypes, useEditorCatalog } from '@/stores/useSettings'
 import { useCustomers } from '@/hooks/useCustomers'
 import { useClinicProfiles } from '@/hooks/useClinicProfiles'
 import type { WorkItem } from '@/types/job'
@@ -41,7 +41,7 @@ function EditButton({ step, onEdit }: { step: StepId; onEdit: (s: StepId) => voi
 export const StepFinish: WizardStepComponent = props => {
   const { state, patch, errors, showErrors, goToStep } = props
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const { data: customers = [] } = useCustomers()
   const { data: workers = [] } = useClinicProfiles()
   const book = useWizardPriceBook(state)

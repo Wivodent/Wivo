@@ -4,7 +4,7 @@
  * bridge's connector and cantilever, and the design mode. Shared by the brush
  * panel (what the next teeth get) and the item editor (what an item has).
  */
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import {
   MATERIAL_CATEGORIES, METHODS, CONNECTIONS, CONNECTORS, SCREW_ACCESS,
   materialLabel, systemLabel, materialCategoryLabel, methodLabel, connectionLabel, connectorLabel,
@@ -27,80 +27,155 @@ const FITS: Partial<Record<Restoration, readonly string[]>> = {
   temporary: ['pmma', 'composite', 'resin'], bar: ['metal', 'zirconia', 'pmma'],
 }
 
+const OTHER = '__other'
+
+/**
+ * A list with "Other..." last (2.4.2): a value the list does not have is typed
+ * and kept on the item as it was typed, so the job page, its print and Edit job
+ * show it. A stored value the list no longer has shows the same way.
+ */
+export function OtherSelect({ id, value, options, empty, onChange }: {
+  id: string
+  value: string | null | undefined
+  options: readonly { value: string; label: string }[]
+  /** The first option: nothing chosen. */
+  empty: string
+  onChange: (v: string | null) => void
+}) {
+  const known = !!value && options.some(o => o.value === value)
+  const [typing, setTyping] = useState(false)
+  const other = typing || (!!value && !known)
+  return (
+    <>
+      <select id={id} className={SELECT} value={other ? OTHER : value ?? ''}
+        onChange={e => {
+          const v = e.target.value
+          if (v === OTHER) { setTyping(true); if (known) onChange(null); return }
+          setTyping(false)
+          onChange(v || null)
+        }}>
+        <option value="">{empty}</option>
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <option value={OTHER}>{t('caseEditor.other')}</option>
+      </select>
+      {other && (
+        <input className={`${SELECT} mt-2`} autoFocus={typing && !value} value={value ?? ''}
+          aria-label={t('caseEditor.otherValue')} placeholder={t('caseEditor.otherValue')}
+          onChange={e => onChange(e.target.value.trim() ? e.target.value : null)} />
+      )}
+    </>
+  )
+}
+
+/**
+ * The material: the clinic's own list first (Settings -> Materials), then
+ * Wivo's catalogue grouped by kind, then "Other..." (2.4.2): a material on
+ * neither list is typed and kept on the item as its label.
+ */
 export function MaterialField({ catalog, restoration, value, label, onChange }: {
   catalog: CaseCatalog
   restoration: Restoration
   value: string | null | undefined
-  /** The stored label of an item whose material is not in the catalog (an old job). */
+  /** The stored label: an item's material that is on no list (typed, or an old job). */
   label?: string
-  onChange: (id: string | null, method: Method | null) => void
+  /** The material's id (null: none, or typed), its one method, and the label to keep. */
+  onChange: (id: string | null, method: Method | null, label?: string) => void
 }) {
   const id = useId()
+  const [typing, setTyping] = useState(false)
   const fits = FITS[restoration]
   const offered = catalog.materials.filter(m => !m.archived || m.id === value)
+  const clinic = offered.filter(m => m.source === 'clinic')
   const groups = MATERIAL_CATEGORIES
-    .map(c => ({ c, rows: offered.filter(m => m.category === c) }))
+    .map(c => ({ c, rows: offered.filter(m => m.source !== 'clinic' && m.category === c) }))
     .filter(g => g.rows.length > 0)
     .sort((a, b) => (fits ? Number(!fits.includes(a.c)) - Number(!fits.includes(b.c)) : 0))
   const inCatalog = !!value && offered.some(m => m.id === value)
+  const other = typing || (!inCatalog && !!label?.trim())
+  // A catalogue section the clinic saved (Settings -> Case setup) has no source: it is the clinic's own.
+  const catalogueWord = (c: Parameters<typeof materialCategoryLabel>[0]) =>
+    clinic.length > 0 ? t('caseEditor.fromCatalogue', { kind: materialCategoryLabel(c) }) : materialCategoryLabel(c)
   return (
     <div>
       <label htmlFor={id} className={WIZARD_LABEL}>{t('caseEditor.material')}</label>
-      <select id={id} className={SELECT} value={inCatalog ? value! : ''}
+      <select id={id} className={SELECT} value={other ? OTHER : inCatalog ? value! : ''}
         onChange={e => {
-          const m = catalog.materials.find(x => x.id === e.target.value) ?? null
-          onChange(m?.id ?? null, m && m.methods.length === 1 ? m.methods[0] : null)
+          const v = e.target.value
+          if (v === OTHER) { setTyping(true); if (inCatalog) onChange(null, null, ''); return }
+          setTyping(false)
+          const m = catalog.materials.find(x => x.id === v) ?? null
+          onChange(m?.id ?? null, m && m.methods.length === 1 ? m.methods[0] : null, m ? materialLabel(m) : '')
         }}>
-        <option value="">{!inCatalog && label ? label : t('caseEditor.chooseMaterial')}</option>
+        <option value="">{t('caseEditor.chooseMaterial')}</option>
+        {clinic.length > 0 && (
+          <optgroup label={t('caseEditor.clinicMaterials')}>
+            {clinic.map(m => <option key={m.id} value={m.id}>{materialLabel(m)}</option>)}
+          </optgroup>
+        )}
         {groups.map(g => (
-          <optgroup key={g.c} label={materialCategoryLabel(g.c)}>
+          <optgroup key={g.c} label={catalogueWord(g.c)}>
             {g.rows.map(m => <option key={m.id} value={m.id}>{materialLabel(m)}</option>)}
           </optgroup>
         ))}
+        <option value={OTHER}>{t('caseEditor.other')}</option>
       </select>
+      {other && (
+        <input className={`${SELECT} mt-2`} autoFocus={typing && !label} value={inCatalog ? '' : label ?? ''}
+          aria-label={t('caseEditor.otherMaterial')} placeholder={t('caseEditor.otherMaterial')}
+          onChange={e => onChange(null, null, e.target.value)} />
+      )}
     </div>
   )
 }
 
-export function MethodField({ catalog, materialId, value, onChange }: {
+export function MethodField({ catalog, materialId, value, other, onChange }: {
   catalog: CaseCatalog
   materialId: string | null | undefined
   value: Method | null | undefined
-  onChange: (m: Method | null) => void
+  /** A method typed under "Other..." (2.4.2). */
+  other?: string
+  /** The method, or null with the typed one. */
+  onChange: (m: Method | null, other?: string) => void
 }) {
   const material = catalog.materials.find(m => m.id === materialId)
   const offered = material && material.methods.length > 0 ? material.methods : METHODS
+  const [typing, setTyping] = useState(false)
+  const isOther = typing || (!value && !!other?.trim())
   return (
     <div>
       <span className={WIZARD_LABEL}>{t('caseEditor.method')}</span>
       <div role="radiogroup" aria-label={t('caseEditor.method')} className="flex flex-wrap gap-2">
         {offered.map(m => (
           <button key={m} type="button" role="radio" aria-checked={value === m} className={CHIP(value === m)}
-            onClick={() => onChange(value === m ? null : m)}>
+            onClick={() => { setTyping(false); onChange(value === m ? null : m) }}>
             <WivoIcon name={m} size={18} /> {methodLabel(m)}
           </button>
         ))}
+        <button type="button" role="radio" aria-checked={isOther} className={CHIP(isOther)}
+          onClick={() => { if (isOther) { setTyping(false); onChange(null) } else { setTyping(true); onChange(null, other) } }}>
+          {t('caseEditor.other')}
+        </button>
       </div>
+      {isOther && (
+        <input className={`${SELECT} mt-2`} autoFocus={typing && !other} value={other ?? ''}
+          aria-label={t('caseEditor.otherMethod')} placeholder={t('caseEditor.otherMethod')}
+          onChange={e => onChange(null, e.target.value)} />
+      )}
     </div>
   )
 }
 
-/** The machine (mill / printer) from Settings → Machines; it does the Milling / Printing step. */
+/** The machine (mill / printer) from Settings → Machines, or one typed; it does the Milling / Printing step. */
 export function MachineField({ machines, value, onChange }: {
   machines: readonly string[]
   value: string | null | undefined
   onChange: (m: string | null) => void
 }) {
   const id = useId()
-  if (machines.length === 0) return null
   return (
     <div>
       <label htmlFor={id} className={WIZARD_LABEL}>{t('caseEditor.machine')}</label>
-      <select id={id} className={SELECT} value={value ?? ''} onChange={e => onChange(e.target.value || null)}>
-        <option value="">{t('wizard.notSet')}</option>
-        {machines.map(m => <option key={m} value={m}>{m}</option>)}
-        {value && !machines.includes(value) && <option value={value}>{value}</option>}
-      </select>
+      <OtherSelect id={id} value={value} empty={t('wizard.notSet')} options={machines.map(m => ({ value: m, label: m }))} onChange={onChange} />
     </div>
   )
 }
@@ -143,7 +218,7 @@ export function ShadeField({ value, onChange }: { value: Shade | undefined; onCh
   )
 }
 
-/** One implant's system, platform, connection, Ti base and scan body. */
+/** One implant's system, platform, connection, Ti base and scan body; each list ends with "Other..." (2.4.2). */
 export function ImplantField({ catalog, value, onChange, heading }: {
   catalog: CaseCatalog
   value: ImplantSpec | undefined
@@ -154,7 +229,10 @@ export function ImplantField({ catalog, value, onChange, heading }: {
   const v = value ?? {}
   const systems = catalog.implantSystems.filter(s => !s.archived || s.id === v.systemId)
   const system = catalog.implantSystems.find(s => s.id === v.systemId)
-  const freeText = !system && (v.manufacturer || v.line)
+  const typedSystem = system ? null : [v.manufacturer, v.line].filter(s => s?.trim()).join(' ') || null
+  const parts = (list: CaseCatalog['tiBases'], now: string | undefined) => list
+    .filter(p => !p.archived || [p.manufacturer, p.name].filter(Boolean).join(' ') === now)
+    .map(p => { const name = [p.manufacturer, p.name].filter(Boolean).join(' '); return { value: name, label: name } })
   return (
     <fieldset className="flex flex-col gap-3 rounded-xl border border-ink-faint/30 p-3">
       {heading && <legend className="px-1 text-base font-bold text-ink flex items-center gap-1.5"><WivoIcon name="implant_crown" size={18} /> {heading}</legend>}
@@ -162,23 +240,21 @@ export function ImplantField({ catalog, value, onChange, heading }: {
       <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
         <div>
           <label htmlFor={sys} className={WIZARD_LABEL}>{t('caseEditor.implantSystem')}</label>
-          <select id={sys} className={SELECT} value={system?.id ?? ''}
-            onChange={e => {
-              const s = catalog.implantSystems.find(x => x.id === e.target.value)
-              onChange(s ? { ...v, systemId: s.id, manufacturer: s.manufacturer, line: s.line, platform: s.platforms.includes(v.platform ?? '') ? v.platform : undefined }
-                : { ...v, systemId: null })
-            }}>
-            <option value="">{freeText ? [v.manufacturer, v.line].filter(Boolean).join(' ') : t('caseEditor.chooseSystem')}</option>
-            {systems.map(s => <option key={s.id} value={s.id}>{systemLabel(s)}</option>)}
-          </select>
+          <OtherSelect id={sys} value={system?.id ?? typedSystem} empty={t('caseEditor.chooseSystem')}
+            options={systems.map(s => ({ value: s.id, label: systemLabel(s) }))}
+            onChange={val => {
+              const s = catalog.implantSystems.find(x => x.id === val)
+              onChange(s
+                ? { ...v, systemId: s.id, manufacturer: s.manufacturer, line: s.line, platform: s.platforms.includes(v.platform ?? '') ? v.platform : undefined }
+                // Typed: the whole name in `manufacturer`, which implantCode and the job page read.
+                : { ...v, systemId: null, manufacturer: val ?? undefined, line: undefined })
+            }} />
         </div>
         <div>
           <label htmlFor={plat} className={WIZARD_LABEL}>{t('caseEditor.platform')}</label>
           {system && system.platforms.length > 0 ? (
-            <select id={plat} className={SELECT} value={v.platform ?? ''} onChange={e => onChange({ ...v, platform: e.target.value || undefined })}>
-              <option value="">{t('wizard.notSet')}</option>
-              {system.platforms.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <OtherSelect id={plat} value={v.platform} empty={t('wizard.notSet')} options={system.platforms.map(p => ({ value: p, label: p }))}
+              onChange={p => onChange({ ...v, platform: p ?? undefined })} />
           ) : (
             <input id={plat} className={SELECT} value={v.platform ?? ''} placeholder={t('caseEditor.platformHint')}
               onChange={e => onChange({ ...v, platform: e.target.value || undefined })} />
@@ -187,32 +263,26 @@ export function ImplantField({ catalog, value, onChange, heading }: {
         {/* Spans every real column: a fixed span of two on a one-column grid would add a second column (and cut both). */}
         <div className="col-span-full">
           <label htmlFor={conn} className={WIZARD_LABEL}>{t('caseEditor.connection')}</label>
-          <select id={conn} className={SELECT} value={v.connection ?? ''} onChange={e => onChange({ ...v, connection: (e.target.value || null) as ImplantSpec['connection'] })}>
-            <option value="">{t('wizard.notSet')}</option>
-            {CONNECTIONS.map(c => <option key={c} value={c}>{connectionLabel(c)}{SCREW_ACCESS.has(c) ? ` · ${t('caseEditor.screwAccess')}` : ''}</option>)}
-          </select>
+          <OtherSelect id={conn} value={v.connection ?? v.connectionOther} empty={t('wizard.notSet')}
+            options={CONNECTIONS.map(c => ({ value: c, label: `${connectionLabel(c)}${SCREW_ACCESS.has(c) ? ` · ${t('caseEditor.screwAccess')}` : ''}` }))}
+            onChange={c => {
+              const known = (CONNECTIONS as readonly string[]).includes(c ?? '')
+              const { connectionOther: _o, ...rest } = v
+              onChange(known ? { ...rest, connection: c as ImplantSpec['connection'] }
+                : { ...rest, connection: null, ...(c ? { connectionOther: c } : {}) })
+            }} />
         </div>
         {v.connection === 'ti_base' && (
           <div>
             <label htmlFor={ti} className={WIZARD_LABEL}>{t('caseEditor.tiBase')}</label>
-            <select id={ti} className={SELECT} value={v.tiBase ?? ''} onChange={e => onChange({ ...v, tiBase: e.target.value || undefined })}>
-              <option value="">{t('wizard.notSet')}</option>
-              {catalog.tiBases.filter(p => !p.archived || p.name === v.tiBase).map(p => {
-                const name = [p.manufacturer, p.name].filter(Boolean).join(' ')
-                return <option key={p.id} value={name}>{name}</option>
-              })}
-            </select>
+            <OtherSelect id={ti} value={v.tiBase} empty={t('wizard.notSet')} options={parts(catalog.tiBases, v.tiBase)}
+              onChange={x => onChange({ ...v, tiBase: x ?? undefined })} />
           </div>
         )}
         <div className={v.connection === 'ti_base' ? '' : 'col-span-full'}>
           <label htmlFor={sb} className={WIZARD_LABEL}>{t('caseEditor.scanBody')}</label>
-          <select id={sb} className={SELECT} value={v.scanBody ?? ''} onChange={e => onChange({ ...v, scanBody: e.target.value || undefined })}>
-            <option value="">{t('wizard.notSet')}</option>
-            {catalog.scanBodies.filter(p => !p.archived || p.name === v.scanBody).map(p => {
-              const name = [p.manufacturer, p.name].filter(Boolean).join(' ')
-              return <option key={p.id} value={name}>{name}</option>
-            })}
-          </select>
+          <OtherSelect id={sb} value={v.scanBody} empty={t('wizard.notSet')} options={parts(catalog.scanBodies, v.scanBody)}
+            onChange={x => onChange({ ...v, scanBody: x ?? undefined })} />
         </div>
       </div>
     </fieldset>

@@ -13,7 +13,7 @@
  * in the draft with everything else (state.case).
  */
 import type { WorkItem } from '@/types/job'
-import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
+import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
 import type { WizardStepComponent } from '../types'
 import { fieldErrors } from '../types'
 import { SectionCard } from '../../ui/SectionCard'
@@ -29,7 +29,7 @@ import { useWizardPriceBook } from '../case/useWizardPriceBook'
 
 export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors }) => {
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const toothChart = useToothChart()
   const editor = useCaseEditor({ state, patch, catalog, types, toothChart })
   const book = useWizardPriceBook(state)

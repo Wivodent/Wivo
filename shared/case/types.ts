@@ -74,6 +74,8 @@ export interface ImplantSpec {
   /** Platform or diameter, e.g. "RC", "4.1", "NP 3.5". */
   platform?: string
   connection?: Connection | null
+  /** A connection the list does not have, as typed ("Other...", 2.4.2); `connection` is then null. */
+  connectionOther?: string
   /** Ti base maker (Ti base hybrid). */
   tiBase?: string
   scanBody?: string
@@ -101,6 +103,8 @@ export interface CaseFields {
   /** The catalog entry; `materjal` keeps the label. */
   materialId?: string | null
   method?: Method | null
+  /** A method the list does not have, as typed ("Other...", 2.4.2); `method` is then null. */
+  methodOther?: string
   shade?: Shade
   /** Per tooth (FDI as a string). */
   implantSpecs?: Record<string, ImplantSpec>
@@ -162,6 +166,7 @@ export interface CaseSpec {
   materialId?: string | null
   materjal?: string
   method?: Method | null
+  methodOther?: string
   shade?: Shade
   masina?: string
   connector?: Connector

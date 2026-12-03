@@ -13,7 +13,7 @@
  */
 import type { NewJobState } from '@shared/wizard'
 import type { PriceBook } from '@shared/pricing/priceBook'
-import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
+import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
 import { useCaseEditor } from '../NewJobWizard/case/useCaseEditor'
 import { CaseBoard } from '../NewJobWizard/case/CaseBoard'
 import type { JobFinish } from '../NewJobWizard/case/CasePanel'
@@ -28,7 +28,7 @@ export function JobCaseEditor({ state, patch, book, jobFinish, lockedTypes }: {
   lockedTypes: readonly string[]
 }) {
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const toothChart = useToothChart()
   const editor = useCaseEditor({ state, patch, catalog, types, toothChart, lockedTypes })
   return <CaseBoard editor={editor} catalog={catalog} types={types} book={book} jobFinish={jobFinish} />
