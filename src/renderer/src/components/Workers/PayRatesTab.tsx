@@ -91,9 +91,9 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
     } catch (e) { setError(describeError(e)) }
   }
 
-  /** One own rate, through the single add's path: written over the same cell if it exists. */
-  const saveOwn = async (r: NewOwnRule & { id?: string }) => {
-    await save.mutateAsync({ id: r.id, stageKey: r.stageKey, workType: r.workType, profileId: r.profileId, unit: r.unit, amount: r.amount })
+  /** One own rate, through the single add's path: written over the same cell if it exists. `batch`: one of a bulk add or copy. */
+  const saveOwn = async (r: NewOwnRule & { id?: string }, batch?: string) => {
+    await save.mutateAsync({ id: r.id, stageKey: r.stageKey, workType: r.workType, profileId: r.profileId, unit: r.unit, amount: r.amount, batch })
   }
 
   const ruleCount = (id: string) => rates.filter(r => r.profile_id === id).length + stepRates.filter(r => r.profileId === id).length

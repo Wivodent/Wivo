@@ -47,23 +47,41 @@ export function useStepRates() {
   })
 }
 
+/**
+ * The header that marks one save as part of a bulk add or a copy (sql/187):
+ * the database writes it into the rule's audit entry, so the audit log shows
+ * the batch as one row. Only a label; a database before sql/187 ignores it.
+ */
+export const PAY_BATCH_HEADER = 'x-wivo-batch'
+
+export interface StepRateSave {
+  id?: string
+  stageKey: string
+  workType: string | null
+  profileId: string | null
+  unit: StepUnit
+  amount: number
+  /** payBatch() in Workers/bulkPayRules: this save is one rule of a bulk add or a copy. */
+  batch?: string
+}
+
 /** Set one cell (or exception): an amount and a unit. Writes over the same cell if it exists. */
+export async function saveStepRate(r: StepRateSave): Promise<void> {
+  const write = r.id
+    ? supabase.from('step_rate').update({ unit: r.unit, amount: r.amount, updated_at: new Date().toISOString() }).eq('id', r.id)
+    : supabase.from('step_rate').insert({
+      org_id: getActiveClinicId(), stage_key: r.stageKey, work_type: r.workType, profile_id: r.profileId,
+      unit: r.unit, amount: r.amount,
+    })
+  const { error } = await (r.batch ? write.setHeader(PAY_BATCH_HEADER, r.batch) : write)
+  if (error) throw error
+}
+
+/** saveStepRate, then the table read again. */
 export function useSaveStepRate() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (r: { id?: string; stageKey: string; workType: string | null; profileId: string | null; unit: StepUnit; amount: number }) => {
-      if (r.id) {
-        const { error } = await supabase.from('step_rate')
-          .update({ unit: r.unit, amount: r.amount, updated_at: new Date().toISOString() }).eq('id', r.id)
-        if (error) throw error
-        return
-      }
-      const { error } = await supabase.from('step_rate').insert({
-        org_id: getActiveClinicId(), stage_key: r.stageKey, work_type: r.workType, profile_id: r.profileId,
-        unit: r.unit, amount: r.amount,
-      })
-      if (error) throw error
-    },
+    mutationFn: saveStepRate,
     onSettled: () => qc.invalidateQueries({ queryKey: RATES_KEY }),
   })
 }

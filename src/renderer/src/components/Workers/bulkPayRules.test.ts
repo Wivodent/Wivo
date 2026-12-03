@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  combinations, batchCounts, withoutDuplicates, planAdd, planCopy, addInTurn, payTableTypes, ruleKey,
+  combinations, batchCounts, withoutDuplicates, planAdd, planCopy, addInTurn, payTableTypes, ruleKey, payBatch,
   type ExistingRate,
 } from './bulkPayRules'
 
@@ -138,5 +138,26 @@ describe('payTableTypes', () => {
     expect(payTableTypes([
       { nimi: 'Crown' }, { nimi: 'Bridge', hiddenInPayRates: true }, { nimi: 'Old', arhiivis: true, hiddenInPayRates: true }, { nimi: 'Inlay' },
     ])).toEqual({ shown: ['Crown', 'Inlay'], hidden: ['Bridge'] })
+  })
+})
+
+describe('payBatch (sql/187: the x-wivo-batch header)', () => {
+  const ID = '11111111-2222-4333-8444-555555555555'
+  const ANNA = '66666666-7777-4888-8999-aaaaaaaaaaaa'
+  // The form the database reads: bulk:<uuid> or copy:<uuid>:<uuid> (sql/187 pay_rate_batch).
+  const FORM = /^(bulk|copy):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/
+
+  it('a bulk add: its kind and id; a copy: and from whom', () => {
+    expect(payBatch('bulk', null, ID)).toBe(`bulk:${ID}`)
+    expect(payBatch('copy', ANNA, ID)).toBe(`copy:${ID}:${ANNA}`)
+    expect(payBatch('copy', null, ID)).toBe(`copy:${ID}`)
+  })
+
+  it('a new id each time, in the form the database reads', () => {
+    const a = payBatch('bulk')
+    const b = payBatch('copy', ANNA)
+    expect(a).toMatch(FORM)
+    expect(b).toMatch(FORM)
+    expect(a.split(':')[1]).not.toBe(b.split(':')[1])
   })
 })

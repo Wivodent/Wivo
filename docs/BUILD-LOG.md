@@ -2314,3 +2314,82 @@ warning), workinghours-light / -contrast.
      again, the same plan job resumes; another plan job starts fresh, and
      the plain Add Job's drafts are untouched.
   4. Pay rates: bulk add and Copy rules to….
+
+---
+
+## Pay rates in the audit log (sql/187)
+
+**Built on `testing`. Migration sql/187 written, not applied.**
+
+- **What:** Kevin, 2026-12-03: every own pay rate added (one at a time, in
+  bulk, or by "Copy rules to..."), changed or removed leaves an audit entry.
+  2.4.2's bulk add and copy (`db53ab4`) wrote none, as the single add never
+  had.
+  - **The database writes it** (`sql/187_pay_rate_audit.sql`): a trigger on
+    `step_rate`, after every insert, update and delete by a signed-in person,
+    one entry per rule, action `pay_rate`. Under the person (`user:<id>`, the
+    name stored with it) for an own rate; under "Clinic's pay table"
+    (`pay_rates`) for a cell of the clinic's own table, which falls out of the
+    same trigger. The detail: add / edit / remove, the step, the work type
+    (or all work types), unit and amount, and for a change old -> new. No app
+    build and no other way of saving can skip it: 2.4.2 and older are logged
+    too. A save that changes no amount, unit, step, work type or person
+    (updated_at only) writes nothing; a refused save writes nothing; a deleted
+    account or clinic taking its rates with it writes nothing (the deletion
+    has its own entry); the SQL Editor (nobody signed in) writes nothing, as
+    sql/114.
+  - **Batches:** the app now sends `x-wivo-batch: bulk:<uuid>` with each rule
+    of a bulk add of more than one rule, and `copy:<uuid>:<from whom>` with
+    each rule of a copy (`saveStepRate` in hooks/useStepPay.ts, `payBatch` in
+    Workers/bulkPayRules.ts). The database reads it only as a label (anything
+    else, or a "from" outside the clinic, is left out). Settings -> Audit log
+    shows the batch as one row that opens: "Added 6 rules (bulk)", "Copied 4
+    rules from Anna to Mari, Jaan"; each rule below it with its person,
+    "Added: Design · Crown · 10 €/tooth". A step is named as on the clinic's
+    pipeline. A single add and the person page's rules stay one row each.
+  - **Who sees the amounts:** the audit log is read by owners and admins, pay
+    only by whoever manages payroll. `audit_search` (and `audit_entries` for
+    older builds) give an admin without payroll a `pay_rate` entry without its
+    amounts ("Changed: Design · Crown"); the table itself (`audit_log_select`)
+    shows `pay_rate` rows only to someone who manages payroll.
+  - Not covered: the older per-person rules (`worker_rates`, the person
+    page's "per tooth / per job / % / hour / month" rules) are still not
+    audited (docs/AUDIT.md says so).
+- **Tests:** 413 files, 4 944 tests green; both typechecks clean.
+  - PGlite, sql/test/payRateAudit.test.ts (16): a single add (no header, as
+    an older build) with step, work type, unit, amount and the person's name;
+    a change old -> new, and none for a save that changes nothing; a removal;
+    a clinic table cell; a bulk add logged per rule with its batch; a copy
+    with from whom; a broken header or a "from" from another clinic left out,
+    the rule still logged; a refused save, the SQL Editor and a deleted
+    account write nothing; a clinic deleted with its rates goes through; the
+    owner sees the amounts, an admin without payroll never (search, older
+    builds' audit_entries, and the table); a technician and a payroll manager
+    who is not an admin read nothing (as before); another clinic sees
+    nothing; the helpers refused; the read-only check.
+  - lib/auditSearch.test.ts: the action's name, the texts for add / change /
+    remove (and without amounts), the bulk and copy rows, an older build's
+    rules one row each, et/ru present. hooks/useStepPay.test.ts: the header
+    only on a batch's rules, never in the row. bulkPayRules.test.ts: payBatch.
+  - `sql/checks/schema_check.sql` and `trigger_check.sql` regenerated.
+
+**Kevin, to apply (test copy first, on its own)**
+1. `sql/187_pay_rate_audit.sql`, then `notify pgrst, 'reload schema';`.
+2. `sql/maintenance/check-pay-rate-audit.sql`: every `ok` true; its last
+   rows count the pay rate entries per clinic (0 right after applying).
+
+**Kevin, to test (`npm run dev:test`)**
+1. Payroll -> Pay rates as the owner: add one own rate; add in bulk (2
+   people x 2 steps); open a person and "Copy rules to..." two others; change
+   one rate's amount; remove one; set a cell of the clinic's table.
+2. Settings -> Audit log, action "Pay rate": one row per single add, change
+   and removal (old -> new on the change); the bulk add as "Added 4 rules
+   (bulk)" and the copy as "Copied N rules from <person> to <people>", each
+   opening to its rules. If a bulk add or copy fails at once with a network
+   error, the browser refused the new header: tell Claude (PostgREST answers
+   with the headers asked for, as for x-wivo-version, so it should not).
+3. Signed in as an admin without "Manage payroll": the same rows, no
+   amounts.
+4. An installed 2.4.2 against the test copy: a bulk add is logged rule by
+   rule, without the batch row.
+5. The check again: the counts went up.

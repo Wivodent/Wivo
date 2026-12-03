@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3770.
+-- Expected rows: 3777.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -42,7 +42,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.app_min_version.app_min_version_min_version_check', 'CHECK ((min_version ~ ''^\d+\.\d+\.\d+$''::text))'),
     ('constraint', 'public.app_min_version.app_min_version_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.app_min_version.app_min_version_pkey', 'PRIMARY KEY (id)'),
-    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text])))'),
+    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text, ''pay_rate''::text])))'),
     ('constraint', 'public.audit_log.audit_log_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.audit_log.audit_log_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.auto_invoice_item.auto_invoice_item_customer_id_fkey', 'FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE'),
@@ -1043,7 +1043,8 @@ with expected(kind, key, def) as (values
     ('function', 'public.as_uuid(p text)', 'security invoker, immutable, search_path=public, body md5 d73dba2a08216208b44bee7dd3136d7d'),
     ('function', 'public.audit(p_org uuid, p_action text, p_object text, p_detail jsonb)', 'security definer, volatile, search_path=public, body md5 b91f1e9fd736a8bda041520252dd4e33'),
     ('function', 'public.audit_changes(p_kind text, p_old jsonb, p_new jsonb)', 'security invoker, immutable, search_path=public, body md5 cfaa59710879c8e37429e41f46f2d1ac'),
-    ('function', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone)', 'security definer, stable, search_path=public, body md5 4e585f2714581ddf3e63746e5472c581'),
+    ('function', 'public.audit_detail_for_reader(p_action text, p_detail jsonb)', 'security definer, stable, search_path=public, body md5 fd508896aeaaa53451a9546c03d0ef8f'),
+    ('function', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone)', 'security definer, stable, search_path=public, body md5 6b1109fe19f4c5616acf7a03f8fc1358'),
     ('function', 'public.audit_export(p_kind text, p_rows integer, p_filters jsonb)', 'security definer, volatile, search_path=public, body md5 98f6236f24151662068153ce477689b6'),
     ('function', 'public.audit_field_change(p_rule text, p_old jsonb, p_new jsonb, p_has_old boolean, p_has_new boolean)', 'security invoker, immutable, search_path=public, body md5 e56043e87914c80da4f19fce7909e55b'),
     ('function', 'public.audit_field_rules()', 'security invoker, immutable, search_path=public, body md5 260e8c00e0c953e762f23d862397581a'),
@@ -1063,7 +1064,8 @@ with expected(kind, key, def) as (values
     ('function', 'public.audit_permissions_updated()', 'security definer, volatile, search_path=public, body md5 7ee2dca7468804faf756fc09e30fb729'),
     ('function', 'public.audit_person_name(p_user uuid)', 'security invoker, stable, search_path=public, body md5 9bd62c5174e1844912ca76b4351d41ed'),
     ('function', 'public.audit_role_change()', 'security definer, volatile, search_path=public, body md5 dc295386979f9a27a4504c1c1f7207de'),
-    ('function', 'public.audit_search(p_user uuid, p_action text, p_job_code text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer)', 'security definer, stable, search_path=public, body md5 f1a03e3b6b9642b0374308f41e67fff2'),
+    ('function', 'public.audit_search(p_user uuid, p_action text, p_job_code text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer)', 'security definer, stable, search_path=public, body md5 c2105f61f929534f62a6052f0d5178e9'),
+    ('function', 'public.audit_step_rate()', 'security definer, volatile, search_path=public, body md5 3c641202cf6f27ae96662f667893785b'),
     ('function', 'public.audit_teeth(p jsonb)', 'security invoker, immutable, search_path=public, body md5 34f4570aa2c63522bfe040ffe210f2fc'),
     ('function', 'public.audit_value(p jsonb)', 'security invoker, immutable, search_path=public, body md5 bbef56452838d2874d133ab1d3191e7b'),
     ('function', 'public.authorize_mfa_removal(p_factor uuid, p_password text)', 'security definer, volatile, search_path=public, body md5 72a67295b232dcb89b2cbaf32cbf9fb7'),
@@ -1367,6 +1369,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.patient_upload_slot_open(p_path text)', 'security definer, stable, search_path=public, body md5 62ea4c338563fd945c8dfeebd026126d'),
     ('function', 'public.patients_health_route()', 'security definer, volatile, search_path=public, body md5 cdaf7f7fe1447b36ef909a612084009f'),
     ('function', 'public.patients_preferred_doctor_check()', 'security definer, volatile, search_path=public, body md5 f5f3106b25e584802e2bbb49a772b779'),
+    ('function', 'public.pay_rate_batch(p_org uuid)', 'security definer, stable, search_path=public, body md5 e162c475f8613eaef6d6ce4a95cdbb49'),
     ('function', 'public.pay_settings()', 'security definer, stable, search_path=public, body md5 c37dd7705689ddfb0560dadb249035bd'),
     ('function', 'public.pending_bug_reports(p_limit integer)', 'security definer, stable, search_path=public, body md5 0ffbd82011d46a08cdbc7bc18773ef63'),
     ('function', 'public.pending_client_emails(p_limit integer)', 'security definer, stable, search_path=public, body md5 3c541f25b99907ae9b51f8b6ef368e50'),
@@ -1598,6 +1601,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.as_uuid(p text) to service_role', 'EXECUTE'),
     ('grant', 'public.audit(p_org uuid, p_action text, p_object text, p_detail jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.audit_changes(p_kind text, p_old jsonb, p_new jsonb) to service_role', 'EXECUTE'),
+    ('grant', 'public.audit_detail_for_reader(p_action text, p_detail jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone) to authenticated', 'EXECUTE'),
     ('grant', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone) to service_role', 'EXECUTE'),
     ('grant', 'public.audit_export(p_kind text, p_rows integer, p_filters jsonb) to authenticated', 'EXECUTE'),
@@ -1630,6 +1634,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.audit_role_change() to service_role', 'EXECUTE'),
     ('grant', 'public.audit_search(p_user uuid, p_action text, p_job_code text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) to authenticated', 'EXECUTE'),
     ('grant', 'public.audit_search(p_user uuid, p_action text, p_job_code text, p_from timestamp with time zone, p_to timestamp with time zone, p_before_at timestamp with time zone, p_before_id bigint, p_limit integer) to service_role', 'EXECUTE'),
+    ('grant', 'public.audit_step_rate() to service_role', 'EXECUTE'),
     ('grant', 'public.audit_teeth(p jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.audit_value(p jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.authorize_mfa_removal(p_factor uuid, p_password text) to authenticated', 'EXECUTE'),
@@ -2224,6 +2229,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.patients to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.patients_health_route() to service_role', 'EXECUTE'),
     ('grant', 'public.patients_preferred_doctor_check() to service_role', 'EXECUTE'),
+    ('grant', 'public.pay_rate_batch(p_org uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.pay_settings() to authenticated', 'EXECUTE'),
     ('grant', 'public.pay_settings() to service_role', 'EXECUTE'),
     ('grant', 'public.payment_plans to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
@@ -3325,7 +3331,7 @@ with expected(kind, key, def) as (values
     ('policy', 'public.app_device_seen.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
     ('policy', 'public.app_min_version.app_min_version_read', 'PERMISSIVE SELECT to authenticated using (((org_id IS NULL) OR (org_id = my_clinic_id()))) check ()'),
     ('policy', 'public.app_min_version.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
-    ('policy', 'public.audit_log.audit_log_select', 'PERMISSIVE SELECT to public using (((org_id = my_org_id()) AND is_org_admin())) check ()'),
+    ('policy', 'public.audit_log.audit_log_select', 'PERMISSIVE SELECT to public using (((org_id = my_org_id()) AND is_org_admin() AND ((action <> ''pay_rate''::text) OR can_manage_payroll()))) check ()'),
     ('policy', 'public.audit_log.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
     ('policy', 'public.auto_invoice_item.auto_invoice_item_select', 'PERMISSIVE SELECT to authenticated using ((org_id = my_clinic_id())) check ()'),
     ('policy', 'public.auto_invoice_item.mfa_required', 'RESTRICTIVE ALL to authenticated using (( SELECT has_mfa() AS has_mfa)) check (( SELECT has_mfa() AS has_mfa))'),
@@ -3813,6 +3819,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.patients.patients_preferred_doctor_check', 'CREATE TRIGGER patients_preferred_doctor_check BEFORE INSERT OR UPDATE ON public.patients FOR EACH ROW EXECUTE FUNCTION patients_preferred_doctor_check()'),
     ('trigger', 'public.profiles.audit_role_change', 'CREATE TRIGGER audit_role_change AFTER UPDATE OF role, org_role ON public.profiles FOR EACH ROW EXECUTE FUNCTION audit_role_change()'),
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
+    ('trigger', 'public.step_rate.step_rate_audit', 'CREATE TRIGGER step_rate_audit AFTER INSERT OR DELETE OR UPDATE ON public.step_rate FOR EACH ROW EXECUTE FUNCTION audit_step_rate()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
     ('trigger', 'public.tooth_history.tooth_history_guard', 'CREATE TRIGGER tooth_history_guard BEFORE INSERT OR DELETE OR UPDATE ON public.tooth_history FOR EACH ROW EXECUTE FUNCTION tooth_history_guard()'),

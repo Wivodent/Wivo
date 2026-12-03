@@ -40,10 +40,12 @@ The cause: **the audit log never recorded an edit.** It recorded what happens ar
 | **Patients** | The full patient export (sql/074). The marketing contacts CSV (sql/106). | **Creating, editing and deleting a patient.** | Opening a patient card. |
 | **Stages** | Every stage move of a job by a signed-in person, wherever it is made (sql/071, 078). A remake's stage moves (sql/087). | **A remake's stage changed in its form.** That path skipped the stage move. | Changes to the stage settings. |
 | **Assignments** | Nothing; changes only sent a notification (sql/095). | **The job's technician and designer, each work item's designer, and a remake's technician and designer.** | |
-| **Prices** | The remake repricing CSV (sql/106). | **A job's price, design price, extras and cost overrides** (old → new). Its extra costs, as "changed". | The price lists in Settings. Clients' own prices. A partner's price on a share. Pay rates. |
+| **Prices** | The remake repricing CSV (sql/106). | **A job's price, design price, extras and cost overrides** (old → new). Its extra costs, as "changed". | The price lists in Settings. Clients' own prices. A partner's price on a share. (Pay rates: since sql/187, below.) |
 | **Payments** | The CSVs of invoices, payouts and payout lines (sql/106). | **A job marked paid and its payment date.** | Invoices, payments, payment plans and payroll payouts (§0, decision 5). |
 | **Permissions** | Nothing. | **Each permission switch on the Team page and the technician preset:** who granted or removed which permission for whom. **A member's role** changed by an owner (technician, admin, owner). | |
 | **Files** | Upload and download (sql/072). Viewing previews (sql/073). | **Deleting a file.** | |
+
+**Pay rates (sql/187, 2026-12-03):** every step rate added, changed or removed by a signed-in person, one person's own rate or a cell of the clinic's table, by a trigger on `step_rate` (one entry per rule: the step, work type, unit and amount, old -> new for a change). A bulk add or a copy is marked by the `x-wivo-batch` header the app sends with each rule, and the audit log shows it as one row ("Added 6 rules (bulk)", "Copied 4 rules from Anna to Mari"). The amounts are shown only to someone who manages payroll; an admin without it sees who changed which step for whom. The older per-person rules (`worker_rates`) are still not audited.
 
 Also audited before, outside this list:
 - partnership steps;

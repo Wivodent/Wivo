@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 91.
+-- Expected rows: 92.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -87,6 +87,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.patients.patients_preferred_doctor_check', 'CREATE TRIGGER patients_preferred_doctor_check BEFORE INSERT OR UPDATE ON public.patients FOR EACH ROW EXECUTE FUNCTION patients_preferred_doctor_check()'),
     ('trigger', 'public.profiles.audit_role_change', 'CREATE TRIGGER audit_role_change AFTER UPDATE OF role, org_role ON public.profiles FOR EACH ROW EXECUTE FUNCTION audit_role_change()'),
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
+    ('trigger', 'public.step_rate.step_rate_audit', 'CREATE TRIGGER step_rate_audit AFTER INSERT OR DELETE OR UPDATE ON public.step_rate FOR EACH ROW EXECUTE FUNCTION audit_step_rate()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
     ('trigger', 'public.tooth_history.tooth_history_guard', 'CREATE TRIGGER tooth_history_guard BEFORE INSERT OR DELETE OR UPDATE ON public.tooth_history FOR EACH ROW EXECUTE FUNCTION tooth_history_guard()'),

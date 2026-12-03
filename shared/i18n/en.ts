@@ -6635,6 +6635,16 @@ export const en = {
   'payTable.hide': "Hide {type} from this table",
   'payTable.alwaysShow': "Show {type} in this table again",
   'payTable.hiddenNote': "Hidden work types are only left out of this table: a rate set for one still pays.",
+  'audit.payRate': "Pay rate",
+  'audit.payRateAdded': "Added: {rule}",
+  'audit.payRateChanged': "Changed: {rule}",
+  'audit.payRateRemoved': "Removed: {rule}",
+  'audit.payRateAllTypes': "all work types",
+  'audit.payRateStep': "Step",
+  'audit.clinicPayRates': "Clinic's pay table",
+  'audit.payBatchBulk': ({ n }: Params) => `Added ${n} ${n === 1 ? 'rule' : 'rules'} (bulk)`,
+  'audit.payBatchCopyFrom': ({ n, from, to }: Params) => `Copied ${n} ${n === 1 ? 'rule' : 'rules'} from ${from} to ${to}`,
+  'audit.payBatchCopy': ({ n, to }: Params) => `Copied ${n} ${n === 1 ? 'rule' : 'rules'} to ${to}`,
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

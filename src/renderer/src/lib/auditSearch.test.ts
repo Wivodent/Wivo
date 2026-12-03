@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { toCsv } from '@shared/export/csv'
 import {
-  AUDIT_ACTIONS, NO_FILTERS, actionLabel, auditCsvColumns, chartSummary, cursorAfter, describeEntry, entryPatient, entryWhat,
+  AUDIT_ACTIONS, NO_FILTERS, actionLabel, auditCsvColumns, batchSummary, chartSummary, cursorAfter, describeEntry, entryPatient, entryWhat,
   entryWho, filterArgs, filtersText, groupRows, type AuditEntry,
 } from './auditSearch'
 import { t } from '@/lib/i18n'
+import { translate } from '@shared/i18n'
 
 const entry = (p: Partial<AuditEntry> = {}): AuditEntry => ({
   id: 1, at: '2026-03-05T10:00:00Z', user_name: 'Mari', action: 'stage_move', object: 'job:x', job_code: 'TAL-26-0042',
@@ -266,5 +267,91 @@ describe('the clinic set up by provisioning, and its owner claim (sql/173)', () 
     for (const text of texts) expect(text.length).toBeGreaterThan(5)
     expect(entryWhat(entry({ action: 'claim', object: 'claim', job_code: null }))).toBe(t('audit.claimObject'))
     expect(actionLabel('claim')).toBe(t('audit.claim'))
+  })
+})
+
+describe('pay rates (sql/187)', () => {
+  const ANNA = 'aaaaaaaa-0000-4000-8000-000000000001'
+  const MARI = 'aaaaaaaa-0000-4000-8000-000000000002'
+  const JAAN = 'aaaaaaaa-0000-4000-8000-000000000003'
+  const names = new Map([[`stage:disain`, 'Design'], [`stage:freesimine`, 'Milling']])
+  const rate = (p: Partial<AuditEntry> & { detail: Record<string, unknown> }, person = MARI): AuditEntry =>
+    entry({ action: 'pay_rate', object: `user:${person}`, job_code: null, ...p,
+      detail: { stage: 'disain', work_type: 'Crown', unit: 'tooth', amount: 10, names: { [person]: person === MARI ? 'Mari' : 'Jaan' }, ...p.detail } })
+
+  it('has a name in the action list, and the clinic table is named as such', () => {
+    expect(AUDIT_ACTIONS).toContain('pay_rate')
+    expect(actionLabel('pay_rate')).toBe(t('audit.payRate'))
+    expect(entryWhat(rate({ object: 'pay_rates', detail: {} }))).toBe(t('audit.clinicPayRates'))
+    expect(entryWhat(rate({ detail: {} }))).toBe('Mari')
+  })
+
+  it('an add, a change and a removal, the step by its name and the amount as the pay table says it', () => {
+    const cell = t('payWords.cellTooth', { amount: '10' })
+    expect(describeEntry(rate({ detail: { change: 'add' } }), names))
+      .toBe(t('audit.payRateAdded', { rule: `Design · Crown · ${cell}` }))
+    expect(describeEntry(rate({ detail: { change: 'remove', work_type: null } }), names))
+      .toBe(t('audit.payRateRemoved', { rule: `Design · ${t('audit.payRateAllTypes')} · ${cell}` }))
+    expect(describeEntry(rate({ detail: { change: 'edit', stage: 'freesimine', amount: 9.5, unit: 'job',
+      changes: { amount: { old: 8, new: 9.5 }, unit: { old: 'tooth', new: 'job' } } } }), names))
+      .toBe(t('audit.payRateChanged', { rule: `Milling · Crown · ${t('payWords.cellTooth', { amount: '8' })} → ${t('payWords.cellJob', { amount: '9.50' })}` }))
+    // A step this clinic no longer has: its key.
+    expect(describeEntry(rate({ detail: { change: 'add', stage: 'vana' } }))).toContain('vana · Crown')
+  })
+
+  it('without the amounts for someone who does not manage payroll: only the step and work type', () => {
+    const text = describeEntry(rate({ detail: { change: 'edit', amount: undefined, unit: undefined, amount_hidden: true, changes: {} } }), names)
+    expect(text).toBe(t('audit.payRateChanged', { rule: 'Design · Crown' }))
+    expect(text).not.toMatch(/€/)
+  })
+
+  it('the rules of one bulk add are one row: "Added 3 rules (bulk)"; an older build\'s rules (no batch) stay one row each', () => {
+    const bulk = { kind: 'bulk', id: 'b1' }
+    const rows = [
+      rate({ id: 5, detail: { change: 'add', batch: bulk } }, ANNA),
+      rate({ id: 4, detail: { change: 'add', batch: bulk } }, MARI),
+      rate({ id: 3, detail: { change: 'add', batch: bulk } }, JAAN),
+      rate({ id: 2, detail: { change: 'add' } }),
+      rate({ id: 1, detail: { change: 'add' } }),
+    ]
+    const grouped = groupRows(rows)
+    expect(grouped.map(r => r.kind)).toEqual(['batch', 'entry', 'entry'])
+    const first = grouped[0]
+    expect(first.kind === 'batch' && batchSummary(first.entries)).toBe(t('audit.payBatchBulk', { n: 3 }))
+    expect(translate('en', 'audit.payBatchBulk', { n: 6 })).toBe('Added 6 rules (bulk)')
+  })
+
+  it('a copy says from whom and to whom: "Copied 4 rules from Anna to Mari, Jaan"', () => {
+    const copy = { kind: 'copy', id: 'c1', from: ANNA, from_name: 'Anna' }
+    const rows = [
+      rate({ id: 4, detail: { change: 'add', batch: copy } }, MARI), rate({ id: 3, detail: { change: 'add', batch: copy } }, MARI),
+      rate({ id: 2, detail: { change: 'add', batch: copy } }, JAAN), rate({ id: 1, detail: { change: 'add', batch: copy } }, JAAN),
+    ]
+    const [g] = groupRows(rows)
+    expect(g.kind).toBe('batch')
+    if (g.kind !== 'batch') return
+    expect(batchSummary(g.entries)).toBe(t('audit.payBatchCopyFrom', { n: 4, from: 'Anna', to: 'Mari, Jaan' }))
+    expect(translate('en', 'audit.payBatchCopyFrom', { n: 4, from: 'Anna', to: 'Mari, Jaan' })).toBe('Copied 4 rules from Anna to Mari, Jaan')
+    // No source the database could name: only to whom.
+    const anon = rows.map(e => ({ ...e, detail: { ...e.detail, batch: { kind: 'copy', id: 'c1' } } }))
+    expect(batchSummary(anon)).toBe(t('audit.payBatchCopy', { n: 4, to: 'Mari, Jaan' }))
+  })
+
+  it('two batches side by side are two rows; a batch never swallows a chart click', () => {
+    const rows = [
+      rate({ id: 3, detail: { change: 'add', batch: { kind: 'bulk', id: 'x' } } }),
+      rate({ id: 2, detail: { change: 'add', batch: { kind: 'bulk', id: 'y' } } }),
+      entry({ id: 1, action: 'edit', object: 'patient:p', job_code: null, detail: { tooth: 11, changes: {} } }),
+    ]
+    expect(groupRows(rows).map(r => r.kind)).toEqual(['entry', 'entry', 'entry'])
+  })
+
+  it('every new text is there in Estonian and Russian', () => {
+    for (const k of ['audit.payRate', 'audit.payRateAdded', 'audit.payRateChanged', 'audit.payRateRemoved', 'audit.payRateAllTypes',
+      'audit.payRateStep', 'audit.clinicPayRates', 'audit.payBatchBulk', 'audit.payBatchCopyFrom', 'audit.payBatchCopy'] as const) {
+      const en = translate('en', k, { n: 2, from: 'A', to: 'B', rule: 'R' })
+      expect(translate('et', k, { n: 2, from: 'A', to: 'B', rule: 'R' })).not.toBe(en)
+      expect(translate('ru', k, { n: 2, from: 'A', to: 'B', rule: 'R' })).not.toBe(en)
+    }
   })
 })

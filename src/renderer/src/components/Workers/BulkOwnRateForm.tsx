@@ -13,9 +13,10 @@ import { t } from '@/lib/i18n'
 import type { StepUnit } from '@shared/workflow/stepPay'
 import { describeError } from '../Patients/errors'
 import { UNIT_WORDS } from './payWords'
-import { planAdd, planCopy, addInTurn, type BatchCounts, type ExistingRate, type NewOwnRule } from './bulkPayRules'
+import { planAdd, planCopy, addInTurn, payBatch, type BatchCounts, type ExistingRate, type NewOwnRule } from './bulkPayRules'
 
-type Save = (r: NewOwnRule & { id?: string }) => Promise<void>
+/** `batch`: the rule is one of a bulk add or a copy (payBatch), for the audit log (sql/187). */
+type Save = (r: NewOwnRule & { id?: string }, batch?: string) => Promise<void>
 
 /** "3 people x 2 steps": only the factors above one. */
 export function countParts(c: BatchCounts): string {
@@ -98,8 +99,10 @@ export function BulkOwnRateForm({ people, steps, types, rates, save, initialPeop
     if (!Number.isFinite(value) || value < 0) { setError(t('workers.enterAnAmount')); return }
     if (plan.counts.total === 0) { setError(t('payBulk.pickSome')); return }
     const rules: (NewOwnRule & { id?: string })[] = plan.change ? [plan.change] : plan.add
+    // More than one rule: one batch in the audit log. A single add or change stays a single entry.
+    const batch = rules.length > 1 ? payBatch('bulk') : undefined
     setBusy(true)
-    const res = await addInTurn(rules, r => save({ ...r, amount: value }))
+    const res = await addInTurn(rules, r => save({ ...r, amount: value }, batch))
     setBusy(false)
     if (res.error) {
       setError(`${t('payBulk.stopped', { n: res.added, total: rules.length })} ${describeError(res.error)}`)
@@ -199,8 +202,9 @@ export function CopyRules({ source, people, rates, save, ticked }: {
   async function copy() {
     setError(null); setDone(null)
     if (targets.length === 0) { setError(t('payBulk.pickPeople')); return }
+    const batch = payBatch('copy', rules[0]?.profileId)
     setBusy(true)
-    const res = await addInTurn(plan.add, r => save(r))
+    const res = await addInTurn(plan.add, r => save(r, batch))
     setBusy(false)
     if (res.error) {
       setError(`${t('payBulk.stopped', { n: res.added, total: plan.add.length })} ${describeError(res.error)}`)

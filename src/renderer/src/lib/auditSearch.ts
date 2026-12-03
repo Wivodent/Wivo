@@ -29,7 +29,7 @@ export interface AuditEntry {
 export type Names = ReadonlyMap<string, string>
 const NO_NAMES: Names = new Map()
 
-/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/175). */
+/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/187). */
 export const AUDIT_ACTIONS = [
   'create', 'edit', 'view', 'download', 'upload', 'file_deleted', 'share', 'unshare', 'stage_move', 'partnership',
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
@@ -41,6 +41,8 @@ export const AUDIT_ACTIONS = [
   'setup', 'claim',
   // sql/175: treatment plans (presenting now; a new version, cancelling and accepting later).
   'plan_present', 'plan_version', 'plan_cancel', 'plan_accept',
+  // sql/187: a pay rate added, changed or removed (one person's own, or the clinic's table).
+  'pay_rate',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -62,6 +64,7 @@ export function actionLabel(a: string): string {
     setup: t('audit.setup'), claim: t('audit.claim'),
     plan_present: t('audit.planPresent'), plan_version: t('audit.planVersion'),
     plan_cancel: t('audit.planCancel'), plan_accept: t('audit.planAccept'),
+    pay_rate: t('audit.payRate'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -297,6 +300,56 @@ function stageEditText(d: Record<string, unknown>): string {
   }
 }
 
+// ── Pay rates (sql/187) ─────────────────────────────────────────────────────
+
+/** A step by its name on this clinic's pipeline (`stage:<key>` in Names), else its key. */
+const stageText = (key: unknown, names: Names): string => {
+  const k = String(key ?? '')
+  return names.get(`stage:${k}`) ?? k
+}
+
+const money = (n: number): string => n.toFixed(2).replace(/\.00$/, '')
+
+/** "8 €/tooth": as the pay rates table says it. */
+function rateAmountText(amount: unknown, unit: unknown): string {
+  const a = money(Number(amount ?? 0))
+  switch (unit) {
+    case 'tooth': return t('payWords.cellTooth', { amount: a })
+    case 'implant': return t('payWords.cellImplant', { amount: a })
+    case 'item': return t('payWords.cellItem', { amount: a })
+    default: return t('payWords.cellJob', { amount: a })
+  }
+}
+
+/**
+ * One pay rate added, changed or removed: "Added: Design · Crown · 10 €/tooth",
+ * "Changed: Milling · all work types · 8 €/tooth → 9.5 €/job". The amounts are
+ * left out by the database for someone who does not manage payroll
+ * (amount_hidden): then only the step and work type.
+ */
+function payRateText(d: Record<string, unknown>, names: Names): string {
+  const type = d.work_type === null || d.work_type === undefined || d.work_type === '' ? t('audit.payRateAllTypes') : String(d.work_type)
+  const parts = [stageText(d.stage, names), type]
+  const changes = (d.changes && typeof d.changes === 'object' ? d.changes : {}) as Record<string, { old?: unknown; new?: unknown }>
+  if (!d.amount_hidden) {
+    if (d.change === 'edit' && (changes.amount || changes.unit)) {
+      const oldAmount = changes.amount ? changes.amount.old : d.amount
+      const oldUnit = changes.unit ? changes.unit.old : d.unit
+      parts.push(`${rateAmountText(oldAmount, oldUnit)} → ${rateAmountText(d.amount, d.unit)}`)
+    } else {
+      parts.push(rateAmountText(d.amount, d.unit))
+    }
+  }
+  if (changes.stage) parts.push(`${t('audit.payRateStep')} ${stageText(changes.stage.old, names)} → ${stageText(changes.stage.new, names)}`)
+  if (changes.work_type) parts.push(`${t('auditField.workType')} ${String(changes.work_type.old ?? t('audit.payRateAllTypes'))} → ${String(changes.work_type.new ?? t('audit.payRateAllTypes'))}`)
+  const line = parts.join(' · ')
+  switch (d.change) {
+    case 'add': return t('audit.payRateAdded', { rule: line })
+    case 'remove': return t('audit.payRateRemoved', { rule: line })
+    default: return t('audit.payRateChanged', { rule: line })
+  }
+}
+
 /** The detail column. */
 export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   const d = e.detail ?? {}
@@ -333,6 +386,7 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.action === 'update') return updateText(d)
   if (e.action === 'setup') return setupText(d)
   if (e.action === 'claim') return claimText(d)
+  if (e.action === 'pay_rate') return payRateText(d, names)
   return ''
 }
 
@@ -357,6 +411,8 @@ export function entryWhat(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.object.startsWith('update:')) return t('audit.updateObject', { version: e.object.slice(7) })
   if (e.object === 'setup') return t('audit.setupObject')
   if (e.object === 'claim') return t('audit.claimObject')
+  // sql/187: a cell of the clinic's own pay table (one person's own rate is under 'user:').
+  if (e.object === 'pay_rates') return t('audit.clinicPayRates')
   return e.object
 }
 
@@ -368,16 +424,39 @@ export const isChartEntry = (e: AuditEntry): boolean =>
 export type AuditRow =
   | { kind: 'entry'; entry: AuditEntry }
   | { kind: 'chart'; entries: AuditEntry[] }
+  | { kind: 'batch'; entries: AuditEntry[] }
+
+/** A pay rate's bulk add or copy (sql/187): { kind, id, from, from_name }, or null. */
+export function payBatchOf(e: AuditEntry): { kind: string; id: string; from?: string; from_name?: string } | null {
+  if (e.action !== 'pay_rate') return null
+  const b = e.detail?.batch as { kind?: unknown; id?: unknown; from?: unknown; from_name?: unknown } | undefined
+  if (!b || typeof b !== 'object' || typeof b.id !== 'string' || typeof b.kind !== 'string') return null
+  return {
+    kind: b.kind, id: b.id,
+    ...(typeof b.from === 'string' ? { from: b.from } : {}),
+    ...(typeof b.from_name === 'string' ? { from_name: b.from_name } : {}),
+  }
+}
 
 /**
  * Consecutive chart clicks by the same person on the same patient become one
- * row that expands. Only how they are shown: every entry stays as stored.
+ * row that expands; so do the rules of one bulk add or copy of pay rates
+ * (the same batch). Only how they are shown: every entry stays as stored.
  */
 export function groupRows(rows: AuditEntry[]): AuditRow[] {
   const out: AuditRow[] = []
   for (const e of rows) {
     const last = out[out.length - 1]
-    if (isChartEntry(e) && last && (last.kind === 'chart' || isChartEntry(last.entry))) {
+    const batch = payBatchOf(e)
+    if (batch && last) {
+      const first = last.kind === 'entry' ? last.entry : last.entries[0]
+      if (last.kind !== 'chart' && payBatchOf(first)?.id === batch.id) {
+        if (last.kind === 'batch') last.entries.push(e)
+        else out[out.length - 1] = { kind: 'batch', entries: [last.entry, e] }
+        continue
+      }
+    }
+    if (isChartEntry(e) && last && (last.kind === 'chart' || (last.kind === 'entry' && isChartEntry(last.entry)))) {
       const first = last.kind === 'chart' ? last.entries[0] : last.entry
       if (first.object === e.object && first.user_name === e.user_name) {
         if (last.kind === 'chart') last.entries.push(e)
@@ -394,6 +473,26 @@ export function groupRows(rows: AuditEntry[]): AuditRow[] {
 export function chartSummary(entries: AuditEntry[]): string {
   const teeth = [...new Set(entries.map(e => Number(e.detail.tooth)))].sort((a, b) => a - b)
   return t('audit.chartChanges', { n: entries.length, teeth: teeth.join(', ') })
+}
+
+/**
+ * A grouped batch's line: "Added 6 rules (bulk)", "Copied 4 rules from Anna to
+ * Mari, Jaan". The people copied to are the entries' own (their names as
+ * stored), in the order first seen.
+ */
+export function batchSummary(entries: AuditEntry[], names: Names = NO_NAMES): string {
+  const b = payBatchOf(entries[0])
+  const n = entries.length
+  if (b?.kind !== 'copy') return t('audit.payBatchBulk', { n })
+  const to: string[] = []
+  for (const e of entries) {
+    const who = entryWhat(e, names)
+    if (!to.includes(who)) to.push(who)
+  }
+  const from = b.from_name ?? (b.from ? names.get(b.from) : undefined)
+  return from
+    ? t('audit.payBatchCopyFrom', { n, from, to: to.join(', ') })
+    : t('audit.payBatchCopy', { n, to: to.join(', ') })
 }
 
 export interface AuditFilters {
