@@ -66,6 +66,7 @@ function specFields(spec: CaseSpec): Partial<CaseItem> {
   if (spec.materialId !== undefined) f.materialId = spec.materialId
   if (spec.materjal !== undefined) f.materjal = spec.materjal
   if (spec.method !== undefined) f.method = spec.method
+  if (spec.methodOther !== undefined) f.methodOther = spec.methodOther
   if (spec.shade !== undefined) f.shade = spec.shade
   if (spec.masina !== undefined) f.masina = spec.masina
   if (spec.connector !== undefined) f.connector = spec.connector
@@ -135,8 +136,9 @@ export function applyRestoration(
   const made: string[] = []
   for (const g of groups) {
     if (!OVERLAY.has(r)) {
-      // A missing tooth that becomes a pontic is still missing: the pontic replaces it.
-      const stillMissing = next.missing.filter(t => g.pontics.includes(t))
+      // A missing tooth that becomes a pontic or an implant is still missing: the
+      // restoration replaces it (2.4.2: an implant crown no longer wipes the mark).
+      const stillMissing = next.missing.filter(t => g.pontics.includes(t) || g.implants.includes(t))
       next = freeTeeth(next, g.teeth)
       next = { ...next, missing: chartOrder([...next.missing, ...stillMissing]) }
     }
@@ -196,7 +198,7 @@ export function shareFinish(state: CaseState, id: string): CaseState {
 // ─── "Same for all items": shade, material, method, machine ─────────────────
 
 const FIELD_KEYS: Record<SharedField, (keyof CaseItem)[]> = {
-  shade: ['shade'], material: ['materialId', 'materjal'], method: ['method'], machine: ['masina'],
+  shade: ['shade'], material: ['materialId', 'materjal'], method: ['method', 'methodOther'], machine: ['masina'],
 }
 const fieldApplies = (field: SharedField, item: CaseItem) => field !== 'shade' || takesFinish(item.restoration ?? 'other')
 
@@ -331,6 +333,43 @@ export function toggleImplant(state: CaseState, tooth: number): CaseState {
   return updateItem(state, item.id, { ...implantFields(list, undefined, item), pontics: csv(teethOf(item).filter(t => !implants.has(t))) })
 }
 
+/**
+ * Kinds made on a tooth that is there (2.4.2). Put on a tooth marked missing,
+ * the mark used to be dropped without a word; the editor now asks first
+ * (missingUnder): an implant crown or a bridge pontic.
+ */
+export const NEEDS_TOOTH: ReadonlySet<Restoration> = new Set(['crown', 'partial_crown', 'inlay', 'onlay', 'veneer', 'temporary'])
+
+/** The teeth marked missing that this restoration would be made on: empty when it may go ahead. */
+export function missingUnder(state: CaseState, teeth: readonly number[], r: Restoration): number[] {
+  if (!NEEDS_TOOTH.has(r)) return []
+  return chartOrder(teeth.filter(t => state.missing.includes(t)))
+}
+
+/**
+ * "A bridge pontic" for missing teeth: the bridge over the teeth chosen,
+ * widened along the jaw to the nearest tooth that is there on each side (the
+ * abutments). null when the teeth are on both jaws or a side has no tooth
+ * left to hold it.
+ */
+export function bridgeOverMissing(
+  state: CaseState, teeth: readonly number[],
+  row: (arch: 'upper' | 'lower') => readonly number[] = rowOf,
+): number[] | null {
+  const chosen = chartOrder(teeth)
+  if (chosen.length === 0) return null
+  const arch = archOf(chosen[0])
+  if (chosen.some(t => archOf(t) !== arch)) return null
+  const line = row(arch)
+  let i = line.indexOf(chosen[0])
+  let j = line.indexOf(chosen[chosen.length - 1])
+  if (i < 0 || j < 0) return null
+  while (i >= 0 && state.missing.includes(line[i])) i--
+  while (j < line.length && state.missing.includes(line[j])) j++
+  if (i < 0 || j >= line.length || i === j) return null
+  return line.slice(i, j + 1) as number[]
+}
+
 /** Teeth marked missing: out of every restoration, onto the missing list (bridges and dentures read it). */
 export function markMissing(state: CaseState, teeth: readonly number[]): CaseState {
   const freed = freeTeeth(state, teeth)
@@ -365,7 +404,7 @@ export function specOf(item: CaseItem): CaseSpec {
   const firstImplant = implantsOf(item)[0]
   return {
     restoration: item.restoration ?? 'other', too: item.too, materialId: item.materialId ?? null, materjal: item.materjal,
-    method: item.method ?? null, shade: item.shade, masina: item.masina, connector: item.connector, cantilever: item.cantilever,
+    method: item.method ?? null, ...(item.methodOther ? { methodOther: item.methodOther } : {}), shade: item.shade, masina: item.masina, connector: item.connector, cantilever: item.cantilever,
     implant: firstImplant !== undefined ? item.implantSpecs?.[String(firstImplant)] : undefined,
     designMode: item.designMode ?? null, valikud: item.valikud,
   }
@@ -395,7 +434,7 @@ export const canCopySettings = (target: CaseItem, source: CaseItem): boolean =>
   target.id !== source.id && copyShape(target.restoration ?? 'other') === copyShape(source.restoration ?? 'other')
 
 /** The settings "Copy from…" carries over; everything else (the teeth, the design split) stays the item's own. */
-const COPIED = ['restoration', 'too', 'materialId', 'materjal', 'method', 'masina', 'shade', 'designMode', 'finish', 'valikud', 'valikuTegijad', 'note'] as const
+const COPIED = ['restoration', 'too', 'materialId', 'materjal', 'method', 'methodOther', 'masina', 'shade', 'designMode', 'finish', 'valikud', 'valikuTegijad', 'note'] as const
 
 /**
  * "Copy from…": this item takes another item's settings and keeps its own
@@ -527,7 +566,7 @@ export function extendItem(state: CaseState, id: string, teeth: readonly number[
     add = span(sameArch[0], sameArch[sameArch.length - 1]).filter(t => !teethOf(item).includes(t))
   }
   const freed = OVERLAY.has(r) ? state : freeTeeth(state, add, id)
-  const stillMissing = JOINED.has(r) ? state.missing.filter(t => add.includes(t)) : []
+  const stillMissing = JOINED.has(r) || r === 'implant_crown' ? state.missing.filter(t => add.includes(t)) : []
   const base = freed.items.find(i => i.id === id) ?? item
   let next = withTeeth(base, [...teethOf(base), ...add])
   if (r === 'implant_crown') {

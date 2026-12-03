@@ -24,6 +24,12 @@ export interface MaterialEntry {
   /** A stock item this material is (stock_item.id), when the clinic stocks it. */
   stockItemId?: string | null
   archived?: boolean
+  /**
+   * Only in the editor's list (withClinicMaterials, 2.4.2): 'clinic' is on the
+   * clinic's own Settings -> Materials list, 'catalogue' is Wivo's catalogue,
+   * offered to add. Never stored.
+   */
+  source?: 'clinic' | 'catalogue'
 }
 
 export interface ImplantSystem {
@@ -186,4 +192,50 @@ export function newCatalogId(label: string, taken: readonly string[]): string {
   let n = 2
   while (taken.includes(id)) id = `${base}-${n++}`
   return id
+}
+
+
+// --- The clinic's own materials in the editor (2.4.2) -----------------------
+
+/**
+ * What kind of material a name on the clinic's list most likely is, so the
+ * work type mapping (restoration + material kind) still works for it. A guess
+ * from the name; 'other' when nothing fits.
+ */
+export function guessCategory(name: string): MaterialCategory {
+  const n = name.toLowerCase()
+  if (/e\.?\s?max(?!\s*zircad)|disilic|lisi|celtra|suprinity/.test(n)) return 'lithium_disilicate'
+  if (/zirk|zirc|zircad|\bzr\b|katana|prettau|lava|cercon|zolid/.test(n)) return 'zirconia'
+  if (/pmma/.test(n)) return 'pmma'
+  if (/\bwax\b|vaha|vask/.test(n)) return 'wax'
+  if (/cocr|co-cr|\bmetal|metall|titan|titaa|титан|\bti\b|\bnp\b|gold|kuld/.test(n)) return 'metal'
+  if (/enamic|hybrid/.test(n)) return 'hybrid_ceramic'
+  if (/compos|komposi|cerasmart|brilliant/.test(n)) return 'composite'
+  if (/resin|vaik|print|crown resin|sprintray|formlabs|apex|onx/.test(n)) return 'resin'
+  if (/feldspat|mark\s?ii|vitablocs|ceram|keraam/.test(n)) return 'feldspathic'
+  return 'other'
+}
+
+const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * The material list the case editor offers: the clinic's own (Settings ->
+ * Materials, `materjalid`) first, then the catalogue's entries that are not on
+ * it yet (2.4.2). A clinic name that is a catalogue entry's label takes that
+ * entry (its id, kind and methods); any other is its own entry, `clinic:<name>`,
+ * its kind guessed from the name. A clinic entry's label is the name exactly as
+ * the clinic wrote it, so the job's material, its price row and stock match.
+ */
+export function withClinicMaterials(catalog: CaseCatalog, clinicNames: readonly string[]): CaseCatalog {
+  const names = clinicNames.map(n => n.trim()).filter((n, i, a) => n && a.findIndex(x => same(x, n)) === i)
+  const clinic: MaterialEntry[] = names.map(name => {
+    const hit = catalog.materials.find(m => same(materialLabel(m), name))
+    return hit
+      ? { ...hit, manufacturer: '', product: name, source: 'clinic' as const }
+      : { id: `clinic:${name}`, manufacturer: '', product: name, category: guessCategory(name), methods: [], source: 'clinic' as const }
+  })
+  const rest = catalog.materials
+    .filter(m => !names.some(n => same(materialLabel(m), n)))
+    .map(m => ({ ...m, source: 'catalogue' as const }))
+  return { ...catalog, materials: [...clinic, ...rest] }
 }

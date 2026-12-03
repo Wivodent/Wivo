@@ -38,7 +38,11 @@ export type Brush = 'select' | Category
 export interface BrushSpec {
   restoration: Restoration
   materialId: string | null
+  /** A material typed under "Other..." (2.4.2), when materialId is null. */
+  materjal?: string
   method: Method | null
+  /** A method typed under "Other..." (2.4.2), when method is null. */
+  methodOther?: string
   shade: Shade
   masina: string | null
   implant: ImplantSpec
@@ -140,7 +144,9 @@ export function useCaseEditor({ state, patch, catalog, types, toothChart = 28 }:
   const caseSpecOf = useCallback((b: BrushSpec, restoration = b.restoration): CaseSpec => resolveSpec({
     restoration,
     materialId: b.materialId,
+    ...(!b.materialId && b.materjal?.trim() ? { materjal: b.materjal.trim() } : {}),
     method: b.method,
+    ...(!b.method && b.methodOther?.trim() ? { methodOther: b.methodOther.trim() } : {}),
     ...(b.shade.base ? { shade: b.shade } : {}),
     ...(b.masina ? { masina: b.masina } : {}),
     ...(CATEGORY_OF[restoration] === 'implant' || restoration === 'bar' ? { implant: b.implant } : {}),

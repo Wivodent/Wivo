@@ -32,7 +32,7 @@ import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTe
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
 import { setThemePref } from './useUiPrefs'
-import { normaliseCatalog, type CaseCatalog } from '@shared/case/catalog'
+import { normaliseCatalog, withClinicMaterials, type CaseCatalog } from '@shared/case/catalog'
 import { isToothChartMode } from '@shared/case/teeth'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
@@ -1265,6 +1265,28 @@ export function useToothChart(): 28 | 32 {
 export function useCaseCatalog(): CaseCatalog {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
   return caseCatalogOf(settings)
+}
+
+/**
+ * The catalog the case editor offers (2.4.2): the clinic's own materials
+ * (Settings -> Materials) first, then the catalogue's to add. Add Job, the
+ * phone's New job and the job page's case read this; Settings -> Case setup
+ * edits the stored catalog and keeps useCaseCatalog.
+ */
+export function useEditorCatalog(): CaseCatalog {
+  const settings = useSyncExternalStore(subscribe, getSnapshot)
+  return editorCatalogOf(settings)
+}
+
+const editorCache = new WeakMap<CaseCatalog, { names: readonly string[]; out: CaseCatalog }>()
+/** Pure, memoised per catalog and list, so a render loop gets the same object. */
+export function editorCatalogOf(s: Pick<WivoSettings, 'caseCatalog' | 'materjalid'>): CaseCatalog {
+  const base = caseCatalogOf(s)
+  const hit = editorCache.get(base)
+  if (hit && hit.names === s.materjalid) return hit.out
+  const out = withClinicMaterials(base, s.materjalid ?? [])
+  editorCache.set(base, { names: s.materjalid, out })
+  return out
 }
 
 const catalogCache = new WeakMap<object, CaseCatalog>()

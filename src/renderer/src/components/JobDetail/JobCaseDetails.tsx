@@ -10,14 +10,14 @@ import { useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { caseOfJob, chartTeeth, ITEM_COLORS } from '@shared/case'
 import type { Job } from '@/types/job'
-import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
+import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import { CaseDetails } from '../NewJobWizard/case/CaseDetails'
 import { t } from '@/lib/i18n'
 
 export function JobCaseDetails({ job }: { job: Pick<Job, 'work_items' | 'too' | 'hambad' | 'case_meta'> }) {
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const [open, setOpen] = useState(false)
   const kase = useMemo(() => caseOfJob(job, types), [job, types])
   const toothChart = useToothChart()

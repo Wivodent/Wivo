@@ -1635,6 +1635,15 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                         )}
                       </label>
                       <div className="flex gap-2 mb-2 flex-wrap">
+                        {/* A material not on Settings -> Materials (Wivo's catalogue, or typed under "Other..." in
+                            Add Job): shown as chosen, so the job's material is never missing from its list (2.4.2). */}
+                        {!baseMat && currentMat.trim() && (
+                          <button type="button" disabled={hasItems && !activeItem} onClick={() => setMat('')}
+                            title={t('jobDetail.materialNotOnList')}
+                            className="text-xs px-3 py-1.5 rounded-lg border font-medium bg-accent text-white border-accent disabled:opacity-30">
+                            {currentMat}
+                          </button>
+                        )}
                         {settings.materjalid.map(m => {
                           const active = baseMat === m
                           return (

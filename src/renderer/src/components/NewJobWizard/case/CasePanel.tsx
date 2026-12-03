@@ -233,12 +233,12 @@ function BrushPanel({ editor, catalog, types, category, part }: {
       )}
       {!WHOLE_ARCH.has(r) && !OVERLAY.has(r) || r === 'denture_full' || r === 'night_guard' || r === 'splint' ? (
         <>
-          <MaterialField catalog={catalog} restoration={r} value={b.materialId} onChange={(materialId, method) => set({ materialId, ...(method ? { method } : {}) })} />
-          <MethodField catalog={catalog} materialId={b.materialId} value={b.method} onChange={method => set({ method })} />
+          <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
+          <MethodField catalog={catalog} materialId={b.materialId} value={b.method} other={b.methodOther} onChange={(method, other) => set({ method, methodOther: method ? undefined : other })} />
           <MachineField machines={settings.masinad} value={b.masina} onChange={masina => set({ masina })} />
         </>
       ) : (
-        <MaterialField catalog={catalog} restoration={r} value={b.materialId} onChange={(materialId, method) => set({ materialId, ...(method ? { method } : {}) })} />
+        <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
       )}
       {takesShade(r) && <ShadeField value={b.shade} onChange={shade => set({ shade })} />}
       {JOINED.has(r) && r !== 'bar' && (
@@ -406,11 +406,11 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
 
       <div className="flex flex-col gap-1">
         <MaterialField catalog={catalog} restoration={r} value={item.materialId} label={item.materjal}
-          onChange={(materialId, method) => changeShared('material', { materialId, ...(method ? { method } : {}), ...(materialId ? {} : { materjal: undefined }) }, true)} />
+          onChange={(materialId, method, label) => changeShared('material', { materialId, ...(method ? { method, methodOther: undefined } : {}), materjal: label || undefined }, true)} />
         {sameToggle('material')}
       </div>
       <div className="flex flex-col gap-1">
-        <MethodField catalog={catalog} materialId={item.materialId} value={item.method} onChange={method => changeShared('method', { method }, true)} />
+        <MethodField catalog={catalog} materialId={item.materialId} value={item.method} other={item.methodOther} onChange={(method, other) => changeShared('method', { method, methodOther: method ? undefined : other }, true)} />
         {sameToggle('method')}
       </div>
       <div className="flex flex-col gap-1">

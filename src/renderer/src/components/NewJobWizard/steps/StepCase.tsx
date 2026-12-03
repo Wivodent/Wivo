@@ -15,7 +15,7 @@ import {
   ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
   resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
 } from '@shared/case'
-import { useWorkTypes, useCaseCatalog, useToothChart } from '@/stores/useSettings'
+import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
 import { useOdontogramView, setOdontogramView } from '@/stores/useUiPrefs'
 import { useOdontogramMirrorToggle } from '@/components/JobDetail/MultiOdontogramPicker'
 import { ToothPicker } from '@/components/teeth/ToothPicker'
@@ -53,7 +53,7 @@ const TOOL_ON = `min-h-[40px] px-3 rounded-xl border-2 border-accent bg-accent/1
 
 export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors }) => {
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const toothChart = useToothChart()
   const editor = useCaseEditor({ state, patch, catalog, types, toothChart })
   const book = useWizardPriceBook(state)

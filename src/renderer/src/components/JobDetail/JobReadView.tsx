@@ -33,6 +33,8 @@ import { JobPayCard } from './JobPayCard'
 import { JobMouthMapButton } from './JobMouthMap'
 import { t } from '@/lib/i18n'
 import { itemsValue, mixedTitle, type ItemsValue } from '@/lib/itemsValue'
+import { caseOfJob, teethLabel, type CaseItem } from '@shared/case'
+import { itemSpecParts, itemMissing } from '../NewJobWizard/case/itemSpec'
 
 interface JobReadViewProps {
   job: Job
@@ -146,6 +148,10 @@ export function JobReadView({
     ? (Array.isArray(rev.work_items) ? rev.work_items : [])
     : jobWorkItems(job)
   const showItemsBlock = rev ? shownItems.length > 0 : shownItems.length > 1
+  // The teeth marked missing (case_meta, sql/157): on the page and so in its print (2.4.2).
+  const missingTeeth = rev ? [] : caseOfJob(job, []).missing
+  // How a lone item is made (method, implant, connection, typed values as typed); several items say it each.
+  const loneSpec = !showItemsBlock && shownItems.length === 1 ? itemSpecParts(shownItems[0] as CaseItem) : []
 
   // What was CHARGED for the remakes. Deliberately not the same number as
   // `total.revisionTotal`, which is what they COST — the two answer different
@@ -325,7 +331,7 @@ export function JobReadView({
                 </div>
               )}
               {/* Work items breakdown */}
-              {showItemsBlock && <WorkItemsReadBlock items={shownItems} />}
+              {showItemsBlock && <WorkItemsReadBlock items={shownItems} missing={missingTeeth} />}
               {/* Flat tooth list, when there is no breakdown to show instead.
                   This used to be gated on the JOB's item count even while a
                   revision was on screen, so a revision of a multi-item job
@@ -343,6 +349,18 @@ export function JobReadView({
               </div>
               )}
               <Cell label={t('jobDetail.quantity')} value={teeth > 0 ? t('jobDetail.toothTeeth2', { teeth }) : '—'} />
+              {missingTeeth.length > 0 && (
+                <div className="col-span-2">
+                  <Label>{t('jobDetail.missingTeeth')}</Label>
+                  <p className="text-sm font-semibold text-amber-700">{teethLabel(missingTeeth)}</p>
+                </div>
+              )}
+              {loneSpec.length > 0 && (
+                <div className="col-span-2">
+                  <Label>{t('jobDetail.howMade')}</Label>
+                  <p className="text-sm text-ink">{loneSpec.join(' · ')}</p>
+                </div>
+              )}
               <Cell
                 label={rev ? t('jobDetail.revisionTime') : t('jobDetail.jobDate')}
                 value={fmt(v.date, rev ? 'dd.MM.yyyy HH:mm' : 'dd.MM.yyyy')}
@@ -697,7 +715,7 @@ function WorkerCell({ label, id, staff, done }: {
   )
 }
 
-function WorkItemsReadBlock({ items }: { items: WorkItem[] }) {
+function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: readonly number[] }) {
   const wt = useWorkTypes()
   return (
     <div className="col-span-2 space-y-1.5">
@@ -706,7 +724,8 @@ function WorkItemsReadBlock({ items }: { items: WorkItem[] }) {
         const hex = wt.hex(item.too)
         const teethCount = item.hambad.split(',').filter(tooth => tooth.trim()).length
         return (
-          <div key={item.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg" style={{ backgroundColor: `${hex}10` }}>
+          <div key={item.id} className="px-2 py-1.5 rounded-lg" style={{ backgroundColor: `${hex}10` }}>
+          <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: hex }} />
             <span className="text-sm font-semibold text-ink">{item.too}</span>
             {item.bridge && <span className="text-[9px] bg-accent/15 text-accent px-1.5 py-0.5 rounded font-medium">{t('jobDetail.bridge2')}</span>}
@@ -736,6 +755,18 @@ function WorkItemsReadBlock({ items }: { items: WorkItem[] }) {
             })()}
             <span className="text-xs text-ink-muted ml-auto">{t('jobDetail.toothTeeth3', { teethCount })}</span>
             <ToothBadges hambad={item.hambad} max={8} implantaadid={item.implantaadid} />
+          </div>
+            {(() => {
+              const spec = itemSpecParts(item as CaseItem)
+              const gone = itemMissing(item, missing)
+              if (spec.length === 0 && gone.length === 0) return null
+              return (
+                <p className="pl-4 mt-0.5 text-[11px] text-ink-muted">
+                  {gone.length > 0 && <span className="font-semibold text-amber-700">{t('caseDetails.itemMissing', { teeth: teethLabel(gone) })}{spec.length ? ' · ' : ''}</span>}
+                  {spec.join(' · ')}
+                </p>
+              )
+            })()}
           </div>
         )
       })}

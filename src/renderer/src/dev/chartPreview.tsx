@@ -39,7 +39,7 @@ import { ToothMenu } from '../components/NewJobWizard/case/ToothMenu'
 import { clickTooth, startRange, NO_SELECTION } from '../components/NewJobWizard/case/toothSelection'
 import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
-import { useCaseCatalog, useWorkTypes } from '@/stores/useSettings'
+import { useEditorCatalog, useWorkTypes } from '@/stores/useSettings'
 import { t } from '@/lib/i18n'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { PipelineProvider } from '../context/PipelineContext'
@@ -296,7 +296,7 @@ function PatientPreview({ tooth }: { tooth?: number }) {
 /** Add Job step 2 with the real editor, panel and Case details (no database: dev/previewSettings). */
 function AddJobPreview({ p }: { p: Preview }) {
   const { types } = useWorkTypes()
-  const catalog = useCaseCatalog()
+  const catalog = useEditorCatalog()
   const [state, setState] = useState<NewJobState>(() => ({ ...createEmptyNewJobState({ date: '2026-12-01' }), case: p.kase, ...wizardFieldsFromCase(p.kase) }))
   const patch = useCallback((x: Partial<NewJobState>) => setState(s => ({ ...s, ...x })), [])
   const editor = useCaseEditor({ state, patch, catalog, types, toothChart: p.mode })

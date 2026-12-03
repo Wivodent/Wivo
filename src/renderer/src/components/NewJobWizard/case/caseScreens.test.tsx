@@ -25,6 +25,7 @@ const book = { workTypes: TYPES, materialPrices: {}, hambaHind: 0, kiirtooKordaj
 vi.mock('@/stores/useSettings', () => ({
   useWorkTypes: () => ({ types: TYPES }),
   useCaseCatalog: () => catalog,
+  useEditorCatalog: () => catalog,
   useToothChart: () => 28,
   useSettings: () => ({ settings: { masinad: ['Ceramill Motion', 'SprintRay Pro'], tooValikud: [] } }),
 }))
@@ -579,9 +580,9 @@ describe('the menu and Case details', () => {
     expect(places).toEqual([...places].sort((a, b) => a - b))
   })
 
-  it('a tooth without an item keeps the list: what to make of it first', () => {
+  it('a tooth without an item: Missing first (2.4.2), then what to make of it', () => {
     const html = renderToStaticMarkup(<ToothMenu kase={sampleCase()} tooth={14} teeth={[14]} x={10} y={10} onClose={() => {}} actions={noop} />)
-    expect(at(html, t('case.r.crown'))).toBeLessThan(at(html, t('case.r.missing')))
+    expect(at(html, t('case.r.missing'))).toBeLessThan(at(html, t('case.r.crown')))
     expect(html).not.toContain(t('caseChart.changeTo'))
     expect(html).not.toContain(t('caseChart.removeFromItem'))
   })

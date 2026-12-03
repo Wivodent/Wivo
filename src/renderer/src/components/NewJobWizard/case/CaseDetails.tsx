@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pencil, Trash2, Copy } from 'lucide-react'
 import {
-  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, methodLabel, connectionLabel, materialOf,
+  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf,
   type CaseCatalog, type CaseItem,
 } from '@shared/case'
 import { quoteJob } from '@shared/pricing/quote'
@@ -20,7 +20,7 @@ import { WivoIcon } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
 import { intlLocale, t } from '@/lib/i18n'
 import { RESTORATION_ICON } from './restorationIcons'
-import { designModeLabel } from './ItemFields'
+import { itemSpecParts, itemMissing } from './itemSpec'
 import { finishLabel } from '../steps/StepMaterial'
 import type { PlanStep } from './usePlanSteps'
 
@@ -83,7 +83,6 @@ export function CaseDetails({
           const color = colorOf(item.id)
           const price = book ? itemPrice(item, book) : null
           const material = catalog ? materialOf(catalog, item.materialId) : null
-          const firstImplant = implants.length ? item.implantSpecs?.[String(implants[0])] : undefined
           const sources = items.filter(o => canCopySettings(item, o))
           return (
             <li key={item.id}
@@ -98,7 +97,7 @@ export function CaseDetails({
                     {restorationLabel(r)} <span className="tabular-nums font-semibold text-ink-soft">· {teethLabel(teeth) || '—'}</span>
                   </p>
                   <p className="text-sm text-ink-muted">
-                    {[item.too || t('caseDetails.noType'), item.materjal || (material ? '' : t('caseDetails.noMaterial')), item.method ? methodLabel(item.method) : null, item.masina || null]
+                    {[item.too || t('caseDetails.noType'), item.materjal?.trim() || (material ? '' : t('caseDetails.noMaterial')), item.masina?.trim() || null]
                       .filter(Boolean).join(' · ')}
                   </p>
                   <p className="text-sm text-ink-soft">
@@ -106,10 +105,8 @@ export function CaseDetails({
                       item.shade?.base ? t('caseDetails.shade', { shade: [item.shade.base, item.shade.incisal, item.shade.cervical].filter(Boolean).join(' / ') }) : null,
                       pontics.length ? t('caseDetails.pontics', { teeth: teethLabel(pontics) }) : null,
                       implants.length ? t('caseDetails.implants', { teeth: teethLabel(implants) }) : null,
-                      firstImplant && (firstImplant.manufacturer || firstImplant.line)
-                        ? [firstImplant.manufacturer, firstImplant.line, firstImplant.platform].filter(Boolean).join(' ') : null,
-                      firstImplant?.connection ? connectionLabel(firstImplant.connection) : null,
-                      item.designMode ? designModeLabel(item.designMode) : null,
+                      // Method, implant system, connection, Ti base, scan body, design mode: typed ones as typed (2.4.2).
+                      ...itemSpecParts(item),
                       item.cantilever ? t('caseEditor.cantilever') : null,
                       // Its own stump shade, glaze and texture (the item editor's More, "Same for all items" off).
                       item.finish?.dieShade ? t('caseDetails.stump', { shade: item.finish.dieShade }) : null,
@@ -117,6 +114,11 @@ export function CaseDetails({
                       item.finish?.texture ? finishLabel(item.finish.texture) : null,
                     ].filter(Boolean).join(' · ')}
                   </p>
+                  {itemMissing(item, missing).length > 0 && (
+                    <p className="text-sm font-semibold text-amber-700 flex items-center gap-1.5">
+                      <WivoIcon name="missing" size={16} /> {t('caseDetails.itemMissing', { teeth: teethLabel(itemMissing(item, missing)) })}
+                    </p>
+                  )}
                   {item.note && <p className="text-sm text-ink-soft italic">{item.note}</p>}
                 </div>
                 {book && (
