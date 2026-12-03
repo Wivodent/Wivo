@@ -2259,3 +2259,58 @@ warning), workinghours-light / -contrast.
   be late; nothing in the done column; nothing as a technician.
 - An installed 2.4.x against the test copy: Settings -> Calendar still saves,
   and the working hours stay set (check-step-durations.sql says "set").
+
+---
+
+## 2.4.2 brought to `testing` (cherry-picks of the `hotfix-2.4.2` release)
+
+- **What:** the five commits of Dentiks's 2.4.2, each its own commit on
+  `testing` with its original message:
+  - `db53ab4` (from `82eb776`) Pay rates: own rates in bulk, Copy rules to…,
+    the sticky step column, work types hidden from the table;
+  - `ec2adef` (from `710bdd1`) the clinic's own materials first and "Other…"
+    in every case list; the tooth menu always fits the window, Missing first;
+  - `c540f2d` (from `7ccfc97`) a crown on a missing tooth asks "implant crown
+    or bridge pontic?";
+  - `fea7b9a` (from `5324c33`) one draft per case, Add Job's drafts list;
+  - `4ed33b9` (from `3127eb2`) release-notes/2.4.2, the CHANGELOG,
+    docs/RELEASE-2.4.2-DENTIKS.md and the preview states; **not** the version
+    (testing's package.json stays as it was).
+- **The conflicts and how they were resolved:**
+  - Pay rates: en/et/ru, both sides added keys at the end; both kept.
+  - Materials: Add Job's board is `case/CaseBoard.tsx` on `testing`, so
+    `StepCase.tsx` kept testing's version with `useEditorCatalog()`;
+    `JobCaseEditor.tsx` (Edit job) reads `useEditorCatalog()` too, as
+    `JobCaseDetails.tsx` already did from the pick. The hotfix's material
+    button in `JobDetailPanel.tsx` was dropped (Edit job is the case editor on
+    `testing`), and its key `jobDetail.materialNotOnList` with it.
+    `jobEditScreens.test.tsx` mocks `useEditorCatalog`.
+  - Missing tooth: the `StepCase.tsx` edits went to `CaseBoard.tsx`
+    (`sameAs: editor.sameAs`, `<MissingToothDialog>` next to `<ToothMenu>`).
+    Edit job renders `CaseBoard`, so it asks too; a new test in
+    `jobEditScreens.test.tsx` pins both, and `useEditorCatalog` in Edit job.
+  - Drafts: `NewJobWizard.tsx` is the hotfix's wrapper (the drafts list) over
+    a body that keeps the treatment plan's props. A plan's job (`seedKey`)
+    skips the list: its own draft (`draftOfSeed`, new in `state/draft.ts`)
+    resumes, otherwise a new draft starts. `useNewJobWizard.ts` keeps
+    `openingState` (now with the draft's id, or a new one) and
+    `newJobStateFrom` for Start over, and takes the hotfix's draft id,
+    `draftFailed` and stricter patient rule (`!seeded &&` kept in front). The
+    line pinned in `patientCard.test.tsx` was re-pinned to the merged line.
+    The plan's "Add Job has an unfinished job of its own. It opens first"
+    notice (`PlanJobs.tsx`, `plan.otherDraft`) was removed: with one draft per
+    case it is no longer true. Tests added for `draftOfSeed`, the draft id in
+    `openingState` and the seeded open.
+  - Release: package.json and package-lock.json restored to testing's. The
+    CHANGELOG takes [2.4.2] and also [2.4.1], which `testing` lacked.
+- **Tests:** 411 files, 4 915 tests green; both typechecks clean.
+- **Kevin, to check (`npm run dev:test`):**
+  1. Edit job on a job with a missing tooth: Crown on it asks implant crown or
+     bridge pontic, as Add Job does; the material list shows the clinic's
+     Settings -> Materials first and "Other…".
+  2. Add Job with drafts kept: the list comes first (Continue / Start new
+     job); two cases stay two drafts.
+  3. A treatment plan's "Open in Add Job": no drafts list; closed and opened
+     again, the same plan job resumes; another plan job starts fresh, and
+     the plain Add Job's drafts are untouched.
+  4. Pay rates: bulk add and Copy rules to….
