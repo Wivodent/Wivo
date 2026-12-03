@@ -56,6 +56,12 @@ export interface NewJobWizardProps {
    * type"). The job is kept as a draft first, and comes back on the next open.
    */
   onOpenWorkType?: (nimi: string) => void
+  /**
+   * Open one of the patient's jobs from the case step's history (a tooth's
+   * menu). The job is kept as a draft first and comes back on the next open
+   * ("Continue: …"), as with onOpenWorkType.
+   */
+  onOpenJob?: (jobId: string) => void
   /** The patient card's "New job" / "New job on 21": the patient, linked, and the teeth to select. */
   initialPatient?: WizardPatient
   initialTeeth?: number[]
@@ -116,7 +122,7 @@ export function NewJobWizard(props: NewJobWizardProps): JSX.Element | null {
 }
 
 function NewJobWizardBody({
-  open, initialDate, onClose, onCreated, onOpenWorkType, initialPatient, initialTeeth,
+  open, initialDate, onClose, onCreated, onOpenWorkType, onOpenJob, initialPatient, initialTeeth,
   initialCase, initialDescription, requireShade, seedKey, initialShare, afterCreate, draftId,
 }: NewJobWizardProps & { draftId: string | null }): JSX.Element | null {
   const { settings } = useSettings()
@@ -169,7 +175,9 @@ function NewJobWizardBody({
   const shareContext = useMemo(() => ({ spec: share, setSpec: setShare }), [share])
   const links = useMemo(() => ({
     openWorkType: onOpenWorkType && ((nimi: string) => { wizard.saveDraft(); onOpenWorkType(nimi) }),
-  }), [onOpenWorkType, wizard])
+    // Only once the draft is kept: a job is never left behind for another one.
+    openJob: onOpenJob && ((jobId: string) => { if (wizard.saveDraft()) onOpenJob(jobId) }),
+  }), [onOpenWorkType, onOpenJob, wizard])
 
   // ONE quote, built by the same function step 3 uses, from the same book (the
   // client's price list). Two builders would eventually disagree, and the

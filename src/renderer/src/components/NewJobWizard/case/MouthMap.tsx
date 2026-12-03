@@ -34,7 +34,7 @@ import { MAP_LAYOUTS, mapImage, toothGroup, type MapTooth, type ToothGroup } fro
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { EXTRACTION_RED, chartModel, connectorColor, toothLabel, type ToothState } from './chartModel'
+import { EXTRACTION_RED, chartModel, connectorColor, historyLabel, toothLabel, type ToothState } from './chartModel'
 
 const SELECTED = '#2563eb'
 const ACCENT = 'rgb(var(--c-accent))'
@@ -111,7 +111,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides, history }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -128,6 +128,14 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
   const kase = useMemo(() => (onlyPlan && layer ? { items: layer.kase.items, missing: today.missing } : today), [onlyPlan, layer, today])
   const colors = onlyPlan && layer ? layer.colors : todayColors
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
+  // The patient's earlier work (caseHistory): drawn faded on each tooth the case leaves free.
+  const past = useMemo(() => (history ? chartModel(history.kase, history.colors) : null), [history])
+  /** The tooth's earlier state, when the case has nothing on it (else null: the case is drawn). */
+  const earlier = (fdi: number): ToothState | null => {
+    const s = model.get(fdi)
+    const h = past?.get(fdi)
+    return h && s && !s.owner && !s.missing && (h.owner || h.missing) ? h : null
+  }
   const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper: upperDrawn, lower: lowerDrawn, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const [hover, setHover] = useState<number | null>(null)
   const [focusRing, setFocusRing] = useState<number | null>(null)
@@ -167,7 +175,17 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
       const img = pic(String(fdi))
       if (!box || !img) continue
       const s = model.get(fdi)!
-      if (s.missing && !s.owner) {
+      const h = earlier(fdi)
+      if (h?.owner && h.color) {
+        // Earlier work, faded: a light tint of its kind's colour.
+        ctx.drawImage(tinted(img, h.color, h.pontic ? 0.12 : 0.24), box.x, box.y, box.w, box.h)
+      } else if (h?.missing) {
+        ctx.save()
+        ctx.globalAlpha = 0.45
+        ctx.filter = 'grayscale(1)'
+        ctx.drawImage(img, box.x, box.y, box.w, box.h)
+        ctx.restore()
+      } else if (s.missing && !s.owner) {
         // The tooth's own faded ghost where it was, the smooth gum showing through.
         ctx.save()
         ctx.globalAlpha = 0.3
@@ -180,7 +198,7 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
         ctx.drawImage(img, box.x, box.y, box.w, box.h)
       }
     }
-  }, [chart, layout, model, mirror, W, H])
+  }, [chart, layout, model, mirror, W, H, past])
   const drawRef = useRef(draw)
   drawRef.current = draw
   useLayoutEffect(() => { draw() }, [draw])
@@ -214,6 +232,7 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
       <g key={`o${fdi}`}>
         {s.pontic && s.color && line(s.color, 4, '12 8')}
         {s.missing && !s.owner && line('#64748b', 3, '8 8')}
+        {earlierLine(fdi, line)}
         {layer && plannedLine(fdi, line)}
         {hover === fdi && !readOnly && line(ACCENT, 3, undefined, 'opacity-60')}
         {editing && line(ACCENT, 6)}
@@ -222,6 +241,21 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
         {focusRing === fdi && line(ACCENT, 9, undefined, 'opacity-50')}
       </g>
     )
+  }
+
+  /** Earlier work's outline: thin and dashed in its kind's colour; a tooth recorded missing, grey. */
+  function earlierLine(fdi: number, line: (stroke: string, width: number, dash?: string, cls?: string) => ReactElement) {
+    const h = earlier(fdi)
+    if (!h) return null
+    return <g data-history-tooth={fdi}>{h.owner && h.color ? line(h.color, 3, '5 7', 'opacity-70') : line('#94a3b8', 2.5, '6 8')}</g>
+  }
+
+  /** Earlier work's implant: a hollow, muted mark (the case's own implant is solid). */
+  function earlierMark(fdi: number) {
+    const h = earlier(fdi)
+    const box = layout.teeth[String(fdi)]
+    if (!h?.implant || !box) return null
+    return <circle key={`h${fdi}`} data-history-implant={fdi} cx={mx(box.cx)} cy={box.cy} r="12" fill="#ffffff" fillOpacity="0.75" stroke="#475569" strokeWidth="3" strokeDasharray="5 4" />
   }
 
   function marks(fdi: number, s: ToothState) {
@@ -311,7 +345,15 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
             const at = layout.contacts[a < b ? `${a}-${b}` : `${b}-${a}`]
             return c && at ? <circle key={`c${a}-${b}`} cx={mx(at[0])} cy={at[1]} r="11" fill={c} stroke="#ffffff" strokeWidth="3" /> : null
           })}
+          {past && pairs.map(([a, b]) => {
+            // Earlier bridges' connectors, faded, between two teeth the case leaves free.
+            if (!earlier(a) || !earlier(b)) return null
+            const c = connectorColor(past, a, b)
+            const at = layout.contacts[a < b ? `${a}-${b}` : `${b}-${a}`]
+            return c && at ? <circle key={`hc${a}-${b}`} cx={mx(at[0])} cy={at[1]} r="8" fill={c} fillOpacity="0.45" /> : null
+          })}
           {chart.all.map(fdi => marks(fdi, model.get(fdi)!))}
+          {past && chart.all.map(earlierMark)}
           {layer && chart.all.map(plannedMark)}
           {chart.all.map(fdi => {
             const box = layout.teeth[String(fdi)]
@@ -382,9 +424,12 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
     const left = mirror ? W - box.x - box.w : box.x
     const clip = `polygon(${box.poly.map(([u, v]) => `${((mirror ? 1 - u : u) * 100).toFixed(1)}% ${(v * 100).toFixed(1)}%`).join(', ')})`
     const planned = layer?.marks.get(fdi)
-    const label = planned
-      ? `${toothLabel(fdi, s, selection.includes(fdi))}, ${planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')}`
-      : toothLabel(fdi, s, selection.includes(fdi))
+    const before = historyLabel(earlier(fdi) ?? undefined)
+    const label = [
+      toothLabel(fdi, s, selection.includes(fdi)),
+      planned ? (planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')) : null,
+      before,
+    ].filter(Boolean).join(', ')
     const props = toothProps(fdi)
     return (
       <button

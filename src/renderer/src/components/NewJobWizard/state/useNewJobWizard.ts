@@ -31,6 +31,7 @@ import { clearDraft, newDraftId, readDraft, writeDraft, type NewJobDraft } from 
 import { wizardWorkItems } from './workItems'
 import { caseItemOf, newItemId } from '@shared/case'
 import { wizardFieldsFromCase, newJobStateFrom, LAST_STEP, type CaseDerived } from '@shared/wizard'
+import { forgetOtherPatient } from '../case/recordedFacts'
 
 /** The per-type fields without the workflow's production method (that stays the draft's own). */
 const withoutMethod = ({ productionMethod: _m, ...rest }: CaseDerived) => rest
@@ -199,7 +200,12 @@ export function isBlankDraft(s: Partial<NewJobState>): boolean {
 /** Navigation and status are not user data — moving between steps is not an
  *  unsaved change, and the close dialog must not claim it is. */
 const dataOf = (s: NewJobState): string => {
-  const { currentStep: _step, status: _status, selectTeeth: _select, ...data } = s
+  const { currentStep: _step, status: _status, selectTeeth: _select, historySeed: seed, ...data } = s
+  // The teeth the patient's history marked missing are not typed in either: opening the case step is not a change.
+  if (seed?.missing.length && data.case) {
+    const marked = new Set(seed.missing)
+    data.case = { ...data.case, missing: data.case.missing.filter(t => !marked.has(t)) }
+  }
   return JSON.stringify(data)
 }
 
@@ -265,7 +271,8 @@ export function useNewJobWizard(
   // selectedTeeth entries for arch-mode types, and nothing read them:
   // wizardWorkItems() derives an arch type's teeth from `selectedArch` itself.
   const patch = useCallback((next: Partial<NewJobState>) => {
-    setState(prev => ({ ...prev, ...next }))
+    // A change of patient takes what the previous patient's history put on the case back out (caseHistory).
+    setState(prev => forgetOtherPatient(prev, { ...prev, ...next }))
   }, [])
 
   const goToStep = useCallback((step: StepId) => {

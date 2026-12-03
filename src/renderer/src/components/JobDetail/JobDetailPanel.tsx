@@ -1402,6 +1402,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
               patch={patchCase}
               book={money ? priceBook : undefined}
               lockedTypes={lockedTypes}
+              patientId={form.patient_id ?? null}
+              jobId={job?.id ?? null}
               jobFinish={{
                 value: { dieShade: form.kondivarv || null, glaze: null, texture: null },
                 onChange: p => { if ('dieShade' in p) set('kondivarv', p.dieShade ?? '') },

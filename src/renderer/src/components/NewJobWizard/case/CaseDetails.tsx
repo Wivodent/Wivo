@@ -9,7 +9,7 @@
  * item keeps its own teeth (copyItemSettings). The row says what it copied.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Trash2, Copy } from 'lucide-react'
+import { Pencil, Trash2, Copy, History } from 'lucide-react'
 import {
   teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf,
   type CaseCatalog, type CaseItem,
@@ -30,6 +30,14 @@ const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currenc
 export function itemPrice(item: CaseItem, book: PriceBook): number | null {
   const q = quoteJob({ items: [{ too: item.too, hambad: item.hambad, materjal: item.materjal ?? null, valikud: item.valikud ?? null }] }, book)
   return q.unpriced.length === 0 ? q.production : null
+}
+
+/** The earlier work an item replaces, on the teeth it still has (a tooth taken out of the item leaves its link). */
+export function replacedOf(item: CaseItem): NonNullable<CaseItem['replaces']> {
+  const own = new Set(teethOf(item))
+  return (Array.isArray(item.replaces) ? item.replaces : [])
+    .map(r => ({ ...r, teeth: (Array.isArray(r.teeth) ? r.teeth : []).filter(t => own.has(t)) }))
+    .filter(r => r.teeth.length > 0 && typeof r.jobId === 'string')
 }
 
 export function CaseDetails({
@@ -119,6 +127,13 @@ export function CaseDetails({
                       <WivoIcon name="missing" size={16} /> {t('caseDetails.itemMissing', { teeth: teethLabel(itemMissing(item, missing)) })}
                     </p>
                   )}
+                  {/* The earlier work this item replaces, as the person confirmed it (caseHistory). */}
+                  {replacedOf(item).map(r => (
+                    <p key={`${r.jobId}:${r.itemId}`} className="text-sm text-ink-soft flex items-center gap-1.5" data-replaces={r.jobId}>
+                      <History size={14} className="flex-shrink-0 text-ink-muted" aria-hidden="true" />
+                      {t('caseHistory.replaces', { what: restorationLabel(r.restoration).toLocaleLowerCase(), job: r.jobCode || t('caseHistory.anEarlierJob'), teeth: teethLabel(r.teeth) })}
+                    </p>
+                  ))}
                   {item.note && <p className="text-sm text-ink-soft italic">{item.note}</p>}
                 </div>
                 {book && (

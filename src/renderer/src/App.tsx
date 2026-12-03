@@ -222,6 +222,15 @@ function AppContent() {
     setWizardOpen(false); setWizardDate(undefined); setWizardSeed(undefined)
   }, [])
 
+  // A job from Add Job's case history (a tooth's menu): the wizard has kept its
+  // draft; it closes and the job opens in the panel, as from the board.
+  const openJobFromWizard = useCallback((jobId: string) => {
+    const job = jobs.find(j => j.id === jobId)
+    if (!job) return
+    setWizardOpen(false); setWizardDate(undefined); setWizardSeed(undefined)
+    openEdit(job)
+  }, [jobs, openEdit])
+
   // "Not a bridge? Change type": the wizard has kept the job as a draft; open
   // the work type's card in Settings → Prices.
   const openWorkTypeSettings = useCallback((nimi: string) => {
@@ -652,6 +661,7 @@ function AppContent() {
             onClose={closeWizard}
             onCreated={handleWizardCreated}
             onOpenWorkType={openWorkTypeSettings}
+            onOpenJob={openJobFromWizard}
           />
         )}
       </AnimatePresence>

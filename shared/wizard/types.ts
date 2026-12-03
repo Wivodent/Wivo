@@ -238,6 +238,14 @@ export interface NewJobState {
   seedKey?: string
   /** Case item ids whose shade must be chosen before the job is made (a plan's "Decide later"). */
   requireShade?: string[]
+  /**
+   * The patient whose recorded missing teeth the case step marked missing
+   * (the patient's history in Add Job), and which teeth it marked. Marked
+   * once per patient; a change of patient takes exactly these back out
+   * (with every link to the previous patient's jobs), so nothing of one
+   * patient stays on another's case.
+   */
+  historySeed?: { patientId: string; missing: number[] }
 }
 
 export interface NewJobStateInit {

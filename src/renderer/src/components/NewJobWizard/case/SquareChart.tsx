@@ -9,13 +9,13 @@ import type { ChartTeeth } from '@shared/case'
 import { t } from '@/lib/i18n'
 import type { CaseChartProps } from './CaseChart'
 import { useChartInput } from './useChartInput'
-import { EXTRACTION_RED, chartModel, connectorColor, toothLabel } from './chartModel'
+import { EXTRACTION_RED, chartModel, connectorColor, historyLabel, toothLabel } from './chartModel'
 import { useMemo, useRef } from 'react'
 
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides, history }: CaseChartProps & { chart: ChartTeeth }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
@@ -25,6 +25,8 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
   const kase = useMemo(() => (onlyPlan && layer ? { items: layer.kase.items, missing: today.missing } : today), [onlyPlan, layer, today])
   const colors = onlyPlan && layer ? layer.colors : todayColors
   const model = useMemo(() => chartModel(kase, colors), [kase, colors])
+  // The patient's earlier work, faded on the teeth the case leaves free (as on the mouth map).
+  const past = useMemo(() => (history ? chartModel(history.kase, history.colors) : null), [history])
   const { preview, toothProps, touchAction } = useChartInput({ rootRef, upper, lower, disabled: disabled || readOnly, holdToSelect, onTooth, onSweep, onMenu })
   const cols = upper.length
 
@@ -47,15 +49,22 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
     const curve = curveOf(idx)
     const conn = row[idx + 1] != null ? connectorColor(model, tooth, row[idx + 1]) : null
     const planned = layer?.marks.get(tooth)
-    const label = planned
-      ? `${toothLabel(tooth, s, selected)}, ${planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')}`
-      : toothLabel(tooth, s, selected)
+    const h = past?.get(tooth)
+    const earlier = h && !owner && !missing && (h.owner || h.missing) ? h : null
+    const label = [
+      toothLabel(tooth, s, selected),
+      planned ? (planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')) : null,
+      historyLabel(earlier ?? undefined),
+    ].filter(Boolean).join(', ')
 
     const fill: React.CSSProperties = owner
       ? pontic
         ? { background: `repeating-linear-gradient(135deg, ${color}33 0 5px, ${color}88 5px 7px)`, borderColor: color!, color: '#0f172a' }
         : { background: color!, borderColor: color!, color: '#ffffff' }
-      : {}
+      // Earlier work: a light tint and a dashed edge in its colour; recorded missing: a dashed grey edge.
+      : earlier?.owner && earlier.color
+        ? { background: `${earlier.color}26`, borderColor: `${earlier.color}99`, borderStyle: 'dashed', color: '#334155' }
+        : earlier?.missing ? { borderStyle: 'dashed', borderColor: '#94a3b8', color: '#94a3b8' } : {}
 
     return (
       <div key={tooth} className="relative flex flex-col items-center" style={{ transform: `translateY(${isUpper ? curve : -curve}px)` }}>
@@ -85,6 +94,7 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
           ].join(' ')}
         >
           {tooth}
+          {earlier && <span hidden data-history-tooth={tooth} />}
           {/* "Editing now": the item open in the editor, outlined in its colour. */}
           {editing && (
             <span aria-hidden="true" className="pointer-events-none absolute -inset-[5px] rounded-[11px] border-2 border-dashed" style={{ borderColor: color! }} />

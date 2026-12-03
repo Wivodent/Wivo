@@ -11,9 +11,15 @@
  * choose a brush and paint. Every change is one Undo step (useCaseEditor).
  * Who owns the case (the wizard's draft, or the job being edited) is the
  * caller's business: the board only reads and changes it through `editor`.
+ *
+ * The patient's history (`history`, caseHistory; Kevin 2026-12-03): with a
+ * linked patient, their earlier work is drawn faded under the case ("Show
+ * history", on by default), each tooth's menu lists its history, and the
+ * editor asks "Replace the existing crown?" (ReplaceDialog). Only what was
+ * recorded; the board never says what should be made.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
+import { Undo2, Redo2, FlipHorizontal2, History } from 'lucide-react'
 import {
   ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, removeItem,
   resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
@@ -40,6 +46,12 @@ import { CaseDetails } from './CaseDetails'
 import { QuickJobsButton } from './QuickJobs'
 import { ToothMenu, type ToothMenuActions } from './ToothMenu'
 import { MissingToothDialog } from './MissingToothDialog'
+import { ReplaceDialog } from './ReplaceDialog'
+import type { CaseHistory } from './caseHistory'
+import { menuLines } from './historyLines'
+import type { RecordedNote } from './useCaseEditor'
+import { MOUTH_COLOR, MOUTH_KINDS, type MouthKind } from '../../Patients/mouthToday'
+import type { MessageKey } from '@shared/i18n'
 import { SelectionBar } from './SelectionBar'
 import type { PlanStep } from './usePlanSteps'
 import { useItemOptions } from '../production/OptionGroupButtons'
@@ -51,7 +63,22 @@ const canDraw3d = (): boolean => SHOW_3D_TEETH && (probed3d ??= webglAvailable()
 const TOOL = `min-h-[40px] px-3 rounded-xl border border-ink-faint/40 bg-bg-card text-[15px] text-ink-soft hover:text-ink flex items-center gap-1.5 disabled:opacity-40 ${FOCUS_RING}`
 const TOOL_ON = `min-h-[40px] px-3 rounded-xl border-2 border-accent bg-accent/10 text-[15px] font-semibold text-ink flex items-center gap-1.5 ${FOCUS_RING}`
 
-export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFinish, errors = [], warnings = [] }: {
+/** The history legend's words (as on the patient card). */
+const KIND_KEY: Record<MouthKind, MessageKey> = {
+  crown: 'patients.kindCrown', veneer: 'patients.kindVeneer', inlay: 'patients.kindInlay', implant: 'patients.kindImplant',
+  bridge: 'patients.kindBridge', denture: 'patients.kindDenture', treated: 'patients.kindTreated', planned: 'patients.kindPlanned',
+  missing: 'patients.kindMissing',
+}
+
+/** "An implant is recorded on 26: made as an implant crown. Implant details on 26 filled in as recorded in TF-26-0002: check them in the item." */
+export function recordedNoteText(n: RecordedNote): string {
+  return [
+    n.onImplant.length > 0 ? t('caseHistory.madeOnImplant', { teeth: teethLabel(n.onImplant) }) : null,
+    n.filled.length > 0 ? t('caseHistory.implantFilled', { teeth: teethLabel(n.filled), jobs: n.jobs.join(', ') || t('caseHistory.anEarlierJob') }) : null,
+  ].filter(Boolean).join(' ')
+}
+
+export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFinish, errors = [], warnings = [], history = null, onOpenJob, initialShowHistory = true }: {
   editor: CaseEditor
   catalog: CaseCatalog
   types: readonly WorkType[]
@@ -67,6 +94,12 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
   errors?: string[]
   /** What is worth a second look (Case details). */
   warnings?: string[]
+  /** The linked patient's history (useCaseHistory): faded under the case, in the tooth menu. Null: none (no linked patient, no patients.read). */
+  history?: CaseHistory | null
+  /** Opens one of the patient's jobs from a tooth's history (Add Job keeps the draft first). Absent: the history is listed, not opened. */
+  onOpenJob?: (jobId: string) => void
+  /** "Show history" when the board opens (on; the preview and tests set it off). */
+  initialShowHistory?: boolean
 }) {
   const [mirror, toggleMirror] = useOdontogramMirrorToggle()
   const view = useOdontogramView()
@@ -74,6 +107,10 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
   const show3d = view === '3d' && canDraw3d()
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
   const [said, setSaid] = useState('')
+  /** "Show history": the patient's earlier work under the case, on by default. */
+  const [showHistory, setShowHistory] = useState(initialShowHistory)
+  const hasHistory = !!history && !history.empty
+  const historyLayer = hasHistory && showHistory ? history!.layer : null
   const rootRef = useRef<HTMLDivElement>(null)
   const kase = editor.kase
 
@@ -218,6 +255,35 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
             </ul>
           )}
 
+          {/* The patient's history (caseHistory): faded under the case; "Show history" hides it. */}
+          {hasHistory && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-ink-faint/25 bg-bg-card px-3 py-2" data-case-history="">
+              <button type="button" aria-pressed={showHistory} onClick={() => setShowHistory(v => !v)}
+                className={`min-h-[36px] px-3 rounded-lg border text-sm font-semibold flex items-center gap-1.5 ${showHistory ? 'border-accent bg-accent/10 text-ink' : 'border-ink-faint/40 text-ink-soft'} ${FOCUS_RING}`}>
+                <History size={16} aria-hidden="true" /> {t('caseHistory.show')}
+              </button>
+              {showHistory && (
+                <>
+                  <ul className="flex flex-wrap gap-x-3 gap-y-1" aria-label={t('caseHistory.legend')}>
+                    {MOUTH_KINDS.filter(k => history!.shown.has(k)).map(k => (
+                      <li key={k} className="flex items-center gap-1.5 text-xs text-ink-soft">
+                        <span aria-hidden="true" className={`h-3 w-3 rounded-full ${k === 'missing' ? 'border border-dashed border-ink-faint' : ''}`}
+                          style={k === 'missing' ? undefined : { background: MOUTH_COLOR[k], opacity: 0.45 }} />
+                        {t(KIND_KEY[k])}
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="text-xs text-ink-muted">{t('caseHistory.hint')}</span>
+                </>
+              )}
+            </div>
+          )}
+          {editor.recordedNote && (
+            <p role="status" className="rounded-xl border border-accent/40 bg-bg-card px-3 py-2 text-sm text-ink" data-recorded-note="">
+              {recordedNoteText(editor.recordedNote)}
+            </p>
+          )}
+
           {/* What is selected, right above the map, with Clear (2.4.1). */}
           <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
 
@@ -244,6 +310,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
               onTooth={editor.paintTooth}
               onSweep={editor.paintSweep}
               onMenu={(tooth, x, y) => setMenu({ tooth, x, y })}
+              history={historyLayer}
             />
           )}
 
@@ -259,9 +326,11 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
       />
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
+      <ReplaceDialog ask={editor.replaceAsk} onAnswer={editor.answerReplace} />
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} selected={editor.selection.includes(menu.tooth)} x={menu.x} y={menu.y} actions={actions}
+          history={history ? { lines: menuLines(history.lines.get(menu.tooth) ?? []), onOpenJob } : undefined}
           onClose={() => {
             const tooth = menu.tooth
             setMenu(null)

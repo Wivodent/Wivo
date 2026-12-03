@@ -2393,3 +2393,120 @@ warning), workinghours-light / -contrast.
 4. An installed 2.4.2 against the test copy: a bulk add is logged rule by
    rule, without the batch row.
 5. The check again: the counts went up.
+
+---
+
+## The patient's mouth in Add Job and Edit job (the patient's history on the case map)
+
+**Built on `testing`. No migration.**
+
+- **What:** Kevin, 2026-12-03: Add Job (and Edit job) shows the selected
+  patient's mouth today, the patient card's "Mouth today" builder
+  (`Patients/mouthToday`: every job of the patient, the tooth history
+  entries of sql/184, the hand marks), under the case being made.
+  - **The layer:** with a patient linked by id, their earlier work is drawn
+    faded under the case on every tooth the case leaves free: a light tint
+    in the kind's colour and a thin dashed edge (crowns, veneers, bridges and
+    pontics, implant crowns with a hollow implant mark, work in production),
+    a tooth recorded missing as a faded ghost. What the case has on a tooth
+    is drawn over it as always. "Show history" (on by default) above the map
+    hides it, with a small legend and "Faded: this patient's earlier work, as
+    recorded in Wivo. What you add is drawn on top." A screen reader hears
+    "Tooth 13, earlier: Crown". The square chart (narrow screens) does the
+    same. New code: `case/caseHistory.ts` (built from `mouthToday`),
+    `case/recordedFacts.ts` (the pure pre-fill rules), `case/useCaseHistory.ts`
+    (the reads), `case/historyLines.ts`, `case/ReplaceDialog.tsx`; the layer
+    in `MouthMap.tsx` / `SquareChart.tsx` (`history` prop, `HistoryLayer` in
+    `chartModel.ts`), the toggle in `CaseBoard.tsx`.
+  - **The tooth menu** lists the tooth's history first, newest first:
+    "Crown · e.max · 14 Oct 2026 · TF-26-0003", the history entries
+    ("Crown · Metal-ceramic · 2016 · imported") and the hand mark; at most 4
+    lines, then "+ N more on the patient card". In Add Job a job's line opens
+    that job: the wizard keeps its draft first (as "Change type" does), then
+    closes and the job opens in the panel; the draft comes back as
+    "Continue: …" on the next Add Job. If the draft cannot be saved, nothing
+    happens (a job is never left behind for another). The menu's focus lands
+    on its first action, never on a history line. In Edit job the lines are
+    words only (opening another job would leave the edit).
+  - **Pre-fills from what was recorded** (the person confirms or changes
+    every one; none is advice):
+    - a **recorded implant**: Crown (or Temporary) on it is made as an implant
+      crown, its implant details (system, platform, connection, Ti base,
+      scan body) as the newest job that recorded them; a note under the map:
+      "An implant is recorded on 26: made as an implant crown. Implant details
+      on 26 filled in as recorded in TF-25-0010: check them in the item."
+      Details the person already set on the implant brush are kept. One Undo
+      step;
+    - a **recorded missing tooth**: marked missing on the new case when step 2
+      first has the history (once per patient, `state.historySeed`; not an
+      Undo step, and not counted as a change for the close/draft check), so
+      2.4.2's "implant crown or bridge pontic?" comes when work is put on it;
+    - **recorded finished work** (crown, partial crown, inlay, onlay, veneer,
+      temporary, bridge, implant crown, implant bridge; not appliances,
+      dentures, bars or work still in production; a bridge counts the teeth
+      it spans): "Replace the existing crown?" with what is recorded there
+      ("13 · Crown · 14 Oct 2026 · TF-26-0003"). Yes: the new item keeps
+      `replaces: [{ jobId, itemId, teeth, restoration, jobCode }]` in its
+      `work_items` JSON (optional; older builds ignore it), shown in Case
+      details (the wizard's, the review's and the job page's) as "Replaces
+      crown from TF-26-0003 (13)". No: made without a link. Cancel: nothing.
+  - **Edit job** draws the same layer, menu lines and questions, with the job
+    being edited left out, and marks nothing missing (the job's case is what
+    it says). Another patient picked on its form takes the links off.
+  - **Whose data:** only jobs linked by `patient_id` (never by name); a typed
+    name or a new patient: the empty map as before, nothing read. Without
+    patients.read: no layer and nothing read (`usePatientTeeth` got an
+    `enabled` flag). The jobs come from the jobs list the app already holds
+    (`useJobs`, as the patient card); the marks and entries from the patient
+    card's own hooks, through RLS. The history is computed in the same render
+    from the patient's id, so a change of patient shows the new one's at once.
+    A change of patient in Add Job (or typing a name over the picked one)
+    takes the previous patient's marked missing teeth and every `replaces`
+    link back out of the case (`forgetOtherPatient`, in the wizard's `patch`).
+  - The Wivo Network's case editor never reaches the patient card's reads:
+    the pre-fill rules are in `recordedFacts.ts` (networkOnly.test.ts
+    caught the first version pulling `lib/supabase` into app.wivodent.com).
+    Four keys got a Latvian line (the Network's menu and map use them).
+- **Tests:** 415 files, 4 971 tests green; both typechecks clean.
+  - `case/caseHistory.test.tsx` (17): Anna (by id) with a crown on 13, an
+    implant on 26 and 36 missing: Add Job's step 2 draws all three (and her
+    imported crown on 21) under the case, the legend and the hint; a new
+    crown on 13 is drawn as the case's; a name-only patient and another
+    patient show nothing; "Show history" off hides the layer; the menu's
+    lines and the open-job button; the question; "Replaces crown from …" in
+    Case details; the patient switch taking the marked teeth and links off;
+    the wiring (Edit job's exclusion, the draft-first open); no word of
+    advice in the new texts.
+  - `case/caseHistoryEditor.test.ts` (10), the editor click by click: Crown
+    on 26 -> implant crown with Straumann BLX RC / Ti base from TF-25-0010,
+    the note, Undo; the crown brush the same; Replace Yes / No / Cancel and
+    the stored link; a bridge over 13 asks; an appliance does not; 36 marked
+    missing asks 2.4.2's question; `useCaseHistory`: by id only, the next
+    patient's in the next render, nothing read without patients.read or
+    without an id, Edit job without its own job.
+  - Preview states (`npm run chart:preview`): `case-history`,
+    `case-history-menu`, `case-replace`, `case-implant`, `case-history-off`,
+    `case-edit-history` (data: `dev/previewCaseHistory.ts`).
+
+**Kevin, to test (`npm run dev:test`)**
+1. Patients: pick a patient with a few finished jobs (a crown, an implant
+   crown with its system filled in, a missing tooth). "New job" from the
+   card, or Add Job and pick that patient: step 2 shows the earlier work
+   faded, the missing tooth marked missing; "Show history" hides and shows it.
+2. Right-click a tooth with earlier work: its history first; click a job line:
+   Add Job closes, the job opens; Add Job again: "Continue: …" brings the case
+   back as it was.
+3. Crown on the implant tooth: asked to replace the existing implant crown
+   (either answer); it becomes an implant crown with the system, platform and
+   connection filled in, and the note says from which job. Check them in the
+   item; Undo.
+4. Crown on the crowned tooth: "Replace the existing crown?" Yes; Case details
+   says "Replaces crown from <code> (<tooth>)"; create the job and open it:
+   the job page's Case details says the same.
+5. Crown on the missing tooth: the 2.4.2 question.
+6. Back to step 1, pick another patient (or type a name instead): step 2 shows
+   only theirs (or nothing); the previous patient's missing teeth and links
+   are gone from the case.
+7. Edit job on one of that patient's jobs: the job's own work in colour, the
+   rest of the patient's history faded, the job itself not in it.
+8. A login without "View patients": Add Job shows no history at all.

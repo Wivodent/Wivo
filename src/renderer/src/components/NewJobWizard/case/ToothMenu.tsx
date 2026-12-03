@@ -16,12 +16,17 @@
  * the jaw) and "Select whole arch". First on a tooth without an item; after
  * the item's own actions on a tooth in one.
  *
+ * The patient's history (caseHistory, Kevin 2026-12-03): with a linked
+ * patient, the tooth's history comes first, newest first: "Crown · e.max ·
+ * 14 Oct 2026 · TF-26-0003" (a click opens that job), the history entries
+ * (sql/184) and the hand mark. What was recorded, never advice.
+ *
  * A real menu (role="menu"): arrows move, Enter chooses, Escape closes and
  * gives focus back to the tooth. "Copy from…" opens in place rather than
  * as a flyout, so it works the same with a finger and a keyboard.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, MoveHorizontal, Rows3, SquarePlus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ExternalLink, History, MoveHorizontal, Rows3, SquarePlus } from 'lucide-react'
 import {
   JOINED, ownerOf, ponticsOf, implantsOf, teethOf, teethLabel, restorationLabel, shrinkItem,
   type CaseItem, type CaseState, type Restoration,
@@ -29,6 +34,8 @@ import {
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { pressOption, type OfferedOptions } from '../production/optionChoice'
 import { t } from '@/lib/i18n'
+/** How many history lines the menu shows before "+ N more". */
+const HISTORY_SHOWN = 4
 
 /** What the menu offers to make, in order, with each one's icon. */
 export const MENU_RESTORATIONS: { r: Restoration; icon: IconKey }[] = [
@@ -101,7 +108,7 @@ export function canTakeOut(kase: CaseState, item: CaseItem, teeth: readonly numb
   return !after || teethOf(after).length !== teethOf(item).length
 }
 
-export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose, actions }: {
+export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose, actions, history }: {
   kase: CaseState
   tooth: number
   /** The teeth the menu acts on (the selection, or the tooth). */
@@ -112,6 +119,8 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
   y: number
   onClose: () => void
   actions: ToothMenuActions
+  /** The tooth's history (caseHistory, historyLines), newest first; `onOpenJob` opens a line's job. Absent: no history (no linked patient, no patients.read). */
+  history?: { lines: { text: string; jobId: string | null }[]; onOpenJob?: (jobId: string) => void }
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [sameOpen, setSameOpen] = useState(false)
@@ -128,7 +137,8 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
 
   // Focus the first item; close on a click outside, Escape, a scroll or a resize.
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]')?.focus()
+    // The first action, not a history line (Enter must not open another job by accident).
+    ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([data-history-job]),[role="menuitemcheckbox"]')?.focus()
     const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose() }
     const shut = () => onClose()
     window.addEventListener('mousedown', away)
@@ -208,6 +218,30 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
       </button>
     </div>
   )
+  const lines = history?.lines ?? []
+  const earlier = lines.length > 0 && (
+    <div role="group" aria-label={t('caseHistory.onTooth', { tooth })} data-tooth-history="">
+      <p className="px-3 pt-1 pb-0.5 text-xs font-bold uppercase tracking-wide text-ink-muted flex items-center gap-1.5">
+        <History size={13} aria-hidden="true" /> {t('caseHistory.onTooth', { tooth })}
+      </p>
+      {lines.slice(0, HISTORY_SHOWN).map(({ text, jobId }, i) => {
+        const open = history?.onOpenJob
+        return open && jobId ? (
+          <button key={i} type="button" role="menuitem" className={`${itemCls} min-h-[34px] text-sm`} data-history-job={jobId}
+            title={t('caseHistory.openJob')} onClick={run(() => open(jobId))}>
+            <span className="min-w-0 flex-1 break-words text-ink-soft">{text}</span>
+            <ExternalLink size={14} className="flex-shrink-0 text-ink-muted" aria-hidden="true" />
+          </button>
+        ) : (
+          <p key={i} className="px-3 py-1 text-sm text-ink-soft break-words" data-history-line="">{text}</p>
+        )
+      })}
+      {lines.length > HISTORY_SHOWN && (
+        <p className="px-3 pb-1 text-xs text-ink-muted">{t('caseHistory.more', { n: lines.length - HISTORY_SHOWN })}</p>
+      )}
+      {divider}
+    </div>
+  )
   const wisdom = actions.showWisdom && (
     <button type="button" role="menuitem" className={itemCls} onClick={run(actions.showWisdom)}>
       {t('caseChart.showWisdom')}
@@ -220,6 +254,7 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
       <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
         className="fixed z-[80] card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
         <p className="px-3 pt-1 pb-1.5 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
+        {earlier}
         {/* Missing first (2.4.2): the thing most often meant on a tooth with nothing on it yet. */}
         {missingItem}
         {divider}
@@ -244,6 +279,7 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
       className="fixed z-[80] card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
       <p className="px-3 pt-1 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
       <p className="px-3 pb-1.5 text-sm text-ink-soft break-words">{restorationLabel(owner.restoration ?? 'other')} · {teethLabel(teethOf(owner))}</p>
+      {earlier}
 
       {single && toothToggles(owner, tooth).map(x => (
         <button key={x.key} type="button" role="menuitemcheckbox" aria-checked={x.on} className={itemCls}

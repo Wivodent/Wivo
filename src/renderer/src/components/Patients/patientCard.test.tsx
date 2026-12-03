@@ -114,7 +114,8 @@ describe('Add Job from the patient card', () => {
     // 2.4.2: only a draft of the same patient takes the seed; one with no patient yet is not merged into.
     // A treatment plan's job (seeded) never changes a restored draft.
     expect(wiz).toContain('if (!seeded && init.patient && merged.patient?.patientId && merged.patient.patientId === init.patient.patientId) {')
-    expect(wiz).toContain('const { currentStep: _step, status: _status, selectTeeth: _select, ...data } = s')
+    // The patient's history marks recorded missing teeth on step 2 (historySeed): not user data either.
+    expect(wiz).toContain('const { currentStep: _step, status: _status, selectTeeth: _select, historySeed: seed, ...data } = s')
     const editor = readFileSync(join(__dirname, '../NewJobWizard/case/useCaseEditor.ts'), 'utf8')
     expect(editor).toContain('useState<number[]>(() => state.selectTeeth ?? [])')
     expect(editor).toContain('if (state.selectTeeth) patch({ selectTeeth: undefined })')

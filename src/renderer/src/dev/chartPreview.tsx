@@ -18,7 +18,7 @@
  * tooth's centre (blue), and where its number goes
  * (green dot and box, on a green line along the arch's outward normal).
  */
-import { StrictMode, useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import { StrictMode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import '../styles/index.css'
@@ -37,6 +37,11 @@ import { useCaseEditor, type Brush } from '../components/NewJobWizard/case/useCa
 import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu } from '../components/NewJobWizard/case/ToothMenu'
 import { MissingToothDialog } from '../components/NewJobWizard/case/MissingToothDialog'
+import { CaseBoard } from '../components/NewJobWizard/case/CaseBoard'
+import { buildCaseHistory, missingToMark } from '../components/NewJobWizard/case/caseHistory'
+import { toothChains } from '../lib/toothHistory'
+import { caseOfJob } from '@shared/case'
+import { HISTORY_JOBS, HISTORY_PATIENT_ID, HISTORY_TOOTH_ROWS } from './previewCaseHistory'
 import { clickTooth, startRange, NO_SELECTION } from '../components/NewJobWizard/case/toothSelection'
 import { SectionCard } from '../components/ui/SectionCard'
 import { useWideScreen } from '../hooks/useWideScreen'
@@ -106,6 +111,14 @@ interface Preview {
   details?: { edit?: boolean }
   /** The visit form's teeth picker (sql/182), these teeth picked. */
   visitTeeth?: number[]
+  /**
+   * The case board with the patient's history (caseHistory, dev/previewCaseHistory):
+   * Anna's crown on 13, implant on 26, missing 36, imported crown on 21.
+   * `menu`: the tooth menu open on that tooth; `make`: then this asked for on
+   * those teeth; `answer`: and the question answered; `off`: "Show history" off;
+   * `edit`: Edit job of her crown on 13 (that job left out of the history).
+   */
+  history?: { menu?: number; make?: { teeth: number[]; r: Restoration }; answer?: 'replace' | 'add'; off?: boolean; edit?: boolean }
 }
 
 const spec = (restoration: Restoration, extra: Partial<CaseSpec> = {}): CaseSpec => ({ restoration, too: 'T', ...extra })
@@ -181,6 +194,12 @@ export const PREVIEWS: Record<string, Preview> = {
   'addjob-material-other': { title: 'Add Job (2.4.2): a material typed under "Other…", and a typed method and scan body', kase: build([[[11, 21], spec('crown', { materjal: 'Zolid Gen-X', methodOther: 'Sintered' })], [[36], spec('implant_crown', { materjal: 'Zirkoon', implant: { manufacturer: 'Bredent', platform: '4.0', connectionOther: 'Conical hybrid', scanBody: 'Bredent SB' } })]]), mode: 28, editing: 0, addJob: {} },
   'addjob-full-hd': { title: 'Add Job, wide, 1920 px: the crown open', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
   'addjob-narrow': { title: 'Add Job, narrow (below 1280 px): one column, as before', kase: TEST_JOB, mode: 28, editing: 0, addJob: {} },
+  'case-history': { title: 'Add Job with Anna picked: her crown on 13, implant on 26, imported crown on 21 faded under the case; 36 marked missing (recorded)', kase: EMPTY_CASE, mode: 28, history: {} },
+  'case-history-menu': { title: 'Add Job with Anna: the tooth menu on 13, its history first ("Crown · e.max · 14 Oct 2026 · TF-26-0003", opens the job)', kase: EMPTY_CASE, mode: 28, history: { menu: 13 } },
+  'case-replace': { title: 'Add Job with Anna: Crown on 13 asks "Replace the existing crown?" (what is recorded there, Yes / No / Cancel)', kase: EMPTY_CASE, mode: 28, history: { make: { teeth: [13], r: 'crown' } } },
+  'case-implant': { title: 'Add Job with Anna: Crown on 26, "Yes, it replaces it": an implant crown with Straumann BLX RC (Ti base) as TF-25-0010 recorded, the note under the map, "Replaces implant crown from TF-25-0010"', kase: EMPTY_CASE, mode: 28, history: { make: { teeth: [26], r: 'crown' }, answer: 'replace' } },
+  'case-history-off': { title: 'Add Job with Anna: "Show history" off (the case alone, the toggle stays)', kase: EMPTY_CASE, mode: 28, history: { off: true } },
+  'case-edit-history': { title: 'Edit job of the crown on 13: the job\'s own crown in colour, the rest of Anna\'s history faded (the job itself left out)', kase: EMPTY_CASE, mode: 28, history: { edit: true } },
   'patient-mouth': { title: 'Patient card, Mouth & history: the mouth today from every job, no tooth picked', kase: EMPTY_CASE, mode: 28, patient: {} },
   'patient-health': { title: 'Patient card, Details & visits: the health notes with patients.health, last checked, Mark checked', kase: EMPTY_CASE, mode: 28, health: 'shown' },
   'patient-health-hidden': { title: 'Patient card, Details & visits: patients.read without patients.health (no note reaches the app)', kase: EMPTY_CASE, mode: 28, health: 'hidden' },
@@ -320,6 +339,16 @@ function Page() {
       </main>
     )
   }
+  if (p.history) {
+    return (
+      <main className="theme-page min-h-screen bg-bg">
+        <div className="theme-page wizard-page min-h-screen px-8 py-4">
+          <p className="mb-2 text-sm font-semibold text-page-muted">{p.title} · {theme === 'contrast' ? 'Contrast' : 'Light'}</p>
+          <HistoryPreview p={p} />
+        </div>
+      </main>
+    )
+  }
   if (p.addJob) {
     return (
       <main className="theme-page min-h-screen bg-bg">
@@ -427,6 +456,51 @@ function PatientPreview({ tooth, day }: { tooth?: number; day?: string }) {
           initialDay={day} today="2026-12-02" />
       </PipelineProvider>
     </QueryClientProvider>
+  )
+}
+
+/** The real case board (Add Job's step 2 and Edit job) with Anna's history, as StepCase / JobCaseEditor give it. */
+function HistoryPreview({ p }: { p: Preview }) {
+  const h = p.history!
+  const { types } = useWorkTypes()
+  const catalog = useEditorCatalog()
+  const editing = h.edit ? HISTORY_JOBS.find(j => j.id === 'j-crown13')! : null
+  const history = useMemo(() => buildCaseHistory({
+    patientId: HISTORY_PATIENT_ID, jobs: HISTORY_JOBS.filter(j => j.patient_id === HISTORY_PATIENT_ID && j.id !== editing?.id), types,
+    marks: new Map(), doneStageKey: 'valmis', chains: toothChains(HISTORY_TOOTH_ROWS),
+  }), [types, editing])
+  const [state, setState] = useState<NewJobState>(() => {
+    // As StepCase leaves it: the recorded missing teeth marked once (Edit job: the job's own case).
+    const kase = editing ? caseOfJob(editing, types) : { items: [], missing: missingToMark(EMPTY_CASE, history.facts) }
+    return {
+      ...createEmptyNewJobState({ date: '2026-12-03' }), case: kase, ...wizardFieldsFromCase(kase),
+      patient: { name: 'Anna Sample', patientId: HISTORY_PATIENT_ID },
+      ...(editing ? {} : { historySeed: { patientId: HISTORY_PATIENT_ID, missing: kase.missing } }),
+    }
+  })
+  const patch = useCallback((x: Partial<NewJobState>) => setState(s => ({ ...s, ...x })), [])
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart: p.mode, recorded: history.facts })
+  useLayoutEffect(() => { if (h.make) editor.applyTo(h.make.teeth, h.make.r) }, [])
+  const answered = useRef(false)
+  useLayoutEffect(() => {
+    if (h.answer && editor.replaceAsk && !answered.current) { answered.current = true; editor.answerReplace(h.answer) }
+  })
+  // The tooth menu: opened as a right-click would, and again after the headless browser's resize (which closes it).
+  useLayoutEffect(() => {
+    if (h.menu == null) return
+    const open = () => {
+      const el = document.querySelector(`[data-case-fdi="${h.menu}"]`)
+      const r = el?.getBoundingClientRect()
+      if (el && r) el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.bottom }))
+    }
+    open()
+    const again = () => setTimeout(open, 0)
+    window.addEventListener('resize', again)
+    return () => window.removeEventListener('resize', again)
+  }, [])
+  return (
+    <CaseBoard editor={editor} catalog={catalog} types={types} jobFinish={{ value: { dieShade: null, glaze: null, texture: null }, onChange: () => {} }}
+      history={history} onOpenJob={editing ? undefined : () => {}} initialShowHistory={!h.off} />
   )
 }
 

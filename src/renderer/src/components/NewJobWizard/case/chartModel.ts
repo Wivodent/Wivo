@@ -30,6 +30,24 @@ export interface PlanLayer {
   marks: Map<number, { mark: PlanMark; color: string }>
 }
 
+/**
+ * The patient's earlier work (Add Job and Edit job, case/caseHistory): the
+ * patient card's mouth today, drawn faded under the case on every tooth the
+ * case leaves free. What the case has on a tooth is drawn over it as always.
+ * A map without it is drawn exactly as before.
+ */
+export interface HistoryLayer {
+  kase: CaseState
+  colors: Map<string, string>
+}
+
+/** What a screen reader says for a tooth's earlier work ("earlier: Crown"), or null. */
+export function historyLabel(s: ToothState | undefined): string | null {
+  if (!s) return null
+  if (s.owner) return t('caseHistory.earlierOn', { what: restorationLabel(s.owner.restoration ?? 'other') })
+  return s.missing ? t('caseHistory.earlierOn', { what: t('case.r.missing') }) : null
+}
+
 /** Red, for the extraction cross (also in the builder's legend). */
 export const EXTRACTION_RED = '#dc2626'
 

@@ -44,6 +44,8 @@ vi.mock('./usePlanSteps', () => ({
   ],
 }))
 vi.mock('./useWizardPriceBook', () => ({ useWizardPriceBook: () => book }))
+// The patient's history reads the database: none here (caseHistory.test.tsx draws it).
+vi.mock('./useCaseHistory', () => ({ useCaseHistory: () => null }))
 // The case flow (docs/WORK-STEPS-PLAN.md §13): every item through Design and Milling, by one person.
 vi.mock('./useCaseFlow', async importOriginal => {
   const real = await importOriginal<typeof import('./useCaseFlow')>()

@@ -11,7 +11,15 @@
  * Both ways work on the same screen: select teeth and say what they are, or
  * choose a brush and paint. Every change is one Undo step. The case is saved
  * in the draft with everything else (state.case).
+ *
+ * With a patient linked by id (and patients.read), their history comes in
+ * (useCaseHistory, caseHistory): drawn faded under the case, in each
+ * tooth's menu, and as the editor's recorded facts. The teeth recorded
+ * missing are marked missing on the case once, when the step first has the
+ * history (state.historySeed); a change of patient takes them out again
+ * (useNewJobWizard, forgetOtherPatient).
  */
+import { useContext, useEffect } from 'react'
 import type { WorkItem } from '@/types/job'
 import { useWorkTypes, useEditorCatalog, useToothChart } from '@/stores/useSettings'
 import type { WizardStepComponent } from '../types'
@@ -26,12 +34,20 @@ import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
 import { CaseFlow } from '../case/CaseFlow'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWizardPriceBook } from '../case/useWizardPriceBook'
+import { useCaseHistory } from '../case/useCaseHistory'
+import { missingToMark } from '../case/caseHistory'
+import { WizardLinksContext } from '../ui/ChangeTypeLink'
+import { chartOrder } from '@shared/case'
 
 export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors }) => {
   const { types } = useWorkTypes()
   const catalog = useEditorCatalog()
   const toothChart = useToothChart()
-  const editor = useCaseEditor({ state, patch, catalog, types, toothChart })
+  // The patient's history: only a patient linked by id; keyed by that id, so another patient's never shows.
+  const patientId = state.patient?.patientId ?? null
+  const history = useCaseHistory(patientId)
+  const { openJob } = useContext(WizardLinksContext)
+  const editor = useCaseEditor({ state, patch, catalog, types, toothChart, recorded: history?.facts ?? null })
   const book = useWizardPriceBook(state)
   const kase = editor.kase
   const steps = usePlanSteps(state, kase.items as WorkItem[])
@@ -46,13 +62,22 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
     onChange: patch,
   }
 
+  // The teeth recorded missing, marked on the case once per patient (not an Undo step: Clear takes one off).
+  useEffect(() => {
+    if (!history?.ready || history.patientId !== patientId || state.historySeed?.patientId === patientId) return
+    const add = missingToMark(kase, history.facts)
+    if (add.length > 0) editor.commit({ ...kase, missing: chartOrder([...kase.missing, ...add]) }, [], false)
+    patch({ historySeed: { patientId: history.patientId, missing: add } })
+  }, [history, patientId, state.historySeed, kase, editor, patch])
+
   const caseErrors = showErrors ? fieldErrors(errors, 'case').map(e => e.message) : []
   const warnings = errors.filter(e => e.severity === 'warning' && e.field === 'materials').map(w => w.message)
 
   return (
     <div className="flex flex-col gap-5">
       <CaseBoard editor={editor} catalog={catalog} types={types} book={book} steps={steps}
-        stepsOf={flow.ready ? stepsOf : undefined} jobFinish={jobFinish} errors={caseErrors} warnings={warnings} />
+        stepsOf={flow.ready ? stepsOf : undefined} jobFinish={jobFinish} errors={caseErrors} warnings={warnings}
+        history={history} onOpenJob={openJob} />
 
       {/* The case flow, full width under the chart and the panel (§13.1 A3): it fits the width it has. */}
       <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>

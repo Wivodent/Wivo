@@ -9,13 +9,17 @@ const QUERY_KEY = ['patient_teeth']
 // The whole table is fetched and grouped in memory, exactly like jobs and
 // patients — no `.eq()` filtering exists anywhere in the app, and one row per
 // manually marked tooth stays tiny for a single-lab dataset.
-export function usePatientTeeth() {
+export function usePatientTeeth(
+  /** false: nothing is read and nothing subscribed (the case editor's history without patients.read). */
+  enabled = true,
+) {
   const qc = useQueryClient()
 
   // Unique per mount — a shared topic throws on the second subscriber.
   const channelId = useId()
 
   useEffect(() => {
+    if (!enabled) return
     const channel = supabase
       .channel(`patient-teeth-realtime-${channelId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'patient_teeth' }, () => {
@@ -23,10 +27,11 @@ export function usePatientTeeth() {
       })
       .subscribe()
     return () => { supabase.removeChannel(channel) }
-  }, [qc, channelId])
+  }, [qc, channelId, enabled])
 
   return useQuery<PatientTooth[]>({
     queryKey: QUERY_KEY,
+    enabled,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('patient_teeth')

@@ -29,6 +29,8 @@ vi.mock('@/stores/useSettings', () => ({
 }))
 vi.mock('@/stores/useUiPrefs', () => ({ useOdontogramView: () => 'flat', setOdontogramView: () => {} }))
 vi.mock('@/hooks/useWideScreen', () => ({ useWideScreen: () => screen.wide }))
+// The patient's history reads the database: none here (caseHistory.test.tsx draws it).
+vi.mock('../NewJobWizard/case/useCaseHistory', () => ({ useCaseHistory: () => null }))
 vi.mock('@/components/JobDetail/MultiOdontogramPicker', () => ({ useOdontogramMirrorToggle: () => [false, () => {}] }))
 vi.mock('@/components/teeth/ToothPicker', () => ({ ToothPicker: () => null }))
 vi.mock('@/components/teeth/odontogram3dCore', () => ({ webglAvailable: () => false }))

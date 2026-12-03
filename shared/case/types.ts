@@ -123,6 +123,22 @@ export interface CaseFields {
    * A field listed here is this item's alone.
    */
   own?: SharedField[]
+  /**
+   * The earlier work this item replaces (the patient's history in Add Job,
+   * "Replace the existing crown?"): which job and item, on which teeth. Only
+   * what the person confirmed; optional, so an older build ignores it.
+   */
+  replaces?: ReplacedWork[]
+}
+
+/** One earlier piece of work an item replaces: the job and its item, the teeth, what it was. */
+export interface ReplacedWork {
+  jobId: string
+  itemId: string
+  teeth: number[]
+  restoration: Restoration
+  /** The job's code when it was linked (shown as "Replaces crown from TF-26-0003"). */
+  jobCode?: string | null
 }
 
 /**

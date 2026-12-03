@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chartTeeth, type CaseState, type ChartTeeth } from '@shared/case'
 import type { Mods } from './useCaseEditor'
-import type { PlanLayer } from './chartModel'
+import type { HistoryLayer, PlanLayer } from './chartModel'
 import { MouthMap } from './MouthMap'
 import { SquareChart } from './SquareChart'
 
@@ -43,6 +43,8 @@ export interface CaseChartProps {
   debug?: boolean
   /** A treatment plan drawn over the case (the plan builder). Absent: the map as always. */
   plan?: PlanLayer | null
+  /** The patient's earlier work, faded under the case on the teeth it leaves free (case/caseHistory). Absent: none. */
+  history?: HistoryLayer | null
   /** The words for the patient's right and left (the plan's options view speaks the plan's language). Absent: the app's. */
   sides?: { right: string; left: string }
 }
