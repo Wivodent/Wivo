@@ -60,6 +60,14 @@ export interface WorkType {
    * every type written before, which is "in use".
    */
   arhiivis?: boolean
+  /**
+   * Left out of Payroll -> Pay rates' table (2.4.2): a type the clinic does
+   * not pay per step. Only the table hides it; a rate set for it still pays.
+   * On the type, in the work_types column, because every build since 1.23
+   * keeps a type's fields it does not know (workTypeList spreads), so an older
+   * build saving the work types does not wipe it. Absent: shown.
+   */
+  hiddenInPayRates?: boolean
   // Price in €, read according to `hinnaTyyp`. Undefined means "not priced by
   // type" and the per-tooth material calculation applies instead.
   // Lives on the type rather than in a separate price map: a job type and what

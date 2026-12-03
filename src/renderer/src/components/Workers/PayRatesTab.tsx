@@ -12,10 +12,11 @@
  */
 import { useMemo, useState } from 'react'
 import { StepIcon } from '../icons/StepIcon'
-import { AlertTriangle, Users, X } from 'lucide-react'
+import { AlertTriangle, Users, X, Eye, EyeOff } from 'lucide-react'
 import { t } from '@/lib/i18n'
 import { usePipeline } from '../../context/PipelineContext'
-import { useWorkTypes } from '../../stores/useSettings'
+import { useWorkTypes, useSettings } from '../../stores/useSettings'
+import { useAuth } from '../../context/AuthContext'
 import {
   useStepRates, useSaveStepRate, useDeleteStepRate, useStepPaySettings, useSetPayOnRedo, type StepRateRow,
 } from '../../hooks/useStepPay'
@@ -23,7 +24,9 @@ import { doublePayWarnings, sharedRuleGroups, unitOfRuleKind, type StepUnit } fr
 import type { WorkerRate } from '../../lib/earnings'
 import { describeError } from '../Patients/errors'
 import { stepRateWords, UNIT_WORDS, ruleScopeWords } from './payWords'
-import { OwnRateForm, payableStages } from './PayRuleEditor'
+import { payableStages } from './PayRuleEditor'
+import { BulkOwnRateForm, CopyRules } from './BulkOwnRateForm'
+import { payTableTypes, type NewOwnRule } from './bulkPayRules'
 import { useStageKinds } from '../../hooks/useStageKinds'
 import { usePayPeople } from '../../hooks/usePayPeople'
 import type { Profile } from '../../lib/supabase'
@@ -48,7 +51,17 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
   const [error, setError] = useState<string | null>(null)
 
   const steps = payableStages(stages)
+  // The table's columns: the work types in use, less those the owner hid from it
+  // (WorkType.hiddenInPayRates, in the clinic's work_types). Shown again on asking.
+  const { shown, hidden } = payTableTypes(wt.types)
+  const [showHidden, setShowHidden] = useState(false)
   const types = wt.types.filter(x => !x.arhiivis).map(x => x.nimi)
+  const columns = showHidden ? types : shown
+  const { updateWorkType } = useSettings()
+  // Only the owner writes the clinic's settings (sql/019): only they hide or show for good.
+  const auth = useAuth()
+  const canHide = canEdit && auth.role === 'owner'
+  const [ticked, setTicked] = useState<string[]>([])
   const payName = usePayPeople()
   const stageKind = useStageKinds()
   const memberIds = useMemo(() => new Set(workers.map(w => w.id)), [workers])
@@ -78,18 +91,23 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
     } catch (e) { setError(describeError(e)) }
   }
 
+  /** One own rate, through the single add's path: written over the same cell if it exists. */
+  const saveOwn = async (r: NewOwnRule & { id?: string }) => {
+    await save.mutateAsync({ id: r.id, stageKey: r.stageKey, workType: r.workType, profileId: r.profileId, unit: r.unit, amount: r.amount })
+  }
+
   const ruleCount = (id: string) => rates.filter(r => r.profile_id === id).length + stepRates.filter(r => r.profileId === id).length
 
   return (
     <div className="card grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] overflow-hidden">
       <aside aria-label={t('payRates.people')} className="lg:border-r border-b lg:border-b-0 border-ink-faint/15 p-4 flex flex-col gap-1">
         <span className="px-3 pb-1 text-xs font-bold tracking-wider text-ink-muted uppercase">{t('payRates.people')}</span>
-        <AsideItem active={focus === null} onClick={() => setFocus(null)}
+        <AsideItem active={focus === null} onClick={() => { setFocus(null); setTicked([]) }}
           title={t('payRates.clinicRates')} sub={t('payRates.everyone')} icon />
         {workers.map(w => {
           const n = ruleCount(w.id)
           return (
-            <AsideItem key={w.id} active={focus === w.id} onClick={() => setFocus(w.id)}
+            <AsideItem key={w.id} active={focus === w.id} onClick={() => { setFocus(w.id); setTicked([]) }}
               title={payName(w)}
               sub={n === 0 ? t('payRates.noOwnRules') : t('payRates.ownRules', { n })}
               warn={doublePay.some(d => d.profileId === w.id)} />
@@ -142,19 +160,45 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
                 <h2 className="text-lg font-bold text-ink">{t('payRates.whatEachStepPays')}</h2>
                 <p className="text-sm text-ink-muted mt-0.5">{t('payRates.whatEachStepPaysHelp')}</p>
               </div>
+              {hidden.length > 0 && (
+                <p className="text-sm text-ink-muted flex items-center gap-1.5" title={hidden.join(', ')}>
+                  {t('payTable.hiddenN', { n: hidden.length })} ·
+                  <button type="button" aria-expanded={showHidden} onClick={() => setShowHidden(v => !v)}
+                    className="min-h-[36px] font-bold text-accent hover:underline">
+                    {showHidden ? t('payTable.hideAgain') : t('payTable.show')}
+                  </button>
+                </p>
+              )}
             </div>
             {steps.length === 0 ? (
               <p className="mt-3 text-sm text-ink-muted">{t('payRates.noSteps')}</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                {/* Separate borders: a collapsed border belongs to no cell and would
+                    scroll away from the sticky step column. */}
+                <table className="w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr className="text-left">
-                      <th scope="col" className="py-2 pr-3 text-xs font-bold tracking-wider text-ink-muted uppercase">{t('payRates.step')}</th>
+                      <th scope="col" className={`${STICKY} py-2 pr-3 text-xs font-bold tracking-wider text-ink-muted uppercase`}>{t('payRates.step')}</th>
                       <th scope="col" className="py-2 px-2 text-xs font-bold tracking-wider text-ink-muted uppercase whitespace-nowrap">{t('payRates.default')}</th>
-                      {types.map(n => (
-                        <th key={n} scope="col" className="py-2 px-2 text-xs font-bold tracking-wider text-ink-muted uppercase whitespace-nowrap">{n}</th>
-                      ))}
+                      {columns.map(n => {
+                        const off = hidden.includes(n)
+                        return (
+                          <th key={n} scope="col" className={`py-2 px-2 text-xs font-bold tracking-wider uppercase whitespace-nowrap ${off ? 'text-ink-faint' : 'text-ink-muted'}`}>
+                            <span className="inline-flex items-center gap-1">
+                              {n}
+                              {canHide && (
+                                <button type="button" onClick={() => updateWorkType(n, { hiddenInPayRates: off ? undefined : true })}
+                                  title={off ? t('payTable.alwaysShow', { type: n }) : t('payTable.hide', { type: n })}
+                                  aria-label={off ? t('payTable.alwaysShow', { type: n }) : t('payTable.hide', { type: n })}
+                                  className="p-1 rounded text-ink-faint hover:text-ink hover:bg-bg-sidebar">
+                                  {off ? <Eye size={13} /> : <EyeOff size={13} />}
+                                </button>
+                              )}
+                            </span>
+                          </th>
+                        )
+                      })}
                       <th scope="col" className="py-2 pl-2 text-xs font-bold tracking-wider text-ink-muted uppercase whitespace-nowrap">{t('payRates.redoPays')}</th>
                     </tr>
                   </thead>
@@ -162,23 +206,23 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
                     {steps.map(s => {
                       const def = cell(s.key, null)
                       return (
-                        <tr key={s.key} className="border-t border-ink-faint/15">
-                          <th scope="row" className="py-2 pr-3 text-left font-bold text-ink whitespace-nowrap">
+                        <tr key={s.key}>
+                          <th scope="row" className={`${STICKY} ${LINE} py-2 pr-3 text-left font-bold text-ink whitespace-nowrap`}>
                             <span className="inline-flex items-center gap-1.5"><StepIcon stageKey={s.key} size={16} colored />{s.label}</span>
                           </th>
-                          <td className="py-1 px-1">
+                          <td className={`${LINE} py-1 px-1`}>
                             <RateCell rate={def} fallback={null} canEdit={canEdit}
                               label={t('payRates.cellLabel', { step: s.label, type: t('payRates.default') })}
                               onSave={v => saveCell(s.key, null, v)} />
                           </td>
-                          {types.map(n => (
-                            <td key={n} className="py-1 px-1">
+                          {columns.map(n => (
+                            <td key={n} className={`${LINE} py-1 px-1`}>
                               <RateCell rate={cell(s.key, n)} fallback={def} canEdit={canEdit}
                                 label={t('payRates.cellLabel', { step: s.label, type: n })}
                                 onSave={v => saveCell(s.key, n, v)} />
                             </td>
                           ))}
-                          <td className="py-1 pl-2 text-center">
+                          <td className={`${LINE} py-1 pl-2 text-center`}>
                             <input type="checkbox" checked={redo.has(s.key)} disabled={!canEdit}
                               aria-label={t('payRates.redoFor', { step: s.label })}
                               onChange={e => setRedo.mutate({ stageKey: s.key, on: e.target.checked })}
@@ -192,6 +236,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
               </div>
             )}
             <p className="mt-3 text-sm text-ink-muted">{t('payRates.tableHint')}</p>
+            {hidden.length > 0 && <p className="mt-1 text-sm text-ink-muted">{t('payTable.hiddenNote')}</p>}
           </section>
         )}
 
@@ -202,20 +247,20 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
             {exceptions.map(r => (
               <ExceptionRow key={r.id} rate={r} name={nameOf(r.profileId as string)} stageLabel={stageLabel}
                 table={cell(r.stageKey, r.workType) ?? cell(r.stageKey, null)} canEdit={canEdit}
+                ticked={focus && canEdit ? ticked.includes(r.id) : undefined}
+                onTick={on => setTicked(prev => on ? [...prev, r.id] : prev.filter(x => x !== r.id))}
                 onRemove={() => remove.mutate(r.id)} />
             ))}
             {exceptions.length === 0 && <p className="py-2 text-sm text-ink-muted">{t('payRates.noExceptions')}</p>}
           </div>
+          {canEdit && focus && (
+            <CopyRules key={focus} source={exceptions} rates={stepRates} save={saveOwn}
+              ticked={ticked.filter(id => exceptions.some(r => r.id === id))}
+              people={people.filter(p => p.id !== focus)} />
+          )}
           {canEdit && steps.length > 0 && people.length > 0 && (
-            <OwnRateForm key={focus ?? 'all'} steps={steps} types={types} busy={save.isPending} lead={t('payRules.pay')}
-              people={focus ? people.filter(p => p.id === focus) : people}
-              onAdd={async r => {
-                setError(null)
-                const existing = stepRates.find(x => x.profileId === r.profileId && x.stageKey === r.stageKey
-                  && (x.workType ?? '') === (r.workType ?? ''))
-                try { await save.mutateAsync({ ...r, id: existing?.id, profileId: r.profileId ?? null }) }
-                catch (e) { setError(describeError(e)) }
-              }} />
+            <BulkOwnRateForm key={focus ?? 'all'} steps={steps} types={types} rates={stepRates} save={saveOwn}
+              people={focus ? people.filter(p => p.id === focus) : people} />
           )}
           {focus && (
             <button type="button" onClick={() => onOpenPerson(focus)} className="mt-3 min-h-[40px] text-sm font-bold text-accent hover:underline">
@@ -241,6 +286,15 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
     </div>
   )
 }
+
+/**
+ * The step column stays put while the work types scroll under it: an opaque
+ * card background (bg-bg-card, every theme's own) so nothing shows through,
+ * and a line on its right edge.
+ */
+const STICKY = 'sticky left-0 z-10 bg-bg-card border-r border-ink-faint/15'
+/** The line between rows, on each cell (separate borders). */
+const LINE = 'border-t border-ink-faint/15'
 
 function AsideItem({ active, onClick, title, sub, icon, warn }: {
   active: boolean; onClick: () => void; title: string; sub: string; icon?: boolean; warn?: boolean
@@ -318,18 +372,29 @@ function RateCell({ rate, fallback, canEdit, label, onSave }: {
   )
 }
 
-function ExceptionRow({ rate: r, name, stageLabel, table, canEdit, onRemove }: {
+function ExceptionRow({ rate: r, name, stageLabel, table, canEdit, ticked, onTick, onRemove }: {
   rate: StepRateRow; name: string; stageLabel: (k: string) => string; table: StepRateRow | undefined
-  canEdit: boolean; onRemove: () => void
+  canEdit: boolean
+  /** On one person's list: ticked for "Copy rules to...". Undefined: no tick box. */
+  ticked?: boolean
+  onTick: (on: boolean) => void
+  onRemove: () => void
 }) {
+  const words = t('payRates.exception', {
+    name, rate: stepRateWords(r.amount, r.unit), step: stageLabel(r.stageKey),
+    types: r.workType ?? t('payRules.allWork'),
+  })
   return (
     <div className="py-3 flex flex-wrap items-center justify-between gap-2">
-      <span className="text-[15px] text-ink">
-        {t('payRates.exception', {
-          name, rate: stepRateWords(r.amount, r.unit), step: stageLabel(r.stageKey),
-          types: r.workType ?? t('payRules.allWork'),
-        })}
+      <span className="text-[15px] text-ink flex items-start gap-2.5">
+        {ticked !== undefined && (
+          <input type="checkbox" checked={ticked} onChange={e => onTick(e.target.checked)}
+            aria-label={t('payBulk.tickRule', { rule: words })} className="accent-accent w-4 h-4 mt-1 flex-shrink-0" />
+        )}
+        <span>
+        {words}
         {table && <span className="text-ink-muted"> · {t('payRates.tableSays', { rate: stepRateWords(table.amount, table.unit) })}</span>}
+        </span>
       </span>
       {canEdit && (
         <button type="button" onClick={onRemove} className="min-h-[36px] text-sm font-semibold text-red-700 hover:underline">
