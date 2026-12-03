@@ -21,6 +21,11 @@
  * Each step's due date (sql/190) is proposed backwards from the job's due
  * date (step 3's date and time) as soon as there is one (useFlowDues); a date
  * set by hand is kept on the item's step (ItemStep.due) and never replaced.
+ *
+ * A shared framework (docs/PLAN-FRAMEWORK.md §7): a bar's own steps are its
+ * type's template without the final step, or the job's up to its first
+ * making step (barOwnSteps); from the step after them it shares one node per
+ * step with its items (barSteps, applied after reconcileFlow).
  */
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
@@ -31,7 +36,8 @@ import {
   applyRebuild, buildFlow, flowDoers, flowPayload, reconcileFlow,
   type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep, type LostEdit,
 } from '@shared/workflow/flow'
-import type { CaseItem } from '@shared/case'
+import { isFramework, membersOf, type CaseItem } from '@shared/case'
+import { barOwnSteps, barSteps, type BarOf } from '@shared/workflow/frameworkFlow'
 import type { NewJobState } from '@shared/wizard'
 import type { WorkItem } from '@/types/job'
 import { useWorkflowTemplates, useStageDefaults } from '@/hooks/useWorkflowTemplates'
@@ -47,6 +53,17 @@ export function itemFacts(state: Parameters<typeof jobFactsOf>[0], item: CaseIte
   const facts = jobFactsOf(state, [item as unknown as WorkItem])
   const method = item.method === 'milled' ? 'mill' : item.method === 'printed' ? 'print' : facts.productionMethod
   return { ...facts, productionMethod: method }
+}
+
+/** Each bar of the case and its items (frameworkFlow barSteps). */
+export const barsOfItems = (items: readonly CaseItem[]): BarOf[] =>
+  items.filter(isFramework).map(b => ({ barId: b.id, memberIds: membersOf({ items: [...items], missing: [] }, b).map(i => i.id) }))
+
+/** Does a step make the work (milling or printing)? A bar's own steps end at the first (barOwnSteps). */
+export const makingStage = (stages: readonly { key: string; label: string; icon?: string | null }[]) => (key: string): boolean => {
+  const st = stages.find(x => x.key === key)
+  const icon = stageIconOf({ key, label: st?.label ?? key, icon: st?.icon })
+  return icon === 'milling' || icon === 'printing'
 }
 
 /** "Keep my edits" or "Rebuild", asked when a rebuild of the flow would drop edits made by hand. */
@@ -96,19 +113,25 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     const it = items.find(i => i.id === item.id)
     const tpl = it ? templateOf(it) : null
     if (!tpl || !it) return []
-    return materialiseTemplate({
+    const steps = materialiseTemplate({
       stages: tpl.stages,
       facts: itemFacts(state, it),
       orderedBy: user?.id ?? null,
       switches: switchesToSend(tpl.stages, state.switches),
       clinicDefaults,
     }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
+    if (!isFramework(it)) return steps
+    // A bar: only its own steps; the later ones it shares with its items (barSteps).
+    const ownId = types.find(w => w.nimi === it.too)?.workflowId
+    const ownTemplate = !!ownId && list.some(x => x.id === ownId && !x.archived)
+    return barOwnSteps(steps, ownTemplate, stageOrder[stageOrder.length - 1], makingStage(stages))
   }
 
   const current = state.flowSteps ?? {}
   const keyed = items.map(i => ({ id: i.id, type: madeFrom(i) }))
   const r = ready ? reconcileFlow(current, keyed, defaults) : { steps: current, lost: [], pending: {} }
-  const next = r.steps
+  // Each bar shares its later steps with its items (the same object when nothing changes).
+  const next = ready ? barSteps(r.steps, barsOfItems(items), stageOrder) : r.steps
 
   useEffect(() => {
     if (!ready || next === current) return
@@ -165,7 +188,8 @@ export function flowForCreate(state: Pick<NewJobState, 'case' | 'flowSteps'> & P
   if (items.length === 0 || !state.flowSteps) return undefined
   const ids = items.map(i => i.id).filter(id => state.flowSteps![id])
   if (ids.length !== items.length) return undefined
-  const built = buildFlow(state.flowSteps, ids, stageOrder)
+  // A bar's shared steps as the flow shows them (barSteps is the same object when they are already set).
+  const built = buildFlow(barSteps(state.flowSteps, barsOfItems(items), stageOrder), ids, stageOrder)
   const due = wizardDue(state.deadline, state.time)
   const nodes = flowPayload(plan && due ? withProposedDues(built, items, due, plan, new Date()) : built)
   return nodes.some(n => !n.skipped) ? nodes : undefined

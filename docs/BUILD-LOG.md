@@ -2909,3 +2909,73 @@ was built here.
 
 **Kevin, to test:** `npm run release -- --clinic dentiks --refresh`: it stops
 at once with the two commands; nothing is built.
+
+## A shared framework (bar), steps 1–4 (docs/PLAN-FRAMEWORK.md, Release A part 1)
+
+A framework (a metal / titanium bar) is a case item of its own, shared by
+several items: chosen once, priced once as its own line, its own steps first
+and then shared with its items. **No migration**: the bar is a work item with
+one new key, `"framework": { "on": [item ids] }`, kept by every build (older
+builds read it as an ordinary item of its work type). Four commits:
+
+1. **The model, pure** (shared/case/framework.ts): makeBar, setBarItems,
+   removeBar, settleFrameworks, frameworkProblems, askExistingBar,
+   sameBarOffer, canBeOnBar; `'framework'` restoration, UNDER /
+   takesNoTooth (a bar lies under its items, never owns a tooth); a stored
+   `framework` reads back key for key (legacy.ts, jobEdit itemsToStore).
+   Checked by reading (§15): the released builds' item editor
+   (JobDetail/WorkItemsField.tsx on `hotfix-2.4.2`) changes an item as
+   `{ ...item, ... }` everywhere, so it keeps `framework`.
+   The plan's open questions are docs/OPEN-QUESTIONS.md 33–40.
+2. **The price list and the quote**: WorkType.raam (Settings → Prices
+   "Framework (one for several items)", a price required) and raamValik
+   ("Stands for option", pre-filled from the option's price, unit and cost);
+   the catalogue's five framework entries (Titanium bar, Metal bar, Zirconia
+   framework, CoCr framework, PEEK bar); quoteJob prices a bar from its type
+   only, once (per job, or per unit of its span with tiers, the rush on it),
+   never by material or €/tooth: no type price is "no price in the price
+   list". One invoice line for the bar.
+3. **The case editor** (Add Job, Edit job, the phone's Add Job): "Which items
+   are on this bar?", "Same bar as …?", "Is this on the existing bar
+   (15–11)?", "Remove the bar too?", Edit bar (tick / untick, Remove bar),
+   Add bar, the option shown as "Metal bar (one bar for several items)", the
+   bar's line under its teeth on the map (both views), its row in Case
+   details ("Under …") and "On the bar 15–11" on its items.
+4. **The steps** (shared/workflow/frameworkFlow.ts): the bar's own steps (its
+   type's template without the final step, else the job's up to its first
+   milling or printing step), then one shared node per later step for the
+   bar and its items; rejoinBar for an existing job's Edit flow (a done node
+   never changed). Step due dates (sql/190) plan through the bar unchanged.
+
+Not yet (steps 5–8): Edit job's warning when the bar's own steps are done,
+the price line and the invoiced cases, the job page's "update the steps",
+[Fix the bar] for what an older build changed, the History label; the job
+page, the print / PDF, the board chip, the patient card's mouth, the case
+history layer and option pay rules; "Make one bar" on existing jobs; Network
+order version 4 (sql/191).
+
+Tests: 432 files, 5 187 tests green (from 425 / 5 081), both typechecks
+clean. Screenshots: `STATES=framework-which-items,framework-same-bar,framework-edit-bar,framework-existing,framework-last-item,framework-map-line npm run chart:shots`.
+
+**Kevin, to test (on the test copy, nothing to apply):**
+1. Settings → Prices → Add from catalogue → Frameworks → Titanium bar. Its
+   card: "Framework (one for several items)" on; "Stands for option" → Metal
+   bar (with the option in the library: its price is taken when the type has
+   none); clearing the price is refused, "A framework needs a price".
+2. Add Job: an implant bridge 15–13 and crowns 12, 11. Add bar (the legend,
+   or with 12 selected in the selection bar): tick both, the span says
+   "15–11 · 5 units" and the price; Save. The map shows a line under 15–11;
+   Case details has the bar's own price line and "Under …".
+3. Add a crown 16: "Is this on the existing bar (15–11)?" Yes: the bar is
+   16–11. Add a crown 24 and pick Metal bar in its options: "Same bar as …?"
+   (a new bar is a choice, never an accident). A crown on 36: greyed in the
+   dialog, "On the other jaw".
+4. Edit bar (the line on the map, or the bar's row): untick everything, Save:
+   "The bar is on no item now. Remove the bar too?"
+5. The case flow under the chart: the bar's own steps beside the items', then
+   Layering / Glaze / Done one node for the bar and its items; create the
+   job: the job page's flow shows the same nodes.
+6. The job's price: the bar once, by its type; the invoice for it: one
+   "Titanium bar · teeth 15–11" line.
+7. An installed 2.4.x on the test copy: open that job, change a crown's note
+   in Edit job and save; in this build the bar is still there with its items.

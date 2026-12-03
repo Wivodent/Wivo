@@ -1,6 +1,9 @@
 # Plan: a shared framework (bar) across items
 
-**Status: plan, 2026-12-03. Nothing built.** Kevin's target is quoted in §1.
+**Status: plan, 2026-12-03. Steps 1–4 built on `testing` (2026-12-03; see
+docs/BUILD-LOG.md "A shared framework (bar), steps 1–4"), steps 5–8 not.**
+Kevin's target is quoted in §1. Where the build differs from what was first
+written here, the text below says what was built ("Built:").
 Where Kevin has not decided, the plan takes a default, marked
 **decided: default**. The real questions are in §16.
 
@@ -206,7 +209,7 @@ No other key changes. An item on a bar loses its framework option
 | `isFramework(item)` | `!!item.framework` |
 | `barOf(state, itemId)` | The bar an item is on, or null |
 | `membersOf(state, bar)` | Its items that exist, in the case's order |
-| `canBeOnBar(item, bar?)` | Not a bar, not an overlay (`OVERLAY`), all its teeth on one jaw, the bar's jaw when a bar is given. Returns a reason when not (`'other_jaw'`, `'both_jaws'`, `'overlay'`, `'on_other_bar'`) |
+| `canBeOnBar(state, item, bar?)` | Not a bar, not an overlay (`OVERLAY`), some teeth, all of them on one jaw, the bar's jaw when a bar is given. Returns a reason when not (`'framework'`, `'overlay'`, `'no_teeth'`, `'both_jaws'`, `'other_jaw'`, `'on_other_bar'`); null when it can. Built: it takes the case (for `'on_other_bar'`) |
 | `spanOf(state, bar)` | The union of its members' teeth, chart order |
 | `makeBar(state, typeName, itemIds, spec?)` | A new bar item after the last of its items, with `framework.on`, `hambad`, `restoration: 'framework'`; the bar's option taken off those items. Returns `{ state, made }` |
 | `setBarItems(state, barId, itemIds)` | Tick / untick: `on` and `hambad` follow; an item now on the bar loses the bar's option |
@@ -217,9 +220,19 @@ No other key changes. An item on a bar loses its framework option
 | `sameBarOffer(state, item)` | A bar on the item's jaw, for "Same bar as <item>?", else null |
 
 `ops.ts`: every `OVERLAY.has(...)` that decides who owns a tooth or whose
-teeth are freed (`ownerOf`, `freeTeeth`, `applyRestoration`, `resetTeeth`)
-uses `takesNoTooth`. `removeItemsAt` (remove the items on these teeth) leaves
-a bar alone: a bar is removed only by "Remove bar".
+teeth are freed (`ownerOf`, `freeTeeth`, `applyRestoration`, `extendItem`,
+`caseProblems`' "tooth twice") uses `takesNoTooth`. `removeItemsAt` (remove
+the items on these teeth) leaves a bar alone: a bar is removed only by
+"Remove bar". Built: `resetTeeth` leaves the bar's teeth as they are too; the
+bar follows its items on the next `settleFrameworks`. "Copy from" never
+crosses between a bar and an item (`copyShape` 'framework').
+
+Also built: `framework.ts` exports `barsOf`, `barIds` (a stored `on` read
+defensively), `barJaw`, `withoutOption`; a work type with `raam` makes
+`'framework'` (`restorationOfType`), so a framework type is never offered for
+an All-on-X bar or another kind, while an item of such a type WITHOUT the
+`framework` key reads by its words as before (`restorationFor`): the marker
+is the key.
 
 `legacy.ts`: `caseItemOf` sets `restoration = 'framework'` when the stored
 item has `framework`. Nothing else is changed on read, so a job opened and
@@ -243,11 +256,14 @@ change of the case, so Undo / Redo work.
    "Metal bar (one bar for several items)". Picking it does not store the
    option: it opens **"Which items are on this bar?"** with this item ticked.
    An option no framework type stands for behaves as today (an option on the
-   item), so a clinic that has set nothing up sees no change.
+   item), so a clinic that has set nothing up sees no change. Built: the item
+   editor and the tooth menu both go through `editor.setOptions`.
 2. **"Add bar"** in the item list and in the selection bar (with teeth
    selected: the items on them are ticked). It lists the clinic's framework
-   types. A clinic with none: "Add a framework type in Settings → Prices"
-   (owners and admins get the link).
+   types. A clinic with none: "Add a framework type in Settings → Prices".
+   Built: the words only, no link (the dialog has no way to Settings); the
+   Network's order form offers no bar (`useCaseEditor({ bars: false })`)
+   until order version 4 (§11).
 
 ### 5.2 "Which items are on this bar?" (`FrameworkDialog.tsx`, new, in NewJobWizard/case/)
 
@@ -331,7 +347,11 @@ from that option's library values, and says "Items that pick Metal bar will
 share one bar from now on. Jobs made before keep their price."
 
 A framework type must have a price: Settings refuses to save one without
-`hind` ("A framework needs a price").
+`hind` ("A framework needs a price"). Built: the toggle cannot be turned on
+without a price, and a framework type's price cannot be cleared
+(Settings/FrameworkTypeBlock.tsx); the five catalogue entries' pictures are
+the options' pictures, copied to assets/worktypes/3d/<id>.webp (every entry
+has its own file there, workType3d.test.ts).
 
 ### 6.2 The quote (`shared/pricing/quote.ts`)
 
@@ -415,12 +435,17 @@ Done]. Nodes: Design (crowns), Design (bridge), Bar design (bar), Milling
 [bar, crowns, bridge]. Layering is "now" only when Milling of the bar, and each
 item's earlier steps, are done, because the bar's path runs through it.
 
-`frameworkFlow.ts` exports `barSteps(bar, items, stepsOf, stageOrder,
-finalKey): FlowSteps` (the `FlowSteps` with the groups set) and
-`rejoinBar(nodes, bar, members): FlowSteps` (for an existing job, §7.3).
-useCaseFlow.ts applies `barSteps` after `reconcileFlow`; `madeFrom` of every
-item on a bar includes the bar's id and its `on`, so a change of the bar
-rebuilds the steps (with the usual Keep my edits / Rebuild).
+Built: `frameworkFlow.ts` exports `barOwnSteps(steps, hasOwnTemplate,
+finalKey, isMaking)` (rule 1: useCaseFlow's defaults for a bar item),
+`barSteps(steps, bars, stageOrder): FlowSteps` (rules 2–4 on the case's
+steps: every bar's later steps and its items' shared ones grouped
+`~bar:<id>`, the items' `base` too, so a rebuild does not take the group for
+an edit; an item off a bar leaves it; a step put elsewhere by hand, or Split,
+stays; the same object back when nothing changes) and `rejoinBar(nodes,
+items, { barId, memberIds, wasOn }, stageOrder, own?): FlowSteps` (§7.3).
+useCaseFlow.ts applies `barSteps` after `reconcileFlow` on every change, and
+`flowForCreate` once more, so `madeFrom` needs no bar: a change of the bar's
+items regroups the steps at once, without a rebuild offer.
 
 ### 7.2 Nothing new in the database
 
@@ -493,7 +518,7 @@ or the items of a bar whose own nodes have a done mark, before saving:
   The items moved to the new bar leave the old one; if the old one is left on
   no item, §12's question follows.
 - **Decided: default:** no third "only correct the record" choice; see §16,
-  question 3.
+  question 3 (docs/OPEN-QUESTIONS.md 35).
 
 ### 8.3 The price
 
@@ -830,6 +855,8 @@ board, Edit job untick, the invoice line, the pay line).
 ---
 
 ## 16. Open questions for Kevin
+
+In docs/OPEN-QUESTIONS.md as 33–40, each with the default built.
 
 1. **A bar with one item, and per-type option prices.** Today a metal bar can
    be 400 € on an All-on-4 and 600 € on an All-on-6 (`valikuHinnad`). A bar
