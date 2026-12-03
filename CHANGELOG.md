@@ -1,5 +1,56 @@
 # Changelog
 
+## [2.4.2] — 2026-12-03
+
+**For Dentiks, from 2.4.1. A hotfix from `hotfix-2.4.2` (cut from
+`hotfix-2.4.1`): the clinic owner's reports on Add Job and Pay rates. No
+migration, no Edge Function**
+
+"What's new": release-notes/2.4.2. Steps: docs/RELEASE-2.4.2-DENTIKS.md.
+
+- **Materials:** Add Job's material list was Wivo's built-in catalogue and
+  never the clinic's Settings → Materials, which the job page, prices and
+  stock read. Now the clinic's own materials first, then the catalogue, then
+  "Other…"; Edit job shows a material not on the list as chosen.
+- **"Other…" in every case list** (material, method, machine, implant system,
+  platform, connection, Ti base, scan body): the typed value is kept on the
+  item (`materjal`, `methodOther`, `connectionOther`, …) and shown on Case
+  details, the job page, its print and Edit job.
+- **The tooth menu** always fits the window (flips up, scrolls, under the text
+  size zoom); Missing first on a tooth with nothing on it.
+- **A crown on a missing tooth** asks "implant crown or bridge pontic?"; the
+  tooth stays marked missing (an implant no longer wipes the mark). Missing
+  teeth on the job page and its print, and "Replaces missing 15" per item.
+- **Drafts, one per case** (`wivo_newjob_drafts_v2`): Add Job lists them first
+  (Continue / Start new job); a wizard writes and deletes only its own; the
+  2.4.1 draft is moved in, never dropped; a failed save is said.
+- **Pay rates:** own rates in bulk (people × steps × work types, duplicates
+  skipped and counted), Copy rules to…, the step column sticky, work types
+  hidden from the table (`hiddenInPayRates` on the work type).
+
+Database: none. Edge Functions: none.
+
+## [2.4.1] — 2026-12-02
+
+**For Dentiks, from 2.4.0. A hotfix from `hotfix-2.4.1` (cut from
+`testing` at 425abc2): Settings → Devices, and choosing teeth on the mouth
+map (a click adds a tooth)**
+
+"What's new": release-notes/2.4.1. Steps: docs/RELEASE-2.4.1-DENTIKS.md.
+
+- **Settings → Devices** (owner and admins): every installation of the
+  clinic, its version, last seen and update source; name or remove one.
+- **Choosing teeth** (Add Job, the phone, the Network order form): a plain
+  click adds a tooth or takes it off, never drops the others; the bar
+  "Selected: … · Clear" above the map; the selection empties once something
+  is made of it; the tooth menu's Add to selection, Select from here to…
+  and Select whole arch. A bridge from 14 and 16 makes 15 its pontic.
+
+Database: **169** (`169_app_devices.sql`), on its own after 168, then
+`notify pgrst, 'reload schema';` and sql/maintenance/check-app-devices.sql.
+
+Edge Functions: none.
+
 ## [2.4.0] — 2026-12-01
 
 **For Dentiks, from 2.3.2. Add Job with the mouth map and the case; the
