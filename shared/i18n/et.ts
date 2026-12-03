@@ -5967,6 +5967,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'networkCase.items': "Töö",
   'networkCase.typeMissing': "Igal osal peab olema töö kliiniku nimekirjast.",
   'networkCase.oneItemOnly': "See kliinik võtab praegu ühe töö tellimuse kohta. Jäta üks osa ja saada see, siis tee järgmise jaoks uus tellimus.",
+  'networkCase.noBarYet': "See kliinik ei võta veel ühist raami vastu: vali raam iga töö juures eraldi.",
   'mouthMap.legend': "Hammaste rühmad",
   'mouthMap.incisors': "Lõikehambad",
   'mouthMap.canines': "Silmahambad",

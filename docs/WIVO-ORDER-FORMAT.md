@@ -1,4 +1,4 @@
-# "Wivo order" format, versions 1 and 2
+# "Wivo order" format, versions 1 to 4
 
 What an outside client (a technician, a doctor, a clinic or a lab with a Wivo
 Network account) sends a clinic. Checked in three places that must agree:
@@ -130,6 +130,44 @@ A clinic says it takes version 3 by `order_version: 3` on its catalogue
 entries (`client_catalog`, sql/158). Its Edge Function checks orders with
 `shared/network/order.ts`: deploy the functions after the migration.
 
+## Version 4: a shared bar (sql/191)
+
+A shared framework (a metal / titanium bar) under several items
+(docs/PLAN-FRAMEWORK.md) is an item of its own. Version 4 is version 3 with
+one more optional item key, `framework`: the bar is on the order's other
+items, named by their place in `items` (0-based).
+
+```json
+{
+  "format": "wivo-order", "version": 4,
+  "items": [
+    { "work_type": "Implant bridge", "teeth": "15,14,13", "options": {}, "implants": "15,13", "abutment": null,
+      "restoration": "implant_bridge", "pontics": "14" },
+    { "work_type": "Zirconia crown", "teeth": "12,11", "options": {}, "implants": "", "abutment": null, "restoration": "crown" },
+    { "work_type": "Titanium bar", "teeth": "15,14,13,12,11", "options": {}, "implants": "", "abutment": null,
+      "restoration": "framework", "framework": { "on": [0, 1] } }
+  ],
+  "shade": "A2", "due": "2026-12-20", "patient_ref": "TF-DE-261203-004", "notes": null
+}
+```
+
+| Rule | |
+|---|---|
+| item `framework.on` | 1 to 19 distinct integers, each the place of **another** item that is not itself a bar; an item is on one bar at most |
+| item `restoration` | `framework` only with `framework`, and required with it |
+| item `teeth` of a bar | equal, as a set, to the union of its items' teeth; one jaw |
+| item `work_type` of a bar | a catalogue entry with `framework: true` (the clinic's framework type) |
+| no new free text | the patient is still named only by `patient_ref` |
+
+The catalogue says `order_version: 4`, and on a framework type
+`framework: true` and `framework_option` (the option it stands for: picking it
+on an item makes a bar). The order's `work_type` is its first item's that is
+not a bar. The estimate prices the bar once, by its type's client price (per
+job, or per tooth of its span). Accepting makes one job as version 3 does, the
+bar a work item with `restoration: 'framework'` and `framework.on` the new
+items' ids. The client's form sends version 4 only for a case with a bar,
+and only to a clinic whose catalogue says 4; any other case is version 3.
+
 ## What the client sees back
 
 `client_orders` and `client_order_detail` give an order's status, and the
@@ -157,6 +195,7 @@ messages carry `delivery_state` (`received`, `problem`, the clinic's
 ## Versions
 
 A new version is a new number. The clinic's database accepts only the
-versions it knows (today: 1, 2 and 3); a client sends the highest version both sides
+versions it knows (today: 1 to 4); a client sends the highest version both sides
 know. A version is never changed once a clinic has it: a new field is the
-next version (version 2 added `implants` and `abutment`; version 3 the case's `items`).
+next version (version 2 added `implants` and `abutment`; version 3 the case's `items`;
+version 4 an item's `framework`).

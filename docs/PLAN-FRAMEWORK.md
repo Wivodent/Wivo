@@ -1,8 +1,9 @@
 # Plan: a shared framework (bar) across items
 
-**Status: plan, 2026-12-03. Steps 1–6 built on `testing` (2026-12-03; see
-docs/BUILD-LOG.md "A shared framework (bar), steps 1–4" and "steps 5–6"),
-steps 7–8 not.**
+**Status: all 8 steps built on `testing` (2026-12-03; see docs/BUILD-LOG.md
+"A shared framework (bar), steps 1–4", "steps 5–6" and "steps 7–8").
+Migration sql/191 (step 8) is written, not applied: Kevin applies it on the
+test copy.**
 Kevin's target is quoted in §1. Where the build differs from what was first
 written here, the text below says what was built ("Built:").
 Where Kevin has not decided, the plan takes a default, marked
@@ -822,6 +823,32 @@ function public.<name>` in sql/) and changed only as said:
   options per item work as today.
 - lib/orderView.ts shows the bar's row; lib/orderPrice.ts prices it once.
 - The client reads its order back as before; the bar is an item of it.
+
+Built (step 8): sql/191_order_framework.sql redefines, each from its latest
+migration, `order_case_problem` (version 4's rules; the messages "A bar names
+the items it is under", "A bar's teeth are its items' teeth", "A bar is on one
+jaw", "A bar's work type is a framework type"), `client_order_estimate`,
+`client_catalog` (`order_version` 4, `framework`, and also
+`framework_option` = the type's `raamValik`, so an option picked on an item
+makes a bar on the client's side too), `client_new_order` (the order's
+`work_type` is its first item that is not a bar), `accept_order_case` (a
+place that is not another item, or names a bar or itself, is **left out**
+on accepting, never trusted: the order was checked when it came in) and
+`quote_client_order`. `order_flow_nodes` needed no change: the flow names
+the bar by its place like any item. shared/network/order.ts: `WivoOrderV4`,
+`OrderItemV4`, `isCaseOrder`, `ORDER_VERSIONS` 1–4, the problem
+`'framework'`; its generated copy for `network-client`. The client's form
+(NetworkCaseBuilder `bars`) has Add bar, Edit bar, the dialogs and the
+option path only when `orderVersionFor(catalog) >= 4`; **a case is sent as
+version 4 only when it has a bar** (`caseOrder`), any other as version 3, so
+nothing changes for a case without one. A bar refused anyway (the function
+not deployed again): "This clinic does not take a shared bar yet: choose the
+framework on each item", bars off for that order; a bar in a case sent again
+to a clinic on version 3 says the same and blocks Send. The clinic's Accept:
+the bar priced once by its type (`quoteItemOf`), its own steps first and then
+one node with its items (lib/orderFlow `barOwnSteps` / `barSteps`, the
+making step from the clinic's stage icons); CaseOrderView (both sides) shows
+"15–11 · 5 units · Under …" and "On the bar 15–11".
 
 ---
 

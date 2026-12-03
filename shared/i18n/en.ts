@@ -5981,6 +5981,7 @@ export const en = {
   'networkCase.items': "Work",
   'networkCase.typeMissing': "Every item needs a work from the clinic's list.",
   'networkCase.oneItemOnly': "This clinic takes one work per order for now. Keep one item and send it, then make a new order for the next.",
+  'networkCase.noBarYet': "This clinic does not take a shared bar yet: choose the framework on each item.",
   'mouthMap.legend': "Tooth groups",
   'mouthMap.incisors': "Incisors",
   'mouthMap.canines': "Canines",

@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { againDraft, itemEstimates, listTabOf, orderEvents, orderMatches, orderTimeline, orderTitle, withEvents } from './clientOrderView'
 import { caseOrder } from './orderView'
 import { isIosSafari, runsInstalled } from './installPrompt'
-import type { CatalogueItem, WivoOrderV2, WivoOrderV3 } from '@shared/network/order'
+import type { CatalogueItem, WivoOrderV2 } from '@shared/network/order'
 
 const at = (d: string) => `2026-11-${d}T10:00:00Z`
 const states = (steps: { key: string; state: string }[]) => steps.map(s => `${s.key}:${s.state}`)
@@ -86,7 +86,7 @@ describe('Order again', () => {
       { id: 'a', too: 'Implant crown', hambad: '36', restoration: 'implant_crown' as const, implantaadid: '36', kruvi: 'NB-RP', shade: { base: 'A2' }, materjal: 'Zirconia', note: 'Screw-retained' },
       { id: 'b', too: 'Bridge', hambad: '24,25,26', restoration: 'bridge' as const, bridge: true, pontics: '25' },
     ], missing: [] }
-    const sent: WivoOrderV3 = caseOrder(kase, { shade: 'A1', due: '2026-12-04', patient_ref: 'P-0142', notes: 'Mrs smile line' })
+    const sent = caseOrder(kase, { shade: 'A1', due: '2026-12-04', patient_ref: 'P-0142', notes: 'Mrs smile line' })
     const d = againDraft(sent)
     expect(d.again).toBe(true)
     expect(d.order).toMatchObject({ patient_ref: '', due: null, notes: null, shade: 'A1' })
@@ -156,7 +156,7 @@ describe('the screens (read from the source)', () => {
     expect(app).toContain('<OrderMessages api={api}')
   })
   it('the order form\'s mouth map: a finger holds a tooth before it sweeps, so a swipe scrolls the page', () => {
-    expect(readFileSync(join(__dirname, '../mobile/network/NetworkCaseBuilder.tsx'), 'utf8')).toContain('onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect />')
+    expect(readFileSync(join(__dirname, '../mobile/network/NetworkCaseBuilder.tsx'), 'utf8')).toContain('onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect ')
     const input = readFileSync(join(__dirname, '../components/NewJobWizard/case/useChartInput.ts'), 'utf8')
     expect(input).toContain("const touchAction: 'none' | 'pan-x pan-y' = disabled || holdToSelect ? 'pan-x pan-y' : 'none'")
     expect(input).toContain("window.addEventListener('touchmove', touchMove, { passive: false })")

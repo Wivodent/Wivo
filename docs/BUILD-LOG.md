@@ -3067,3 +3067,87 @@ framework-card.
 10. An installed 2.4.x: change the crowns' teeth in its Edit job and save;
     in this build Edit job shows "The bar was changed in an older version"
     and Fix the bar mends it.
+
+## A shared framework (bar), steps 7–8 (docs/PLAN-FRAMEWORK.md, Releases B and C)
+
+The last two steps: existing jobs, and Network orders. Step 7 has no
+migration; step 8 is **sql/191**, the plan's only one. Two commits:
+
+7. **"Make one bar" on existing jobs** (JobDetail/makeOneBar.ts, pure; §10):
+   a job made before bars with the framework option (Metal bar) on two items
+   or more, one jaw, and a framework type standing for it, stays exactly as
+   it is; the job page says "Metal bar is on 2 items (Implant bridge 15–13,
+   Crown 12, 11). They can share one bar of Titanium bar, priced once." with
+   **[Make one bar]**, which opens Edit job with the bar proposed (makeBar on
+   those items, the option taken off them) over the stored case: nothing is
+   saved until Save. Edit job offers it too. Under the price: "Now: Metal bar
+   on 2 items, 900 €. As one bar (Titanium bar 15–11): 720 €." with [Use the
+   new price] (only on a click); on an invoice [Bill the difference] or the
+   invoice named for a credit note (step 5's tools). Steps follow through the
+   job page's "update the steps". Items on both jaws: one offer per jaw. The
+   repricer never converts (test).
+8. **Network order version 4** (sql/191, shared/network/order.ts; §11): an
+   item may be a bar on the order's other items by their place
+   (`"framework": { "on": [0, 1] }`, kind `framework`, its teeth their union,
+   one jaw, a framework type). The catalogue says `order_version` 4 and marks
+   framework types (`framework`, `framework_option`). The estimate and the
+   Accept price price the bar once by its type. Accepting maps the places to
+   the new job items' ids; the flow gives the bar its own steps, then one node
+   with its items. The client's form has Add bar / Edit bar only for a clinic
+   whose catalogue says 4, and sends version 4 only for a case with a bar
+   (any other case stays version 3). Both sides show the bar's row ("15–11 ·
+   5 units · Under …") on the case map.
+
+Deviations (the plan's "Built:" notes): the catalogue also carries
+`framework_option`, so picking the option on the client's side makes a bar as
+on the clinic's; a malformed `on` that reached the database anyway is left
+out on accepting (never trusted), not refused there (it is refused when the
+order comes in); a v4 order without a bar is never sent (version 3 instead);
+"Make one bar" with items on both jaws is one offer per jaw, never one bar
+across them.
+
+**Migration sql/191_order_framework.sql** (ASCII; redefines
+`order_case_problem`, `client_order_estimate`, `client_catalog`,
+`client_new_order`, `accept_order_case`, `quote_client_order`, each from its
+latest migration, sql/158 / sql/163; no new table; ends with
+`lock_anon_functions()`; schema check regenerated). Kevin's steps, on the
+test copy only:
+1. SQL Editor: paste sql/191_order_framework.sql whole, run.
+2. Then, as a separate query: `notify pgrst, 'reload schema';`
+3. Deploy the Edge Function `network-client` (its generated
+   `_shared/generated/order.ts` now knows version 4):
+   `supabase functions deploy network-client --project-ref <test copy ref>`.
+4. Read-only check: paste sql/maintenance/check-order-framework.sql. Expect
+   `takes_v4 = true`, `framework_types` = the clinic's framework types,
+   `bars_broken = 0`.
+
+Tests: 437 files, 5 273 tests green (from 434 / 5 230), both typechecks clean.
+New: makeOneBar.test.ts, sql/test/networkFramework.test.ts (PGlite: v4
+accepted with the new ids and the flow, the bar priced once, every refusal,
+a malformed `on` left out, v3 unchanged, another clinic sees and accepts
+nothing, a database before 191 refuses v4 by name, the read-only check),
+lib/orderFramework.test.ts, shared/network/order.test.ts (v4),
+networkCaseBuilder.test.tsx (bars), jobEditScreens.test.tsx.
+sql/test/orderCases and orderImplants now expect `order_version` 4.
+Screenshots: `ONLY=framework-make-one-bar npm run job:shots` (?job=oneBar);
+`ONLY=framework- npm run network:shots` (?bars=1): framework-network-order,
+framework-network-builder.
+
+**Kevin, to test:**
+1. (Step 7, nothing to apply.) A job with Metal bar on two items made before
+   bars (on the test copy, or make one: pick Metal bar on two items while no
+   type stands for it, then add Titanium bar standing for Metal bar). Job
+   page: the offer; Make one bar → Edit job with the bar and "Now … As one
+   bar …"; Cancel: nothing changed; again → Save: one bar, the items without
+   the option, the price unchanged until Use the new price. On an invoiced
+   job: Bill the difference / the credit note. Job page: "update the steps".
+2. Settings → Prices → Reprice: such a job is priced with the option on each
+   item, never converted.
+3. (Step 8, after the steps above.) As a Network client of the test copy: new
+   order, implant bridge 15–13, crowns 12, 11, Add bar → tick both → the
+   estimate has the bar once; send. As the clinic: the order shows the bar
+   "Under …"; Accept → the job has the bar on both items, its own steps then
+   shared ones; the price the bar once.
+4. A clinic not yet on 191 (or before deploying the function): the client
+   has no Add bar; an order sent again with a bar says "This clinic does not
+   take a shared bar yet"; a case without a bar goes in as version 3.

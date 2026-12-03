@@ -12,6 +12,10 @@ const ruPlural = (n: number, one: string, few: string, many: string): string =>
   n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
 
 export const ru: Partial<Record<MessageKey, Message>> = {
+  'pricing.workingDay': "/рабочий день",
+  'pricing.week': "/неделя",
+  'pricing.month': "/месяц",
+  'pricing.year': "/год",
   'pricing.frameworkNoPrice': "{label}: нет цены в прайс-листе",
   'testCopy.fakeLabel': "ТЕСТОВЫЕ ДАННЫЕ",
   'activity.new': "Новое ({n}): {what}",
@@ -3130,6 +3134,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'networkCase.items': "Работа",
   'networkCase.typeMissing': "У каждой позиции должна быть работа из списка клиники.",
   'networkCase.oneItemOnly': "Эта клиника пока принимает одну работу на заказ. Оставьте одну позицию и отправьте её, затем создайте новый заказ для следующей.",
+  'networkCase.noBarYet': "Эта клиника пока не принимает общий каркас: выберите каркас у каждой позиции.",
   'mouthMap.legend': "Группы зубов",
   'mouthMap.incisors': "Резцы",
   'mouthMap.canines': "Клыки",

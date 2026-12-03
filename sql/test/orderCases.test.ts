@@ -57,9 +57,9 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('the catalogue', () => {
-  it('says the clinic takes order version 3', async () => {
+  it('says the clinic takes order version 3 (4 since sql/191)', async () => {
     const cat = await service<Record<string, unknown>[]>(`select public.client_catalog($1) as r`, [session])
-    expect(cat.every(c => c.order_version === 3)).toBe(true)
+    expect(cat.every(c => c.order_version === 4)).toBe(true)
     expect(cat.map(c => c.name)).not.toContain('Internal')
   })
 
@@ -125,7 +125,7 @@ describe('what is refused', () => {
     const id = await send(JSON.stringify({ format: 'wivo-order', version: 1, work_type: 'Zirconia crown', teeth: '11', options: {},
       shade: 'A2', due: null, patient_ref: `CASE-${++refs}`, notes: null }))
     expect(id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(await refused(v3([item({})], { version: 4 }))).toMatch(/v1, v2 or v3/)
+    expect(await refused(v3([item({})], { version: 5 }))).toMatch(/v1, v2, v3 or v4/)
   })
 })
 

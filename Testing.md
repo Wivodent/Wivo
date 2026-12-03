@@ -216,3 +216,13 @@ kataloogist → Raamid → Titanium bar, „Asendab valikut" Metal bar).
 5. **Etapid, ajalugu, palk.** Töö lehel „Uuenda etapid"; Ajalugu: „Items on
    the bar changed"; palgareegel „ainult valikuga Metal bar" maksab raami
    eest korra.
+6. **„Tee üks raam" (vanad tööd).** Töö, mille kahel osal on valik Metal bar
+   (tehtud enne raame): töö lehel „Metal bar is on 2 items … Make one bar" →
+   Edit job raamiga; hinna all „Now: Metal bar on 2 items … As one bar …",
+   hind muutub ainult nupust; Tühista: töö jääb nagu oli. Arvel: vahe eraldi
+   reana või kreeditarve. Hindade ümberarvutus ei muuda selliseid töid.
+7. **Network v4 (pärast sql/191 ja `network-client` uuesti).** Klient: uus
+   tellimus, sild 15–13 ja kroonid 12, 11, „Add bar" → mõlemad; hinnang raam
+   kord. Labor: tellimuses raam „Under …", Accept → töö, raami `on` uued
+   id-d, voos raami oma etapid ja siis ühised. Labor ilma 191-ta: kliendil
+   pole „Add bar" nuppu, tellimus läheb v3-na.

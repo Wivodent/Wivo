@@ -44,7 +44,7 @@ import {
   LEGAL_PATHS, LEGAL_PUBLISHED, TERMS_VERSION, legalDocOf, legalPage, needsTermsAcceptance, signUpTermsMetadata, acceptedAtSignUp, type LegalDoc,
 } from '../../lib/legal'
 import { RichText } from '../../components/ui/RichText'
-import { emptyOrder, orderProblems, orderImplants, orderItems, type CatalogueItem, type ClientOrderStatus, type WivoOrder, type WivoOrderV1 } from '@shared/network/order'
+import { emptyOrder, isCaseOrder, orderProblems, orderImplants, orderItems, type CatalogueItem, type ClientOrderStatus, type WivoOrder, type WivoOrderV1 } from '@shared/network/order'
 import { InfoButton } from '../../components/ui/InfoButton'
 import { WorkTypeArt } from '../../components/ui/WorkTypeArt'
 import { ToothPicker } from '../../components/teeth/ToothPicker'
@@ -1049,6 +1049,9 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   // The clinic refused a v3 order (its database is updated, its network-client function not yet):
   // from then on one item per order, sent as version 2.
   const [refusedV3, setRefusedV3] = useState(false)
+  // A clinic whose catalogue says version 4 (sql/191) but that refused a bar anyway (its function not yet
+  // deployed again): no shared bar from then on; the framework is chosen on each item.
+  const [refusedV4, setRefusedV4] = useState(false)
   // The clinic's next reference (sql/140), filled in once; the client may write its own instead.
   const nextRef = useQuery<string>({ queryKey: ['network', 'next_ref', clinicId], queryFn: api.nextRef, staleTime: 0, retry: false })
   const autoRef = nextRef.data ?? null
@@ -1061,7 +1064,11 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   // version 2 (or 1) gets the form it has always had, and its orders stay version 2 (or 1).
   const clinicVersion = orderVersionFor(catalog.data ?? [])
   const caseMode = !custom && clinicVersion >= 3
+  // A shared bar (order v4, docs/PLAN-FRAMEWORK.md §11): only to a clinic whose catalogue says 4. A case with a
+  // bar is sent as version 4, any other as version 3 (caseOrder).
+  const barsOk = clinicVersion >= 4 && !refusedV4
   const order3 = caseOrder(kase, { shade: order.shade, due: order.due, patient_ref: order.patient_ref, notes: order.notes })
+  const barNotTaken = order3.version === 4 && !barsOk
   const problems = caseMode
     ? orderProblems(order3, catalog.data, today)
     : orderProblems(custom ? { ...order, version: 2, implants: '', abutment: null, custom: true } : order, catalog.data, today)
@@ -1069,8 +1076,8 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   const needsTeeth = custom || (!!item && item.teeth !== 'none')
   const caseTypesMissing = kase.items.some(i => !i.too?.trim())
   const workOk = caseMode
-    ? order3.items.length > 0 && !caseTypesMissing && caseProblems(kase).length === 0 && (!refusedV3 || order3.items.length === 1)
-      && !problems.some(p => WORK_PROBLEMS.has(p) || p === 'items' || p === 'pontics' || p === 'restoration' || p === 'implants' || p === 'abutment')
+    ? order3.items.length > 0 && !caseTypesMissing && caseProblems(kase).length === 0 && (!refusedV3 || order3.items.length === 1) && !barNotTaken
+      && !problems.some(p => WORK_PROBLEMS.has(p) || p === 'items' || p === 'pontics' || p === 'restoration' || p === 'implants' || p === 'abutment' || p === 'framework')
     : custom
     ? order.work_type.trim().length > 0 && order.work_type.trim().length <= 80 && !problems.includes('teeth')
     : !!item && !problems.some(p => WORK_PROBLEMS.has(p)) && (!needsTeeth || order.teeth !== '')
@@ -1127,6 +1134,8 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
       return await api.newOrder(order3)
     } catch (e) {
       if (!(e instanceof NetworkError) || e.code !== 'invalid') throw e
+      // A bar refused (version 4): said, and back to the chart; the framework is chosen on each item there.
+      if (order3.version === 4) { setRefusedV4(true); throw new BarNotTaken() }
       setRefusedV3(true)
       if (!asV2) throw new CaseTooBig()
       return api.newOrder(asV2)
@@ -1141,6 +1150,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
       onSent(id)
     } catch (e) {
       if (e instanceof CaseTooBig) { setError(t('networkCase.oneItemOnly')); setStep('work'); return }
+      if (e instanceof BarNotTaken) { setError(t('networkCase.noBarYet')); setStep('work'); return }
       // A reference the clinic already has: back to the field, said there.
       if (e instanceof NetworkError && e.code === 'duplicate_reference') { setRefError(t('network.errDuplicateRef')); setStep('start') }
       else setError(errorText(e))
@@ -1202,7 +1212,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
 
       {step === 'work' && caseMode && (
         <>
-          <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} />
+          <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} bars={barsOk} />
           {caseTypesMissing && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.typeMissing')}</p>}
           {refusedV3 && kase.items.length > 1 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.oneItemOnly')}</p>}
           {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
@@ -2002,7 +2012,7 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
         )}
 
       {/* A case order (v3): the case as sent, on the mouth map, read only, with its items. Never the clinic's steps. */}
-      {p.version === 3
+      {isCaseOrder(p)
         ? <ClientCaseView order={p} catalog={catalog.data ?? []} prices={prices} />
         : (
           <div className="card flex items-center gap-3 rounded-2xl p-3">
@@ -2239,3 +2249,6 @@ function useAccountLanguage(account: Account | null) {
 
 /** A case of several items for a clinic that takes one work per order (version 2). */
 class CaseTooBig extends Error {}
+
+/** A shared bar (order v4) refused by a clinic whose function is older than its catalogue. */
+class BarNotTaken extends Error {}

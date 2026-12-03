@@ -18,6 +18,10 @@ const one = (n: number): boolean => n % 10 === 1 && n % 100 !== 11
 const count = (n: number, sg: string, pl: string): string => `${n} ${one(n) ? sg : pl}`
 
 export const lv: Partial<Record<MessageKey, Message>> = {
+  'pricing.workingDay': "/darba diena",
+  'pricing.week': "/nedēļa",
+  'pricing.month': "/mēnesis",
+  'pricing.year': "/gads",
   'framework.refusalFramework': "Tas pats ir karkass",
   'framework.refusalOverlay': "Atrodas virs zobiem",
   'framework.refusalNoTeeth': "Nav zobu",
@@ -753,6 +757,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'wizard.lowerJaw': "Apakšžoklis",
   'wizard.bothJaws': "Abi žokļi",
   'networkCase.oneItemOnly': "Šī klīnika pagaidām pieņem vienu darbu vienā pasūtījumā. Atstājiet vienu pozīciju un nosūtiet to, tad izveidojiet jaunu pasūtījumu nākamajai.",
+  'networkCase.noBarYet': "Šī klīnika vēl nepieņem kopīgu karkasu: izvēlieties karkasu katram darbam atsevišķi.",
   'mouthMap.legend': "Zobu grupas",
   'mouthMap.incisors': "Priekšzobi",
   'mouthMap.canines': "Ilkņi",

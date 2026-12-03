@@ -106,3 +106,56 @@ describe('Wivo order v3: a whole case (sql/158)', () => {
     expect(orderItems({ ...order(), work_type: 'Crown', teeth: '11' } as never)).toEqual([{ work_type: 'Crown', teeth: '11', options: {}, implants: '', abutment: null }])
   })
 })
+
+describe('Wivo order v4: a shared bar (sql/191, docs/PLAN-FRAMEWORK.md §11)', () => {
+  const v4 = (items: unknown[], version = 4) =>
+    ({ format: 'wivo-order', version, items, shade: null, due: null, patient_ref: 'R-1', notes: null })
+  const it4 = (over: Record<string, unknown> = {}) => ({ work_type: 'Crown', teeth: '11', options: {}, implants: '', abutment: null, ...over })
+  const bridge = it4({ work_type: 'Implant bridge', teeth: '15,14,13', implants: '15,13', restoration: 'implant_bridge', pontics: '14' })
+  const crowns = it4({ teeth: '12,11', restoration: 'crown' })
+  const bar = (on: unknown, over: Record<string, unknown> = {}) =>
+    it4({ work_type: 'Titanium bar', teeth: '15,14,13,12,11', restoration: 'framework', framework: { on }, ...over })
+  const CAT = [
+    { name: 'Crown', teeth: 'tooth', groups: [] }, { name: 'Implant bridge', teeth: 'tooth', groups: [] },
+    { name: 'Titanium bar', teeth: 'tooth', groups: [], framework: true },
+  ] as never
+
+  it('a bar on the order\'s other items, by their place: an order, with the catalogue too', () => {
+    expect(orderProblems(v4([bridge, crowns, bar([0, 1])]))).toEqual([])
+    expect(orderProblems(v4([bridge, crowns, bar([0, 1])]), CAT)).toEqual([])
+    // Teeth as a set: another order of the same teeth is the same bar.
+    expect(orderProblems(v4([bridge, crowns, bar([1, 0], { teeth: '11,12,13,14,15' })]))).toEqual([])
+  })
+
+  it('refused: on itself, on a bar, an item twice or on two bars, a place the order lacks, teeth not the union, both jaws, not a framework type', () => {
+    const bad = (items: unknown[], cat?: never) => orderProblems(v4(items), cat)
+    expect(bad([bridge, crowns, bar([2])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 1]), bar([2], { teeth: '15,14,13,12,11' })])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 0, 1])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0], { teeth: '15,14,13' }), bar([0, 1])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 5])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 1.5])])).toContain('framework')
+    expect(bad([bridge, crowns, bar(['0', '1'])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([])])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 1], { teeth: '15,14,13,12' })])).toContain('framework')
+    expect(bad([bridge, it4({ teeth: '42,41' }), bar([0, 1], { teeth: '15,14,13,42,41' })])).toContain('framework')
+    expect(bad([bridge, crowns, bar([0, 1], { work_type: 'Crown' })], CAT)).toContain('framework')
+    expect(bad([bridge, crowns, it4({ work_type: 'Titanium bar', teeth: '15,14,13,12,11', framework: { on: [0, 1] } })])).toContain('framework')
+    expect(bad([bridge, crowns, bar({ items: [0, 1] } as never)])).toContain('framework')
+    expect(bad([bridge, crowns, it4({ work_type: 'Titanium bar', teeth: '15,14,13,12,11', restoration: 'framework', framework: { on: [0, 1], x: 1 } })])).toContain('framework')
+  })
+
+  it('version 3 knows no bar: the key is unknown and the kind refused', () => {
+    expect(orderProblems(v4([bridge, crowns, bar([0, 1])], 3))).toEqual(expect.arrayContaining(['unknown_field', 'restoration']))
+    expect(orderProblems(v4([it4({ restoration: 'framework' })], 3))).toContain('restoration')
+    // Version 4 without a bar is version 3's order.
+    expect(orderProblems(v4([bridge, crowns]))).toEqual([])
+  })
+
+  it('reads as items, the bar among them; a case order is 3 or 4', async () => {
+    const { orderItems, isCaseOrder, ORDER_VERSIONS } = await import('./order')
+    expect(orderItems(v4([bridge, crowns, bar([0, 1])]) as never)[2].framework).toEqual({ on: [0, 1] })
+    expect([isCaseOrder({ version: 3 }), isCaseOrder({ version: 4 }), isCaseOrder({ version: 2 })]).toEqual([true, true, false])
+    expect(ORDER_VERSIONS).toContain(4)
+  })
+})
