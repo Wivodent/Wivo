@@ -33,7 +33,8 @@ import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTe
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
 import { setThemePref } from './useUiPrefs'
-import { normaliseCatalog, withClinicMaterials, type CaseCatalog } from '@shared/case/catalog'
+import { normaliseCatalog, materialLabel, type CaseCatalog } from '@shared/case/catalog'
+import { clinicLists, editorLists, forStorage, addToList, MACHINE_OPS, type ListKind } from '@shared/case/caseLists'
 import { isToothChartMode } from '@shared/case/teeth'
 import { normaliseLabHours, normaliseStepHours, type LabHours } from '@shared/schedule/labHours'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
@@ -978,10 +979,12 @@ export function useSettings() {
     setSettings(prev => ({ ...prev, stepHours: hours }), ['calendar'])
   }, [setSettings])
 
-  /** The case catalog, whole (Settings → Case setup). */
-  const setCaseCatalog = useCallback((catalog: CaseCatalog) => {
-    setSettings(prev => ({ ...prev, caseCatalog: catalog }), ['pricing'])
-  }, [setSettings])
+  /**
+   * The clinic's case lists, whole (Settings -> Case setup, Settings ->
+   * Materials and Machines, 2.4.3): the catalog and the two columns older
+   * builds read, together (withCaseLists).
+   */
+  const setCaseCatalog = useCallback((catalog: CaseCatalog) => saveCaseLists(catalog), [])
 
   /**
    * A work type from the catalogue (shared/pricing/workTypeCatalogue), with
@@ -1018,29 +1021,41 @@ export function useSettings() {
   // separate buttons would look like a bug, not a choice.
   type ListKey = 'masinad' | 'materjalid'
 
+  // Since 2.4.3 these are the clinic's one materials / machines list (shared/case/caseLists):
+  // a name added is an entry, a name taken off is hidden (old jobs keep it), a rename renames the entry.
+  const listKind = (key: ListKey): 'materials' | 'machines' => (key === 'materjalid' ? 'materials' : 'machines')
+
   const addOption = useCallback((key: ListKey, value: string) => {
-    const v = value.trim()
-    if (!v) return
-    setSettings(prev => {
-      const exists = prev[key].some(x => x.toLowerCase() === v.toLowerCase())
-      return exists ? prev : { ...prev, [key]: [...prev[key], v] }
-    }, [COLUMN_OF[key]])
-  }, [setSettings])
+    addToCaseList(listKind(key), value)
+  }, [])
 
   const removeOption = useCallback((key: ListKey, value: string) => {
-    setSettings(prev => ({ ...prev, [key]: prev[key].filter(x => x !== value) }), [COLUMN_OF[key]])
-  }, [setSettings])
+    const kind = listKind(key)
+    const lists = caseListsOf(snapshot)
+    const label = kind === 'materials' ? materialLabel : MACHINE_OPS.label
+    saveCaseLists({ ...lists, [kind]: (lists[kind] as { archived?: boolean }[]).map(e => (label(e as never) === value ? { ...e, archived: true } : e)) } as CaseCatalog)
+  }, [])
 
   const renameOption = useCallback((key: ListKey, from: string, to: string) => {
     const v = to.trim()
     if (!v || v === from) return
-    setSettings(prev => ({ ...prev, [key]: prev[key].map(x => (x === from ? v : x)) }), [COLUMN_OF[key]])
-  }, [setSettings])
+    const kind = listKind(key)
+    const lists = caseListsOf(snapshot)
+    saveCaseLists(kind === 'materials'
+      ? { ...lists, materials: lists.materials.map(m => (materialLabel(m) === from ? { ...m, manufacturer: '', product: v } : m)) }
+      : { ...lists, machines: lists.machines.map(m => (MACHINE_OPS.label(m) === from ? { ...m, label: v } : m)) })
+  }, [])
 
   const resetOptions = useCallback((key: ListKey) => {
-    const def = defaultSettings()
-    setSettings(prev => ({ ...prev, [key]: def[key] }), [COLUMN_OF[key]])
-  }, [setSettings])
+    // Wivo's starting names shown again; whatever else the clinic has is hidden, never removed.
+    const kind = listKind(key)
+    const def = defaultSettings()[key]
+    const lists = caseListsOf(snapshot)
+    const hiddenAll = { ...lists, [kind]: (lists[kind] as { archived?: boolean }[]).map(e => ({ ...e, archived: true })) } as CaseCatalog
+    let next = hiddenAll
+    for (const name of def) next = addToList(next, kind, name)?.lists ?? next
+    saveCaseLists(next)
+  }, [])
 
   // Generic numeric setter for the calendar/pricing fields — one function beats
   // ten near-identical ones, and every write still goes through persist().
@@ -1315,41 +1330,110 @@ export function usePlanSettings(): PlanSettings {
 }
 
 /** The clinic's case catalog, with the defaults for every section it has not saved. */
+/** The clinic's case lists, hidden entries included (Settings -> Case setup, 2.4.3; shared/case/caseLists). */
 export function useCaseCatalog(): CaseCatalog {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
-  return caseCatalogOf(settings)
+  return caseListsOf(settings)
 }
 
 /**
- * The catalog the case editor offers (2.4.2): the clinic's own materials
- * (Settings -> Materials) first, then the catalogue's to add. Add Job, the
- * phone's New job and the job page's case read this; Settings -> Case setup
- * edits the stored catalog and keeps useCaseCatalog.
+ * The lists the case editor offers (2.4.3): the clinic's own, in its order,
+ * hidden entries kept so an old job's choice shows as chosen (and Wivo's
+ * catalogue, hidden, for jobs that chose from it before). Add Job, the phone's
+ * New job and the job page's case read this.
  */
 export function useEditorCatalog(): CaseCatalog {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
   return editorCatalogOf(settings)
 }
 
-const editorCache = new WeakMap<CaseCatalog, { names: readonly string[]; out: CaseCatalog }>()
-/** Pure, memoised per catalog and list, so a render loop gets the same object. */
-export function editorCatalogOf(s: Pick<WivoSettings, 'caseCatalog' | 'materjalid'>): CaseCatalog {
-  const base = caseCatalogOf(s)
-  const hit = editorCache.get(base)
-  if (hit && hit.names === s.materjalid) return hit.out
-  const out = withClinicMaterials(base, s.materjalid ?? [])
-  editorCache.set(base, { names: s.materjalid, out })
+type ListsSource = Pick<WivoSettings, 'caseCatalog' | 'materjalid' | 'masinad'>
+const NO_CATALOG = {}
+type ListsEntry = { materjalid: readonly string[]; masinad: readonly string[]; lists: CaseCatalog; editor?: CaseCatalog }
+const listsCache = new WeakMap<object, ListsEntry>()
+function cached(s: ListsSource): ListsEntry {
+  const key = s.caseCatalog ?? NO_CATALOG
+  const hit = listsCache.get(key)
+  if (hit && hit.materjalid === s.materjalid && hit.masinad === s.masinad) return hit
+  const entry = { materjalid: s.materjalid, masinad: s.masinad, lists: clinicLists(s.caseCatalog, s.materjalid ?? [], s.masinad ?? []) }
+  listsCache.set(key, entry)
+  return entry
+}
+
+/** Pure, memoised per saved catalog and columns, so a render loop gets the same object. */
+export function caseListsOf(s: ListsSource): CaseCatalog {
+  return cached(s).lists
+}
+
+/** The editor's lists (editorLists over caseListsOf), memoised the same way. */
+export function editorCatalogOf(s: ListsSource): CaseCatalog {
+  const c = cached(s)
+  return (c.editor ??= editorLists(c.lists))
+}
+
+/** @deprecated 2.4.3: the stored catalog read safely, without the clinic's columns. Use caseListsOf. */
+export function caseCatalogOf(s: Pick<WivoSettings, 'caseCatalog'>): CaseCatalog {
+  return normaliseCatalog(s.caseCatalog)
+}
+
+/**
+ * The settings with these case lists saved, and the columns to send: the
+ * catalog (pricing), the shown materials and machines (materials, machines),
+ * and where a material or machine was renamed, its prices and capsule mark
+ * under the new name (material_prices, material_costs, pricing).
+ */
+export function withCaseLists(prev: WivoSettings, lists: CaseCatalog): { next: WivoSettings; columns: ClinicColumn[] } {
+  const before = caseListsOf(prev)
+  const stored = forStorage(lists)
+  const columns: ClinicColumn[] = ['pricing', 'materials', 'machines']
+  const renamed = <T extends { id: string }>(a: readonly T[], b: readonly T[], label: (e: T) => string): [string, string][] =>
+    b.flatMap(e => {
+      const was = a.find(x => x.id === e.id)
+      return was && label(was) !== label(e) ? [[label(was), label(e)] as [string, string]] : []
+    })
+  const move = <V>(rec: Record<string, V>, pairs: [string, string][]): Record<string, V> | null => {
+    let out: Record<string, V> | null = null
+    for (const [from, to] of pairs) {
+      if (rec[from] === undefined || rec[to] !== undefined) continue
+      out ??= { ...rec }
+      out[to] = out[from]
+      delete out[from]
+    }
+    return out
+  }
+  const matPairs = renamed(before.materials, lists.materials, materialLabel)
+  const machPairs = renamed(before.machines, lists.machines, MACHINE_OPS.label)
+  let next: WivoSettings = { ...prev, caseCatalog: stored.caseCatalog, materjalid: stored.materials, masinad: stored.machines }
+  const prices = move(prev.materialPrices, matPairs)
+  if (prices) { next = { ...next, materialPrices: prices }; columns.push('material_prices') }
+  const costs = move(prev.materialCosts, matPairs)
+  if (costs) { next = { ...next, materialCosts: costs }; columns.push('material_costs') }
+  if (machPairs.length > 0 && prev.kapslimasinad.some(k => machPairs.some(([from]) => from === k))) {
+    next = { ...next, kapslimasinad: prev.kapslimasinad.map(k => machPairs.find(([from]) => from === k)?.[1] ?? k) }
+  }
+  if (machPairs.length > 0 && machPairs.some(([from]) => from === prev.defaultMachine)) {
+    next = { ...next, defaultMachine: machPairs.find(([from]) => from === prev.defaultMachine)![1] }
+  }
+  return { next, columns }
+}
+
+/**
+ * "Add to your list?" (a value typed under "Other..." in Add Job or Edit job,
+ * 2.4.3), and Settings -> Materials / Machines' add: the value on the clinic's
+ * list (shown again if it was hidden), saved. The entry's id and the lists
+ * as saved, or null.
+ */
+export function addToCaseList(kind: ListKind, value: string, systemId?: string | null): { id: string; lists: CaseCatalog } | null {
+  const out = addToList(caseListsOf(snapshot), kind, value, systemId)
+  if (!out) return null
+  saveCaseLists(out.lists)
   return out
 }
 
-const catalogCache = new WeakMap<object, CaseCatalog>()
-const NO_CATALOG = {}
-/** Pure, memoised per saved object so a render loop gets the same catalog. */
-export function caseCatalogOf(s: Pick<WivoSettings, 'caseCatalog'>): CaseCatalog {
-  const key = s.caseCatalog ?? NO_CATALOG
-  let c = catalogCache.get(key)
-  if (!c) { c = normaliseCatalog(s.caseCatalog); catalogCache.set(key, c) }
-  return c
+/** The clinic's case lists saved, whole: locally at once, and the changed columns to the clinic (withCaseLists). */
+export function saveCaseLists(lists: CaseCatalog): void {
+  const { next, columns } = withCaseLists(snapshot, lists)
+  persist(next, columns)
 }
 
 /**

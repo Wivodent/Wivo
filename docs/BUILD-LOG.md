@@ -2553,3 +2553,160 @@ warning), workinghours-light / -contrast.
 2. As the partner: open the shared job. The item is there (type, teeth,
    material); nothing says "Replaces ... from <code>".
 3. In the owner lab the job page still says "Replaces crown from <code>".
+
+---
+
+## Every case list the clinic's own: Settings -> Case setup (sql/189)
+
+**Built on `testing`. Migration sql/189 written, not applied.**
+
+- **What:** Kevin, 2026-12-03: "All case lists are hard-coded today ... The
+  clinic can't add or edit them and doesn't find them anywhere." Built on
+  2.4.2's `useEditorCatalog` and "Other..." in every case list.
+  - **Settings -> Case setup holds every case list** (`Settings/CaseSetupSection.tsx`):
+    materials, implant systems (with their platforms), connections, Ti bases,
+    scan bodies, how it is made (methods), design modes and machines. Each:
+    **add** ("+ New" by name, and for materials, implant systems, Ti bases and
+    scan bodies "Add from Wivo catalogue": grouped, materials by kind and the
+    rest by maker, one click adds it at the end with its catalogue id, a
+    ticked entry is already on the list, a hidden one is shown again),
+    **edit** in place, **hide** (eye; "Show hidden (n)"; "Hidden: not offered
+    for new jobs. Jobs that have it keep it."), **reorder** (up / down; the
+    order is the order Add Job offers), remove (the clinic's own entries;
+    Wivo's built-in connections, methods and design modes are marked "Wivo"
+    and can only be hidden). Only the owner changes them (as the database
+    allows: clinic_settings is the owner's, sql/019); anyone else sees them.
+    The tooth chart, the work type mapping and the steps per work type stay.
+  - **Wivo's built-in lists are the catalogue** (`DEFAULT_CATALOG`). A clinic
+    that never saved a list starts with: its Settings -> Materials as its
+    materials, its Settings -> Machines as its machines, and Wivo's implant
+    systems, Ti bases, scan bodies, connections, methods and design modes, all
+    shown (as before).
+  - **The editor reads the clinic's lists** (Add Job, Edit job, the phone's
+    New job; `ItemFields.tsx`): in the clinic's order, hidden entries left
+    out, the clinic's own methods, connections and design modes as choices of
+    their own. Wivo's catalogue materials are no longer offered after the
+    clinic's own (2.4.2 did): Case setup adds them.
+  - **"Add to your list?"** (`case/caseListOffer.tsx`): under a value typed in
+    "Other..." (material, method, machine, implant system, platform of a
+    system on the list, connection, Ti base, scan body, design mode), a small
+    line `Add "Locator" to your list? [+ Add to list]`, only for the owner
+    (`CaseListOfferProvider` in the desktop and phone roots; never in the
+    Network form). The value goes on the clinic's list (a hidden entry of that
+    name is shown again) and the field then has it chosen.
+  - **Existing jobs keep their stored values.** Nothing touches a job. An item
+    keeps its material id and label, a built-in key or the typed words; Edit
+    job shows a hidden entry as chosen, and a Wivo catalogue material an old
+    job chose before the clinic had its own list (editorLists adds the
+    catalogue, hidden, for that only).
+- **ONE materials list** (and one machines list):
+  - Settings -> Materials and Settings -> Machines now draw the same cards as
+    Case setup (`MaterialsListCard`, `MachinesListCard`), "One list with
+    Settings -> Case setup: a change here is a change there." An add in either
+    is in Add Job's list, and the other way round.
+  - **Storage, no new column:** every list in `clinic_settings.pricing.caseCatalog`
+    (the sections older builds know keep their shape: materials,
+    implantSystems, tiBases, scanBodies, mapping; new: connections, methods,
+    designModes, machines, and `listed`); the SHOWN materials and machines, in
+    order, in `clinic_settings.materials` / `machines` as before. This build
+    writes the catalog and both columns in one save (`withCaseLists` in
+    stores/useSettings), so every older build's Settings -> Materials, job
+    page buttons, price rows and stock read the one list. A rename moves the
+    material's prices (and a machine's capsule mark and default) to the new
+    name. `settings.materjalid` / `masinad` stay the shown names, so prices,
+    stock and the job page read them unchanged.
+  - **Migration of what is there (in the app, on read; written at the first
+    save):** Settings -> Materials' names first, shown, each on its saved Case
+    setup entry if there is one (its id, kind, methods, stock link kept;
+    a catalogue name keeps the catalogue id, as 2.4.2); then every other saved
+    Case setup material as it was (the clinic's own and the changed ones
+    shown, archived ones hidden); Wivo's catalogue entries exactly as they
+    came (frozen by 2.4.x's first save of Case setup, never chosen by the
+    clinic) are kept HIDDEN, so nothing is lost and they do not flood
+    Settings -> Materials and the price table. Pure: `shared/case/caseLists.ts`
+    (`clinicLists`, `mergeColumn`).
+  - **Older builds (2.4.x) keep working**, both ways:
+    - they read `materials` / `machines` (the shown names) and their Case setup
+      reads `caseCatalog`'s known sections, hidden entries as archived;
+    - their Settings -> Materials writes only the column: `listed` (the column
+      as 2.4.3 last wrote it) tells what changed: a name added is shown on the
+      one list, a name taken off is HIDDEN (never deleted), one name changed in
+      place renames the same entry; their Case setup writes only the catalog:
+      an entry added is shown, one archived hidden;
+    - their price changes write `pricing` from their own copy without the new
+      sections: **sql/189's trigger keeps them** (below). Decided: a trigger,
+      as sql/185 does for `calendar`, rather than a second key, because an
+      older build drops every key of `caseCatalog` it does not know whatever
+      its name.
+- **Migration sql/189** (`sql/189_case_lists_keep.sql`):
+  `clinic_settings_keep_case_lists()`, before every update of clinic_settings:
+  `pricing` written without `caseCatalog` while the row had one keeps it (a
+  build before 2.3), and `caseCatalog` written without a section the row had
+  keeps that section (2.4.x). A key that is sent, null included, is taken as
+  sent; 2.4.3 always sends every section. No new table, no permission change,
+  `lock_anon_functions()`, ASCII only.
+- **Tests:** 422 files, 5 030 tests green; both typechecks clean.
+  - `shared/case/caseLists.test.ts` (23): the start lists; migrating 2.4.x
+    (column first, every saved entry kept, untouched catalogue entries hidden,
+    the read back the same); an older build's add / removal / rename in the
+    column and add / archive in Case setup; machines the same way; order kept
+    with the hidden in place; built-ins kept whole; words and values; "Add to
+    your list?" for every kind; the catalogue grouped, one click, show again;
+    old jobs' hidden and catalogue materials still found.
+  - `stores/caseListsStore.test.ts` (5, the real store): an add in Settings ->
+    Materials is in Add Job's list and Case setup; an add from Add Job / Case
+    setup is on Settings -> Materials, the clinic gets the catalog and both
+    columns with `listed`; hide; a rename moves the price; an older build's
+    column add arriving from the clinic.
+  - `Settings/caseSetup.test.tsx` (7): every list drawn, the clinic's order,
+    hidden behind "Show hidden", Wivo marks, up / down at the ends, "+ New"
+    on all eight and the catalogue on four, read-only for a non-owner;
+    Settings -> Materials / Machines the same cards.
+  - `case/caseListOffer.test.tsx` (7): the offer for every kind, only with the
+    owner's context, never for a value on the list; the clinic's own method a
+    choice of its own; hidden material / machine / connection not offered but
+    shown chosen on an old job; an old job's catalogue material shown chosen.
+  - `dev/caseLists.browser.test.ts` (headless Edge on the job preview, the real
+    store; skipped without a browser): catalogue click, "+ New", edit, hide,
+    move up; Settings -> Materials the same list in the same order and the
+    column the shown names; Edit job's material list that list without the
+    hidden one; a machine typed under "Other...", "Add to list", then on
+    Settings -> Machines.
+  - PGlite `sql/test/caseListsKeep.test.ts` (9): 2.4.3's save as sent; 2.4.2's
+    price change keeps the new lists and `listed`; a build before 2.3 keeps the
+    whole catalog; a key sent (null too) is taken; the column alone as sent; a
+    row without a catalog untouched; a worker and another clinic change
+    nothing; the read-only check ok, and finds a database without 189.
+  - `typedValues.test.tsx`: the material list is the clinic's, no catalogue.
+  - `sql/checks/schema_check.sql` and `trigger_check.sql` regenerated.
+- **Screenshots** (`ONLY=caselists- npm run job:shots -- <dir>`, job preview
+  `?lists=demo`, dev/previewCaseLists): caselists-light / -contrast /
+  -catalogue / -hidden / -new / -materials / -machines / -phone,
+  caselists-offer-light / -contrast.
+
+**Kevin, to apply (test copy first, on its own, after 188)**
+1. `sql/189_case_lists_keep.sql`, then `notify pgrst, 'reload schema';`.
+2. `sql/maintenance/check-case-lists-keep.sql`: every `ok` true; the last row
+   counts the clinics whose lists 2.4.3 has saved (0 right after applying).
+
+**Kevin, to test (`npm run dev:test`, as the owner)**
+1. Settings -> Materials: the list as before (your names first). Settings ->
+   Case setup: the same materials, then any Case setup material you had saved;
+   "Show hidden" lists Wivo's catalogue entries 2.4.x had frozen.
+2. Case setup -> Materials: "Add from Wivo catalogue", click one: it is at the
+   end, ticked in the catalogue. "+ New material", type, Add. Move it up. Hide
+   one. Settings -> Materials: the same list, same order, the hidden one gone;
+   Prices -> Price by material has a row for the new one.
+3. The same on implant systems (a platform added in the platforms field),
+   connections (+ New "Locator", hide one of Wivo's), Ti bases, scan bodies,
+   methods, design modes, machines (Settings -> Machines shows the change).
+4. Add Job: each list is yours, in your order, nothing hidden. Choose
+   "Other..." on the machine and type one: `Add "..." to your list?` -> Add to
+   list: chosen, and on Settings -> Machines. The same for a material, a
+   connection, a design mode.
+5. Edit job on an older job with a material or machine you have now hidden: it
+   shows as chosen; saving the job without touching it changes nothing.
+6. Signed in as a technician: no "Add to your list?"; Case setup is read only.
+7. An installed 2.4.2 against the test copy: Settings -> Materials shows the
+   shown names; add one there, then open 2.4.3: it is on the one list. Change a
+   price in 2.4.2: 2.4.3's connections, methods and machines are still there.

@@ -242,7 +242,7 @@ function BrushPanel({ editor, catalog, types, category, part }: {
         <>
           <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
           <MethodField catalog={catalog} materialId={b.materialId} value={b.method} other={b.methodOther} onChange={(method, other) => set({ method, methodOther: method ? undefined : other })} />
-          <MachineField machines={settings.masinad} value={b.masina} onChange={masina => set({ masina })} />
+          <MachineField machines={settings.masinad} catalog={catalog} value={b.masina} onChange={masina => set({ masina })} />
         </>
       ) : (
         <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
@@ -252,7 +252,7 @@ function BrushPanel({ editor, catalog, types, category, part }: {
         <BridgeFields connector={b.connector} cantilever={b.cantilever} showCantilever={r === 'bridge'}
           onChange={p => set(p)} />
       )}
-      {!OVERLAY.has(r) && <DesignModeField value={b.designMode} onChange={designMode => set({ designMode })} />}
+      {!OVERLAY.has(r) && <DesignModeField catalog={catalog} value={b.designMode} onChange={designMode => set({ designMode })} />}
       </>}
     </div>
   )
@@ -421,7 +421,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         {sameToggle('method')}
       </div>
       <div className="flex flex-col gap-1">
-        <MachineField machines={settings.masinad} value={item.masina} onChange={masina => changeShared('machine', { masina: masina ?? undefined })} />
+        <MachineField machines={settings.masinad} catalog={catalog} value={item.masina} onChange={masina => changeShared('machine', { masina: masina ?? undefined })} />
         {sameToggle('machine')}
       </div>
       {takesShade(r) && (
@@ -456,7 +456,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         </div>
       )}
 
-      {!OVERLAY.has(r) && <DesignModeField value={item.designMode} onChange={designMode => change({ designMode })} />}
+      {!OVERLAY.has(r) && <DesignModeField catalog={catalog} value={item.designMode} onChange={designMode => change({ designMode })} />}
 
       {item.too && <OptionGroupsPicker typeName={item.too} value={item.valikud} onChange={valikud => change({ valikud: Object.keys(valikud).length ? valikud : undefined })} />}
 

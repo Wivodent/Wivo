@@ -52,7 +52,7 @@ import { InvoiceMailTemplateSection } from './Settings/InvoiceMailTemplateSectio
 import { DraftNumberInput, DraftTextInput } from './ui/DraftInput'
 import { InfoButton } from './ui/InfoButton'
 import { SectionCard } from './ui/SectionCard'
-import { CaseSetupSection } from './Settings/CaseSetupSection'
+import { CaseSetupSection, MaterialsListCard, MachinesListCard } from './Settings/CaseSetupSection'
 import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
 import { SettingsHome, countryName, COUNTRY_CHOICES, OTHER_COUNTRY } from './Settings/SettingsHome'
 import { WorkingHoursSection } from './Settings/WorkingHoursSection'
@@ -197,117 +197,6 @@ function NumField({ label, hint, value, onChange, min, max, step = 1, suffix }: 
         )}
       </div>
       {hint && <p className="text-[10px] text-ink-faint mt-1 max-w-[280px] leading-relaxed">{hint}</p>}
-    </div>
-  )
-}
-
-// ─── Editable option list ─────────────────────────────────────────────────────
-// One component for machines, materials and work types: the three lists differ
-// only in their labels, and three near-identical editors would drift apart.
-function OptionListEditor({
-  items, placeholder, emptyHint, onAdd, onRemove, onRename, onReset,
-}: {
-  items: string[]
-  placeholder: string
-  emptyHint: string
-  onAdd: (value: string) => void
-  onRemove: (value: string) => void
-  onRename: (from: string, to: string) => void
-  onReset: () => void
-}) {
-  const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [editDraft, setEditDraft] = useState('')
-
-  const duplicate = items.some(x => x.toLowerCase() === draft.trim().toLowerCase())
-
-  const commitAdd = () => {
-    if (!draft.trim() || duplicate) return
-    onAdd(draft)
-    setDraft('')
-  }
-
-  const commitRename = () => {
-    if (editing) onRename(editing, editDraft)
-    setEditing(null)
-  }
-
-  return (
-    <div>
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {items.length === 0 && (
-          <p className="text-xs text-ink-faint">{emptyHint}</p>
-        )}
-        {items.map(item =>
-          editing === item ? (
-            <input
-              key={item}
-              autoFocus
-              value={editDraft}
-              onChange={e => setEditDraft(e.target.value)}
-              onBlur={commitRename}
-              onKeyDown={e => {
-                if (e.key === 'Enter') commitRename()
-                if (e.key === 'Escape') setEditing(null)
-              }}
-              className="input py-1 text-sm w-40"
-            />
-          ) : (
-            <span
-              key={item}
-              className="group inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg
-                bg-bg-sidebar border border-ink-faint/25 text-sm text-ink"
-            >
-              {/* Click to rename — a typo'd entry is far more common than a
-                  wrong one, and delete-and-retype loses the row's position. */}
-              <button
-                type="button"
-                onClick={() => { setEditing(item); setEditDraft(item) }}
-                className="hover:text-accent transition-colors"
-                title={t('settingsPage.clickToRename')}
-              >
-                {item}
-              </button>
-              <button
-                type="button"
-                onClick={() => onRemove(item)}
-                className="text-ink-faint hover:text-red-500 transition-colors p-0.5 rounded"
-                title={t('settingsPage.remove')}
-              >
-                <Trash2 size={11} />
-              </button>
-            </span>
-          )
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitAdd() } }}
-          placeholder={placeholder}
-          className="input py-1.5 text-sm w-52"
-        />
-        <button
-          type="button"
-          onClick={commitAdd}
-          disabled={!draft.trim() || duplicate}
-          className="btn-ghost border border-ink-faint/25 disabled:opacity-40"
-        >
-          <Plus size={13} /> {t('settingsPage.add')}
-        </button>
-        <button
-          type="button"
-          onClick={onReset}
-          className="flex items-center gap-1.5 text-xs text-ink-faint hover:text-red-500 transition-colors ml-auto"
-        >
-          <RotateCcw size={11} /> {t('settingsPage.reset')}
-        </button>
-      </div>
-      {duplicate && draft.trim() && (
-        <p className="text-[10px] text-orange-500 mt-1.5">{t('settingsPage.isAlreadyInTheList', { draft: draft.trim() })}</p>
-      )}
     </div>
   )
 }
@@ -1475,7 +1364,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
 } = {}) {
   const {
     settings, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setTeema, setNumber, setFlag, setYldkulud, setKapslimasinad,
-    setTekstiSuurus, setFixedCosts, setLisateenused, setPaneeliSuund, addOption, removeOption, renameOption, resetOptions,
+    setTekstiSuurus, setFixedCosts, setLisateenused, setPaneeliSuund,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
     addVisitType, removeVisitType, updateVisitType, moveVisitType, resetVisitTypes,
   } = useSettings()
@@ -2075,22 +1964,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Machine list */}
           {activeGroup === 'masinad' && (
           <section>
-            <div className="flex items-center gap-2 mb-1">
-              <Cpu size={14} className="text-accent" />
-              <h3 className="text-sm font-semibold text-ink">{t('settingsPage.machines')}</h3>
-            </div>
             <p className="text-xs text-ink-faint mb-3">
               {t('settingsPage.theseButtonsSitUnderTheMachine')}
             </p>
-            <OptionListEditor
-              items={settings.masinad}
-              placeholder={t('settingsPage.eGPro95S')}
-              emptyHint={t('settingsPage.noMachinesTheJobFormShows')}
-              onAdd={v => addOption('masinad', v)}
-              onRemove={v => removeOption('masinad', v)}
-              onRename={(a, b) => renameOption('masinad', a, b)}
-              onReset={() => resetOptions('masinad')}
-            />
+            {/* One list with Settings -> Case setup (2.4.3): the same card, the same entries. */}
+            <MachinesListCard canEdit={canEditClinic} note={t('caseLists.sameAsCaseSetup')} />
           </section>
           )}
 
@@ -2139,22 +2017,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Materials */}
           {activeGroup === 'valikud' && (
           <section>
-            <div className="flex items-center gap-2 mb-1">
-              <ListChecks size={14} className="text-accent" />
-              <h3 className="text-sm font-semibold text-ink">{t('settingsPage.materials')}</h3>
-            </div>
             <p className="text-xs text-ink-faint mb-3">
               {t('settingsPage.buttonsOnTheJobAndRevision')}
             </p>
-            <OptionListEditor
-              items={settings.materjalid}
-              placeholder={t('settingsPage.eGZirconiaA2')}
-              emptyHint={t('settingsPage.noMaterialsYouCanStillType')}
-              onAdd={v => addOption('materjalid', v)}
-              onRemove={v => removeOption('materjalid', v)}
-              onRename={(a, b) => renameOption('materjalid', a, b)}
-              onReset={() => resetOptions('materjalid')}
-            />
+            {/* One list with Settings -> Case setup (2.4.3): the same card, the same entries; the prices and stock read it. */}
+            <MaterialsListCard canEdit={canEditClinic} note={t('caseLists.sameAsCaseSetup')} />
           </section>
           )}
 

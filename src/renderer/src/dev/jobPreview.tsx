@@ -7,7 +7,8 @@
  * job's jobs (dev/previewEditJobs: single, bridge, implantBridge, allOn4,
  * flow, oldItems, preItems); its Edit button opens Edit job. ?page=steptimes
  * for Reports -> Step times, ?page=card for a board card with the ready-date
- * estimate's warning (with ?job=flow).
+ * estimate's warning (with ?job=flow). ?lists=demo: a clinic's own case lists
+ * (dev/previewCaseLists, 2.4.3).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -26,14 +27,18 @@ try {
   // Settings -> Devices: this browser is the made-up "Reception PC".
   localStorage.setItem('wivo.installation-id', PREVIEW_DEVICE_ID)
   const saved = JSON.parse(localStorage.getItem('wivo_settings_v2') ?? '{}') as Record<string, unknown>
-  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, teema: theme }))
+  // ?lists=demo: a clinic's own case lists (2.4.3), as Settings -> Case setup saves them.
+  // Imported only now: the case lists' words are read in the language just set.
+  const lists = q.get('lists') === 'demo' ? (await import('./previewCaseLists')).demoCaseLists() : {}
+  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, teema: theme }))
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.
-const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }, { StepTimesView }, { JobCard }] = await Promise.all([
+const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }, { StepTimesView }, { JobCard }, { CaseListOfferProvider }] = await Promise.all([
   import('react'), import('react-dom/client'), import('@tanstack/react-query'), import('../context/PipelineContext'),
   import('../components/JobDetail/JobDetailPanel'), import('../lib/supabase'), import('../components/SettingsPage'),
   import('../components/Workers/PayDownloadDialog'), import('../components/Dashboard/StepTimesView'), import('../components/Board/JobCard'),
+  import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
 // "Download pay": October's payouts of three people (made up).
 const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
@@ -57,6 +62,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <PipelineProvider>
+        <CaseListOfferProvider>
         {page === 'steptimes'
           // Reports -> Step times (sql/185), the owner's view of made-up rows.
           ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>
@@ -74,6 +80,7 @@ createRoot(document.getElementById('root')!).render(
               <div className="min-h-screen bg-bg" />
               <JobDetailPanel job={job as never} onClose={() => {}} onSave={async () => {}} position="side" />
             </>}
+        </CaseListOfferProvider>
       </PipelineProvider>
     </QueryClientProvider>
   </StrictMode>,

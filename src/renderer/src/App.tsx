@@ -61,6 +61,7 @@ import { describeError } from './components/Patients/errors'
 import { explainStageMove } from './lib/stageMoveError'
 import { setJobStageSkipped } from './lib/jobStages'
 import { t } from '@/lib/i18n'
+import { CaseListOfferProvider } from './components/NewJobWizard/case/CaseListOfferProvider'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -703,7 +704,8 @@ export default function App() {
                 used to mean two sets of polls and two IPC listeners that could
                 never be removed. */}
             <UpdateProvider>
-              <AppContent />
+              {/* Add Job / Edit job: "Add to your list?" after a typed value, for the owner (2.4.3). */}
+              <CaseListOfferProvider><AppContent /></CaseListOfferProvider>
               <UpdateBanner />
               <UpdateRequired />
               {/* Below the signed minimum version: full screen, saves refused (docs/RELEASE.md §6a). */}

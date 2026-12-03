@@ -27,6 +27,7 @@ import { AuthConfirmPage } from '../components/Auth/AuthConfirmPage'
 import { isConfirmPath } from '../lib/authConfirm'
 import { ConfirmHost } from '../components/ui/ConfirmHost'
 import { t } from '@/lib/i18n'
+import { CaseListOfferProvider } from '../components/NewJobWizard/case/CaseListOfferProvider'
 import '../styles/index.css'
 
 export function renderMobileApp(): void {
@@ -65,7 +66,7 @@ export function renderMobileApp(): void {
                   <LanguageSync />
                   {/* The person's theme and views follow them to the phone (2.3.2). */}
                   <UiPrefsSync />
-                  <MobileApp />
+                  <CaseListOfferProvider><MobileApp /></CaseListOfferProvider>
                 </PipelineProvider>
               </MobileAuthGuard>
             )}

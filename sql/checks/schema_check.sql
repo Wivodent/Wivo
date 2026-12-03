@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3777.
+-- Expected rows: 3782.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1127,6 +1127,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.client_set_language(p_network_clinic uuid, p_account uuid, p_lang text)', 'security definer, volatile, search_path=public, body md5 e54b264dc2511f41dd6bd69dfb1dad44'),
     ('function', 'public.client_unit_price(wt jsonb, p_factor numeric, p_prices jsonb, p_qty integer)', 'security invoker, immutable, search_path=public, body md5 7909f81fbac0cee92e8c1cb8b0161a4d'),
     ('function', 'public.clinic_has_members(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 489cb44e3fde6ae3e9369daf5b4f4b05'),
+    ('function', 'public.clinic_settings_keep_case_lists()', 'security invoker, volatile, search_path=public, body md5 9283ef19a1c124d047b11f9c74419860'),
     ('function', 'public.clinic_settings_keep_step_times()', 'security invoker, volatile, search_path=public, body md5 c52bbb2bea7d4c9252295150ae1403cb'),
     ('function', 'public.clinic_settings_private()', 'security definer, stable, search_path=public, body md5 21f1d6f371094951d80c8793723f2934'),
     ('function', 'public.clinic_timezone(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 7084d78a8d066f9ef1f20f71cbfaa2fe'),
@@ -1739,6 +1740,9 @@ with expected(kind, key, def) as (values
     ('grant', 'public.clinic_settings.updated_at to authenticated', 'SELECT'),
     ('grant', 'public.clinic_settings.visit_types to authenticated', 'SELECT'),
     ('grant', 'public.clinic_settings.work_types to authenticated', 'SELECT'),
+    ('grant', 'public.clinic_settings_keep_case_lists() to PUBLIC', 'EXECUTE'),
+    ('grant', 'public.clinic_settings_keep_case_lists() to authenticated', 'EXECUTE'),
+    ('grant', 'public.clinic_settings_keep_case_lists() to service_role', 'EXECUTE'),
     ('grant', 'public.clinic_settings_keep_step_times() to PUBLIC', 'EXECUTE'),
     ('grant', 'public.clinic_settings_keep_step_times() to authenticated', 'EXECUTE'),
     ('grant', 'public.clinic_settings_keep_step_times() to service_role', 'EXECUTE'),
@@ -3763,6 +3767,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.client_order.client_order_decision_notices', 'CREATE TRIGGER client_order_decision_notices AFTER UPDATE OF status ON public.client_order FOR EACH ROW EXECUTE FUNCTION client_order_decision_notices()'),
     ('trigger', 'public.client_order_file.client_file_to_job', 'CREATE TRIGGER client_file_to_job AFTER INSERT OR UPDATE OF completed_at ON public.client_order_file FOR EACH ROW EXECUTE FUNCTION client_file_to_job()'),
     ('trigger', 'public.client_order_message.client_order_message_notices', 'CREATE TRIGGER client_order_message_notices AFTER INSERT ON public.client_order_message FOR EACH ROW EXECUTE FUNCTION client_order_message_notices()'),
+    ('trigger', 'public.clinic_settings.clinic_settings_keep_case_lists', 'CREATE TRIGGER clinic_settings_keep_case_lists BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION clinic_settings_keep_case_lists()'),
     ('trigger', 'public.clinic_settings.clinic_settings_keep_step_times', 'CREATE TRIGGER clinic_settings_keep_step_times BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION clinic_settings_keep_step_times()'),
     ('trigger', 'public.clinic_settings.clinic_settings_touch', 'CREATE TRIGGER clinic_settings_touch BEFORE UPDATE ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION touch_clinic_settings()'),
     ('trigger', 'public.clinic_settings.stages_default_template', 'CREATE TRIGGER stages_default_template AFTER INSERT OR UPDATE OF pipeline_stages ON public.clinic_settings FOR EACH ROW EXECUTE FUNCTION on_clinic_default_template()'),

@@ -70,6 +70,35 @@ const SHOTS = [
     // The first item open in the item editor, as after a click on it in the legend.
     pick: '[data-case-column="chart"] ul li:first-child button',
   })))),
+  // Every case list the clinic's own (2.4.3): Settings -> Case setup with a clinic's lists (?lists=demo,
+  // dev/previewCaseLists), Wivo's catalogue open, the hidden ones shown, + New, Settings -> Materials' and
+  // Machines' one lists, a phone's width, and Edit job's "Add to your list?" after a typed machine.
+  ...[['light', 'hele'], ['contrast', 'contrast']].map(([tag, theme]) => ({
+    name: `caselists-${tag}`, query: `?page=settings&lists=demo&theme=${theme}`, steps: [/^Case setup/], scroll: 'main .overflow-y-auto',
+  })),
+  { name: 'caselists-catalogue', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, 'Add from Wivo catalogue'], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-hidden', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, /^Show hidden \(/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-new', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, 'New material'], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-materials', query: '?page=settings&lists=demo&theme=hele', steps: [/^Materials/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-machines', query: '?page=settings&lists=demo&theme=hele', steps: [/^Machines/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-phone', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/], size: [390, 844], mobile: true },
+  ...[['light', 'hele'], ['contrast', 'contrast']].map(([tag, theme]) => ({
+    name: `caselists-offer-${tag}`, query: `?job=single&lists=demo&theme=${theme}`, steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]',
+    pick: '[data-case-column="chart"] ul li:first-child button',
+    // The machine's "Other...", a machine typed: the owner is offered "Add to your list?".
+    js: `const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith('Machine'))
+      const sel = label && document.getElementById(label.htmlFor)
+      if (!sel) return false
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, '__other')
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      const input = sel.parentElement.querySelector('input')
+      if (!input) return false
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Programat P710')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      return !!document.querySelector('[data-add-to-list]')`,
+  })),
 ]
 
 const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error', server: { port: PORT, strictPort: true } })
@@ -131,6 +160,9 @@ try {
     // The whole of a scrolling form at the window's width: the window made as tall as it.
     if (shot.full) {
       if (shot.pick) await run(`for (let i = 0; i < 40; i++) { const el = document.querySelector(${JSON.stringify(shot.pick)}); if (el) { el.click(); return true } await new Promise(r => setTimeout(r, 100)) } return false`)
+      await settle()
+      // Page code a person's steps need beyond clicks (a list's "Other..." and typing into it).
+      if (shot.js && !(await run(shot.js))) throw new Error(`${shot.name}: its page code found nothing`)
       await settle()
       const sel = JSON.stringify(shot.full)
       // Made as tall as the form until it stops growing (the mouth map takes the width it is given).
