@@ -149,3 +149,40 @@ export const EDIT_JOB_STAGES = [
   { id: 'st-4', job_id: 'job-flow', stage_key: 'printimine', position: 3, task: null, skipped_at: null, started_at: null, started_by: null, done_at: null, done_by: null, job_stage_person: [{ profile_id: 'p3' }], work_item_ids: ['it-f2'] },
   { id: 'st-5', job_id: 'job-flow', stage_key: 'valmis', position: 4, task: null, skipped_at: null, started_at: null, started_by: null, done_at: null, done_by: null, job_stage_person: [], work_item_ids: ['it-f1', 'it-f2'] },
 ]
+
+/**
+ * The framework job's steps (docs/PLAN-FRAMEWORK.md §7): each item's design
+ * and the bar's own design and printing, all done (the bar printed 2 Dec by
+ * Tehnik); the crowns' and the bridge's printing now; polishing and done
+ * shared by the bar and its items. Edit job's "The bar's print is already
+ * done" reads these.
+ */
+const fw = (id: string, stage_key: string, position: number, items: string[], done: string | null, by: string | null) => ({
+  id, job_id: 'job-framework', stage_key, position, task: null, skipped_at: null, started_at: done, started_by: by, done_at: done, done_by: by,
+  job_stage_person: by ? [{ profile_id: by }] : [{ profile_id: 'p3' }], work_item_ids: items,
+})
+export const FRAMEWORK_JOB_STAGES = [
+  fw('fs-1', 'disain', 0, ['it-fw1'], at(9), 'p1'),
+  fw('fs-2', 'disain', 1, ['it-fw2'], at(9), 'p1'),
+  fw('fs-3', 'disain', 2, ['it-fw3'], at(10), 'p1'),
+  fw('fs-4', 'print', 3, ['it-fw3'], at(12), 'p3'),
+  fw('fs-5', 'print', 4, ['it-fw1'], null, null),
+  fw('fs-6', 'print', 5, ['it-fw2'], null, null),
+  fw('fs-7', 'poleeri', 6, ['it-fw1', 'it-fw2', 'it-fw3'], null, null),
+  fw('fs-8', 'valmis', 7, ['it-fw1', 'it-fw2', 'it-fw3'], null, null),
+]
+
+/**
+ * The framework job as the preview's ?bar= shows it: 'damaged', as an older
+ * build leaves it (crown 11 deleted from crowns 12, 11, the bar's teeth left
+ * as they were: "Fix the bar"); 'unticked', saved with crowns 12, 11 taken off
+ * the bar while its steps still share them ("update the steps").
+ */
+export function frameworkVariant(kind: string | null): Job {
+  const job = EDIT_JOBS.framework
+  if (kind === 'damaged') return { ...job, work_items: job.work_items!.map(i => (i.id === 'it-fw2' ? { ...i, hambad: '12' } : i)) } as Job
+  if (kind === 'unticked') {
+    return { ...job, work_items: job.work_items!.map(i => (i.framework ? { ...i, hambad: '15,14,13', framework: { on: ['it-fw1'] } } : i)) } as Job
+  }
+  return job
+}

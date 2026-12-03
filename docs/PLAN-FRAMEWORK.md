@@ -1,7 +1,8 @@
 # Plan: a shared framework (bar) across items
 
-**Status: plan, 2026-12-03. Steps 1–4 built on `testing` (2026-12-03; see
-docs/BUILD-LOG.md "A shared framework (bar), steps 1–4"), steps 5–8 not.**
+**Status: plan, 2026-12-03. Steps 1–6 built on `testing` (2026-12-03; see
+docs/BUILD-LOG.md "A shared framework (bar), steps 1–4" and "steps 5–6"),
+steps 7–8 not.**
 Kevin's target is quoted in §1. Where the build differs from what was first
 written here, the text below says what was built ("Built:").
 Where Kevin has not decided, the plan takes a default, marked
@@ -464,6 +465,19 @@ later nodes take the bar's items now; an item no longer on it leaves them
 (Split); **a done node is never changed**. A new bar's own steps are added
 before its items' first not-done later step.
 
+Built: shared/workflow/frameworkFlow.ts `barsOffTheirSteps(nodes, bars)`
+finds a bar whose steps no longer follow its items, from the stored job alone
+(nothing is remembered from the edit): a bar with items and no node, or one
+whose shared nodes not yet done hold other items than it is on now (a done
+node never asks, since it is never changed); `wasOn` is every item its nodes
+share. `rejoinBars` applies `rejoinBar` to each, one after the other. The job
+page's flow (JobSteps.tsx) shows "The bar's items changed: update the steps"
+with [Update the steps], which opens Edit flow with the result; a new bar's
+own steps are `barOwnSteps` of its type's template, else the job's
+(`template_id`), else the default. In Edit job, the flow card (JobFlowNow)
+says "The bar's items changed: after saving, update the steps on the job
+page" (Edit flow is reached only after saving, as for a new item).
+
 ### 7.4 Pay per step: counted once, no change
 
 Step pay (sql/155 `step_pay_amount`) pays per node and, inside a node, per
@@ -520,6 +534,22 @@ or the items of a bar whose own nodes have a done mark, before saving:
 - **Decided: default:** no third "only correct the record" choice; see §16,
   question 3 (docs/OPEN-QUESTIONS.md 35).
 
+Built: JobDetail/frameworkEdit.ts (pure) and FrameworkEditParts.tsx. The
+question is asked on Save (`doneBarAsk`: a bar this edit changes, §8.1, whose
+own nodes, those with the bar and none of the items it was on, have a done
+mark; it names the last one: "The bar's Milling is already done · Milling
+done 2 Dec, Kadri"), once per bar per edit. A job made before the flow (its
+steps cover every item) has no own steps of a bar, so it never asks. **Make a
+new bar** deviates slightly: the old bar keeps what it was made as (type,
+material, teeth, note, steps) and is left on **no item** (all its items are
+the new bar's or were taken off), and "The old bar is on no item now. Remove
+it too?" follows at once ([Remove the bar] / [Keep it]); the plan's "the
+items moved leave the old one" would have left an unticked crown alone on the
+old bar. Nothing is saved until Save. **Remake the bar** saves the change,
+then opens the remake form (RevisionEditFullscreen) with `work_items` = [the
+bar as it is now] and the note "Remake the bar: Titanium bar 15–11". A done
+bar **removed** asks too, with [Remove the bar] [Cancel].
+
 ### 8.3 The price
 
 When the bar's quote line changes (per-unit price and a new span, a new type,
@@ -544,6 +574,20 @@ on a priced job today (JobDetailPanel `hindAutoRef`). Never silently.
 - the job's own price is not changed on an issued invoice.
 
 These are the existing tools; nothing new in the database.
+
+Built: `barPriceChanges` (each bar's quote line before and after the edit,
+its type's price only, the rush and the discount as on the job) under the
+price in Edit job, with payments.read, for an existing job that has a price
+(one without is priced automatically, as before). [Use the new price] moves
+the job's price by the difference (so a price set by hand keeps its own
+adjustment). On an invoice (`jobInvoice`: not cancelled, the job's own line)
+[Use the new price] is not offered: higher, [Bill the difference] adds a
+revision with the difference as its price, done at once (status the done
+stage, its finished date today) and paying nobody (`taspidev: false`), the
+note "Bar changed: 15–11 → 16–11"; it is billed as its own line. Lower: "This
+job is on invoice 2026-041. To give the difference back, make a credit note
+(Invoices → 2026-041 → Create credit note)": the invoice is named, not
+linked (the job page has no way to the Invoices page).
 
 ### 8.4 One item off the bar
 
@@ -574,6 +618,12 @@ The job's History already records every change of a work item (sql/114
 - a remake of it: the remake's own entries.
 
 No migration: only the label in lib/auditSearch.ts (`fieldLabel`) and i18n.
+
+Built: the key is `auditField.framework` ("Items on the bar"), as every field
+label in lib/auditSearch.ts is named (`auditField.*`, not `audit.field.*`).
+sql/test/auditEdits.test.ts proves on sql/114 as it is that a bar made, its
+items changed (teeth old → new, "framework" changed) and removed are each in
+the job's History.
 
 ---
 
@@ -626,6 +676,14 @@ with **[Fix the bar]**, which applies `settleFrameworks` as an edit (the case
 changes, so the price offer of §8.3 follows). The job page draws what is
 stored. Opening and saving a job unchanged still writes nothing (the round
 trip of jobEdit.ts).
+
+Built: `oldBuildProblems` shows the stale span, an item that is gone and an
+item on two bars ("The bar was changed in an older version of Wivo: 15–11 is
+stored, its items cover 15–12") above Edit job's case editor, with [Fix the
+bar] (`settleFrameworks` as an edit). A bar on no item (a choice) and a bar
+across both jaws (no build writes it, settle cannot mend it) are not offered.
+Any other change in the editor settles the bar too (§5.6), so the notice goes
+with it.
 
 **Decided: default:** no database guard against older builds (none is
 needed for safety; §9.2). Kevin raises the minimum version with the release

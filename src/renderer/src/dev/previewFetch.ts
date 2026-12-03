@@ -6,7 +6,7 @@
  * filtered by `col=eq.x` and `col=in.(a,b)`; RPCs by name; anything else
  * answers empty.
  */
-import { EDIT_JOBS, EDIT_JOB_STAGES } from './previewEditJobs'
+import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } from './previewEditJobs'
 import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 
 const ORIGIN = 'https://preview.invalid'
@@ -33,9 +33,14 @@ const JOB = {
   ],
 }
 
+/** ?bar=damaged|unticked: the framework job as an older build left it, or saved with its items changed (dev/previewEditJobs). */
+const BAR = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bar')
+/** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
+const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
+
 const ROWS: Record<string, Record<string, unknown>[]> = {
   // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
-  jobs: [JOB, ...Object.values(EDIT_JOBS)] as unknown as Record<string, unknown>[],
+  jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) })] as unknown as Record<string, unknown>[],
   client_order: [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
   network_client: [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
@@ -60,10 +65,14 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   ],
   client_order_file: [],
   // The flow job's steps with their due dates (sql/190): one overdue, one set by hand for tomorrow.
-  job_stage: EDIT_JOB_STAGES.map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) })),
+  job_stage: [...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) })),
   job_share: [],
   payments: [],
-  invoices: [],
+  invoices: INVOICED ? [{
+    id: 'inv-41', clinic_id: 'preview-clinic', number: '2026-041', patient_id: null, patsient: 'Ozola Dental', customer_id: 'cust-oz', bill_to_kind: 'customer',
+    period_start: null, period_end: null, status: 'saadetud', issue_date: '2026-12-01', due_date: '2026-12-15', payments: [],
+    lines: [{ id: 'il-1', invoice_id: 'inv-41', job_id: 'job-framework', revision_id: null, description: 'Titanium bar · teeth 15–11', unit_price: 720, qty: 1 }],
+  }] : [],
   patients: [],
   customers: [{ id: 'cust-oz', nimi: 'Ozola Dental' }],
   // Settings -> Devices (sql/169): made up, newest seen first; d-reception is "This device" (dev/jobPreview).

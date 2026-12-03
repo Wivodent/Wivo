@@ -19,7 +19,7 @@
  * (sql/159); the bar's id is an item id like any other. Step due dates
  * (sql/190, shared/schedule/stepDue) read the same nodes.
  */
-import { orderKeys, stepsFromNodes, type FlowNode, type FlowSteps, type ItemFlow, type ItemStep } from './flow'
+import { buildFlow, orderKeys, stepsFromNodes, withProgress, type FlowNode, type FlowSteps, type ItemFlow, type ItemStep } from './flow'
 
 /** The group that joins a bar and its items on a shared step ("~": made here, not a saved row). */
 export const barGroup = (barId: string): string => `~bar:${barId}`
@@ -188,6 +188,63 @@ export function rejoinBar(
       const s = steps[id]?.steps.find(x => x.key === key)
       if (s) s.group = `~${id}`
     }
+  }
+  return steps
+}
+
+/** The items a bar's nodes say it is on: every item that shares a node with it (its own nodes have none). */
+export function barOnInNodes(nodes: readonly FlowNode[], barId: string): string[] {
+  const out: string[] = []
+  for (const n of [...nodes].sort((a, b) => a.position - b.position)) {
+    if (!n.itemIds.includes(barId)) continue
+    for (const id of n.itemIds) if (id !== barId && !out.includes(id)) out.push(id)
+  }
+  return out
+}
+
+/**
+ * The bars whose steps no longer follow their items (§7.3: "The bar's items
+ * changed: update the steps"): a bar with items and no node yet (made in Edit
+ * job), or one whose shared nodes not yet done hold other items than it is on
+ * now (a done node is never changed, so it never asks). Each comes with
+ * `wasOn`, every item its nodes are shared with (the job as its steps were
+ * made), for rejoinBar. Nothing for a job without nodes.
+ */
+export function barsOffTheirSteps(nodes: readonly FlowNode[], bars: readonly BarOf[]): (BarOf & { wasOn: string[] })[] {
+  if (nodes.length === 0) return []
+  const out: (BarOf & { wasOn: string[] })[] = []
+  for (const bar of bars) {
+    if (bar.memberIds.length === 0) continue
+    const mine = nodes.filter(n => n.itemIds.includes(bar.barId))
+    const wasOn = barOnInNodes(nodes, bar.barId)
+    const open = mine.filter(n => !n.doneAt && n.itemIds.some(id => id !== bar.barId))
+    const onOpen = [...new Set(open.flatMap(n => n.itemIds.filter(id => id !== bar.barId)))]
+    const same = onOpen.length === bar.memberIds.length && onOpen.every(id => bar.memberIds.includes(id))
+    if (mine.length === 0 || (open.length > 0 && !same)) out.push({ ...bar, wasOn })
+  }
+  return out
+}
+
+/**
+ * "Update the steps" on the job page (§7.3): every bar off its steps
+ * (barsOffTheirSteps) rejoined with its items, one after the other, for Edit
+ * flow. `ownOf`: a bar's own steps when it has no node yet (a new bar:
+ * barOwnSteps of its type's template, else the job's). Null when no bar is
+ * off its steps.
+ */
+export function rejoinBars(
+  saved: readonly FlowNode[], items: readonly { id: string; type: string }[], bars: readonly BarOf[],
+  stageOrder: readonly string[], ownOf: (barId: string) => ItemStep[],
+): FlowSteps | null {
+  const off = barsOffTheirSteps(saved, bars)
+  if (off.length === 0) return null
+  const order = items.map(i => i.id)
+  let nodes: FlowNode[] = [...saved]
+  let steps: FlowSteps | null = null
+  for (const bar of off) {
+    const own = nodes.some(n => n.itemIds.includes(bar.barId)) ? [] : ownOf(bar.barId)
+    steps = rejoinBar(nodes, items, bar, stageOrder, own)
+    nodes = withProgress(buildFlow(steps, order, stageOrder), saved)
   }
   return steps
 }

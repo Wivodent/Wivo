@@ -26,7 +26,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { caseOfJob, type CaseItem } from '@shared/case'
+import { caseOfJob, isFramework, type CaseItem } from '@shared/case'
+import { materialiseTemplate } from '@shared/workflow/workflow'
+import { barOwnSteps, barsOffTheirSteps, rejoinBars } from '@shared/workflow/frameworkFlow'
 import {
   buildFlow, flowDoers, flowPayload, flowProgress, isFlowJob, mergeNodes, nodeStates, splitNode, stepsFromNodes, withProgress,
   type FlowNode, type FlowSteps,
@@ -34,6 +36,8 @@ import {
 import type { Job } from '@/types/job'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { useWorkflowTemplates, useStageDefaults } from '@/hooks/useWorkflowTemplates'
+import { barsOfItems, makingStage } from '../NewJobWizard/case/useCaseFlow'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWorkTypes } from '@/stores/useSettings'
 import { useUpdateJob } from '@/hooks/useJobs'
@@ -76,7 +80,7 @@ export function useMayEditJobStages(jobId: string, enabled: boolean) {
 }
 
 export function JobSteps({ job, phone = false, openEdit = 0, now }: {
-  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at' | 'valmis_aeg'>> & { case_meta?: Job['case_meta'] }
+  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at' | 'valmis_aeg' | 'template_id' | 'printed_model'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
   /**
@@ -115,10 +119,34 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
   const counts = useMemo(() => messageCounts(messages), [messages])
 
   const { data: mayEdit = false } = useMayEditJobStages(job.id, stages.length > 0)
+  const { data: templates = [] } = useWorkflowTemplates()
+  const { data: clinicDefaults = {} } = useStageDefaults()
 
   const saved = useMemo(() => jobNodes(stages, order, job.status, flow), [stages, order, job.status, flow])
   const stageOrder = useMemo(() => clinicStages.map(s => s.key), [clinicStages])
   const typed = useMemo(() => items.map(i => ({ id: i.id, type: i.too })), [items])
+  // A bar whose items changed in Edit job (docs/PLAN-FRAMEWORK.md §7.3): "update the steps".
+  const bars = useMemo(() => barsOfItems(items), [items])
+  const barsOff = useMemo(() => (flow ? barsOffTheirSteps(saved, bars) : []), [flow, saved, bars])
+  /** A new bar's own steps: its type's template without the final step, else the job's up to its first making step. */
+  const barOwn = (barId: string) => {
+    const bar = items.find(i => i.id === barId && isFramework(i))
+    const ownId = types.find(w => w.nimi === bar?.too)?.workflowId
+    const own = ownId ? templates.find(x => x.id === ownId && !x.archived) : undefined
+    const tpl = own ?? templates.find(x => x.id === job.template_id) ?? templates.find(x => x.isDefault) ?? templates[0]
+    if (!bar || !tpl) return []
+    const steps = materialiseTemplate({
+      stages: tpl.stages,
+      facts: { productionMethod: bar.method === 'milled' ? 'mill' : bar.method === 'printed' ? 'print' : null, printedModel: !!job.printed_model, implantCount: 0 },
+      orderedBy: null, clinicDefaults,
+    }).map(p => ({ key: p.stageKey, people: p.people }))
+    return barOwnSteps(steps, !!own, stageOrder[stageOrder.length - 1], makingStage(clinicStages))
+  }
+  const updateBarSteps = () => {
+    const next = rejoinBars(saved, typed, bars, stageOrder, barOwn)
+    if (next) setEditing(next)
+    rootRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }
   const built: FlowNode[] = useMemo(
     () => (editing ? withProgress(buildFlow(editing, order, stageOrder), saved) : saved),
     [editing, order, stageOrder, saved],
@@ -242,6 +270,15 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           </span>
         ) : null}
       </div>
+      {barsOff.length > 0 && mayEdit && !editing && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2" data-bar-steps-off="">
+          <p className="text-sm text-amber-800 flex-1 min-w-[200px]">{t('framework.stepsOff')}</p>
+          <button type="button" className="min-h-[36px] px-3 rounded-lg border border-amber-400 bg-bg-card text-sm font-semibold text-ink hover:border-accent"
+            onClick={updateBarSteps}>
+            {t('framework.updateSteps')}
+          </button>
+        </div>
+      )}
       {phone
         ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}

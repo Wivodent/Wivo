@@ -11,7 +11,9 @@
  * (dev/previewCaseLists, 2.4.3). A due date per step (sql/190, dev/stepDuePreview):
  * ?page=phoneflow the phone's flow, ?page=addjobflow Add Job's flow with its
  * proposed dates (&only=1: step 3, the dates alone); the card shows its
- * current step's date.
+ * current step's date. ?job=framework: a shared bar (docs/PLAN-FRAMEWORK.md) with
+ * its steps; &bar=damaged (an older build's change, Fix the bar), &bar=unticked
+ * (saved with crowns taken off, "update the steps"), &invoiced=1 (on an invoice).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -33,7 +35,13 @@ try {
   // ?lists=demo: a clinic's own case lists (2.4.3), as Settings -> Case setup saves them.
   // Imported only now: the case lists' words are read in the language just set.
   const lists = q.get('lists') === 'demo' ? (await import('./previewCaseLists')).demoCaseLists() : {}
-  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, teema: theme }))
+  // ?job=framework: the price list has the framework types (docs/PLAN-FRAMEWORK.md §6.1), Titanium bar at 144 € a unit.
+  const bars = q.get('job') === 'framework' ? {
+    tooTuubid: [...(await import('@shared/pricing/workTypes')).DEFAULT_WORK_TYPES,
+      { nimi: 'Titanium bar', hex: '#64748B', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas', katalog: 'titanium-bar' },
+      { nimi: 'PEEK bar', hex: '#94A3B8', raam: true, hind: 650, katalog: 'peek-bar' }],
+  } : {}
+  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, teema: theme }))
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.

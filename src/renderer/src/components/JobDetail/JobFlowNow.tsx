@@ -30,7 +30,7 @@ export function useJobHasFlow(jobId: string | null | undefined): boolean | null 
   return isFlowJob(flowRowsOf(data))
 }
 
-export function JobFlowNow({ job, onEditFlow, editFlowBlocked, addedItems = 0 }: {
+export function JobFlowNow({ job, onEditFlow, editFlowBlocked, addedItems = 0, barChanged = false }: {
   job: Job
   /** Leaves Edit job and opens Edit flow on the job page. */
   onEditFlow: () => void
@@ -38,6 +38,8 @@ export function JobFlowNow({ job, onEditFlow, editFlowBlocked, addedItems = 0 }:
   editFlowBlocked: boolean
   /** Items added in this edit: they have no steps until Edit flow gives them some. */
   addedItems?: number
+  /** A bar's items changed in this edit (docs/PLAN-FRAMEWORK.md §7.3): its steps follow after saving, on the job page. */
+  barChanged?: boolean
 }) {
   const { types } = useWorkTypes()
   const { data: stages = [] } = useJobStages(job.id)
@@ -64,6 +66,7 @@ export function JobFlowNow({ job, onEditFlow, editFlowBlocked, addedItems = 0 }:
         )}
         {editFlowBlocked && <p role="alert" className="text-sm font-medium text-amber-700">{t('jobEdit.saveBeforeFlow')}</p>}
         {addedItems > 0 && <p className="text-sm text-amber-700">{t('jobEdit.newItemsNotInFlow', { n: addedItems })}</p>}
+        {barChanged && <p className="text-sm text-amber-700" data-bar-not-in-flow="">{t('jobEdit.barNotInFlow')}</p>}
       </div>
     </div>
   )

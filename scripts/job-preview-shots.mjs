@@ -31,6 +31,23 @@ const base = `http://localhost:${PORT}/job-preview.html`
 /** English, so the clicks below find their words. */
 const LANG = 'lang=en'
 
+/** Page code: Edit bar, crowns 12, 11 (it-fw2) unticked, Save in the dialog. */
+const UNTICK_CROWNS = `
+      // The bar's line on the map (Edit bar), else its row's Edit bar in Case details.
+      const edit = document.querySelector('[data-bar-line][role=button], [data-bar-line] [role=button], [data-edit-bar]')
+        ?? [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit bar')
+      if (!edit) { console.error('no Edit bar', document.querySelectorAll('[data-bar-line]').length); return false }
+      edit.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      const box = document.querySelector('[data-framework-ask="which"] [data-bar-item="it-fw2"] input')
+      if (!box) { console.error('no box'); return false }
+      box.click()
+      await new Promise(r => setTimeout(r, 200))
+      const ok = [...document.querySelectorAll('[data-framework-ask="which"] button')].find(b => b.textContent.trim() === 'Save')
+      if (!ok) return false
+      ok.click()
+      await new Promise(r => setTimeout(r, 300))`
+
 /** Each screen: where it starts, the window, and the clicks that reach it (text or aria-label, in English). */
 const SHOTS = [
   { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
@@ -79,6 +96,22 @@ const SHOTS = [
     // The first item open in the item editor, as after a click on it in the legend.
     pick: '[data-case-column="chart"] ul li:first-child button',
   })))),
+  // A shared framework on an existing job (docs/PLAN-FRAMEWORK.md §8, §9.3; ?job=framework, its steps done up to the bar's print):
+  // Edit job, crowns 12, 11 taken off the bar (Edit bar), the price line under the price; Save: "The bar's print is already done";
+  // on an invoice: Bill the difference; an older build's change: Fix the bar; saved with the crowns off: "update the steps".
+  ...[['framework-edit-price', ''], ['framework-edit-invoiced', '&invoiced=1']].map(([name, more]) => ({
+    name, query: `?job=framework&theme=hele${more}`, steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]', js: `${UNTICK_CROWNS};
+      return !document.querySelector('[data-framework-ask]')`,
+  })),
+  { name: 'framework-edit-done', query: '?job=framework&theme=hele', steps: [/^Edit$/], size: [1366, 900], js: `${UNTICK_CROWNS};
+      const save = [...document.querySelectorAll('button[type=submit]')].find(b => b.getAttribute('form') === 'job-form')
+      if (!save) return false
+      save.click()
+      for (let i = 0; i < 30; i++) { if (document.querySelector('[data-framework-ask="framework-done"]')) return true; await new Promise(r => setTimeout(r, 100)) }
+      return false` },
+  { name: 'framework-fix', query: '?job=framework&bar=damaged&theme=hele', steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]' },
+  { name: 'framework-steps-off', query: '?job=framework&bar=unticked&theme=hele', steps: [] },
+  { name: 'framework-steps-updated', query: '?job=framework&bar=unticked&theme=hele', steps: ['Update the steps'], size: [1280, 900] },
   // Every case list the clinic's own (2.4.3): Settings -> Case setup with a clinic's lists (?lists=demo,
   // dev/previewCaseLists), Wivo's catalogue open, the hidden ones shown, + New, Settings -> Materials' and
   // Machines' one lists, a phone's width, and Edit job's "Add to your list?" after a typed machine.
@@ -133,7 +166,11 @@ try {
     pending.get(m.id)?.(m); pending.delete(m.id)
   }
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-  const run = async expr => (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result?.result?.value
+  const run = async expr => {
+    const r = (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result
+    if (process.env.NET_DEBUG && r?.exceptionDetails) console.error('[run]', JSON.stringify(r.exceptionDetails).slice(0, 600))
+    return r?.result?.value
+  }
   const settle = () => run('await new Promise(r => setTimeout(r, 400)); return true')
 
   /** Click the first button or link whose text or aria-label matches. */
@@ -191,6 +228,7 @@ try {
     }
     // A shot with its own size is the window as it is (a dialog as tall as the window).
     if (shot.size) {
+      if (shot.js && !(await run(shot.js))) throw new Error(`${shot.name}: its page code found nothing`)
       await settle()
       const png = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${shot.name}.png`)

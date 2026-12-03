@@ -111,6 +111,18 @@ describe('an edit (sql/114), as the log shows it', () => {
     expect(d).not.toContain(JAAN)
   })
 
+  it('a shared framework (docs/PLAN-FRAMEWORK.md §8.6): its items changed as "Items on the bar changed", its teeth old → new', () => {
+    const d = describeEntry(edit({ work_items: [
+      { item: 'Titanium bar 12,13,14,15', changes: { hambad: { old: '13,14,15', new: '12,13,14,15' }, framework: 'changed' } },
+      { item: 'Titanium bar 24,25', change: 'removed' },
+    ] }))
+    expect(translate('en', 'auditField.framework')).toBe('Items on the bar')
+    expect(d).toBe([
+      `Titanium bar 12,13,14,15: ${t('auditField.teeth')} 13,14,15 → 12,13,14,15, ${t('audit.fieldChanged', { field: t('auditField.framework') })}`,
+      t('audit.removed', { item: 'Titanium bar 24,25' }),
+    ].join(' · '))
+  })
+
   it('a remake by its number, with its own work items', () => {
     const d = describeEntry(edit({ remakes: [{ remake: 2, changes: { hambad: { old: '11', new: '11,12' }, note: 'changed',
       work_items: [{ item: 'Kroon 12', change: 'added' }] } }, { remake: 3, change: 'added' }] }))

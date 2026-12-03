@@ -179,6 +179,22 @@ describe('a job', () => {
     e = await editJob(j.id, `work_items = $2`, [JSON.stringify([{ id: 'w2', too: 'Kroon', hambad: '22' }])])
     expect(e[0].detail.work_items).toEqual([{ item: 'Kroon 11,21', change: 'removed' }])
   })
+
+  it('a shared framework (docs/PLAN-FRAMEWORK.md §8.6): made, its items changed (teeth old → new, in number order, as for every item, "framework" changed), removed; no migration', async () => {
+    const b = { id: 'b1', too: 'Implantaadisild', hambad: '15,14,13' }
+    const c = { id: 'c1', too: 'Kroon', hambad: '12' }
+    const j = await newJob({ work_items: [b, c] })
+    const bar = { id: 'x1', too: 'Titanium bar', hambad: '15,14,13', restoration: 'framework', framework: { on: ['b1'] } }
+    let e = await editJob(j.id, `work_items = $2`, [JSON.stringify([b, c, bar])])
+    expect(e[0].detail.work_items).toEqual([{ item: 'Titanium bar 13,14,15', change: 'added' }])
+
+    e = await editJob(j.id, `work_items = $2`, [JSON.stringify([b, c, { ...bar, hambad: '15,14,13,12', framework: { on: ['b1', 'c1'] } }])])
+    expect(e[0].detail.work_items).toEqual([{ item: 'Titanium bar 12,13,14,15', changes: {
+      hambad: { old: '13,14,15', new: '12,13,14,15' }, framework: 'changed' } }])
+
+    e = await editJob(j.id, `work_items = $2`, [JSON.stringify([b, c])])
+    expect(e[0].detail.work_items).toEqual([{ item: 'Titanium bar 12,13,14,15', change: 'removed' }])
+  })
 })
 
 describe('a job\'s stage', () => {

@@ -24,13 +24,20 @@ import { useSettings, useWorkTypes, calcProduction, countSmallTeeth, countLargeT
 import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 import { jobRules, keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
 import {
-  EMPTY_CASE, ITEM_COLORS, caseOfJob, restorationLabel, teethLabel, teethOf, updateItem, type CaseState,
+  EMPTY_CASE, ITEM_COLORS, caseOfJob, removeBar, restorationLabel, settleFrameworks, teethLabel, teethOf, updateItem, type CaseState,
 } from '@shared/case'
 import { useStepPlan, proposeStepDuesAfterDueSet } from '../../lib/stepDues'
-import { useRefreshJobStages } from '../../lib/jobStages'
+import { useJobStages, useRefreshJobStages } from '../../lib/jobStages'
 import { jsonEqual } from '@shared/concurrency/merge'
 import { JobCaseEditor } from './JobCaseEditor'
 import { JobFlowNow, useJobHasFlow } from './JobFlowNow'
+import { flowRowsOf, jobNodes } from '../../lib/jobFlow'
+import { isFlowJob } from '@shared/workflow/flow'
+import { useFlowLabels } from '../flow/useFlowLabels'
+import {
+  barChanges, barLabel, barPriceChanges, differenceRevision, doneBarAsk, jobInvoice, newBarInstead, type DoneBar,
+} from './frameworkEdit'
+import { BarPriceLine, DoneBarDialog, OldBarLeftDialog, OldBuildNotice, type DoneBarAnswer } from './FrameworkEditParts'
 import {
   CASE_COLUMNS, addedItems, caseChanged, formFromJob, formWithCase, jobEditChanges, newJobInput, rebaseCase, startCaseOf,
   type EditStart,
@@ -580,6 +587,15 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // "Edit flow" from Edit job: each new number opens it on the job page (JobTimeline → JobSteps).
   const [flowEditAsk, setFlowEditAsk] = useState(0)
   const [flowBlocked, setFlowBlocked] = useState(false)
+  // A shared framework changed on this job (docs/PLAN-FRAMEWORK.md §8): its steps as stored, the
+  // question when its own steps are done, the bars already answered in this edit, and the remake
+  // form that "Remake the bar" opens once the change is saved.
+  const { data: stageRows = [] } = useJobStages(job?.id)
+  const { labels: flowLabels } = useFlowLabels()
+  const [doneAsk, setDoneAsk] = useState<DoneBar | null>(null)
+  const [oldBarLeft, setOldBarLeft] = useState<string | null>(null)
+  const barAnswered = useRef<Set<string>>(new Set())
+  const [revisionSeed, setRevisionSeed] = useState<Revision | null>(null)
   // The price each item has in Case details: as the job's client pays it.
   const priceBook = useWizardPriceBook({ orderSource: form.order_source ?? null, customer: form.customer_id ?? null })
 
@@ -596,6 +612,9 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     setConflict(null)
     setSaveError(null)
     setFlowBlocked(false)
+    barAnswered.current = new Set()
+    setDoneAsk(null)
+    setOldBarLeft(null)
     setEditing(true)
   }, [job, wt.types, openCase])
 
@@ -745,8 +764,46 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     : 0)
   const hasCalc = prodPrice > 0 || settings.designFee > 0
 
+  /** The job's nodes as stored: a bar's own steps done or not (§8.2). */
+  const storedNodes = useMemo(() => {
+    if (!job) return []
+    const order = (job.work_items ?? []).map(i => i.id)
+    return jobNodes(stageRows, order, job.status, isFlowJob(flowRowsOf(stageRows)))
+  }, [stageRows, job])
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // A bar whose own steps are done, changed here: asked first (§8.2).
+    if (job && !copying && !kapselPuudu) {
+      const ask = doneBarAsk(caseStart.current.kase, kase, storedNodes, barAnswered.current)
+      if (ask) { setDoneAsk(ask); return }
+    }
+    await saveEdit()
+  }
+
+  /** The answer to "The bar's Milling is already done" (§8.2). */
+  async function answerDoneBar(a: DoneBarAnswer) {
+    const ask = doneAsk
+    setDoneAsk(null)
+    if (!ask || a === 'cancel') return
+    barAnswered.current.add(ask.change.barId)
+    if (a === 'newBar') {
+      // The change becomes a new bar; the old one, on no item now: "Remove it too?"
+      const r = newBarInstead(caseStart.current.kase, kase, ask.change.barId)
+      if (r.newId) { setCase(() => r.state); setOldBarLeft(ask.change.barId) }
+      return
+    }
+    // Remake: the change saved, then the remake form on the bar as it is now (the existing revisions flow).
+    const bar = ask.change.after
+    const seed: Revision | null = a === 'remake' && bar ? {
+      id: crypto.randomUUID(), ts: new Date().toISOString(), note: t('framework.remakeNote', { bar: barLabel(bar) }),
+      status: stages[0]?.key ?? 'disain', work_items: [{ ...bar } as WorkItem],
+    } : null
+    const ok = await saveEdit()
+    if (ok && seed) { setRevisionSeed(seed); setQuickRevisionId('__new__') }
+  }
+
+  async function saveEdit(): Promise<boolean> {
     setSaveError(null)
     // A capsule count is asked for at the DONE stage and not before. Earlier the
     // plate does not exist yet, so the only number anybody could type would be
@@ -755,7 +812,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     // the month's costs, where correcting it means correcting a paid period.
     if (kapselPuudu) {
       setSaveError(t('jobDetail.enterTheNumberOfCapsulesIs', { masina: liveForm.masina }))
-      return
+      return false
     }
     const today = new Date().toISOString().slice(0, 10)
     // Edit job's form and case → what is written (jobEdit.ts): the case's work
@@ -765,14 +822,14 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     try {
       if (!job) {
         await onSave(newJobInput({ form, kase, start: caseStart.current.kase, stored: [], doneStageKey, today, job: null }))
-        return
+        return true
       }
       if (copying) {
-        if (!onCreateCopy) return
+        if (!onCreateCopy) return false
         await onCreateCopy(newJobInput({ form, kase, start: caseStart.current.kase, stored: caseStart.current.stored, doneStageKey, today, job }))
         setCopying(false)
         setEditing(false)
-        return
+        return true
       }
       // Only what this person changed, over the job as it stood when they
       // pressed Edit (2.2.3). A stage, a doer or a price somebody else set in
@@ -793,6 +850,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
       editStart.current = null
       setConflict(null)
       setEditing(false)
+      return true
     } catch (err: unknown) {
       if (isConflict(err) && err.current && job && !copying) {
         setConflict({
@@ -800,9 +858,10 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
           current: err.current as unknown as Job,
           mine: changesNow(),
         })
-        return
+        return false
       }
       setSaveError(describeError(err) || t('jobDetail.savingFailed'))
+      return false
     }
   }
 
@@ -1059,6 +1118,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                     onEditFlow={openEditFlow}
                     editFlowBlocked={flowBlocked}
                     addedItems={addedItems(kase, caseStart.current.kase).length}
+                    barChanged={barChanges(caseStart.current.kase, kase).some(c => c.kind === 'changed')}
                   />
                 ) : (!job || copying || hasFlow === false) ? (
                   <div>
@@ -1409,6 +1469,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
 
             {/* ── The work: Add Job's case editor ── */}
             <h3 className="text-lg font-bold text-page-ink">{t('jobEdit.workTitle')}</h3>
+            {/* A bar an older build left wrong (docs/PLAN-FRAMEWORK.md §9.3): shown, mended only by Fix the bar. */}
+            {job && !copying && <OldBuildNotice kase={kase} onFix={() => setCase(k => settleFrameworks(k))} />}
             <JobCaseEditor
               key={editKey}
               state={caseWiz}
@@ -1495,6 +1557,21 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                     .reduce((s, p) => s + Number(p.amount), 0) : 0}
                   allRates={workerRates}
                 />}
+                {/* The bar's price line (§8.3): offered, never applied by itself; on an invoice, the usual extra or credit. */}
+                {money && job && !copying && !hindAutoRef.current && (
+                  <BarPriceLine
+                    changes={barPriceChanges(caseStart.current.kase, kase, priceBookOf(settings), { rush: form.kiirtoo, useDiscount })}
+                    invoiceNumber={jobInvoice(allInvoices, job.id)?.number ?? null}
+                    onUse={diff => set('hind', Math.round(((form.hind ?? 0) + diff) * 100) / 100)}
+                    onBill={() => {
+                      const changes = barPriceChanges(caseStart.current.kase, kase, priceBookOf(settings), { rush: form.kiirtoo, useDiscount })
+                      const rev = differenceRevision(changes, {
+                        id: crypto.randomUUID(), ts: new Date().toISOString(), today: new Date().toISOString().slice(0, 10), doneStageKey,
+                      })
+                      setForm(f => ({ ...f, revisions: [...(f.revisions ?? []), rev] }))
+                    }}
+                  />
+                )}
               </div>
 
               {/* Muudatused */}
@@ -1515,6 +1592,20 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
         </form>
         )}
 
+        {/* A bar whose own steps are done (§8.2), and the old bar after "Make a new bar". */}
+        {doneAsk && (
+          <DoneBarDialog ask={doneAsk} onAnswer={a => { void answerDoneBar(a) }}
+            stepName={k => flowLabels.stage(k).label}
+            personName={id => (id ? flowLabels.person(id)?.name ?? null : null)} />
+        )}
+        {oldBarLeft && (
+          <OldBarLeftDialog onAnswer={a => {
+            const id = oldBarLeft
+            setOldBarLeft(null)
+            if (a === 'remove') setCase(k => removeBar(k, id))
+          }} />
+        )}
+
         {/* Footer */}
         {/* Save error shown at the top of the form */}
         {saveError && (
@@ -1528,7 +1619,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
       {quickRevisionId && job && (() => {
         const isNew = quickRevisionId === '__new__'
         const existingRev = isNew ? null : (job.revisions ?? []).find(r => r.id === quickRevisionId)
-        const revision = existingRev
+        // "Remake the bar" (docs/PLAN-FRAMEWORK.md §8.2): the remake form on the bar as it is now.
+        const revision = existingRev ?? (isNew && revisionSeed ? revisionSeed : null)
           ?? { id: crypto.randomUUID(), ts: new Date().toISOString(), note: '', status: stages[0]?.key ?? 'disain' } as Revision
         return (
           <RevisionEditFullscreen
@@ -1547,12 +1639,13 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                 await updateJob.mutateAsync({ id: job.id, base: job, revisions: updatedRevisions })
                 setActiveRevId(rev.id)
                 setQuickRevisionId(null)
+                setRevisionSeed(null)
               } catch (err) {
                 console.error('Revision save failed:', err)
                 setSaveError(describeError(err))
               }
             }}
-            onCancel={() => setQuickRevisionId(null)}
+            onCancel={() => { setQuickRevisionId(null); setRevisionSeed(null) }}
             saving={saving || updateJob.isPending}
           />
         )

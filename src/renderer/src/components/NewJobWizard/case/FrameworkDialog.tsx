@@ -28,10 +28,10 @@ import { FOCUS_RING, WIZARD_INPUT, WIZARD_LABEL } from '../wizardTheme'
 import { intlLocale, t } from '@/lib/i18n'
 import type { BarAsk, WhichAnswer } from './frameworkAsk'
 
-const BTN = `min-h-[44px] px-4 rounded-xl text-base font-medium flex items-center justify-center gap-2 ${FOCUS_RING}`
-const PRIMARY = `${BTN} text-white bg-accent hover:opacity-90 disabled:opacity-40`
-const SECONDARY = `${BTN} border border-ink-faint/40 bg-bg-card text-ink hover:border-accent`
-const QUIET = `${BTN} text-ink-muted hover:text-ink`
+export const BTN = `min-h-[44px] px-4 rounded-xl text-base font-medium flex items-center justify-center gap-2 ${FOCUS_RING}`
+export const PRIMARY = `${BTN} text-white bg-accent hover:opacity-90 disabled:opacity-40`
+export const SECONDARY = `${BTN} border border-ink-faint/40 bg-bg-card text-ink hover:border-accent`
+export const QUIET = `${BTN} text-ink-muted hover:text-ink`
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(n)
 
@@ -122,7 +122,7 @@ export function FrameworkDialog({ ask, kase, types, colorOf, book, onWhich, onSa
 }
 
 /** A short question with its answers. */
-function Ask({ id, title, onCancel, children }: { id: string; title: string; onCancel: () => void; children: React.ReactNode }) {
+export function Ask({ id, title, onCancel, children }: { id: string; title: string; onCancel: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEscape(true, onCancel)
   useEffect(() => { ref.current?.querySelector<HTMLButtonElement>('[data-autofocus]')?.focus() }, [])

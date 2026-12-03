@@ -136,3 +136,82 @@ describe('Edit job: a flow job\'s status', () => {
     expect(html).toContain(t('jobEdit.newItemsNotInFlow', { n: 1 }))
   })
 })
+
+describe('Edit job: a shared framework on an existing job (docs/PLAN-FRAMEWORK.md §8, §9.3)', async () => {
+  const { DoneBarDialog, BarPriceLine, OldBuildNotice } = await import('./FrameworkEditParts')
+  const { barChanges, doneBarAsk } = await import('./frameworkEdit')
+  const { existingAsk } = await import('../NewJobWizard/case/frameworkAsk')
+  const { applyRestoration, setBarItems, removeBar } = await import('@shared/case')
+  const kase = startCaseOf(EDIT_JOBS.framework, TYPES)
+  const node = (id: string, stageKey: string, itemIds: string[], position: number, doneAt: string | null = null) =>
+    ({ id, rowId: id, stageKey, itemIds, people: ['p3'], skipped: false, position, doneAt, doneBy: doneAt ? 'p3' : null })
+  const NODES = [
+    node('n1', 'disain', ['it-fw3'], 0, '2026-12-01T10:00:00Z'), node('n2', 'freesimine', ['it-fw3'], 1, '2026-12-02T10:00:00Z'),
+    node('n3', 'kihtimine', ['it-fw1', 'it-fw2', 'it-fw3'], 2),
+  ]
+  const names = { stepName: (k: string) => (k === 'freesimine' ? 'Milling' : k), personName: (id?: string | null) => (id === 'p3' ? 'Kadri' : null) }
+
+  it('the bar milled and its items changed: the warning names the step, and offers Remake the bar and Make a new bar', () => {
+    const ask = doneBarAsk(kase, setBarItems(kase, 'it-fw3', ['it-fw1']), NODES as never)!
+    const html = renderToStaticMarkup(<DoneBarDialog ask={ask} onAnswer={() => {}} {...names} />)
+    expect(html).toContain(t('framework.doneTitle', { step: 'Milling' }))
+    expect(html).toContain('Kadri')
+    expect(html).toContain(t('framework.doneBody'))
+    expect(html).toContain(t('framework.remake'))
+    expect(html).toContain(t('framework.newBar'))
+    expect(html).toContain(t('framework.cancel'))
+  })
+
+  it('the milled bar removed: Remove the bar or Cancel', () => {
+    const ask = doneBarAsk(kase, removeBar(kase, 'it-fw3'), NODES as never)!
+    const html = renderToStaticMarkup(<DoneBarDialog ask={ask} onAnswer={() => {}} {...names} />)
+    expect(html).toContain(t('framework.doneRemoveBody'))
+    expect(html).toContain(t('framework.lastItemRemove'))
+    expect(html).not.toContain(t('framework.newBar'))
+  })
+
+  const change = { barId: 'it-fw3', label: 'Titanium bar 15–11', before: 600, after: 720, unitsBefore: 5, unitsAfter: 6, spanBefore: '15–11', spanAfter: '15–21' }
+  it('the price line: offered with Use the new price, never applied by itself', () => {
+    const html = renderToStaticMarkup(<BarPriceLine changes={[change]} invoiceNumber={null} onUse={() => {}} onBill={() => {}} />)
+    expect(html).toContain('data-bar-price')
+    expect(html).toMatch(/600,00\s€|€600\.00|600\.00\s€/)
+    expect(html).toContain('5 → 6')
+    expect(html).toContain(t('framework.useNewPrice'))
+    expect(html).not.toContain(t('framework.billDifference'))
+  })
+
+  it('invoiced: higher, Bill the difference (no Use the new price); lower, the invoice named for a credit note', () => {
+    const up = renderToStaticMarkup(<BarPriceLine changes={[change]} invoiceNumber="2026-041" onUse={() => {}} onBill={() => {}} />)
+    expect(up).toContain(t('framework.billDifference'))
+    expect(up).not.toContain(t('framework.useNewPrice'))
+    expect(up).toContain('2026-041')
+    const down = renderToStaticMarkup(<BarPriceLine changes={[{ ...change, after: 480, unitsAfter: 4 }]} invoiceNumber="2026-041" onUse={() => {}} onBill={() => {}} />)
+    expect(down).toContain('data-bar-credit')
+    expect(down).toContain('2026-041')
+    expect(down).not.toContain(t('framework.billDifference'))
+    expect(renderToStaticMarkup(<BarPriceLine changes={[]} invoiceNumber={null} onUse={() => {}} onBill={() => {}} />)).toBe('')
+  })
+
+  it('changed in an older version of Wivo: the notice and Fix the bar; nothing for a bar as this build writes it', () => {
+    const damaged = { ...EDIT_JOBS.framework, work_items: EDIT_JOBS.framework.work_items!.map(i => (i.id === 'it-fw2' ? { ...i, hambad: '12' } : i)) }
+    const html = renderToStaticMarkup(<OldBuildNotice kase={startCaseOf(damaged as never, TYPES)} onFix={() => {}} />)
+    expect(html).toContain(t('framework.oldTitle'))
+    expect(html).toContain(t('framework.oldSpan', { stored: '15–11', span: '15–12' }))
+    expect(html).toContain(t('framework.fixBar'))
+    expect(renderToStaticMarkup(<OldBuildNotice kase={kase} onFix={() => {}} />)).toBe('')
+  })
+
+  it('the flow card: the bar\'s items changed, its steps follow after saving', () => {
+    expect(barChanges(kase, setBarItems(kase, 'it-fw3', ['it-fw1'])).map(c => c.kind)).toEqual(['changed'])
+    const html = renderToStaticMarkup(<JobFlowNow job={EDIT_JOBS.flow} onEditFlow={() => {}} editFlowBlocked={false} barChanged />)
+    expect(html).toContain(t('jobEdit.barNotInFlow'))
+  })
+
+  it('"Is this on the existing bar (15–11)?" in Edit job too: a crown added on 16 asks about the stored bar', () => {
+    const r = applyRestoration(kase, [16], { restoration: 'crown', too: 'Kroon' })
+    expect(existingAsk(r.state, r.made)).toMatchObject({ kind: 'existing', barId: 'it-fw3' })
+    // Edit job's board is useCaseEditor with bars on (JobCaseEditor passes no `bars: false`).
+    const src = readFileSync(join(__dirname, 'JobCaseEditor.tsx'), 'utf8')
+    expect(src).not.toContain('bars: false')
+  })
+})

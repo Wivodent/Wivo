@@ -113,6 +113,8 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   // a work item
   bridge: 'auditField.bridge', implantaadid: 'auditField.implants', kruvi: 'auditField.abutment',
   kruvid: 'auditField.abutmentsPerTooth', disain_hambad: 'auditField.designedTeeth', note: 'auditField.note',
+  // a shared framework (docs/PLAN-FRAMEWORK.md §8.6): its `framework.on` changed
+  framework: 'auditField.framework',
   // a remake
   reasons: 'auditField.reasons', reason: 'auditField.reasons', purunenud_hambad: 'auditField.brokenTeeth',
   deadline: 'auditField.deadline', price: 'auditField.price', taspidev: 'auditField.billable',

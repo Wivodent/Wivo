@@ -9,7 +9,7 @@ import {
   buildFlow, nodeStates, reconcileFlow, setNodePeople, splitNode, withProgress, flowPayload, nodesFromRows,
   type FlowNode, type FlowSteps, type ItemStep,
 } from './flow'
-import { barGroup, barOwnSteps, barSteps, rejoinBar } from './frameworkFlow'
+import { barGroup, barOnInNodes, barOwnSteps, barSteps, barsOffTheirSteps, rejoinBar, rejoinBars } from './frameworkFlow'
 import { proposeStepDues, withProposedDues } from '../schedule/stepDue'
 
 const ORDER = ['disain', 'raamidisain', 'freesimine', 'kihtimine', 'glasuur', 'valmis']
@@ -163,6 +163,46 @@ describe('rejoinBar: an existing job (§7.3)', () => {
       'kihtimine:B+C+X', 'glasuur:B+C+X', 'valmis:B+C+X',
     ])
     expect(out.slice(0, 2).every(n => n.doneAt)).toBe(true)
+  })
+})
+
+describe('"The bar\'s items changed: update the steps" on the job page (§7.3)', () => {
+  const ITEMS = [{ id: 'B', type: 'b' }, { id: 'C', type: 'c' }, { id: 'X', type: 'x' }]
+  const saved = (): FlowNode[] => buildFlow(barSteps(example(), [BAR], ORDER), CASE, ORDER).map((n, i) => ({
+    ...n, id: `r${i}`, rowId: `r${i}`, group: `r${i}`, ...(i < 3 ? { doneAt: '2026-12-02' } : {}),
+  }))
+
+  it('the items a bar\'s nodes share: its items as the steps were made', () => {
+    expect(barOnInNodes(saved(), 'X')).toEqual(['B', 'C'])
+  })
+  it('nothing changed: nothing to update; a job without nodes, or a bar on no item: nothing', () => {
+    expect(barsOffTheirSteps(saved(), [BAR])).toEqual([])
+    expect(barsOffTheirSteps([], [BAR])).toEqual([])
+    expect(barsOffTheirSteps(saved(), [{ barId: 'X', memberIds: [] }])).toEqual([])
+    expect(rejoinBars(saved(), ITEMS, [BAR], ORDER, () => [])).toBeNull()
+  })
+  it('an item taken off (saved in Edit job): asked; updated, it leaves the shared nodes not done, and then nothing is asked', () => {
+    const nodes = saved()
+    const now = { barId: 'X', memberIds: ['C'] }
+    expect(barsOffTheirSteps(nodes, [now])).toEqual([{ ...now, wasOn: ['B', 'C'] }])
+    const steps = rejoinBars(nodes, ITEMS, [now], ORDER, () => [])!
+    const out = withProgress(buildFlow(steps, CASE, ORDER), nodes)
+    expect(label(out).filter(l => l.startsWith('kihtimine'))).toEqual(['kihtimine:B', 'kihtimine:C+X'])
+    expect(barsOffTheirSteps(out, [now])).toEqual([])
+  })
+  it('a shared node already done is never a reason to ask (it is never changed)', () => {
+    const nodes = saved().map(n => (n.itemIds.length === 3 ? { ...n, doneAt: '2026-12-03' } : n))
+    expect(barsOffTheirSteps(nodes, [{ barId: 'X', memberIds: ['C'] }])).toEqual([])
+  })
+  it('a new bar made in Edit job (no node yet): asked; its own steps from ownOf, then its items\' later nodes', () => {
+    const plain: FlowSteps = { C: example().C, B: example().B, X: { type: 'x', steps: [] } }
+    const nodes = buildFlow(plain, CASE, ORDER).map((n, i) => ({ ...n, id: `r${i}`, rowId: `r${i}`, group: `r${i}` }))
+    expect(barsOffTheirSteps(nodes, [BAR]).map(b => b.barId)).toEqual(['X'])
+    const steps = rejoinBars(nodes, ITEMS, [BAR], ORDER, id => (id === 'X' ? st(['raamidisain', 'freesimine']) : []))!
+    expect(label(withProgress(buildFlow(steps, CASE, ORDER), nodes))).toEqual([
+      'disain:B', 'disain:C', 'raamidisain:X', 'freesimine:C', 'freesimine:X',
+      'kihtimine:B+C+X', 'glasuur:B+C+X', 'valmis:B+C+X',
+    ])
   })
 })
 
