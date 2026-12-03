@@ -215,3 +215,44 @@ describe('Edit job: a shared framework on an existing job (docs/PLAN-FRAMEWORK.m
     expect(src).not.toContain('bars: false')
   })
 })
+
+describe('"Make one bar" on a job made before bars (docs/PLAN-FRAMEWORK.md §10)', async () => {
+  const { MakeOneBarOffer, BarPriceLine } = await import('./FrameworkEditParts')
+  const { oneBarOffers, proposeOneBar, itemName } = await import('./makeOneBar')
+  const types = [...TYPES, { nimi: 'Titanium bar', hex: '#555', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas' }] as WorkType[]
+  const options = [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 450, kulu: 0, yhik: 'too' as const }]
+  const kase = startCaseOf(EDIT_JOBS.oneBar, types)
+  const offers = oneBarOffers(kase, types, options)
+
+  it('the job page: Metal bar on 2 items, the items named, [Make one bar], and that nothing changes until Save', () => {
+    const html = renderToStaticMarkup(<MakeOneBarOffer kase={kase} offers={offers} where="page" onMake={() => {}} />)
+    expect(html).toContain('data-make-one-bar')
+    const items = kase.items.map(itemName).join(', ')
+    expect(items).toMatch(/15–13, .* 12, 11$/)
+    expect(html).toContain(t('framework.oneBarOffer', { option: 'Metal bar', n: 2, items, type: 'Titanium bar' }).replace(/'/g, '&#x27;'))
+    expect(html).toContain(t('framework.makeOneBar'))
+    expect(html).toContain(t('framework.oneBarHintPage'))
+    // No offer: nothing at all.
+    expect(renderToStaticMarkup(<MakeOneBarOffer kase={kase} offers={[]} where="edit" onMake={() => {}} />)).toBe('')
+  })
+
+  it('Edit job with the bar proposed: the board shows one bar, the price line "Now … As one bar …" with Use the new price', async () => {
+    const next = proposeOneBar(kase, offers[0]).state
+    const html = renderToStaticMarkup(
+      <JobCaseEditor state={newJobStateFrom({ case: next })} patch={() => {}} jobFinish={finish} lockedTypes={kase.items.map(i => i.id)} />,
+    )
+    expect(html.match(/aria-pressed="false"[^>]*class="flex items-center gap-2 rounded-full/g)?.length ?? 0).toBe(3)
+    const { barPriceChanges } = await import('./frameworkEdit')
+    const changes = barPriceChanges(kase, next, { workTypes: types, materialPrices: {}, hambaHind: 0, kiirtooKordaja: 1.5, designFee: 0, mudeliHind: 0, options })
+    const line = renderToStaticMarkup(<BarPriceLine changes={changes} invoiceNumber={null} onUse={() => {}} onBill={() => {}} />)
+    const { barPriceLineText } = await import('./FrameworkEditParts')
+    expect(changes[0]).toMatchObject({ before: 900, after: 720, fromOption: { name: 'Metal bar', items: 2 } })
+    expect(line).toContain(barPriceLineText(changes[0]))
+    expect(barPriceLineText(changes[0])).toMatch(/Metal bar .*900[.,]00.*Titanium bar 15–11.*720[.,]00/)
+    expect(line).toContain(t('framework.useNewPrice'))
+    // On an invoice and lower: the credit note, no Use the new price.
+    const billed = renderToStaticMarkup(<BarPriceLine changes={changes} invoiceNumber="2026-041" onUse={() => {}} onBill={() => {}} />)
+    expect(billed).toContain('data-bar-credit')
+    expect(billed).not.toContain(t('framework.useNewPrice'))
+  })
+})

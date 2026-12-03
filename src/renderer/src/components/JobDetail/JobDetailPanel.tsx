@@ -37,7 +37,8 @@ import { useFlowLabels } from '../flow/useFlowLabels'
 import {
   barChanges, barLabel, barPriceChanges, differenceRevision, doneBarAsk, jobInvoice, newBarInstead, type DoneBar,
 } from './frameworkEdit'
-import { BarPriceLine, DoneBarDialog, OldBarLeftDialog, OldBuildNotice, type DoneBarAnswer } from './FrameworkEditParts'
+import { BarPriceLine, DoneBarDialog, MakeOneBarOffer, OldBarLeftDialog, OldBuildNotice, type DoneBarAnswer } from './FrameworkEditParts'
+import { oneBarOffers, proposeOneBar, type OneBarOffer } from './makeOneBar'
 import {
   CASE_COLUMNS, addedItems, caseChanged, formFromJob, formWithCase, jobEditChanges, newJobInput, rebaseCase, startCaseOf,
   type EditStart,
@@ -599,8 +600,13 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // The price each item has in Case details: as the job's client pays it.
   const priceBook = useWizardPriceBook({ orderSource: form.order_source ?? null, customer: form.customer_id ?? null })
 
-  /** Edit the job as it stands now. */
-  const startEditing = useCallback(() => {
+  /**
+   * Edit the job as it stands now. With an offer ("Make one bar",
+   * docs/PLAN-FRAMEWORK.md §10): the bar is proposed in the opened case, over
+   * the case as stored (`caseStart`), so the edit shows it as a change and
+   * nothing is saved until Save.
+   */
+  const startEditing = useCallback((offer?: OneBarOffer) => {
     if (!job) return
     const f = formFromJob(job)
     const k = startCaseOf(job, wt.types)
@@ -608,6 +614,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     setForm(f)
     editStart.current = { row: job, form: f, kase: k }
     openCase(k, job.work_items ?? [])
+    if (offer) setCase(c => proposeOneBar(c, offer).state)
     setCopying(false)
     setConflict(null)
     setSaveError(null)
@@ -616,7 +623,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     setDoneAsk(null)
     setOldBarLeft(null)
     setEditing(true)
-  }, [job, wt.types, openCase])
+  }, [job, wt.types, openCase, setCase])
 
   // Auto-price mode: on for new jobs OR existing jobs with no price set
   const hindAutoRef = useRef(false)
@@ -763,6 +770,11 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
     ? calcProduction(hambad, liveForm.materjal, settings.materialPrices)
     : 0)
   const hasCalc = prodPrice > 0 || settings.designFee > 0
+
+  /** "Make one bar" on the job page (§10): items of the stored job carrying the framework option. */
+  const pageOneBars = useMemo(() => (job && canEdit
+    ? oneBarOffers(startCaseOf(job, wt.types), wt.types, settings.tooValikud)
+    : []), [job, canEdit, wt.types, settings.tooValikud])
 
   /** The job's nodes as stored: a bar's own steps done or not (§8.2). */
   const storedNodes = useMemo(() => {
@@ -1046,6 +1058,10 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
               />
               {/* The chosen options and who makes each (sql/130). */}
               {!activeRev && <OptionDoers job={job} className="mx-5 mt-3 px-5 py-3 bg-bg-card rounded-xl" />}
+              {/* Items carrying the framework option: "Make one bar" opens Edit job with the bar proposed (docs/PLAN-FRAMEWORK.md §10). */}
+              {!activeRev && pageOneBars.length > 0 && (
+                <MakeOneBarOffer kase={startCaseOf(job, wt.types)} offers={pageOneBars} where="page" onMake={o => startEditing(o)} className="mx-5 mt-3" />
+              )}
               {/* At the last stage and still at the lab: send it (and tell the client, if it is an order). */}
               {!activeRev && <div className="mx-5 mt-3 flex justify-end empty:hidden"><MarkSentButton job={job} /></div>}
               {/* Sent: Received, or a delivery problem until it is resolved (sql/145). */}
@@ -1471,6 +1487,11 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             <h3 className="text-lg font-bold text-page-ink">{t('jobEdit.workTitle')}</h3>
             {/* A bar an older build left wrong (docs/PLAN-FRAMEWORK.md §9.3): shown, mended only by Fix the bar. */}
             {job && !copying && <OldBuildNotice kase={kase} onFix={() => setCase(k => settleFrameworks(k))} />}
+            {/* Items carrying the framework option (docs/PLAN-FRAMEWORK.md §10): proposed here, saved only with Save. */}
+            {job && !copying && (
+              <MakeOneBarOffer kase={kase} offers={oneBarOffers(kase, wt.types, settings.tooValikud)} where="edit"
+                onMake={o => setCase(k => proposeOneBar(k, o).state)} />
+            )}
             <JobCaseEditor
               key={editKey}
               state={caseWiz}

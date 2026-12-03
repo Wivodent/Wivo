@@ -10,7 +10,10 @@
  *     the new price]; on an invoice, [Bill the difference] or the invoice
  *     named for a credit note. Never applied by itself;
  *   - OldBuildNotice: "The bar was changed in an older version of Wivo: …"
- *     with [Fix the bar].
+ *     with [Fix the bar];
+ *   - MakeOneBarOffer: "Metal bar is on 2 items (Crown 12, Crown 11): they
+ *     can share one bar" with [Make one bar] (§10, makeOneBar.ts), on the
+ *     job page and in Edit job.
  */
 import { useState } from 'react'
 import { format } from 'date-fns'
@@ -19,6 +22,7 @@ import type { CaseState } from '@shared/case'
 import { dateLocale, intlLocale, t } from '@/lib/i18n'
 import { Ask, PRIMARY, QUIET, SECONDARY } from '../NewJobWizard/case/FrameworkDialog'
 import { barLabel, oldBuildProblems, oldBuildText, priceDifference, type BarPriceChange, type DoneBar } from './frameworkEdit'
+import { itemName, type OneBarOffer } from './makeOneBar'
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(n)
 
@@ -68,6 +72,13 @@ export function OldBarLeftDialog({ onAnswer }: { onAnswer: (a: 'remove' | 'keep'
 
 /** One bar's price line in words: "Titanium bar 15–11: 600 € → 720 € (5 → 6 units)". */
 export function barPriceLineText(c: BarPriceChange): string {
+  // "Make one bar" (§10): what the option cost on its items, and the one bar instead.
+  if (c.fromOption) {
+    return t('framework.oneBarPriceLine', {
+      option: c.fromOption.name, n: c.fromOption.items, before: money(c.before ?? 0),
+      bar: c.label, after: c.after === null ? t('framework.noPrice') : money(c.after),
+    })
+  }
   const side = (v: number | null, had: boolean) => (had ? (v === null ? t('framework.noPrice') : money(v)) : money(0))
   return t('framework.priceLine', {
     bar: c.label,
@@ -127,6 +138,36 @@ export function OldBuildNotice({ kase, onFix }: { kase: CaseState; onFix: () => 
         {[...new Set(problems.map(p => oldBuildText(kase, p)))].map(x => <li key={x}>{x}</li>)}
       </ul>
       <button type="button" className={`${SECONDARY} self-start`} onClick={onFix}>{t('framework.fixBar')}</button>
+    </div>
+  )
+}
+
+/**
+ * §10: items that carry the framework option, and a framework type standing
+ * for it: [Make one bar]. On the job page it opens Edit job with the bar
+ * proposed; in Edit job it proposes it there. Nothing is saved until Save.
+ * Nothing when there is no offer.
+ */
+export function MakeOneBarOffer({ kase, offers, where, onMake, className = '' }: {
+  kase: CaseState
+  offers: readonly OneBarOffer[]
+  where: 'page' | 'edit'
+  onMake: (offer: OneBarOffer) => void
+  className?: string
+}) {
+  if (offers.length === 0) return null
+  const names = (o: OneBarOffer) => o.itemIds.map(id => kase.items.find(i => i.id === id)).filter(i => !!i).map(i => itemName(i!)).join(', ')
+  return (
+    <div className={`card p-4 flex flex-col gap-2 border border-sky-300 ${className}`} data-make-one-bar="">
+      {offers.map(o => (
+        <div key={`${o.option}:${o.itemIds.join(',')}`} className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-ink flex-1 min-w-[14rem]">
+            {t('framework.oneBarOffer', { option: o.optionName, n: o.itemIds.length, items: names(o), type: o.typeName })}
+          </p>
+          <button type="button" className={SECONDARY} onClick={() => onMake(o)}>{t('framework.makeOneBar')}</button>
+        </div>
+      ))}
+      <p className="text-xs text-ink-soft">{t(where === 'page' ? 'framework.oneBarHintPage' : 'framework.oneBarHintEdit')}</p>
     </div>
   )
 }

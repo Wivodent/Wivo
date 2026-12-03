@@ -735,6 +735,27 @@ tool (docs/RELEASE.md §6a) when a clinic starts using bars; §16, question 6.
 - A job whose items carry the option and the clinic has no framework type:
   nothing is offered.
 
+Built (step 7): JobDetail/makeOneBar.ts (pure) `oneBarOffers(kase, types,
+options)`: per option the items carry, `frameworkTypeFor` names the type;
+the items that carry it and can be on a bar (`canBeOnBar`, not already on
+one) are grouped by jaw, and a jaw with two or more is one offer (items on
+both jaws: one offer per jaw, never one bar across them). `proposeOneBar` is
+`makeBar(kase, type, items, { option })`. The job page shows "Metal bar is on
+2 items (Implant bridge 15–13, Crown 12, 11). They can share one bar of
+Titanium bar, priced once." with [Make one bar] (with Edit jobs), which opens
+Edit job (`startEditing(offer)`: `openCase` with the stored case, then the
+bar applied with `setCase`, so `caseStart` stays the stored case); Edit job
+shows the same offer above the work. The price: `barPriceChanges` knows a bar
+made in this edit on items that carried its type's option (`fromOption`) and
+says "Now: Metal bar on 2 items, 900 €. As one bar (Titanium bar 15–11):
+720 €." under the price; "Now" is the option's lines on those items
+(`optionLines`, the rush as on the job), so it equals the job's quote before
+minus after. [Use the new price] / [Bill the difference] / the credit note
+are §8.3's (`BarPriceLine`, `differenceRevision`: "Made one bar: Metal bar on
+2 items → Titanium bar 15–11"). Steps: the job page's "update the steps"
+(§7.3, a bar with no node). The repricer is unchanged and proved never to
+convert (makeOneBar.test.ts).
+
 ---
 
 ## 11. Network orders: version 4 (sql/191)

@@ -19,9 +19,11 @@
  * question is about the order the person is changing (not a medical device).
  */
 import {
-  barIds, barsOf, frameworkProblems, isFramework, membersOf, newItemId, teethLabel, teethOf,
+  barIds, barOf, barsOf, frameworkProblems, isFramework, membersOf, newItemId, teethLabel, teethOf,
   type CaseItem, type CaseState, type FrameworkProblem,
 } from '@shared/case'
+import { frameworkTypes } from '@shared/pricing/workTypes'
+import { optionLines } from '@shared/pricing/workOptions'
 import type { FlowNode } from '@shared/workflow/flow'
 import { quoteItemOf, quoteJob } from '@shared/pricing/quote'
 import type { PriceBook } from '@shared/pricing/priceBook'
@@ -123,6 +125,12 @@ export interface BarPriceChange {
   unitsAfter: number
   spanBefore: string
   spanAfter: string
+  /**
+   * "Make one bar" (§10): a bar made in this edit on items that carried the
+   * option its type stands for. `before` is then what that option cost on
+   * those items ("Now: Metal bar on 2 items, 400 €"), not a bar's price.
+   */
+  fromOption?: { name: string; items: number }
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -143,6 +151,18 @@ export function barPriceChanges(start: CaseState, kase: CaseState, book: PriceBo
   for (const id of ids) {
     const b = start.items.find(i => i.id === id && isFramework(i)) ?? null
     const a = kase.items.find(i => i.id === id && isFramework(i)) ?? null
+    const converted = !b && a ? convertedFrom(start, kase, a, book) : null
+    if (converted) {
+      const after = barPrice(a!, book, opts)
+      const before = optionCost(converted.items, converted.option, book, opts)
+      if (before === after) continue
+      out.push({
+        barId: id, label: barLabel(a!), before, after,
+        unitsBefore: 0, unitsAfter: teethOf(a!).length, spanBefore: '—', spanAfter: teethLabel(teethOf(a!)),
+        fromOption: { name: converted.name, items: converted.items.length },
+      })
+      continue
+    }
     const before = b ? barPrice(b, book, opts) : 0
     const after = a ? barPrice(a, book, opts) : 0
     if (before === after) continue
@@ -156,6 +176,41 @@ export function barPriceChanges(start: CaseState, kase: CaseState, book: PriceBo
   return out
 }
 
+/**
+ * A bar new in this edit whose type stands for an option (raamValik) that
+ * items carried when the job opened and carry no more ("Make one bar", §10):
+ * those items as they opened (on this bar, or taken off every bar and
+ * counted on the first such bar), the option and its name; null otherwise.
+ */
+function convertedFrom(start: CaseState, kase: CaseState, bar: CaseItem, book: PriceBook): { items: CaseItem[]; option: string; name: string } | null {
+  const type = frameworkTypes(book.workTypes).find(t => t.nimi === bar.too)
+  const option = type?.raamValik
+  if (!option) return null
+  const holds = (i: CaseItem) => Object.values(i.valikud ?? {}).some(ids => Array.isArray(ids) && ids.includes(option))
+  const newBarsOfOption = barsOf(kase).filter(x => x.too === bar.too && !start.items.some(i => i.id === x.id))
+  const first = newBarsOfOption[0]?.id === bar.id
+  const items = start.items.filter(was => {
+    if (isFramework(was) || !holds(was)) return false
+    const now = kase.items.find(i => i.id === was.id)
+    if (!now || holds(now)) return false
+    const on = barOf(kase, now.id)
+    return on ? on.id === bar.id : first
+  })
+  if (items.length === 0) return null
+  return { items, option, name: book.options?.find(o => o.id === option)?.nimi?.trim() || option }
+}
+
+/**
+ * What one option cost on these items: its lines as the quote adds them
+ * (optionLines: the option's price, or the item's type's own, per item or per
+ * tooth), the rush on them as on the job. Read from the option itself, so an
+ * item whose own work has no price still shows what its option cost.
+ */
+function optionCost(items: readonly CaseItem[], option: string, book: PriceBook, opts: { rush?: boolean }): number {
+  const sum = items.reduce((s, i) => s + optionLines(i, book.options, book.workTypes).filter(l => l.id === option).reduce((x, l) => x + l.price, 0), 0)
+  return round2(opts.rush && sum > 0 ? sum * book.kiirtooKordaja : sum)
+}
+
 /** What the bars' price lines add up to: after − before (an unpriced side counts as nothing). */
 export const priceDifference = (changes: readonly BarPriceChange[]): number =>
   round2(changes.reduce((s, c) => s + (c.after ?? 0) - (c.before ?? 0), 0))
@@ -167,7 +222,9 @@ export const priceDifference = (changes: readonly BarPriceChange[]): number =>
  * pay for anyone (`taspidev: false`), the note naming the change.
  */
 export function differenceRevision(changes: readonly BarPriceChange[], at: { id: string; ts: string; today: string; doneStageKey: string }): Revision {
-  const note = changes.map(c => t('framework.billNote', { from: c.spanBefore, to: c.spanAfter })).join('; ')
+  const note = changes.map(c => (c.fromOption
+    ? t('framework.oneBarBillNote', { option: c.fromOption.name, n: c.fromOption.items, bar: c.label })
+    : t('framework.billNote', { from: c.spanBefore, to: c.spanAfter }))).join('; ')
   return {
     id: at.id, ts: at.ts, note, price: priceDifference(changes),
     status: at.doneStageKey, valmis_kuupaev: at.today, taspidev: false,

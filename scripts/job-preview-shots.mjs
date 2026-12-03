@@ -109,6 +109,10 @@ const SHOTS = [
       save.click()
       for (let i = 0; i < 30; i++) { if (document.querySelector('[data-framework-ask="framework-done"]')) return true; await new Promise(r => setTimeout(r, 100)) }
       return false` },
+  // "Make one bar" (docs/PLAN-FRAMEWORK.md §10; ?job=oneBar, Metal bar on two items): the offer on the job page, then Edit job
+  // with the bar proposed and the price before and after under the price (nothing saved).
+  { name: 'framework-make-one-bar-page', query: '?job=oneBar&theme=hele', steps: [] },
+  { name: 'framework-make-one-bar', query: '?job=oneBar&theme=hele', steps: [/^Make one bar$/], size: [1920, 1080], full: 'form[data-job-edit]' },
   { name: 'framework-fix', query: '?job=framework&bar=damaged&theme=hele', steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]' },
   { name: 'framework-steps-off', query: '?job=framework&bar=unticked&theme=hele', steps: [] },
   { name: 'framework-steps-updated', query: '?job=framework&bar=unticked&theme=hele', steps: ['Update the steps'], size: [1280, 900] },
