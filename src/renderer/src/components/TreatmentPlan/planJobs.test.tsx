@@ -122,7 +122,7 @@ describe('"Make jobs" on the accepted plan (step 9)', () => {
 
 describe('the list of jobs at the scan visit', () => {
   const props = {
-    visitSeq: 2, made: [], otherDraft: false, checked: new Set<number>(), canJoin: false,
+    visitSeq: 2, made: [], checked: new Set<number>(), canJoin: false,
     onCheck: () => {}, onJoin: () => {}, onSplit: () => {}, onOpen: () => {}, onClose: () => {},
     groups: [
       { lines: [{ name: 'Implant', teeth: [36], material: null, shade: null, shadeLater: false }, { name: 'Bridge', teeth: [35, 36, 37], material: 'Zirconia', shade: 'A2', shadeLater: false }],
@@ -143,18 +143,16 @@ describe('the list of jobs at the scan visit', () => {
     expect(words).toContain(t('plan.partnerNamed', { name: 'Dentiks' }))
     expect(words).toContain(t('plan.labNoteIs', { note: 'contact light' }))
     expect(words).toContain('17:00')
-    expect(html).not.toContain('data-plan-jobs-other-draft')
     // Nothing about money in the list.
     expect(words).not.toMatch(/€/)
   })
 
-  it('join needs two picked jobs of one maker; another job\'s draft in Add Job is said first', () => {
+  it('join needs two picked jobs of one maker', () => {
     expect(renderToStaticMarkup(<PlanJobsList {...props} />)).toMatch(/<button[^>]*disabled=""[^>]*data-plan-jobs-join/)
     const mixed = renderToStaticMarkup(<PlanJobsList {...props} checked={new Set([0, 1])} canJoin={false} />)
     expect(mixed).toContain('data-plan-jobs-cannot-join')
     const ok = renderToStaticMarkup(<PlanJobsList {...props} checked={new Set([0, 2])} canJoin />)
     expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*data-plan-jobs-join/)
-    expect(renderToStaticMarkup(<PlanJobsList {...props} otherDraft />)).toContain('data-plan-jobs-other-draft')
   })
 
   it('the jobs made from the visit, with their numbers', () => {

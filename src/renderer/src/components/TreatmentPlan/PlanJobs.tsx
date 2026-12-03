@@ -16,7 +16,7 @@
  */
 import { useMemo, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import { AlertTriangle, ArrowRight, Combine, Hammer, Split, X } from 'lucide-react'
+import { ArrowRight, Combine, Hammer, Split, X } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import { teethLabel } from '@shared/case'
 import type { PublicService } from '@shared/portal/publicService'
@@ -30,8 +30,6 @@ import { useWorkTypes } from '@/stores/useSettings'
 import { usePartnerOrgs, type ShareSpec } from '../../hooks/usePartners'
 import { useLinkPlanJob } from '../../hooks/useTreatmentPlans'
 import { NewJobWizard } from '../NewJobWizard/NewJobWizard'
-import { readDraft } from '../NewJobWizard/state/draft'
-import { isBlankDraft } from '../NewJobWizard/state/useNewJobWizard'
 import { describeError } from '../Patients/errors'
 import type { ItemDraft } from './planDraft'
 import type { PlanStepRow } from './planBoardRows'
@@ -51,8 +49,6 @@ export interface PlanJobsListProps {
   visitSeq: number
   groups: JobGroupView[]
   made: MadeJobView[]
-  /** Add Job holds another job's unfinished draft: it opens first. */
-  otherDraft: boolean
   checked: ReadonlySet<number>
   /** The checked groups can be one job (one maker). */
   canJoin: boolean
@@ -81,11 +77,6 @@ export function PlanJobsList(p: PlanJobsListProps) {
       </div>
       <p className="text-xs text-ink-muted">{t('plan.makeJobsNote')}</p>
       {someChecked && !p.canJoin && <p className="text-xs font-medium text-amber-800 dark:text-amber-200" data-plan-jobs-cannot-join>{t('plan.joinOneMaker')}</p>}
-      {p.otherDraft && (
-        <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-plan-jobs-other-draft>
-          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" /> {t('plan.otherDraft')}
-        </p>
-      )}
       {p.groups.length === 0 && p.made.length === 0 && <p className="text-sm text-ink-muted">{t('plan.noJobsHere')}</p>}
       <ol className="space-y-2">
         {p.groups.map((g, i) => (
@@ -221,16 +212,13 @@ export function PlanJobs({ patient, planId, visit, board, items, services, close
     lines: [...linked].filter(([, j]) => j === job).map(([id]) => byId.get(id)).filter((i): i is ItemDraft => !!i).map(lineOf),
   }))
   const pickedGroups = [...checked].filter(i => i < groups.length).map(i => groups[i])
-  const keys = new Set(groups.map(g => seedOf(g).key))
-  const draft = readDraft()
-  const otherDraft = !!draft && !isBlankDraft(draft.state) && !(draft.state.seedKey && keys.has(draft.state.seedKey))
 
   const afterCreate = (job: Job, seedKey: string | undefined): Promise<string | null> =>
     linkAfterCreate({ seed: open, jobId: job.id, seedKey, link: stepIds => link.mutateAsync({ stepIds, jobId: job.id, planId }) })
 
   return (
     <>
-      <PlanJobsList visitSeq={visit.seq} groups={views} made={made} otherDraft={otherDraft} checked={checked}
+      <PlanJobsList visitSeq={visit.seq} groups={views} made={made} checked={checked}
         canJoin={canJoinJobs(here, pickedGroups)}
         onCheck={i => setChecked(c => { const n = new Set(c); if (n.has(i)) n.delete(i); else n.add(i); return n })}
         onJoin={() => { setGroups(joinJobGroups(groups, [...checked])); setChecked(new Set()) }}

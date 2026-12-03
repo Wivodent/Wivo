@@ -38,6 +38,8 @@ import { WizardLinksContext } from './ui/ChangeTypeLink'
 import { shareJob, shareSpecProblem, type ShareSpec } from '@/hooks/usePartners'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
+import { clearDraft, draftOfSeed, listDrafts } from './state/draft'
+import { DraftPicker } from './DraftPicker'
 
 export interface NewJobWizardProps {
   /** App renders <AnimatePresence>{open && <NewJobWizard …/>}</AnimatePresence>. */
@@ -61,9 +63,9 @@ export interface NewJobWizardProps {
    * A treatment plan's job at the scan visit (docs/PLAN-TREATMENT-PLAN.md
    * 8.4): the case it starts with (Add Job's CaseState from the plan's
    * items), the description (the doctor's notes for the lab), the case items
-   * whose shade must be chosen here, and the group's key. A draft of the same
-   * key resumes; a blank draft gives way; another job's draft is not
-   * overwritten (it opens as it was; "Start over" gives this job).
+   * whose shade must be chosen here, and the group's key. The drafts list is
+   * skipped: the draft of the same key resumes, otherwise a new draft starts
+   * (2.4.2: one draft per case; another job's draft is never opened instead).
    */
   initialCase?: CaseState
   initialDescription?: string
@@ -83,10 +85,40 @@ export interface NewJobWizardProps {
   afterCreate?: (job: Job, seedKey: string | undefined) => Promise<string | null>
 }
 
-export function NewJobWizard({
+/**
+ * Add Job opens on the drafts kept on this computer, when there are any
+ * (2.4.2): continue one, or start a new job with a draft of its own. One draft
+ * per case, never two cases in one.
+ *
+ * A treatment plan's job (seedKey) skips the list: the draft of the same plan
+ * job resumes when there is one, otherwise a new draft starts; another case's
+ * draft is never opened in its place.
+ */
+export function NewJobWizard(props: NewJobWizardProps): JSX.Element | null {
+  const [drafts, setDrafts] = useState(() => listDrafts())
+  const [choice, setChoice] = useState<{ id: string | null } | null>(() =>
+    props.seedKey ? { id: draftOfSeed(props.seedKey)?.id ?? null }
+      : drafts.length > 0 ? null : { id: null })
+  if (!props.open) return null
+  if (!choice) {
+    return (
+      <DraftPicker drafts={drafts} patientId={props.initialPatient?.patientId ?? null}
+        onContinue={id => setChoice({ id })} onNew={() => setChoice({ id: null })} onClose={props.onClose}
+        onDelete={id => {
+          clearDraft(id)
+          const left = listDrafts()
+          setDrafts(left)
+          if (left.length === 0) setChoice({ id: null })
+        }} />
+    )
+  }
+  return <NewJobWizardBody {...props} draftId={choice.id} />
+}
+
+function NewJobWizardBody({
   open, initialDate, onClose, onCreated, onOpenWorkType, initialPatient, initialTeeth,
-  initialCase, initialDescription, requireShade, seedKey, initialShare, afterCreate,
-}: NewJobWizardProps): JSX.Element | null {
+  initialCase, initialDescription, requireShade, seedKey, initialShare, afterCreate, draftId,
+}: NewJobWizardProps & { draftId: string | null }): JSX.Element | null {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
   const { stages } = usePipeline()
@@ -118,7 +150,9 @@ export function NewJobWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDate, initialPatient, initialTeeth, initialCase, initialDescription, requireShade, seedKey])
 
-  const wizard = useNewJobWizard(init)
+  const wizard = useNewJobWizard(init, draftId)
+  /** A close whose draft could not be saved was refused once, with a word; the next one closes. */
+  const closeWarned = useRef(false)
   // An update restart waits for typed-in work (lib/restartGuard).
   useHoldRestart(wizard.isDirty)
 
@@ -231,7 +265,12 @@ export function NewJobWizard({
     // Close (the button, Escape, a click beside the sheet) keeps what was
     // typed: the draft is saved and comes back on the next open, where its
     // banner offers "Start over". Nothing is asked.
-    if (wizard.isDirty) wizard.saveDraft()
+    // A draft that could not be saved is said, and the first close stops there
+    // (2.4.2): closing would lose what was typed without a word.
+    if (wizard.isDirty && !wizard.saveDraft() && !closeWarned.current) {
+      closeWarned.current = true
+      return
+    }
     onClose()
   }, [createJob.isPending, wizard, onClose])
 

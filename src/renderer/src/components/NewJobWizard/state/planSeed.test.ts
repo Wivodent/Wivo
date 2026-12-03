@@ -20,7 +20,7 @@ const PLAN: NewJobStateInit = {
   case: { items: [{ id: 'e21', too: 'Kroon', hambad: '21,22', restoration: 'crown', shade: { base: 'A2' } }], missing: [] },
   description: 'contact light', requireShade: [], seedKey: 'plan:plan-1:v2:e21', deadline: '2027-03-25', time: '17:00',
 }
-const draftOf = (state: ReturnType<typeof createEmptyNewJobState>) => ({ v: 4 as const, savedAt: '2026-12-02T10:00:00Z', state })
+const draftOf = (state: ReturnType<typeof createEmptyNewJobState>) => ({ id: 'draft-1', v: 4 as const, savedAt: '2026-12-02T10:00:00Z', state })
 
 describe('Add Job from a plan: what it opens with', () => {
   it('no draft: the plan\'s job, not marked as restored', () => {
@@ -31,6 +31,9 @@ describe('Add Job from a plan: what it opens with', () => {
     expect(o.state.description).toBe('contact light')
     expect([o.state.deadline, o.state.time]).toEqual(['2027-03-25', '17:00'])
     expect(o.state.seedKey).toBe(PLAN.seedKey)
+    // A draft of its own (2.4.2), never another case's.
+    expect(o.id).toBeTruthy()
+    expect(o.id).not.toBe('draft-1')
   })
 
   it('a blank draft gives way to the plan\'s job', () => {
@@ -48,6 +51,8 @@ describe('Add Job from a plan: what it opens with', () => {
     expect(o.state.deadline).toBe('2027-03-24')
     expect(o.state.notes).toBe('my edit')
     expect(o.seededDeadline).toBeNull()
+    // It keeps writing to its own draft.
+    expect(o.id).toBe('draft-1')
   })
 
   it('another job\'s draft (another patient, or the same patient\'s own) is not overwritten: no case, deadline or patient from the plan', () => {
@@ -75,5 +80,8 @@ describe('Add Job from a plan: what it opens with', () => {
     expect(shell.indexOf('await createJob.mutateAsync')).toBeLessThan(shell.indexOf('await afterCreate(job, madeSeed)'))
     // The plan's partner only on the plan's own job.
     expect(shell).toContain('const seededHere = !!seedKey && wizard.state.seedKey === seedKey')
+    // 2.4.2 one draft per case: a plan's job skips the drafts list and opens its own draft, or a new one.
+    expect(shell).toContain('props.seedKey ? { id: draftOfSeed(props.seedKey)?.id ?? null }')
+    expect(wiz).toContain('openingState(draftId ? readDraft(draftId) : null, types, init)')
   })
 })
