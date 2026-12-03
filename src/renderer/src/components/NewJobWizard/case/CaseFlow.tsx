@@ -3,6 +3,10 @@
  * Built from the items as they are added (useCaseFlow); a node opens its
  * editor (doer, skip, add a step after, do together with…, split). Read only
  * in the review (A4). The phone draws it as a list.
+ *
+ * Each step's due date (sql/190): proposed from the job's due date and shown
+ * on the node; the editor sets one by hand. `dueOnly`: step 3, where the flow
+ * is otherwise read only, a node opens the date alone.
  */
 import { useCallback, useId, useState } from 'react'
 import type { CaseItem } from '@shared/case'
@@ -14,7 +18,7 @@ import { useFlowLabels, flowItemsOf } from '@/components/flow/useFlowLabels'
 import { t } from '@/lib/i18n'
 
 export function CaseFlow({
-  items, nodes, steps, onSteps, defaultPeople, readOnly, list, rebuild,
+  items, nodes, steps, onSteps, defaultPeople, readOnly, list, rebuild, proposed, dueOnly, now,
 }: {
   items: readonly CaseItem[]
   nodes: readonly FlowNode[]
@@ -26,6 +30,11 @@ export function CaseFlow({
   list?: boolean
   /** A rebuild that would drop edits made by hand: asked here (useCaseFlow). */
   rebuild?: FlowRebuildOffer | null
+  /** What the proposal gives each step (useCaseFlow): the editor offers the date. */
+  proposed?: ReadonlyMap<string, string | null>
+  /** Only the dates can be changed here. */
+  dueOnly?: boolean
+  now?: Date
 }) {
   const { labels, people, stageKeys } = useFlowLabels()
   const [open, setOpen] = useState<{ id: string; at: DOMRect } | null>(null)
@@ -34,10 +43,10 @@ export function CaseFlow({
   const flowItems = flowItemsOf(items)
   if (items.length === 0) return <p className="text-base text-ink-muted">{t('flow.empty')}</p>
   if (nodes.length === 0) return <p className="text-base text-ink-muted">{t('flow.noSteps')}</p>
-  const edit = readOnly || !onSteps ? undefined : (n: FlowNode, at: DOMRect) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at }))
+  const edit = (readOnly && !dueOnly) || !onSteps ? undefined : (n: FlowNode, at: DOMRect) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at }))
   const node = open ? nodes.find(n => n.id === open.id) ?? null : null
-  const merge = edit && onSteps ? (a: FlowNode, b: FlowNode) => onSteps(mergeNodes(steps, a, b)) : undefined
-  const split = edit && onSteps ? (n: FlowNode) => onSteps(splitNode(steps, n)) : undefined
+  const merge = edit && onSteps && !dueOnly ? (a: FlowNode, b: FlowNode) => onSteps(mergeNodes(steps, a, b)) : undefined
+  const split = edit && onSteps && !dueOnly ? (n: FlowNode) => onSteps(splitNode(steps, n)) : undefined
 
   const offer = rebuild && rebuild.lost.length > 0 ? rebuild : null
   const lostLine = (l: LostEdit) => {
@@ -73,12 +82,14 @@ export function CaseFlow({
         </div>
       )}
       {list
-        ? <FlowList nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} />
-        : <FlowGraph nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} selectedId={open?.id ?? null} />}
+        ? <FlowList nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} now={now} />
+        : <FlowGraph nodes={nodes} items={flowItems} labels={labels} onNode={edit} onMerge={merge} onSplit={split} selectedId={open?.id ?? null} now={now} />}
       {!readOnly && <p className="text-sm text-ink-muted">{t('flow.howSet')}</p>}
+      {dueOnly && proposed && proposed.size > 0 && <p className="text-sm text-ink-muted">{t('stepDue.wizardHelp')}</p>}
       {node && onSteps && (
         <FlowNodeEditor node={node} nodes={nodes} steps={steps} items={flowItems} labels={labels} people={people}
-          stageKeys={stageKeys} defaultPeople={defaultPeople} at={open!.at} onChange={onSteps} onClose={close} />
+          stageKeys={stageKeys} defaultPeople={defaultPeople} at={open!.at} onChange={onSteps} onClose={close}
+          due={{ proposed: proposed?.get(node.id) ?? null, only: dueOnly }} />
       )}
     </div>
   )

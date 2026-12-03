@@ -14,7 +14,8 @@ describe('what the job page shows', () => {
     expect(v.date.getDate()).toBe(4)
     expect(v.latest?.getDate()).toBe(8)
     expect(v.lateDays).toBe(2)
-    expect(v.basis).toEqual({ work: 2, lead: 0, usual: 1 })
+    expect(v.basis).toEqual({ work: 2, lead: 0, usual: 1, due: 0 })
+    expect(v.overdue).toBe(0)
   })
 
   it('no "at the latest" on the same day; not late before or on the due day', () => {
@@ -26,7 +27,13 @@ describe('what the job page shows', () => {
   it('nothing when no step is open (ready) or there is no row; "not enough history" for a step with nothing to go on', () => {
     expect(estimateView(null)).toEqual({ kind: 'none' })
     expect(estimateView(est({ open_steps: 0, estimate_at: null }))).toEqual({ kind: 'none' })
-    expect(estimateView(est({ unknown_steps: 1, estimate_at: null }))).toEqual({ kind: 'unknown' })
+    expect(estimateView(est({ unknown_steps: 1, estimate_at: null }))).toEqual({ kind: 'unknown', overdue: 0 })
+  })
+
+  it('sql/190: steps planned from their due dates, and the steps past their due date', () => {
+    const v = estimateView(est({ from_due: 2, overdue_steps: 1 }))
+    expect(v).toMatchObject({ kind: 'date', overdue: 1, basis: { work: 2, lead: 0, usual: 1, due: 2 } })
+    expect(estimateView(est({ unknown_steps: 1, estimate_at: null, overdue_steps: 2 }))).toEqual({ kind: 'unknown', overdue: 2 })
   })
 
   it('the board\'s warning is the days late, or 0', () => {

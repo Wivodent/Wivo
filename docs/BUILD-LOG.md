@@ -2710,3 +2710,183 @@ warning), workinghours-light / -contrast.
 7. An installed 2.4.2 against the test copy: Settings -> Materials shows the
    shown names; add one there, then open 2.4.3: it is on the one list. Change a
    price in 2.4.2: 2.4.3's connections, methods and machines are still there.
+
+## A due date per step (sql/190)
+
+**Built on `testing`. Migration sql/190 written, not applied.**
+
+- **What:** Kevin, 2026-12-03: each step of a job's flow can have its own due
+  date, proposed backwards from the job's due date, shown on the flow, the
+  board card and the phone, red when overdue; an overdue step moves the
+  ready-date estimate and tells the step's people and the owner once.
+- **Stored** (`job_stage`, sql/190): `due_at` (a moment, as `jobs.valmis_aeg`:
+  a date and an optional time, 17:00 when none is given, as Add Job does for
+  the job), `due_manual` (set by hand), `due_told_at` (the overdue notice
+  went). `job_stage` is still written only by database functions; the dates
+  are read with the job (`job_stage_select`), never by another clinic or a
+  partner organisation.
+- **The proposal** (pure, `shared/schedule/stepDue.ts`): each open step is due
+  when the earliest step after it on any of its items' paths must start; the
+  last step of a path at the job's due date. A step starts its expected time
+  before it is due, in the lab's working hours (Settings -> Calendar & mode;
+  calendar hours without them), so a weekend is stepped over, parallel
+  branches are planned each on its own and a combined node (one step for
+  several items) is due before the earliest step after it on any of them.
+  Expected time, the first of: the lab's typical time for the step, kind and
+  item count (`step_plan_hours()`, the same lab-wide medians the estimate
+  uses: work median plus the step's median wait, else the lead median; at
+  least 5 done steps of 180 days, outliers out); the clinic's "usually
+  takes"; else, **decided**, as long as the job's known steps on that path
+  take on average, never more than they leave of the time from now to the due
+  date, shared evenly by the unknown ones; with no step known at all, the time
+  from now to the due date **spread evenly**. A proposed date is rounded down
+  to the quarter hour (the job's own due date never). A proposal may fall
+  before now when the due date leaves too little time: it is shown red at
+  once, never moved.
+- **Manual vs proposed (decided):** a date typed in a step's editor is set by
+  hand and is never replaced: not by a new proposal, not when the job's due
+  date moves. Every other date is the proposal's: in Add Job and in Edit flow
+  it follows the job's due date and the flow live; "Use the proposed date
+  (…)" gives a hand-set date back. When the job's due date changes (any build,
+  any screen), a database trigger (`jobs_shift_step_dues`) moves every
+  proposed date of a step not done and not skipped by the same working time
+  (it keeps its working-hours distance before the job's due date,
+  `lab_sub_seconds`); the job's due date cleared takes the proposed dates
+  away. No question asked: the hand-set dates are exactly the ones that stay.
+- **Where the dates are set:**
+  - Add Job: the flow on step 2 (node editor: who, skip, … and now the due
+    date) and step 3 (where the due date is chosen: the flow shows each
+    step's proposed date and a node opens its date alone). `create_job`'s
+    flow carries `due_at` / `due_manual` per node; the job_stage insert
+    trigger (`job_stage_due_keep`) reads them from the flow being made, so
+    sql/159's own insert trigger is unchanged. The phone's New job the same.
+  - The job page: Edit flow proposes the dates, a node's editor sets one by
+    hand, Save sends every node's date (`save_job_flow`, redefined from
+    sql/162: a node sent with `due_at` gets it, a node sent without keeps
+    its own, a node turned into another step keeps the replaced node's date).
+    "Plan step dates" opens Edit flow with the proposal for a job with a due
+    date whose open steps have none yet.
+  - Edit job: setting the due date of a job whose open steps have no dates
+    yet saves the proposal (`set_job_step_dues`, whoever may change the job's
+    steps; anyone else: nothing happens). Steps that have dates follow the
+    new due date in the database.
+- **Shown:** each node of the flow (job page, Edit flow, Add Job): "Due 4 Dec
+  17:00", or in red "Overdue · 3 Dec 15:00" when passed and the step is not
+  done (the full date and "Set by hand" on hover); none on a done or skipped
+  step. The board card: the current step's date ("Milling · due …", red
+  "Milling overdue · …"), for flow jobs and for jobs made before the flow (the
+  step at the job's status). The phone: the job screen's list and each own
+  job's row on Home the same.
+- **The estimate** (`ready_estimates` / `job_ready_estimate` redefined, two
+  more columns `from_due`, `overdue_steps`; older builds read the columns
+  they know): a step with no history and no "usually takes" but a due date is
+  no longer "not enough history": it takes the working time from the date of
+  the step before it (or the job's creation) to its own, less what it has
+  had since it became current. An overdue step not done is never assumed done
+  before now, and the steps after it keep their own time after it, so the
+  estimate moves later by the delay and the amber "Ready ~N days late"
+  follows. The job page says in red "1 step is past the due date". Still
+  owners and admins only (sql/186).
+- **Overdue notice** (`step_due_reminders()`, pg_cron every 15 minutes as
+  sql/145's delivery reminders, where the project has pg_cron): a step not
+  done, not skipped, of a job not deleted, past its date: its people and the
+  clinic's owners, once (`due_told_at`), kind `step_overdue` (the job's code
+  and the step's key; nothing about the patient; only profiles of the job's
+  own clinic, never a partner). A date moved into the future may be told
+  again when it passes; a date set or moved to a moment already past is not
+  told (whoever set it sees it red). The bell: "Milling on job X is past its
+  due date"; the e-mail subject in `notifySender.ts` (deploy
+  `send-notifications` for it: until then the e-mail says "New files on job
+  X", the fallback for a kind it does not know). The push says "New
+  notification" (no job, as every push).
+- **Old builds:** they never read the new columns. Nothing they do wipes a
+  date: `job_stage` has no write policy; their Edit flow sends no date, so
+  every kept node keeps its own, and a node they turn into another step keeps
+  the date of the one it replaces; their due date changes move the proposed
+  dates in the database. Their bell shows a `step_overdue` notice as "New
+  question on job X" (the text they give a kind they do not know).
+- **Who reads what:** `step_plan_hours()` is lab-wide medians with no person,
+  job or count, for anyone who may make a job or change its steps (jobs.write,
+  pipeline.write, owners, organisation admins); the ready estimate stays
+  owners and admins only.
+- **Migration sql/190** (`sql/190_step_due_dates.sql`): the three columns and
+  an index; `job_stage_due_keep` (before insert or update of `due_at`);
+  `lab_sub_seconds`; `jobs_shift_step_dues` (after update of `valmis_aeg`);
+  `set_job_step_dues(uuid, jsonb)`; `save_job_flow` redefined (sql/162's
+  body, plus the dates); `step_plan_hours()` (stable); `notification_kind_valid`
+  with `step_overdue`; `step_due_reminders()` and its pg_cron job
+  `wivo-step-due-reminders` (`4,19,34,49 * * * *`); `ready_estimates` and
+  `job_ready_estimate` dropped and made again with `from_due`,
+  `overdue_steps`. Internal helpers revoked; `lock_anon_functions()`. No new
+  table. ASCII only.
+- **Tests:**
+  - pure `shared/schedule/stepDue.test.ts` (16): working time both ways over a
+    weekend; a line of steps in working hours; parallel paths; a combined
+    node; no step known (even spread); unknown steps at the known average and
+    within what is left; nothing left; done and skipped left out; a step of a
+    job made before the flow; quarter-hour rounding; the step's expected time
+    (stats by kind, "usually takes", none); manual / done / skipped kept by the
+    proposal; overdue; the board's current step date.
+  - `shared/workflow/flow.test.ts` (+4): a row's date through Edit flow and
+    back in the payload; a node whose date is not known sent without one (as
+    an older build); set by hand and given back; a rebuild keeps a hand-set
+    date. `shared/schedule/readyEstimate.test.ts` (+1).
+  - PGlite `sql/test/stepDueDates.test.ts` (19): read with the job, no write
+    for anyone, nothing for another clinic or the partner; create_job's dates;
+    an older build's Edit flow keeps every date and a re-stepped node keeps
+    its date; this build sets, sets by hand, clears; nonsense refused before
+    anything is written; set_job_step_dues who may (owner yes; a viewer, a
+    step's person, another clinic, anon no), audit, a done step kept, another
+    job's step refused; the due date moved in working hours (and over a
+    weekend), a hand-set date stays, cleared takes the proposed ones; working
+    time backwards; plan hours (no person; who may read them); the estimate
+    with a step's date and an overdue step (moves by the delay,
+    `overdue_steps`); the notice once to the step's people and the owner, not
+    for a date set in the past, again after moved and passed, not for done,
+    skipped or deleted, another clinic's only to its owner, the partner
+    nothing; nobody runs the reminder; pg_cron's schedule; the read-only check.
+  - screens `components/flow/stepDueScreens.test.tsx` (10): the flow's dates
+    (red with "Overdue", plain, none on done), no date = the old height; the
+    phone's list; the node editor (proposed, by hand with "Use the proposed
+    date", step 3's date alone, no job due date); the board chip and the
+    card; the estimate's overdue line and "from step due dates".
+  - `lib/releaseMinimum.ts`: `step_plan_hours` is a read.
+  - `sql/checks/schema_check.sql` and `trigger_check.sql` regenerated.
+- **Screenshots** (`ONLY=stepdue- npm run job:shots -- <dir>`; the preview's
+  dates are relative to now, dev/previewStepDues): stepdue-job-light /
+  -contrast (the flow with an overdue and a hand-set step, the estimate's red
+  line), stepdue-editflow (a node's date in Edit flow), stepdue-card /
+  -card-contrast, stepdue-phone, stepdue-addjob (the dates proposed),
+  stepdue-addjob-editor (step 3: the date alone).
+
+**Kevin, to apply (test copy first, on its own, after 189)**
+1. `sql/190_step_due_dates.sql`, then `notify pgrst, 'reload schema';`.
+2. `sql/maintenance/check-step-due-dates.sql`: every `ok` true (the pg_cron
+   row needs pg_cron, as sql/170's update check); the last row counts the
+   steps with a date (0 right after applying).
+3. Deploy `send-notifications` for the e-mail subject (optional; without it
+   the overdue e-mail's subject is the generic one).
+
+**Kevin, to test (`npm run dev:test`)**
+1. Settings -> Calendar & mode: working hours on (e.g. Mon-Fri 08-16).
+2. Add Job with two items (a crown and veneers), a due date in three working
+   days: step 3 shows each step's date, backwards from the due date, the
+   weekend left out; the last step at the due date. Click a step on step 3:
+   only its date; change it: "Set by hand"; "Use the proposed date" gives it
+   back. Change the job's due date: the other dates follow, the hand-set one
+   stays. Create: the job page shows the same dates.
+3. Edit job: move the due date one day later: every proposed step date moves
+   one working day, the hand-set one stays. Clear the due date: the proposed
+   dates go.
+4. An older job with a due date and no step dates: "Plan step dates" -> Edit
+   flow with the dates -> Save flow. Or Edit job, set its due date: the dates
+   appear.
+5. Set a step's date (by hand) a few minutes ahead and wait: within 15
+   minutes the step's person and the owner each get one bell notice (and the
+   e-mail if on); the step is red on the flow, on the board card and on the
+   phone; the job page's estimate says "1 step is past the due date" and
+   moves later. No second notice. Move the date to tomorrow: plain again.
+6. As a technician without Edit flow: no "Plan step dates"; the dates show.
+7. An installed 2.4.x against the test copy: Edit flow -> Save flow: the
+   dates stay (look again in this build). Change the due date in 2.4.x: the
+   proposed dates move.

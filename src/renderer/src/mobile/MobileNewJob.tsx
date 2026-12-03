@@ -36,6 +36,7 @@ import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
 import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CasePanel'
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { flowForCreate, doersForCreate } from '../components/NewJobWizard/case/useCaseFlow'
+import { useStepPlan } from '../lib/stepDues'
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
@@ -55,6 +56,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const { types } = useWorkTypes()
   const catalog = useEditorCatalog()
   const { stages } = usePipeline()
+  // What each step's proposed due date is worked out from (sql/190).
+  const stepPlan = useStepPlan()
   const { data: templates = [] } = useWorkflowTemplates()
   const { data: customers = [] } = useCustomers()
   const createJob = useCreateWorkflowJob()
@@ -109,7 +112,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       const job = await createJob.mutateAsync({
         input: { ...toJobInput(state, { defaultStatus: (stages[0]?.key ?? 'disain') as StageKey, quote, types }), ...doersForCreate(state, stages) },
         switches: template ? switchesToSend(template.stages, state.switches) : {},
-        flow: flowForCreate(state, stages.map(s => s.key)),
+        flow: flowForCreate(state, stages.map(s => s.key), stepPlan),
         stageEdits: { people: state.stagePeople, skipped: state.stageSkipped },
         onStageEditsFailed: e => window.alert(t('workflow.couldNotApplyStages', { e: describeError(e) })),
       })

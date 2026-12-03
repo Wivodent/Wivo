@@ -17,9 +17,16 @@
  * every edit made by hand is carried over where its step still is. An edit
  * whose step the new workflow does not have is never dropped without asking:
  * the item keeps its steps, and the flow asks Keep my edits / Rebuild.
+ *
+ * Each step's due date (sql/190) is proposed backwards from the job's due
+ * date (step 3's date and time) as soon as there is one (useFlowDues); a date
+ * set by hand is kept on the item's step (ItemStep.due) and never replaced.
  */
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
+import { withProposedDues, type StepPlanInputs } from '@shared/schedule/stepDue'
+import { wizardDue } from '@/lib/stepDues'
+import { useFlowDues } from '@/components/flow/useFlowDues'
 import {
   applyRebuild, buildFlow, flowDoers, flowPayload, reconcileFlow,
   type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep, type LostEdit,
@@ -51,6 +58,10 @@ export interface FlowRebuildOffer {
 
 export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>) => void, items: readonly CaseItem[]): {
   nodes: FlowNode[]
+  /** What the proposal gives each step (sql/190), for "Use the proposed date"; empty without a due date. */
+  proposed: ReadonlyMap<string, string | null>
+  /** The job's due date the steps' dates are proposed from. */
+  due: Date | null
   steps: FlowSteps
   setSteps: (steps: FlowSteps) => void
   /** The templates are loaded: the flow can be built. */
@@ -121,10 +132,14 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     // `next` is new only when something changed (reconcileFlow keeps the same object otherwise).
   }, [ready, next, current, patch, r.lost, r.pending, state.flowRebuild])
 
-  const nodes = useMemo(() => buildFlow(next, items.map(i => i.id), stageOrder), [next, items, stageOrder])
+  const built = useMemo(() => buildFlow(next, items.map(i => i.id), stageOrder), [next, items, stageOrder])
+  const due = wizardDue(state.deadline, state.time)
+  const { nodes, proposed } = useFlowDues(built, items, due)
   const offer = state.flowRebuild && state.flowRebuild.lost.length > 0 ? state.flowRebuild : null
   return {
     nodes,
+    proposed,
+    due,
     steps: next,
     setSteps: steps => patch({ flowSteps: steps }),
     ready,
@@ -140,14 +155,19 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
 /**
  * The flow a new job is made with (create_job's third argument): the nodes of
  * the case's items, in order. None when the case has no items, or every node
- * is skipped (the job then gets its template's steps, as before).
+ * is skipped (the job then gets its template's steps, as before). With `plan`
+ * and a due date, each step carries its due date (sql/190): the proposal, or
+ * the one set by hand.
  */
-export function flowForCreate(state: Pick<NewJobState, 'case' | 'flowSteps'>, stageOrder: readonly string[]): FlowNodePayload[] | undefined {
+export function flowForCreate(state: Pick<NewJobState, 'case' | 'flowSteps'> & Partial<Pick<NewJobState, 'deadline' | 'time'>>,
+  stageOrder: readonly string[], plan?: StepPlanInputs): FlowNodePayload[] | undefined {
   const items = state.case?.items ?? []
   if (items.length === 0 || !state.flowSteps) return undefined
   const ids = items.map(i => i.id).filter(id => state.flowSteps![id])
   if (ids.length !== items.length) return undefined
-  const nodes = flowPayload(buildFlow(state.flowSteps, ids, stageOrder))
+  const built = buildFlow(state.flowSteps, ids, stageOrder)
+  const due = wizardDue(state.deadline, state.time)
+  const nodes = flowPayload(plan && due ? withProposedDues(built, items, due, plan, new Date()) : built)
   return nodes.some(n => !n.skipped) ? nodes : undefined
 }
 

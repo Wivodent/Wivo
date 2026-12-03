@@ -13,6 +13,7 @@ import { useRealtimeInvalidate } from '../hooks/useRealtimeInvalidate'
 export const flowRowsOf = (stages: readonly JobStage[]): FlowRow[] => stages.map(s => ({
   id: s.id, stageKey: s.stageKey, position: s.position, itemIds: s.itemIds ?? null, people: s.people,
   skipped: s.skipped, doneAt: s.doneAt, doneBy: s.doneBy, startedAt: s.startedAt, startedBy: s.startedBy,
+  ...(s.dueAt !== undefined ? { dueAt: s.dueAt, dueManual: !!s.dueManual } : {}),
 }))
 
 /**
@@ -39,6 +40,9 @@ export const undoJobNodeDone = (stageId: string) => rpc('undo_job_node_done', { 
 export const setJobNodePeople = (stageId: string, people: readonly string[]) => rpc('set_job_node_people', { p_stage: stageId, p_people: people })
 export const setJobNodeSkipped = (stageId: string, skipped: boolean) => rpc('set_job_node_skipped', { p_stage: stageId, p_skipped: skipped })
 export const saveJobFlow = (jobId: string, nodes: readonly FlowNodePayload[]) => rpc('save_job_flow', { p_job: jobId, p_nodes: nodes })
+/** Some steps' due dates (sql/190): [{ id, due_at, due_manual }]. */
+export const setJobStepDues = (jobId: string, dues: readonly { id: string; due_at: string | null; due_manual: boolean }[]) =>
+  rpc('set_job_step_dues', { p_job: jobId, p_dues: dues })
 
 // ─── The board ──────────────────────────────────────────────────────────────
 
@@ -78,16 +82,22 @@ export function groupedChips(items: readonly { too: string; bridge?: boolean }[]
 
 interface RawFlowRow {
   id: string; job_id: string; stage_key: string; position: number; work_item_ids: string[] | null
-  skipped_at: string | null; done_at: string | null
+  skipped_at: string | null; done_at: string | null; due_at?: string | null
 }
+
+const FLOW_COLUMNS = 'id, job_id, stage_key, position, work_item_ids, skipped_at, done_at'
 
 /** The flow jobs among these, with their step rows (only jobs whose rows say their items). */
 export async function fetchFlowRows(jobIds: readonly string[]): Promise<Map<string, FlowRow[]>> {
   const out = new Map<string, FlowRow[]>()
   for (let i = 0; i < jobIds.length; i += 80) {
-    const { data, error } = await supabase.from('job_stage')
-      .select('id, job_id, stage_key, position, work_item_ids, skipped_at, done_at')
-      .in('job_id', jobIds.slice(i, i + 80)).not('work_item_ids', 'is', null)
+    const ids = jobIds.slice(i, i + 80)
+    // With each step's due date (sql/190); a database without it is read without.
+    let { data, error }: { data: unknown; error: { code?: string } | null } = await supabase.from('job_stage')
+      .select(`${FLOW_COLUMNS}, due_at`).in('job_id', ids).not('work_item_ids', 'is', null)
+    if (error?.code === '42703' || error?.code === 'PGRST204') {
+      ;({ data, error } = await supabase.from('job_stage').select(FLOW_COLUMNS).in('job_id', ids).not('work_item_ids', 'is', null))
+    }
     if (error) {
       if (jobStagesUnavailable(error) || error.code === '42703') return new Map()
       throw error
@@ -95,7 +105,7 @@ export async function fetchFlowRows(jobIds: readonly string[]): Promise<Map<stri
     for (const r of data as RawFlowRow[]) {
       const list = out.get(r.job_id) ?? []
       list.push({ id: r.id, stageKey: r.stage_key, position: r.position, itemIds: r.work_item_ids, people: [],
-        skipped: r.skipped_at !== null, doneAt: r.done_at })
+        skipped: r.skipped_at !== null, doneAt: r.done_at, ...(r.due_at !== undefined ? { dueAt: r.due_at } : {}) })
       out.set(r.job_id, list)
     }
   }

@@ -7,6 +7,7 @@
  * answers empty.
  */
 import { EDIT_JOBS, EDIT_JOB_STAGES } from './previewEditJobs'
+import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -58,7 +59,8 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
     { id: 'm6', order_id: ORDER_ID, from_client: true, body: 'Fits well, the patient is happy.', created_at: day(6, 16, 5), author_id: null, fit_state: 'fitted' },
   ],
   client_order_file: [],
-  job_stage: EDIT_JOB_STAGES,
+  // The flow job's steps with their due dates (sql/190): one overdue, one set by hand for tomorrow.
+  job_stage: EDIT_JOB_STAGES.map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) })),
   job_share: [],
   payments: [],
   invoices: [],
@@ -78,6 +80,8 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
 const FLOW_ESTIMATE = {
   job_id: 'job-flow', estimate_at: '2026-12-07T12:00:00.000Z', latest_at: '2026-12-09T09:00:00.000Z',
   due_at: EDIT_JOBS.flow.valmis_aeg, open_steps: 3, from_work: 2, from_lead: 0, from_usual: 1, unknown_steps: 0, calendar_hours: false,
+  // sql/190: the crown's printing is past its due date.
+  from_due: 0, overdue_steps: 1,
 }
 
 const RPC: Record<string, unknown> = {
@@ -98,6 +102,8 @@ const RPC: Record<string, unknown> = {
   // The flow job (?job=flow): estimated a weekend after its due date.
   job_ready_estimate: [FLOW_ESTIMATE],
   ready_estimates: [FLOW_ESTIMATE],
+  // The lab's typical step times for the proposal (sql/190).
+  step_plan_hours: PREVIEW_PLAN_HOURS,
 }
 
 /** Step times: about sixty done steps over three months (Design, Printing, Polishing, Valmis), a few longer than usual. */

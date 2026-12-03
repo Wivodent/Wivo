@@ -18,6 +18,8 @@ import { JobActivityBadge } from '../ui/JobActivityBadge'
 import { cardNeighbours } from '../../lib/jobStages'
 import { flowCardSteps, groupedChips } from '../../lib/jobFlow'
 import type { FlowRow } from '@shared/workflow/flow'
+import { stepDueState } from '@shared/schedule/stepDue'
+import { StepDueChip } from '../flow/StepDue'
 import { t } from '@/lib/i18n'
 
 interface JobCardProps {
@@ -30,10 +32,12 @@ interface JobCardProps {
   flow?: readonly FlowRow[]
   /** Days after the due date the job will probably be ready (sql/186, owners and admins); the amber warning when above 0. */
   lateDays?: number
+  /** The current step's due date (sql/190): a chip by the job's, red when it has passed. */
+  stepDue?: { stageKey: string; at: string } | null
   isDragging?: boolean
 }
 
-export function JobCard({ job, onClick, onStageChange, skippedStages, flow, lateDays = 0, isDragging }: JobCardProps) {
+export function JobCard({ job, onClick, onStageChange, skippedStages, flow, lateDays = 0, stepDue = null, isDragging }: JobCardProps) {
   // Price and payment: payments.read only (sql/102).
   const money = usePermissions().can('payments.read')
   const { data: questions } = useOpenQuestions()
@@ -176,6 +180,12 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
         )}
       </div>
 
+      {/* The current step's due date (sql/190). */}
+      {stepDue && stepDueState({ dueAt: stepDue.at, doneAt: null, skipped: false }, new Date()) && (
+        <div className="mb-1.5">
+          <StepDueChip step={stageMap[stepDue.stageKey]?.label ?? stepDue.stageKey} at={stepDue.at} now={new Date()} />
+        </div>
+      )}
       {/* Deadline, and the estimate's amber warning when it will probably be ready after it (sql/186). */}
       {(job.valmis_aeg || lateDays > 0) && (
         <div className="flex items-center gap-1.5 flex-wrap">

@@ -6,21 +6,76 @@
  *
  * It only says what was asked (`onChange` with the new steps); the caller
  * keeps them (Add Job: the wizard; the job page: Edit flow, saved together).
+ *
+ * The step's due date (sql/190), when `due` is given: a date and an optional
+ * time (17:00 when none, as the job's due date). A date typed here is set by
+ * hand: it stays when the job's due date moves. "Use the proposed date" gives
+ * it back to the proposal. `due.only`: the editor holds the date alone (Add
+ * Job's step 3, where the flow is otherwise read only).
  */
 import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import {
-  setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode, mergeCandidates,
+  setNodePeople, setNodeSkipped, setNodeDue, addStepAfter, mergeNodes, splitNode, mergeCandidates,
   type FlowNode, type FlowSteps,
 } from '@shared/workflow/flow'
 import { WIZARD_INPUT, FOCUS_RING } from '@/components/NewJobWizard/wizardTheme'
+import { TimeInput } from '@/components/ui/TimeInput'
+import { toLocalInput, fromLocalInput } from '@/lib/dates'
 import { t } from '@/lib/i18n'
 import { itemsLine, doerLine, type FlowItemInfo, type FlowLabels } from './FlowGraph'
+import { stepDueDate } from './StepDue'
+
+/** What the editor knows of the step's due date. */
+export interface NodeDueInfo {
+  /** The date the proposal gives this step (the job's due date set), else null. */
+  proposed: string | null
+  /** Only the date is edited here. */
+  only?: boolean
+}
+
+/** The date and time fields of a due date: a moment from "YYYY-MM-DD" and "HH:MM" (17:00 when none). */
+export function dueFromFields(date: string, time: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  return fromLocalInput(`${date}T${/^\d{2}:\d{2}$/.test(time) ? time : '17:00'}`)
+}
+
+function DueFields({ node, steps, due, onChange }: {
+  node: FlowNode; steps: FlowSteps; due: NodeDueInfo; onChange: (steps: FlowSteps) => void
+}) {
+  const dateId = useId()
+  const timeId = useId()
+  const local = toLocalInput(node.dueAt ?? null)
+  const date = local.slice(0, 10)
+  const time = local.slice(11, 16)
+  const set = (d: string, tm: string) => onChange(setNodeDue(steps, node, dueFromFields(d, tm), true))
+  return (
+    <fieldset className="flex flex-col gap-1" data-due-editor>
+      <legend className="text-sm font-semibold text-ink-soft mb-1">{t('stepDue.label')}</legend>
+      <div className="flex gap-2">
+        <label htmlFor={dateId} className="sr-only">{t('stepDue.date')}</label>
+        <input id={dateId} type="date" className={WIZARD_INPUT} value={date}
+          onChange={e => set(e.target.value, time)} />
+        <label htmlFor={timeId} className="sr-only">{t('stepDue.time')}</label>
+        <TimeInput id={timeId} className={`${WIZARD_INPUT} max-w-[90px]`} value={time} placeholder="17:00"
+          onChange={e => set(date, e.target.value)} />
+      </div>
+      <span className="text-xs text-ink-muted">
+        {node.dueManual ? t('stepDue.byHand') : due.proposed ? t('stepDue.proposed') : t('stepDue.noJobDue')}
+      </span>
+      {node.dueManual && due.proposed && (
+        <button type="button" className={`${BTN} self-start`} onClick={() => onChange(setNodeDue(steps, node, null, false))}>
+          {t('stepDue.useProposed', { date: stepDueDate(due.proposed) })}
+        </button>
+      )}
+    </fieldset>
+  )
+}
 
 const BTN = `min-h-[38px] px-3 rounded-lg border border-ink-faint/40 bg-bg-card text-sm text-ink hover:border-accent ${FOCUS_RING}`
 
 export function FlowNodeEditor({
-  node, nodes, steps, items, labels, people, stageKeys, defaultPeople, at, onChange, onClose,
+  node, nodes, steps, items, labels, people, stageKeys, defaultPeople, at, onChange, onClose, due,
 }: {
   node: FlowNode
   nodes: readonly FlowNode[]
@@ -37,6 +92,8 @@ export function FlowNodeEditor({
   at: DOMRect | null
   onChange: (steps: FlowSteps) => void
   onClose: () => void
+  /** The step's due date can be set here (sql/190). */
+  due?: NodeDueInfo
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -78,6 +135,9 @@ export function FlowNodeEditor({
 
       {locked ? (
         <p className="text-sm text-ink-soft">{t('flow.doneLocked')}</p>
+      ) : due?.only ? (
+        node.skipped ? <p className="text-sm text-ink-soft">{t('stepDue.skippedNone')}</p>
+          : <DueFields node={node} steps={steps} due={due} onChange={onChange} />
       ) : (
         <>
           <fieldset className="flex flex-col gap-1">
@@ -96,6 +156,8 @@ export function FlowNodeEditor({
             </div>
             <span className="text-xs text-ink-muted">{t('flow.doerNow', { who: doerLine(node, labels).text })}</span>
           </fieldset>
+
+          {due && !node.skipped && <DueFields node={node} steps={steps} due={due} onChange={onChange} />}
 
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BTN} onClick={() => apply(setNodeSkipped(steps, node, !node.skipped))}>

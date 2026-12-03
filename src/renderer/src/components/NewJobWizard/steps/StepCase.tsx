@@ -81,7 +81,7 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
 
       {/* The case flow, full width under the chart and the panel (§13.1 A3): it fits the width it has. */}
       <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
-        <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} />
+        <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} proposed={flow.proposed} />
       </SectionCard>
     </div>
   )

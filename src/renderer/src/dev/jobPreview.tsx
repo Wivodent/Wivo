@@ -8,7 +8,10 @@
  * flow, oldItems, preItems); its Edit button opens Edit job. ?page=steptimes
  * for Reports -> Step times, ?page=card for a board card with the ready-date
  * estimate's warning (with ?job=flow). ?lists=demo: a clinic's own case lists
- * (dev/previewCaseLists, 2.4.3).
+ * (dev/previewCaseLists, 2.4.3). A due date per step (sql/190, dev/stepDuePreview):
+ * ?page=phoneflow the phone's flow, ?page=addjobflow Add Job's flow with its
+ * proposed dates (&only=1: step 3, the dates alone); the card shows its
+ * current step's date.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -40,6 +43,7 @@ const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { P
   import('../components/Workers/PayDownloadDialog'), import('../components/Dashboard/StepTimesView'), import('../components/Board/JobCard'),
   import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
+const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
 // "Download pay": October's payouts of three people (made up).
 const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
 const PAYOUTS = [
@@ -68,7 +72,12 @@ createRoot(document.getElementById('root')!).render(
           ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>
           : page === 'card'
           // A board card whose estimate is two days after its due date (sql/186).
-          ? <main className="theme-page min-h-screen bg-bg p-6"><div className="w-72"><JobCard job={job as never} onClick={() => {}} lateDays={2} /></div></main>
+          ? <main className="theme-page min-h-screen bg-bg p-6"><div className="w-72"><JobCard job={job as never} onClick={() => {}} lateDays={2}
+              stepDue={{ stageKey: 'printimine', at: PREVIEW_STEP_DUES['st-3'].due_at! }} /></div></main>
+          : page === 'phoneflow'
+          ? <PhoneFlowPreview job={job as never} />
+          : page === 'addjobflow'
+          ? <AddJobFlowPreview job={job as never} only={q.get('only') === '1'} />
           : page === 'payexport'
           ? <main className="theme-page min-h-screen bg-bg">
               <PayDownloadDialog payouts={PAYOUTS} jobs={job ? [job as never] : []} nameOf={id => PAY_NAMES[id] ?? id} contractor={() => false}

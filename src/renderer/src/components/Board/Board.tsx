@@ -10,6 +10,7 @@ import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivityLive } from '../../hooks/useJobActivity'
 import { closedStagesFor, useSkippedStages } from '../../lib/jobStages'
 import { useFlowRows } from '../../lib/jobFlow'
+import { useOldJobDues, jobStepDue } from '../../lib/stepDues'
 import { useReadyEstimates } from '../../lib/stepTimes'
 import { lateDaysOf } from '@shared/schedule/readyEstimate'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -113,6 +114,12 @@ export function Board({
   const { data: skipped } = useSkippedStages(onStageChange ? cardJobIds : [])
   // Flow jobs (sql/159): their card names its current steps and is not dragged (its nodes are marked done).
   const { data: flows } = useFlowRows(cardJobIds)
+  // The current step's due date on each open card (sql/190): a flow job's from its rows, an older job's from its dated rows.
+  const { data: oldDues } = useOldJobDues(cardJobIds)
+  const stepDues = new Map(jobs.filter(j => j.status !== doneStageKey).flatMap(j => {
+    const d = jobStepDue(j.status, flows?.get(j.id), oldDues?.get(j.id))
+    return d ? [[j.id, d] as const] : []
+  }))
   // The ready-date estimate's warning (docs/PLAN-STATS.md part 2, sql/186): owners and admins only,
   // the open jobs' cards (not the done column), in one call.
   const { isOwner, isOrgAdmin } = usePermissions()
@@ -151,6 +158,7 @@ export function Board({
           skipped={skipped}
           flows={flows}
           lateDays={lateDays}
+          stepDues={stepDues}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}

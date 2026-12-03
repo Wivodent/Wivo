@@ -16,11 +16,14 @@ export interface ReadyEstimate {
   from_usual: number
   unknown_steps: number
   calendar_hours: boolean
+  /** sql/190: steps planned from their due date (no history), and open steps past their due date. Absent before it. */
+  from_due?: number
+  overdue_steps?: number
 }
 
 export type EstimateView =
   | { kind: 'none' }
-  | { kind: 'unknown' }
+  | { kind: 'unknown'; overdue: number }
   | {
       kind: 'date'
       date: Date
@@ -28,9 +31,11 @@ export type EstimateView =
       latest: Date | null
       /** Calendar days after the due date's day; 0 when not after it (or no due date). */
       lateDays: number
-      /** What it rests on: steps measured from Start, from lead time, from Settings. */
-      basis: { work: number; lead: number; usual: number }
+      /** What it rests on: steps measured from Start, from lead time, from Settings, from their due date (sql/190). */
+      basis: { work: number; lead: number; usual: number; due: number }
       calendarHours: boolean
+      /** Open steps past their due date (sql/190): the estimate already counts their delay. */
+      overdue: number
     }
 
 const dayNumber = (d: Date): number => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000)
@@ -54,7 +59,8 @@ const parse = (v: string | null | undefined): Date | null => {
 export function estimateView(e: ReadyEstimate | null | undefined): EstimateView {
   if (!e || e.open_steps <= 0) return { kind: 'none' }
   const date = parse(e.estimate_at)
-  if (!date || e.unknown_steps > 0) return { kind: 'unknown' }
+  const overdue = Number(e.overdue_steps ?? 0)
+  if (!date || e.unknown_steps > 0) return { kind: 'unknown', overdue }
   const latestAt = parse(e.latest_at)
   const due = parse(e.due_at)
   return {
@@ -62,8 +68,9 @@ export function estimateView(e: ReadyEstimate | null | undefined): EstimateView 
     date,
     latest: latestAt && calendarDaysBetween(date, latestAt) > 0 ? latestAt : null,
     lateDays: due ? Math.max(0, calendarDaysBetween(due, date)) : 0,
-    basis: { work: e.from_work, lead: e.from_lead, usual: e.from_usual },
+    basis: { work: e.from_work, lead: e.from_lead, usual: e.from_usual, due: Number(e.from_due ?? 0) },
     calendarHours: e.calendar_hours,
+    overdue,
   }
 }
 

@@ -39,6 +39,8 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
   if (n.kind === 'mention') {
     return n.detail.stage_key ? t('notifications.mentionOnStep', { code, stage: stageLabel(String(n.detail.stage_key)) }) : t('notifications.mention', { code })
   }
+  // sql/190: a step past its due date (its people and the owner, once).
+  if (n.kind === 'step_overdue') return t('notifications.stepOverdue', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
   if (n.kind === 'step_message') return t('notifications.stepMessage', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
   if (n.kind === 'step_handover') {
     return t('notifications.stepHandover', { code, from: stageLabel(String(n.detail.from_key ?? '')), to: stageLabel(String(n.detail.to_key ?? '')) })

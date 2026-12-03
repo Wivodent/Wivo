@@ -41,6 +41,8 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   'vapid_public_key',
   // sql/174: the patient price list the treatment plan builder prices from.
   'patient_price_list',
+  // sql/190: the lab's typical step times a step's proposed due date is worked out from.
+  'step_plan_hours',
 ])
 
 /**

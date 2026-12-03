@@ -296,6 +296,8 @@ function stageEditText(d: Record<string, unknown>): string {
     case 'undone': return t('audit.stageEditUndone', { stage })
     // sql/159: Edit flow saved the job's whole flow at once.
     case 'flow': return t('audit.stageEditFlow', { n: Number(d.nodes ?? 0) })
+    // sql/190: the steps' due dates.
+    case 'due': return t('audit.stageEditDue', { n: Number(d.nodes ?? 0) })
     default: return stage
   }
 }

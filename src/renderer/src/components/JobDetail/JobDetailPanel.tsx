@@ -24,8 +24,10 @@ import { useSettings, useWorkTypes, calcProduction, countSmallTeeth, countLargeT
 import { quoteJob } from '@shared/pricing/quote'
 import { jobRules, keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
 import {
-  EMPTY_CASE, ITEM_COLORS, restorationLabel, teethLabel, teethOf, updateItem, type CaseState,
+  EMPTY_CASE, ITEM_COLORS, caseOfJob, restorationLabel, teethLabel, teethOf, updateItem, type CaseState,
 } from '@shared/case'
+import { useStepPlan, proposeStepDuesAfterDueSet } from '../../lib/stepDues'
+import { useRefreshJobStages } from '../../lib/jobStages'
 import { jsonEqual } from '@shared/concurrency/merge'
 import { JobCaseEditor } from './JobCaseEditor'
 import { JobFlowNow, useJobHasFlow } from './JobFlowNow'
@@ -498,6 +500,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   const isSheet = isBottom || isFullscreen
   const { settings } = useSettings()
   const wt = useWorkTypes()
+  const refreshStages = useRefreshJobStages()
   const perms = usePermissions()
   const money = perms.can('payments.read')
   // Without Edit jobs the job is read only: no edit, no remake, no copy (the
@@ -526,6 +529,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
   // Opening an existing job shows it, it does not offer to change it. A new job
   // has nothing to look at, so it starts in the form.
   const [editing, setEditing] = useState(job == null)
+  // A due date set here proposes the steps' dates when they have none yet (sql/190): read while editing.
+  const stepPlan = useStepPlan(editing)
   // Which variant the read view is showing: null = the original job, otherwise a
   // revision id. Seeded from the row that was clicked, so opening a "-M1" line
   // from the patient history lands on that revision instead of the original.
@@ -776,6 +781,14 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
       const changes = changesNow()
       if (Object.keys(changes).length > 0) {
         await updateJob.mutateAsync({ id: job.id, base: start!.row, ...changes } as Partial<Job> & { id: string; base: Job })
+        // The due date set: the steps with no date yet get the proposal (sql/190); steps
+        // that have dates follow the new due date in the database. Never stops the save.
+        const due = (changes as Partial<Job>).valmis_aeg
+        if (due) {
+          void proposeStepDuesAfterDueSet({ id: job.id, status: (changes as Partial<Job>).status ?? job.status, valmis_aeg: due },
+            kase.items.length ? kase.items : caseOfJob(job, wt.types).items, stepPlan)
+            .then(made => { if (made) refreshStages(job.id) })
+        }
       }
       editStart.current = null
       setConflict(null)

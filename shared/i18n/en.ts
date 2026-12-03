@@ -6697,6 +6697,27 @@ export const en = {
   'audit.payBatchBulk': ({ n }: Params) => `Added ${n} ${n === 1 ? 'rule' : 'rules'} (bulk)`,
   'audit.payBatchCopyFrom': ({ n, from, to }: Params) => `Copied ${n} ${n === 1 ? 'rule' : 'rules'} from ${from} to ${to}`,
   'audit.payBatchCopy': ({ n, to }: Params) => `Copied ${n} ${n === 1 ? 'rule' : 'rules'} to ${to}`,
+  // sql/190: a due date per step.
+  'stepDue.due': "Due {date}",
+  'stepDue.overdue': "Overdue · {date}",
+  'stepDue.label': "Due date",
+  'stepDue.date': "Date",
+  'stepDue.time': "Time",
+  'stepDue.byHand': "Set by hand: it stays when the job's due date moves.",
+  'stepDue.proposed': "Proposed backwards from the job's due date; it moves with it.",
+  'stepDue.noJobDue': "The job has no due date, so none is proposed.",
+  'stepDue.useProposed': "Use the proposed date ({date})",
+  'stepDue.skippedNone': "A skipped step has no due date.",
+  'stepDue.wizardHelp': "Each step's due date is proposed backwards from the job's due date, from how long the steps usually take in this lab. Click a step to change its date.",
+  'stepDue.plan': "Plan step dates",
+  'stepDue.editHelp': "Step due dates are proposed backwards from the job's due date, from how long the steps usually take in this lab. A date set by hand stays when the job's due date moves.",
+  'stepDue.editHelpNoDue': "The job has no due date: click a step to set its date by hand.",
+  'stepDue.card': "{step} · due {date}",
+  'stepDue.cardOverdue': "{step} overdue · {date}",
+  'notifications.stepOverdue': "{stage} on job {code} is past its due date",
+  'readyEstimate.fromDue': "{n} from step due dates",
+  'readyEstimate.overdue': ({ n }: Params) => `${n} ${n === 1 ? 'step is' : 'steps are'} past the due date`,
+  'audit.stageEditDue': "Step due dates changed ({n} steps)",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

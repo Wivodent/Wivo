@@ -15,6 +15,7 @@
  * finished job rather than back in another form.
  */
 import { flowForCreate, doersForCreate } from './case/useCaseFlow'
+import { useStepPlan } from '@/lib/stepDues'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { quoteJob } from '@shared/pricing/quote'
@@ -128,6 +129,8 @@ function NewJobWizardBody({
   const { settings } = useSettings()
   const { types } = useWorkTypes()
   const { stages } = usePipeline()
+  // What each step's proposed due date is worked out from (sql/190).
+  const stepPlan = useStepPlan()
   const createJob = useCreateWorkflowJob()
   const { data: templates = [] } = useWorkflowTemplates()
 
@@ -226,7 +229,8 @@ function NewJobWizardBody({
         }), ...doersForCreate(wizard.state, stages) },
         switches: template ? switchesToSend(template.stages, wizard.state.switches) : {},
         // The case flow (sql/159): each item's steps as nodes. A database without it: the template and stageEdits.
-        flow: flowForCreate(wizard.state, stages.map(s => s.key)),
+        // Each step with its due date (sql/190), proposed from the job's or set by hand.
+        flow: flowForCreate(wizard.state, stages.map(s => s.key), stepPlan),
         stageEdits: { people: wizard.state.stagePeople, skipped: wizard.state.stageSkipped },
         onStageEditsFailed: e => setShareWarning(t('workflow.couldNotApplyStages', { e: describeError(e) })),
       })

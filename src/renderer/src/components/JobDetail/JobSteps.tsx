@@ -16,9 +16,15 @@
  * that moves it on; Undo done moves it back. Saving Edit flow makes it a flow
  * job. Every change asks the database (sql/159, sql/162); an error is shown
  * as it is.
+ *
+ * Each step's due date (sql/190) is on its node, red when it has passed and
+ * the step is not done. In Edit flow every step not set by hand takes the
+ * date proposed backwards from the job's due date (useFlowDues); a node's
+ * editor sets one by hand; saving sends every date. "Plan step dates" opens
+ * Edit flow with the proposal for a job whose steps have none yet.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { CalendarClock, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { caseOfJob, type CaseItem } from '@shared/case'
 import {
@@ -36,6 +42,8 @@ import { flowRowsOf, jobNodes, saveJobFlow, startJobNode, undoJobNodeDone } from
 import { describeError } from '../Patients/errors'
 import { FlowGraph, FlowList, doerLine } from '../flow/FlowGraph'
 import { FlowNodeEditor } from '../flow/FlowNodeEditor'
+import { useFlowDues } from '../flow/useFlowDues'
+import { toDate } from '@/lib/dates'
 import { useFlowLabels, flowItemsOf } from '../flow/useFlowLabels'
 import { useJobNodes } from './useJobNodes'
 import { JobConversation, messageCounts } from '../Conversation/JobConversation'
@@ -67,8 +75,8 @@ export function useMayEditJobStages(jobId: string, enabled: boolean) {
   })
 }
 
-export function JobSteps({ job, phone = false, openEdit = 0 }: {
-  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at'>> & { case_meta?: Job['case_meta'] }
+export function JobSteps({ job, phone = false, openEdit = 0, now }: {
+  job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at' | 'valmis_aeg'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
   /**
@@ -77,6 +85,8 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
    * and brings it into view.
    */
   openEdit?: number
+  /** What "overdue" is measured against (the preview fixes it); now when absent. */
+  now?: Date
 }) {
   const { user, role, profile } = useAuth()
   const { stages: clinicStages, doneStageKey } = usePipeline()
@@ -109,10 +119,16 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
   const saved = useMemo(() => jobNodes(stages, order, job.status, flow), [stages, order, job.status, flow])
   const stageOrder = useMemo(() => clinicStages.map(s => s.key), [clinicStages])
   const typed = useMemo(() => items.map(i => ({ id: i.id, type: i.too })), [items])
-  const shown: FlowNode[] = useMemo(
+  const built: FlowNode[] = useMemo(
     () => (editing ? withProgress(buildFlow(editing, order, stageOrder), saved) : saved),
     [editing, order, stageOrder, saved],
   )
+  // Edit flow: the steps not set by hand take the dates proposed from the job's due date (sql/190).
+  const jobDue = toDate(job.valmis_aeg ?? null)
+  const dues = useFlowDues(built, items, jobDue, !!editing)
+  const shown: FlowNode[] = editing ? dues.nodes : built
+  // The database has the steps' dates (sql/190): a row read with them.
+  const hasDues = stages.some(s => s.dueAt !== undefined)
 
   // One call at a time: `busy` disables the buttons only after the next render (a quick second click).
   // A hook: before the return below.
@@ -158,7 +174,8 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
   const start = (n: FlowNode) => run(n.id, () => startJobNode(n.rowId ?? n.id))
   const undo = (n: FlowNode) => run(n.id, async () => { await undoJobNodeDone(n.rowId ?? n.id); setUndoing(null) })
   const save = () => run('save', async () => {
-    await saveJobFlow(job.id, flowPayload(shown))
+    // Every node's date is sent (none: null), so a date taken away is taken away; a database before sql/190 reads none.
+    await saveJobFlow(job.id, flowPayload(hasDues ? shown.map(n => ({ ...n, dueAt: n.dueAt ?? null })) : shown))
     // The job's own technician and designer follow the flow (pay rules, older screens).
     // The final step (Valmis / Done) counts for nobody: whoever checks the work out is not its technician.
     const d = flowDoers(shown, k => labels.stage(k).icon === 'design', doneStageKey)
@@ -171,6 +188,9 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
     setOpen(null)
   })
   const node = open ? shown.find(n => n.id === open.id) ?? null : null
+  // "Plan step dates": the job has a due date, none of its open steps has one yet.
+  const mayPlan = hasDues && mayEdit && !editing && !!jobDue
+    && saved.some(n => !n.doneAt && !n.skipped) && !saved.some(n => !n.doneAt && !n.skipped && n.dueAt)
   const named = (list: FlowNode[]) => stepNames(list, n => `${labels.stage(n.stageKey).label} · ${doerLine(n, labels).text}`)
 
   return (
@@ -188,13 +208,19 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
           {progress.now.length > 0 && <span><b>{t('flow.now')}:</b> {named(progress.now)}</span>}
           {progress.next.length > 0 && <span className="text-ink-soft">{t('flow.next')}: {named(progress.next)}</span>}
         </div>
-        {(skippedCount > 0 && !editing) || mayEdit ? (
+        {(skippedCount > 0 && !editing) || mayEdit || mayPlan ? (
           <span className="ml-auto flex flex-wrap items-center gap-3">
             {skippedCount > 0 && !editing && (
               <label className="flex min-h-[36px] items-center gap-2 text-sm text-ink-soft cursor-pointer">
                 <input type="checkbox" className="h-4 w-4 accent-accent" checked={hideSkipped} onChange={e => setHideSkipped(e.target.checked)} />
                 {t('flow.hideSkipped', { n: skippedCount })}
               </label>
+            )}
+            {mayPlan && (
+              <button type="button" data-plan-dues className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5"
+                onClick={() => setEditing(stepsFromNodes(saved, typed))}>
+                <CalendarClock size={14} aria-hidden="true" />{t('stepDue.plan')}
+              </button>
             )}
             {mayEdit && (
               editing ? (
@@ -217,22 +243,24 @@ export function JobSteps({ job, phone = false, openEdit = 0 }: {
         ) : null}
       </div>
       {phone
-        ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+        ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
             onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
             onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
-        : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy}
+        : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
             selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
             onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />}
       {editing && <p className="text-sm text-ink-muted">{t('flow.editHelp')}</p>}
+      {editing && hasDues && <p className="text-sm text-ink-muted" data-due-help>{t(jobDue ? 'stepDue.editHelp' : 'stepDue.editHelpNoDue')}</p>}
       {editing && node && (
         <FlowNodeEditor node={node} nodes={shown} steps={editing} items={flowItems} labels={labels} people={people}
-          stageKeys={stageKeys} at={open!.at} onChange={setEditing} onClose={() => setOpen(null)} />
+          stageKeys={stageKeys} at={open!.at} onChange={setEditing} onClose={() => setOpen(null)}
+          due={hasDues ? { proposed: dues.proposed.get(node.id) ?? null } : undefined} />
       )}
       {undoing && !editing && (
         <UndoDoneAsk step={`${labels.stage(undoing.stageKey).label} · ${doerLine(undoing, labels).text}`} old={!flow}
