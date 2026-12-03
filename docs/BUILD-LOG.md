@@ -2510,3 +2510,46 @@ warning), workinghours-light / -contrast.
 7. Edit job on one of that patient's jobs: the job's own work in colour, the
    rest of the patient's history faded, the job itself not in it.
 8. A login without "View patients": Add Job shows no history at all.
+
+---
+
+## A partner never sees which earlier work an item replaces (sql/188)
+
+**Built on `testing`. Migration sql/188 written, not applied.**
+
+- **What:** since `04f8986` a work item can carry
+  `replaces: [{ jobId, itemId, teeth, restoration, jobCode }]` ("Replace the
+  existing crown?" in Add Job): the patient's EARLIER job this item replaces.
+  That links a shared job to the patient's history in the owner's lab, so it is
+  not job information, and a partner organisation must never get it (the
+  lawyer's locked rule, sql/092).
+  - **One place:** everything a partner reads of a work item goes through
+    `partner_work_items()` (sql/084): `partner_jobs()` and so
+    `partner_job_view` and `open_partner_job()` (sql/167), `partner_revisions()`
+    for a remake's work items, `partner_visible_text()` and the save guard on
+    shared jobs (sql/092). It stripped `note` and `designed_by`; sql/188 makes
+    it strip `replaces` too. Same name, arguments and result, so every caller
+    and every app build keeps working; the stored work items are not touched
+    (the owner's lab keeps the link).
+  - Looked at and not a partner path: Network orders (sql/138, 163) give the
+    client clinic back only its own order, never the lab's work items; step
+    threads (sql/160) use item ids only.
+- **Tests:** 416 files, 4 978 tests green; both typechecks clean.
+  - PGlite, sql/test/partnerNoReplacedWork.test.ts (7): the partner's view has
+    the item without `replaces`, a remake's items too; nothing from
+    `partner_jobs()`, `partner_job_view` or `open_partner_job()` contains the
+    earlier job's id or code; the owner keeps the link as stored; the note and
+    designer still stripped; a shared job may still be saved with a link; the
+    read-only check is all ok, and finds a database without sql/188.
+  - `sql/checks/schema_check.sql` regenerated (the function's body).
+
+**Kevin, to apply (test copy first, on its own)**
+1. `sql/188_partner_no_replaced_work.sql`, then `notify pgrst, 'reload schema';`.
+2. `sql/maintenance/check-partner-no-replaced-work.sql`: every `ok` true.
+
+**Kevin, to test (`npm run dev:test`)**
+1. In the owner lab: Add Job for a patient with a finished crown, crown on the
+   same tooth, "Replace the existing crown?" Yes; share the job with a partner.
+2. As the partner: open the shared job. The item is there (type, teeth,
+   material); nothing says "Replaces ... from <code>".
+3. In the owner lab the job page still says "Replaces crown from <code>".

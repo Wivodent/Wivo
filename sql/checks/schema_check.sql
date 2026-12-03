@@ -1358,7 +1358,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.partner_sees_message(p_author uuid, p_created timestamp with time zone, s job_share)', 'security definer, stable, search_path=public, body md5 a0dcad9786960779b7336cd3d2ac9170'),
     ('function', 'public.partner_stock()', 'security definer, stable, search_path=public, body md5 7241fba8ecbd1f03b17afaf0f962dd3a'),
     ('function', 'public.partner_visible_text(j jobs)', 'security invoker, stable, search_path=public, body md5 638cdde9f3d98bdcd6f5d940ad7fa061'),
-    ('function', 'public.partner_work_items(p_items jsonb)', 'security invoker, immutable, search_path=public, body md5 f7346aed5d53cfb8919357ce53db36d6'),
+    ('function', 'public.partner_work_items(p_items jsonb)', 'security invoker, immutable, search_path=public, body md5 82526cbbb98bbb943fc75041fe216aa9'),
     ('function', 'public.patient_consents_guard()', 'security definer, volatile, search_path=public, body md5 056984e183734cacb258c366f17f83c3'),
     ('function', 'public.patient_export(p_patient uuid)', 'security definer, volatile, search_path=public, body md5 6379815bfd6cc5768198a9e8fc07712f'),
     ('function', 'public.patient_file_name(p_file uuid)', 'security definer, stable, search_path=public, body md5 f63ae54d35e0807285e16d715ffc6d39'),
