@@ -469,6 +469,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'case.r.implant_crown': "Kronītis uz implanta",
   'case.r.implant_bridge': "Tilts uz implantiem",
   'case.r.bar': "Multi-unit + stienis",
+  'case.r.framework': "Karkass (sija)",
   'case.r.night_guard': "Nakts kape",
   'case.r.splint': "Šina",
   'case.r.surgical_guide': "Ķirurģiskais šablons",

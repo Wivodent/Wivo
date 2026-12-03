@@ -10,7 +10,7 @@
 /** What is made. The order is the order the type picker offers them in. */
 export const RESTORATIONS = [
   'crown', 'partial_crown', 'inlay', 'onlay', 'veneer', 'temporary',
-  'bridge', 'implant_crown', 'implant_bridge', 'bar',
+  'bridge', 'implant_crown', 'implant_bridge', 'bar', 'framework',
   'night_guard', 'splint', 'surgical_guide', 'tray',
   'denture_full', 'denture_partial',
   'wax_up', 'smile_design', 'other',
@@ -27,7 +27,7 @@ export const CATEGORY_OF: Record<Restoration, Category> = {
   wax_up: 'single', smile_design: 'single', other: 'single',
   bridge: 'bridge',
   implant_crown: 'implant', implant_bridge: 'implant',
-  bar: 'bar',
+  bar: 'bar', framework: 'bar',
   night_guard: 'guard', splint: 'guard', surgical_guide: 'guard', tray: 'guard',
   denture_full: 'denture', denture_partial: 'denture',
 }
@@ -48,6 +48,16 @@ export const RESTORATIONS_OF: Record<Category, readonly Restoration[]> = {
  * restorations).
  */
 export const OVERLAY: ReadonlySet<Restoration> = new Set(['night_guard', 'splint', 'surgical_guide', 'tray', 'smile_design', 'wax_up'])
+
+/**
+ * A framework (a bar) lies UNDER the items made on it (docs/PLAN-FRAMEWORK.md
+ * §4.3): it takes no tooth away from them and is never a tooth's owner. Its
+ * teeth are the union of its items' teeth (shared/case/framework.ts).
+ */
+export const UNDER: ReadonlySet<Restoration> = new Set(['framework'])
+
+/** Lies over (OVERLAY) or under (UNDER) the teeth: takes no tooth from another item. */
+export const takesNoTooth = (r: Restoration): boolean => OVERLAY.has(r) || UNDER.has(r)
 
 /** Made for a whole jaw: the teeth are the jaw's, whichever were selected. */
 export const WHOLE_ARCH: ReadonlySet<Restoration> = new Set(['night_guard', 'splint', 'tray', 'denture_full'])
@@ -129,6 +139,18 @@ export interface CaseFields {
    * what the person confirmed; optional, so an older build ignores it.
    */
   replaces?: ReplacedWork[]
+  /**
+   * This item is a framework (a bar) under other items of the same job
+   * (docs/PLAN-FRAMEWORK.md §4.2). The link lives only here: the items on
+   * the bar carry no key back. An older build reads the bar as an ordinary
+   * item of its work type and keeps this key when it saves.
+   */
+  framework?: FrameworkLink
+}
+
+/** A bar's items: the ids of the job's own items on it, in the case's order. */
+export interface FrameworkLink {
+  on: string[]
 }
 
 /** One earlier piece of work an item replaces: the job and its item, the teeth, what it was. */

@@ -2696,6 +2696,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'case.r.implant_crown': "Коронка на импланте",
   'case.r.implant_bridge': "Мост на имплантах",
   'case.r.bar': "Multi-unit + балка",
+  'case.r.framework': "Каркас (балка)",
   'case.r.night_guard': "Ночная капа",
   'case.r.splint': "Сплинт",
   'case.r.surgical_guide': "Хирургический шаблон",

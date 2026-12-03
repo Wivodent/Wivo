@@ -32,7 +32,9 @@ export function restorationFor(item: Pick<CaseItem, 'restoration' | 'too' | 'imp
 /** One stored item as a case item: every stored field kept, the restoration (and an implant bridge's pontics) added. */
 export function caseItemOf(stored: CaseItem, types: readonly WorkType[]): CaseItem {
   const item: CaseItem = { ...stored }
-  const r = restorationFor(stored, types)
+  // A bar is marked by its `framework` key (docs/PLAN-FRAMEWORK.md §4.2): an
+  // older build that edits it may rewrite `restoration` from its work type.
+  const r = stored.framework ? 'framework' : restorationFor(stored, types)
   item.restoration = r
   if (JOINED.has(r) && r !== 'bridge' && item.pontics === undefined && implantsOf(item).length > 0) {
     // Before 2.3.2 an implant bridge's pontics were "its teeth not on an implant".

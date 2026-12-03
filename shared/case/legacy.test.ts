@@ -60,6 +60,22 @@ describe('old items, field for field', () => {
     }
   })
 
+  it('a stored bar (docs/PLAN-FRAMEWORK.md §4.2) comes back key for key; only its restoration is set from `framework`', () => {
+    const bar: CaseItem = {
+      id: 'bar', too: 'Titanium bar', hambad: '15,14,13,12,11', framework: { on: ['a', 'b'] },
+      materjal: 'Ti Grade 5', materialId: 'ti-grade-5', method: 'milled', masina: 'DWX-52', designed_by: null, note: 'passive fit',
+    }
+    const read = caseItemOf(bar, TYPES)
+    expect(read).toEqual({ ...bar, restoration: 'framework' })
+    // An older build that rewrote its restoration from the type's words ("bar"): the new build reads a bar again.
+    expect(caseItemOf({ ...bar, restoration: 'bar' }, TYPES)).toEqual({ ...bar, restoration: 'framework' })
+    expect(caseItemOf(read, TYPES)).toEqual(read)
+    // An older build's view of it: an item of its work type, `framework` kept (a JSON round trip, as the database).
+    expect(JSON.parse(JSON.stringify(read))).toEqual(read)
+    const job = caseOfJob({ work_items: [OLD_ITEMS[0], bar] }, TYPES)
+    expect(job.items[1].framework).toEqual({ on: ['a', 'b'] })
+  })
+
   it('a stored restoration is never overwritten', () => {
     expect(caseItemOf({ id: 'x', too: 'Kroon', hambad: '11', restoration: 'temporary' }, TYPES).restoration).toBe('temporary')
   })

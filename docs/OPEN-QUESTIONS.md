@@ -527,3 +527,90 @@ wivo-2.0-spec.md or an approved plan.
       lead time for a step nobody starts (and says so on the job page).
     - **To decide.** Whether to require Start (a change to
       `mark_job_node_done`, every build's step bar, and the phone).
+
+33. **A bar with one item is priced by its framework type, not by the
+    option's per-type price** (shared framework, docs/PLAN-FRAMEWORK.md §16.1)
+    - **Context.** Today a metal bar can be 400 € on an All-on-4 and 600 € on
+      an All-on-6 (`valikuHinnad`, the option's price per work type). A bar
+      made as its own item is priced by its framework type: one price, or a
+      price per unit of its span with tiers.
+    - **Built (default).** A one-item bar is a bar like any other
+      (`makeBar` allows it; `quoteJob` prices it from its type only). The
+      option's per-type price is not read for a bar.
+    - **To decide.** Whether a one-item bar should keep the option's price
+      for the item's work type instead.
+
+34. **A bar's units with a gap are the items' teeth** (shared framework,
+    §16.2)
+    - **Context.** Items on 15–14 and 12–11, nothing on 13.
+    - **Built (default).** The bar's teeth (`hambad`) are the union of its
+      items' teeth (`spanOf`: 4 units), and a per-tooth price counts those;
+      the map's line is drawn from the first tooth to the last (15–11).
+      Changing it is one function (`spanOf` in shared/case/framework.ts).
+    - **To decide.** 4 units (the items' teeth) or 5 (first to last tooth).
+
+35. **A bar already made: no "Only correct the record" answer** (shared
+    framework, §16.3)
+    - **Context.** Kevin named "revision or new bar" when a done bar's items
+      change. A person who only ticked the wrong item may want to correct the
+      record without a remake.
+    - **Built (default).** Planned for step 5 (Edit job on an existing job):
+      [Remake the bar] and [Make a new bar] only. Not built in steps 1–4: Add
+      Job and Edit job change the bar freely; the done-steps warning comes
+      with step 5.
+    - **To decide.** Whether to add "Only correct the record" for owners and
+      admins.
+
+36. **Where the bar sits on the ladder** (shared framework, §16.4)
+    - **Context.** Releases A and B have no migration; release C (Network
+      orders version 4, sql/191) has one.
+    - **Built (default).** Steps 1–4 of release A on `testing` (the model, the
+      price list and quote, the case editor, the steps), no migration, no
+      version bump. Release C is not started.
+    - **To decide.** Releases A and B in 2.4.x; release C with them, or later
+      when a Network client asks for it.
+
+37. **A framework type without its own steps takes the job's template up to
+    its first making step** (shared framework, §16.5)
+    - **Context.** A bar's own steps come first, then merge into its items'
+      later steps. A framework type may have no step template of its own.
+    - **Built (default).** `barOwnSteps` (shared/workflow/frameworkFlow.ts)
+      takes the type's template without the final step; with none, the job's
+      template up to and including its first milling or printing step; with
+      none of those, the first step only. Settings does not require a
+      template.
+    - **To decide.** Keep the fallback, or require a template for every
+      framework type.
+
+38. **The minimum version is not raised for bars** (shared framework, §16.6)
+    - **Context.** An older build reads a bar as an ordinary item and keeps
+      its `framework` key, but can change a tooth under it or delete one of
+      its items (docs/PLAN-FRAMEWORK.md §9.3).
+    - **Built (default).** No database guard and no minimum raised; the new
+      build never repairs a stored bar on its own (`settleFrameworks` runs
+      only on an edit, never on the case a job opens with). [Fix the bar] in
+      Edit job comes with step 5. Kevin can raise a clinic's minimum with the
+      release tool (docs/RELEASE.md §6a) when it starts using bars.
+    - **To decide.** Raise the minimum to the bar release, or leave it with
+      [Fix the bar].
+
+39. **A treatment plan's item carries no bar** (shared framework, §16.7)
+    - **Context.** A plan's items (sql/175) are priced from the clinic's
+      patient price list; the lab's bar line never reaches the patient's
+      plan.
+    - **Built (default).** Nothing changed in treatment plans. The lab adds
+      the bar in Add Job when the jobs are made from a plan.
+    - **To decide.** Whether a plan's item should carry a bar later.
+
+40. **An "Only with option Metal bar" pay rule moves to the bar, paid once**
+    (shared framework, §16.8)
+    - **Context.** Option pay rules (`worker_rates.option_key`) match per
+      item, so a bar on two items paid twice when each item carried the
+      option.
+    - **Built (default).** Planned for step 6 (lib/earnings.ts): the rule
+      matches a bar whose type stands for that option (`raamValik`), once,
+      for the bar's teeth; the items no longer carry the option. Not built in
+      steps 1–4; per-type rules already pay the bar once as one item of its
+      type.
+    - **To decide.** Whether a bar is paid only by the framework type's own
+      rates, with option rules kept for old jobs only.

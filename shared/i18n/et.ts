@@ -5532,6 +5532,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'case.r.implant_crown': "Implantaadikroon",
   'case.r.implant_bridge': "Implantaadisild",
   'case.r.bar': "Multi-unit + latt",
+  'case.r.framework': "Raam (latt)",
   'case.r.night_guard': "Öökaitse",
   'case.r.splint': "Lahas",
   'case.r.surgical_guide': "Kirurgiline juhik",

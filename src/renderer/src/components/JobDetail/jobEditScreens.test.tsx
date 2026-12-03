@@ -57,7 +57,7 @@ const { startCaseOf } = await import('./jobEdit')
 const finish = { value: { dieShade: 'ND2', glaze: null, texture: null }, onChange: () => {}, only: ['dieShade' as const] }
 
 describe('Edit job: the work is Add Job\'s case board', () => {
-  it.each(['single', 'bridge', 'implantBridge', 'allOn4', 'flow', 'oldItems', 'preItems'] as const)('%s: the rail, the mouth map, a legend entry per item and Case details', kind => {
+  it.each(['single', 'bridge', 'implantBridge', 'allOn4', 'flow', 'oldItems', 'preItems', 'framework'] as const)('%s: the rail, the mouth map, a legend entry per item and Case details', kind => {
     const kase = startCaseOf(EDIT_JOBS[kind], TYPES)
     const html = renderToStaticMarkup(
       <JobCaseEditor state={newJobStateFrom({ case: kase })} patch={() => {}} jobFinish={finish} lockedTypes={kase.items.map(i => i.id)} />,

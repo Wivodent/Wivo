@@ -5546,6 +5546,7 @@ export const en = {
   'case.r.implant_crown': "Implant crown",
   'case.r.implant_bridge': "Implant bridge",
   'case.r.bar': "Multi-unit + bar",
+  'case.r.framework': "Framework (bar)",
   'case.r.night_guard': "Night guard",
   'case.r.splint': "Splint",
   'case.r.surgical_guide': "Surgical guide",

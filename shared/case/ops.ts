@@ -5,10 +5,11 @@
  *
  * THE RULE: one tooth belongs to one restoration. Applying a restoration to a
  * tooth takes it out of the item it was in (an appliance lying over the teeth,
- * like a night guard, takes nothing away: OVERLAY).
+ * like a night guard, takes nothing away: OVERLAY; nor does a framework lying
+ * under its items: UNDER. Both are `takesNoTooth`).
  */
 import {
-  CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS, SHARED_FIELDS,
+  CATEGORY_OF, JOINED, OVERLAY, WHOLE_ARCH, SCREW_ACCESS, SHARED_FIELDS, takesNoTooth,
   type CaseItem, type CaseSpec, type CaseState, type Finish, type ImplantSpec, type Restoration, type SharedField,
 } from './types'
 import { archOf, chartOrder, csv, isContiguous, parseTeeth, rowOf, span, spansByArch } from './teeth'
@@ -19,9 +20,9 @@ export const teethOf = (item: Pick<CaseItem, 'hambad'>): number[] => parseTeeth(
 export const ponticsOf = (item: Pick<CaseItem, 'pontics'>): number[] => parseTeeth(item.pontics)
 export const implantsOf = (item: Pick<CaseItem, 'implantaadid'>): number[] => parseTeeth(item.implantaadid)
 
-/** The item a tooth belongs to (restorations only, not appliances lying over it). */
+/** The item a tooth belongs to (restorations only, not appliances lying over it nor a bar under it). */
 export function ownerOf(state: CaseState, tooth: number): CaseItem | null {
-  return state.items.find(i => !OVERLAY.has(i.restoration ?? 'other') && teethOf(i).includes(tooth)) ?? null
+  return state.items.find(i => !takesNoTooth(i.restoration ?? 'other') && teethOf(i).includes(tooth)) ?? null
 }
 
 /** Every item touching a tooth, appliances included. */
@@ -51,7 +52,8 @@ function freeTeeth(state: CaseState, teeth: readonly number[], keepId?: string):
   const take = new Set(teeth)
   const items: CaseItem[] = []
   for (const i of state.items) {
-    if (i.id === keepId || OVERLAY.has(i.restoration ?? 'other')) { items.push(i); continue }
+    // A bar keeps its teeth here: they follow its items (settleFrameworks).
+    if (i.id === keepId || takesNoTooth(i.restoration ?? 'other')) { items.push(i); continue }
     const left = teethOf(i).filter(t => !take.has(t))
     if (left.length === teethOf(i).length) { items.push(i); continue }
     if (left.length > 0) items.push(withTeeth(i, left))
@@ -135,7 +137,7 @@ export function applyRestoration(
   let next = state
   const made: string[] = []
   for (const g of groups) {
-    if (!OVERLAY.has(r)) {
+    if (!takesNoTooth(r)) {
       // A missing tooth that becomes a pontic or an implant is still missing: the
       // restoration replaces it (2.4.2: an implant crown no longer wipes the mark).
       const stillMissing = next.missing.filter(t => g.pontics.includes(t) || g.implants.includes(t))
@@ -163,7 +165,7 @@ export function updateItem(state: CaseState, id: string, patch: Partial<CaseItem
 // ─── Stump shade, glaze and texture ("More" in the item editor) ─────────────
 
 /** Does this kind take a stump shade, glaze and texture (and a tooth shade)? Appliances and bars do not. */
-export const takesFinish = (r: Restoration): boolean => !OVERLAY.has(r) && r !== 'bar'
+export const takesFinish = (r: Restoration): boolean => !takesNoTooth(r) && r !== 'bar'
 
 /** Is anything said in it? */
 export const hasFinish = (f: Finish | null | undefined): boolean => !!(f?.dieShade || f?.glaze || f?.texture)
@@ -427,9 +429,9 @@ export const resetTeeth = (state: CaseState, teeth: readonly number[]): CaseStat
   }
 }
 
-/** Remove the whole items these teeth belong to. */
+/** Remove the whole items these teeth belong to. A bar under them stays: it is removed only by "Remove bar". */
 export function removeItemsAt(state: CaseState, teeth: readonly number[]): CaseState {
-  const ids = new Set(teeth.flatMap(t => itemsAt(state, t).map(i => i.id)))
+  const ids = new Set(teeth.flatMap(t => itemsAt(state, t).filter(i => !i.framework).map(i => i.id)))
   return { ...state, items: state.items.filter(i => !ids.has(i.id)) }
 }
 
@@ -459,7 +461,7 @@ export function sameAsTooth(state: CaseState, source: number, teeth: readonly nu
  * from a splint), so its own teeth still make sense afterwards.
  */
 function copyShape(r: Restoration): string {
-  if (r === 'bar') return 'bar'
+  if (r === 'bar' || r === 'framework') return r
   const c = CATEGORY_OF[r]
   if (c === 'guard' || c === 'denture') return c
   return OVERLAY.has(r) ? 'overlay' : 'tooth'
@@ -552,7 +554,7 @@ export function caseProblems(state: CaseState): CaseProblem[] {
     const teeth = teethOf(i)
     if (teeth.length === 0 && CATEGORY_OF[r] !== 'guard') out.push({ code: 'no_teeth', itemId: i.id })
     if (!i.too?.trim()) out.push({ code: 'no_work_type', itemId: i.id })
-    if (!OVERLAY.has(r)) {
+    if (!takesNoTooth(r)) {
       for (const t of teeth) {
         if (seen.has(t) && seen.get(t) !== i.id) out.push({ code: 'tooth_twice', itemId: i.id, tooth: t })
         seen.set(t, i.id)
@@ -601,7 +603,7 @@ export function extendItem(state: CaseState, id: string, teeth: readonly number[
     const sameArch = all.filter(t => archOf(t) === archOf(all[0]))
     add = span(sameArch[0], sameArch[sameArch.length - 1]).filter(t => !teethOf(item).includes(t))
   }
-  const freed = OVERLAY.has(r) ? state : freeTeeth(state, add, id)
+  const freed = takesNoTooth(r) ? state : freeTeeth(state, add, id)
   const stillMissing = JOINED.has(r) || r === 'implant_crown' ? state.missing.filter(t => add.includes(t)) : []
   const base = freed.items.find(i => i.id === id) ?? item
   let next = withTeeth(base, [...teethOf(base), ...add])

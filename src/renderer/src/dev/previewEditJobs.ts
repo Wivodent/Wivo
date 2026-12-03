@@ -25,7 +25,7 @@ const base = {
   revisions: [], markused: [], extras: [], extra_costs: [], kulu_yle: {}, case_meta: null, template_id: null,
 }
 
-export type EditJobKind = 'single' | 'bridge' | 'implantBridge' | 'allOn4' | 'flow' | 'oldItems' | 'preItems'
+export type EditJobKind = 'single' | 'bridge' | 'implantBridge' | 'allOn4' | 'flow' | 'oldItems' | 'preItems' | 'framework'
 
 export const EDIT_JOBS: Record<EditJobKind, Job> = {
   /** One crown from Add Job's case editor: catalog material, method, shade in three parts, an option, its price. */
@@ -110,6 +110,23 @@ export const EDIT_JOBS: Record<EditJobKind, Job> = {
       { id: 'old-2', too: 'Implantaadisild', hambad: '44,45,46', bridge: true, implantaadid: '44,46', kruvi: 'MIS C1', kruvid: { '46': 'Straumann BL' }, designed_by: 'p2' },
     ],
     makstud: true, makse_kuupaev: '2025-10-20',
+  } as unknown as Job,
+
+  /**
+   * A shared framework (docs/PLAN-FRAMEWORK.md): an implant bridge 15–13 and
+   * crowns 12, 11 on one titanium bar, its own item after them.
+   */
+  framework: {
+    ...base, id: 'job-framework', job_code: 'TF-FO-261203-004', status: 'disain', patsient: 'Eva Park',
+    too: 'Implantaadisild', materjal: 'Kuraray Noritake KATANA Zirconia STML', masina: 'Ceramill Motion 2', varv: 'A2', hambad: '15,14,13,12,11', hind: 2620,
+    work_items: [
+      { id: 'it-fw1', too: 'Implantaadisild', hambad: '15,14,13', bridge: true, restoration: 'implant_bridge', implantaadid: '15,13', pontics: '14',
+        materialId: 'kuraray-katana-stml', materjal: 'Kuraray Noritake KATANA Zirconia STML', method: 'milled', masina: 'Ceramill Motion 2', shade: { base: 'A2' } },
+      { id: 'it-fw2', too: 'Kroon', hambad: '12,11', restoration: 'crown',
+        materialId: 'kuraray-katana-stml', materjal: 'Kuraray Noritake KATANA Zirconia STML', method: 'milled', masina: 'Ceramill Motion 2', shade: { base: 'A2' } },
+      { id: 'it-fw3', too: 'Titanium bar', hambad: '15,14,13,12,11', restoration: 'framework', framework: { on: ['it-fw1', 'it-fw2'] },
+        materialId: 'titanium-gr5', materjal: 'Generic Titanium Grade 5', method: 'milled', masina: 'DWX-52', note: 'Passive fit' },
+    ],
   } as unknown as Job,
 
   /** A job from before work items: the single columns, and the old single revision. */

@@ -205,6 +205,28 @@ describe('the pieces', () => {
     expect(out).toEqual(EDIT_JOBS.oldItems.work_items)
   })
 
+  it("itemsToStore keeps a bar's `framework` on an unchanged and on a changed item (docs/PLAN-FRAMEWORK.md §9.2)", () => {
+    const job = EDIT_JOBS.framework
+    const s = open(job)
+    expect(itemsToStore(s.editing, s.kase, job.work_items)).toEqual(job.work_items)
+    const bar = s.editing.items.find(i => i.framework)!
+    const changed = updateItem(s.editing, bar.id, { note: 'Shorter cantilever' })
+    const out = itemsToStore(changed, s.kase, job.work_items)
+    expect(out.find(i => i.id === bar.id)).toEqual({ ...job.work_items!.find(i => i.id === bar.id), note: 'Shorter cantilever' })
+    // A crown on it changed: the bar is written as stored.
+    const crown = updateItem(s.editing, 'it-fw2', { note: 'x' })
+    expect(itemsToStore(crown, s.kase, job.work_items).find(i => i.id === bar.id)).toEqual(job.work_items!.find(i => i.id === bar.id))
+  })
+
+  it("an older build's item editor (WorkItemsField: `{ ...item, ...patch }`, restoration rewritten from its type) keeps the bar", () => {
+    const job = EDIT_JOBS.framework
+    const old = job.work_items!.map(i => (i.framework ? { ...i, restoration: 'bar' as const, note: 'old build' } : i))
+    const s = open({ ...job, work_items: old } as Job)
+    const bar = s.kase.items.find(i => i.id === 'it-fw3')!
+    expect(bar.restoration).toBe('framework')
+    expect(bar.framework).toEqual({ on: ['it-fw1', 'it-fw2'] })
+  })
+
   it('the case columns are never copied from the form by hand after a conflict', () => {
     expect([...CASE_COLUMNS]).toEqual(expect.arrayContaining(['work_items', 'too', 'hambad', 'materjal', 'masina', 'varv', 'case_meta']))
   })
