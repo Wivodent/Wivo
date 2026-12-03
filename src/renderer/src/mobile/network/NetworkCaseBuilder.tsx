@@ -12,7 +12,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { Undo2, Redo2, Trash2 } from 'lucide-react'
 import {
   ITEM_COLORS, RESTORATIONS_OF, normaliseCatalog, materialLabel, teethOf, implantsOf, teethLabel, restorationLabel,
-  togglePontic, toggleImplant, sameAsTooth, removeItem, resetTeeth, markMissing, updateItem, shrinkItem,
+  togglePontic, toggleImplant, removeItem, resetTeeth, markMissing, updateItem, shrinkItem,
   type CaseItem, type CaseState,
 } from '@shared/case'
 import { createEmptyNewJobState, type NewJobState } from '@shared/wizard'
@@ -24,6 +24,7 @@ import { CaseRail } from '../../components/NewJobWizard/case/CaseRail'
 import { QuickJobsButton } from '../../components/NewJobWizard/case/QuickJobs'
 import { SelectionBar } from '../../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, MENU_RESTORATIONS, type ToothMenuActions } from '../../components/NewJobWizard/case/ToothMenu'
+import { MissingToothDialog } from '../../components/NewJobWizard/case/MissingToothDialog'
 import { WivoIcon } from '../../components/icons/WivoIcon'
 import { RESTORATION_ICON } from '../../components/NewJobWizard/case/restorationIcons'
 import { t } from '@/lib/i18n'
@@ -55,7 +56,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     missing: teeth => { editor.commit(markMissing(k, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(k, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(k, tooth)),
-    sameAs: (source, teeth) => { const r = sameAsTooth(k, source, teeth); editor.commit(r.state, r.made); editor.clearSelection() },
+    sameAs: editor.sameAs,
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(k, id)),
     clear: teeth => { editor.commit(resetTeeth(k, teeth)); editor.clearSelection() },
@@ -175,6 +176,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
         )
       })}
 
+      <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
       {menu && (
         <ToothMenu kase={k} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
           teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)} onClose={() => setMenu(null)} />

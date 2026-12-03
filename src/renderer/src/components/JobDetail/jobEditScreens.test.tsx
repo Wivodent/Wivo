@@ -90,6 +90,15 @@ describe('Edit job: the work is Add Job\'s case board', () => {
     } finally { screen.wide = false }
   })
 
+  it('2.4.2 is Edit job\'s too: the clinic\'s own materials (useEditorCatalog), and the board asks about a crown on a missing tooth', () => {
+    const editorSrc = readFileSync(join(__dirname, 'JobCaseEditor.tsx'), 'utf8')
+    expect(editorSrc).toContain('useEditorCatalog()')
+    expect(editorSrc).not.toContain('useCaseCatalog()')
+    const boardSrc = readFileSync(join(__dirname, '../NewJobWizard/case/CaseBoard.tsx'), 'utf8')
+    expect(boardSrc).toContain('<MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />')
+    expect(boardSrc).toContain('sameAs: editor.sameAs,')
+  })
+
   it('the old Edit page\'s pickers are gone from the panel: no square tooth chart, no work-type grid, no per-field material or machine buttons', () => {
     const src = readFileSync(join(__dirname, 'JobDetailPanel.tsx'), 'utf8')
     for (const gone of ['<ToothPicker', '<WorkItemsField', '<AbutmentField', '<ShadePicker', '<DieShadePicker', '<SecondMaterialField', 'workTypeImage(', 'MATERIAL_SHADES', 'showAllTypes']) {

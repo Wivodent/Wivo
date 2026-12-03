@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Undo2, Redo2, FlipHorizontal2 } from 'lucide-react'
 import {
-  ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, sameAsTooth, removeItem,
+  ITEM_COLORS, OVERLAY, teethOf, csv, togglePontic, toggleImplant, removeItem,
   resetTeeth, markMissing, teethLabel, restorationLabel, copyItemSettings, shrinkItem, updateItem,
   type CaseCatalog,
 } from '@shared/case'
@@ -39,6 +39,7 @@ import { useWideScreen } from '@/hooks/useWideScreen'
 import { CaseDetails } from './CaseDetails'
 import { QuickJobsButton } from './QuickJobs'
 import { ToothMenu, type ToothMenuActions } from './ToothMenu'
+import { MissingToothDialog } from './MissingToothDialog'
 import { SelectionBar } from './SelectionBar'
 import type { PlanStep } from './usePlanSteps'
 import { useItemOptions } from '../production/OptionGroupButtons'
@@ -117,12 +118,7 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
     missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
-    sameAs: (source, teeth) => {
-      const r = sameAsTooth(kase, source, teeth)
-      editor.commit(r.state, r.made)
-      if (r.made[0]) editor.setActiveId(r.made[0])
-      editor.clearSelection()
-    },
+    sameAs: editor.sameAs,
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
@@ -261,6 +257,8 @@ export function CaseBoard({ editor, catalog, types, book, steps, stepsOf, jobFin
           )}
         </>}
       />
+
+      <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
 
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} teeth={menuTeeth} selected={editor.selection.includes(menu.tooth)} x={menu.x} y={menu.y} actions={actions}

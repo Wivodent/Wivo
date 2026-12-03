@@ -19,7 +19,7 @@ import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
 import {
-  ITEM_COLORS, togglePontic, toggleImplant, sameAsTooth, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem, updateItem,
+  ITEM_COLORS, togglePontic, toggleImplant, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem, updateItem,
 } from '@shared/case'
 import { useSettings, useWorkTypes, useEditorCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
@@ -39,6 +39,7 @@ import { flowForCreate, doersForCreate } from '../components/NewJobWizard/case/u
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
+import { MissingToothDialog } from '../components/NewJobWizard/case/MissingToothDialog'
 import { useItemOptions } from '../components/NewJobWizard/production/OptionGroupButtons'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
 import { describeError } from '../components/Patients/errors'
@@ -88,7 +89,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
     missing: teeth => { editor.commit(markMissing(kase, teeth)); editor.clearSelection() },
     togglePontic: tooth => editor.commit(togglePontic(kase, tooth)),
     toggleImplant: tooth => editor.commit(toggleImplant(kase, tooth)),
-    sameAs: (source, teeth) => { const r = sameAsTooth(kase, source, teeth); editor.commit(r.state, r.made); editor.clearSelection() },
+    sameAs: editor.sameAs,
     edit: id => editor.setActiveId(id),
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
@@ -237,6 +238,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         </div>
       )}
 
+      <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
           teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}
