@@ -196,3 +196,23 @@ Seaded → kliiniline pool sees.
 9. **Patsiendi koopia.** Patsiendi kaart → „Eksport patsiendile": plaanid
    sees (mustand märgitud, esitatud kuupäeva ja räsiga), partnerit ega
    labori märget pole.
+
+## Ühine raam (2.4.x, docs/PLAN-FRAMEWORK.md)
+
+Testkoopias; migratsiooni pole. Hinnakirjas raamitüüp (Seaded → Hinnad →
+kataloogist → Raamid → Titanium bar, „Asendab valikut" Metal bar).
+
+1. **Add Job.** Implantaadisild 15–13 ja kroonid 12, 11, „Lisa raam": mõlemad
+   linnukesega, 15–11 · 5 ühikut, hind kord. Kaardil joon hammaste all,
+   voos raami oma etapid ja siis ühised. Loo töö.
+2. **Tahvel ja töö leht.** Kaardil üks kiip „Titanium bar 15–11"; töö lehel
+   raam üks rida „15–11 · 5 ühikut · Under …", kroonidel „On the bar 15–11";
+   Prindi; „Mouth map" näitab joont.
+3. **Edit job.** Märgi raami freesimine tehtuks, siis Edit bar → võta kroonid
+   ära → Salvesta: hoiatus (kuupäev, kes) ja „Tee raam uuesti" / „Tee uus
+   raam". Hinna all raami hinnarida, hind muutub ainult nupust.
+4. **Arve.** Töö arvel, raam suuremaks: „Arvelda vahe" → uus arve pakub vahet
+   eraldi reana; väiksemaks: arve number kreeditarve jaoks.
+5. **Etapid, ajalugu, palk.** Töö lehel „Uuenda etapid"; Ajalugu: „Items on
+   the bar changed"; palgareegel „ainult valikuga Metal bar" maksab raami
+   eest korra.

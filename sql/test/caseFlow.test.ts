@@ -552,3 +552,38 @@ describe('step writes are idempotent (FUL-26-0135, 2026-11-30)', () => {
     expect((await db.query(check)).rows).toEqual([])
   })
 })
+
+describe('a shared framework (bar, docs/PLAN-FRAMEWORK.md §7.4): pay per step counts it once, with no change to sql/155', () => {
+  const BAR = 'Titanium bar'
+  const BAR_ITEMS = [
+    { id: 'b', too: CROWN, hambad: '15,14,13' },
+    { id: 'c', too: VENEER, hambad: '12,11' },
+    { id: 'x', too: BAR, hambad: '15,14,13,12,11', restoration: 'framework', framework: { on: ['b', 'c'] } },
+  ]
+  /** The bar's own Design and Milling; then Layering and Ready one node for the bar and its items. */
+  const BAR_FLOW = (): FlowNode[] => [
+    { stage_key: 'disain', items: ['b'], people: [mari] },
+    { stage_key: 'disain', items: ['c'], people: [jaan] },
+    { stage_key: 'disain', items: ['x'], people: [anna] },
+    { stage_key: 'freesimine', items: ['c'], people: [janis] },
+    { stage_key: 'freesimine', items: ['x'], people: [janis] },
+    { stage_key: 'kihtimine', items: ['b', 'c', 'x'], people: [marta] },
+    { stage_key: 'valmis', items: ['b', 'c', 'x'] },
+  ]
+
+  it('the bar\'s own Milling pays the bar\'s rate for its span; the merged Layering of bar + 2 items pays once', async () => {
+    await rate('freesimine', 12, { workType: BAR })
+    const job = (await createFlowJob(BAR_FLOW(), { work_items: BAR_ITEMS })).id
+    const made = await nodes(job)
+    expect(made.map(n => [n.stage_key, n.items])).toEqual(BAR_FLOW().map(n => [n.stage_key, n.items]))
+    for (const n of made) expect(await done(A.ownerId, n.id)).toBeNull()
+    const ls = await lines(job)
+    const milling = ls.filter(l => l.stage_key === 'freesimine').map(l => [l.amount, l.qty, l.rate]).sort((a, b) => a[0] - b[0])
+    // The crowns 12, 11 at the clinic's 5 €/tooth; the bar at its own 12 €/tooth for its 5 units.
+    expect(milling).toEqual([[10, 2, 5], [60, 5, 12]])
+    // One line for the one Layering node: the bridge 3 × 25 + the veneers 2 × 20; the bar has no Layering rate.
+    const layering = ls.filter(l => l.stage_key === 'kihtimine')
+    expect(layering).toHaveLength(1)
+    expect(layering[0]).toMatchObject({ profile_id: marta, amount: 115 })
+  })
+})

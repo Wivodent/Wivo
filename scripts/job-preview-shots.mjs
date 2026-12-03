@@ -112,6 +112,10 @@ const SHOTS = [
   { name: 'framework-fix', query: '?job=framework&bar=damaged&theme=hele', steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]' },
   { name: 'framework-steps-off', query: '?job=framework&bar=unticked&theme=hele', steps: [] },
   { name: 'framework-steps-updated', query: '?job=framework&bar=unticked&theme=hele', steps: ['Update the steps'], size: [1280, 900] },
+  // The read side (step 6): the job page (and so its print: Print prints the Details tab), the Mouth map, the board card's chip.
+  { name: 'framework-job-page', query: '?job=framework&theme=hele', steps: [] },
+  { name: 'framework-mouthmap', query: '?job=framework&theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
+  { name: 'framework-card', query: '?page=card&job=framework&theme=hele', steps: [], size: [420, 420] },
   // Every case list the clinic's own (2.4.3): Settings -> Case setup with a clinic's lists (?lists=demo,
   // dev/previewCaseLists), Wivo's catalogue open, the hidden ones shown, + New, Settings -> Materials' and
   // Machines' one lists, a phone's width, and Edit job's "Add to your list?" after a typed machine.

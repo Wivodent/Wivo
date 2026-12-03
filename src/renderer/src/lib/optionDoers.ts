@@ -3,6 +3,7 @@
  * components/JobDetail/OptionDoers.tsx.
  */
 import type { WorkItem } from '../types/job'
+import { teethLabel, teethOf } from '@shared/case'
 
 export interface ChosenOption {
   itemId: string
@@ -10,6 +11,27 @@ export interface ChosenOption {
   optionId: string
   name: string
   doer: string | null
+}
+
+/**
+ * A shared framework (a bar) on a job (docs/PLAN-FRAMEWORK.md §7.5): one chip
+ * for the bar, "Titanium bar 15–11", instead of the framework option on each
+ * item. Its doer is the bar's designer, else the job's technician (null), as
+ * its pay is (a bar has no option doers of its own).
+ */
+export interface BarChip {
+  itemId: string
+  name: string
+  doer: string | null
+}
+
+/** The bars of a job's work items, in order. */
+export function barChips(items: readonly WorkItem[]): BarChip[] {
+  return items.filter(i => !!i.framework).map(i => ({
+    itemId: i.id,
+    name: [i.too, teethLabel(teethOf(i))].filter(Boolean).join(' '),
+    doer: i.designed_by || null,
+  }))
 }
 
 /** Every option chosen on a job's work items, in order, with its doer (null: the technician). */

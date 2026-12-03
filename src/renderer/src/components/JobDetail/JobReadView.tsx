@@ -36,6 +36,7 @@ import { t } from '@/lib/i18n'
 import { itemsValue, mixedTitle, type ItemsValue } from '@/lib/itemsValue'
 import { caseOfJob, teethLabel, type CaseItem } from '@shared/case'
 import { itemSpecParts, itemMissing } from '../NewJobWizard/case/itemSpec'
+import { barRead, barReadText } from './frameworkRead'
 
 interface JobReadViewProps {
   job: Job
@@ -756,9 +757,15 @@ function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: re
                 </span>
               )
             })()}
-            <span className="text-xs text-ink-muted ml-auto">{t('jobDetail.toothTeeth3', { teethCount })}</span>
+            {/* A bar is one line with its span; it adds no teeth of its own (docs/PLAN-FRAMEWORK.md §5.5). */}
+            {!item.framework && <span className="text-xs text-ink-muted ml-auto">{t('jobDetail.toothTeeth3', { teethCount })}</span>}
+            {item.framework ? <span className="ml-auto" /> : null}
             <ToothBadges hambad={item.hambad} max={8} implantaadid={item.implantaadid} />
           </div>
+            {(() => {
+              const bar = barRead(items as CaseItem[], item as CaseItem)
+              return bar ? <p className="pl-4 mt-0.5 text-[11px] font-medium text-ink-soft" data-bar-read={bar.kind}>{barReadText(bar)}</p> : null
+            })()}
             {(() => {
               const spec = itemSpecParts(item as CaseItem)
               const gone = itemMissing(item, missing)

@@ -73,7 +73,7 @@ describe('the Mouth map dialog\'s legend', () => {
   it('the job page passes it', async () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
-    expect(readFileSync(join(__dirname, 'JobMouthMap.tsx'), 'utf8')).toContain('row={jobMapRow} noGroupLegend fill />')
+    expect(readFileSync(join(__dirname, 'JobMouthMap.tsx'), 'utf8')).toContain('row={item => jobMapRowIn(item, kase.items)} noGroupLegend fill />')
   })
 })
 

@@ -7,12 +7,14 @@
  * layout.json), filled in its item's colour, a pontic lighter, a missing tooth
  * dashed grey; the plan's layer as on the live map (planned teeth dashed in
  * their colour, an extraction a red cross, a planned implant a dashed ring);
- * the FDI numbers. No pictures, no script, no link: the same input gives the
- * same string.
+ * a shared framework (a bar, docs/PLAN-FRAMEWORK.md §5.2) as the live map
+ * draws it: a line in its colour on the inside of the arch under its teeth,
+ * over a white halo, never a tooth's fill; the FDI numbers. No pictures, no
+ * script, no link: the same input gives the same string.
  */
 import { chartTeeth, type CaseState, type ChartTeeth } from '@shared/case'
 import { MAP_LAYOUTS, toothGroup, GROUP_COLOR } from './mouthMap'
-import { EXTRACTION_RED, chartModel, connectorColor, type PlanLayer } from '../components/NewJobWizard/case/chartModel'
+import { EXTRACTION_RED, barLines, chartModel, connectorColor, type PlanLayer } from '../components/NewJobWizard/case/chartModel'
 
 export interface MouthMapSvgOptions {
   /** Which teeth show; default all of the case's (28, or 32 with a wisdom tooth). */
@@ -74,6 +76,21 @@ export function mouthMapSvg(today: CaseState, todayColors: Map<string, string>, 
       const c = connectorColor(model, a, b)
       const at = layout.contacts[a < b ? `${a}-${b}` : `${b}-${a}`]
       if (c && at) out.push(`<circle cx="${n1(mx(at[0]))}" cy="${n1(at[1])}" r="11" fill="${color(c)}" stroke="#ffffff" stroke-width="3"/>`)
+    }
+  }
+
+  // A bar under its teeth: from its first tooth to its last on the inside of the arch (MouthMap's barPoints).
+  for (const row of [chart.upper, chart.lower]) {
+    for (const { bar, teeth } of barLines(kase, row)) {
+      const pts = teeth.map(fdi => {
+        const box = layout.teeth[String(fdi)]
+        if (!box) return null
+        const reach = Math.min(box.w, box.h) * 0.62
+        return `${n1(mx(box.cx - box.nx * reach))},${n1(box.cy - box.ny * reach)}`
+      }).filter(Boolean).join(' ')
+      if (!pts) continue
+      out.push(`<polyline points="${pts}" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`)
+      out.push(`<polyline points="${pts}" fill="none" stroke="${color(colors.get(bar.id))}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" data-bar-line="${esc(bar.id)}"/>`)
     }
   }
 

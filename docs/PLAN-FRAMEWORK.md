@@ -306,6 +306,18 @@ method, machine, note and designer (ItemFields, without shade). Its price in
 Case details is its own line. Each item on a bar shows a small "on the bar"
 mark.
 
+Built (step 6): the job page's work items (JobReadView, and so its print:
+Print prints the Details tab) and the Mouth map's rows (JobMouthMap
+`jobMapRowIn`) say "15–11 · 5 units · Under Implant bridge 15–13, Crown 12,
+11" on the bar (no teeth count of its own) and "On the bar 15–11" on its
+items (JobDetail/frameworkRead.ts); the maps draw its line (the live map since
+step 3, lib/mouthMapSvg.ts for the PDF now). The patient's mouth
+(Patients/mouthToday.ts) never gives a bar a tooth: it is drawn as a line
+under the teeth its items still show, in its first item's colour, and not at
+all once later work has taken all of them; it stays in each tooth's history,
+never the work a tooth shows today, so the case editor's "Replace the
+existing …?" (caseHistory) is about the crown on the tooth, never the bar.
+
 ### 5.6 After every change
 
 `settleFrameworks` runs on every change made in the editor (in
@@ -504,6 +516,20 @@ shared/workflow/stepPay.ts; a test proves it (§15).
 - The board card and the job page show one chip for the bar
   (lib/optionDoers.ts, OptionDoers.tsx, JobCard.tsx, MobileJob.tsx): "Titanium
   bar" and the people of its current step, instead of one chip per item.
+
+Built (step 6): lib/earnings.ts gives a bar's pay item `framework: true`
+and `rateCovers` reads its options as `barChoice(type)` (`{ framework:
+[raamValik] }`), so an option rule pays the bar once (per job: once; per
+tooth: its span) and its items, which no longer carry the option, not at
+all; a per-type rule pays it as one item of its type. The chip (lib/
+optionDoers `barChips`, OptionDoers.tsx: the board card, the job page, the
+phone) is "Titanium bar 15–11" with the bar's designer, else the job's
+technician, the same person its pay goes to: **not the people of its current
+step** (the card does not read the steps; a step's people are on the flow).
+It has no person button (a bar has no option doers). The step pay test is in
+sql/test/caseFlow.test.ts (a flow job's nodes are where step pay counts the
+bar): the bar's own Milling pays its type's rate for its 5 units, the merged
+Layering node of bar + 2 items is one line.
 
 ---
 

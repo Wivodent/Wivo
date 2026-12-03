@@ -13,13 +13,19 @@ import type { Job } from '@/types/job'
 import { useWorkTypes, useToothChart } from '@/stores/useSettings'
 import { CaseMapView, type CaseMapRow } from '../Network/CaseMapView'
 import { t } from '@/lib/i18n'
+import { barRead, barReadText } from './frameworkRead'
 
 /** An item's line on the Mouth map. Pure. */
-export function jobMapRow(item: CaseItem): CaseMapRow {
+export const jobMapRow = (item: CaseItem): CaseMapRow => jobMapRowIn(item, [])
+
+/** An item's line, with the case's items: what it says about a bar too (docs/PLAN-FRAMEWORK.md §5.5). Pure. */
+export function jobMapRowIn(item: CaseItem, items: readonly CaseItem[]): CaseMapRow {
   const shade = item.shade ? [item.shade.base, item.shade.incisal, item.shade.cervical].filter(Boolean).join(' / ') : ''
+  const bar = barRead(items, item)
   return {
     type: item.too || null,
     details: [
+      bar ? barReadText(bar) : '',
       ponticsOf(item).length > 0 ? t('caseDetails.pontics', { teeth: teethLabel(ponticsOf(item)) }) : '',
       implantsOf(item).length > 0 ? t('caseDetails.implants', { teeth: teethLabel(implantsOf(item)) }) : '',
       shade ? t('caseDetails.shade', { shade }) : '',
@@ -50,7 +56,7 @@ export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too'
       </button>
       {open && (
         <MouthMapDialog onClose={() => setOpen(false)}>
-          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={jobMapRow} noGroupLegend fill />
+          <CaseMapView kase={kase} toothChart={toothChart} title={t('jobDetail.mouthMap')} card={false} row={item => jobMapRowIn(item, kase.items)} noGroupLegend fill />
         </MouthMapDialog>
       )}
     </>

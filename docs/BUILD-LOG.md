@@ -2979,3 +2979,91 @@ clean. Screenshots: `STATES=framework-which-items,framework-same-bar,framework-e
    "Titanium bar · teeth 15–11" line.
 7. An installed 2.4.x on the test copy: open that job, change a crown's note
    in Edit job and save; in this build the bar is still there with its items.
+
+## A shared framework (bar), steps 5–6 (docs/PLAN-FRAMEWORK.md, Release A part 2)
+
+Release A's last two steps: a bar on an existing job in Edit job, and the
+read side and pay. **No migration.** Two commits:
+
+5. **Edit job on an existing job** (JobDetail/frameworkEdit.ts, pure;
+   FrameworkEditParts.tsx):
+   - the bar's own steps done (its nodes with none of its items, e.g. its
+     Milling) and its items, teeth or type changed: on Save, "The bar's
+     Milling is already done · Milling done 2 Dec, Kadri" with **[Remake the
+     bar]** (the change saved, then the remake form on the bar with its
+     reasons and cost) and **[Make a new bar]** (a new bar item on the items
+     it is on now; the old one keeps what it was made as, on no item, and
+     "Remove it too?" follows). A done bar removed: [Remove the bar]
+     [Cancel]. A job made before the flow never asks (its bar has no steps of
+     its own);
+   - the bar's price line under the price, with payments.read: "The bar's
+     price (Titanium bar 15–13): 720 € → 432 € (5 → 3 units)", **[Use the new
+     price]** moves the job's price by the difference, only on that click. On
+     an invoice: higher, **[Bill the difference]** (a revision with the
+     difference as its price, done, paying nobody: its own invoice line);
+     lower, the invoice named for a credit note;
+   - an older build's change (a stale span, an item gone, an item on two
+     bars): "The bar was changed in an older version of Wivo: 15–11 is
+     stored, its items cover 15–12" with **[Fix the bar]**; opened and saved
+     unchanged still writes nothing;
+   - the job page's flow: "The bar's items changed: update the steps" with
+     [Update the steps] (Edit flow with rejoinBar: an item taken off leaves
+     the shared nodes not done, a new bar gets its own steps; done nodes never
+     change); Edit job's flow card says the steps follow after saving;
+   - History: "Items on the bar changed" (`auditField.framework`), proved on
+     sql/114 in PGlite (made, changed, removed).
+6. **The read side and pay**: the job page and its print say the bar once,
+   "15–11 · 5 units · Under Implant bridge 15–13, Crown 12, 11", and "On the
+   bar 15–11" on its items (the Mouth map's rows too); the PDF's static map
+   (lib/mouthMapSvg) draws its line; one chip for the bar on the board card,
+   the job page and the phone ("Titanium bar 15–11", its designer else the
+   technician); the patient's mouth draws it as a line and never gives it a
+   tooth (mouthToday), so "Replace the existing …?" is never about a bar;
+   an "Only with option Metal bar" pay rule pays the bar once (per job once,
+   per tooth its span) and no longer its items; step pay counts it once (the
+   bar's own Milling at its type's rate for its span, a merged Layering node
+   of bar + 2 items one line), with no change to sql/155.
+
+Deviations (the plan's "Built:" notes): Make a new bar leaves the old bar on
+no item (not on the items "not moved"); the History label is
+`auditField.framework`; the invoice is named, not linked, for a credit note;
+the bar's chip names the bar's designer or the technician, not the people of
+its current step.
+
+Tests: 434 files, 5 230 tests green (from 432 / 5 187), both typechecks clean.
+Screenshots: `ONLY=framework- npm run job:shots` (?job=framework, &bar=damaged,
+&bar=unticked, &invoiced=1): framework-edit-done, framework-edit-price,
+framework-edit-invoiced, framework-fix, framework-steps-off,
+framework-steps-updated, framework-job-page, framework-mouthmap,
+framework-card.
+
+**Kevin, to test (on the test copy, nothing to apply):**
+1. Make the job of steps 1–4's test (implant bridge 15–13, crowns 12, 11,
+   Titanium bar under both), with a flow. Mark done the bar's Design and its
+   Milling (or Printing) on the job page.
+2. Edit job → Edit bar → untick the crowns → Save: "The bar's Milling is
+   already done" with the date and who. Cancel: nothing saved. Save again →
+   Remake the bar: the job is saved and the remake form opens with the bar
+   and "Remake the bar: …"; give a reason and cost, save it.
+3. Again on a fresh copy of the job: Make a new bar → "The old bar is on no
+   item now. Remove it too?" → Keep it; Case details shows the old bar "On
+   no item" and the new one under the bridge; Save (no question again).
+4. Under the price (with Payments): "The bar's price … 720 € → 432 € (5 → 3
+   units)"; the price does not change until Use the new price.
+5. Put the job on an invoice, then Edit job, add a tooth to the crowns: Bill
+   the difference → save → a new invoice offers the difference as its own
+   line; take a tooth off instead: the invoice is named for a credit note.
+6. On the job page after saving step 2: "The bar's items changed: update the
+   steps" → Update the steps → Edit flow: the crowns have their own
+   Layering / Done, the bar and the bridge share theirs; the done nodes as
+   they were; Save flow.
+7. History tab: "Titanium bar …: Teeth … → …, Items on the bar changed".
+8. Pay: a rule "Only with option Metal bar" for the technician (Titanium bar
+   standing for Metal bar): one line for the bar; step rates: the bar's
+   Milling paid once for its 5 units.
+9. Patient card → Mouth today: the bridge and crowns in their colours, the
+   bar a line under them; Add Job for that patient, a crown on 12: "Replace
+   the existing crown?" names the crown.
+10. An installed 2.4.x: change the crowns' teeth in its Edit job and save;
+    in this build Edit job shows "The bar was changed in an older version"
+    and Fix the bar mends it.

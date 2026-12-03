@@ -6,6 +6,9 @@
  * - For each tooth the latest job's work wins (by the day it came in, then
  *   when it was made): a 2026 bridge over 21 replaces the 2019 crown there.
  * - Appliances (a guard, a tray, a wax-up) lie over teeth and take none.
+ * - A shared framework (a bar, docs/PLAN-FRAMEWORK.md) lies under its items
+ *   and takes none either: it is drawn as a line under the teeth its items
+ *   still show, in the colour of its first item, and only while one does.
  * - A job not finished yet is "in production": its work is drawn in the
  *   planned colour.
  * - Teeth missing in a job's case (case_meta) are missing until later work
@@ -29,7 +32,7 @@
  * treatment (Wivo is not a medical device).
  */
 import {
-  OVERLAY, caseOfJob, csv, implantsOf, parseTeeth, ponticsOf, teethOf,
+  OVERLAY, UNDER, barIds, caseOfJob, csv, implantsOf, isFramework, parseTeeth, ponticsOf, teethOf,
   type CaseItem, type CaseState, type Restoration,
 } from '@shared/case'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -172,6 +175,8 @@ function buildMouth(
   const owner = new Map<number, Owner>()
   const items = new Map<string, { item: CaseItem; done: boolean; kind?: MouthKind }>()
   const history = new Map<number, ToothEntry[]>()
+  // The bars, apart: each with its items' keys in the mouth's case.
+  const bars: { key: string; item: CaseItem; on: string[] }[] = []
 
   // Jobs and history entries in the order they happened; the later one takes the tooth.
   type Event = { at: string; made: string; id: string } & ({ job: Job } | { chain: ToothChain })
@@ -211,6 +216,11 @@ function buildMouth(
         history.set(t, list)
       }
       if (item.restoration && OVERLAY.has(item.restoration)) return
+      if (isFramework(item) || UNDER.has(item.restoration ?? 'other')) {
+        const at = new Map(kase.items.map((x, i) => [x.id, `${job.id}:${x.id || i}`]))
+        bars.push({ key, item, on: barIds(item).map(id => at.get(id)).filter((k): k is string => !!k) })
+        return
+      }
       items.set(key, { item, done })
       for (const t of teeth) owner.set(t, { key })
     })
@@ -250,6 +260,15 @@ function buildMouth(
     kinds.set(key, kind)
     colors.set(key, MOUTH_COLOR[kind as Exclude<MouthKind, 'missing'>])
     shown.add(kind)
+  }
+  // A bar under the teeth its items still show (none: not drawn), in its first item's colour.
+  for (const { key, item, on } of bars) {
+    const shownOn = on.filter(k => colors.has(k))
+    const teeth = teethOf(item).filter(t => { const o = owner.get(t); return !!o && o !== 'missing' && shownOn.includes(o.key) })
+    if (shownOn.length === 0 || teeth.length === 0) continue
+    out.push({ ...item, id: key, hambad: csv(teeth), framework: { ...item.framework, on: shownOn } })
+    kinds.set(key, kinds.get(shownOn[0])!)
+    colors.set(key, colors.get(shownOn[0])!)
   }
   if (treated.length) {
     out.push({ id: MARKED_TREATED, too: '', hambad: csv(treated), restoration: 'other' })

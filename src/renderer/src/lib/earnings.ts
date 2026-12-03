@@ -183,7 +183,16 @@ export interface PayItem {
   hambad: string
   valikud?: ItemOptions | null
   tegijad?: OptionDoers | null
+  /**
+   * A shared framework (a bar, docs/PLAN-FRAMEWORK.md §7.5): one item of its
+   * framework type, paid once for its teeth. An "Only with option" rule for
+   * the option its type stands for (WorkType.raamValik) matches it, once.
+   */
+  framework?: boolean
 }
+
+/** A work item's bar mark, as a pay item carries it (none on an item that is not a bar). */
+const barMark = (i: { framework?: unknown }): { framework?: true } => (i.framework ? { framework: true } : {})
 
 /** Option id → the person who makes it (WorkItem.valikuTegijad). */
 export type OptionDoers = Record<string, string | null>
@@ -195,7 +204,7 @@ export const optionDoerOf = (item: { tegijad?: OptionDoers | null }, optionId: s
 /** The items on a job. A job with no `work_items` yields exactly one, built
  *  from its legacy `too`/`hambad`, so old rows are paid exactly as before. */
 const payItemsOf = (job: Job): PayItem[] =>
-  jobWorkItems(job).map(i => ({ too: i.too, hambad: i.hambad, valikud: i.valikud, tegijad: i.valikuTegijad }))
+  jobWorkItems(job).map(i => ({ too: i.too, hambad: i.hambad, valikud: i.valikud, tegijad: i.valikuTegijad, ...barMark(i) }))
 
 /**
  * The items of a job THIS person designed.
@@ -214,7 +223,7 @@ const designPayItemsOf = (job: Job, profileId: string): PayItem[] =>
     // designs the easy unit himself and hands over the third molar was paying
     // the designer for both — see WorkItem.disain_hambad. An item with nothing
     // marked returns all of them, so a whole-item design is unchanged.
-    .map(i => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud }))
+    .map(i => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud, ...barMark(i) }))
 
 /**
  * The share of a job's price that belongs to a subset of its items.
@@ -241,7 +250,7 @@ function priceShare(all: PayItem[], subset: PayItem[]): number {
 function revisionPayItems(rev: Revision, job: Job): PayItem[] {
   const items = rev.work_items
   if (Array.isArray(items) && items.length > 0) {
-    return items.map((i: WorkItem) => ({ too: i.too, hambad: i.hambad, valikud: i.valikud, tegijad: i.valikuTegijad }))
+    return items.map((i: WorkItem) => ({ too: i.too, hambad: i.hambad, valikud: i.valikud, tegijad: i.valikuTegijad, ...barMark(i) }))
   }
   return [{ too: job.too ?? '', hambad: rev.hambad ?? job.hambad ?? '' }]
 }
@@ -257,7 +266,7 @@ function revisionDesignItems(rev: Revision, job: Job, profileId: string): PayIte
     return items
       .filter((i: WorkItem) => workItemDesigner(i, fallback) === profileId)
       // Same rule as the job: a remake can also be part self-designed.
-      .map((i: WorkItem) => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud }))
+      .map((i: WorkItem) => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud, ...barMark(i) }))
   }
   return fallback === profileId ? revisionPayItems(rev, job) : []
 }
@@ -271,13 +280,13 @@ function revisionDesignItems(rev: Revision, job: Job, profileId: string): PayIte
  * today.
  */
 const stageDesignItemsOf = (job: Job): PayItem[] =>
-  jobWorkItems(job).map(i => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud }))
+  jobWorkItems(job).map(i => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud, ...barMark(i) }))
 
 /** The same for a revision: its items, else the job's as today's fallback. */
 function stageRevisionDesignItems(rev: Revision, job: Job): PayItem[] {
   const items = rev.work_items
   if (Array.isArray(items) && items.length > 0) {
-    return items.map((i: WorkItem) => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud }))
+    return items.map((i: WorkItem) => ({ too: i.too, hambad: designTeeth(i), valikud: i.valikud, ...barMark(i) }))
   }
   return revisionPayItems(rev, job)
 }
@@ -339,7 +348,9 @@ export function rateCovers(
   rate: WorkerRate, too: string | null | undefined, types: WorkType[],
   match?: OptionMatch,
 ): boolean {
-  if (!rateHasOption(rate, match?.valikud, match)) return false
+  // A bar carries no options: it stands for its type's option (raamValik), once (docs/PLAN-FRAMEWORK.md §7.5).
+  const valikud = match?.framework ? barChoice(too, types) : match?.valikud
+  if (!rateHasOption(rate, valikud, match)) return false
   const wanted = rateWorkTypes(rate)
   if (wanted.length === 0) return true
   const resolved = resolveWorkType(too, types).nimi.toLowerCase()
@@ -367,8 +378,19 @@ export function rateHasOption(
   return !who || who === doer?.payee
 }
 
+/**
+ * A bar's options as a pay rule reads them: the option its framework type
+ * stands for (`{ framework: [raamValik] }`), none when its type stands for none.
+ */
+export function barChoice(too: string | null | undefined, types: readonly WorkType[]): ItemOptions | null {
+  const opt = types.find(w => w.nimi === too)?.raamValik
+  return opt ? { framework: [opt] } : null
+}
+
 /** What a rule is matched against besides the work type: the item's options, their doers, whom it pays. */
 export interface OptionMatch {
+  /** The item is a bar (barChoice stands for its options). */
+  framework?: boolean
   valikud?: ItemOptions | null
   tegijad?: OptionDoers | null
   /** The person being paid: an option someone else makes is not theirs. */
@@ -474,7 +496,7 @@ function payAdditive(
     if ((r.applies_to ?? 'too') !== scope) continue
     if (!activeOn(r, isoDate)) continue
 
-    const covered = items.filter(i => rateCovers(r, i.too, types, { valikud: i.valikud, tegijad: i.tegijad, payee }))
+    const covered = items.filter(i => rateCovers(r, i.too, types, { valikud: i.valikud, tegijad: i.tegijad, payee, framework: i.framework }))
     if (covered.length === 0) continue
     const teeth = covered.reduce((s, i) => s + toothCount(i.hambad), 0)
 
@@ -553,7 +575,7 @@ function payProduction(
 
   for (const item of items) {
     const rate = pickRateFor(mine, item.too, isoDate, types, scope, PRODUCTION_KINDS,
-      { valikud: item.valikud, tegijad: item.tegijad, payee })
+      { valikud: item.valikud, tegijad: item.tegijad, payee, framework: item.framework })
     if (!rate) {
       unmatched.push(item.too?.trim() || t('earnings.unspecifiedWorkItem'))
       continue
