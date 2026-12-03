@@ -227,6 +227,11 @@ export function WizardShell({
 
           {/* pb clears the sticky nav bar, which is out of flow below md. */}
           <div ref={scrollRef} className="theme-page wizard-page flex-1 min-h-0 overflow-y-auto px-5 md:px-8 py-6 pb-44 md:pb-8">
+            {wizard.draftFailed && (
+              <p role="alert" className="mb-6 rounded-xl border border-rose-400/70 bg-rose-500/10 px-4 py-3 text-base font-medium text-rose-600">
+                {t('wizard.couldnTSaveTheDraftThe')} {t('drafts.closeAgain')}
+              </p>
+            )}
             {bannerOpen && (
               <div className="mb-6 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-center gap-3">
                 <div className="flex-1 min-w-[220px] space-y-1">

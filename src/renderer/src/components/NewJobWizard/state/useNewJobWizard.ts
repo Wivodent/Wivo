@@ -27,7 +27,7 @@ import {
   validateStep,
 } from '@shared/wizard'
 import type { WorkType } from '@shared/pricing/workTypes'
-import { clearDraft, readDraft, writeDraft } from './draft'
+import { clearDraft, newDraftId, readDraft, writeDraft } from './draft'
 import { wizardWorkItems } from './workItems'
 import { caseItemOf, newItemId } from '@shared/case'
 import { wizardFieldsFromCase, LAST_STEP, type CaseDerived } from '@shared/wizard'
@@ -52,6 +52,8 @@ export interface UseNewJobWizard {
   draftSavedAt: string | null
   /** false → localStorage refused it; the draft is NOT saved. */
   saveDraft: () => boolean
+  /** The last autosave did not reach localStorage: the screen says so (2.4.2). */
+  draftFailed: boolean
   discardDraft: () => void
   /** true when a draft was auto-restored on mount (shell shows the banner). */
   restored: boolean
@@ -148,9 +150,10 @@ function sanitize(
     seededDeadline = init.deadline
   }
 
-  // The patient card's "New job on 21": its patient and tooth, unless the
-  // draft is another patient's (that draft is not overwritten; it opens as it was).
-  if (init.patient && (!merged.patient?.name.trim() || merged.patient.patientId === init.patient.patientId)) {
+  // The patient card's "New job on 21", continuing a draft of the same patient:
+  // the tooth to select. Any other draft opens as it was: before 2.4.2 a draft
+  // with no patient name yet took the new patient, so two cases became one.
+  if (init.patient && merged.patient?.patientId && merged.patient.patientId === init.patient.patientId) {
     merged.patient = init.patient
     if (init.teeth?.length) merged.selectTeeth = [...init.teeth]
   }
@@ -185,16 +188,21 @@ const dataOf = (s: NewJobState): string => {
   return JSON.stringify(data)
 }
 
-export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
+export function useNewJobWizard(
+  init: NewJobStateInit,
+  /** The draft chosen to continue (Add Job's list), or null for a new case with a draft of its own. */
+  draftId: string | null = null,
+): UseNewJobWizard {
   const { types } = useWorkTypes()
 
   // `init` is captured once: the wizard is mounted fresh per open, and a
   // changing initial date must not overwrite what the user has already typed.
   const [boot] = useState(() => {
-    const draft = readDraft()
+    const draft = draftId ? readDraft(draftId) : null
     if (draft) {
       const clean = sanitize(draft.state, types, init)
       return {
+        id: draft.id,
         state: clean.state,
         restored: true,
         savedAt: draft.savedAt || null,
@@ -203,6 +211,7 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
       }
     }
     return {
+      id: newDraftId(),
       state: createEmptyNewJobState(init),
       restored: false,
       savedAt: null as string | null,
@@ -215,6 +224,9 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
   const [restored, setRestored] = useState(boot.restored)
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(boot.savedAt)
   const [showErrors, setShowErrors] = useState(false)
+  const [draftFailed, setDraftFailed] = useState(false)
+  /** This case's own draft: written, and deleted, only here. */
+  const id = boot.id
   const pristine = useRef(dataOf(boot.state))
 
   const rules = useMemo(() => jobRules(state.jobTypes, types), [state.jobTypes, types])
@@ -256,13 +268,14 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
   }, [types])
 
   const saveDraft = useCallback((): boolean => {
-    const ok = writeDraft(state)
+    const ok = writeDraft(id, state)
     if (ok) setDraftSavedAt(new Date().toISOString())
+    setDraftFailed(!ok)
     return ok
-  }, [state])
+  }, [id, state])
 
   const discardDraft = useCallback(() => {
-    clearDraft()
+    clearDraft(id)
     const fresh = createEmptyNewJobState(init)
     pristine.current = dataOf(fresh)
     setState(fresh)
@@ -277,11 +290,13 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
   useEffect(() => {
     if (!isDirty || state.status !== 'draft') return
     const t = setTimeout(() => {
-      writeDraft(state)
-      setDraftSavedAt(new Date().toISOString())
+      // Said only when it is true: a failed write used to show "Saved" anyway.
+      const ok = writeDraft(id, state)
+      if (ok) setDraftSavedAt(new Date().toISOString())
+      setDraftFailed(!ok)
     }, DRAFT_DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [state, isDirty])
+  }, [id, state, isDirty])
 
   return {
     state,
@@ -298,6 +313,7 @@ export function useNewJobWizard(init: NewJobStateInit): UseNewJobWizard {
     isDirty,
     draftSavedAt,
     saveDraft,
+    draftFailed,
     discardDraft,
     restored,
     droppedTypes: boot.dropped,
