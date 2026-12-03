@@ -93,7 +93,8 @@ export function toJobInput(state: NewJobState, ctx: ToJobInputContext): JobInput
     order_doctor: state.orderSource === 'own' ? state.orderDoctor ?? null : null,
     customer_id: state.orderSource === 'own' ? null : state.customer,
     customer_ref: state.orderSource === 'own' ? null : orNull(state.customerReference),
-    too: workItems[0]?.too ?? null,
+    // The first item that is not a bar (docs/PLAN-FRAMEWORK.md §6.5); a job of only a bar: the bar's.
+    too: (workItems.find(i => !i.framework) ?? workItems[0])?.too ?? null,
     // orNull, not `?? null`: a free-text material entered as whitespace would
     // otherwise be stored as '' and quote against nothing.
     // The denormalised job-level material — the FIRST one assigned. Each work

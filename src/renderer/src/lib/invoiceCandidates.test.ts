@@ -111,3 +111,20 @@ describe('unbilled work on an invoice', () => {
     expect(monthOf(null)).toBeNull()
   })
 })
+
+describe('a shared framework (bar) on the invoice (docs/PLAN-FRAMEWORK.md §6.4)', () => {
+  it('one line for the bar, with its teeth; its items without the option', () => {
+    const barBook: PriceBook = { ...book, workTypes: [...book.workTypes, { nimi: 'Titanium bar', hex: '#2', raam: true, hind: 650, hinnaTyyp: 'too' }] as PriceBook['workTypes'] }
+    const j = job({
+      too: 'Kroon', hind: 850,
+      work_items: [
+        { id: 'a', too: 'Kroon', hambad: '12,11' },
+        { id: 'bar', too: 'Titanium bar', hambad: '12,11', restoration: 'framework', framework: { on: ['a'] }, materjal: 'Ti Grade 5' },
+      ],
+    } as Partial<Job>)
+    const lines = jobLines(j, barBook, options, null)
+    expect(lines.map(l => l.unit_price)).toEqual([200, 650])
+    expect(lines.filter(l => l.description.startsWith('Titanium bar'))).toHaveLength(1)
+    expect(lines[1].description).toContain('12, 11')
+  })
+})

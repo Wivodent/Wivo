@@ -448,7 +448,7 @@ function seedHex(nimi: string): string {
 // Work types were a plain string[] in 1.7.12 and gained colours in 1.7.13.
 // Both shapes are read here rather than bumping STORAGE_KEY, which would also
 // discard every material price the user has entered.
-function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean): WorkType[] {
+export function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean): WorkType[] {
   if (!Array.isArray(v)) return fallback
   return v.flatMap((x): WorkType[] => {
     if (typeof x === 'string' && x.trim()) {
@@ -508,6 +508,9 @@ function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean):
         ...(Array.isArray(type.match) ? { match: type.match } : {}),
         valikuGrupid: normaliseGroups(type.valikuGrupid),
         valikuHinnad: normaliseOptionPrices(type.valikuHinnad),
+        // A framework type (docs/PLAN-FRAMEWORK.md §6.1) and the option it stands for.
+        raam: type.raam === true ? true : undefined,
+        raamValik: typeof type.raamValik === 'string' && type.raamValik.trim() ? type.raamValik.trim() : undefined,
       }]
     }
     return []

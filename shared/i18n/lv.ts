@@ -18,6 +18,7 @@ const one = (n: number): boolean => n % 10 === 1 && n % 100 !== 11
 const count = (n: number, sg: string, pl: string): string => `${n} ${one(n) ? sg : pl}`
 
 export const lv: Partial<Record<MessageKey, Message>> = {
+  'pricing.frameworkNoPrice': "{label}: cenrādī nav cenas",
   // ── Shared pieces the Network screens draw ────────────────────────────────
   'pricing.cost': "Izmaksas",
   'pricing.part': "Daļa",

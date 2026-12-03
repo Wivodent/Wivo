@@ -24,7 +24,9 @@ const typeOf = (too: string, types: readonly WorkType[]): WorkType | undefined =
 export function restorationFor(item: Pick<CaseItem, 'restoration' | 'too' | 'implantaadid' | 'bridge'>, types: readonly WorkType[]): Restoration {
   if (isRestoration(item.restoration)) return item.restoration
   const onImplants = implantsOf(item).length > 0
-  const r = restorationOfType(typeOf(item.too ?? '', types) ?? { nimi: item.too ?? '' }, onImplants)
+  // A bar is marked by its `framework` key only (caseItemOf): an item of a framework type without it reads by its words.
+  const type = typeOf(item.too ?? '', types)
+  const r = restorationOfType(type ? { ...type, raam: false } : { nimi: item.too ?? '' }, onImplants)
   if (r === 'other' && item.bridge) return onImplants ? 'implant_bridge' : 'bridge'
   return r
 }

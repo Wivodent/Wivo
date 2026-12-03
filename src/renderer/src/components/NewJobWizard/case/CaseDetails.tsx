@@ -14,7 +14,7 @@ import {
   teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf,
   type CaseCatalog, type CaseItem,
 } from '@shared/case'
-import { quoteJob } from '@shared/pricing/quote'
+import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { WivoIcon } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
@@ -28,7 +28,7 @@ const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currenc
 
 /** One item's price from this book (no rush, no model: those are the job's). Null: the book has none. */
 export function itemPrice(item: CaseItem, book: PriceBook): number | null {
-  const q = quoteJob({ items: [{ too: item.too, hambad: item.hambad, materjal: item.materjal ?? null, valikud: item.valikud ?? null }] }, book)
+  const q = quoteJob({ items: [quoteItemOf(item)] }, book)
   return q.unpriced.length === 0 ? q.production : null
 }
 

@@ -11,8 +11,10 @@ import {
   makeBar, setBarItems, removeBar, settleFrameworks, frameworkProblems, askExistingBar, sameBarOffer, canBeOnBar,
   barOf, membersOf, spanOf, isFramework, withoutOption, shrinkItem, copyItemSettings, canCopySettings,
   takesNoTooth, UNDER, OVERLAY, CATEGORY_OF,
+  restorationOfType, workTypesForKind, workTypeFor, restorationFor,
   type CaseItem, type CaseState,
 } from './index'
+import { frameworkTypes, frameworkTypeFor, type WorkType } from '../pricing/workTypes'
 
 const item = (id: string, hambad: string, restoration: CaseItem['restoration'] = 'crown', extra: Partial<CaseItem> = {}): CaseItem =>
   ({ id, too: 'T', hambad, restoration, ...extra })
@@ -325,5 +327,33 @@ describe('an empty case', () => {
   it('has no bar and no question', () => {
     expect(settleFrameworks(EMPTY_CASE)).toBe(EMPTY_CASE)
     expect(frameworkProblems(EMPTY_CASE)).toEqual([])
+  })
+})
+
+describe('framework types (WorkType.raam) in the case', () => {
+  const TYPES = [
+    { nimi: 'All-on-X', hex: '#1', katalog: 'all-on-4' },
+    { nimi: 'Titanium bar', hex: '#2', raam: true, hind: 650 },
+    { nimi: 'Old bar', hex: '#3', raam: true, arhiivis: true },
+    { nimi: 'Crown', hex: '#4' },
+  ] as WorkType[]
+
+  it('a framework type makes bars; it is never offered for an All-on-X bar or anything else', () => {
+    expect(restorationOfType(TYPES[1])).toBe('framework')
+    expect(workTypesForKind('bar', { mapping: [] }, TYPES)).toEqual(['All-on-X'])
+    expect(workTypesForKind('framework', { mapping: [] }, TYPES)).toEqual(['Titanium bar'])
+    expect(workTypeFor('bar', {}, { mapping: [] }, TYPES)).toBe('All-on-X')
+    expect(frameworkTypes(TYPES).map(t => t.nimi)).toEqual(['Titanium bar'])
+  })
+
+  it('frameworkTypeFor: the type that stands for an option, else null', () => {
+    const types = [{ nimi: 'A', raam: true, raamValik: 'metal-bar' }, { nimi: 'B', raam: true, raamValik: 'metal-bar' }, { nimi: 'C', raamValik: 'peek-bar' }]
+    expect(frameworkTypeFor(types, 'metal-bar')?.nimi).toBe('A')
+    expect(frameworkTypeFor(types, 'peek-bar')).toBeNull()
+    expect(frameworkTypeFor(types, null)).toBeNull()
+  })
+
+  it('an item of a framework type without `framework` reads by its words, never as a bar', () => {
+    expect(restorationFor({ too: 'Titanium bar' }, TYPES)).toBe('bar')
   })
 })

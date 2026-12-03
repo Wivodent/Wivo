@@ -12,6 +12,7 @@ const ruPlural = (n: number, one: string, few: string, many: string): string =>
   n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many
 
 export const ru: Partial<Record<MessageKey, Message>> = {
+  'pricing.frameworkNoPrice': "{label}: нет цены в прайс-листе",
   'testCopy.fakeLabel': "ТЕСТОВЫЕ ДАННЫЕ",
   'activity.new': "Новое ({n}): {what}",
   'activity.by': "от: {who}",
@@ -2410,6 +2411,15 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'catalogue.kindModel': "Модели и ложки",
   'catalogue.kindDigital': "Цифровое",
   'catalogue.kindOther': "Другое",
+  'catalogue.kindFramework': "Каркасы (один под несколькими работами)",
+  'framework.typeToggle': "Каркас (один под несколькими работами)",
+  'framework.typeToggleSub': "Его работы — каркасы под другими работами заказа, оцениваются один раз отдельной строкой: за работу или за зуб каркаса.",
+  'framework.needsPrice': "У каркаса должна быть цена",
+  'framework.standsFor': "Заменяет опцию",
+  'framework.standsForNone': "Без опции",
+  'framework.standsForHint': "Выберите опцию (например, Металлическая балка), которая становится одним общим каркасом, когда её выбирают работы.",
+  'framework.standsForNote': "Работы, выбравшие {option}, теперь делят один каркас. Ранее созданные заказы сохраняют свою цену.",
+  'framework.optionUsedBy': "{option} (использует {type})",
   'picturePicker.title': "Картинка: {name}",
   'picturePicker.subtitle': "Показывается везде, где есть этот вид работы: в форме новой работы, в ценах и в каталоге.",
   'app.stageNotMoved': "Этап не изменён: {e}",

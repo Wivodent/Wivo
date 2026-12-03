@@ -130,3 +130,17 @@ Absent = nothing chosen, which is what every existing job means.
 cost, shown in the review). No migration in it. Stages and pay by option
 (step 6) come after, once Riga has used the options for a week and says which
 of them should change the stages or the pay.
+
+## 5. An option a framework type stands for (2026-12-03)
+
+docs/PLAN-FRAMEWORK.md §6.1: a work type marked **Framework (one for several
+items)** (`WorkType.raam`) may stand for one option of the library
+(`WorkType.raamValik`, e.g. `metal-bar`; at most one type per option,
+`frameworkTypeFor`). From then on, an item that picks that option in Add Job
+or Edit job makes (or joins) one shared bar of that type instead of carrying
+the option, so the bar is priced once as its own line and never per item.
+An option no framework type stands for behaves exactly as above. Jobs made
+before keep their options and their prices (never converted: §10 of that
+plan). Settings → Prices: the toggle, "Stands for option" (pre-filled from
+the option's price, unit and cost when the type has no price yet), and a
+framework type must have a price.

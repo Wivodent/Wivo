@@ -145,6 +145,30 @@ export interface WorkType {
    * template no longer there: the job's template.
    */
   workflowId?: string
+  /**
+   * A framework type (docs/PLAN-FRAMEWORK.md §6.1): its items are bars under
+   * other items, priced once as their own line (per job, or per unit of the
+   * bar's span with tiers), never from a material or €/tooth. Shown in
+   * Settings → Prices as "Framework (one for several items)". Kept by every
+   * build since 1.23 (workTypeList spreads). Absent: an ordinary type.
+   */
+  raam?: boolean
+  /**
+   * The option this framework type stands for ('metal-bar'): an item that
+   * picks that option makes a bar of this type instead of carrying the
+   * option (§5.1). At most one type per option (frameworkTypeFor).
+   */
+  raamValik?: string
+}
+
+/** The clinic's framework types that can be used for a new bar (not archived). */
+export const frameworkTypes = <T extends Pick<WorkType, 'raam' | 'arhiivis'>>(types: readonly T[]): T[] =>
+  types.filter(t => t.raam === true && !t.arhiivis)
+
+/** The framework type that stands for an option (the first, if two claim it), or null: the option then stays an option. */
+export function frameworkTypeFor<T extends Pick<WorkType, 'raam' | 'arhiivis' | 'raamValik'>>(types: readonly T[], optionId: string | null | undefined): T | null {
+  if (!optionId) return null
+  return frameworkTypes(types).find(t => t.raamValik === optionId) ?? null
 }
 
 /** A work type's kind on the new-job form (WorkType.liik). */

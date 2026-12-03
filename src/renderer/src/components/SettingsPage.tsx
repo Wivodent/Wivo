@@ -27,6 +27,7 @@ import { WorkTypePicturePicker } from './Settings/WorkTypePicturePicker'
 import { WorkTypeArt } from './ui/WorkTypeArt'
 import { OptionLibrarySection, TypeOptionGroups } from './Settings/WorkOptionsEditor'
 import { WorkTypeCatalogue } from './Settings/WorkTypeCatalogue'
+import { FrameworkTypeBlock } from './Settings/FrameworkTypeBlock'
 import { RepriceJobsSection } from './Settings/RepriceJobsSection'
 import { supabase, updateProfile, displayIdentity } from '../lib/supabase'
 import type { PipelineStage } from '../config/pipeline'
@@ -793,6 +794,7 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
   const [picking, setPicking] = useState(false)
   const [converting, setConverting] = useState(false)
   const { isOwner, isOrgAdmin } = usePermissions()
+  const { settings: { tooTuubid: allTypes, tooValikud: optionLibrary } } = useSettings()
   const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focused) cardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -954,8 +956,9 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink-soft">
             {t('settingsPage.fullPrice')}
             <span className="relative">
+              {/* A framework type keeps its price (FrameworkTypeBlock): clearing it is refused. */}
               <DraftNumberInput allowEmpty value={type.hind} placeholder="0.00"
-                onCommit={v => onPatch({ hind: v })} className={bigField} />
+                onCommit={v => { if (type.raam && !(typeof v === 'number' && v > 0)) return; onPatch({ hind: v }) }} className={bigField} />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-faint pointer-events-none">{unit}</span>
             </span>
           </label>
@@ -1055,6 +1058,9 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
           <Plus size={15} /> {t('settingsPage.addCost')}
         </button>
       </div>
+
+      {/* A framework type (docs/PLAN-FRAMEWORK.md §6.1): bars under other items, priced once. */}
+      <FrameworkTypeBlock type={type} types={allTypes} library={optionLibrary} onPatch={onPatch} />
 
       {/* The choices this work comes with (Framework: Metal bar · Titanium
           mesh), from the option library below the cards. */}

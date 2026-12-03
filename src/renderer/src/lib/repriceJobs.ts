@@ -14,7 +14,7 @@ import type { Job } from '../types/job'
 import { jobWorkItems } from '../types/job'
 import type { WivoSettings } from '../stores/useSettings'
 import { priceBookOf } from '../stores/useSettings'
-import { quoteJob } from '@shared/pricing/quote'
+import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const toothCount = (h: string | null | undefined) =>
@@ -112,9 +112,7 @@ export function planReprice(
     // still carrying only the old `too`/`hambad` fields yields one legacy item
     // with no material of its own and is quoted from `job.materjal` as before.
     const quote = quoteJob({
-      items: jobWorkItems(job).map(i => ({
-        too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null,
-      })),
+      items: jobWorkItems(job).map(quoteItemOf),
       materjal: job.materjal,
       kiirtoo: job.kiirtoo ?? false,
       mudel: job.mudel ?? false,

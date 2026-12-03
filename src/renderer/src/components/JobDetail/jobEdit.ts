@@ -132,8 +132,9 @@ export function cleanForm(form: JobInput, job: Pick<Job, 'id'> & Partial<Job> | 
   return {
     ...form,
     // Sync denormalized too/hambad from work_items if items exist
+    // The first item that is not a bar (docs/PLAN-FRAMEWORK.md §6.5).
     too: form.work_items.length > 0
-      ? form.work_items[0].too
+      ? (form.work_items.find(i => !i.framework) ?? form.work_items[0]).too
       : (form.too || null),
     hambad: form.work_items.length > 0
       ? [...new Set(form.work_items.flatMap(i => i.hambad.split(',').filter(tooth => tooth.trim())))].join(',') || null

@@ -23,7 +23,7 @@
 import type { Job } from '../types/job'
 import { revisionReasonLabel, jobWorkItems } from '../types/job'
 import { jobTotalValue } from './jobPayments'
-import { quoteJob, ITEM_SOURCES, RIDER_SOURCES } from '@shared/pricing/quote'
+import { quoteJob, quoteItemOf, ITEM_SOURCES, RIDER_SOURCES } from '@shared/pricing/quote'
 import { invoiceLabels, type InvoiceLabels } from '@shared/billing/invoiceDoc'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { workWithOptionsLabel, type WorkOption } from '@shared/pricing/workOptions'
@@ -74,7 +74,7 @@ export function jobLines(job: Job, book: PriceBook, library: readonly WorkOption
   const lead = (s: string) => [prefix, s].filter(Boolean).join(' · ')
   const total = jobTotalValue(job)
   const quote = quoteJob({
-    items: items.map(i => ({ too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null })),
+    items: items.map(quoteItemOf),
     materjal: job.materjal, kiirtoo: job.kiirtoo ?? false, mudel: job.mudel ?? false,
     disainHind: job.disain_hind, extras: job.extras ?? [],
   }, book)

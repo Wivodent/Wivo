@@ -47,6 +47,25 @@ export interface QuoteItem {
   materjal?: string | null
   /** The options chosen for this piece of work (group key → option ids). */
   valikud?: ItemOptions | null
+  /**
+   * A framework (a bar) under other items (docs/PLAN-FRAMEWORK.md §6.2): priced
+   * from its work type only, once, per job or per unit of its span. Never
+   * from a material or €/tooth: a bar priced as five teeth of zirconia is
+   * wrong. No type price: unpriced.
+   */
+  framework?: boolean
+}
+
+/**
+ * A work item as the quote reads it: its type, teeth, material, options, and
+ * whether it is a bar. Every caller builds its items with this, so a bar is
+ * priced as a bar everywhere (the job page, Add Job, Case details, invoices,
+ * the repricer).
+ */
+export function quoteItemOf(i: {
+  too: string; hambad: string; materjal?: string | null; valikud?: ItemOptions | null; framework?: unknown
+}): QuoteItem {
+  return { too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null, ...(i.framework ? { framework: true } : {}) }
 }
 
 export interface QuoteInput {
@@ -126,6 +145,8 @@ function priceItem(
   //    type is priced per job — that is the point of quoting a case.
   const typePrice = workTypePriceFor(item.too, book.workTypes, teeth, useDiscount)
   if (typePrice) return { amount: typePrice.amount, source: 'tüüp' }
+  // A bar is priced by its framework type or not at all (§6.2).
+  if (item.framework) return null
 
   // 2. What this material costs across these teeth. The item's own material
   //    first — the job-level one is only the answer for items that name none.
@@ -158,7 +179,8 @@ export function quoteJob(input: QuoteInput, book: PriceBook): Quote {
     const result = priceItem(item, input.materjal, book, useDiscount)
     if (!result) {
       unpriced.push(
-        toothCount(item.hambad) === 0
+        item.framework ? t('pricing.frameworkNoPrice', { label })
+        : toothCount(item.hambad) === 0
           ? t('pricing.noTeethSelectedAndTheWork', { label })
           : t('pricing.thePriceCannotBeWorkedOut', { label })
       )

@@ -21,7 +21,7 @@ import { OptionDoers } from './OptionDoers'
 import { StatusPill } from '../ui/StatusPill'
 import { SectionCard } from '../ui/SectionCard'
 import { useSettings, useWorkTypes, calcProduction, countSmallTeeth, countLargeTeeth, workTypePriceFor, priceBookOf } from '../../stores/useSettings'
-import { quoteJob } from '@shared/pricing/quote'
+import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 import { jobRules, keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
 import {
   EMPTY_CASE, ITEM_COLORS, caseOfJob, restorationLabel, teethLabel, teethOf, updateItem, type CaseState,
@@ -187,7 +187,7 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
       work_items: form.work_items,
       too: form.too,
       hambad: form.hambad,
-    }).map(i => ({ too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null })),
+    }).map(quoteItemOf),
     materjal: form.materjal,
     kiirtoo: form.kiirtoo,
     mudel: form.mudel,
@@ -654,7 +654,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
       work_items: liveForm.work_items,
       too: liveForm.too,
       hambad: liveForm.hambad,
-    }).map(i => ({ too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null })),
+    }).map(quoteItemOf),
     materjal: liveForm.materjal,
     kiirtoo: liveForm.kiirtoo,
     mudel: liveForm.mudel,

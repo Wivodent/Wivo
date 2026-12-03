@@ -25,6 +25,7 @@ const KIND_LABEL: Record<CatalogueKind, () => string> = {
   crown: () => t('catalogue.kindCrown'),
   bridge: () => t('catalogue.kindBridge'),
   implant: () => t('catalogue.kindImplant'),
+  framework: () => t('catalogue.kindFramework'),
   denture: () => t('catalogue.kindDenture'),
   guard: () => t('catalogue.kindGuard'),
   model: () => t('catalogue.kindModel'),

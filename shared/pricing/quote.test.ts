@@ -7,8 +7,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { PriceBook } from './priceBook'
-import { quoteJob } from './quote'
+import { quoteJob, quoteItemOf } from './quote'
 import type { WorkType } from './workTypes'
+import { t } from '../i18n'
 
 const TYPES: WorkType[] = [
   { nimi: 'Implantkroon', hex: '#000', match: ['implantkroon', 'abutmendile'], hind: 500, hinnaTyyp: 'too' },
@@ -381,5 +382,52 @@ describe('hinnaastmed — mahupõhine ühikuhind', () => {
       }],
     }))
     expect(q.production).toBe(1200)  // one flat price, chosen by size
+  })
+})
+
+describe('a framework (bar) under several items (docs/PLAN-FRAMEWORK.md §6.2)', () => {
+  const BAR_TYPES: WorkType[] = [
+    ...TYPES,
+    { nimi: 'Titanium bar', hex: '#000', raam: true, hind: 650, hinnaTyyp: 'too' },
+    { nimi: 'Metal bar', hex: '#000', raam: true, hind: 144, hinnaTyyp: 'hammas', astmed: [{ alates: 6, hind: 120 }] },
+    { nimi: 'Bar without price', hex: '#000', raam: true },
+  ]
+  const bars = book({ workTypes: BAR_TYPES })
+  const crowns = { too: 'Kroon', hambad: '12,11' }
+  const bridge = { too: 'Sild', hambad: '15,14,13' }
+
+  it('priced once, as its own line, per job', () => {
+    const q = quoteJob({ items: [bridge, crowns, { too: 'Titanium bar', hambad: '15,14,13,12,11', framework: true }] }, bars)
+    expect(q.lines.filter(l => l.label === 'Titanium bar')).toEqual([{ source: 'tüüp', label: 'Titanium bar', amount: 650 }])
+    expect(q.production).toBe(750 + 400 + 650)
+    expect(q.unpriced).toEqual([])
+  })
+
+  it('per unit of its span, with tiers', () => {
+    const five = quoteJob({ items: [{ too: 'Metal bar', hambad: '15,14,13,12,11', framework: true }] }, bars)
+    expect(five.production).toBe(720)
+    const six = quoteJob({ items: [{ too: 'Metal bar', hambad: '16,15,14,13,12,11', framework: true }] }, bars)
+    expect(six.production).toBe(720) // 6 × 120 €: the "6 or more" tier
+  })
+
+  it('the rush multiplies it like the rest of production', () => {
+    const q = quoteJob({ items: [crowns, { too: 'Titanium bar', hambad: '12,11', framework: true }], kiirtoo: true }, bars)
+    expect(q.production).toBe((400 + 650) * 2)
+    expect(q.lines.map(l => l.source)).toEqual(['tüüp', 'tüüp', 'kiirtöö'])
+  })
+
+  it('never falls back to material or €/tooth: no type price is unpriced', () => {
+    const q = quoteJob({ items: [{ too: 'Bar without price', hambad: '12,11', materjal: 'Ceramic Crown', framework: true }], materjal: 'OnX Tough 2' }, bars)
+    expect(q.lines).toEqual([])
+    expect(q.unpriced).toEqual([t('pricing.frameworkNoPrice', { label: 'Bar without price' })])
+    // The same item NOT marked as a bar is priced by its material, as any item.
+    expect(quoteJob({ items: [{ too: 'Bar without price', hambad: '12,11', materjal: 'Ceramic Crown' }] }, bars).production).toBe(100)
+    // A type nobody has: unpriced too, never €/tooth.
+    expect(quoteJob({ items: [{ too: 'Unknown bar', hambad: '12,11', framework: true }] }, bars).unpriced).toHaveLength(1)
+  })
+
+  it('quoteItemOf passes the bar on, and only for a bar', () => {
+    expect(quoteItemOf({ too: 'Titanium bar', hambad: '11', framework: { on: ['a'] } })).toEqual({ too: 'Titanium bar', hambad: '11', materjal: null, valikud: null, framework: true })
+    expect(quoteItemOf({ too: 'Kroon', hambad: '11', materjal: 'x', valikud: { a: ['b'] } })).toEqual({ too: 'Kroon', hambad: '11', materjal: 'x', valikud: { a: ['b'] } })
   })
 })
