@@ -53,9 +53,16 @@ const CUSTOM_STYLE_ID = 'wivo-oma-teema'
 /**
  * Whether the signed-in person chose a theme (H): 'unknown' until their
  * profile is read; 'none' while they never chose, so the clinic's default
- * (or Navy) applies, and follows it when the owner changes it.
+ * applies, and follows it when the owner changes it.
  */
 let personalTheme: 'unknown' | 'none' | 'set' = 'unknown'
+/**
+ * What someone who never chose sees when the clinic set no default (Kevin,
+ * 2026-12-04): a person who already used Wivo keeps exactly what this
+ * computer showed them (Light, unless they picked another here before 2.3.2);
+ * a new person gets Navy. Set when their profile is read.
+ */
+let ownFallback: ThemeKey | null = null
 
 /** 'contrast' is Navy (its key since 2.3.2, stored on profiles, so it stays). */
 export type ThemeKey = 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
@@ -66,12 +73,33 @@ export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly
 
 /**
  * The themes Settings → Appearance offers first (H, Kevin 2026-12-04): Navy,
- * Foam and Lagoon. Light and the older ones stay under "More themes".
+ * Foam, Lagoon and Light (Light stays a first choice: it is what most people
+ * have used so far). The older ones stay under "More themes".
  */
-export const MAIN_THEMES: readonly ThemeKey[] = ['contrast', 'foam', 'lagoon']
+export const MAIN_THEMES: readonly ThemeKey[] = ['contrast', 'foam', 'lagoon', 'hele']
 
-/** Someone who never chose a theme, in a clinic with no default: Navy (H). */
+/** A new person who never chose a theme, in a clinic with no default: Navy (H). */
 export const DEFAULT_THEME: ThemeKey = 'contrast'
+
+/**
+ * What Wivo showed before anyone chose (until H), and still shows before
+ * sign-in and to everyone who used Wivo before H and never chose: Light.
+ * Nobody who already uses Wivo sees a change they did not make (Kevin, 2026-12-04).
+ */
+export const LEGACY_THEME: ThemeKey = 'hele'
+
+/**
+ * Accounts made from this moment on are new people: Navy is their default.
+ * Everyone before it keeps their look. A date, not a database flag, so a
+ * clinic whose database is not updated yet sees no change either.
+ */
+export const NAVY_FOR_ACCOUNTS_FROM = '2026-12-05T00:00:00Z'
+
+/** Whether an account made at `createdAt` is a new person (H). Unknown: not new, so nothing changes. */
+export function isNewPerson(createdAt: string | null | undefined): boolean {
+  const t = createdAt ? Date.parse(createdAt) : NaN
+  return Number.isFinite(t) && t >= Date.parse(NAVY_FOR_ACCOUNTS_FROM)
+}
 
 export interface ThemeOption {
   key: ThemeKey
@@ -401,7 +429,7 @@ function defaultSettings(): WivoSettings {
     designFee: 0,
     defaultMachine: '',
     kasutajaNimi: '',
-    teema: DEFAULT_THEME,
+    teema: LEGACY_THEME,
     omaTeema: undefined,
     ribaLaiendatud: true,
     paneeliSuund: 'fullscreen' as const,
@@ -614,7 +642,7 @@ function loadSettings(): WivoSettings {
       designFee: stored.designFee ?? 0,
       defaultMachine: stored.defaultMachine ?? '',
       kasutajaNimi: stored.kasutajaNimi ?? '',
-      teema: isThemeKey(stored.teema) ? stored.teema : DEFAULT_THEME,
+      teema: isThemeKey(stored.teema) ? stored.teema : LEGACY_THEME,
       kliinikuTeema: isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
       // Validated on the way IN, not only on the way out: this value is
       // injected into a live stylesheet, and localStorage is editable.
@@ -851,7 +879,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
   // H: someone who never chose a theme follows the clinic's default.
-  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? DEFAULT_THEME
+  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? ownFallback ?? next.teema
   persistLocal(next)
 }
 
@@ -866,15 +894,18 @@ export function clinicSliceOf(s: WivoSettings = snapshot): Omit<ClinicSettingsRo
  * Never pushed back: it came from there. A theme this build cannot draw is
  * left alone, and so is the local one.
  */
-export function applyThemeFromProfile(theme: string | null): void {
+export function applyThemeFromProfile(theme: string | null, accountCreatedAt?: string | null): void {
   if (theme === null) {
-    // Never chosen (H): the clinic's default, else Navy.
+    // Never chosen (H): the clinic's default; else a new person Navy, and
+    // someone who already used Wivo what this computer shows them now.
     personalTheme = 'none'
-    const fallback = snapshot.kliinikuTeema ?? DEFAULT_THEME
+    ownFallback = isNewPerson(accountCreatedAt) ? DEFAULT_THEME : snapshot.teema
+    const fallback = snapshot.kliinikuTeema ?? ownFallback
     if (fallback !== snapshot.teema) persistLocal({ ...snapshot, teema: fallback })
     return
   }
   personalTheme = 'set'
+  ownFallback = null
   if (!isThemeKey(theme) || theme === snapshot.teema) return
   persistLocal({ ...snapshot, teema: theme })
 }
@@ -958,7 +989,7 @@ export function useSettings() {
 
   /** The clinic's default theme (H): the owner's choice, for everyone who never chose one. */
   const setKliinikuTeema = useCallback((teema: ThemeKey | undefined) => {
-    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? DEFAULT_THEME } : {}) }), ['features'])
+    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? ownFallback ?? prev.teema } : {}) }), ['features'])
   }, [setSettings])
 
   const setTeema = useCallback((teema: ThemeKey) => {

@@ -538,6 +538,9 @@
    cards in Present mode). White in the light themes; the theme's warm in
    Navy, Foam and Lagoon. Treatment and status colours never change with it. */
 :root .surface-warm { background-color: rgb(var(--c-warm)); }
+/* Present mode's rules: as before H in Light and the older themes; the theme's line in Navy, Foam and Lagoon. */
+:root .border-page-rule { border-color: rgb(var(--c-page-ink-muted) / 0.3); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .border-page-rule { border-color: rgb(var(--c-page-line) / 0.6); }
 /* What the patient reads in a card (option headings): the theme's bg in Navy, Foam and Lagoon. */
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) { --c-heading: var(--t-bg); }  /* :root: above the bg-bg-card utility */
 

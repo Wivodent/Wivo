@@ -7062,7 +7062,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'useSettings.lagoonHint': "Tume sinakasroheline taust, valged kaardid",
   'settingsPage.clinicTheme': "Kliiniku vaiketeema",
   'settingsPage.clinicThemeHelp': "Kõigile kliinikus, kes pole ise teemat valinud. Igaüks saab ülal ikka oma teema valida.",
-  'settingsPage.clinicThemeWivo': "Navy (Wivo vaikimisi)",
+  'settingsPage.clinicThemeWivo': "Määramata: igaüks jääb oma teema juurde (uued inimesed saavad Navy)",
   'settingsPage.themePreviewButton': "Salvesta",
   'settingsPage.themePreviewChip': "Täna",
   'settingsPage.themePreviewTitle': "Tööd",

@@ -115,18 +115,22 @@ export function planPdfHtml(i: PlanPdfInput): string {
   const navy = tokensOf('contrast')
   const col = (v: string | undefined, d: string) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d)
   const th = { bg: col(i.theme?.bg, navy.bg), soft: col(i.theme?.soft, navy.soft), warm: col(i.theme?.warm, navy.warm) }
+  // No theme (Light and the older themes): the PDF exactly as before H, so nobody on Light sees it change.
+  const css = i.theme
+    ? { rule: th.bg, head: `;color:${th.bg}`, card: `;background:${th.warm}`, rec: th.bg, badgeBg: th.soft, badgeInk: th.bg }
+    : { rule: '#111', head: '', card: '', rec: '#0f766e', badgeBg: '#ccfbf1', badgeInk: '#134e4a' }
 
   return `<!doctype html><html lang="${esc(L)}"><head><meta charset="utf-8"><title>${esc(pt(L, 'pdfTitle'))}</title><style>
     @page{size:A4;margin:14mm}
     body{font-family:Inter,system-ui,sans-serif;font-size:10.5pt;color:#111;margin:0}
-    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid ${th.bg};padding-bottom:8px;margin-bottom:12px}
-    h1{font-size:18pt;margin:0;color:${th.bg}} .clinic{font-weight:700;font-size:12pt;margin:0 0 2px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid ${css.rule};padding-bottom:8px;margin-bottom:12px}
+    h1{font-size:18pt;margin:0${css.head}} .clinic{font-weight:700;font-size:12pt;margin:0 0 2px}
     dl{display:grid;grid-template-columns:auto auto;gap:2px 10px;margin:0;font-size:9.5pt} dt{color:#555} dd{margin:0}
     .grid{display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px}
-    .opt{border:1px solid #cbd5e1;border-radius:8px;padding:10px;break-inside:avoid;background:${th.warm}}
-    .opt.rec{border:2px solid ${th.bg}}
-    .badge{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:999px;background:${th.soft};color:${th.bg};font-size:8.5pt;font-weight:700}
-    h2{font-size:12.5pt;margin:0;color:${th.bg}} .sub{margin:2px 0 0;color:#444}
+    .opt{border:1px solid #cbd5e1;border-radius:8px;padding:10px;break-inside:avoid${css.card}}
+    .opt.rec{border:2px solid ${css.rec}}
+    .badge{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:999px;background:${css.badgeBg};color:${css.badgeInk};font-size:8.5pt;font-weight:700}
+    h2{font-size:12.5pt;margin:0${css.head}} .sub{margin:2px 0 0;color:#444}
     .map{margin:6px 0;text-align:center} .map svg{max-width:100%;height:auto}
     .smile{margin:4px 0 6px;text-align:center} .smile img{width:100%;max-width:240px;border-radius:6px} .smile figcaption{font-size:8pt;color:#555;margin-top:2px}
     ul{margin:4px 0 6px;padding-left:16px} li{margin:1px 0}

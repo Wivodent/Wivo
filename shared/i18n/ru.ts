@@ -4243,7 +4243,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'useSettings.lagoonHint': "Тёмный сине-зелёный фон, белые карточки",
   'settingsPage.clinicTheme': "Тема клиники по умолчанию",
   'settingsPage.clinicThemeHelp': "Для всех в клинике, кто не выбрал свою тему. Каждый по-прежнему может выбрать свою выше.",
-  'settingsPage.clinicThemeWivo': "Navy (по умолчанию в Wivo)",
+  'settingsPage.clinicThemeWivo': "Не задана: у каждого остаётся своя (новые сотрудники получают Navy)",
   'settingsPage.themePreviewButton': "Сохранить",
   'settingsPage.themePreviewChip': "Сегодня",
   'settingsPage.themePreviewTitle': "Работы",

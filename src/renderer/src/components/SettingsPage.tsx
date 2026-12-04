@@ -1774,8 +1774,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            {/* H: Navy, Foam and Lagoon, each with a small preview; a pick applies at once. */}
-            <div className="grid grid-cols-1 gap-3 max-w-2xl sm:grid-cols-3" data-theme-main>
+            {/* H: Navy, Foam, Lagoon and Light, each with a small preview; a pick applies at once. */}
+            <div className="grid grid-cols-2 gap-3 max-w-3xl sm:grid-cols-4" data-theme-main>
               {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
@@ -1788,7 +1788,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
                 <select id="clinic-theme" className="input mt-1 w-auto" value={settings.kliinikuTeema ?? ''}
                   onChange={e => setKliinikuTeema(isThemeKey(e.target.value) ? e.target.value : undefined)}>
                   <option value="">{t('settingsPage.clinicThemeWivo')}</option>
-                  {THEMES.filter(theme => theme.key !== 'oma' && theme.key !== 'contrast').map(theme => <option key={theme.key} value={theme.key}>{theme.label}</option>)}
+                  {THEMES.filter(theme => theme.key !== 'oma').map(theme => <option key={theme.key} value={theme.key}>{theme.label}</option>)}
                 </select>
               </div>
             )}

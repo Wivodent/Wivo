@@ -37,6 +37,9 @@ export const isPageTheme = (v: unknown): v is PageTheme => (PAGE_THEMES as reado
 /** A theme's tokens; a light or older theme gets Navy's (the PDF's headings). */
 export const tokensOf = (theme: string | null | undefined): ThemeTokens => THEME_TOKENS[isPageTheme(theme) ? theme : 'contrast']
 
+/** A page theme's tokens, or none for Light and the older themes (their PDF stays as it was before H). */
+export const pageTokensOf = (theme: string | null | undefined): ThemeTokens | undefined => (isPageTheme(theme) ? THEME_TOKENS[theme] : undefined)
+
 /** The theme in use on this screen (<html data-theme>), for the PDF. */
 export function currentTheme(): string | null {
   return typeof document !== 'undefined' ? document.documentElement.dataset.theme ?? null : null

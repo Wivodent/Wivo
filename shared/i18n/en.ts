@@ -7077,7 +7077,7 @@ export const en = {
   'useSettings.lagoonHint': "Deep blue-green background, white cards",
   'settingsPage.clinicTheme': "The clinic's default theme",
   'settingsPage.clinicThemeHelp': "For everyone in the clinic who has not chosen a theme of their own. Each person can still pick their own above.",
-  'settingsPage.clinicThemeWivo': "Navy (Wivo's default)",
+  'settingsPage.clinicThemeWivo': "Not set: each person keeps their own (new people get Navy)",
   'settingsPage.themePreviewButton': "Save",
   'settingsPage.themePreviewChip': "Today",
   'settingsPage.themePreviewTitle': "Jobs",
