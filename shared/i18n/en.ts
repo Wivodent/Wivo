@@ -6794,7 +6794,7 @@ export const en = {
   'readyEstimate.overdue': ({ n }: Params) => `${n} ${n === 1 ? 'step is' : 'steps are'} past the due date`,
   'audit.stageEditDue': "Step due dates changed ({n} steps)",
   'kioskPin.title': "Kiosk PIN",
-  'kioskPin.intro': "Four digits that only you know. When you hand the tablet to a patient (a treatment plan's \"Hand the tablet to the patient\"), you tap \"Doctor\" and enter them to take it back. Your account password works too.",
+  'kioskPin.intro': "Four digits that only you know. When a patient holds the tablet (a treatment plan's \"Hand the tablet to the patient\"), you or any colleague who may write treatment plans tap \"Doctor\" and enter your own PIN to take it back. Each time is in the audit log with the person's name. Your account password works too.",
   'kioskPin.isSet': "Your PIN is set.",
   'kioskPin.notSet': "No PIN yet.",
   'kioskPin.set': "Set a PIN",
@@ -6995,6 +6995,13 @@ export const en = {
   'network.perImplant': "implant",
   'planPrice.patientLangs': "Your patients' languages",
   'planPrice.patientLangsHelp': "Besides the clinic's own language. A service's name is flagged as missing only in these.",
+  'kioskPin.pinHelpAnyone': "Enter your 4-digit PIN. Any colleague who may write treatment plans can use their own.",
+  'kioskPin.choosePerson': "Two people use this PIN. Tap your name.",
+  'audit.pinUnlock': "Unlocked with a PIN (kiosk or accept screen)",
+  'audit.pinUnlockDetail': "{why} · {name} · {how}",
+  'audit.pinUnlockKiosk': "Kiosk mode left",
+  'audit.pinUnlockAccept': "Accept screen opened after a pause",
+  'audit.byPin': "with a PIN",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

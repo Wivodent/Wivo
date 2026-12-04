@@ -481,6 +481,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     const optionsProps = {
       lang, views: viewsIn(lang), layers, today: todayMouth, toothChart, patientName: patient.nimi, doctorName: doctorName || null,
       deposit, validUntil: shownUntil, chosenId: chosen, busy, error, onLanguage: (l: PlanLang) => void changeLanguage(l), canPresent: canWrite,
+      planId: draft.id,
     }
     const tweaks: PlanTweaks | undefined = canWrite ? {
       options: draft.options, services: byId, settings,

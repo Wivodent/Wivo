@@ -17,8 +17,9 @@
  *   the totals at once. No lock.
  * - 'kiosk' ("Hand the tablet to the patient"): the only locked mode. No
  *   doctor control and no way to another patient; the patient may choose an
- *   option and change the language. "Doctor" asks for the person's 4-digit
- *   PIN (Settings -> Security, sql/192) or, instead, their account password.
+ *   option and change the language. "Doctor" asks for a 4-digit PIN
+ *   (Settings -> Security, sql/192): since sql/196 any colleague's who may
+ *   write plans, audited with their name; or the account password.
  *
  * What the patient sees holds nothing internal (8.3): no partner, no lab
  * note, no changed-price marker, no other patient. It is built from
@@ -28,14 +29,14 @@
  * order, never by price.
  */
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, Lock, MonitorPlay, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
 import { chartTeeth, type CaseState } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import { PLAN_LANG_NAMES, clampDiscountPct, patientDoctor, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import type { PlanLayer } from '../NewJobWizard/case/chartModel'
 import { VITA_SHADES } from '@/config/vita'
-import { checkMyPin, checkMyPassword, PIN_RE } from '../../lib/kioskPin'
+import { PinUnlockDialog } from './PinUnlockDialog'
 import { repriced, withMaterial, type ItemDraft, type OptionDraft } from './planDraft'
 import { t } from '@/lib/i18n'
 
@@ -85,6 +86,8 @@ export interface PlanOptionsProps {
   onKiosk?: () => void
   /** Kiosk: the PIN or the password was right. */
   onUnlock?: () => void
+  /** The plan shown (the unlock's audit entry names it, sql/196). */
+  planId?: string | null
 }
 
 export function PlanOptions(p: PlanOptionsProps) {
@@ -207,7 +210,8 @@ function PatientScreen(p: PlanOptionsProps) {
           </button>
         </div>
       )}
-      {unlocking && <UnlockDialog onClose={() => setUnlocking(false)} onUnlocked={() => { setUnlocking(false); p.onUnlock?.() }} />}
+      {unlocking && <PinUnlockDialog planId={p.planId ?? null} why="kiosk" title={t('plan.kioskDoctor')}
+        onClose={() => setUnlocking(false)} onUnlocked={() => { setUnlocking(false); p.onUnlock?.() }} />}
     </div>
   )
 }
@@ -357,72 +361,6 @@ function OptionTweaks({ option, tweaks, busy, lang }: { option: OptionDraft; twe
           %
         </label>
       )}
-    </div>
-  )
-}
-
-/** Leaving kiosk mode: the person's 4-digit PIN, or their account password instead. */
-function UnlockDialog({ onClose, onUnlocked }: { onClose: () => void; onUnlocked: () => void }) {
-  const [withPassword, setWithPassword] = useState(false)
-  const [value, setValue] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit(e?: React.FormEvent) {
-    e?.preventDefault()
-    if (busy) return
-    setBusy(true); setError(null)
-    try {
-      if (withPassword) {
-        if (await checkMyPassword(value)) { onUnlocked(); return }
-        setError(t('security.wrongPassword'))
-      } else {
-        const r = await checkMyPin(value)
-        if (r.ok) { onUnlocked(); return }
-        if (r.reason === 'wrong') setError(t('kioskPin.wrong', { n: r.left }))
-        else if (r.reason === 'locked') setError(t('kioskPin.locked'))
-        else if (r.reason === 'no_pin' || r.reason === 'missing') { setWithPassword(true); setError(t('kioskPin.usePassword')) }
-        else setError(t('kioskPin.checkFailed'))
-      }
-      setValue('')
-    } finally {
-      setBusy(false)
-    }
-  }
-  // Four digits are enough: no extra tap.
-  useEffect(() => { if (!withPassword && PIN_RE.test(value)) void submit() }, [value, withPassword]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <div role="alertdialog" aria-modal="true" aria-label={t('plan.kioskDoctor')} className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
-      <form onSubmit={submit} className="w-full max-w-xs space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-unlock>
-        <div className="flex items-center gap-2">
-          <Lock size={16} className="text-accent" aria-hidden="true" />
-          <h2 className="text-base font-bold text-ink">{t('kioskPin.unlockTitle')}</h2>
-        </div>
-        <p className="text-xs text-ink-muted">{withPassword ? t('kioskPin.passwordHelp') : t('kioskPin.pinHelp')}</p>
-        {withPassword ? (
-          <input type="password" autoFocus autoComplete="current-password" value={value} onChange={e => setValue(e.target.value)}
-            className="input w-full" aria-label={t('kioskPin.password')} />
-        ) : (
-          <input type="password" inputMode="numeric" autoFocus autoComplete="off" maxLength={4} value={value}
-            onChange={e => setValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
-            className="input w-full text-center font-mono text-2xl tracking-[0.6em]" aria-label={t('kioskPin.pin')} />
-        )}
-        {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className="text-xs font-semibold text-accent underline" onClick={() => { setWithPassword(w => !w); setValue(''); setError(null) }}>
-            {withPassword ? t('kioskPin.usePin') : t('kioskPin.usePasswordLink')}
-          </button>
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn-ghost border border-ink-faint/30 text-sm">{t('security.cancel')}</button>
-            {withPassword && (
-              <button type="submit" disabled={busy || !value} className="btn-primary text-sm disabled:opacity-50">
-                {busy && <Loader2 size={13} className="animate-spin" />} {t('security.continue')}
-              </button>
-            )}
-          </div>
-        </div>
-      </form>
     </div>
   )
 }

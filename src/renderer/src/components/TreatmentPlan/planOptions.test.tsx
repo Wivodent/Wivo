@@ -103,12 +103,17 @@ describe('the options for the patient (8.3), in each language', () => {
     expect(html).not.toContain('data-plan-adjust')
     expect(html).not.toContain('data-plan-continue')
     expect(html).toContain('plan-page')
-    // "Doctor" asks for the PIN, or the password instead; no press-and-hold, no authenticator code.
+    // "Doctor" asks for a PIN (any colleague's who may write plans, sql/196), or the password
+    // instead; no press-and-hold, no authenticator code.
     const src = readFileSync(join(__dirname, 'PlanOptions.tsx'), 'utf8')
-    expect(src).toContain('checkMyPin(value)')
-    expect(src).toContain('checkMyPassword(value)')
-    expect(src).not.toContain('FreshCodeDialog')
-    expect(src).not.toContain('onPointerDown')
+    const dialog = readFileSync(join(__dirname, 'PinUnlockDialog.tsx'), 'utf8')
+    expect(src).toContain('<PinUnlockDialog planId={p.planId ?? null} why="kiosk"')
+    expect(dialog).toContain('checkClinicPin(pin, planId, why, person)')
+    expect(dialog).toContain('checkMyPassword(value)')
+    for (const s of [src, dialog]) {
+      expect(s).not.toContain('FreshCodeDialog')
+      expect(s).not.toContain('onPointerDown')
+    }
   })
 
   it('present: plain buttons for the doctor, and still nothing internal', () => {

@@ -71,6 +71,8 @@ describe('Security Advisor lints', () => {
        order by 1`)).toEqual(['bug_report',
       // sql/138: a client's sessions, only their hashes; read by the client_* functions alone.
       'network_client_session',
+      // sql/196: wrong PIN tries per session; read by check_clinic_pin alone.
+      'pin_unlock_tries',
       // sql/192: each person's kiosk PIN, only its salted hash; read by set_my_pin / check_my_pin alone.
       'staff_pins',
       'wivo_instance',

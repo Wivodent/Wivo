@@ -29,7 +29,7 @@ export interface AuditEntry {
 export type Names = ReadonlyMap<string, string>
 const NO_NAMES: Names = new Map()
 
-/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/187). */
+/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/196). */
 export const AUDIT_ACTIONS = [
   'create', 'edit', 'view', 'download', 'upload', 'file_deleted', 'share', 'unshare', 'stage_move', 'partnership',
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
@@ -45,6 +45,8 @@ export const AUDIT_ACTIONS = [
   'pay_rate',
   // sql/194: an accepted plan's schedule changed (what is not invoiced yet).
   'plan_schedule',
+  // sql/196: kiosk mode or an idle Accept screen unlocked, with whose PIN (or password).
+  'pin_unlock',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -68,6 +70,7 @@ export function actionLabel(a: string): string {
     plan_cancel: t('audit.planCancel'), plan_accept: t('audit.planAccept'),
     pay_rate: t('audit.payRate'),
     plan_schedule: t('audit.planSchedule'),
+    pin_unlock: t('audit.pinUnlock'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -394,6 +397,14 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.action === 'setup') return setupText(d)
   if (e.action === 'claim') return claimText(d)
   if (e.action === 'pay_rate') return payRateText(d, names)
+  // sql/196: kiosk mode or an idle Accept screen opened again: whose PIN (or password) it was.
+  if (e.action === 'pin_unlock') {
+    return t('audit.pinUnlockDetail', {
+      why: d.why === 'accept' ? t('audit.pinUnlockAccept') : t('audit.pinUnlockKiosk'),
+      name: String(d.person_name ?? ''),
+      how: d.method === 'password' ? t('audit.byPassword') : t('audit.byPin'),
+    })
+  }
   return ''
 }
 

@@ -367,3 +367,15 @@ describe('pay rates (sql/187)', () => {
     }
   })
 })
+
+describe('a PIN unlock (sql/196)', () => {
+  it('names why, whose PIN and how', () => {
+    expect(AUDIT_ACTIONS).toContain('pin_unlock')
+    expect(actionLabel('pin_unlock')).toBe(t('audit.pinUnlock'))
+    const e = entry({ action: 'pin_unlock', object: 'treatment_plan:p1', job_code: null,
+      detail: { why: 'kiosk', method: 'pin', person: 'u2', person_name: 'Mari Nurse' } })
+    expect(describeEntry(e)).toBe(`${t('audit.pinUnlockKiosk')} · Mari Nurse · ${t('audit.byPin')}`)
+    expect(describeEntry({ ...e, detail: { why: 'accept', method: 'password', person_name: 'Dr Kask' } }))
+      .toBe(`${t('audit.pinUnlockAccept')} · Dr Kask · ${t('audit.byPassword')}`)
+  })
+})
