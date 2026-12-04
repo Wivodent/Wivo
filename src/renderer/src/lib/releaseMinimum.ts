@@ -46,7 +46,7 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   // sql/185: step times, for a plan's usual lab wait (E2); sql/192: whether I have a kiosk PIN.
   'step_durations', 'my_pin_set',
   // sql/198: the online booking fee a plan's first payment is credited (D2).
-  'plan_booking_fee',
+  'plan_booking_fee', 'plan_jobs',
 ])
 
 /**

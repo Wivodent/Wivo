@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
   addDays, boardFromSplit, boardProblems, includedVisitWarnings, localDay, ordered, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
-  leftToPay, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
+  leftToPay, planJobGaps, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
 } from '@shared/plan'
 import type { PublicService } from '@shared/portal/publicService'
 import type { Patient } from '../../types/patient'
@@ -31,11 +31,12 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useHoldRestart } from '../../lib/restartGuard'
 import {
   PlansNotAvailable, useAcceptPlan, useCancelBookedVisits, useCancelPlan, useInvoicePlanPayment, useNewPlanVersion,
-  usePlanBoardRows, usePlanBookingFee, usePlanInvoices, usePlanJobCodes, useReschedulePlan, useSavePlanBoard, type AcceptResult,
+  usePlanBoardRows, usePlanBookingFee, usePlanInvoices, usePlanJobCodes, usePlanJobDetails, useReschedulePlan, useSavePlanBoard, type AcceptResult,
 } from '../../hooks/useTreatmentPlans'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
 import { useIdle } from '../../lib/useIdle'
 import { PinUnlockDialog } from './PinUnlockDialog'
+import { useMakePlanJobs, type MadePlanJobs } from './planJobsAuto'
 import { describeError } from '../Patients/errors'
 import { isEditable, type PlanDraft, type PlanRow } from './planDraft'
 import { openingBoard, type PlanPaymentRow } from './planBoardRows'
@@ -96,7 +97,7 @@ function useDayVisits(day: string | null) {
   })
 }
 
-export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onDone, onOpenPlan, chosenId }: {
+export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onDone, onOpenPlan, onOpenJob, chosenId }: {
   patient: Patient
   /** The saved plan (the builder saves before it opens this). */
   draft: PlanDraft
@@ -110,6 +111,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   onBack: () => void
   /** T3: "Done · back to patient" after accepting: the plan closes. */
   onDone?: () => void
+  /** T5: "Set up now" on a job made from the plan: its page. */
+  onOpenJob?: (jobId: string) => void
   /** A new version was made: open it. */
   onOpenPlan?: (planId: string) => void
   /** The option just chosen in Present mode: preselected (A1). */
@@ -156,6 +159,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   // T9: a fresh code only to cancel a plan that has payments (sql/197).
   const [cancelCode, setCancelCode] = useState(false)
   const [result, setResult] = useState<AcceptResult | null>(null)
+  const makeJobs = useMakePlanJobs()
+  const [jobsMade, setJobsMade] = useState<MadePlanJobs | null>(null)
   const [leftVisits, setLeftVisits] = useState<{ id: string; algus: string }[]>([])
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
@@ -167,6 +172,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const jobItems = useMemo(() => jobItemsOf(option?.items ?? [], services), [option, services])
   const madeByVisit = useMemo(() => (board ? jobsByVisit(board, stepRows, jobItems) : new Map<string, string[]>()), [board, stepRows, jobItems])
   const jobCodes = usePlanJobCodes([...madeByVisit.values()].flat())
+  const madeDetails = usePlanJobDetails(jobsMade?.made ?? [])
 
   const start = addDays(today, 1)
   const split = (b?: VisitBoard) => boardFromSplit(splitIntoVisits(option?.items ?? [], services, settings, start, closed), newId, b)
@@ -280,6 +286,13 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
       })
       setResult(r)
       setLeftVisits(r.old_visits ?? [])
+      // T5: the plan's jobs, made now so none gets lost (each "needs setup" until it has a person, a due date and a shade).
+      if (board && canWrite && perms.can('jobs.write')) {
+        const m = await makeJobs.mutateAsync({
+          patient, planId: draft.id, doctorId: draft.doctor_id, board, jobItems, stepRows, closed, bufferDays: settings.planLabBufferDays,
+        }).catch(e2 => ({ made: [], failed: [describeError(e2)] }))
+        setJobsMade(m)
+      }
     } catch (e) {
       if (!withCode && (e as { hint?: string } | null)?.hint === 'fresh_code_required') { setAsking(true); return }
       setError(acceptError(e))
@@ -411,7 +424,13 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               onAccept={() => void doAccept()} result={result} leftVisits={leftVisits} canCancelVisits={perms.can('visits.write')}
               onCancelVisits={ids => void cancelLeft(ids)} onKeepVisits={() => setLeftVisits([])}
               onDone={onDone ?? onBack} onOpenJobs={() => { setResult(null); onStage('visits') }}
-              onReschedule={mayReschedule && !rescheduling ? () => setRescheduling(true) : undefined} />
+              onReschedule={mayReschedule && !rescheduling ? () => setRescheduling(true) : undefined}
+              jobs={makeJobs.isPending || jobsMade ? {
+                busy: makeJobs.isPending,
+                rows: (madeDetails.data ?? []).map(j => ({ id: j.id, code: j.job_code, work: [j.too, j.hambad].filter(Boolean).join(' '), gaps: planJobGaps(j) })),
+                failed: jobsMade?.failed ?? [],
+                onSetUp: onOpenJob,
+              } : null} />
           )
           : (
             <PlanVisits optionLabel={option.label} board={board} items={option.items} closed={closed} schedule={schedule} payMode={payMode}

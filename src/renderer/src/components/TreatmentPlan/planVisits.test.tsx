@@ -28,6 +28,8 @@ import { boardFromRows, paymentRowsOf, rowsOfBoard, startOf, timeOf, type PlanPa
 import { planPdfHtml, scheduleHtml } from './planPdf'
 
 vi.mock('../../hooks/usePermissions', () => ({ usePermissions: () => ({ can: () => true, moduleOn: () => true }) }))
+// Making the jobs on Accept (T5) needs the settings store and the browser; these tests render no hook.
+vi.mock('./planJobsAuto', () => ({ useMakePlanJobs: () => ({ mutateAsync: async () => ({ made: [], failed: [] }), isPending: false }) }))
 
 const svc = (id: string, jarjekord: number, more: Partial<PublicService>): PublicService => ({ ...emptyPublicService(id, jarjekord), nimi: id, ...more })
 const LIST: PublicService[] = [

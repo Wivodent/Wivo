@@ -14,6 +14,8 @@ import { useOldJobDues, jobStepDue } from '../../lib/stepDues'
 import { useReadyEstimates } from '../../lib/stepTimes'
 import { lateDaysOf } from '@shared/schedule/readyEstimate'
 import { usePermissions } from '../../hooks/usePermissions'
+import { usePlanJobs } from '../../hooks/useTreatmentPlans'
+import { planJobNeedsSetup } from '@shared/plan'
 
 // ── Discriminated union for board entries ─────────────────────────────────────
 export type BoardEntry =
@@ -31,12 +33,17 @@ interface BoardProps {
 }
 
 export function Board({
-  jobs, loading, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
+  jobs: allJobs, loading, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
 }: BoardProps) {
   // The cards' "new activity" marks, refreshed from every computer (sql/136).
   useJobActivityLive()
   const [weekOffset, setWeekOffset] = useState(0)
   const { stages, doneStageKey } = usePipeline()
+  // T5 (sql/200): "From treatment plans · needs setup": a plan's open job with no person, due date or shade yet.
+  const planLinks = usePlanJobs()
+  const needSetup = allJobs.filter(j => j.status !== doneStageKey && planLinks.data?.has(j.id) && planJobNeedsSetup(j))
+  const [planOnly, setPlanOnly] = useState(false)
+  const jobs = planOnly ? needSetup : allJobs
   const [draggingId, setDraggingId] = useState<string | null>(null)
 
 
@@ -144,6 +151,17 @@ export function Board({
     // background reaches the bottom of its cards (Contrast, 2026-11-30: it
     // stopped at the window's height while the cards went on below it).
     <div className="h-full overflow-auto pb-4 px-4 pt-2">
+      {(needSetup.length > 0 || planOnly) && (
+        <div className="mb-2 flex items-center gap-2" data-board-plan-filter>
+          <button type="button" aria-pressed={planOnly} onClick={() => setPlanOnly(v => !v)}
+            className={planOnly ? 'btn-page-primary py-1.5' : 'btn-on-page py-1.5'} data-board-plan-jobs>
+            {t('board.planJobsFilter')} · {needSetup.length}
+          </button>
+          {planOnly && (
+            <button type="button" onClick={() => setPlanOnly(false)} className="btn-on-page py-1.5">{t('board.planJobsFilterOff')}</button>
+          )}
+        </div>
+      )}
       <div className="flex gap-3 min-h-full w-max min-w-full" data-board-row>
       {stages.map((stage) => (
         <BoardColumn

@@ -122,6 +122,11 @@ describe('Add Job\'s pre-fill for a job (8.4)', () => {
     expect(s.description).toBe('contact light')
     // Fit Tue 30 Mar; Mon 29 and Fri 26 are closed: Thu 25 Mar.
     expect(s.deadline).toBe('2027-03-25')
+    // T5: the clinic's buffer of working days (planLabBufferDays): 3 working days before the fit, 0 the fit day itself.
+    const buffered = (n: number) => planJobSeed({ planId: 'plan-1', visitId: 'v2', board: BOARD, items: ITEMS, group: ['e21'], closed: CLOSED, workTypes: WORK_TYPES, bufferDays: n }).deadline
+    expect(buffered(1)).toBe('2027-03-25')
+    expect(buffered(3)).toBe('2027-03-23')
+    expect(buffered(0)).toBe('2027-03-30')
     expect(s.case.items).toEqual([{ id: 'e21', too: 'Kroon', hambad: '21,22', restoration: 'crown', materjal: 'Pressed ceramic', shade: { base: 'A2' } }])
     expect(s.stepIds).toEqual(['e21:0', 'e21:1'])
   })

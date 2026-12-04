@@ -22,6 +22,7 @@ import { format, isValid, parseISO } from 'date-fns'
 import type { PaymentMethod } from '../../types/invoice'
 import { PAYMENT_METHOD_LABEL } from '../../types/invoice'
 import type { AcceptResult } from '../../hooks/useTreatmentPlans'
+import type { PlanJobGap } from '@shared/plan'
 import { t, dateLocale } from '@/lib/i18n'
 
 const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
@@ -67,6 +68,13 @@ export interface PlanAcceptProps {
   onOpenJobs?: () => void
   /** Only where the schedule may be changed. */
   onReschedule?: () => void
+  /** T5: the jobs made from the plan on accepting, with what each still needs; "Set up now" opens the job. */
+  jobs?: {
+    busy: boolean
+    rows: readonly { id: string; code: string | null; work: string; gaps: readonly PlanJobGap[] }[]
+    failed: readonly string[]
+    onSetUp?: (jobId: string) => void
+  } | null
 }
 
 export function PlanAccept(p: PlanAcceptProps) {
@@ -150,6 +158,7 @@ function Accepted(p: PlanAcceptProps & { result: AcceptResult }) {
         {(r.booking_fee ?? 0) > 0 && <li>{t('plan.bookingFeeCredited', { amount: eur(r.booking_fee!) })}</li>}
       </ul>
       <LeftVisits {...p} />
+      {p.jobs && <MadeJobs {...p.jobs} />}
       <div className="flex flex-wrap items-center gap-2 border-t border-ink-faint/15 pt-3" data-plan-accepted-actions>
         {p.onDone && (
           <button type="button" onClick={p.onDone} className="btn-primary" data-plan-done>
@@ -172,6 +181,37 @@ function Accepted(p: PlanAcceptProps & { result: AcceptResult }) {
         <p className="mt-1 break-all">{t('plan.acceptedHash', { hash: r.sha256 })}</p>
       </details>
     </section>
+  )
+}
+
+const GAP_LABEL = (g: PlanJobGap): string => ({
+  person: t('plan.gapPerson'), due: t('plan.gapDue'), shade: t('plan.gapShade'), material: t('plan.gapMaterial'),
+})[g]
+
+/** T5: the jobs made on accepting; each one's missing person, due date, shade or material, and "Set up now". */
+function MadeJobs(p: NonNullable<PlanAcceptProps['jobs']>) {
+  if (p.busy) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 size={14} className="animate-spin" /> {t('plan.makingJobs')}</p>
+  if (p.rows.length === 0 && p.failed.length === 0) return null
+  return (
+    <div className="space-y-2 rounded-lg border border-ink-faint/25 p-3" data-plan-made-jobs>
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-ink"><Hammer size={14} /> {t('plan.jobsMadeTitle', { n: p.rows.length })}</p>
+      <ul className="space-y-1.5">
+        {p.rows.map(r => (
+          <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm" data-plan-made-job={r.id}>
+            <span className="min-w-0 flex-1">
+              <span className="font-semibold text-ink">{r.code ? `${r.code} · ` : ''}{r.work}</span>
+              {r.gaps.length > 0
+                ? <span className="block text-xs text-amber-800 dark:text-amber-200">{t('plan.jobMissing', { what: r.gaps.map(GAP_LABEL).join(', ') })}</span>
+                : <span className="block text-xs text-emerald-700">{t('plan.jobReady')}</span>}
+            </span>
+            {p.onSetUp && r.gaps.length > 0 && (
+              <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => p.onSetUp!(r.id)} data-plan-setup-job>{t('plan.setUpNow')}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {p.failed.length > 0 && <p className="text-xs text-amber-800 dark:text-amber-200">{t('plan.jobsNotMade', { n: p.failed.length })}</p>}
+    </div>
   )
 }
 

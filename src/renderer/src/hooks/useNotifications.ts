@@ -21,6 +21,8 @@ export interface AppNotification {
     | 'mention' | 'step_message' | 'step_handover'
     // sql/190: a step I am on (or, for the owner, any step) is past its due date.
     | 'step_overdue'
+    // sql/200: a job made from an accepted treatment plan (owners and admins, who assign it).
+    | 'plan_job'
     // sql/125: Resend's sending limit was reached (owners; the bell and the phone, never e-mail).
     | 'mail_quota'
     // sql/130: made the one who makes an option of a job (the bell only).

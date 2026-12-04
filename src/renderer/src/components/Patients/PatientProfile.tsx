@@ -1,3 +1,4 @@
+import { fetchJobRow } from '../../hooks/useJobs'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import { ArrowLeft, ShieldAlert } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
@@ -389,7 +390,11 @@ export function PatientProfile({
       {builder && plans.on && (
         <PlanBuilder key={builder.planId ?? `new-${builder.teeth?.join(',') ?? ''}`} patient={patient} patientJobs={patientJobs} planId={builder.planId}
           initialTeeth={builder.teeth} onClose={() => setBuilder(null)}
-          onOpenPlan={id => setBuilder({ planId: id })} />
+          onOpenPlan={id => setBuilder({ planId: id })}
+          onOpenJob={id => void (async () => {
+            const job = patientJobs.find(j => j.id === id) ?? await fetchJobRow(id)
+            if (job) { setBuilder(null); onJobClick(job) }
+          })()} />
       )}
 
       <AnimatePresence>

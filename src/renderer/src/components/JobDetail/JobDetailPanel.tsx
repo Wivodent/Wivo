@@ -58,6 +58,7 @@ import { jobMaterialDetail } from '../../lib/finance'
 import { usesCapsules } from '@shared/pricing/priceBook'
 import { jobCosts } from '../../lib/jobCosts'
 import { CostBreakdown } from './CostBreakdown'
+import { usePlanJobs } from '../../hooks/useTreatmentPlans'
 import { MarkPaidDialog } from './MarkPaidDialog'
 import { usePermissions } from '../../hooks/usePermissions'
 import { materialList } from '@shared/pricing/materials'
@@ -159,8 +160,26 @@ function CustomerSelect({ value, onChange }: {
 }
 
 // ─── Pricing sub-component (shared between side + bottom layouts) ─────────────
-function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, hasCalc, onHindChange, useDiscount, onDiscountChange, onRequestMarkPaid, paidSoFar, allRates }: {
+/**
+ * T5 (sql/200): a job made from a treatment plan is paid by the patient through
+ * the plan; the job's own price here is what the lab's work costs the clinic.
+ */
+function PlanPaidNote({ jobId, labCost }: { jobId: string; labCost: number | null }) {
+  const { data: links } = usePlanJobs()
+  const link = links?.get(jobId)
+  if (!link) return null
+  return (
+    <p className="rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-ink" data-job-plan-paid>
+      {t('jobs.paidThroughPlan', { version: link.version })}
+      {labCost != null && <span className="block text-ink-muted">{t('jobs.planLabCost', { cost: `${labCost.toFixed(2)} €` })}</span>}
+    </p>
+  )
+}
+
+function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, hasCalc, onHindChange, useDiscount, onDiscountChange, onRequestMarkPaid, paidSoFar, allRates, jobId }: {
   form: JobInput
+  /** T5: the saved job, for "Paid by the patient through treatment plan". */
+  jobId?: string
   set: <K extends keyof JobInput>(key: K, val: JobInput[K]) => void
   settings: ReturnType<typeof useSettings>['settings']
   smallCount: number
@@ -208,6 +227,7 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
         <Euro size={15} className="text-accent" />
         {t('jobDetail.priceAndPayment')}
       </p>
+      {jobId && <PlanPaidNote jobId={jobId} labCost={form.hind ?? null} />}
 
       {/* The auto-price deliberately leaves the field alone when it cannot work
           a number out. Silence would read as "nothing to do here", so it says
@@ -1568,7 +1588,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
 
                 {/* Price and payment: payments.read only (sql/102); hidden, the values are kept as they are. */}
                 {money && <PricingBlock
-                  form={liveForm} set={set} settings={settings}
+                  form={liveForm} set={set} settings={settings} jobId={job?.id}
                   smallCount={smallCount} largeCount={largeCount}
                   prodPrice={prodPrice} hasCalc={hasCalc}
                   onHindChange={v => { hindAutoRef.current = false; set('hind', v) }}

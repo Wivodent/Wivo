@@ -125,7 +125,7 @@ export interface PlanJobSeed {
   case: CaseState
   /** Case items whose shade was left for later: Add Job asks for it. */
   requireShade: string[]
-  /** 'YYYY-MM-DD': the working day before the earliest fit visit; null without a fit visit. */
+  /** 'YYYY-MM-DD': the earliest fit visit less the buffer's working days (1: the working day before); null without a fit visit. */
   deadline: string | null
   /** 'HH:MM' with the deadline. */
   time: string | null
@@ -154,6 +154,8 @@ export function planJobSeed(a: {
    * kept (the list on screen, the tests).
    */
   newId?: () => string
+  /** T5: the lab's buffer, working days before the first visit that waits for the lab (planLabBufferDays); 1 when not given. */
+  bufferDays?: number
 }): PlanJobSeed {
   const inGroup = new Set(a.group)
   const members = a.items.filter(i => inGroup.has(i.id))
@@ -204,7 +206,8 @@ export function planJobSeed(a: {
 
   const closed = new Set(a.closed)
   const fit = fitDays.sort()[0]
-  const deadline = fit ? workingDayBefore(fit, closed) : null
+  let deadline = fit ?? null
+  for (let i = 0; deadline && i < Math.max(Math.round(a.bufferDays ?? 1), 0); i++) deadline = workingDayBefore(deadline, closed)
   const notes = [...new Set(members.map(i => i.lab_note?.trim()).filter((s): s is string => !!s))]
   const partners = new Set(members.map(makerOf))
   const only = members[0]
@@ -219,3 +222,19 @@ export function planJobSeed(a: {
     partnerOrg: partners.size === 1 && only?.made_by === 'partner' && only.partner_org ? only.partner_org : null,
   }
 }
+
+/** What a plan's job still needs before the lab can start (T5): a person, a due date, a shade; the material is shown too. */
+export type PlanJobGap = 'person' | 'due' | 'shade' | 'material'
+
+export function planJobGaps(job: { assigned_to?: string | null; valmis_aeg?: string | null; varv?: string | null; materjal?: string | null }): PlanJobGap[] {
+  const out: PlanJobGap[] = []
+  if (!job.assigned_to) out.push('person')
+  if (!job.valmis_aeg) out.push('due')
+  if (!job.varv?.trim()) out.push('shade')
+  if (!job.materjal?.trim()) out.push('material')
+  return out
+}
+
+/** "Needs setup" on the board and in the sidebar: until it has a person, a due date and a shade. */
+export const planJobNeedsSetup = (job: Parameters<typeof planJobGaps>[0]): boolean =>
+  planJobGaps(job).some(g => g !== 'material')

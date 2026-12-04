@@ -5,6 +5,7 @@
  * .write); a database without the migrations answers "not available yet",
  * never an error naming a migration.
  */
+import { planJobNeedsSetup } from '@shared/plan'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import type { PublicService } from '@shared/portal/publicService'
 import { supabase } from '../lib/supabase'
@@ -506,6 +507,63 @@ export function usePlanJobCodes(ids: readonly string[]) {
       const { data, error } = await supabase.from('jobs').select('id, job_code').in('id', key)
       if (error) return new Map()
       return new Map((data ?? []).map(j => [j.id as string, (j.job_code as string | null) ?? '']))
+    },
+  })
+}
+
+export interface PlanJobLink { plan_id: string; version: number; patient_id: string }
+
+/**
+ * T5 (sql/200): the jobs made from this clinic's treatment plans, by job, for
+ * the board's "From treatment plans · needs setup" and the job page's price
+ * block. Empty before sql/200, or for someone who may not read jobs.
+ */
+export function usePlanJobs(enabled = true) {
+  return useQuery<Map<string, PlanJobLink>>({
+    queryKey: ['plan_jobs'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('plan_jobs')
+      if (error || !Array.isArray(data)) return new Map()
+      return new Map((data as (PlanJobLink & { job_id: string })[]).map(r => [r.job_id, { plan_id: r.plan_id, version: Number(r.version), patient_id: r.patient_id }]))
+    },
+  })
+}
+
+export interface PlanJobDetail { id: string; job_code: string | null; too: string | null; hambad: string | null; assigned_to: string | null; valmis_aeg: string | null; varv: string | null; materjal: string | null }
+
+/** T5: the plan's jobs as the Accept screen lists them, with what each still needs. */
+export function usePlanJobDetails(ids: readonly string[]) {
+  const key = [...new Set(ids)].sort()
+  return useQuery<PlanJobDetail[]>({
+    queryKey: ['plan_job_details', key],
+    enabled: key.length > 0,
+    staleTime: 10_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('jobs').select('id, job_code, too, hambad, assigned_to, valmis_aeg, varv, materjal').in('id', key)
+      if (error) return []
+      return (data ?? []) as PlanJobDetail[]
+    },
+  })
+}
+
+/**
+ * T5: how many open jobs made from treatment plans still need setup (no
+ * person, due date or shade), for the sidebar's badge on Jobs.
+ */
+export function usePlanJobsNeedingSetup(doneStage: string | null, enabled = true) {
+  const links = usePlanJobs(enabled)
+  const ids = [...(links.data?.keys() ?? [])].sort()
+  return useQuery<number>({
+    queryKey: ['plan_jobs_setup', ids, doneStage],
+    enabled: enabled && ids.length > 0,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('jobs').select('id, status, assigned_to, valmis_aeg, varv, materjal').in('id', ids)
+      if (error || !data) return 0
+      return (data as { status: string; assigned_to: string | null; valmis_aeg: string | null; varv: string | null; materjal: string | null }[])
+        .filter(j => j.status !== doneStage && planJobNeedsSetup(j)).length
     },
   })
 }

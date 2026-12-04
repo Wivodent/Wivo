@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { emptyPublicService, type PublicService, type PublicServicePlan } from '../portal/publicService'
-import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, includedVisitWarnings, labCostOf, partnerUnitOf, partnerUnitPrices, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
+import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, planJobGaps, planJobNeedsSetup, includedVisitWarnings, labCostOf, partnerUnitOf, partnerUnitPrices, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
 
 describe('Q44, change 3: a missing name only in the clinic\'s patient languages', () => {
   it('reads the stored list, only the four plan languages, in their order', () => {
@@ -105,5 +105,14 @@ describe('T7: the lab cost and the margin, for the doctor only', () => {
     expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900 })).toEqual({ cost: 360, source: 'partner', margin: 540 })
     expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: null, patientTotal: 900 })).toBeNull()
     expect(labCostOf({ madeBy: 'in_house', units: 2, ownAmount: null, partnerUnit: 180, patientTotal: 900 })).toBeNull()
+  })
+})
+
+describe('T5: a plan job’s due date and what it still needs', () => {
+  it('the gaps: a person, a due date, a shade (needs setup), and the material (shown)', () => {
+    expect(planJobGaps({ assigned_to: null, valmis_aeg: null, varv: ' ', materjal: null })).toEqual(['person', 'due', 'shade', 'material'])
+    expect(planJobGaps({ assigned_to: 'u', valmis_aeg: '2027-03-25T15:00:00Z', varv: 'A2', materjal: 'Zirconia' })).toEqual([])
+    expect(planJobNeedsSetup({ assigned_to: 'u', valmis_aeg: '2027-03-25', varv: 'A2', materjal: null })).toBe(false)
+    expect(planJobNeedsSetup({ assigned_to: 'u', valmis_aeg: '2027-03-25', varv: null, materjal: 'Zirconia' })).toBe(true)
   })
 })

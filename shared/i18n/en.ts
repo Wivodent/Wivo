@@ -7033,6 +7033,23 @@ export const en = {
   'plan.labCostPartnerUnknown': "Lab cost: no earlier price from this partner for this work; it is agreed in the job's share.",
   'plan.labCostOwnUnknown': "Lab cost: the work type {type} has no price (Settings → Work types & prices).",
   'plan.labCostDoctorOnly': "For the clinic only: never shown to the patient.",
+  'plan.gapPerson': "a person",
+  'plan.gapDue': "a due date",
+  'plan.gapShade': "a shade",
+  'plan.gapMaterial': "a material",
+  'plan.makingJobs': "Making the jobs from this plan…",
+  'plan.jobsMadeTitle': "Jobs made from this plan: {n}",
+  'plan.jobMissing': "Still needs {what}",
+  'plan.jobReady': "Ready for the lab",
+  'plan.setUpNow': "Set up now",
+  'plan.jobsNotMade': "{n} jobs could not be made; make them from the visits board (Make jobs).",
+  'notifications.planJob': "New job from plan: {patient}, {work}, due {due}",
+  'notifications.planJobNoDue': "New job from plan: {patient}, {work}",
+  'board.planJobsFilter': "From treatment plans · needs setup",
+  'board.planJobsFilterOff': "All jobs",
+  'board.planJobsBadge': "{n} jobs from treatment plans need setup",
+  'jobs.paidThroughPlan': "Paid by the patient through treatment plan v{version}",
+  'jobs.planLabCost': "The lab's cost of this job: {cost}",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

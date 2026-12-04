@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3876.
+-- Expected rows: 3879.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -345,7 +345,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.network_settings.network_settings_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.network_settings.network_settings_pkey', 'PRIMARY KEY (org_id)'),
     ('constraint', 'public.notification.notification_job_id_fkey', 'FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE'),
-    ('constraint', 'public.notification.notification_kind_valid', 'CHECK ((kind = ANY (ARRAY[''job_shared''::text, ''stage_handover''::text, ''question''::text, ''files_added''::text, ''stage_reached''::text, ''assigned''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''update_installed''::text, ''update_failed''::text, ''update_stale''::text, ''stage_progress''::text, ''stage_assigned''::text, ''mail_quota''::text, ''option_assigned''::text, ''client_order''::text, ''client_request''::text, ''client_message''::text, ''client_review''::text, ''job_adjust''::text, ''client_fit''::text, ''delivery_problem''::text, ''problem_resolved''::text, ''received_reminder''::text, ''invoice_ready''::text, ''client_price''::text, ''mention''::text, ''step_message''::text, ''step_handover''::text, ''step_overdue''::text])))'),
+    ('constraint', 'public.notification.notification_kind_valid', 'CHECK ((kind = ANY (ARRAY[''job_shared''::text, ''stage_handover''::text, ''question''::text, ''files_added''::text, ''stage_reached''::text, ''assigned''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''update_installed''::text, ''update_failed''::text, ''update_stale''::text, ''stage_progress''::text, ''stage_assigned''::text, ''mail_quota''::text, ''option_assigned''::text, ''client_order''::text, ''client_request''::text, ''client_message''::text, ''client_review''::text, ''job_adjust''::text, ''client_fit''::text, ''delivery_problem''::text, ''problem_resolved''::text, ''received_reminder''::text, ''invoice_ready''::text, ''client_price''::text, ''mention''::text, ''step_message''::text, ''step_handover''::text, ''step_overdue''::text, ''plan_job''::text])))'),
     ('constraint', 'public.notification.notification_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.notification.notification_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.notification.notification_user_id_fkey', 'FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE'),
@@ -1287,7 +1287,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.lab_sub_seconds(p_to timestamp with time zone, p_secs numeric, p_hours jsonb, p_tz text)', 'security invoker, stable, search_path=public, body md5 9f918f69baefc939060229e5811223eb'),
     ('function', 'public.ledger_has(p_file text)', 'security definer, stable, search_path=public, body md5 c567065bfae0071edbe3968f0b8608eb'),
     ('function', 'public.link_patient_jobs(p_patient uuid, p_jobs uuid[])', 'security definer, volatile, search_path=public, body md5 61c5a86c3762c9cfe5be001458c8b029'),
-    ('function', 'public.link_plan_job(p_step_ids uuid[], p_job uuid)', 'security definer, volatile, search_path=public, body md5 ec64d35d9bfd5fff10f0b040bc63199c'),
+    ('function', 'public.link_plan_job(p_step_ids uuid[], p_job uuid)', 'security definer, volatile, search_path=public, body md5 e76550c02b76210b4515c01c07bb725b'),
     ('function', 'public.live_order_of_job(p_job uuid)', 'security definer, stable, search_path=public, body md5 4e00b35fe37f6ec7bb27f39d3c59efa1'),
     ('function', 'public.lock_anon_functions()', 'security invoker, volatile, search_path=public, body md5 249267a0d7f35b2493c5377bddcbbc9a'),
     ('function', 'public.log_job_view(p_job uuid)', 'security definer, volatile, search_path=public, body md5 9207357a79769a4e50f22c0219a0d1c8'),
@@ -1409,6 +1409,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.pending_pushes(p_limit integer)', 'security definer, stable, search_path=public, body md5 5ab133e18c3cfaae46e4bf978caac4f4'),
     ('function', 'public.personal_code_pattern()', 'security invoker, immutable, search_path=public, body md5 af5b58d1106153b02f61b20d2ca0e289'),
     ('function', 'public.plan_booking_fee(p_plan uuid, p_option uuid)', 'security definer, stable, search_path=public, body md5 f2124173e124964e6f2f0d3a15e6273e'),
+    ('function', 'public.plan_jobs()', 'security definer, stable, search_path=public, body md5 feb8d89f34f29ce76e3926ae7895a5a1'),
     ('function', 'public.platform_approve_partnership(p_id uuid)', 'security definer, volatile, search_path=public, body md5 39c2cae7dae0bd98ccb64a1beb06163a'),
     ('function', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid)', 'security definer, volatile, search_path=public, body md5 512016df9c12168a029cec9d6217bd73'),
     ('function', 'public.post_job_message(p_job uuid, p_body text, p_is_question boolean, p_file uuid, p_stage uuid, p_mentions uuid[])', 'security definer, volatile, search_path=public, body md5 4e6911baa17ea8f58fb9da1b56d4f42b'),
@@ -2304,6 +2305,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.pin_unlock_tries to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.plan_booking_fee(p_plan uuid, p_option uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.plan_booking_fee(p_plan uuid, p_option uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.plan_jobs() to authenticated', 'EXECUTE'),
+    ('grant', 'public.plan_jobs() to service_role', 'EXECUTE'),
     ('grant', 'public.platform_approve_partnership(p_id uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid) to service_role', 'EXECUTE'),

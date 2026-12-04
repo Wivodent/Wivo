@@ -82,7 +82,7 @@ const day = (s: string | null | undefined): string => {
   return d && isValid(d) ? format(d, 'd MMM yyyy', { locale: dateLocale }) : ''
 }
 
-export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClose, onOpenPlan, now = new Date() }: {
+export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClose, onOpenPlan, onOpenJob, now = new Date() }: {
   patient: Patient
   patientJobs: Job[]
   /** A saved plan to open; null: a new draft. */
@@ -92,6 +92,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   onClose: () => void
   /** Another plan to open in the builder (a new version, release 3). */
   onOpenPlan?: (planId: string) => void
+  /** T5: a job made from the plan, opened to set it up. */
+  onOpenJob?: (jobId: string) => void
   /** Today, for the estimate (the preview fixes it). */
   now?: Date
 }) {
@@ -487,7 +489,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     return (
       <Shell onClose={() => setStage('build')} wide>
         <PlanVisitsStep patient={patient} draft={draft} planRow={planRow} services={services} closed={priceList.data?.closed ?? []}
-          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onDone={onClose} onOpenPlan={onOpenPlan} chosenId={chosen} />
+          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onDone={onClose} onOpenPlan={onOpenPlan} onOpenJob={onOpenJob} chosenId={chosen} />
       </Shell>
     )
   }

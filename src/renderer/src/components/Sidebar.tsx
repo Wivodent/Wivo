@@ -12,6 +12,8 @@ import { useRunningVersion } from '../providers/UpdateProvider'
 import { useNewRequestCount } from '../hooks/useVisitRequests'
 import { usePartnerOrgs } from '../hooks/usePartners'
 import { useStockAlerts } from '../hooks/useStockAlerts'
+import { usePlanJobsNeedingSetup } from '../hooks/useTreatmentPlans'
+import { usePipeline } from '../context/PipelineContext'
 import { useNewOrderCount, usePortalLive } from '../hooks/useNetworkPortal'
 import { BugReportButton } from './BugReportButton'
 import { useWhatsNew } from './WhatsNew'
@@ -64,6 +66,9 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   const whatsNew = useWhatsNew(running)
   const newRequests = useNewRequestCount(sees('taotlused'))
   const stockAlerts = useStockAlerts()
+  // T5 (sql/200): jobs made from treatment plans that still need a person, a due date or a shade.
+  const { doneStageKey } = usePipeline()
+  const { data: planSetup = 0 } = usePlanJobsNeedingSetup(doneStageKey, sees('board') && can('jobs.read'))
   // Only an organisation that has a partnership has partner jobs to look at.
   const { data: partners = [] } = usePartnerOrgs()
   const hasPartners = moduleOn('partners')
@@ -125,6 +130,17 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
                 }`}
               >
                 {stockAlerts > 99 ? '99+' : stockAlerts}
+              </span>
+            )}
+            {key === 'board' && planSetup > 0 && (
+              <span
+                title={t('board.planJobsBadge', { n: planSetup })}
+                className={`text-[10px] font-bold rounded-full bg-amber-500 text-black min-w-[17px] h-[17px] px-1 flex items-center justify-center ${
+                  wide ? 'ml-auto' : 'absolute top-0.5 right-0.5'
+                }`}
+                data-sidebar-plan-jobs
+              >
+                {planSetup > 99 ? '99+' : planSetup}
               </span>
             )}
             {key === 'taotlused' && newRequests > 0 && (

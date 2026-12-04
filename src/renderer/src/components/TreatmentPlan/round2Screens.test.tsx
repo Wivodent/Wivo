@@ -91,3 +91,37 @@ describe('T6 and T7: the item card', () => {
     for (const f of ['PlanOptions.tsx', 'planPdf.ts', 'shownPlan.ts']) expect(src(f), f).not.toMatch(/labCost|partnerUnit|lab-cost/i)
   })
 })
+
+describe('T5: the jobs of an accepted plan are made and not lost', () => {
+  it('accepting makes the jobs (as Add Job would) and the Accept screen lists what each still needs, with "Set up now"', async () => {
+    const s = src('PlanVisitsStep.tsx')
+    expect(s).toContain('makeJobs.mutateAsync({')
+    expect(s).toContain('bufferDays: settings.planLabBufferDays')
+    const auto = src('planJobsAuto.ts')
+    expect(auto).toContain('newJobStateFrom(')
+    expect(auto).toContain('toJobInput(state,')
+    expect(auto).toContain('link.mutateAsync({ stepIds: seed.stepIds')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { PlanAccept } = await import('./PlanAccept')
+    const { t } = await import('@/lib/i18n')
+    const html = renderToStaticMarkup(<PlanAccept optionLabel="A" total={100} payModeLabel="" visits={2} presented deposit={0} depositMoved={false}
+      canPay={false} depositReceived={false} onDepositReceived={() => {}} method="kaart" onMethod={() => {}} agreed onAgreed={() => {}}
+      problems={[]} busy={false} error={null} onAccept={() => {}}
+      result={{ sha256: 'x', visits_booked: 2, deposit_invoice: null, deposit_number: null, deposit_paid: false, deposit_moved: false, payment_plan: null, old_visits: [] }}
+      jobs={{ busy: false, failed: [], onSetUp: () => {}, rows: [
+        { id: 'j1', code: 'R-12', work: 'Kroon 21,22', gaps: ['person', 'shade'] },
+        { id: 'j2', code: 'R-13', work: 'Sild 35,36,37', gaps: [] },
+      ] }} />)
+    expect(html).toContain(t('plan.jobsMadeTitle', { n: 2 }))
+    expect(html).toContain(t('plan.jobMissing', { what: `${t('plan.gapPerson')}, ${t('plan.gapShade')}` }))
+    expect((html.match(/data-plan-setup-job/g) ?? []).length).toBe(1)
+  })
+  it('the board filters "From treatment plans · needs setup"; the sidebar counts them; the bell names the patient, the work and the due date', () => {
+    const board = readFileSync(join(__dirname, '..', 'Board', 'Board.tsx'), 'utf8')
+    expect(board).toContain("t('board.planJobsFilter')")
+    expect(board).toContain('planJobNeedsSetup(j)')
+    expect(readFileSync(join(__dirname, '..', 'Sidebar.tsx'), 'utf8')).toContain('data-sidebar-plan-jobs')
+    expect(readFileSync(join(__dirname, '..', 'NotificationBell.tsx'), 'utf8')).toContain("n.kind === 'plan_job'")
+    expect(readFileSync(join(__dirname, '..', 'JobDetail', 'JobDetailPanel.tsx'), 'utf8')).toContain("t('jobs.paidThroughPlan'")
+  })
+})
