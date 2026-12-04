@@ -50,6 +50,9 @@ const EXEMPT: Record<string, string> = {
   patient_teeth:
     'The tooth chart\'s hand marks (missing, implant ...). Not in the copy yet: OPEN-QUESTIONS 12 asks to add them '
     + '(the conservative default keeps the copy as Kevin decided it on 2026-12-01).',
+  plan_screens:
+    'A QR code for showing a plan on a second screen (sql/202): live for 2 hours, what the screen showed is the plan\'s own '
+    + 'options (in the copy with the plan); who opened it and when is in the audit log. Nothing about the patient of its own.',
 }
 
 let db: PGlite

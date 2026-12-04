@@ -77,6 +77,7 @@ import { currentTheme, tokensOf } from '../../lib/themeTokens'
 import { usePlanSmile } from './smile/planSmile'
 import { smileItemsOf } from './smile/smileItems'
 import { smileImage, useSmileImages } from './smile/useSmile'
+import { SecondScreen } from './screen/SecondScreen'
 
 /** "3 120 €" / "420.50 €". */
 export const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
@@ -135,6 +136,13 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   const [stage, setStage] = useState<'build' | 'compare' | 'present' | 'kiosk' | 'visits' | 'accept'>('build')
   // "Hand the tablet to the patient" without a PIN yet: set one first.
   const [askPin, setAskPin] = useState(false)
+  // T2: the plan on a second screen by QR code, while Present mode (or kiosk) is open; leaving it ends the code.
+  const [screenAsked, setScreenAsked] = useState(false)
+  const [screenDialog, setScreenDialog] = useState(false)
+  const chooseRef = useRef<(id: string) => void>(() => {})
+  useEffect(() => {
+    if (stage !== 'present' && stage !== 'kiosk') { setScreenAsked(false); setScreenDialog(false) }
+  }, [stage])
   // A tweak in Present mode is saved and shown again shortly after (the presented snapshot follows the screen).
   const refreshRef = useRef<() => void>(() => {})
   const [busy, setBusy] = useState(false)
@@ -458,6 +466,12 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       setBusy(false)
     }
   }
+  chooseRef.current = id => { if (id !== chosen) void choose(id) }
+  /** Each option's mouth map as the PDF and the second screen show it (an SVG document), in the options' order. */
+  const optionMaps = () => draft.options.map((o, i) => mouthMapSvg(todayMouth.kase, todayMouth.colors, {
+    chart: chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layers[i].kase.items], missing: todayMouth.kase.missing }),
+    plan: layers[i], width: 360,
+  }))
   /** The chosen option's saved visits and schedule, for the PDF (release 3); none before the plan is split. */
   const pdfSchedule = (): PlanPdfSchedule | null => {
     const o = draft.options.find(x => x.id === chosen)
@@ -480,10 +494,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       if (!(await ready()) || !(await namesOk(lang))) return
       const views = viewsIn(lang)
       const day0 = localDay(now)
-      const maps = draft.options.map((o, i) => mouthMapSvg(todayMouth.kase, todayMouth.colors, {
-        chart: chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layers[i].kase.items], missing: todayMouth.kase.missing }),
-        plan: layers[i], width: 360,
-      }))
+      const maps = optionMaps()
       // The smile pictures, made before the HTML (the PDF window runs no script); one that cannot be drawn is left out.
       const smiles = await Promise.all(draft.options.map(o => {
         const ask = smileAskOf(o, 280)
@@ -537,7 +548,14 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           onShowToPatient={() => void showToPatient()} onPdf={() => void makePdf()} onNext={() => setStage('visits')} />
         {stage === 'present' && (
           <PlanOptions mode="present" {...optionsProps} onChoose={id => void choose(id)} onBack={backToPlan} tweaks={tweaks}
-            onKiosk={() => void handTablet()} onNext={continueToVisits} />
+            onKiosk={() => void handTablet()} onNext={continueToVisits}
+            onSecondScreen={canWrite ? () => { setScreenAsked(true); setScreenDialog(true) } : undefined} secondScreenOn={screenAsked} />
+        )}
+        {screenAsked && (stage === 'present' || stage === 'kiosk') && (
+          <SecondScreen planId={draft.id} dialog={screenDialog} onCloseDialog={() => setScreenDialog(false)}
+            onStopped={() => { setScreenAsked(false); setScreenDialog(false) }} onChosen={id => chooseRef.current(id)}
+            smileAsks={draft.options.map(o => smileAskOf(o, 320))}
+            input={{ lang, doctor: doctorName || null, views: optionsProps.views, maps: optionMaps(), deposit, validUntil: shownUntil, chosenId: chosen, theme: currentTheme() }} />
         )}
         {stage === 'kiosk' && (
           <PlanOptions mode="kiosk" {...optionsProps} onChoose={id => void choose(id)} onBack={() => {}} onUnlock={() => setStage('present')} />

@@ -23,6 +23,8 @@ export const PATIENT_TEXT_KEYS = [
   'vatIncluded', 'vatAdded', 'vatNotIncluded', 'upperJaw', 'lowerJaw', 'bothJaws', 'noItems',
   'pdfTitle', 'patient', 'date', 'doctorLabel', 'version', 'noteFromDoctor', 'mapLegend', 'mapOf', 'language', 'right', 'left',
   'visitsTitle', 'visitN', 'scheduleTitle', 'depositRow', 'payAtVisit', 'payAllAtOnce', 'instalmentN',
+  // The second screen (sql/202): the device's own words, in the plan's language.
+  'screenOpening', 'screenGone', 'screenOffline',
 ] as const
 export type PatientTextKey = (typeof PATIENT_TEXT_KEYS)[number]
 
@@ -68,6 +70,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     payAtVisit: 'At visit {n}',
     payAllAtOnce: 'All at once, at visit {n}',
     instalmentN: 'Instalment {n} of {count}',
+    screenOpening: 'Opening your treatment plan…',
+    screenGone: 'This code has ended. Ask the clinic for a new one.',
+    screenOffline: 'No connection. Trying again…',
   },
   et: {
     yourOptions: 'Teie ravivõimalused',
@@ -110,6 +115,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     payAtVisit: 'Visiidil {n}',
     payAllAtOnce: 'Korraga, visiidil {n}',
     instalmentN: 'Osamakse {n}/{count}',
+    screenOpening: 'Teie raviplaani avamine…',
+    screenGone: 'See kood on lõppenud. Küsige kliinikust uus.',
+    screenOffline: 'Ühendus puudub. Proovime uuesti…',
   },
   ru: {
     yourOptions: 'Ваши варианты лечения',
@@ -152,6 +160,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     payAtVisit: 'На визите {n}',
     payAllAtOnce: 'Всё сразу, на визите {n}',
     instalmentN: 'Взнос {n} из {count}',
+    screenOpening: 'Открываем ваш план лечения…',
+    screenGone: 'Срок действия этого кода истёк. Попросите в клинике новый.',
+    screenOffline: 'Нет соединения. Пробуем снова…',
   },
   lv: {
     yourOptions: 'Jūsu ārstēšanas iespējas',
@@ -194,6 +205,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     payAtVisit: 'Vizītē {n}',
     payAllAtOnce: 'Visu uzreiz, vizītē {n}',
     instalmentN: 'Iemaksa {n} no {count}',
+    screenOpening: 'Atveram jūsu ārstēšanas plānu…',
+    screenGone: 'Šī koda derīgums ir beidzies. Palūdziet klīnikā jaunu.',
+    screenOffline: 'Nav savienojuma. Mēģinām vēlreiz…',
   },
 }
 

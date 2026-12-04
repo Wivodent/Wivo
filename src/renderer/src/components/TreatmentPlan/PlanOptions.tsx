@@ -15,6 +15,10 @@
  *   then "Continue · visits & payment". Quick tweaks on each card (material,
  *   shade, remove an item, the discount within the clinic's maximum) change
  *   the totals at once. No lock.
+ * - A second screen ("Show on a tablet or phone", T2, sql/202): a QR code
+ *   opens the same options on the patient's own tablet or phone
+ *   (mobile/PlanScreenPage), where they may compare and choose, nothing
+ *   else; the doctor's changes show there at once.
  * - 'kiosk' ("Hand the tablet to the patient"): the only locked mode. No
  *   doctor control and no way to another patient; the patient may choose an
  *   option and change the language. "Doctor" asks for a 4-digit PIN
@@ -29,7 +33,7 @@
  * order, never by price.
  */
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay, QrCode, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
 import { chartTeeth, type CaseState } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import { PLAN_LANG_NAMES, patientDoctor, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
@@ -86,6 +90,9 @@ export interface PlanOptionsProps {
   tweaks?: PlanTweaks
   /** Present: "Hand the tablet to the patient". */
   onKiosk?: () => void
+  /** Present: "Show on a tablet or phone", the QR code (T2, sql/202); `secondScreenOn` while a code is live. */
+  onSecondScreen?: () => void
+  secondScreenOn?: boolean
   /** Kiosk: the PIN or the password was right. */
   onUnlock?: () => void
   /** The plan shown (the unlock's audit entry names it, sql/196). */
@@ -191,6 +198,11 @@ function PatientScreen(p: PlanOptionsProps) {
             </button>
           ))}
         </div>
+        {!kiosk && p.onSecondScreen && (
+          <button type="button" onClick={p.onSecondScreen} disabled={p.busy} className={ON_PAGE} data-plan-second-screen>
+            <QrCode size={15} /> {p.secondScreenOn ? t('plan.secondScreenOn') : t('plan.secondScreen')}
+          </button>
+        )}
         {!kiosk && p.onKiosk && (
           <button type="button" onClick={p.onKiosk} disabled={p.busy} className={ON_PAGE} data-plan-kiosk>
             <Tablet size={15} /> {t('plan.handTablet')}

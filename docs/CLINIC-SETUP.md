@@ -364,6 +364,12 @@ supabase functions deploy account-security --project-ref <REF> --no-verify-jwt -
 supabase functions deploy file-link --project-ref <REF> --use-api
 ```
 
+Raviplaan teisel ekraanil QR-koodiga (sql/202; patsiendi tahvel või telefon, ilma sisselogimiseta):
+
+```sh
+supabase functions deploy plan-screen --project-ref <REF> --no-verify-jwt --use-api
+```
+
 Igaüks lõpeb `Deployed Functions on project <REF>`. (`file-link` jääb
 gateway JWT-kontrolliga, nagu testkoopias.) `public-booking` ja `wivo-update`
 Riiale ei lähe: veebibroneeringut Riia ei kasuta, uuendused tulevad

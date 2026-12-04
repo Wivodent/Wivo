@@ -7081,6 +7081,22 @@ export const en = {
   'settingsPage.themePreviewButton': "Save",
   'settingsPage.themePreviewChip': "Today",
   'settingsPage.themePreviewTitle': "Jobs",
+  'plan.secondScreen': "Show on a tablet or phone",
+  'plan.secondScreenOn': "On a second screen",
+  'plan.secondScreenTitle': "Show this plan on a tablet or phone",
+  'plan.secondScreenScan': "Point the tablet's or phone's camera at the code. The patient can compare the options there and choose one; your changes show there at once.",
+  'plan.secondScreenUntil': "Works until {time}, while the plan is shown here",
+  'plan.secondScreenOpens': "opened: {n}",
+  'plan.secondScreenStop': "Stop showing",
+  'plan.secondScreenNew': "New code",
+  'plan.secondScreenStarting': "Making the code…",
+  'plan.secondScreenEnded': "The code has ended. Make a new one to show the plan again.",
+  'plan.secondScreenFailed': "The code could not be made. Check the connection and try again.",
+  'audit.planScreen': "Second screen (QR code)",
+  'audit.planScreenStart': "QR code made for a second screen (2 hours)",
+  'audit.planScreenOpen': "Opened on a device: {device}",
+  'audit.planScreenChoose': "An option was chosen on the second screen",
+  'audit.planScreenStop': "Second screen ended (opened: {n})",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

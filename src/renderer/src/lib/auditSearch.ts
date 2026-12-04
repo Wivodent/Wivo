@@ -49,6 +49,8 @@ export const AUDIT_ACTIONS = [
   'pin_unlock',
   // sql/199: an owner or admin gave a package discount above the clinic's cap, with a reason.
   'plan_discount_over',
+  // sql/202: a plan shown on a second screen by QR code: made, opened on a device, an option chosen there, ended.
+  'plan_screen',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -74,6 +76,7 @@ export function actionLabel(a: string): string {
     plan_schedule: t('audit.planSchedule'),
     pin_unlock: t('audit.pinUnlock'),
     plan_discount_over: t('audit.discountOver'),
+    plan_screen: t('audit.planScreen'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -408,6 +411,12 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
       name: String(d.person_name ?? ''),
       how: d.method === 'password' ? t('audit.byPassword') : t('audit.byPin'),
     })
+  }
+  if (e.action === 'plan_screen') {
+    if (d.event === 'open') return t('audit.planScreenOpen', { device: String(d.agent ?? '') || '?' })
+    if (d.event === 'choose') return t('audit.planScreenChoose')
+    if (d.event === 'stop') return t('audit.planScreenStop', { n: Number(d.opens ?? 0) })
+    return t('audit.planScreenStart')
   }
   if (e.action === 'plan_discount_over') {
     return t('audit.discountOverDetail', { label: String(d.label ?? ''), pct: Number(d.pct ?? 0), max: Number(d.max ?? 0), reason: String(d.reason ?? '') })

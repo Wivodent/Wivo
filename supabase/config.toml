@@ -469,3 +469,11 @@ verify_jwt = false
 # deploy line in the docs says --no-verify-jwt, the same as this.
 [functions.public-booking]
 verify_jwt = false
+
+# plan-screen: a treatment plan on a second screen, by QR code (sql/202). The
+# patient's tablet or phone calls it with no user token and no key of this
+# project: its guard is the code itself (64 hex characters, only its hash in
+# the database, one plan, 2 hours, revocable) and a rate limit. Deploy:
+# supabase functions deploy plan-screen --no-verify-jwt --project-ref <ref>
+[functions.plan-screen]
+verify_jwt = false

@@ -10,7 +10,8 @@
  * no request goes to any Supabase host.
  *
  * /network (the Wivo Network mode) needs no clinic connection and opens
- * without one.
+ * without one. /screen (a treatment plan on a second screen, by QR code)
+ * needs no sign-in: only this web app's own address (PlanScreenPage).
  */
 import '../lib/i18n'
 import React from 'react'
@@ -29,6 +30,12 @@ const BAKED = !!import.meta.env.VITE_SUPABASE_URL?.trim() && !!import.meta.env.V
 
 void (async () => {
   const boot = await resolveWebConnection(browserWebDeps(BAKED)).catch(() => ({ kind: 'none' as const, reason: null }))
+  // A treatment plan on a second screen (sql/202): the patient's device, no sign-in, before the app.
+  if (location.pathname === '/screen') {
+    const [{ renderPlanScreen }] = await Promise.all([import('./PlanScreenPage'), import('../styles/index.css')])
+    renderPlanScreen(BAKED ? import.meta.env.VITE_SUPABASE_URL!.trim() : boot.kind === 'connected' ? boot.boot.conn?.url ?? null : null)
+    return
+  }
   if (boot.kind === 'connected') setWebLicence(boot.boot)
   if (boot.kind === 'none' && !isNetworkPath(location.pathname)) {
     const [{ WebConnect }] = await Promise.all([import('./WebConnect'), import('../styles/index.css')])
