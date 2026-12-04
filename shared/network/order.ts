@@ -161,6 +161,8 @@ export interface CatalogueItem {
   framework?: boolean
   /** sql/191: the option the framework type stands for (`raamValik`): picking it on an item makes a bar of this type. */
   framework_option?: string
+  /** sql/195: the bar is priced per implant that carries it (the distinct implants of its items); `unit` then says 'hammas'. */
+  framework_unit?: 'implant'
   /** The clinic's tooth chart (Settings → Case setup, sql/158): 28 or 32 teeth. Absent: 28. */
   tooth_chart?: 28 | 32
 }

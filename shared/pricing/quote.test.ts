@@ -427,7 +427,7 @@ describe('a framework (bar) under several items (docs/PLAN-FRAMEWORK.md §6.2)',
   })
 
   it('quoteItemOf passes the bar on, and only for a bar', () => {
-    expect(quoteItemOf({ too: 'Titanium bar', hambad: '11', framework: { on: ['a'] } })).toEqual({ too: 'Titanium bar', hambad: '11', materjal: null, valikud: null, framework: true })
+    expect(quoteItemOf({ too: 'Titanium bar', hambad: '11', framework: { on: ['a'] } })).toEqual({ too: 'Titanium bar', hambad: '11', materjal: null, valikud: null, framework: true, implants: 0 })
     expect(quoteItemOf({ too: 'Kroon', hambad: '11', materjal: 'x', valikud: { a: ['b'] } })).toEqual({ too: 'Kroon', hambad: '11', materjal: 'x', valikud: { a: ['b'] } })
   })
 })

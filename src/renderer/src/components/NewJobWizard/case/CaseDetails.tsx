@@ -26,9 +26,9 @@ import type { PlanStep } from './usePlanSteps'
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(n)
 
-/** One item's price from this book (no rush, no model: those are the job's). Null: the book has none. */
-export function itemPrice(item: CaseItem, book: PriceBook): number | null {
-  const q = quoteJob({ items: [quoteItemOf(item)] }, book)
+/** One item's price from this book (no rush, no model: those are the job's). Null: the book has none. `items`: the case's, for a bar priced per implant. */
+export function itemPrice(item: CaseItem, book: PriceBook, items?: readonly CaseItem[]): number | null {
+  const q = quoteJob({ items: [quoteItemOf(item, items)] }, book)
   return q.unpriced.length === 0 ? q.production : null
 }
 
@@ -79,7 +79,7 @@ export function CaseDetails({
   if (items.length === 0 && missing.length === 0) {
     return <p className="text-base text-ink-muted">{t('caseDetails.empty')}</p>
   }
-  const total = book ? items.reduce<number | null>((s, i) => { const p = itemPrice(i, book); return s == null || p == null ? null : s + p }, 0) : null
+  const total = book ? items.reduce<number | null>((s, i) => { const p = itemPrice(i, book, items); return s == null || p == null ? null : s + p }, 0) : null
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,7 +91,7 @@ export function CaseDetails({
           const implants = implantsOf(item)
           const editing = item.id === activeId
           const color = colorOf(item.id)
-          const price = book ? itemPrice(item, book) : null
+          const price = book ? itemPrice(item, book, items) : null
           const material = catalog ? materialOf(catalog, item.materialId) : null
           const sources = items.filter(o => canCopySettings(item, o))
           // A bar's items, and the bar an item is on (docs/PLAN-FRAMEWORK.md §5.5).

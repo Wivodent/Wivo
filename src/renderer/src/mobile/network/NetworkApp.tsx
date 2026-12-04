@@ -2082,7 +2082,7 @@ const money = priceAmount
 
 /** A work type's price as the catalogue shows it to this client, in the client's language (lib/orderView cataloguePriceText). */
 const catalogPriceText = (c: CatalogueItem): string => cataloguePriceText(c, {
-  perTooth: t('network.perTooth'), from: price => t('network.priceFrom', { price }), onRequest: t('network.priceOnRequest'),
+  perTooth: t('network.perTooth'), perImplant: t('network.perImplant'), from: price => t('network.priceFrom', { price }), onRequest: t('network.priceOnRequest'),
 })
 
 /** The order's price and its state; the clinic's price to approve or decline. */

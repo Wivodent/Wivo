@@ -32,9 +32,12 @@ export function orderPriceFor(order: { work_type: string; payload: WivoOrder | n
     : [{ ...(p ? orderItems(p)[0] : { teeth: '', options: {}, implants: '', abutment: null }), work_type: order.work_type }]
   if (items.some(i => clientPriceForm(book.workTypes.find(w => w.nimi === i.work_type)) === 'request')) return { amount: null, needsQuote: true, items: null }
   const prices = clientPriceBook(book, client)
-  const asItem = (i: (typeof items)[number]) => quoteItemOf({
-    too: i.work_type, hambad: i.teeth ?? '', valikud: i.options ?? null, framework: 'framework' in i ? i.framework : undefined,
-  })
+  // An order's bar names its items by place; as job items, each place is an id, so a bar priced per implant counts theirs (sql/195).
+  const asJob = items.map((i, n) => ({
+    id: String(n), too: i.work_type, hambad: i.teeth ?? '', valikud: i.options ?? null, implantaadid: i.implants ?? '',
+    framework: 'framework' in i && i.framework ? { on: (i.framework.on ?? []).map(String) } : undefined,
+  }))
+  const asItem = (i: (typeof items)[number]) => quoteItemOf(asJob[items.indexOf(i)], asJob)
   const quote = quoteJob({ items: items.map(asItem) }, prices)
   const amount = quote.unpriced.length === 0 && quote.total > 0 ? Math.round(quote.total * 100) / 100 : null
   // Each item on its own; kept only when they add up to the whole (a job-wide rule would make them differ).

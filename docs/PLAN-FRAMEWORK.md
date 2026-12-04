@@ -383,6 +383,20 @@ bar", from its type, per job or times its teeth. Two changes:
 
 The items on the bar no longer carry its option, so nothing is charged twice.
 
+**The pricing unit (Q34, decided 2026-12-04; sql/195).** The clinic chooses
+per framework type: per bar (the default, `hinnaTyyp: 'too'`), per unit of
+its span (`'hammas'`, the items' teeth), or per implant that carries it
+(`'hammas'` plus `raamYhik: 'implant'`; read through `frameworkUnitOf`). Per
+implant counts the distinct implants (`implantaadid`) of the items in the
+bar's `framework.on`, so every caller passes the job's items with the bar
+(`quoteItemOf(item, items)`; `barImplantCount`). Tiers count implants too. No
+implant marked: unpriced ("priced per implant, and no implant is marked on
+its items"). A Network order's estimate does the same in the clinic's
+database (sql/195 `client_order_estimate`, from the items at the bar's
+places; an order can never say the count itself), and the catalogue says
+`framework_unit: 'implant'` so the phone estimates and labels it alike
+("300 € / implant").
+
 ### 6.3 Rush, cost, stock
 
 - **Rush:** the bar is production, so the rush multiplies it like the work it
@@ -989,6 +1003,12 @@ board, Edit job untick, the invoice line, the pay line).
 ## 16. Open questions for Kevin
 
 In docs/OPEN-QUESTIONS.md as 33–40, each with the default built.
+
+**Decided (Kevin, 2026-12-04):** 1 (Q33): the bar's price is set per work
+type in the price list, as built, no migration. 2 (Q34): the clinic chooses
+the unit, per bar (default), per unit of the span (the items' teeth, as
+built) or per implant (§6.2), with migration 195 for Network orders. 8
+(Q40): paid once, on the bar, as built in lib/earnings.ts, no migration.
 
 1. **A bar with one item, and per-type option prices.** Today a metal bar can
    be 400 € on an All-on-4 and 600 € on an All-on-6 (`valikuHinnad`). A bar

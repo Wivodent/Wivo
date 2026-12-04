@@ -135,9 +135,13 @@ export interface BarPriceChange {
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** One bar's price as the quote makes it (its type, per job or per unit of its span, the rush on it); null without one. */
-export function barPrice(bar: CaseItem, book: PriceBook, opts: { rush?: boolean; useDiscount?: boolean } = {}): number | null {
-  const q = quoteJob({ items: [quoteItemOf(bar)], kiirtoo: !!opts.rush, useDiscount: !!opts.useDiscount }, book)
+/**
+ * One bar's price as the quote makes it (its type, per job, per unit of its
+ * span or per implant that carries it, the rush on it); null without one.
+ * `items`: the job's items, for a bar priced per implant (sql/195).
+ */
+export function barPrice(bar: CaseItem, book: PriceBook, opts: { rush?: boolean; useDiscount?: boolean } = {}, items?: readonly CaseItem[]): number | null {
+  const q = quoteJob({ items: [quoteItemOf(bar, items)], kiirtoo: !!opts.rush, useDiscount: !!opts.useDiscount }, book)
   return q.unpriced.length > 0 ? null : round2(q.production)
 }
 
@@ -153,7 +157,7 @@ export function barPriceChanges(start: CaseState, kase: CaseState, book: PriceBo
     const a = kase.items.find(i => i.id === id && isFramework(i)) ?? null
     const converted = !b && a ? convertedFrom(start, kase, a, book) : null
     if (converted) {
-      const after = barPrice(a!, book, opts)
+      const after = barPrice(a!, book, opts, kase.items)
       const before = optionCost(converted.items, converted.option, book, opts)
       if (before === after) continue
       out.push({
@@ -163,8 +167,8 @@ export function barPriceChanges(start: CaseState, kase: CaseState, book: PriceBo
       })
       continue
     }
-    const before = b ? barPrice(b, book, opts) : 0
-    const after = a ? barPrice(a, book, opts) : 0
+    const before = b ? barPrice(b, book, opts, start.items) : 0
+    const after = a ? barPrice(a, book, opts, kase.items) : 0
     if (before === after) continue
     out.push({
       barId: id, label: barLabel((a ?? b)!),

@@ -173,7 +173,7 @@ export function wizardQuoteInput(state: NewJobState, types: readonly WorkType[])
   return {
     // materjal travels with the item: quoteJob prices each one by what it is
     // actually made of, and only falls back to the job-level material below.
-    items: wizardWorkItems(state, types).map(quoteItemOf),
+    items: wizardWorkItems(state, types).map((i, _, all) => quoteItemOf(i, all)),
     materjal: materialsOf(state)[0] ?? null,
     kiirtoo: state.rush,
     mudel: state.model,

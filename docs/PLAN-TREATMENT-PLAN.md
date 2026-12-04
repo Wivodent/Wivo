@@ -905,6 +905,12 @@ side by side, each with:
 plus the PIN), so a patient holding the screen can't wander into the app
 (Q7, decided: default).
 
+*Changed by test feedback A1 (2026-12-04), §16:* the options view has two
+modes. **Present** is the doctor's, beside the patient, with quick tweaks
+and "Back to plan". **Hand the tablet to the patient** is the locked kiosk
+mode, left by "Doctor" and the person's 4-digit PIN (sql/192) or their
+password.
+
 **Choosing:** "Choose …" marks the option as chosen, and the doctor
 continues to step 3.
 
@@ -1122,6 +1128,9 @@ needs it (§12).
 - Production is never migrated.
 - Dentiks gets them through `wivo-update` in a signed package.
 
+Test feedback (2026-12-04, §16) added 192 to 194 for plans (and 195 for
+Network bars, docs/PLAN-FRAMEWORK.md §6.2).
+
 All are ASCII, regenerate `sql/checks/`, and end with
 `ensure_mfa_policies()` (tables) and `lock_anon_functions()` (functions).
 
@@ -1294,3 +1303,33 @@ are being tested.
   both after v1;
 - native speakers for the patient dictionary's Russian and Latvian, before
   release 2 (ROADMAP-2.5 §4 already lists them).
+
+---
+
+## 16. Test feedback (Kevin, 2026-12-04)
+
+What changed after Kevin's first test of plans on the test copy. The
+commits on `testing` say each item; docs/BUILD-LOG.md has the migrations and
+what to test.
+
+| # | What | Where |
+|---|---|---|
+| A1 | Options: **Present** (the doctor's, beside the patient: choose, or back to the plan; quick tweaks that re-present after a pause) and **Hand the tablet to the patient** (kiosk: no doctor controls, left by "Doctor" and the person's PIN or password). Q11 and Q41 in docs/OPEN-QUESTIONS.md | PlanOptions.tsx, PlanBuilder.tsx; sql/192 `staff_pins`, `set_my_pin`, `my_pin_set`, `check_my_pin`; Settings -> Security |
+| A2 | No second title before a name that has one, in every language | shared/plan/patientText.ts |
+| A3 | The patient's view is a plan page (light text on navy in Contrast), its buttons page buttons | PlanOptions.tsx |
+| A4 | A service of 3 visits with empty waits is 3 visits (the next working day), not one | shared/plan/split.ts |
+| A5 | The website says "from 1 200 € / tooth" for a per-tooth price, worked out from the one price | shared/portal/publicQuote.ts |
+| A6, B | One editor for a service of the patient price list; issues said inline | Settings/ServiceEditor.tsx; Q44 |
+| C1 | Per item: material, a framework (bar) with its price unit, the shade A1 to D4 | PlanBuilder.tsx, planDraft.ts, shared/plan/totals.ts |
+| C2 | Per item: who makes it; a partner's usual wait as a hint | PlanBuilder.tsx, usePlanLabHints.ts |
+| D1 | "Paid here" as a % of the option per visit, adding up to 100 | PlanVisits.tsx; sql/193 `pay_pct` |
+| D2 | Visit fees: none, held; Q42 | |
+| D3 | An accepted plan's schedule changed (the rest at once, a part in instalments), audited; an instalment invoiced like a visit | PlanReschedule.tsx, shared/plan/reschedule.ts; sql/194 |
+| E1 | Each visit names its own type | sql/193 `visit_type` |
+| E2 | The usual lab wait from the clinic's own jobs (median, 3 jobs at least), never applied by itself; Q43 | shared/plan/labTurnaround.ts |
+| E3 | A wait in hours, days, weeks or months | sql/193 `wait_unit`, `wait_n` |
+| E4 | No hint for a healing wait | shared/plan/labTurnaround.ts |
+| F | The smile illustration: a plan, no code | docs/PLAN-SMILE-PREVIEW.md |
+| G1 | The release tool's `--check` after a refresh | scripts/release.mjs |
+| G2 | Bars: Q33, Q34 (the unit, sql/195), Q40 decided | docs/OPEN-QUESTIONS.md, docs/PLAN-FRAMEWORK.md |
+

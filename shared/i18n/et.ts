@@ -6971,4 +6971,11 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.rescheduleReason': "Miks (valikuline, säilib ainult kas anti või mitte)",
   'plan.rescheduleSave': "Salvesta uus graafik",
   'plan.rescheduleFailed': "Graafikut ei saanud muuta: {reason}",
+  'pricing.frameworkNoImplants': "{label}: hind implantaadi kohta, aga selle töödel pole implantaate märgitud",
+  'framework.unit': "Hind",
+  'framework.unitBar': "Raami kohta",
+  'framework.unitSpan': "Ulatuse lüli kohta",
+  'framework.unitImplant': "Kandva implantaadi kohta",
+  'framework.unitImplantNote': "Loeb raamil olevate tööde märgitud implantaate. Ilma implantaatideta raam hinda ei saa: see hinnatakse käsitsi.",
+  'network.perImplant': "implantaat",
 }

@@ -112,7 +112,7 @@ export function planReprice(
     // still carrying only the old `too`/`hambad` fields yields one legacy item
     // with no material of its own and is quoted from `job.materjal` as before.
     const quote = quoteJob({
-      items: jobWorkItems(job).map(quoteItemOf),
+      items: jobWorkItems(job).map((i, _, all) => quoteItemOf(i, all)),
       materjal: job.materjal,
       kiirtoo: job.kiirtoo ?? false,
       mudel: job.mudel ?? false,

@@ -26,6 +26,7 @@
 import type { PriceBook } from './priceBook'
 import { calcProduction, workTypePriceFor } from './priceBook'
 import { toothCount } from './teeth'
+import { frameworkUnitOf, resolveWorkType } from './workTypes'
 import { optionLines, type ItemOptions } from './workOptions'
 import { t } from '../i18n'
 
@@ -54,6 +55,12 @@ export interface QuoteItem {
    * wrong. No type price: unpriced.
    */
   framework?: boolean
+  /**
+   * A bar only: how many implants carry it, the distinct implants of the
+   * items on it (quoteItemOf with the job's items). A framework type priced
+   * per implant (sql/195, Q34) counts these instead of its span's teeth.
+   */
+  implants?: number
 }
 
 /**
@@ -62,10 +69,33 @@ export interface QuoteItem {
  * priced as a bar everywhere (the job page, Add Job, Case details, invoices,
  * the repricer).
  */
-export function quoteItemOf(i: {
-  too: string; hambad: string; materjal?: string | null; valikud?: ItemOptions | null; framework?: unknown
-}): QuoteItem {
-  return { too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null, ...(i.framework ? { framework: true } : {}) }
+type ItemLike = {
+  id?: string; too: string; hambad: string; materjal?: string | null; valikud?: ItemOptions | null; framework?: unknown
+  implantaadid?: string | null
+}
+
+/** The distinct implants of the items a bar is on (its `framework.on` ids among `items`). */
+export function barImplantCount(bar: Pick<ItemLike, 'framework'>, items: readonly Pick<ItemLike, 'id' | 'implantaadid'>[]): number {
+  const on = (bar.framework as { on?: unknown } | null | undefined)?.on
+  const ids = new Set(Array.isArray(on) ? on.filter((x): x is string => typeof x === 'string') : [])
+  const teeth = new Set<string>()
+  for (const i of items) {
+    if (!i.id || !ids.has(i.id)) continue
+    for (const t of (i.implantaadid ?? '').split(',')) if (t.trim()) teeth.add(t.trim())
+  }
+  return teeth.size
+}
+
+/**
+ * `items`: the job's items, so a bar knows how many implants carry it. A
+ * caller with one item and no list prices a per-implant bar as unpriced:
+ * pass the list.
+ */
+export function quoteItemOf(i: ItemLike, items?: readonly ItemLike[]): QuoteItem {
+  return {
+    too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null,
+    ...(i.framework ? { framework: true, implants: items ? barImplantCount(i, items) : 0 } : {}),
+  }
 }
 
 export interface QuoteInput {
@@ -132,6 +162,9 @@ export interface Quote {
 
 const round2 = (n: number): number => Math.round(n * 100) / 100
 
+const perImplant = (item: QuoteItem, book: PriceBook): boolean =>
+  frameworkUnitOf(resolveWorkType(item.too, book.workTypes)) === 'implant'
+
 /** What one item costs before the rush multiplier, or null if unknowable. */
 function priceItem(
   item: QuoteItem,
@@ -140,10 +173,13 @@ function priceItem(
   useDiscount: boolean
 ): { amount: number; source: QuoteSource } | null {
   const teeth = toothCount(item.hambad)
+  // A bar of a type priced per implant counts the implants that carry it
+  // (sql/195, Q34): two implants under a five-unit bar are two.
+  const qty = item.framework && perImplant(item, book) ? item.implants ?? 0 : teeth
 
   // 1. The configured work type. Applies even with no teeth picked when the
   //    type is priced per job — that is the point of quoting a case.
-  const typePrice = workTypePriceFor(item.too, book.workTypes, teeth, useDiscount)
+  const typePrice = workTypePriceFor(item.too, book.workTypes, qty, useDiscount)
   if (typePrice) return { amount: typePrice.amount, source: 'tüüp' }
   // A bar is priced by its framework type or not at all (§6.2).
   if (item.framework) return null
@@ -179,7 +215,8 @@ export function quoteJob(input: QuoteInput, book: PriceBook): Quote {
     const result = priceItem(item, input.materjal, book, useDiscount)
     if (!result) {
       unpriced.push(
-        item.framework ? t('pricing.frameworkNoPrice', { label })
+        item.framework && perImplant(item, book) && !item.implants ? t('pricing.frameworkNoImplants', { label })
+        : item.framework ? t('pricing.frameworkNoPrice', { label })
         : toothCount(item.hambad) === 0
           ? t('pricing.noTeethSelectedAndTheWork', { label })
           : t('pricing.thePriceCannotBeWorkedOut', { label })

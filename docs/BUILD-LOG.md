@@ -3151,3 +3151,67 @@ framework-network-builder.
 4. A clinic not yet on 191 (or before deploying the function): the client
    has no Add bar; an order sent again with a bar says "This clinic does not
    take a shared bar yet"; a case without a bar goes in as version 3.
+
+---
+
+## Treatment plans: Kevin's test feedback A–G (2026-12-04)
+
+Everything in docs/PLAN-TREATMENT-PLAN.md §16, one commit per group on
+`testing` (8fe4673 to the commit with this entry). Decisions Kevin still has:
+docs/OPEN-QUESTIONS.md 41 to 44 (whose PIN unlocks the kiosk; visit fees,
+D2, held with the answer; a partner's turnaround from its Network profile;
+the service editor's five defaults). Q33, Q34 and Q40 (bars) are decided
+and recorded there and in docs/PLAN-FRAMEWORK.md §6.2 and §16.
+
+**Migrations (written, never applied), in this order, on the test copy
+(`jhqyvancrzykxhzwnost`, now at 191) only. Each in its own query in the SQL
+Editor, then `notify pgrst, 'reload schema';` as a separate query, then its
+read-only check (every row `ok = true`):**
+
+1. sql/192_kiosk_pin.sql: `staff_pins` (salted hash only, no grants, RLS,
+   MFA policies), `set_my_pin`, `my_pin_set`, `check_my_pin`. Check:
+   sql/maintenance/check-kiosk-pin.sql.
+2. sql/193_plan_pay_shares.sql: a plan visit's `visit_type`; a step's
+   `pay_pct`, `wait_unit`, `wait_n`; `treatment_plan_schedule`,
+   `accept_treatment_plan` (hint `pay_pct_sum`) and
+   `new_treatment_plan_version` redefined. Check:
+   sql/maintenance/check-plan-pay-shares.sql.
+3. sql/194_plan_reschedule.sql: `reschedule_plan_payments`, the payments
+   guard, `invoice_plan_payment` (instalments), the audit action
+   `plan_schedule`. Check: sql/maintenance/check-plan-reschedule.sql.
+4. sql/195_order_bar_implant.sql: `client_order_estimate` and
+   `client_catalog` (a bar priced per implant, Q34). Check:
+   sql/maintenance/check-order-bar-implant.sql.
+
+**Deploy (test copy only), after the migrations:**
+- `supabase functions deploy public-booking --project-ref jhqyvancrzykxhzwnost`
+  (shared/portal/publicQuote.ts changed: A5's "from … / tooth").
+- `supabase functions deploy network-client --project-ref jhqyvancrzykxhzwnost`
+  (its generated order.ts has the catalogue's new `framework_unit`; a type
+  only, the catalogue already passes through).
+
+Dentiks is not touched, and nothing uses "Set up database updates".
+
+Tests: 444 files, 5 349 tests green, both typechecks clean. New in this
+round: sql/test/kioskPin, planPayShares, planReschedule, orderBarImplant
+(PGlite, each with its read-only check); shared/plan/feedback.test.ts,
+Settings/serviceEditor.test.tsx, lib/barPerImplant.test.tsx.
+
+**Kevin, to test (after the steps above):**
+1. Settings -> Security: set a 4-digit PIN. A plan -> Show to patient:
+   Present (Back to plan, Choose this option, quick tweaks re-present after
+   a pause). Hand the tablet to the patient: no doctor controls; Doctor ->
+   the PIN (five wrong: locked 5 minutes) or the password.
+2. A service of 3 visits with empty waits makes 3 visits; titles are not
+   doubled; the patient's view is readable in Contrast.
+3. Visits & payment: Paid here % per visit (must add up to 100), waits in
+   hours to months, each visit's type, the lab hint (3 jobs at least) next
+   to a lab wait only.
+4. An item: material, framework (bar) with its price, shade A1 to D4, who
+   makes it.
+5. An accepted plan: Change the schedule -> the rest at once, or a part in
+   6 instalments; the audit log has `plan_schedule`; invoice an instalment.
+6. Settings -> Patient price list: the new service editor.
+7. Settings -> Prices: a framework type -> Priced -> Per implant. A job with
+   an implant bridge (2 implants) and crowns on one bar: the bar is
+   2 x its price. As a Network client: the estimate and "/ implant" agree.

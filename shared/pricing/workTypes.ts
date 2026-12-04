@@ -159,7 +159,27 @@ export interface WorkType {
    * option (§5.1). At most one type per option (frameworkTypeFor).
    */
   raamValik?: string
+  /**
+   * How a framework type is priced (docs/OPEN-QUESTIONS.md Q34, sql/195):
+   * 'implant' with `hinnaTyyp: 'hammas'` is per implant that carries the
+   * bar. Without it, `hinnaTyyp` says per bar ('too', the default) or per
+   * unit of the bar's span ('hammas'). A build before 2.4.x reads 'implant'
+   * as per unit of the span: never free. Read through frameworkUnitOf.
+   */
+  raamYhik?: 'implant'
 }
+
+/** How a framework type is priced: per bar, per unit of its span, or per implant that carries it. */
+export type FrameworkUnit = 'bar' | 'span' | 'implant'
+
+export const frameworkUnitOf = (type: Pick<WorkType, 'hinnaTyyp' | 'raamYhik'>): FrameworkUnit =>
+  type.hinnaTyyp === 'hammas' ? (type.raamYhik === 'implant' ? 'implant' : 'span') : 'bar'
+
+/** The patch that prices a framework type by `unit`. */
+export const frameworkUnitPatch = (unit: FrameworkUnit): Partial<WorkType> =>
+  unit === 'bar' ? { hinnaTyyp: 'too', raamYhik: undefined }
+  : unit === 'span' ? { hinnaTyyp: 'hammas', raamYhik: undefined }
+  : { hinnaTyyp: 'hammas', raamYhik: 'implant' }
 
 /** The clinic's framework types that can be used for a new bar (not archived). */
 export const frameworkTypes = <T extends Pick<WorkType, 'raam' | 'arhiivis'>>(types: readonly T[]): T[] =>

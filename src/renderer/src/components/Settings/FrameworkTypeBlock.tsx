@@ -5,13 +5,16 @@
  * the library ("Metal bar"), so an item that picks that option makes a bar
  * instead of carrying the option.
  *
+ * The clinic chooses how a bar is priced (docs/OPEN-QUESTIONS.md Q34): per
+ * bar, the default; per unit of its span; or per implant that carries it.
+ *
  * A framework type must have a price: an older build pricing a bar without
  * one would fall back to its material or €/tooth (§9.2). It cannot be turned
  * on without one, and the card says so while it has none.
  */
 import { useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import type { WorkType } from '@shared/pricing/workTypes'
+import { frameworkUnitOf, frameworkUnitPatch, type FrameworkUnit, type WorkType } from '@shared/pricing/workTypes'
 import type { WorkOption } from '@shared/pricing/workOptions'
 import { t } from '@/lib/i18n'
 
@@ -44,11 +47,13 @@ export function FrameworkTypeBlock({ type, types, library, onPatch }: {
   const missing = on ? frameworkRefusal(type) : null
   const claimedBy = (id: string) => types.find(x => x.nimi !== type.nimi && x.raam && !x.arhiivis && x.raamValik === id)?.nimi ?? null
   const option = type.raamValik ? library.find(o => o.id === type.raamValik) ?? null : null
+  // Q34 (Kevin, 2026-12-04): the clinic chooses the unit; per bar by default.
+  const unit = frameworkUnitOf(type)
 
   const toggle = (next: boolean) => {
     if (next && frameworkRefusal(type)) { setRefused(true); return }
     setRefused(false)
-    onPatch(next ? { raam: true } : { raam: undefined, raamValik: undefined })
+    onPatch(next ? { raam: true } : { raam: undefined, raamValik: undefined, raamYhik: undefined })
   }
 
   return (
@@ -64,6 +69,18 @@ export function FrameworkTypeBlock({ type, types, library, onPatch }: {
         <p role="alert" className="text-sm font-semibold text-red-700 flex items-center gap-1.5">
           <AlertTriangle size={14} aria-hidden="true" /> {t('framework.needsPrice')}
         </p>
+      )}
+      {on && (
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink-soft">
+          {t('framework.unit')}
+          <select className="input" value={unit} data-framework-unit={unit}
+            onChange={e => onPatch(frameworkUnitPatch(e.target.value as FrameworkUnit))}>
+            <option value="bar">{t('framework.unitBar')}</option>
+            <option value="span">{t('framework.unitSpan')}</option>
+            <option value="implant">{t('framework.unitImplant')}</option>
+          </select>
+          {unit === 'implant' && <span className="text-xs font-normal text-ink-muted">{t('framework.unitImplantNote')}</span>}
+        </label>
       )}
       {on && (
         <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink-soft">

@@ -74,7 +74,7 @@ export function jobLines(job: Job, book: PriceBook, library: readonly WorkOption
   const lead = (s: string) => [prefix, s].filter(Boolean).join(' · ')
   const total = jobTotalValue(job)
   const quote = quoteJob({
-    items: items.map(quoteItemOf),
+    items: items.map((i, _, all) => quoteItemOf(i, all)),
     materjal: job.materjal, kiirtoo: job.kiirtoo ?? false, mudel: job.mudel ?? false,
     disainHind: job.disain_hind, extras: job.extras ?? [],
   }, book)

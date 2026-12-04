@@ -4152,4 +4152,11 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.rescheduleReason': "Почему (необязательно, сохраняется только факт указания)",
   'plan.rescheduleSave': "Сохранить новый график",
   'plan.rescheduleFailed': "Не удалось изменить график: {reason}",
+  'pricing.frameworkNoImplants': "{label}: цена за имплантат, но на её работах не отмечено ни одного имплантата",
+  'framework.unit': "Цена",
+  'framework.unitBar': "За балку",
+  'framework.unitSpan': "За единицу протяжённости",
+  'framework.unitImplant': "За несущий имплантат",
+  'framework.unitImplantNote': "Считает имплантаты, отмеченные на работах на балке. Балка без них не получает цену: её оценивают вручную.",
+  'network.perImplant': "имплантат",
 }

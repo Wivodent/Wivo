@@ -220,6 +220,10 @@ wivo-2.0-spec.md or an approved plan.
     - **To decide.** Keep the authenticator code, or build a real app lock
       (a short PIN per person, set in Settings, or locking the whole app after
       a time) and use it here.
+    - **Decided (Kevin, 2026-12-04, treatment plan test feedback A1).** A
+      4-digit PIN per person, set in Settings -> Security (sql/192), or the
+      account password instead. Built: "Hand the tablet to the patient" is
+      the locked kiosk mode, left by "Doctor" and the PIN (see 41 for whose).
 
 12. **Two tables about a patient are not in the access copy** (step 5.2, the
     new patient-tables guard)
@@ -539,6 +543,9 @@ wivo-2.0-spec.md or an approved plan.
       option's per-type price is not read for a bar.
     - **To decide.** Whether a one-item bar should keep the option's price
       for the item's work type instead.
+    - **Decided (Kevin, 2026-12-04).** The bar's price is set per work type
+      in the price list: its framework type's price, as built. The option's
+      per-type price is not read for a bar. **No migration.**
 
 34. **A bar's units with a gap are the items' teeth** (shared framework,
     §16.2)
@@ -548,6 +555,19 @@ wivo-2.0-spec.md or an approved plan.
       the map's line is drawn from the first tooth to the last (15–11).
       Changing it is one function (`spanOf` in shared/case/framework.ts).
     - **To decide.** 4 units (the items' teeth) or 5 (first to last tooth).
+    - **Decided (Kevin, 2026-12-04).** The clinic chooses how each framework
+      type is priced (Settings -> Prices, the type's "Framework" block,
+      "Priced"): per bar (the default), per unit of its span, or per implant
+      that carries it. Per unit of the span still counts the items' teeth
+      (`spanOf`, 4 units in the example; not changed). Per implant counts the
+      distinct implants of the bar's items, tiers by that count; a bar with
+      no implant marked has no price (quoted by hand). Stored as
+      `hinnaTyyp: 'hammas'` plus `raamYhik: 'implant'`, so an older build
+      prices it per unit of the span, never as free. **Needs migration 195**
+      (sql/195_order_bar_implant.sql) for Network orders: the clinic's
+      estimate and its catalogue (`framework_unit`); the app's own quotes
+      need none. The treatment plan's frameworks already had the three units
+      (test feedback C1).
 
 35. **A bar already made: no "Only correct the record" answer** (shared
     framework, §16.3)
@@ -614,3 +634,63 @@ wivo-2.0-spec.md or an approved plan.
       type.
     - **To decide.** Whether a bar is paid only by the framework type's own
       rates, with option rules kept for old jobs only.
+    - **Decided (Kevin, 2026-12-04).** The rule moves to the bar and is paid
+      once, not per item: what lib/earnings.ts does (`barChoice`, §7.5).
+      **No migration.**
+
+41. **The kiosk is left with the PIN of whoever's session it is**
+    (treatment plan test feedback A1, sql/192)
+    - **Context.** Each person sets their own PIN. The tablet is signed in
+      as one person: the doctor who handed it over, or a shared clinic
+      account.
+    - **Built (default).** `check_my_pin` checks the signed-in person's PIN
+      only: the person whose session it is unlocks it, or enters their
+      account password. Five wrong PINs lock it for 5 minutes. A person
+      without a PIN is asked to set one before handing the tablet over.
+    - **To decide.** Whether another member of the clinic (an assistant
+      collecting the tablet) may unlock it with their own PIN. That needs a
+      new function that checks a PIN against the clinic's members and a
+      second answer for "whose PIN was it" in the audit log.
+
+42. **Visit fees in treatment plans** (treatment plan test feedback D2,
+    held)
+    - **Context.** Kevin asked whether the builder, the split or the
+      schedule add a visit fee.
+    - **Answer.** No. A plan's price is its items (and the options' discount);
+      the split into visits and the payment schedule only divide it. The
+      only visit fee in Wivo is online booking's `broneering.visiiditasu`
+      (paid through Montonio, sql/061), and plans never read it.
+    - **To decide.** Whether a plan's visit should carry a fee of its own
+      (e.g. a consultation fee on visit 1). Not built; it would be an item
+      kind of its own and would change the plan's totals.
+
+43. **A partner's usual lab wait from its own profile** (treatment plan test
+    feedback E2)
+    - **Context.** The hint next to a visit that waits for a partner's lab
+      is the median of this clinic's own jobs with that partner
+      (shared/plan/labTurnaround.ts), and needs 3 of them.
+    - **Built (default).** Only the clinic's own data; nothing leaves its
+      database. No hint for a partner it has sent fewer than 3 jobs.
+    - **To decide.** Later (Wivo Network, 5.0): a partner could publish its
+      usual turnaround in its Network profile, used when the clinic has too
+      few jobs of its own. Not before the Network profile exists.
+
+44. **The patient price list's new service editor: five defaults**
+    (treatment plan test feedback B, A6)
+    - **Context.** Settings -> Patient price list -> a service is edited in
+      one editor now (Settings/ServiceEditor.tsx), the website calculator's
+      own editor removed.
+    - **Built (defaults).**
+      1. Visit 1 is always the visit online booking books (`broneeritavSamm`
+         is set to 0 when the service is saved).
+      2. The visit type per kind of visit has no screen any more:
+         `planVisitTypes` stays as stored and is still read; each visit now
+         names its own type (sql/193).
+      3. A missing name is flagged in every language (en, et, ru, lv), not
+         only the clinic's own.
+      4. Volume tiers and add-ons still turn on the website calculator.
+      5. A wait in hours counts as 0 days for the website and for older
+         builds.
+    - **To decide.** Each of the five; 3 is the likeliest to change (only
+      the languages the clinic shows its patients).
+

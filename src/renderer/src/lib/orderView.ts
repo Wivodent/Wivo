@@ -224,7 +224,7 @@ export function wireOrder(form: WivoOrderV1, extra: { implants: readonly number[
 /** An amount as the order shows it: two decimals only when it has cents. */
 export const priceAmount = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 
-export interface CataloguePriceWords { perTooth: string; from: (price: string) => string; onRequest: string }
+export interface CataloguePriceWords { perTooth: string; perImplant?: string; from: (price: string) => string; onRequest: string }
 
 /**
  * A work type's price as the catalogue shows it to this client (sql/153):
@@ -234,10 +234,11 @@ export interface CataloguePriceWords { perTooth: string; from: (price: string) =
  * connection's "Prices" right on every call), never a copy kept with the
  * session, which can be hours old.
  */
-export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'price_form'>, words: CataloguePriceWords): string {
+export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'price_form' | 'framework_unit'>, words: CataloguePriceWords): string {
   if (c.price_form === 'request') return words.onRequest
   if (c.price == null) return ''
-  const text = `${priceAmount(c.price)} €${c.unit === 'hammas' ? ` / ${words.perTooth}` : ''}`
+  const per = c.unit !== 'hammas' ? null : c.framework_unit === 'implant' && words.perImplant ? words.perImplant : words.perTooth
+  const text = `${priceAmount(c.price)} €${per ? ` / ${per}` : ''}`
   return c.price_form === 'from' ? words.from(text) : text
 }
 
@@ -249,11 +250,13 @@ export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'pr
  * teeth yet for a per-tooth type).
  */
 export function catalogueEstimate(item: Pick<CatalogueItem, 'price' | 'unit' | 'price_form' | 'groups'> | undefined, teeth: string,
-  options: Record<string, string[]>): { amount: number; from: boolean } | null {
+  options: Record<string, string[]>, units?: number): { amount: number; from: boolean } | null {
   if (!item || item.price == null || item.price_form === 'request') return null
   const count = parseTeeth(teeth).length
-  if (item.unit === 'hammas' && count === 0) return null
-  let total = item.price * (item.unit === 'hammas' ? count : 1)
+  // `units`: a bar priced per implant (sql/195) counts the implants that carry it; options stay per tooth of its span.
+  const qty = units ?? count
+  if (item.unit === 'hammas' && qty === 0) return null
+  let total = item.price * (item.unit === 'hammas' ? qty : 1)
   for (const [key, ids] of Object.entries(options)) {
     const g = item.groups.find(x => x.key === key)
     for (const id of ids) {
@@ -421,7 +424,13 @@ export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrder
   let amount = 0
   let from = false
   for (const it of order.items) {
-    const e = catalogueEstimate(catalog.find(c => c.name === it.work_type), it.teeth, it.options)
+    const entry = catalog.find(c => c.name === it.work_type)
+    // sql/195: a bar priced per implant counts the distinct implants of the items at its places.
+    const on = 'framework' in it && it.framework ? it.framework.on : null
+    const units = on && entry?.framework_unit === 'implant'
+      ? new Set(on.flatMap(p => (order.items[p]?.implants ?? '').split(',').map(t => t.trim()).filter(Boolean))).size
+      : undefined
+    const e = catalogueEstimate(entry, it.teeth, it.options, units)
     if (!e) return null
     amount += e.amount
     from = from || e.from

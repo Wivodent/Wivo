@@ -809,4 +809,6 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   // The mouth map's plan layer (treatment plans): a planned tooth's spoken words.
   'plan.mapPlanned': "plānots",
   'plan.mapExtraction': "plānota ekstrakcija",
+  'pricing.frameworkNoImplants': "{label}: cena par implantu, bet tās darbos nav atzīmēts neviens implants",
+  'network.perImplant': "implants",
 }

@@ -6986,6 +6986,13 @@ export const en = {
   'plan.rescheduleReason': "Why (optional, kept only as given or not)",
   'plan.rescheduleSave': "Save the new schedule",
   'plan.rescheduleFailed': "The schedule could not be changed: {reason}",
+  'pricing.frameworkNoImplants': "{label}: priced per implant, and no implant is marked on its items",
+  'framework.unit': "Priced",
+  'framework.unitBar': "Per bar",
+  'framework.unitSpan': "Per unit of its span",
+  'framework.unitImplant': "Per implant that carries it",
+  'framework.unitImplantNote': "Counts the implants marked on the items on the bar. A bar with none gets no price: it is quoted by hand.",
+  'network.perImplant': "implant",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

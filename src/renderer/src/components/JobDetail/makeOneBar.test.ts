@@ -40,7 +40,7 @@ function open(job: Job = JOB): EditStart & { editing: CaseState } {
 }
 const commit = (prev: CaseState, next: CaseState) => settleEdit(prev, wizardFieldsFromCase(prev).designByType, next)
 const save = (s: EditStart, kase: CaseState) => jobEditChanges({ start: s, form: s.form, kase, doneStageKey: 'valmis', today: '2026-12-03' })
-const quote = (k: CaseState, rush = false) => quoteJob({ items: k.items.map(quoteItemOf), kiirtoo: rush }, BOOK)
+const quote = (k: CaseState, rush = false) => quoteJob({ items: k.items.map((i, _, all) => quoteItemOf(i, all)), kiirtoo: rush }, BOOK)
 
 describe('when "Make one bar" is offered (§10)', () => {
   it('two items with Metal bar and a framework type standing for it: one offer, both items, the type', () => {
