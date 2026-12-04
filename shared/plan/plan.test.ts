@@ -250,7 +250,8 @@ describe('no clinical defaults in shared/plan (14)', () => {
 
   it('the only numbers are calendar and money arithmetic, and the clinic settings\' defaults', () => {
     // 3 and 24: labTurnaround's fewest jobs for a hint and the hours of a day (statistics, not a clinical number).
-    const allowed = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '10', '12', '15', '24', '30', '31', '60', '100', '120', '365', '366', '500', '600', '86_400_000', '1e6'])
+    // 8 and 18: the hours the clinic's week shows when it has set none (booking.ts; a display, not a clinical number).
+    const allowed = new Set(['0', '1', '2', '3', '4', '5', '6', '7', '8', '10', '12', '15', '18', '24', '30', '31', '60', '100', '120', '365', '366', '500', '600', '86_400_000', '1e6'])
     for (const [f, src] of code) {
       const numbers = [...src.replace(/'[^']*'/g, "''").matchAll(/(?<![\w.])(\d[\d_]*(?:\.\d+)?(?:e\d+)?)(?![\w])/g)].map(m => m[1])
       expect(numbers.filter(n => !allowed.has(n)), f).toEqual([])

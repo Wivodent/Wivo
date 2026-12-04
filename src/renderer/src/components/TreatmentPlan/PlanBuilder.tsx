@@ -849,8 +849,8 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
   const labText = (): string => {
     if (!lab$) return item.made_by === 'partner' ? t('plan.labCostPartnerUnknown') : t('plan.labCostOwnUnknown', { type: workType ?? '' })
     const money = { cost: eur(lab$.cost), margin: eur(lab$.margin) }
-    if (lab$.source === 'set') return t('plan.labCostSet', money)
-    if (lab$.source === 'own') return t('plan.labCostOwn', money)
+    if (lab$.source === 'set') return t('plan.labCostSet', { ...money })
+    if (lab$.source === 'own') return t('plan.labCostOwn', { ...money })
     const name = partnerName(item.partner_org) ?? ''
     const date = fmtDate(from?.at, 'd MMM yyyy', '')
     return from?.jobCode

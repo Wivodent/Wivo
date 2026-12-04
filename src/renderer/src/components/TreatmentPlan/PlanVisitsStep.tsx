@@ -17,11 +17,11 @@
  * for someone who may make plans and jobs.
  */
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
   addDays, boardFromSplit, boardProblems, includedVisitWarnings, localDay, ordered, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
-  leftToPay, planJobGaps, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
+  leftToPay, planJobGaps, weekOf, type BusyBlock, type OpeningHours, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
 } from '@shared/plan'
 import type { PublicService } from '@shared/portal/publicService'
 import type { Patient } from '../../types/patient'
@@ -80,19 +80,46 @@ export function acceptError(e: unknown): string {
   return (hint && known[hint]) || t('plan.acceptFailed', { reason: describeError(e) })
 }
 
-/** The calendar's visits of one day, times and lengths only (visits.read; RLS gives the others nothing). */
-function useDayVisits(day: string | null) {
-  return useQuery<DayVisit[]>({
-    queryKey: ['plan_day_visits', day],
-    enabled: !!day,
-    staleTime: 30_000,
+/**
+ * S5: the calendar's visits of some days, for booking the plan's visits: the
+ * id (to leave the plan's own booked visits out), the start, the length and
+ * the type. Never the patient's name or the notes: the patient may be looking
+ * at the screen, and what is not asked for cannot be shown (visits.read; RLS
+ * gives the others nothing).
+ */
+function useCalendarDays(days: readonly string[]) {
+  return useQueries({
+    queries: days.map(day => ({
+      queryKey: ['plan_day_visits', day],
+      staleTime: 30_000,
+      queryFn: async (): Promise<DayVisit[]> => {
+        const from = new Date(`${day}T00:00:00`)
+        const to = new Date(from.getTime() + 86_400_000)
+        const { data, error } = await supabase.from('visits').select('id, algus, kestus_min, tyyp, staatus')
+          .gte('algus', from.toISOString()).lt('algus', to.toISOString()).neq('staatus', 'tuhistatud').order('algus')
+        if (error) return []
+        return (data ?? []).map(v => ({ id: v.id as string, start: v.algus as string, minutes: Number(v.kestus_min) || 0, type: (v.tyyp as string | null) ?? null }))
+      },
+    })),
+  })
+}
+
+/** A calendar visit as a block of its local day (minutes from midnight). */
+export function busyBlockOf(v: DayVisit): BusyBlock {
+  const d = new Date(v.start)
+  const start = d.getHours() * 60 + d.getMinutes()
+  return { day: localDay(d), start, end: start + Math.max(1, v.minutes), minutes: v.minutes, type: v.type }
+}
+
+/** The clinic's opening hours and chairs (sql/205); null when not set, not readable, or on a database without 205. */
+function useOpeningHours() {
+  return useQuery<OpeningHours | null>({
+    queryKey: ['clinic_opening_hours'],
+    staleTime: 5 * 60_000,
     queryFn: async () => {
-      const from = new Date(`${day}T00:00:00`)
-      const to = new Date(from.getTime() + 86_400_000)
-      const { data, error } = await supabase.from('visits').select('algus, kestus_min, tyyp, staatus')
-        .gte('algus', from.toISOString()).lt('algus', to.toISOString()).neq('staatus', 'tuhistatud').order('algus')
-      if (error) return []
-      return (data ?? []).map(v => ({ start: v.algus as string, minutes: Number(v.kestus_min) || 0, type: (v.tyyp as string | null) ?? null }))
+      const { data, error } = await supabase.rpc('clinic_opening_hours')
+      if (error || !data || typeof data !== 'object') return null
+      return data as OpeningHours
     },
   })
 }
@@ -148,8 +175,19 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const [deposit, setDeposit] = useState<number>(planRow?.deposit !== null && planRow?.deposit !== undefined ? Number(planRow.deposit) : settings.planDeposit)
   const [error, setError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
-  const [dayAsked, setDayAsked] = useState<string | null>(null)
-  const day = useDayVisits(dayAsked)
+  // S5: the days the visits are on, and the week the doctor is looking at.
+  const [weekDay, setWeekDay] = useState<string | null>(null)
+  const calendarDays = useMemo(
+    () => [...new Set([...(board?.visits.map(v => v.day) ?? []), ...(weekDay ? weekOf(weekDay) : [])])].filter(Boolean).sort(),
+    [board, weekDay])
+  const dayQueries = useCalendarDays(calendarDays)
+  const openingHours = useOpeningHours().data ?? null
+  const bookedIds = useMemo(() => new Set((board?.visits ?? []).map(v => v.bookedId).filter((x): x is string => !!x)), [board])
+  const busyOn = (d: string): { loading: boolean; busy: BusyBlock[] } => {
+    const q = dayQueries[calendarDays.indexOf(d)]
+    if (!q) return { loading: true, busy: [] }
+    return { loading: q.isLoading, busy: (q.data ?? []).filter(v => !bookedIds.has(v.id)).map(busyBlockOf) }
+  }
 
   // Accept's own state.
   const [depositReceived, setDepositReceived] = useState(true)
@@ -440,7 +478,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               bookingFee={depositMoved || !bookingFee ? null : bookingFee}
               includedIn={includedIn}
               onBoard={setBoard} onAutoSplit={() => setBoard(split(board))} onPayMode={setPayMode} onDeposit={setDeposit}
-              onDayFocus={setDayAsked} dayInfo={dayAsked ? { day: dayAsked, loading: day.isLoading, visits: day.data ?? [] } : null}
+              calendar={{ hours: openingHours, busyOn, onWeek: setWeekDay }}
               frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, instalmentsHere: !planRow?.payment_plan_id, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }}
               jobs={accepted ? {
                 made: new Map([...madeByVisit].map(([v, ids]) => [v, ids.map(id => jobCodes.data?.get(id) ?? '')])),

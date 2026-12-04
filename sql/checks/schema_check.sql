@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3929.
+-- Expected rows: 3932.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1171,6 +1171,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.client_set_language(p_network_clinic uuid, p_account uuid, p_lang text)', 'security definer, volatile, search_path=public, body md5 e54b264dc2511f41dd6bd69dfb1dad44'),
     ('function', 'public.client_unit_price(wt jsonb, p_factor numeric, p_prices jsonb, p_qty integer)', 'security invoker, immutable, search_path=public, body md5 7909f81fbac0cee92e8c1cb8b0161a4d'),
     ('function', 'public.clinic_has_members(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 489cb44e3fde6ae3e9369daf5b4f4b05'),
+    ('function', 'public.clinic_opening_hours()', 'security definer, stable, search_path=public, body md5 fb15960a8330bda9349c1d40ff405cc9'),
     ('function', 'public.clinic_settings_keep_case_lists()', 'security invoker, volatile, search_path=public, body md5 9283ef19a1c124d047b11f9c74419860'),
     ('function', 'public.clinic_settings_keep_step_times()', 'security invoker, volatile, search_path=public, body md5 c52bbb2bea7d4c9252295150ae1403cb'),
     ('function', 'public.clinic_settings_private()', 'security definer, stable, search_path=public, body md5 21f1d6f371094951d80c8793723f2934'),
@@ -1798,6 +1799,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.client_unit_price(wt jsonb, p_factor numeric, p_prices jsonb, p_qty integer) to service_role', 'EXECUTE'),
     ('grant', 'public.clinic_has_members(p_clinic uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.clinic_has_members(p_clinic uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.clinic_opening_hours() to authenticated', 'EXECUTE'),
+    ('grant', 'public.clinic_opening_hours() to service_role', 'EXECUTE'),
     ('grant', 'public.clinic_settings to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.clinic_settings to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.clinic_settings.calendar to authenticated', 'SELECT'),

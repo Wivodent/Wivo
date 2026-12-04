@@ -97,9 +97,19 @@ export function installPlanPreviewFetch(list: readonly PublicService[], accepted
     profiles: [{ id: 'preview-user', full_name: 'Kevin', role: 'owner' }],
     // Add Job opened from "Make jobs" (release 4) links the patient it is given.
     patients: [{ id: 'patient-anna', nimi: 'Anna Tamm', clinic_id: 'preview-clinic' }],
+    // S5: the clinic's calendar around the plan's first visits, type and length only (as the plan asks for them).
+    visits: [
+      ['2026-12-14T09:00', 30, 'Check'], ['2026-12-14T09:00', 60, 'Filling'], ['2026-12-14T11:00', 45, 'Hygiene'],
+      ['2026-12-15T08:30', 90, 'Surgery'], ['2026-12-16T13:00', 30, null], ['2026-12-17T10:00', 60, 'Crown fit'], ['2026-12-17T10:30', 30, 'Check'],
+    ].map(([at, min, type], i) => ({ id: 'cal-' + String(i + 1), algus: new Date(String(at)).toISOString(), kestus_min: min, tyyp: type, staatus: 'planeeritud' })),
   }
   const RPC: Record<string, unknown> = {
     patient_price_list: { services: list, closed: CLOSED },
+    // S5 (sql/205): Monday to Friday, lunch at 12:00, two chairs.
+    clinic_opening_hours: {
+      tooajad: Object.fromEntries(['1', '2', '3', '4', '5'].map(d => [d, [{ algus: '08:00', lopp: d === '5' ? '14:00' : '17:00' }]])),
+      pausid: [{ algus: '12:00', lopp: '12:30' }], puhkused: CLOSED, kohti: 2, samm: 15,
+    },
     partner_orgs: [{ partnership_id: 'p1', org_id: 'org-dentiks', name: 'Dentiks', country: 'LV', status: 'active', share_stock: false, default_visibility: 'partial', roles: [], i_am_inviter: true }],
   }
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -116,6 +126,9 @@ export function installPlanPreviewFetch(list: readonly PublicService[], accepted
     for (const [col, v] of url.searchParams) {
       if (['select', 'order', 'limit', 'offset'].includes(col)) continue
       if (v.startsWith('eq.')) rows = rows.filter(r => String(r[col]) === v.slice(3))
+      else if (v.startsWith('neq.')) rows = rows.filter(r => String(r[col]) !== v.slice(4))
+      else if (v.startsWith('gte.')) rows = rows.filter(r => String(r[col]) >= v.slice(4))
+      else if (v.startsWith('lt.')) rows = rows.filter(r => String(r[col]) < v.slice(3))
       else if (v.startsWith('in.(')) { const set = new Set(v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, ''))); rows = rows.filter(r => set.has(String(r[col]))) }
     }
     const one = (new Headers(init?.headers).get('Accept') ?? '').includes('vnd.pgrst.object')
