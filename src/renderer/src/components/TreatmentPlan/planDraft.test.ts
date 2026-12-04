@@ -68,6 +68,12 @@ describe('options', () => {
     expect(b.doctor_recommends).toBe(false)
     expect(newOption('A', { planDiscountPct: 0, planDiscountMaxPct: 10 }, 0).discount_pct).toBeNull()
   })
+  it('a new plan is in the patient\'s language when it is a plan language; else the clinic\'s (by the database)', () => {
+    expect(newPlan('patient-1', null, PLAN_SETTINGS_DEFAULTS, 'lv').language).toBe('lv')
+    expect(newPlan('patient-1', null, PLAN_SETTINGS_DEFAULTS, 'fi').language).toBeNull()
+    expect(newPlan('patient-1', null, PLAN_SETTINGS_DEFAULTS, null).language).toBeNull()
+    expect(newPlan('patient-1', null, PLAN_SETTINGS_DEFAULTS).language).toBeNull()
+  })
 
   it('keep the doctor\'s order whatever the prices; relabel after a removal; one recommendation', () => {
     const cheap = { ...newOption('A', PLAN_SETTINGS_DEFAULTS, 0), items: [newItem(EXTRACTION, [47], null, 0)] }

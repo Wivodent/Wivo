@@ -105,7 +105,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
 
   const saved = useMemo(() => (planId ? draftOf(plans.data, planId) : null), [plans.data, planId])
   // A new plan starts as an empty draft with option A: nothing to save until the doctor adds to it.
-  const [initial] = useState<PlanDraft | null>(() => (planId ? saved : newPlan(patient.id, user?.id ?? null, settings)))
+  const [initial] = useState<PlanDraft | null>(() => (planId ? saved : newPlan(patient.id, user?.id ?? null, settings, patient.language)))
   const [draft, setDraft] = useState<PlanDraft | null>(initial)
   const [base, setBase] = useState<PlanDraft | null>(initial)
   useEffect(() => {

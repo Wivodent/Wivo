@@ -8,7 +8,7 @@
  * and a new item has no material and no shade until the doctor picks one.
  */
 import { ITEM_COLORS, csv, isRestoration, type CaseItem, type CaseState } from '@shared/case'
-import type { PlanFramework, PlanLang, PlanMark, PlanMaterial, PlanNames, PublicService } from '@shared/portal/publicService'
+import { PLAN_LANGS, type PlanFramework, type PlanLang, type PlanMark, type PlanMaterial, type PlanNames, type PublicService } from '@shared/portal/publicService'
 import {
   BAR_KEY_PREFIX, OPTION_LABELS, barKeyOf, clampDiscountPct, isBarItem, qtyFor, unitPriceFor,
   type PlanItemLike, type PlanSettings, type PlanStatus,
@@ -91,9 +91,15 @@ export function newOption(label: string, settings: Pick<PlanSettings, 'planDisco
   }
 }
 
-export function newPlan(patientId: string, doctorId: string | null, settings: Pick<PlanSettings, 'planDiscountPct' | 'planDiscountMaxPct'>): PlanDraft {
+/**
+ * A new plan. Its language is the patient's own when that is one of the plan
+ * languages (a Latvian patient's plan starts in Latvian, though a clinic's
+ * default language cannot be Latvian yet); else the clinic's, by the database.
+ */
+export function newPlan(patientId: string, doctorId: string | null, settings: Pick<PlanSettings, 'planDiscountPct' | 'planDiscountMaxPct'>, patientLanguage?: string | null): PlanDraft {
+  const lang = (PLAN_LANGS as readonly string[]).includes(patientLanguage ?? '') ? patientLanguage as PlanLang : null
   return {
-    id: newId(), isNew: true, patient_id: patientId, doctor_id: doctorId, title: null, language: null,
+    id: newId(), isNew: true, patient_id: patientId, doctor_id: doctorId, title: null, language: lang,
     status: 'draft', version: 1, options: [newOption(OPTION_LABELS[0], settings, 0)],
   }
 }
