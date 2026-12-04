@@ -70,7 +70,10 @@ describe('Security Advisor lints', () => {
          and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive)
        order by 1`)).toEqual(['bug_report',
       // sql/138: a client's sessions, only their hashes; read by the client_* functions alone.
-      'network_client_session', 'wivo_instance',
+      'network_client_session',
+      // sql/192: each person's kiosk PIN, only its salted hash; read by set_my_pin / check_my_pin alone.
+      'staff_pins',
+      'wivo_instance',
       // sql/173: the owner claim's hash and tries; only `wivo-update`, over the database's own connection.
       'wivo_owner_claim', 'wivo_schema_migration', 'wivo_trust', 'wivo_update_check', 'wivo_update_install'])
   })
