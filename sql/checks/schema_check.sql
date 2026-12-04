@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3831.
+-- Expected rows: 3835.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -558,12 +558,15 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_job_id_fkey', 'FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE SET NULL'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_kind_check', 'CHECK ((kind = ANY (ARRAY[''treatment''::text, ''surgery''::text, ''scan''::text, ''fit''::text, ''check''::text, ''other''::text])))'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
+    ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_pay_pct_check', 'CHECK (((pay_pct IS NULL) OR ((pay_pct >= (0)::numeric) AND (pay_pct <= (100)::numeric))))'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_plan_id_fkey', 'FOREIGN KEY (plan_id) REFERENCES treatment_plans(id) ON DELETE CASCADE'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_plan_visit_id_fkey', 'FOREIGN KEY (plan_visit_id) REFERENCES treatment_plan_visits(id) ON DELETE SET NULL'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_step_no_check', 'CHECK (((step_no >= 0) AND (step_no <= 50)))'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_title_check', 'CHECK ((char_length(title) <= 200))'),
     ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_wait_days_check', 'CHECK (((wait_days >= 0) AND (wait_days <= 3650)))'),
+    ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_wait_n_check', 'CHECK (((wait_n IS NULL) OR ((wait_n >= 0) AND (wait_n <= 1000))))'),
+    ('constraint', 'public.treatment_plan_steps.treatment_plan_steps_wait_unit_check', 'CHECK (((wait_unit IS NULL) OR (wait_unit = ANY (ARRAY[''hours''::text, ''days''::text, ''weeks''::text, ''months''::text]))))'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_chair_min_check', 'CHECK (((chair_min >= 0) AND (chair_min <= 600)))'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_kind_check', 'CHECK ((kind = ANY (ARRAY[''treatment''::text, ''surgery''::text, ''scan''::text, ''fit''::text, ''check''::text, ''other''::text])))'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_option_id_fkey', 'FOREIGN KEY (option_id) REFERENCES treatment_plan_options(id) ON DELETE CASCADE'),
@@ -572,6 +575,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_plan_id_fkey', 'FOREIGN KEY (plan_id) REFERENCES treatment_plans(id) ON DELETE CASCADE'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_seq_check', 'CHECK (((seq >= 1) AND (seq <= 100)))'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_visit_id_fkey', 'FOREIGN KEY (visit_id) REFERENCES visits(id) ON DELETE SET NULL'),
+    ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_visit_type_check', 'CHECK (((visit_type IS NULL) OR ((char_length(btrim(visit_type)) >= 1) AND (char_length(btrim(visit_type)) <= 100))))'),
     ('constraint', 'public.treatment_plan_visits.treatment_plan_visits_wait_note_check', 'CHECK (((wait_note IS NULL) OR (char_length(wait_note) <= 200)))'),
     ('constraint', 'public.treatment_plans.treatment_plans_accepted_by_fkey', 'FOREIGN KEY (accepted_by) REFERENCES profiles(id) ON DELETE SET NULL'),
     ('constraint', 'public.treatment_plans.treatment_plans_accepted_hash_check', 'CHECK (((accepted_hash IS NULL) OR (accepted_hash ~ ''^[0-9a-f]{64}$''::text)))'),
@@ -1033,7 +1037,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.accept_order_case(p_order uuid, p_template uuid, p_price numeric, p_by uuid, p_flow jsonb, p_item_prices jsonb)', 'security definer, volatile, search_path=public, body md5 8ea830e70b7dceef87c90f8fc1252b32'),
     ('function', 'public.accept_order_with_price(p_order uuid, p_template uuid, p_price numeric, p_by uuid)', 'security definer, volatile, search_path=public, body md5 accf93b2518ee685e12d4c4f24ffda20'),
     ('function', 'public.accept_partnership_invite(p_code text, p_share_stock boolean, p_default_visibility text, p_roles text[], p_dpa_reference text)', 'security definer, volatile, search_path=public, body md5 8ffc7a5e76b86d6d5a7d8b9788551cc1'),
-    ('function', 'public.accept_treatment_plan(p_plan uuid, p_option uuid, p_pay_mode text, p_deposit_method text, p_agreed boolean)', 'security definer, volatile, search_path=public, body md5 5980a85213ec501b927369b04ad3b851'),
+    ('function', 'public.accept_treatment_plan(p_plan uuid, p_option uuid, p_pay_mode text, p_deposit_method text, p_agreed boolean)', 'security definer, volatile, search_path=public, body md5 e0fe8e9ef55ad28f343eaf31fc878874'),
     ('function', 'public.add_adjust_revision(p_job uuid, p_reason text, p_note text)', 'security definer, volatile, search_path=public, body md5 7cda9eaa4492c4d8796de85c64db72b9'),
     ('function', 'public.add_job_note(p_job uuid, p_text text, p_author text)', 'security invoker, volatile, search_path=public, body md5 4c8aa56826487edf90026f4a938f787a'),
     ('function', 'public.add_job_stage(p_job uuid, p_stage text, p_after text, p_task text)', 'security definer, volatile, search_path=public, body md5 a55870df8335b1e9bfaf670c2fbcd47d'),
@@ -1325,7 +1329,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.network_session_client(p_session text)', 'security definer, stable, search_path=public, extensions, body md5 a911fca23ce27053b862c09d05abcf0c'),
     ('function', 'public.network_set_client_visibility(p_client uuid, p_can_see jsonb)', 'security definer, volatile, search_path=public, body md5 3c032507a2f6fbd599bb64974128ccc1'),
     ('function', 'public.network_settings_for(p_network_clinic uuid)', 'security definer, stable, search_path=public, body md5 42c91095bcda46fc981ee391dfd4da8d'),
-    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 51e1dabc45bad5080866cb40154bc13e'),
+    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 5a3f8dfc6707beb75a323d75d9d3a774'),
     ('function', 'public.next_invoice_number(p_clinic uuid)', 'security definer, volatile, search_path=public, body md5 816dd25c38acc21077b26cb213c93372'),
     ('function', 'public.next_job_code(p_org uuid, p_at timestamp with time zone)', 'security definer, volatile, search_path=public, body md5 edd9a90e9dff9fd5e3aadec935ca99f8'),
     ('function', 'public.next_stage(p_org uuid, p_stage text)', 'security definer, stable, search_path=public, body md5 60afac2586fd4ae09b4a82dde1f17d13'),
@@ -1526,7 +1530,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.treatment_plan_option_totals(p_option uuid)', 'security definer, stable, search_path=public, body md5 d3078839c9e7a11755d51cd617b21b83'),
     ('function', 'public.treatment_plan_options_guard()', 'security definer, volatile, search_path=public, body md5 a2c07475659496194e8b125630108500'),
     ('function', 'public.treatment_plan_payments_guard()', 'security definer, volatile, search_path=public, body md5 73a974b1416011502f0d10974a640ea3'),
-    ('function', 'public.treatment_plan_schedule(p_option uuid, p_mode text, p_deposit numeric, p_pay_all_pct numeric, p_months integer)', 'security definer, stable, search_path=public, body md5 e33f9047772f688779374f834e2ec3e4'),
+    ('function', 'public.treatment_plan_schedule(p_option uuid, p_mode text, p_deposit numeric, p_pay_all_pct numeric, p_months integer)', 'security definer, stable, search_path=public, body md5 01d4c2cc1c5f3f14e88b129406039d01'),
     ('function', 'public.treatment_plan_snapshots_guard()', 'security definer, volatile, search_path=public, body md5 f7395f5374c44e3d546cb2c901cb174c'),
     ('function', 'public.treatment_plan_steps_guard()', 'security definer, volatile, search_path=public, body md5 a826cb282ee451b77d4c377059c03803'),
     ('function', 'public.treatment_plan_visits_guard()', 'security definer, volatile, search_path=public, body md5 f5a96e84192e35bf616d155a59c93a8e'),
