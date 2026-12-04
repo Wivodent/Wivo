@@ -3425,7 +3425,7 @@ pushes; not needed for this.
 - S3: After draws every item's shade (the rest natural); Now the natural
   shade with the missing teeth as gaps. Tested.
 - S4: a disabled button on the page is dashed and fully readable, and says
-  why under it ("Show to patient" needs a saved option, and so on).
+  why under it ("Show to patient": add a treatment first, or wait while saving).
 - S5: picking a visit's day or time opens the clinic's week: the
   calendar's visits in red with their type and length only (the plan never
   asks the calendar for names), green where this visit fits; picking a
@@ -3439,7 +3439,7 @@ pushes; not needed for this.
 - S6: the PDF still carries the smile with its label (unchanged path,
   tested).
 
-Tests: 473 files, 5 560 tests green, both typechecks clean.
+Tests: 471 files, 5 550 tests green, both typechecks clean.
 
 **Kevin, to test (after the steps above, in `npm run dev:test`):**
 1. Settings -> Appearance on an existing account: the look is as before;
@@ -3449,8 +3449,8 @@ Tests: 473 files, 5 560 tests green, both typechecks clean.
 3. A job made from a plan: "Paid by the patient through plan v2" opens it.
 4. A partner item: "Lab cost … (Dentiks, from job #…, date)"; Change lab
    cost -> a figure for this plan; "Use the usual figure" removes it.
-5. The builder's top right "Show to patient" with nothing saved: dashed,
-   readable, the reason under it.
+5. The builder's top right "Show to patient" on a plan with no treatment:
+   dashed, readable, the reason under it.
 6. Smile: Now and After differ with an item at A4; an Incisal or Cervical
    shade on the item changes that third. Then `npm run smile:calibrate`
    and tune any face that is off.
