@@ -7,21 +7,28 @@
  *   (its centre, its width, its lip line), never by numbers shared by all.
  * - sclera: the white of the eyes (CIELAB), which sets how white A1 is drawn
  *   and the photo's white balance (shared/smile faceShadeLab).
- * - tune: the hand corrections from the calibration screen (npm run
- *   smile:calibrate, dev only): the teeth's scale, x and y in pixels, and the
- *   lip line's height in pixels.
+ * - tune (the file's, not a face's): the calibration from the dev-only screen
+ *   (npm run smile:calibrate), relative to each mouth box: one setting for
+ *   all faces, a group's (same sex and age), a face's own (shared/smile/tune.ts).
  */
 import data from '../../../assets/smile/faces/faces.json'
-import { tuneOf, type FaceTune, type Sclera } from '@shared/smile'
+import { tuneFor, tuneSetOf, type FaceTune, type Sclera, type TuneSet, type TuneSource } from '@shared/smile'
 
 export { NO_TUNE, TUNE_LIMITS, tuneOf, type FaceTune } from '@shared/smile'
 
 export const FACE_SIZE = 512
 
 export interface FaceMouth { left: number; right: number; top: number; bottom: number }
-export interface FaceData { mouth: FaceMouth; sclera: Sclera | null; tune: FaceTune }
+export interface FaceData { mouth: FaceMouth; sclera: Sclera | null; tune: FaceTune; tuneFrom: TuneSource }
+
+const file = data as unknown as { tune?: unknown; faces: Record<string, { mouth: FaceMouth; sclera: Sclera | null }> }
+
+/** The calibration as committed. */
+export const TUNES: TuneSet = tuneSetOf(file.tune)
 
 export const FACES: Readonly<Record<string, FaceData>> = Object.fromEntries(
-  Object.entries((data as { faces: Record<string, { mouth: FaceMouth; sclera: Sclera | null; tune?: unknown }> }).faces)
-    .map(([name, f]) => [name, { mouth: f.mouth, sclera: f.sclera, tune: tuneOf(f.tune) }]),
+  Object.entries(file.faces).map(([name, f]) => {
+    const { tune, from } = tuneFor(TUNES, name)
+    return [name, { mouth: f.mouth, sclera: f.sclera, tune, tuneFrom: from }]
+  }),
 )

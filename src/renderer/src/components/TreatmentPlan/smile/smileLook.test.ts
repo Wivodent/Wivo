@@ -37,22 +37,29 @@ describe('the faces’ data (faces.json)', () => {
     expect(noSclera).toBeLessThanOrEqual(2)
   })
 
-  it('the teeth sit by the face’s own box, moved by its tune', () => {
+  it('the teeth sit by the face’s own box; the setting is relative to it, so one setting moves every face alike', () => {
     const n = 'female-40-tone2'
     const m = FACES[n].mouth
-    const none = fitOf(n, { scale: 1, x: 0, y: 0, lip: 0 })
-    expect(none.scale).toBeCloseTo((m.right - m.left) / MOUTH_UNITS)
+    const w = m.right - m.left
+    const h = m.bottom - m.top
+    const none = fitOf(n, { scale: 100, x: 0, y: 0, lip: 0 })
+    expect(none.scale).toBeCloseTo(w / MOUTH_UNITS)
     expect(none.cx).toBeCloseTo((m.left + m.right) / 2)
     expect(none.lipY).toBe(m.top)
     expect(none.lipLine).toBe(m.top)
-    const tuned = fitOf(n, { scale: 1.1, x: 4, y: -2, lip: 3 })
+    const tuned = fitOf(n, { scale: 110, x: 5, y: -10, lip: 20 })
     expect(tuned.scale).toBeCloseTo(none.scale * 1.1)
-    expect(tuned.cx).toBe(none.cx + 4)
-    expect(tuned.lipLine).toBe(m.top + 3)
-    expect(tuned.lipY).toBe(m.top + 3 - 2)
-    // Two faces with different mouths are placed differently.
-    const other = fitOf('male-40-tone6', { scale: 1, x: 0, y: 0, lip: 0 })
-    expect([other.cx, other.lipY, other.scale]).not.toEqual([none.cx, none.lipY, none.scale])
+    expect(tuned.cx).toBeCloseTo(none.cx + 0.05 * w)
+    expect(tuned.lipLine).toBeCloseTo(m.top + 0.2 * h)
+    expect(tuned.lipY).toBeCloseTo(m.top + 0.2 * h - 0.1 * h)
+    // Another face: the same setting is the same share of its own box.
+    const o = 'male-40-tone6'
+    const om = FACES[o].mouth
+    expect(fitOf(o, { scale: 100, x: 5, y: 0, lip: 0 }).cx - (om.left + om.right) / 2).toBeCloseTo(0.05 * (om.right - om.left))
+  })
+
+  it('without a setting given, each face is drawn with its own, its group’s or the shared one', () => {
+    for (const [n, f] of Object.entries(FACES)) expect(['face', 'group', 'all'], n).toContain(f.tuneFrom)
   })
 })
 

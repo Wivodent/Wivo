@@ -202,14 +202,19 @@ export function faceDataOf(name: string): FaceData {
 /**
  * Where the face's mouth puts the model: pixels per unit, the pixel of the
  * model's x 0, the pixel the model's lip line is put at, and the lip line
- * itself (where the shadow under the upper lip starts).
+ * itself (where the shadow under the upper lip starts). The tune is relative
+ * to the face's own mouth box (shared/smile/tune.ts): scale in % of the size
+ * the mouth's width gives, x in % of its width, the lip line and y in % of
+ * its height.
  */
 export function fitOf(name: string, tune?: FaceTune): { scale: number; cx: number; lipY: number; lipLine: number } {
   const d = faceDataOf(name)
   const t = tune ?? d.tune
   const m = d.mouth
-  const lipLine = m.top + t.lip
-  return { scale: ((m.right - m.left) / MOUTH_UNITS) * t.scale, cx: (m.left + m.right) / 2 + t.x, lipY: lipLine + t.y, lipLine }
+  const w = m.right - m.left
+  const h = m.bottom - m.top
+  const lipLine = m.top + (t.lip / 100) * h
+  return { scale: (w / MOUTH_UNITS) * (t.scale / 100), cx: (m.left + m.right) / 2 + (t.x / 100) * w, lipY: lipLine + (t.y / 100) * h, lipLine }
 }
 
 /** Linear RGB of a Lab colour. */

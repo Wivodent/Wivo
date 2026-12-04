@@ -14,9 +14,12 @@ transparent):
   sclera  the white of the eyes: CIELAB (D65) of the brightest low-chroma
           pixels in the eye band. A1 is drawn a little below its lightness, in
           the photo's white balance (shared/smile/shade.ts faceShadeLab).
-  tune    the hand corrections made on the calibration screen (npm run
-          smile:calibrate): scale, x, y and the lip line. Kept as they are;
-          a new face starts at none.
+The file's "tune" (the calibration screen's, npm run smile:calibrate:
+one setting for all faces, a group's, a face's own; relative to each mouth
+box, shared/smile/tune.ts) is kept exactly as it is. A file still in the
+first form (a pixel tune on each face) is turned into the relative form by
+the calibration screen (config/smileCalibrate.ts migrateFacesJson): run
+that once before this script, or the old per-face values are lost.
 
 Needs Pillow (with WebP) and numpy. Run again when the faces change; the
 JSON is committed.
@@ -30,7 +33,7 @@ from PIL import Image, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'src', 'renderer', 'src', 'assets', 'smile', 'faces')
 OUT = os.path.join(DIR, 'faces.json')
-NO_TUNE = {'scale': 1, 'x': 0, 'y': 0, 'lip': 0}
+NO_TUNE = {'scale': 100, 'x': 0, 'y': 0, 'lip': 0}
 
 
 def srgb_to_lab(rgb):
@@ -83,10 +86,13 @@ def sclera_of(rgb, mouth_top):
 
 
 def main():
-    old = {}
+    tune = {'all': dict(NO_TUNE), 'groups': {}, 'faces': {}}
     if os.path.exists(OUT):
         with open(OUT, encoding='utf8') as f:
-            old = json.load(f).get('faces', {})
+            old = json.load(f)
+        if 'tune' not in old and any('tune' in f for f in old.get('faces', {}).values()):
+            raise SystemExit('faces.json is in the first form: start npm run smile:calibrate once (it migrates it), then run this again.')
+        tune = old.get('tune') or tune
     faces = {}
     for name in sorted(f[:-5] for f in os.listdir(DIR) if f.endswith('.webp')):
         img = np.asarray(Image.open(os.path.join(DIR, name + '.webp')).convert('RGBA'))
@@ -94,15 +100,11 @@ def main():
         sclera, n = sclera_of(img[..., :3], mouth['top'])
         if sclera is None:
             print('no sclera found, the default is used:', name, n)
-        faces[name] = {
-            'mouth': mouth,
-            'sclera': sclera,
-            'tune': {**NO_TUNE, **(old.get(name, {}).get('tune') or {})},
-        }
+        faces[name] = {'mouth': mouth, 'sclera': sclera}
         print(name, mouth, sclera, n)
     with open(OUT, 'w', encoding='utf8', newline='\n') as f:
         # Whole numbers without ".0": the calibration screen writes the file as JavaScript does, so a save changes only its face.
-        json.dump(plain({'size': 512, 'faces': faces}), f, indent=2)
+        json.dump(plain({'size': 512, 'tune': tune, 'faces': faces}), f, indent=2)
         f.write('\n')
     print('faces', len(faces))
 
