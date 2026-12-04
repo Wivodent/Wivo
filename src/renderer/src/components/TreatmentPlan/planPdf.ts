@@ -39,6 +39,10 @@ export interface PlanPdfInput {
   options: readonly PatientOptionView[]
   /** Each option's static map (mouthMapSvg), in the options' order. */
   maps: readonly string[]
+  /** Each option's smile illustration (a PNG data URL, made before: the PDF window runs no script); null or absent: none. */
+  smiles?: readonly (string | null)[]
+  /** The words under a smile illustration ("AI-generated illustration, not a shade match"), in the plan's language. */
+  smileLabel?: string
   /** The chosen option's visits and how the patient pays, once the plan is split into visits (release 3). */
   schedule?: PlanPdfSchedule | null
 }
@@ -75,6 +79,10 @@ export function scheduleHtml(L: PlanLang, s: PlanPdfSchedule): string {
 const esc = (s: unknown): string =>
   String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
+/** A smile illustration is ours (smileRender): a PNG data URL and nothing else. Anything else is left out. */
+const safeImg = (url: string | null | undefined): string =>
+  url && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url) ? url : ''
+
 /** A map string is ours (mouthMapSvg): one SVG, no script, no link, no picture. Anything else is left out. */
 const safeSvg = (svg: string | undefined): string =>
   svg && /^<svg[\s>]/.test(svg) && svg.endsWith('</svg>') && !/<(script|image|a|foreignObject|use)\b|\bon\w+=|href=/i.test(svg) ? svg : ''
@@ -91,6 +99,7 @@ export function planPdfHtml(i: PlanPdfInput): string {
       <h2>${esc(o.heading)}</h2>
       ${o.subtitle ? `<p class="sub">${esc(o.subtitle)}</p>` : ''}
       <div class="map">${safeSvg(i.maps[n])}</div>
+      ${safeImg(i.smiles?.[n]) ? `<figure class="smile"><img src="${safeImg(i.smiles?.[n])}" alt=""><figcaption>${esc(i.smileLabel ?? '')}</figcaption></figure>` : ''}
       ${o.lines.length ? `<ul>${o.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : `<p class="muted">${esc(pt(L, 'noItems'))}</p>`}
       <p class="total"><span>${esc(pt(L, 'total'))}</span><span>${money(o.total)}</span></p>
       ${o.discount > 0 ? `<p class="muted small">${esc(pt(L, 'discountIncluded', { amount: planMoney(L, o.discount) }))}</p>` : ''}
@@ -111,6 +120,7 @@ export function planPdfHtml(i: PlanPdfInput): string {
     .badge{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#134e4a;font-size:8.5pt;font-weight:700}
     h2{font-size:12.5pt;margin:0} .sub{margin:2px 0 0;color:#444}
     .map{margin:6px 0;text-align:center} .map svg{max-width:100%;height:auto}
+    .smile{margin:4px 0 6px;text-align:center} .smile img{width:100%;max-width:240px;border-radius:6px} .smile figcaption{font-size:8pt;color:#555;margin-top:2px}
     ul{margin:4px 0 6px;padding-left:16px} li{margin:1px 0}
     .total{display:flex;justify-content:space-between;font-weight:700;font-size:12pt;border-top:1px solid #e2e8f0;padding-top:5px;margin:4px 0 0}
     .muted{color:#555} .small{font-size:9pt;margin:2px 0}

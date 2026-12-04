@@ -166,11 +166,16 @@ export function missingPatientNames(options: readonly Pick<PatientOptionInput, '
  * the language shown, and how (the screen or the PDF). The database adds the
  * plan's rows and hashes the whole.
  */
-export function shownForSnapshot(views: readonly PatientOptionView[], lang: PlanLang, via: 'screen' | 'pdf', deposit: number) {
+export function shownForSnapshot(
+  views: readonly PatientOptionView[], lang: PlanLang, via: 'screen' | 'pdf', deposit: number,
+  /** The smile illustration shown with it (its face, e.g. female-65-tone3); null or absent: none. Recorded here only, never on the patient. */
+  illustration?: { face: string } | null,
+) {
   return {
     via,
     language: lang,
     deposit,
+    ...(illustration ? { illustration } : {}),
     options: views.map(v => ({
       label: v.label, heading: v.heading, subtitle: v.subtitle, lines: v.lines,
       treatment: v.treatment, discount: v.discount, total: v.total, monthly: v.monthly, recommends: v.recommends,

@@ -1,7 +1,7 @@
 import { useEffect, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase, getActiveClinicId } from '../lib/supabase'
-import { PATIENT_COLUMNS, PATIENT_PROFILE_COLUMNS, type Patient, type PatientInput } from '../types/patient'
+import { PATIENT_COLUMNS, PATIENT_PROFILE_COLUMNS, PATIENT_SMILE_COLUMNS, type Patient, type PatientInput } from '../types/patient'
 
 /**
  * Every patient of the clinic, by named columns (never `*` or a health note,
@@ -10,6 +10,10 @@ import { PATIENT_COLUMNS, PATIENT_PROFILE_COLUMNS, type Patient, type PatientInp
  * and the card neither shows nor saves them.
  */
 export async function fetchPatients(): Promise<Patient[]> {
+  // The natural shade (sql/201) where the database has it.
+  const smile = await supabase.from('patients').select(`${PATIENT_COLUMNS}, ${PATIENT_PROFILE_COLUMNS}, ${PATIENT_SMILE_COLUMNS}`).order('nimi', { ascending: true })
+  if (!smile.error) return smile.data as unknown as Patient[]
+  if (smile.error.code !== '42703' && smile.error.code !== 'PGRST204') throw smile.error
   const full = await supabase.from('patients').select(`${PATIENT_COLUMNS}, ${PATIENT_PROFILE_COLUMNS}`).order('nimi', { ascending: true })
   if (!full.error) return full.data as unknown as Patient[]
   if (full.error.code !== '42703' && full.error.code !== 'PGRST204') throw full.error

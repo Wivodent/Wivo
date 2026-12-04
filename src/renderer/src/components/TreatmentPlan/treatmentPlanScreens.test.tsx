@@ -142,7 +142,9 @@ describe('the builder (step 4): the board\'s Plan A', async () => {
     const fresh = renderToStaticMarkup(<PlanBuilder patient={PATIENT} patientJobs={[]} planId={null} onClose={() => {}} />)
     expect(fresh).toContain(t('plan.noItems'))
     expect(fresh).not.toContain('data-plan-item=')
-    expect(fresh).not.toMatch(/type="checkbox"[^>]*checked=""/)
+    // The only box ticked is the smile illustration's "show it" (a presentation setting, not a choice of treatment).
+    expect(fresh.replace(/<input[^>]*data-smile-show[^>]*>/g, '')).not.toMatch(/type="checkbox"[^>]*checked=""/)
+    expect(fresh).toContain('data-plan-smile')
   })
 })
 

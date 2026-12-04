@@ -138,6 +138,7 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   checked_at: 'auditField.healthChecked',
   // the patient's sex, language and preferred doctor; anticoagulants and smoker (sql/181)
   sex: 'auditField.sex', language: 'auditField.language', preferred_doctor_id: 'auditField.preferredDoctor',
+  natural_shade: 'auditField.naturalShade',
   anticoagulants: 'auditField.anticoagulants', anticoagulants_note: 'auditField.anticoagulantsNote', smoker: 'auditField.smoker',
   // the tooth chart
   staatus: 'auditField.toothStatus', markus: 'auditField.note',

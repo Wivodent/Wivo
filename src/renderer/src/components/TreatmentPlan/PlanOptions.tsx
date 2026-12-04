@@ -40,6 +40,7 @@ import { VITA_SHADES } from '@/config/vita'
 import { PinUnlockDialog } from './PinUnlockDialog'
 import { repriced, withMaterial, type ItemDraft, type OptionDraft } from './planDraft'
 import { t } from '@/lib/i18n'
+import { smileText } from '@shared/smile'
 
 /** The doctor's quick tweaks in Present mode. */
 export interface PlanTweaks {
@@ -89,6 +90,8 @@ export interface PlanOptionsProps {
   onUnlock?: () => void
   /** The plan shown (the unlock's audit entry names it, sql/196). */
   planId?: string | null
+  /** Each option's smile illustration after it (a PNG data URL), in the views' order; null or absent: none shown. */
+  smiles?: readonly (string | null)[]
 }
 
 export function PlanOptions(p: PlanOptionsProps) {
@@ -234,7 +237,7 @@ function OptionsBody(p: PlanOptionsProps & { onCard?: boolean; onFocus?: (id: st
       </div>
       <div className={`grid grid-cols-1 gap-4 ${cols}`}>
         {p.views.map((v, i) => (
-          <OptionCard key={v.id} view={v} lang={L} layer={p.layers[i]} today={p.today} toothChart={p.toothChart}
+          <OptionCard key={v.id} view={v} lang={L} layer={p.layers[i]} today={p.today} toothChart={p.toothChart} smile={p.smiles?.[i] ?? null}
             chosen={p.chosenId === v.id} onChoose={p.mode !== 'doctor' && p.onChoose ? () => p.onChoose!(v.id) : undefined} busy={p.busy}
             tweaks={p.tweaks} option={p.tweaks?.options.find(o => o.id === v.id)} onFocus={() => p.onFocus?.(v.id)} />
         ))}
@@ -247,8 +250,9 @@ function OptionsBody(p: PlanOptionsProps & { onCard?: boolean; onFocus?: (id: st
   )
 }
 
-function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoose, busy, tweaks, option, onFocus }: {
+function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoose, busy, tweaks, option, onFocus, smile }: {
   view: PatientOptionView
+  smile: string | null
   lang: PlanLang
   layer: PlanLayer | undefined
   today: { kase: CaseState; colors: Map<string, string> }
@@ -283,6 +287,12 @@ function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoo
           minWidth={240} noGroupLegend readOnly plan={layer ?? null} sides={{ right: pt(L, 'right'), left: pt(L, 'left') }}
           onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} />
       </div>
+      {smile && (
+        <figure className="mx-auto w-full max-w-[330px]" data-plan-smile-card>
+          <img src={smile} alt={smileText(L).alt.replace('{label}', v.label)} className="w-full rounded-xl" />
+          <figcaption className="mt-1 text-xs text-ink-muted">{smileText(L).label}</figcaption>
+        </figure>
+      )}
       {adjusting && tweaks && option
         ? <OptionTweaks option={option} tweaks={tweaks} busy={busy} lang={L} />
         : v.lines.length

@@ -44,6 +44,8 @@ export interface Patient {
   language?: string | null
   /** The doctor the patient prefers: a member of the clinic. `arst` stays the referring doctor. */
   preferred_doctor_id?: string | null
+  /** sql/201: the VITA shade of the patient's own teeth (the mouth record, for the smile illustration). Undefined before 201. */
+  natural_shade?: string | null
   // --- Free-form ---
   markmed: string | null       // Üldised märkmed (non-clinical)
   markused: PatientNote[]      // Märkused — timestamped notes (JSONB)
@@ -116,6 +118,8 @@ export const PATIENT_COLUMNS =
 /** sql/181's columns, read with PATIENT_COLUMNS where the database has them (hooks/usePatients). */
 export const PATIENT_PROFILE_COLUMNS = 'sex, language, preferred_doctor_id'
 export const PATIENT_PROFILE_FIELDS = ['sex', 'language', 'preferred_doctor_id'] as const
+/** sql/201's column, read where the database has it (hooks/usePatients). */
+export const PATIENT_SMILE_COLUMNS = 'natural_shade'
 
 // The health notes (GDPR Art. 9): patient_health, with patients.health (sql/179).
 //   ravikaart       treatment notes        allergiad    allergies

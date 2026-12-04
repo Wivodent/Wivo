@@ -162,6 +162,8 @@ export interface PublicServicePlan {
   raamid?: PlanFramework[]
   /** The job a plan item makes (section 4 of the editor): Add Job's mouth-map style for it. */
   kaardiStiil?: 'restoration' | 'implant' | 'bridge'
+  /** Whitening (smile illustration, 2026-12-04): the shade on a plan item is the target the natural teeth are drawn in. */
+  valgendus?: boolean
 }
 
 /**

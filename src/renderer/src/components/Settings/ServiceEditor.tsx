@@ -698,6 +698,10 @@ function LabSection({ teenus, fid, patchPlan }: {
           </select>
         </div>
       </div>
+      <label className="flex items-start gap-2 text-xs text-ink-soft" data-service-whitening>
+        <input type="checkbox" className="mt-0.5" checked={!!plan?.valgendus} onChange={e => patchPlan({ valgendus: e.target.checked || undefined })} />
+        {t('smile.whitening')}
+      </label>
       <p className="text-[11px] text-ink-faint leading-relaxed" data-job-rule>
         {t('serviceEditor.jobRule')}{' '}
         {at === null

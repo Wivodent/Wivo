@@ -27,6 +27,7 @@ import { useQueries } from '@tanstack/react-query'
 import { format, parseISO, isValid } from 'date-fns'
 import { CalendarClock, ClipboardList, History, NotebookPen, Plus, Paperclip, Smile } from 'lucide-react'
 import { chartTeeth, restorationLabel, teethLabel, teethOf } from '@shared/case'
+import { NaturalShadeField } from './NaturalShadeField'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
 import type { Visit } from '../../types/visit'
@@ -214,6 +215,7 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
             )}
           </ul>
           <p className="text-xs text-ink-muted">{day ? t('patients.mouthOnHint') : t('patients.mouthHint')}</p>
+          <NaturalShadeField patient={patient} onError={onError} />
         </PanelCard>
 
         <ToothCard tooth={tooth} entries={tooth != null ? mouth.history.get(tooth) ?? [] : []}

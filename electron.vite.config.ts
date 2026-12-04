@@ -12,6 +12,7 @@ import react from '@vitejs/plugin-react'
 import { testCopyDefine } from './config/testCopyEnv'
 import { testFakeDefine } from './config/testFakeEnv'
 import { desktopCsp } from './config/csp'
+import { dataUrlPlugin } from './config/dataUrl'
 
 /**
  * The desktop window's Content-Security-Policy (config/csp.ts), as a meta tag
@@ -81,7 +82,7 @@ export default defineConfig({
         '@shared': resolve('shared')
       }
     },
-    plugins: [react(), desktopCspPlugin(mode)],
+    plugins: [react(), desktopCspPlugin(mode), dataUrlPlugin()],
     css: {
       postcss: resolve('postcss.config.cjs')
     }

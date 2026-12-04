@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3879.
+-- Expected rows: 3880.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -406,6 +406,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.patients.patients_clinic_id_fkey', 'FOREIGN KEY (clinic_id) REFERENCES clinics(id)'),
     ('constraint', 'public.patients.patients_language_valid', 'CHECK (((language IS NULL) OR (language ~ ''^[a-z]{2,3}$''::text)))'),
     ('constraint', 'public.patients.patients_marketing_consent_valid', 'CHECK ((turundusnousolek = ANY (ARRAY[''jah''::text, ''ei''::text, ''kysimata''::text])))'),
+    ('constraint', 'public.patients.patients_natural_shade_valid', 'CHECK (((natural_shade IS NULL) OR (natural_shade ~ ''^(A[1-4]|A3\.5|B[1-4]|C[1-4]|D[2-4]|BL[1-4])$''::text)))'),
     ('constraint', 'public.patients.patients_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.patients.patients_preferred_doctor_id_fkey', 'FOREIGN KEY (preferred_doctor_id) REFERENCES profiles(id) ON DELETE SET NULL'),
     ('constraint', 'public.patients.patients_sex_valid', 'CHECK (((sex IS NULL) OR (sex = ANY (ARRAY[''female''::text, ''male''::text, ''other''::text]))))'),
@@ -1070,7 +1071,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.audit_entries(p_limit integer, p_action text, p_before timestamp with time zone)', 'security definer, stable, search_path=public, body md5 6b1109fe19f4c5616acf7a03f8fc1358'),
     ('function', 'public.audit_export(p_kind text, p_rows integer, p_filters jsonb)', 'security definer, volatile, search_path=public, body md5 98f6236f24151662068153ce477689b6'),
     ('function', 'public.audit_field_change(p_rule text, p_old jsonb, p_new jsonb, p_has_old boolean, p_has_new boolean)', 'security invoker, immutable, search_path=public, body md5 e56043e87914c80da4f19fce7909e55b'),
-    ('function', 'public.audit_field_rules()', 'security invoker, immutable, search_path=public, body md5 260e8c00e0c953e762f23d862397581a'),
+    ('function', 'public.audit_field_rules()', 'security invoker, immutable, search_path=public, body md5 4eac57fee531ddd44cd32bf77cec24d8'),
     ('function', 'public.audit_job_change()', 'security definer, volatile, search_path=public, body md5 262207a3428e66e082245e8a384fa988'),
     ('function', 'public.audit_job_diff(p_old jsonb, p_new jsonb)', 'security invoker, immutable, search_path=public, body md5 996c56cea1c76f4add9aebd89b030b51'),
     ('function', 'public.audit_list_changes(p_kind text, p_old jsonb, p_new jsonb)', 'security invoker, immutable, search_path=public, body md5 51554f3980b99befd7afe51d1ab79d96'),

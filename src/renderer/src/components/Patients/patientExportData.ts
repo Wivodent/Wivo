@@ -400,6 +400,7 @@ export function exportDocument(patient: Patient, records: ExportRecords, o: Expo
     ${row('patientExport.phone', patient.telefon)}${row('patientExport.email', patient.email)}
     ${patient.sex !== undefined ? row('patientExport.sex', patient.sex ? translate(o.lang, SEX_KEY[patient.sex]) : null) : ''}
     ${patient.language !== undefined ? row('patientExport.language', patient.language ? (LANGUAGE_KEY[patient.language] ? translate(o.lang, LANGUAGE_KEY[patient.language]) : patient.language) : null) : ''}
+    ${patient.natural_shade !== undefined ? row('smile.naturalShade', patient.natural_shade ?? null) : ''}
     ${patient.preferred_doctor_id !== undefined ? row('patientExport.preferredDoctor', patient.preferred_doctor_id ? o.preferredDoctorName ?? null : null) : ''}
     ${row('patientExport.referringDoctor', patient.arst)}${row('patientExport.clinic', patient.kliinik)}</table>
 

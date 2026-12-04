@@ -84,7 +84,7 @@ describe('T6 and T7: the item card', () => {
     expect(s).toContain("t('plan.noMaterials')")
     expect(s).toContain('const makes = !isBar && !!service && !isVisitService(service)')
     expect(s).toMatch(/\{makes && \(\s*<label[^>]*data-plan-maker>/)
-    expect(s).toContain('const asksShade = makes && (material ? material.toon : true)')
+    expect(s).toContain('const asksShade = whitening || (makes && (material ? material.toon : true))')
   })
   it('the lab cost line is the builder’s only: nothing of it in the patient’s view, the PDF or the snapshot', () => {
     expect(s).toContain('data-plan-lab-cost')

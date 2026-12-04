@@ -71,6 +71,11 @@ import {
 } from './planDraft'
 import { UNIT_KIND_LABEL } from '../Settings/PlanPriceEditor'
 import { t, dateLocale } from '@/lib/i18n'
+import { faceDefault, faceName, faceOf, smileTeeth, smileText } from '@shared/smile'
+import { SmilePanel } from './smile/SmilePanel'
+import { usePlanSmile } from './smile/planSmile'
+import { smileItemsOf } from './smile/smileItems'
+import { smileImage, useSmileImages } from './smile/useSmile'
 
 /** "3 120 €" / "420.50 €". */
 export const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
@@ -166,6 +171,17 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   const marks = useMemo(() => new Map(teethRows.filter(r => r.patient_id === patient.id).map(r => [r.fdi, r.staatus] as const)), [teethRows, patient.id])
   const todayMouth = useMemo(() => mouthToday(patientJobs, types, marks, doneStageKey), [patientJobs, types, marks, doneStageKey])
   const layer = useMemo(() => planLayerOf(option, services, view), [option, services, view])
+
+  // The smile illustration (v1): the face is this plan's presentation setting, never the patient's.
+  const [smile, setSmile] = usePlanSmile(draft?.id ?? 'new')
+  const smileFace = faceOf(smile.face, faceDefault(patient, localDay(now)))
+  const smileLang: PlanLang = draft?.language ?? plans.data?.plans.find(p => p.id === draft?.id)?.language ?? clinic?.default_language ?? 'en'
+  /** An option's picture after it, as the patient and the PDF see it; null when the doctor turned it off or no face is chosen. */
+  const smileAskOf = (o: OptionDraft, size: number) => (smile.show && smileFace
+    ? { face: smileFace, size, stamp: smileText(smileLang).label,
+        teeth: smileTeeth({ view: 'after', missingToday: todayMouth.kase.missing, natural: patient.natural_shade ?? null, items: smileItemsOf(o, byId) }) }
+    : null)
+  const optionSmiles = useSmileImages(stage !== 'build' && draft ? draft.options.map(o => smileAskOf(o, 512)) : [])
   const chart = chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layer.kase.items], missing: todayMouth.kase.missing })
 
   const { data: partners = [] } = usePartnerOrgs()
@@ -340,7 +356,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   }
   /** The presented snapshot of what is shown, in that language (sql/175). */
   const presentIn = async (l: PlanLang, via: 'screen' | 'pdf') => {
-    const r = await present.mutateAsync({ planId: draft.id, patientId: patient.id, shown: shownForSnapshot(viewsIn(l), l, via, deposit) })
+    const illustration = smile.show && smileFace ? { face: faceName(smileFace) } : null
+    const r = await present.mutateAsync({ planId: draft.id, patientId: patient.id, shown: shownForSnapshot(viewsIn(l), l, via, deposit, illustration) })
     setValidUntil(r.prices_valid_until)
     const mark = (d: PlanDraft | null) => (d ? { ...d, status: 'presented' as const } : d)
     setDraft(mark)
@@ -466,6 +483,11 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
         chart: chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layers[i].kase.items], missing: todayMouth.kase.missing }),
         plan: layers[i], width: 360,
       }))
+      // The smile pictures, made before the HTML (the PDF window runs no script); one that cannot be drawn is left out.
+      const smiles = await Promise.all(draft.options.map(o => {
+        const ask = smileAskOf(o, 280)
+        return ask ? smileImage({ ...ask, stamp: smileText(lang).label }).catch(() => null) : Promise.resolve(null)
+      }))
       await makePlanPdf({
         // The export is recorded first (sql/106, 176): no entry, no file.
         record: () => recordExport('treatment_plan_pdf', 1, { options: views.length, language: lang }),
@@ -474,6 +496,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           lang, clinicName: clinic?.name ?? '', patientName: patient.nimi, doctorName: doctorName || null, today: day0,
           version: draft.version, title: draft.title, note: planRow?.note ?? null, validUntil: until, deposit,
           vat: vatOf(draft.options, services), options: views, maps, schedule: pdfSchedule(),
+          smiles, smileLabel: smileText(lang).label,
         }),
         toPdf: async html => (window.wivo?.htmlToPdf ? window.wivo.htmlToPdf(html) : undefined),
         save: downloadFile,
@@ -499,6 +522,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       lang, views: viewsIn(lang), layers, today: todayMouth, toothChart, patientName: patient.nimi, doctorName: doctorName || null,
       deposit, validUntil: shownUntil, chosenId: chosen, busy, error, onLanguage: (l: PlanLang) => void changeLanguage(l), canPresent: canWrite,
       planId: draft.id,
+      smiles: optionSmiles.map(x => (x.status === 'ready' ? x.url : null)),
     }
     const tweaks: PlanTweaks | undefined = canWrite ? {
       options: draft.options, services: byId, settings,
@@ -696,6 +720,10 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
                   onChange={fn => updateItem(item.id, fn)} onRemove={() => removeItem(item.id)} onDone={() => { setItemId(null); setBrush(null) }} />
               )}
 
+              {/* T8: the smile illustration beside the material and the shade, following them live. */}
+              <SmilePanel patient={patient} missingToday={todayMouth.kase.missing} items={smileItemsOf(option, byId)} lang={lang}
+                today={localDay(now)} smile={smile} onSmile={setSmile} canWrite={canWrite} optionLabel={option.label} />
+
               {/* The live total: the package discount is the doctor's, within the clinic's maximum. */}
               <div className="space-y-1 border-t border-ink-faint/15 pt-2 text-sm" data-plan-totals>
                 <div className="flex justify-between"><span className="text-ink-soft">{t('plan.treatmentTotal')}</span><span className="tabular-nums">{eur(totals.treatment)}</span></div>
@@ -769,7 +797,9 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
   const material = materials.find(m => m.key === item.material_key)
   const [editPrice, setEditPrice] = useState(item.price_override !== null)
   const listTotal = itemTotal({ ...item, price_override: null })
-  const asksShade = makes && (material ? material.toon : true)
+  // A whitening service (ticked in the price list) asks for its target shade: the smile illustration draws the natural teeth in it.
+  const whitening = !isBar && !!service?.raviplaan?.valgendus
+  const asksShade = whitening || (makes && (material ? material.toon : true))
   // T7: the partner's own price for this treatment, where the price list has a material made by that partner.
   const partnerMaterial = item.made_by === 'partner' && item.partner_org
     ? materials.find(m => m.teeb === 'partner' && m.partnerOrg === item.partner_org && m.key !== item.material_key) ?? null
@@ -872,6 +902,7 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
 
       {asksShade && (
         <div className="space-y-2">
+          {whitening && <p className="text-xs font-semibold text-ink-soft" data-plan-whitening>{t('smile.whiteningTarget')}</p>}
           <label className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" disabled={!canWrite} checked={item.shade_later}
               onChange={e => onChange(i => ({ ...i, shade_later: e.target.checked, shade: e.target.checked ? null : i.shade }))} />
