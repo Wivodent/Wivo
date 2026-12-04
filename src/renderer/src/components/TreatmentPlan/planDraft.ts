@@ -8,9 +8,9 @@
  * and a new item has no material and no shade until the doctor picks one.
  */
 import { ITEM_COLORS, csv, isRestoration, type CaseItem, type CaseState } from '@shared/case'
-import type { PlanLang, PlanMark, PlanMaterial, PlanNames, PublicService } from '@shared/portal/publicService'
+import type { PlanFramework, PlanLang, PlanMark, PlanMaterial, PlanNames, PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, clampDiscountPct, qtyFor, unitPriceFor,
+  BAR_KEY_PREFIX, OPTION_LABELS, barKeyOf, clampDiscountPct, isBarItem, qtyFor, unitPriceFor,
   type PlanItemLike, type PlanSettings, type PlanStatus,
 } from '@shared/plan'
 import { EXTRACTION_RED, type PlanLayer, type PlanView } from '../NewJobWizard/case/chartModel'
@@ -138,6 +138,7 @@ function caseItemOf(item: Pick<ItemDraft, 'id' | 'teeth' | 'shade'>, service: Pu
 
 /** Price, quantity and the case item again, after the teeth or the material changed. */
 export function repriced(item: ItemDraft, service: PublicService | undefined): ItemDraft {
+  if (isBarItem(item)) return repricedBar(item, service)
   const kind = service?.raviplaan?.kind ?? 'item'
   const qty = qtyFor(kind, item.teeth, item.arch)
   const material = materialOf(service, item.material_key)
@@ -148,6 +149,62 @@ export function repriced(item: ItemDraft, service: PublicService | undefined): I
     unit_price: unit ?? 0,
     case_item: caseItemOf(item, service, material),
   }
+}
+
+// -- A framework (a bar), test feedback C1 ---------------------------------------
+
+const frameworkOf = (service: PublicService | undefined, key: string | null): PlanFramework | undefined =>
+  key ? service?.raviplaan?.raamid?.find(f => f.key === key) : undefined
+
+/** The bar's quantity: once per bar, per implant under it, or per unit of its span (Q34). */
+function barQty(bar: PlanFramework | undefined, teeth: readonly number[], implants: readonly number[]): number {
+  if (!bar || bar.yhik === 'bar') return 1
+  return bar.yhik === 'implant' ? Math.max(implants.length, 1) : Math.max(teeth.length, 1)
+}
+
+function repricedBar(item: ItemDraft, service: PublicService | undefined): ItemDraft {
+  const bar = frameworkOf(service, barKeyOf(item))
+  const implants = item.case_item?.implantaadid ? item.case_item.implantaadid.split(',').map(Number).filter(Number.isFinite) : []
+  return { ...item, qty: barQty(bar, item.teeth, implants), unit_price: bar ? Math.round(bar.hind * 100) / 100 : 0 }
+}
+
+/** The bar under an item, if the doctor put one there. */
+export function barOf(items: readonly ItemDraft[], parentId: string): ItemDraft | undefined {
+  return items.find(i => isBarItem(i) && i.case_item?.framework?.on.includes(parentId))
+}
+
+/**
+ * The doctor picked a framework for an item (or none): the bar is an item of
+ * its own after it, on the same teeth, with its own price; as a case item it
+ * is a framework under the item (`framework.on`), as Add Job makes one.
+ */
+export function withFramework(items: readonly ItemDraft[], parent: ItemDraft, service: PublicService | undefined, key: string | null): ItemDraft[] {
+  const old = barOf(items, parent.id)
+  const rest = items.filter(i => i.id !== old?.id)
+  const bar = frameworkOf(service, key)
+  if (!bar) return rest.map((i, n) => ({ ...i, sort: n }))
+  const implants = parent.case_item?.implantaadid ?? (service?.raviplaan?.marks === 'implant' ? csv(parent.teeth) : undefined)
+  const item: ItemDraft = repricedBar({
+    ...(old ?? parent), id: old?.id ?? newId(), teeth: [...parent.teeth], arch: parent.arch,
+    names: { nimi: bar.nimi, ...(bar.nimed ?? {}) }, material_key: BAR_KEY_PREFIX + bar.key, material_names: null,
+    shade: null, shade_later: false, price_override: null, lab_note: null,
+    case_item: {
+      id: old?.id ?? newId(), too: bar.nimi, hambad: csv(parent.teeth), restoration: parent.case_item?.restoration ?? 'bridge',
+      ...(implants ? { implantaadid: implants } : {}), framework: { on: [parent.id] },
+    } as CaseItem,
+  }, service)
+  item.case_item = { ...item.case_item!, id: item.id }
+  const at = rest.findIndex(i => i.id === parent.id)
+  const next = [...rest.slice(0, at + 1), item, ...rest.slice(at + 1)]
+  return next.map((i, n) => ({ ...i, sort: n }))
+}
+
+/** After the item's teeth or maker changed: its bar follows (the same teeth, the same maker). */
+export function syncBar(items: readonly ItemDraft[], parent: ItemDraft, service: PublicService | undefined): ItemDraft[] {
+  const bar = barOf(items, parent.id)
+  return bar ? withFramework(items, parent, service, barKeyOf(bar)).map(i => (i.id === bar.id
+    ? { ...i, made_by: parent.made_by, partner_org: parent.partner_org, lab_days: parent.lab_days, extra_days: parent.extra_days }
+    : i)) : [...items]
 }
 
 /** A new item of a treatment on these teeth: no material, no shade, the list price. */

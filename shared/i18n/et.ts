@@ -6827,4 +6827,10 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.paidHerePct': "Makstakse: {step}, %",
   'plan.paidHereSum': "Kokku {n} %, mitte 100 %.",
   'plan.errPayShares': "Mõne ravi visiitidel makstavad osad ei ole kokku 100 %.",
+  'plan.framework': "Raam (latt)",
+  'plan.noFramework': "Raamita",
+  'plan.frameworkPerBar': "{price} lati kohta",
+  'plan.frameworkPerImplant': "{price} implantaadi kohta",
+  'plan.frameworkPerSpan': "{price} sillalüli kohta",
+  'plan.madeBy': "Kes valmistab",
 }

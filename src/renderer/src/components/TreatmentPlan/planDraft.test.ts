@@ -120,3 +120,34 @@ describe('the rows', () => {
     expect(back.options[0].items[0]).toMatchObject({ teeth: [21, 22], material_key: 'emax', lab_note: 'light contact' })
   })
 })
+
+describe('C1: a framework (bar) under an item', async () => {
+  const { withFramework, barOf, syncBar, toggleTooth: toggle, newItem: make } = await import('./planDraft')
+  const { emptyPublicService: empty } = await import('@shared/portal/publicService')
+  const { isBarItem, itemTotal } = await import('@shared/plan')
+  const bridge = { ...empty('ibridge', 1), nimi: 'Implant bridge',
+    raviplaan: { pakutav: true, kind: 'bridge' as const, marks: 'implant' as const, restoration: 'implant_bridge', hind: 500, materjalid: [],
+      raamid: [{ key: 'ti', nimi: 'Titanium bar', hind: 900, yhik: 'bar' as const }, { key: 'ti-imp', nimi: 'Bar per implant', hind: 300, yhik: 'implant' as const }] } }
+  const parent = make(bridge, [34, 35, 36], null, 0)
+
+  it('the bar is an item of its own after the treatment, priced once per bar, a framework under it', () => {
+    const items = withFramework([parent], parent, bridge, 'ti')
+    expect(items).toHaveLength(2)
+    const bar = barOf(items, parent.id)!
+    expect(isBarItem(bar)).toBe(true)
+    expect(bar.case_item?.framework?.on).toEqual([parent.id])
+    expect(bar.case_item?.id).toBe(bar.id)
+    expect(itemTotal(bar)).toBe(900)
+    expect(bar.names.nimi).toBe('Titanium bar')
+  })
+
+  it('per implant: the implants under it; it follows the teeth; none removes it', () => {
+    let items = withFramework([parent], parent, bridge, 'ti-imp')
+    expect(itemTotal(barOf(items, parent.id)!)).toBe(900) // three implants (marks: implant)
+    const fewer = toggle(parent, bridge, 36)
+    items = syncBar(items.map(i => (i.id === parent.id ? fewer : i)), fewer, bridge)
+    expect(barOf(items, parent.id)!.teeth).toEqual([34, 35])
+    expect(itemTotal(barOf(items, parent.id)!)).toBe(600)
+    expect(withFramework(items, fewer, bridge, null)).toHaveLength(1)
+  })
+})

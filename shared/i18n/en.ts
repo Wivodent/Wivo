@@ -6842,6 +6842,12 @@ export const en = {
   'plan.paidHerePct': "Paid at {step}, %",
   'plan.paidHereSum': "These add up to {n} %, not 100 %.",
   'plan.errPayShares': "A treatment's shares paid at its visits do not add up to 100 %.",
+  'plan.framework': "Framework (bar)",
+  'plan.noFramework': "No framework",
+  'plan.frameworkPerBar': "{price} per bar",
+  'plan.frameworkPerImplant': "{price} per implant",
+  'plan.frameworkPerSpan': "{price} per span unit",
+  'plan.madeBy': "Who makes it",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

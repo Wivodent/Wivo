@@ -56,8 +56,22 @@ function tierPrice(base: number, tiers: readonly { alates: number; hind: number 
  * website calculator's per-tooth price with its volume tiers; else the plan
  * price. Null when the clinic has given none: a price is never guessed.
  */
+/**
+ * A framework (a bar) is a plan item of its own (test feedback C1): the
+ * treatment's service, the material key `raam:<framework key>`, its price from
+ * the service's frameworks, and the teeth it carries. It makes no chair time
+ * of its own (split) and becomes a framework item of the job (`framework.on`).
+ */
+export const BAR_KEY_PREFIX = 'raam:'
+export const isBarItem = (i: { material_key: string | null }): boolean => !!i.material_key?.startsWith(BAR_KEY_PREFIX)
+export const barKeyOf = (i: { material_key: string | null }): string | null => (isBarItem(i) ? i.material_key!.slice(BAR_KEY_PREFIX.length) : null)
+
 export function unitPriceFor(service: PublicService, materialKey: string | null, qty: number): number | null {
   const plan = service.raviplaan
+  if (materialKey?.startsWith(BAR_KEY_PREFIX)) {
+    const bar = plan?.raamid?.find(f => f.key === materialKey.slice(BAR_KEY_PREFIX.length))
+    return bar && Number.isFinite(bar.hind) ? round2(bar.hind) : null
+  }
   const material = materialKey ? plan?.materjalid.find(m => m.key === materialKey) : undefined
   if (material && Number.isFinite(material.hind)) return round2(material.hind)
   const calc = service.kalkulaator

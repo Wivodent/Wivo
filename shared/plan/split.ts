@@ -23,6 +23,7 @@
 import { stepWait, waitInDays, type PlanWait, type PublicPlanStep, type PublicService } from '../portal/publicService'
 import type { PlanItemLike, PlanSettings, PlanStepKind } from './types'
 import { addDays, addWorkingDays, daysBetween, workingDayFrom } from './calendar'
+import { isBarItem } from './totals'
 
 /** One step of one item, as the split places it. */
 export interface PlanStepRef {
@@ -125,7 +126,7 @@ export function stepsOf(service: PublicService | undefined): ResolvedStep[] {
   })
 }
 
-type SplitItem = Pick<PlanItemLike, 'id' | 'service_id' | 'lab_days' | 'extra_days'> & { made_by?: string | null; partner_org?: string | null }
+type SplitItem = Pick<PlanItemLike, 'id' | 'service_id' | 'lab_days' | 'extra_days'> & { made_by?: string | null; partner_org?: string | null; material_key?: string | null }
 
 /**
  * The lab's working days before a step that waits for the lab: the item's own
@@ -148,7 +149,8 @@ export function splitIntoVisits(
   const first = workingDayFrom(start, closed)
   const byId = new Map(priceList.map(s => [s.id, s]))
   const chains = items.map((item, order) => ({
-    item, order, steps: stepsOf(byId.get(item.service_id)), next: 0, lastDay: null as string | null,
+    // A bar rides along with its treatment's steps: no chair time of its own (C1).
+    item, order, steps: isBarItem({ material_key: item.material_key ?? null }) ? stepsOf(byId.get(item.service_id)).map(x => ({ ...x, chairMin: 0 })) : stepsOf(byId.get(item.service_id)), next: 0, lastDay: null as string | null,
     lastVisit: null as object | null,
   }))
   const visits: { day: string; chairMin: number; steps: PlanStepRef[]; made: number }[] = []

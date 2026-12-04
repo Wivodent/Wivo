@@ -4008,4 +4008,10 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.paidHerePct': "Оплата: {step}, %",
   'plan.paidHereSum': "В сумме {n} %, а не 100 %.",
   'plan.errPayShares': "Доли оплаты по визитам у одного из лечений не составляют 100 %.",
+  'plan.framework': "Каркас (балка)",
+  'plan.noFramework': "Без каркаса",
+  'plan.frameworkPerBar': "{price} за балку",
+  'plan.frameworkPerImplant': "{price} за имплантат",
+  'plan.frameworkPerSpan': "{price} за единицу пролёта",
+  'plan.madeBy': "Кто изготавливает",
 }

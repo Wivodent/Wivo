@@ -31,8 +31,9 @@ import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
   OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, missingPatientNames, offeredInPlans, optionTotals,
-  ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
+  barKeyOf, isBarItem, ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
+import { useLabHints } from '../../hooks/usePlanLabHints'
 import { NETWORK_LANGUAGES } from '@shared/i18n'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
@@ -64,7 +65,7 @@ import { EXTRACTION_RED, PLAN_VIEWS, type PlanView } from '../NewJobWizard/case/
 import { mouthToday } from '../Patients/mouthToday'
 import {
   addTeeth, copyOption, isEditable, itemsWithoutTeeth, newItem, newOption, newPlan, planLayerOf, relabel,
-  repriced, setRecommended, toggleTooth, withMaterial, type ItemDraft, type OptionDraft, type PlanDraft,
+  barOf, repriced, setRecommended, syncBar, toggleTooth, withFramework, withMaterial, type ItemDraft, type OptionDraft, type PlanDraft,
 } from './planDraft'
 import { UNIT_KIND_LABEL } from '../Settings/PlanPriceEditor'
 import { t, dateLocale } from '@/lib/i18n'
@@ -182,8 +183,13 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   const update = (fn: (d: PlanDraft) => PlanDraft) => setDraft(d => (d ? fn(d) : d))
   const updateOption = (id: string, fn: (o: OptionDraft) => OptionDraft) =>
     update(d => ({ ...d, options: d.options.map(o => (o.id === id ? fn(o) : o)) }))
+  // A treatment's bar follows its teeth and its maker (C1).
   const updateItem = (id: string, fn: (i: ItemDraft) => ItemDraft) =>
-    option && updateOption(option.id, o => ({ ...o, items: o.items.map(i => (i.id === id ? fn(i) : i)) }))
+    option && updateOption(option.id, o => {
+      const items = o.items.map(i => (i.id === id ? fn(i) : i))
+      const parent = items.find(i => i.id === id)
+      return { ...o, items: parent && !isBarItem(parent) ? syncBar(items, parent, byId.get(parent.service_id)) : items }
+    })
   const addItem = (it: ItemDraft) => {
     if (!option) return
     updateOption(option.id, o => ({ ...o, items: [...o.items, { ...it, sort: o.items.length }] }))
@@ -244,7 +250,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   }
   const removeItem = (id: string) => {
     if (!option) return
-    updateOption(option.id, o => ({ ...o, items: o.items.filter(i => i.id !== id) }))
+    const bar = barOf(option.items, id)
+    updateOption(option.id, o => ({ ...o, items: o.items.filter(i => i.id !== id && i.id !== bar?.id) }))
     if (itemId === id) setItemId(null)
   }
   const addOption = () => {
@@ -661,6 +668,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
 
               {item && (
                 <ItemCard key={item.id} item={item} service={byId.get(item.service_id)} canWrite={canWrite} partnerName={partnerName}
+                  bar={barOf(option.items, item.id)} partners={partners.filter(x => x.status === 'active').map(x => ({ id: x.org_id, name: x.name }))}
+                  onFramework={key => updateOption(option.id, o => ({ ...o, items: withFramework(o.items, item, byId.get(item.service_id), key) }))}
                   onChange={fn => updateItem(item.id, fn)} onRemove={() => removeItem(item.id)} onDone={() => { setItemId(null); setBrush(null) }} />
               )}
 
@@ -719,16 +728,27 @@ function makerLine(i: Pick<ItemDraft, 'made_by' | 'extra_days'>, partner: string
 }
 
 /** The item being edited: material, shade or "Decide later", price, lab note. */
-function ItemCard({ item, service, canWrite, partnerName, onChange, onRemove, onDone }: {
+function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFramework, onChange, onRemove, onDone }: {
   item: ItemDraft
   service: PublicService | undefined
   canWrite: boolean
   partnerName: (org: string | null | undefined) => string | null
+  /** The bar under this item (C1), if any. */
+  bar?: ItemDraft
+  /** The clinic's active partners (C2). */
+  partners: { id: string; name: string }[]
+  onFramework: (key: string | null) => void
   onChange: (fn: (i: ItemDraft) => ItemDraft) => void
   onRemove: () => void
   onDone: () => void
 }) {
-  const materials = (service?.raviplaan?.materjalid ?? []).filter(m => !m.arhiivis || m.key === item.material_key)
+  const isBar = isBarItem(item)
+  const frameworks = isBar ? [] : (service?.raviplaan?.raamid ?? []).filter(f => !f.arhiivis || (bar && barKeyOf(bar) === f.key))
+  // C2: who makes it; choosing a partner takes that partner's usual working days here, when known (E2).
+  const lab = !isBar && !!service?.raviplaan?.restoration
+  const partnerIds = useMemo(() => partners.map(x => x.id), [partners])
+  const hints = useLabHints([], lab ? partnerIds : [], lab && canWrite)
+  const materials = isBar ? [] : (service?.raviplaan?.materjalid ?? []).filter(m => !m.arhiivis || m.key === item.material_key)
   const material = materials.find(m => m.key === item.material_key)
   const [editPrice, setEditPrice] = useState(item.price_override !== null)
   const listTotal = itemTotal({ ...item, price_override: null })
@@ -769,6 +789,44 @@ function ItemCard({ item, service, canWrite, partnerName, onChange, onRemove, on
             )
           })}
         </fieldset>
+      )}
+
+      {frameworks.length > 0 && (
+        <label className="block text-xs font-semibold text-ink-soft" data-plan-framework>
+          {t('plan.framework')}
+          <select className="input mt-1 w-full text-sm" disabled={!canWrite} value={bar ? barKeyOf(bar) ?? '' : ''}
+            onChange={e => onFramework(e.target.value || null)}>
+            <option value="">{t('plan.noFramework')}</option>
+            {frameworks.map(f => (
+              <option key={f.key} value={f.key}>
+                {f.nimi} · {f.yhik === 'bar' ? t('plan.frameworkPerBar', { price: eur(f.hind) }) : f.yhik === 'implant' ? t('plan.frameworkPerImplant', { price: eur(f.hind) }) : t('plan.frameworkPerSpan', { price: eur(f.hind) })}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {lab && (
+        <label className="block text-xs font-semibold text-ink-soft" data-plan-maker>
+          {t('plan.madeBy')}
+          <select className="input mt-1 w-full text-sm" disabled={!canWrite} value={item.made_by === 'partner' ? item.partner_org ?? '' : ''}
+            onChange={e => {
+              const org = e.target.value || null
+              const hint = org ? hints.data?.partners.get(org) : undefined
+              const m = service?.raviplaan?.materjalid.find(x => x.key === item.material_key)
+              onChange(i => ({
+                ...i, made_by: org ? 'partner' : 'in_house', partner_org: org,
+                lab_days: hint ? hint.days : m?.laboriPaevad ?? i.lab_days,
+                extra_days: hint ? 0 : m?.teeb === 'partner' && org ? m.lisaPaevad : 0,
+              }))
+            }}>
+            <option value="">{t('plan.inHouse')}</option>
+            {partners.map(x => <option key={x.id} value={x.id}>{t('plan.partnerNamed', { name: x.name })}</option>)}
+          </select>
+          {item.made_by === 'partner' && item.partner_org && hints.data?.partners.get(item.partner_org) && (
+            <span className="mt-1 block font-normal text-ink-muted">{t('plan.labHintPartner', { n: hints.data.partners.get(item.partner_org)!.days })}</span>
+          )}
+        </label>
       )}
 
       {asksShade && (
