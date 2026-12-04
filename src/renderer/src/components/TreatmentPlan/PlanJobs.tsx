@@ -69,7 +69,7 @@ export function PlanJobsList(p: PlanJobsListProps) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 text-base font-bold text-ink">{t('plan.makeJobsTitle', { n: p.visitSeq })}</h3>
         {p.groups.length > 1 && (
-          <button type="button" onClick={p.onJoin} disabled={!someChecked || !p.canJoin} className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-jobs-join>
+          <button type="button" onClick={p.onJoin} disabled={!someChecked || !p.canJoin} className="btn-secondary disabled:opacity-40" data-plan-jobs-join>
             <Combine size={14} /> {t('plan.joinJobs')}
           </button>
         )}
@@ -107,7 +107,7 @@ export function PlanJobsList(p: PlanJobsListProps) {
                   <Hammer size={14} /> {t('plan.openInAddJob')}
                 </button>
                 {g.lines.length > 1 && (
-                  <button type="button" onClick={() => p.onSplit(i)} className="btn-ghost border border-ink-faint/30 text-xs" data-plan-job-split>
+                  <button type="button" onClick={() => p.onSplit(i)} className="btn-secondary px-2 py-1 text-xs" data-plan-job-split>
                     <Split size={13} /> {t('plan.splitJob')}
                   </button>
                 )}

@@ -44,7 +44,7 @@ export function PlanReschedule({ payments, today, busy, error, onSave, onClose }
       <p className="text-xs text-ink-muted">{t('plan.rescheduleHelp', { amount: eur(left) })}</p>
 
       <div className="flex flex-wrap items-end gap-2">
-        <button type="button" className="btn-ghost border border-ink-faint/30 text-sm" disabled={busy}
+        <button type="button" className="btn-secondary" disabled={busy}
           onClick={() => setRows(restAtOnce(left, today))} data-plan-rest-at-once>
           {t('plan.restAtOnce')}
         </button>
@@ -58,7 +58,7 @@ export function PlanReschedule({ payments, today, busy, error, onSave, onClose }
           <input type="number" min={2} max={60} className="input mt-0.5 w-20 py-1 text-sm" value={parts}
             onChange={e => setParts(Math.max(2, Math.min(60, Number(e.target.value) || 2)))} />
         </label>
-        <button type="button" className="btn-ghost border border-ink-faint/30 text-sm" disabled={busy || !rows[splitAt]}
+        <button type="button" className="btn-secondary" disabled={busy || !rows[splitAt]}
           onClick={() => setRows(rs => [...rs.slice(0, splitAt), ...inInstalments(rs[splitAt].amount, parts, rs[splitAt].due), ...rs.slice(splitAt + 1)])}
           data-plan-split>
           {t('plan.splitInInstalments')}
@@ -102,7 +102,7 @@ export function PlanReschedule({ payments, today, busy, error, onSave, onClose }
       </label>
       {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn-ghost border border-ink-faint/30 text-sm" onClick={onClose}>{t('security.cancel')}</button>
+        <button type="button" className="btn-secondary" onClick={onClose}>{t('security.cancel')}</button>
         <button type="button" className="btn-primary text-sm disabled:opacity-50" disabled={busy || problems.length > 0}
           title={problems.includes('total') ? t('plan.rescheduleSumWrong') : undefined}
           onClick={() => onSave(rows, reason.trim() || null)} data-plan-reschedule-save>

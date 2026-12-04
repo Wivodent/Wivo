@@ -17,7 +17,7 @@
  * version's booked visits this one does not keep, listed to cancel or keep:
  * nothing is cancelled without the user.
  */
-import { AlertTriangle, CalendarX2, Check, Circle, Loader2, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CalendarX2, Check, Circle, Hammer, Loader2, ShieldCheck } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import type { PaymentMethod } from '../../types/invoice'
 import { PAYMENT_METHOD_LABEL } from '../../types/invoice'
@@ -62,6 +62,11 @@ export interface PlanAcceptProps {
   canCancelVisits?: boolean
   onCancelVisits?: (ids: string[]) => void
   onKeepVisits?: () => void
+  /** T3, after accepting: "Done · back to patient" (filled), "Open the jobs from this plan", "Change the schedule". */
+  onDone?: () => void
+  onOpenJobs?: () => void
+  /** Only where the schedule may be changed. */
+  onReschedule?: () => void
 }
 
 export function PlanAccept(p: PlanAcceptProps) {
@@ -143,9 +148,29 @@ function Accepted(p: PlanAcceptProps & { result: AcceptResult }) {
         )}
         {r.payment_plan && <li>{t('plan.instalmentsMade')}</li>}
         {(r.booking_fee ?? 0) > 0 && <li>{t('plan.bookingFeeCredited', { amount: eur(r.booking_fee!) })}</li>}
-        <li className="break-all text-xs text-ink-muted">{t('plan.acceptedHash', { hash: r.sha256 })}</li>
       </ul>
       <LeftVisits {...p} />
+      <div className="flex flex-wrap items-center gap-2 border-t border-ink-faint/15 pt-3" data-plan-accepted-actions>
+        {p.onDone && (
+          <button type="button" onClick={p.onDone} className="btn-primary" data-plan-done>
+            <Check size={15} /> {t('plan.doneBackToPatient')}
+          </button>
+        )}
+        {p.onOpenJobs && (
+          <button type="button" onClick={p.onOpenJobs} className="btn-secondary" data-plan-open-jobs>
+            <Hammer size={15} /> {t('plan.openPlanJobs')}
+          </button>
+        )}
+        {p.onReschedule && (
+          <button type="button" onClick={p.onReschedule} className="btn-secondary" data-plan-reschedule-open>
+            <CalendarClock size={15} /> {t('plan.rescheduleOpen')}
+          </button>
+        )}
+      </div>
+      <details className="text-xs text-ink-muted" data-plan-accepted-details>
+        <summary className="cursor-pointer select-none font-medium text-ink-soft">{t('plan.acceptedDetails')}</summary>
+        <p className="mt-1 break-all">{t('plan.acceptedHash', { hash: r.sha256 })}</p>
+      </details>
     </section>
   )
 }
@@ -160,8 +185,8 @@ export function LeftVisits(p: Pick<PlanAcceptProps, 'leftVisits' | 'canCancelVis
       {p.canCancelVisits
         ? (
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={p.busy} onClick={() => p.onCancelVisits?.(p.leftVisits!.map(v => v.id))} className="btn-ghost border border-amber-400 text-sm">{t('plan.cancelThoseVisits')}</button>
-            <button type="button" disabled={p.busy} onClick={p.onKeepVisits} className="btn-ghost text-sm">{t('plan.keepThoseVisits')}</button>
+            <button type="button" disabled={p.busy} onClick={() => p.onCancelVisits?.(p.leftVisits!.map(v => v.id))} className="btn-secondary border-amber-500">{t('plan.cancelThoseVisits')}</button>
+            <button type="button" disabled={p.busy} onClick={p.onKeepVisits} className="btn-secondary">{t('plan.keepThoseVisits')}</button>
           </div>
         )
         : <p className="text-xs">{t('plan.askReceptionVisits')}</p>}

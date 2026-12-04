@@ -7023,6 +7023,9 @@ export const en = {
   'plan.discountReasonHelp': "Above the clinic's maximum of {n} %: only the owner or an admin, and the reason is kept in the audit log.",
   'plan.discountReasonMissing': "Give a short reason for the discount above the maximum (option {options}).",
   'plan.discountOverMax': "The package discount is at most {n} %. Only the owner or an admin can give more.",
+  'plan.doneBackToPatient': "Done · back to patient",
+  'plan.openPlanJobs': "Open the jobs from this plan",
+  'plan.acceptedDetails': "Details",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

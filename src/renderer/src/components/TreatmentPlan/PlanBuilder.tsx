@@ -486,7 +486,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     return (
       <Shell onClose={() => setStage('build')} wide>
         <PlanVisitsStep patient={patient} draft={draft} planRow={planRow} services={services} closed={priceList.data?.closed ?? []}
-          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onOpenPlan={onOpenPlan} chosenId={chosen} />
+          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onDone={onClose} onOpenPlan={onOpenPlan} chosenId={chosen} />
       </Shell>
     )
   }
@@ -549,18 +549,18 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
         </select>
         {hasItems && !draft.isNew && (
           <button type="button" onClick={() => void openVisits()} disabled={busy || save.isPending}
-            className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-visits-open>
+            className="btn-on-page disabled:opacity-40" data-plan-visits-open>
             <CalendarRange size={14} /> {t('plan.visitsStep')}
           </button>
         )}
         {canWrite && (
           <button type="button" onClick={() => void showToPatient()} disabled={busy || save.isPending}
-            className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-show>
+            className="btn-on-page disabled:opacity-40" data-plan-show>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <MonitorPlay size={14} />} {t('plan.showToPatient')}
           </button>
         )}
         {canWrite && (
-          <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-primary disabled:opacity-40" data-plan-save>
+          <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-page-primary disabled:opacity-40" data-plan-save>
             {save.isPending ? <Loader2 size={14} className="animate-spin" /> : savedAt && !dirty ? <Check size={14} /> : <Save size={14} />}
             {savedAt && !dirty ? t('plan.saved') : t('plan.saveDraft')}
           </button>

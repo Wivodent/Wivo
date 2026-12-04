@@ -41,3 +41,39 @@ describe('T1: the package discount field', () => {
     expect(src('PlanOptions.tsx')).toContain('mayGoOver={false}')
   })
 })
+
+describe('T3: after accepting, the way out', () => {
+  it('"Done · back to patient" filled, the jobs and the schedule beside it, the fingerprint under Details', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { PlanAccept } = await import('./PlanAccept')
+    const { t } = await import('@/lib/i18n')
+    const html = renderToStaticMarkup(<PlanAccept optionLabel="A" total={100} payModeLabel="" visits={2} presented deposit={0} depositMoved={false}
+      canPay={false} depositReceived={false} onDepositReceived={() => {}} method="kaart" onMethod={() => {}} agreed onAgreed={() => {}}
+      problems={[]} busy={false} error={null} onAccept={() => {}}
+      result={{ sha256: 'abc123', visits_booked: 2, deposit_invoice: null, deposit_number: null, deposit_paid: false, deposit_moved: false, payment_plan: null, old_visits: [] }}
+      onDone={() => {}} onOpenJobs={() => {}} onReschedule={() => {}} />)
+    expect(html).toMatch(/class="btn-primary"[^>]*data-plan-done/)
+    expect(html).toContain(t('plan.doneBackToPatient'))
+    expect(html).toMatch(/class="btn-secondary"[^>]*data-plan-open-jobs/)
+    expect(html).toMatch(/class="btn-secondary"[^>]*data-plan-reschedule-open/)
+    expect(html.indexOf('<details')).toBeLessThan(html.indexOf('abc123'))
+  })
+})
+
+describe('T4: buttons on the navy page are found', () => {
+  const files = ['PlanBuilder.tsx', 'PlanOptions.tsx', 'PlanVisitsStep.tsx', 'PlanVisits.tsx', 'PlanAccept.tsx', 'PlanJobs.tsx', 'PlanReschedule.tsx']
+  it('no transparent button with a faint border anywhere in the plan screens', () => {
+    for (const f of files) expect(src(f), f).not.toContain('btn-ghost border border-ink-faint/30')
+  })
+  it('the header bars (on the page): the primary filled for the page, the rest on-page buttons', () => {
+    expect(src('PlanBuilder.tsx')).toMatch(/btn-page-primary[^"]*" data-plan-save/)
+    expect(src('PlanVisitsStep.tsx')).toContain('className="btn-page-primary" data-plan-next-accept')
+    expect(src('PlanVisitsStep.tsx')).toContain('className="btn-on-page-danger" data-plan-cancel')
+    expect(src('PlanOptions.tsx')).toMatch(/btn-page-primary[^"]*" data-plan-show/)
+    expect(src('PlanOptions.tsx')).toMatch(/btn-page-primary[^"]*" data-plan-continue/)
+  })
+  it('in Contrast the page primary is white with navy text', () => {
+    const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
+    expect(css).toMatch(/\[data-theme='contrast'\] \.btn-page-primary \{\s*background-color: rgb\(255 255 255\);\s*color: rgb\(35 40 92\)/)
+  })
+})

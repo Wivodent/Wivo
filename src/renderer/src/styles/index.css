@@ -297,6 +297,15 @@
 :root[data-theme='contrast'] .theme-page :is(.btn-primary, [class^='bg-accent '], [class*=' bg-accent ']) {
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75);
 }
+/* T4: a page's primary action is white on navy, so it is the first thing seen. */
+:root[data-theme='contrast'] .btn-page-primary {
+  background-color: rgb(255 255 255);
+  color: rgb(35 40 92);
+  box-shadow: none;
+}
+:root[data-theme='contrast'] .btn-page-primary:hover {
+  background-color: rgb(232 234 245);
+}
 
 /* A panel that is dark on purpose (the remake editor, bg-slate-900): the navy
    accent would vanish on it, so a light one there. */
@@ -573,6 +582,21 @@
      are .btn-primary. */
   .btn-secondary {
     @apply text-ink bg-bg-card hover:bg-bg-sidebar border border-ink-soft/60 font-semibold px-3 py-2 rounded-lg
+           transition-colors duration-150 flex items-center gap-2 text-sm;
+  }
+
+  /* The primary action placed straight on the page (a screen's header bar,
+     T4): filled. In Light it is .btn-primary; in Contrast, where the page is
+     navy and a navy fill would vanish, it is white with navy text (13.7:1). */
+  .btn-page-primary {
+    @apply bg-accent hover:bg-accent-hover text-white font-semibold px-4 py-2 rounded-lg
+           transition-colors duration-150 flex items-center gap-2 text-sm;
+  }
+
+  /* A destructive action on the page (cancel a plan): the page's ink with a
+     red border, readable on navy and on a light page alike. */
+  .btn-on-page-danger {
+    @apply text-page-ink bg-page-ink/[0.06] hover:bg-red-500/20 border border-red-400 font-semibold px-3 py-2 rounded-lg
            transition-colors duration-150 flex items-center gap-2 text-sm;
   }
 

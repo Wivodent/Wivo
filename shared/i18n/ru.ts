@@ -4189,4 +4189,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.discountReasonHelp': "Выше предела клиники {n} %: только владелец или администратор, причина сохраняется в журнале аудита.",
   'plan.discountReasonMissing': "Укажите короткую причину скидки выше предела (вариант {options}).",
   'plan.discountOverMax': "Скидка на пакет не больше {n} %. Больше может дать только владелец или администратор.",
+  'plan.doneBackToPatient': "Готово · назад к пациенту",
+  'plan.openPlanJobs': "Открыть работы по этому плану",
+  'plan.acceptedDetails': "Подробности",
 }

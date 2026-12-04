@@ -96,7 +96,7 @@ function useDayVisits(day: string | null) {
   })
 }
 
-export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onOpenPlan, chosenId }: {
+export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onDone, onOpenPlan, chosenId }: {
   patient: Patient
   /** The saved plan (the builder saves before it opens this). */
   draft: PlanDraft
@@ -108,6 +108,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   stage: 'visits' | 'accept'
   onStage: (s: 'visits' | 'accept') => void
   onBack: () => void
+  /** T3: "Done · back to patient" after accepting: the plan closes. */
+  onDone?: () => void
   /** A new version was made: open it. */
   onOpenPlan?: (planId: string) => void
   /** The option just chosen in Present mode: preselected (A1). */
@@ -336,6 +338,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   }
 
   const accepted = draft.status === 'accepted'
+  /** An accepted plan's schedule may be changed here (what is not invoiced yet; not the clinic's own instalments plan). */
+  const mayReschedule = (accepted || !!result) && canPay && !planRow?.payment_plan_id && leftToPay(frozenRows) > 0
   const header = (
     <>
       {canEdit && options.length > 1 && stage === 'visits' && (
@@ -349,22 +353,22 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
         </div>
       )}
       {canEdit && !result && (
-        <button type="button" onClick={() => void saveNow()} disabled={save.isPending || !dirty} className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-visits-save>
+        <button type="button" onClick={() => void saveNow()} disabled={save.isPending || !dirty} className="btn-on-page disabled:opacity-40" data-plan-visits-save>
           {save.isPending ? <Loader2 size={14} className="animate-spin" /> : savedAt && !dirty ? <Check size={14} /> : <Save size={14} />}
           {savedAt && !dirty ? t('plan.saved') : t('plan.saveDraft')}
         </button>
       )}
       {canEdit && stage === 'visits' && !result && (
-        <button type="button" onClick={() => void goAccept()} disabled={save.isPending} className="btn-primary text-sm" data-plan-next-accept>
+        <button type="button" onClick={() => void goAccept()} disabled={save.isPending} className="btn-page-primary" data-plan-next-accept>
           {t('plan.nextAccept')} <ArrowRight size={14} />
         </button>
       )}
       {canWrite && accepted && !result && (
         <>
-          <button type="button" onClick={() => void makeNewVersion()} disabled={newVersion.isPending} className="btn-ghost border border-ink-faint/30 text-sm" data-plan-new-version>
+          <button type="button" onClick={() => void makeNewVersion()} disabled={newVersion.isPending} className="btn-on-page" data-plan-new-version>
             <CopyPlus size={14} /> {t('plan.newVersion')}
           </button>
-          <button type="button" onClick={() => setCancelling(true)} className="btn-ghost border border-red-300 text-sm text-red-700" data-plan-cancel>
+          <button type="button" onClick={() => setCancelling(true)} className="btn-on-page-danger" data-plan-cancel>
             <XCircle size={14} /> {t('plan.cancelPlan')}
           </button>
         </>
@@ -384,7 +388,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
             <p className="text-xs text-ink-muted">{t('plan.cancelExplain')}</p>
             <textarea className="input min-h-[60px] text-sm" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} placeholder={t('plan.cancelReason')} aria-label={t('plan.cancelReason')} />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCancelling(false)} className="btn-ghost text-sm">{t('plan.keepPlan')}</button>
+              <button type="button" onClick={() => setCancelling(false)} className="btn-secondary">{t('plan.keepPlan')}</button>
               <button type="button" onClick={() => void doCancel()} disabled={!reason.trim() || cancelPlan.isPending} className="btn-primary bg-red-600 text-sm disabled:opacity-40">{t('plan.cancelPlan')}</button>
             </div>
           </div>
@@ -405,7 +409,9 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               canPay={canPay} depositReceived={depositReceived} onDepositReceived={setDepositReceived} method={method} onMethod={setMethod}
               agreed={agreed} onAgreed={setAgreed} problems={problems} busy={accept.isPending || save.isPending || cancelVisits.isPending} error={null}
               onAccept={() => void doAccept()} result={result} leftVisits={leftVisits} canCancelVisits={perms.can('visits.write')}
-              onCancelVisits={ids => void cancelLeft(ids)} onKeepVisits={() => setLeftVisits([])} />
+              onCancelVisits={ids => void cancelLeft(ids)} onKeepVisits={() => setLeftVisits([])}
+              onDone={onDone ?? onBack} onOpenJobs={() => { setResult(null); onStage('visits') }}
+              onReschedule={mayReschedule && !rescheduling ? () => setRescheduling(true) : undefined} />
           )
           : (
             <PlanVisits optionLabel={option.label} board={board} items={option.items} closed={closed} schedule={schedule} payMode={payMode}
@@ -423,10 +429,10 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
                 onMake: setMakingAt,
               } : undefined} />
           )}
-        {accepted && canPay && !planRow?.payment_plan_id && leftToPay(frozenRows) > 0 && (rescheduling ? (
+        {mayReschedule && (rescheduling ? (
           <PlanReschedule payments={frozenRows} today={today} busy={reschedule.isPending} error={rescheduleError}
             onSave={(rows, reason) => void saveSchedule(rows, reason)} onClose={() => { setRescheduling(false); setRescheduleError(null) }} />
-        ) : (
+        ) : !result && (
           <div className="flex justify-end">
             <button type="button" className="btn-on-page text-sm" onClick={() => setRescheduling(true)} data-plan-reschedule-open>
               {t('plan.rescheduleOpen')}

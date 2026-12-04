@@ -195,11 +195,11 @@ export function PlanVisits(p: PlanVisitsProps) {
           <h3 className="min-w-0 flex-1 text-base font-bold text-ink">{t('plan.visitsTitle', { label: p.optionLabel })}</h3>
           {!p.readOnly && (
             <>
-              <button type="button" onClick={p.onAutoSplit} className="btn-ghost border border-ink-faint/30 text-sm" data-plan-autosplit>
+              <button type="button" onClick={p.onAutoSplit} className="btn-secondary" data-plan-autosplit>
                 <Shuffle size={14} /> {t('plan.autoSplit')}
               </button>
               <button type="button" onClick={() => p.onBoard(addVisit(board, board.visits[board.visits.length - 1]?.day ?? p.today, p.newId))}
-                className="btn-ghost border border-ink-faint/30 text-sm" data-plan-add-visit>
+                className="btn-secondary" data-plan-add-visit>
                 <CalendarPlus size={14} /> {t('plan.addVisit')}
               </button>
             </>

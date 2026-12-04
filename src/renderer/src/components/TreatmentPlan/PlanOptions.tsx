@@ -122,7 +122,7 @@ function DoctorScreen(p: PlanOptionsProps) {
             <button type="button" onClick={p.onPdf} disabled={p.busy} title={why} className={ON_PAGE} data-plan-pdf>
               {p.busy ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />} {t('plan.makePdf')}
             </button>
-            <button type="button" onClick={p.onShowToPatient} disabled={p.busy} title={why} className="btn-primary text-sm disabled:opacity-50" data-plan-show>
+            <button type="button" onClick={p.onShowToPatient} disabled={p.busy} title={why} className="btn-page-primary disabled:opacity-50" data-plan-show>
               <MonitorPlay size={14} /> {t('plan.showToPatient')}
             </button>
           </>
@@ -206,7 +206,7 @@ function PatientScreen(p: PlanOptionsProps) {
       {!kiosk && p.onNext && (
         <div className="sticky bottom-0 flex justify-end border-t border-page-muted/30 bg-bg px-4 py-3 sm:px-8">
           <button type="button" onClick={p.onNext} disabled={p.busy || !p.chosenId} title={p.chosenId ? undefined : t('plan.chooseFirst')}
-            className="btn-primary min-h-[48px] px-5 text-base disabled:opacity-50" data-plan-continue>
+            className="btn-page-primary min-h-[48px] px-5 text-base disabled:opacity-50" data-plan-continue>
             {t('plan.continueVisits')} <ArrowRight size={16} />
           </button>
         </div>
@@ -269,7 +269,7 @@ function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoo
         {v.recommends ? <span className="inline-block rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent" data-plan-recommends>{v.recommends}</span> : <span />}
         {tweaks && option && (
           <button type="button" onClick={() => { setAdjusting(a => !a); onFocus() }} aria-expanded={adjusting}
-            className="btn-ghost border border-ink-faint/30 px-2 py-1 text-xs" data-plan-adjust>
+            className="btn-secondary px-2 py-1 text-xs" data-plan-adjust>
             {adjusting ? <X size={13} /> : <SlidersHorizontal size={13} />} {adjusting ? t('plan.done') : t('plan.adjust')}
           </button>
         )}

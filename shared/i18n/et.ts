@@ -7008,4 +7008,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.discountReasonHelp': "Üle kliiniku piiri {n} %: ainult omanik või administraator ning põhjus jääb auditilogisse.",
   'plan.discountReasonMissing': "Kirjuta lühike põhjus piirist suurema allahindluse kohta (variant {options}).",
   'plan.discountOverMax': "Paketi allahindlus on kuni {n} %. Rohkem saab anda ainult omanik või administraator.",
+  'plan.doneBackToPatient': "Valmis · tagasi patsiendi juurde",
+  'plan.openPlanJobs': "Ava selle plaani tööd",
+  'plan.acceptedDetails': "Üksikasjad",
 }
