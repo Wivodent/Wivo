@@ -16,7 +16,10 @@ import { useMemo, useRef } from 'react'
 /** How far the arch bends: px at the last molar. */
 const CURVE = 34
 
-export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
+export function SquareChart({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, minWidth, chart, readOnly, holdToSelect, plan, sides: sidesIn, words, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
+  const sides = words ?? sidesIn
+  const upperJaw = words?.upperJaw ?? t('wizard.upperJaw')
+  const lowerJaw = words?.lowerJaw ?? t('wizard.lowerJaw')
   const rootRef = useRef<HTMLDivElement>(null)
   const upper: number[] = mirror ? [...chart.upper].reverse() : [...chart.upper]
   const lower: number[] = mirror ? [...chart.lower].reverse() : [...chart.lower]
@@ -64,7 +67,7 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
     const planned = layer?.marks.get(tooth)
     const h = past?.get(tooth)
     const earlier = h && !owner && !missing && (h.owner || h.missing) ? h : null
-    const label = [
+    const label = words ? [words.tooth(tooth), planned ? (planned.mark === 'extraction' ? words.extraction : words.planned) : null].filter(Boolean).join(', ') : [
       toothLabel(tooth, s, selected),
       planned ? (planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')) : null,
       historyLabel(earlier ?? undefined),
@@ -157,18 +160,18 @@ export function SquareChart({ kase: today, colors: todayColors, selection, ancho
       style={minWidth ? { minWidth } : undefined}>
       <div className="flex items-center justify-between text-xs font-semibold text-slate-500 mb-1" aria-hidden="true">
         <span>{mirror ? sides?.left ?? t('caseChart.left') : sides?.right ?? t('caseChart.right')}</span>
-        <span>{t('wizard.upperJaw')}</span>
+        <span>{upperJaw}</span>
         <span>{mirror ? sides?.right ?? t('caseChart.right') : sides?.left ?? t('caseChart.left')}</span>
       </div>
-      <div role="group" aria-label={t('wizard.upperJaw')} className={rowGrid} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, paddingBottom: CURVE + 8 }}>
+      <div role="group" aria-label={upperJaw} className={rowGrid} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, paddingBottom: CURVE + 8 }}>
         {upper.map((tooth, i) => renderTooth(tooth, i, upper, true))}
       </div>
       <div className="border-t border-dashed border-pink-200 my-2" aria-hidden="true" />
-      <div role="group" aria-label={t('wizard.lowerJaw')} className={rowGrid} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, paddingTop: CURVE + 8 }}>
+      <div role="group" aria-label={lowerJaw} className={rowGrid} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, paddingTop: CURVE + 8 }}>
         {lower.map((tooth, i) => renderTooth(tooth, i, lower, false))}
       </div>
       <div className="flex items-center justify-center text-xs font-semibold text-slate-500 mt-1" aria-hidden="true">
-        <span>{t('wizard.lowerJaw')}</span>
+        <span>{lowerJaw}</span>
       </div>
     </div>
     </div>

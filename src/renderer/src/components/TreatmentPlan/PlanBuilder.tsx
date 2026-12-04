@@ -468,9 +468,10 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   }
   chooseRef.current = id => { if (id !== chosen) void choose(id) }
   /** Each option's mouth map as the PDF and the second screen show it (an SVG document), in the options' order. */
-  const optionMaps = () => draft.options.map((o, i) => mouthMapSvg(todayMouth.kase, todayMouth.colors, {
+  /** Each option's map as a picture: the PDF's (as it was), and the second screen's with the sides in the plan's language. */
+  const optionMaps = (sides?: { right: string; left: string }) => draft.options.map((o, i) => mouthMapSvg(todayMouth.kase, todayMouth.colors, {
     chart: chartTeeth(toothChart, { items: [...todayMouth.kase.items, ...layers[i].kase.items], missing: todayMouth.kase.missing }),
-    plan: layers[i], width: 360,
+    plan: layers[i], width: 360, sides,
   }))
   /** The chosen option's saved visits and schedule, for the PDF (release 3); none before the plan is split. */
   const pdfSchedule = (): PlanPdfSchedule | null => {
@@ -555,7 +556,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           <SecondScreen planId={draft.id} dialog={screenDialog} onCloseDialog={() => setScreenDialog(false)}
             onStopped={() => { setScreenAsked(false); setScreenDialog(false) }} onChosen={id => chooseRef.current(id)}
             smileAsks={draft.options.map(o => smileAskOf(o, 320))}
-            input={{ lang, doctor: doctorName || null, views: optionsProps.views, maps: optionMaps(), deposit, validUntil: shownUntil, chosenId: chosen, theme: currentTheme() }} />
+            input={{ lang, doctor: doctorName || null, views: optionsProps.views, maps: optionMaps({ right: pt(lang, 'right'), left: pt(lang, 'left') }), deposit, validUntil: shownUntil, chosenId: chosen, theme: currentTheme() }} />
         )}
         {stage === 'kiosk' && (
           <PlanOptions mode="kiosk" {...optionsProps} onChoose={id => void choose(id)} onBack={() => {}} onUnlock={() => setStage('present')} />

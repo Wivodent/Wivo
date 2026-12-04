@@ -27,6 +27,8 @@ export interface MouthMapSvgOptions {
   title?: string
   /** Width in CSS pixels; the height follows. */
   width?: number
+  /** The patient's right and left, written beside the arches (the second screen: in the plan's language). Absent: not written. */
+  sides?: { right: string; left: string }
 }
 
 const esc = (s: string): string =>
@@ -112,6 +114,14 @@ export function mouthMapSvg(today: CaseState, todayColors: Map<string, string>, 
       out.push(`<circle cx="${n1(x)}" cy="${n1(box.cy)}" r="11" fill="${color(planned.color)}" stroke="#ffffff" stroke-width="3" data-plan-mark="surface"/>`)
     }
     out.push(`<text x="${n1(mx(box.lx))}" y="${n1(box.ly)}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="30" font-weight="700" fill="${GROUP_COLOR[toothGroup(fdi)]}">${fdi}</text>`)
+  }
+
+  if (opts.sides) {
+    // As the live map: the patient's right on the left of the picture (on the right when mirrored), at mid-height.
+    const [l, r] = opts.mirror ? [opts.sides.left, opts.sides.right] : [opts.sides.right, opts.sides.left]
+    const side = (x: number, anchor: string, s: string) =>
+      `<text x="${x}" y="${n1(H / 2)}" text-anchor="${anchor}" dominant-baseline="central" font-family="sans-serif" font-size="26" font-weight="600" fill="#64748b" data-map-side>${esc(s)}</text>`
+    out.push(side(12, 'start', l), side(W - 12, 'end', r))
   }
 
   out.push('</svg>')

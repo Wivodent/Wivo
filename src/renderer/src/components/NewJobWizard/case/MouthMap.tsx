@@ -112,7 +112,8 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides: sidesIn, words, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
+  const sides = words ?? sidesIn
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictures = useRef(new Map<string, HTMLImageElement>())
@@ -415,8 +416,8 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
           })}
         </svg>
 
-        <div role="group" aria-label={t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>
-        <div role="group" aria-label={t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
+        <div role="group" aria-label={words?.upperJaw ?? t('wizard.upperJaw')}>{chart.upper.map(renderButton)}</div>
+        <div role="group" aria-label={words?.lowerJaw ?? t('wizard.lowerJaw')}>{chart.lower.map(renderButton)}</div>
 
         {/* Over the buttons, only the bar's line itself takes a press: Edit bar. */}
         {onBar && !readOnly && !disabled && bars.length > 0 && (
@@ -458,7 +459,7 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
     const clip = `polygon(${box.poly.map(([u, v]) => `${((mirror ? 1 - u : u) * 100).toFixed(1)}% ${(v * 100).toFixed(1)}%`).join(', ')})`
     const planned = layer?.marks.get(fdi)
     const before = historyLabel(earlier(fdi) ?? undefined)
-    const label = [
+    const label = words ? [words.tooth(fdi), planned ? (planned.mark === 'extraction' ? words.extraction : words.planned) : null].filter(Boolean).join(', ') : [
       toothLabel(fdi, s, selection.includes(fdi)),
       planned ? (planned.mark === 'extraction' ? t('plan.mapExtraction') : t('plan.mapPlanned')) : null,
       before,

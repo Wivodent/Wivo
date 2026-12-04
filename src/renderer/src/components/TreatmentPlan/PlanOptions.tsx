@@ -36,7 +36,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay, QrCode, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
 import { chartTeeth, type CaseState } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
-import { PLAN_LANG_NAMES, patientDoctor, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
+import { PLAN_LANG_NAMES, patientDoctor, patientMapWords, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import { DiscountField } from './DiscountField'
 import type { PlanLayer } from '../NewJobWizard/case/chartModel'
@@ -296,7 +296,7 @@ function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoo
       </div>
       <div className="mx-auto w-full max-w-[330px]" aria-label={pt(L, 'mapOf', { label: v.label })}>
         <CaseChart kase={today.kase} colors={today.colors} selection={[]} anchor={null} activeId={null} mirror={false} chart={chart}
-          minWidth={240} noGroupLegend readOnly plan={layer ?? null} sides={{ right: pt(L, 'right'), left: pt(L, 'left') }}
+          minWidth={240} noGroupLegend readOnly plan={layer ?? null} words={patientMapWords(L)}
           onTooth={() => {}} onSweep={() => {}} onMenu={() => {}} />
       </div>
       {smile && (

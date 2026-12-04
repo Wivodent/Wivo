@@ -22,6 +22,7 @@ export const PATIENT_TEXT_KEYS = [
   'total', 'discountIncluded', 'monthly', 'choose', 'chooseThis', 'chosen', 'deposit', 'validUntil',
   'vatIncluded', 'vatAdded', 'vatNotIncluded', 'upperJaw', 'lowerJaw', 'bothJaws', 'noItems',
   'pdfTitle', 'patient', 'date', 'doctorLabel', 'version', 'noteFromDoctor', 'mapLegend', 'mapOf', 'language', 'right', 'left',
+  'toothN', 'mapPlanned', 'mapExtraction',
   'visitsTitle', 'visitN', 'scheduleTitle', 'depositRow', 'payAtVisit', 'payAllAtOnce', 'instalmentN',
   // The second screen (sql/202): the device's own words, in the plan's language.
   'screenOpening', 'screenGone', 'screenOffline',
@@ -63,6 +64,10 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Language',
     right: 'Right',
     left: 'Left',
+    // The mouth map's words (Kevin 2026-12-04, (b)): in Present mode and on the second screen, the plan's language.
+    toothN: 'Tooth {n}',
+    mapPlanned: 'planned',
+    mapExtraction: 'to be removed',
     visitsTitle: 'Your visits, option {label}',
     visitN: 'Visit {n}',
     scheduleTitle: 'How you pay',
@@ -108,6 +113,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Keel',
     right: 'Parem',
     left: 'Vasak',
+    toothN: 'Hammas {n}',
+    mapPlanned: 'plaanis',
+    mapExtraction: 'eemaldatakse',
     visitsTitle: 'Teie visiidid, variant {label}',
     visitN: 'Visiit {n}',
     scheduleTitle: 'Kuidas te maksate',
@@ -153,6 +161,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Язык',
     right: 'Справа',
     left: 'Слева',
+    toothN: 'Зуб {n}',
+    mapPlanned: 'запланировано',
+    mapExtraction: 'будет удалён',
     visitsTitle: 'Ваши визиты, вариант {label}',
     visitN: 'Визит {n}',
     scheduleTitle: 'Как вы платите',
@@ -198,6 +209,9 @@ export const PATIENT_TEXT: Record<PlanLang, Record<PatientTextKey, string>> = {
     language: 'Valoda',
     right: 'Labā',
     left: 'Kreisā',
+    toothN: 'Zobs {n}',
+    mapPlanned: 'plānots',
+    mapExtraction: 'tiks izņemts',
     visitsTitle: 'Jūsu vizītes, variants {label}',
     visitN: 'Vizīte {n}',
     scheduleTitle: 'Kā jūs maksājat',
@@ -236,4 +250,22 @@ export function planDate(lang: PlanLang, day: string | null | undefined): string
   const d = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(day + 'T12:00:00Z') : new Date(day)
   if (Number.isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat(LOCALE[lang], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d)
+}
+
+/** The mouth map's words in the plan's language (Present mode, the second screen; Kevin 2026-12-04, (b)). */
+export interface MapWords {
+  right: string
+  left: string
+  upperJaw: string
+  lowerJaw: string
+  tooth: (n: number) => string
+  planned: string
+  extraction: string
+}
+
+export function patientMapWords(lang: PlanLang): MapWords {
+  return {
+    right: pt(lang, 'right'), left: pt(lang, 'left'), upperJaw: pt(lang, 'upperJaw'), lowerJaw: pt(lang, 'lowerJaw'),
+    tooth: n => pt(lang, 'toothN', { n }), planned: pt(lang, 'mapPlanned'), extraction: pt(lang, 'mapExtraction'),
+  }
 }
