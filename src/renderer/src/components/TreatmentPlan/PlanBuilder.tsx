@@ -30,7 +30,7 @@ import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, missingPatientNames, offeredInPlans, optionTotals,
+  OPTION_LABELS, clampDiscountPct, estimateOption, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
   barKeyOf, isBarItem, ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
 import { useLabHints } from '../../hooks/usePlanLabHints'
@@ -294,6 +294,11 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
 
   const totals = option ? optionTotals(option) : { treatment: 0, discount: 0, total: 0 }
   const estimate = option ? estimateOption(option.items, services, settings, localDay(now), priceList.data?.closed ?? []) : null
+  /** D2 (b): a visit item the automatic split puts at a treatment's visit: "Already included in <treatment>". */
+  const includedIn = option
+    ? new Map(includedVisitWarningsOfSplit(splitIntoVisits(option.items, services, settings, localDay(now), priceList.data?.closed ?? []), option.items, services)
+      .map(w => [w.itemId, option.items.find(i => i.id === w.inItemId)?.names.nimi ?? byId.get(w.inServiceId)?.nimi ?? '']))
+    : new Map<string, string>()
 
   // ── Step 2: the options for the patient (8.3) and the PDF (8.6) ───────────
   const planRow = plans.data?.plans.find(p => p.id === draft.id)
@@ -661,6 +666,11 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
                             i.price_override !== null ? t('plan.priceChanged') : i.qty > 1 ? `${i.qty} × ${eur(i.unit_price)}` : null,
                           ].filter(Boolean).join(' · ')}
                         </span>
+                        {includedIn.has(i.id) && (
+                          <span className="mt-0.5 flex items-center gap-1 text-xs text-amber-800 dark:text-amber-200" data-plan-included>
+                            <AlertTriangle size={12} aria-hidden="true" /> {t('plan.alreadyIncluded', { service: includedIn.get(i.id) ?? '' })}
+                          </span>
+                        )}
                       </button>
                     </li>
                   )

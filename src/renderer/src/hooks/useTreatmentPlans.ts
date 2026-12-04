@@ -196,6 +196,8 @@ const PAYMENT_COLUMNS = 'id, org_id, plan_id, seq, kind, plan_visit_id, due, amo
 /** sql/193's columns: asked for first, and left out on a database before it. */
 const VISIT_EXTRAS = ', visit_type'
 const STEP_EXTRAS = ', pay_pct, wait_unit, wait_n'
+/** sql/198's: the online booking fee credited on a row. */
+const PAYMENT_EXTRAS = ', fee_applied'
 /** A column the database does not have (a database before the migration that adds it). */
 export const noColumn = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === '42703' || e.code === 'PGRST204')
 
@@ -214,9 +216,10 @@ export function usePlanBoardRows(planId: string | null, enabled = true) {
       let [visits, steps, payments, snapshots] = await Promise.all([
         ask('treatment_plan_visits', VISIT_COLUMNS + VISIT_EXTRAS, 'seq'),
         ask('treatment_plan_steps', STEP_COLUMNS + STEP_EXTRAS),
-        ask('treatment_plan_payments', PAYMENT_COLUMNS, 'seq'),
+        ask('treatment_plan_payments', PAYMENT_COLUMNS + PAYMENT_EXTRAS, 'seq'),
         ask('treatment_plan_snapshots', 'id, kind, sha256, created_at', 'created_at'),
       ])
+      if (noColumn(payments.error)) payments = await ask('treatment_plan_payments', PAYMENT_COLUMNS, 'seq')
       if (noColumn(visits.error) || noColumn(steps.error)) {
         extras = false
         ;[visits, steps] = await Promise.all([ask('treatment_plan_visits', VISIT_COLUMNS, 'seq'), ask('treatment_plan_steps', STEP_COLUMNS)])
@@ -309,6 +312,8 @@ export interface AcceptResult {
   deposit_moved: boolean
   payment_plan: string | null
   old_visits: { id: string; algus: string }[]
+  /** sql/198: the online booking fee credited against the first payment; absent before it. */
+  booking_fee?: number
 }
 
 function afterPlanChange(qc: ReturnType<typeof useQueryClient>, planId: string, patientId: string): void {
@@ -352,6 +357,29 @@ export function useNewPlanVersion() {
       return data as string
     },
     onSettled: (_r, _e, a) => { void qc.invalidateQueries({ queryKey: patientPlansKey(a.patientId) }) },
+  })
+}
+
+/**
+ * The online booking fee (Montonio) this patient paid for visit 1 of one of
+ * the option's treatments, not credited to another plan yet (sql/198, D2):
+ * accepting credits it against the first payment. Null: none, or a database
+ * before 198.
+ */
+export function usePlanBookingFee(planId: string | null, optionId: string | null, enabled = true) {
+  return useQuery<{ amount: number; paidAt: string | null; serviceId: string | null } | null>({
+    queryKey: ['plan_booking_fee', planId, optionId],
+    enabled: enabled && !!planId && !!optionId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('plan_booking_fee', { p_plan: planId, p_option: optionId })
+      if (error || !data || typeof data !== 'object') return null
+      const d = data as { amount?: unknown; paid_at?: unknown; service_id?: unknown }
+      const amount = Number(d.amount)
+      return Number.isFinite(amount) && amount > 0
+        ? { amount, paidAt: typeof d.paid_at === 'string' ? d.paid_at : null, serviceId: typeof d.service_id === 'string' ? d.service_id : null }
+        : null
+    },
   })
 }
 

@@ -40,6 +40,8 @@ export interface PlanAcceptProps {
   deposit: number
   /** The deposit moved from the version before (its invoice stays): no new deposit. */
   depositMoved: boolean
+  /** D2 (sql/198): the online booking fee credited against the deposit; the rest is received here. */
+  bookingFee?: { amount: number; paidAt: string | null } | null
   /** Edit payments: the deposit's payment can be recorded here. */
   canPay: boolean
   depositReceived: boolean
@@ -80,14 +82,14 @@ export function PlanAccept(p: PlanAcceptProps) {
           </span>
         </li>
         <li className="flex items-start gap-2 text-sm" data-plan-check-deposit>
-          {p.depositMoved || p.deposit <= 0
-            ? <><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /><span className="text-ink">{p.depositMoved ? t('plan.depositMoved') : t('plan.noDeposit')}</span></>
+          {p.depositMoved || p.deposit - (p.bookingFee?.amount ?? 0) <= 0
+            ? <><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /><span className="text-ink">{p.depositMoved ? t('plan.depositMoved') : p.deposit > 0 ? t('plan.depositByBookingFee', { amount: eur(p.deposit) }) : t('plan.noDeposit')}</span></>
             : p.canPay
               ? (
                 <span className="flex flex-wrap items-center gap-2">
                   <label className="flex items-center gap-2 text-ink">
                     <input type="checkbox" checked={p.depositReceived} onChange={e => p.onDepositReceived(e.target.checked)} />
-                    {t('plan.depositReceived', { amount: eur(p.deposit) })}
+                    {t('plan.depositReceived', { amount: eur(Math.max(p.deposit - (p.bookingFee?.amount ?? 0), 0)) })}
                   </label>
                   {p.depositReceived && (
                     <select className="input w-auto py-1 text-sm" value={p.method} onChange={e => p.onMethod(e.target.value as PaymentMethod)} aria-label={t('plan.depositMethod')}>
@@ -97,7 +99,10 @@ export function PlanAccept(p: PlanAcceptProps) {
                   {!p.depositReceived && <span className="block w-full text-xs text-ink-muted">{t('plan.depositInvoicedOnly')}</span>}
                 </span>
               )
-              : <><Circle size={16} className="mt-0.5 shrink-0 text-ink-faint" aria-hidden="true" /><span className="text-ink-soft">{t('plan.depositReception', { amount: eur(p.deposit) })}</span></>}
+              : <><Circle size={16} className="mt-0.5 shrink-0 text-ink-faint" aria-hidden="true" /><span className="text-ink-soft">{t('plan.depositReception', { amount: eur(Math.max(p.deposit - (p.bookingFee?.amount ?? 0), 0)) })}</span></>}
+          {p.bookingFee && p.bookingFee.amount > 0 && !p.depositMoved && (
+            <span className="block w-full pl-6 text-xs text-ink-muted" data-plan-accept-fee>{t('plan.bookingFeeOnDeposit', { amount: eur(p.bookingFee.amount) })}</span>
+          )}
         </li>
         <li className="flex items-start gap-2 text-sm" data-plan-check-agreed>
           <label className="flex items-start gap-2 font-semibold text-ink">
@@ -137,6 +142,7 @@ function Accepted(p: PlanAcceptProps & { result: AcceptResult }) {
             : r.deposit_paid ? t('plan.depositPaid', { number: r.deposit_number ?? '' }) : t('plan.depositOpen', { number: r.deposit_number ?? '' })}</li>
         )}
         {r.payment_plan && <li>{t('plan.instalmentsMade')}</li>}
+        {(r.booking_fee ?? 0) > 0 && <li>{t('plan.bookingFeeCredited', { amount: eur(r.booking_fee!) })}</li>}
         <li className="break-all text-xs text-ink-muted">{t('plan.acceptedHash', { hash: r.sha256 })}</li>
       </ul>
       <LeftVisits {...p} />

@@ -4,7 +4,8 @@
  * price, share and wait below is the test clinic's own entry.
  */
 import { describe, it, expect } from 'vitest'
-import { PLAN_SETTINGS_DEFAULTS, patientLangsOf, planSettingsOf } from './index'
+import { emptyPublicService, type PublicService, type PublicServicePlan } from '../portal/publicService'
+import { PLAN_SETTINGS_DEFAULTS, includedVisitWarnings, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
 
 describe('Q44, change 3: a missing name only in the clinic\'s patient languages', () => {
   it('reads the stored list, only the four plan languages, in their order', () => {
@@ -28,5 +29,42 @@ describe('T9: accepting with no authenticator code, a PIN after a pause', () => 
     expect(planSettingsOf({ planAcceptCode: 'true' }).planAcceptCode).toBe(false)
     expect(planSettingsOf({ planAcceptCode: true, planIdlePinMin: 0 })).toMatchObject({ planAcceptCode: true, planIdlePinMin: 0 })
     expect(planSettingsOf({ planIdlePinMin: 999 }).planIdlePinMin).toBe(15)
+  })
+})
+
+describe('D2 (b): a separate visit item at a visit of a treatment is "already included"', () => {
+  const plan = (more: Partial<PublicServicePlan>): PublicServicePlan => ({ pakutav: true, kind: 'item', marks: 'none', materjalid: [], ...more })
+  const svc = (id: string, more: Partial<PublicService>): PublicService => ({ ...emptyPublicService(id, 1), nimi: id, ...more })
+  const LIST: PublicService[] = [
+    svc('consult', { raviplaan: plan({}), samm: [{ pealkiri: 'Consultation', liik: 'check', kestusMin: 20 }] }),
+    svc('checkup', { raviplaan: plan({}), samm: [] }),
+    svc('crown', { raviplaan: plan({ kind: 'tooth', marks: 'restoration', restoration: 'crown' }), samm: [{ pealkiri: 'Scan', liik: 'scan', kestusMin: 20 }, { pealkiri: 'Fit', liik: 'fit', kestusMin: 25, ootabLaborit: true }] }),
+    svc('scaling', { raviplaan: plan({}), samm: [{ pealkiri: 'Scaling', liik: 'treatment', kestusMin: 45 }] }),
+  ]
+  const items = [{ id: 'i1', service_id: 'crown' }, { id: 'i2', service_id: 'consult' }, { id: 'i3', service_id: 'checkup' }]
+
+  it('a visit service: no map mark, no job, one check or other step at most', () => {
+    expect(LIST.map(s => [s.id, isVisitService(s)])).toEqual([['consult', true], ['checkup', true], ['crown', false], ['scaling', false]])
+    expect(isVisitService(svc('x', {}))).toBe(false)
+    expect(isVisitService(undefined)).toBe(false)
+  })
+
+  it('named once, with the treatment at the same visit; a visit of its own is no warning', () => {
+    const board = {
+      visits: [{ id: 'b', seq: 2 }, { id: 'a', seq: 1 }, { id: 'c', seq: 3 }],
+      steps: [
+        { itemId: 'i1', visitId: 'a' }, { itemId: 'i2', visitId: 'a' }, { itemId: 'i1', visitId: 'b' }, { itemId: 'i2', visitId: 'b' },
+        { itemId: 'i3', visitId: 'c' }, { itemId: 'gone', visitId: 'c' },
+      ],
+    }
+    expect(includedVisitWarnings(board, items, LIST)).toEqual([{ itemId: 'i2', inItemId: 'i1', inServiceId: 'crown' }])
+  })
+
+  it('the builder warns from the automatic split', () => {
+    const its = [{ id: 'i1', service_id: 'crown', teeth: [11], qty: 1, unit_price: 500 }, { id: 'i2', service_id: 'consult', teeth: [], qty: 1, unit_price: 40 }]
+    const split = splitIntoVisits(its as never, LIST, PLAN_SETTINGS_DEFAULTS, '2026-12-14')
+    const together = split.some(v => v.steps.some(s => s.itemId === 'i1') && v.steps.some(s => s.itemId === 'i2'))
+    expect(includedVisitWarningsOfSplit(split, its, LIST).map(w => w.itemId)).toEqual(together ? ['i2'] : [])
+    expect(together).toBe(true)
   })
 })

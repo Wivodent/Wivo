@@ -672,7 +672,7 @@ wivo-2.0-spec.md or an approved plan.
       of this service, that amount is credited against the plan's first
       payment; (b) if the plan also has a separate visit or consultation
       service for the same visits, the builder warns "Already included in
-      <service>". Built in sql/197 (docs/BUILD-LOG.md).
+      <service>". Built: (a) in sql/198, (b) as a warning on the item in the builder and on the visits board (shared/plan/visitFees.ts; docs/BUILD-LOG.md).
 
 43. **A partner's usual lab wait from its own profile** (treatment plan test
     feedback E2)

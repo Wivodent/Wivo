@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3859.
+-- Expected rows: 3870.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -543,6 +543,8 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_title_check', 'CHECK (((title IS NULL) OR (char_length(title) <= 120)))'),
     ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_amount_check', 'CHECK ((amount >= (0)::numeric))'),
     ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_deposit_applied_check', 'CHECK ((deposit_applied >= (0)::numeric))'),
+    ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_fee_applied_check', 'CHECK ((fee_applied >= (0)::numeric))'),
+    ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_fee_request_id_fkey', 'FOREIGN KEY (fee_request_id) REFERENCES visit_requests(id) ON DELETE SET NULL'),
     ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_invoice_id_fkey', 'FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL'),
     ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_kind_check', 'CHECK ((kind = ANY (ARRAY[''deposit''::text, ''visit''::text, ''instalment''::text, ''all''::text])))'),
     ('constraint', 'public.treatment_plan_payments.treatment_plan_payments_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
@@ -956,6 +958,7 @@ with expected(kind, key, def) as (values
     ('default', 'public.treatment_plan_options.sort', '0'),
     ('default', 'public.treatment_plan_payments.created_at', 'now()'),
     ('default', 'public.treatment_plan_payments.deposit_applied', '0'),
+    ('default', 'public.treatment_plan_payments.fee_applied', '0'),
     ('default', 'public.treatment_plan_payments.id', 'gen_random_uuid()'),
     ('default', 'public.treatment_plan_snapshots.created_at', 'now()'),
     ('default', 'public.treatment_plan_snapshots.created_by', 'auth.uid()'),
@@ -1043,7 +1046,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.accept_order_case(p_order uuid, p_template uuid, p_price numeric, p_by uuid, p_flow jsonb, p_item_prices jsonb)', 'security definer, volatile, search_path=public, body md5 8ea830e70b7dceef87c90f8fc1252b32'),
     ('function', 'public.accept_order_with_price(p_order uuid, p_template uuid, p_price numeric, p_by uuid)', 'security definer, volatile, search_path=public, body md5 accf93b2518ee685e12d4c4f24ffda20'),
     ('function', 'public.accept_partnership_invite(p_code text, p_share_stock boolean, p_default_visibility text, p_roles text[], p_dpa_reference text)', 'security definer, volatile, search_path=public, body md5 8ffc7a5e76b86d6d5a7d8b9788551cc1'),
-    ('function', 'public.accept_treatment_plan(p_plan uuid, p_option uuid, p_pay_mode text, p_deposit_method text, p_agreed boolean)', 'security definer, volatile, search_path=public, body md5 aaaa1073d18a9036826fce0be02eddc0'),
+    ('function', 'public.accept_treatment_plan(p_plan uuid, p_option uuid, p_pay_mode text, p_deposit_method text, p_agreed boolean)', 'security definer, volatile, search_path=public, body md5 b451fba801c44bd98fcbf10076099864'),
     ('function', 'public.add_adjust_revision(p_job uuid, p_reason text, p_note text)', 'security definer, volatile, search_path=public, body md5 7cda9eaa4492c4d8796de85c64db72b9'),
     ('function', 'public.add_job_note(p_job uuid, p_text text, p_author text)', 'security invoker, volatile, search_path=public, body md5 4c8aa56826487edf90026f4a938f787a'),
     ('function', 'public.add_job_stage(p_job uuid, p_stage text, p_after text, p_task text)', 'security definer, volatile, search_path=public, body md5 a55870df8335b1e9bfaf670c2fbcd47d'),
@@ -1210,7 +1213,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.invoice_line_word(p_lang text, p_word text, p_arg text)', 'security invoker, immutable, search_path=public, body md5 b2ab6037b522be2429903d19640f2bf6'),
     ('function', 'public.invoice_lines_once()', 'security definer, volatile, search_path=public, body md5 35992c037cf328384476cfe0c010a459'),
     ('function', 'public.invoice_lines_touch()', 'security definer, volatile, search_path=public, body md5 6d05ff87d9d8314651ac19bc50db91e9'),
-    ('function', 'public.invoice_plan_payment(p_payment uuid)', 'security definer, volatile, search_path=public, body md5 5e3c08da343950c993563e464cfc5d52'),
+    ('function', 'public.invoice_plan_payment(p_payment uuid)', 'security definer, volatile, search_path=public, body md5 3543a9b978930c965e83a5fcd4f42d42'),
     ('function', 'public.invoice_prefix(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 7aab886c3e29df67c1ced26cd06215fb'),
     ('function', 'public.invoice_recipient_email(p_customer uuid)', 'security definer, stable, search_path=public, body md5 7cdb0cf45ea0d70f7d95bce89e1fb5e1'),
     ('function', 'public.invoice_send_prepare(p_invoice uuid)', 'security definer, stable, search_path=public, body md5 94d814f426be2b5dbab7d4ea49565de2'),
@@ -1404,6 +1407,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.pending_notification_emails(p_limit integer)', 'security definer, stable, search_path=public, body md5 bf21287de2b6521bc565b87686652ffd'),
     ('function', 'public.pending_pushes(p_limit integer)', 'security definer, stable, search_path=public, body md5 5ab133e18c3cfaae46e4bf978caac4f4'),
     ('function', 'public.personal_code_pattern()', 'security invoker, immutable, search_path=public, body md5 af5b58d1106153b02f61b20d2ca0e289'),
+    ('function', 'public.plan_booking_fee(p_plan uuid, p_option uuid)', 'security definer, stable, search_path=public, body md5 f2124173e124964e6f2f0d3a15e6273e'),
     ('function', 'public.platform_approve_partnership(p_id uuid)', 'security definer, volatile, search_path=public, body md5 39c2cae7dae0bd98ccb64a1beb06163a'),
     ('function', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid)', 'security definer, volatile, search_path=public, body md5 512016df9c12168a029cec9d6217bd73'),
     ('function', 'public.post_job_message(p_job uuid, p_body text, p_is_question boolean, p_file uuid, p_stage uuid, p_mentions uuid[])', 'security definer, volatile, search_path=public, body md5 4e6911baa17ea8f58fb9da1b56d4f42b'),
@@ -1533,6 +1537,8 @@ with expected(kind, key, def) as (values
     ('function', 'public.tooth_count(p_list text)', 'security invoker, immutable, search_path=public, body md5 abf030ee1b2cf8fe3499eb3e5a14c861'),
     ('function', 'public.tooth_history_guard()', 'security definer, volatile, search_path=public, body md5 2799a4ab65564eb914a5ad206129e8bb'),
     ('function', 'public.touch_clinic_settings()', 'security invoker, volatile, search_path=public, body md5 9b1889f56258bf9d6554213c05019c76'),
+    ('function', 'public.treatment_plan_booking_fee_of(p_plan uuid, p_option uuid)', 'security definer, stable, search_path=public, body md5 9c23f9956cb68b2e843e857cdf5cc7e3'),
+    ('function', 'public.treatment_plan_fee_word(p_lang text)', 'security invoker, immutable, search_path=public, body md5 89dca95bbdac34c586f5f50ca6db5000'),
     ('function', 'public.treatment_plan_frozen(p_status text)', 'security invoker, immutable, search_path=public, body md5 1afe373a7d2d86f9e4f5ac81883dd2ed'),
     ('function', 'public.treatment_plan_invoice_terms(p_org uuid)', 'security definer, stable, search_path=public, body md5 65a08b3f2677ade9a0565e8d23f197b4'),
     ('function', 'public.treatment_plan_items_guard()', 'security definer, volatile, search_path=public, body md5 f0f3f19a4ff0f45cfd039e59b10729e8'),
@@ -2293,6 +2299,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.personal_code_pattern() to authenticated', 'EXECUTE'),
     ('grant', 'public.personal_code_pattern() to service_role', 'EXECUTE'),
     ('grant', 'public.pin_unlock_tries to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
+    ('grant', 'public.plan_booking_fee(p_plan uuid, p_option uuid) to authenticated', 'EXECUTE'),
+    ('grant', 'public.plan_booking_fee(p_plan uuid, p_option uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.platform_approve_partnership(p_id uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.post_job_comment(p_job uuid, p_body text, p_is_question boolean, p_file uuid) to service_role', 'EXECUTE'),
@@ -2562,6 +2570,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.touch_clinic_settings() to anon', 'EXECUTE'),
     ('grant', 'public.touch_clinic_settings() to authenticated', 'EXECUTE'),
     ('grant', 'public.touch_clinic_settings() to service_role', 'EXECUTE'),
+    ('grant', 'public.treatment_plan_booking_fee_of(p_plan uuid, p_option uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.treatment_plan_fee_word(p_lang text) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_frozen(p_status text) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_invoice_terms(p_org uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_items to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
@@ -3253,6 +3263,7 @@ with expected(kind, key, def) as (values
     ('not null', 'public.treatment_plan_payments.amount', 'not null'),
     ('not null', 'public.treatment_plan_payments.created_at', 'not null'),
     ('not null', 'public.treatment_plan_payments.deposit_applied', 'not null'),
+    ('not null', 'public.treatment_plan_payments.fee_applied', 'not null'),
     ('not null', 'public.treatment_plan_payments.id', 'not null'),
     ('not null', 'public.treatment_plan_payments.kind', 'not null'),
     ('not null', 'public.treatment_plan_payments.org_id', 'not null'),

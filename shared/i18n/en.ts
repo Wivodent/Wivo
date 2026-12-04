@@ -7009,6 +7009,13 @@ export const en = {
   'plan.idleLocked': "This screen was idle: enter a 4-digit PIN to go on.",
   'plan.cancelCodeTitle': "Cancel a plan with payments",
   'plan.cancelCodeExplain': "The patient has paid on this plan. Enter a code from your authenticator app to cancel it.",
+  'plan.bookingFeeCredit': "The patient paid an online booking fee of {amount} on {date}. Accepting credits it against the first payment.",
+  'plan.bookingFeeCreditNoDate': "The patient paid an online booking fee of {amount}. Accepting credits it against the first payment.",
+  'plan.inclBookingFee': "Incl. the online booking fee already paid, {amount}",
+  'plan.bookingFeeOnDeposit': "The online booking fee of {amount} the patient paid is taken off the deposit.",
+  'plan.depositByBookingFee': "Deposit of {amount} paid by the online booking fee",
+  'plan.bookingFeeCredited': "Online booking fee of {amount} credited against the first payment",
+  'plan.alreadyIncluded': "Already included in {service}",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

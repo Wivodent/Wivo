@@ -86,6 +86,10 @@ export interface PlanVisitsProps {
   deposit: number
   /** The deposit moved from the version before (9.3): not changed here. */
   depositMoved: boolean
+  /** D2 (sql/198): the online booking fee the patient paid, credited against the first payment on accepting. */
+  bookingFee?: { amount: number; paidAt: string | null } | null
+  /** D2 (b): visit items already included in a treatment at the same visit, by item: the treatment's name. A warning only. */
+  includedIn?: ReadonlyMap<string, string>
   /** Accepted, or no treatment_plans.write: nothing moves. */
   readOnly: boolean
   /** Today, 'YYYY-MM-DD' (+ Visit starts there). */
@@ -161,6 +165,11 @@ export function PlanVisits(p: PlanVisitsProps) {
             <span className="font-semibold">{name}</span>
             {item && item.teeth.length > 0 && <span> · {teethLabel(item.teeth)}</span>}
             <span className="text-ink-muted"> · {s.title || STEP_KIND_LABEL(s.kind)}</span>
+            {p.includedIn?.has(s.itemId) && (
+              <span className="block text-amber-800 dark:text-amber-200" data-plan-included>
+                {t('plan.alreadyIncluded', { service: p.includedIn.get(s.itemId) ?? '' })}
+              </span>
+            )}
           </span>
           {early && (
             <span className="flex shrink-0 items-center gap-0.5 text-amber-700 dark:text-amber-300" title={t('plan.earlyMark')} data-plan-early>
@@ -314,6 +323,13 @@ export function PlanVisits(p: PlanVisitsProps) {
             onChange={e => p.onDeposit(Math.max(0, Number(e.target.value) || 0))} data-plan-deposit />
         </label>
         {p.depositMoved && <p className="text-xs text-ink-muted">{t('plan.depositMovedNote')}</p>}
+        {p.bookingFee && (
+          <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100" data-plan-booking-fee>
+            {p.bookingFee.paidAt
+              ? t('plan.bookingFeeCredit', { amount: eur(p.bookingFee.amount), date: dayLabel(p.bookingFee.paidAt.slice(0, 10)) })
+              : t('plan.bookingFeeCreditNoDate', { amount: eur(p.bookingFee.amount) })}
+          </p>
+        )}
         {p.payMode === 'per_visit' && <PaidHere board={board} items={p.items} readOnly={p.readOnly} onBoard={p.onBoard} />}
 
         <table className="w-full text-sm" data-plan-schedule>
@@ -327,6 +343,11 @@ export function PlanVisits(p: PlanVisitsProps) {
                   <td className="py-1.5 pr-2 text-ink">
                     {scheduleWhat(r)}
                     {r.depositApplied > 0 && <span className="block text-xs text-ink-muted">{t('plan.lessDeposit', { amount: eur(r.depositApplied) })}</span>}
+                    {r.kind === 'deposit' && (Number(frozen?.fee_applied ?? 0) > 0 || (!p.frozen && p.bookingFee)) && (
+                      <span className="block text-xs text-ink-muted" data-plan-fee-row>
+                        {t('plan.inclBookingFee', { amount: eur(Math.min(r.amount, Number(frozen?.fee_applied ?? p.bookingFee?.amount ?? 0))) })}
+                      </span>
+                    )}
                     {p.frozen && frozen && (
                       frozen.invoice_id
                         ? <span className="block text-xs text-ink-muted"><Receipt size={11} className="inline" /> {invoiceNo ? t('plan.invoicedNo', { number: invoiceNo }) : t('plan.invoiced')}</span>

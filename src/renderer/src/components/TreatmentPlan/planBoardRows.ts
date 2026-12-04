@@ -29,6 +29,8 @@ export interface PlanStepRow {
 export interface PlanPaymentRow {
   id: string; org_id: string; plan_id: string; seq: number; kind: 'deposit' | 'visit' | 'instalment' | 'all'
   plan_visit_id: string | null; due: string | null; amount: number | string; deposit_applied: number | string; invoice_id: string | null
+  /** sql/198: the online booking fee credited on this row (the deposit's); absent before it. */
+  fee_applied?: number | string
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0')

@@ -311,3 +311,27 @@ describe('test feedback D1, E1, E2, E3 on the board', () => {
     expect(text(html)).toContain(t('plan.labHintSteps', { n: 6 }))
   })
 })
+
+describe('D2 (sql/198): the online booking fee on the board and at Accept', () => {
+  const fee = { amount: 60, paidAt: '2026-11-20T10:00:00Z' }
+  it('the board says the fee is credited and that the deposit includes it', () => {
+    const words = text(renderToStaticMarkup(<PlanVisits {...visitsProps({ bookingFee: fee })} />))
+    expect(words).toContain(t('plan.inclBookingFee', { amount: '60 €' }))
+    expect(renderToStaticMarkup(<PlanVisits {...visitsProps({ bookingFee: fee })} />)).toContain('data-plan-booking-fee')
+    expect(renderToStaticMarkup(<PlanVisits {...visitsProps()} />)).not.toContain('data-plan-booking-fee')
+  })
+  it('Accept asks only for the rest of the deposit; a fee that covers it ticks the line', () => {
+    const words = text(renderToStaticMarkup(<PlanAccept {...acceptProps({ bookingFee: fee })} />))
+    expect(words).toContain(t('plan.depositReceived', { amount: '440 €' }))
+    expect(words).toContain(t('plan.bookingFeeOnDeposit', { amount: '60 €' }))
+    const covered = text(renderToStaticMarkup(<PlanAccept {...acceptProps({ deposit: 60, bookingFee: fee })} />))
+    expect(covered).toContain(t('plan.depositByBookingFee', { amount: '60 €' }))
+    const done = text(renderToStaticMarkup(<PlanAccept {...acceptProps({ result: { visits_booked: 4, sha256: 'abc', booking_fee: 60 } as never })} />))
+    expect(done).toContain(t('plan.bookingFeeCredited', { amount: '60 €' }))
+  })
+  it('a visit item at the visit of a treatment is marked "already included"', () => {
+    const first = BOARD.steps[0].itemId
+    const html = renderToStaticMarkup(<PlanVisits {...visitsProps({ includedIn: new Map([[first, 'Crown']]) })} />)
+    expect(text(html)).toContain(t('plan.alreadyIncluded', { service: 'Crown' }))
+  })
+})

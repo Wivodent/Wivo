@@ -4175,4 +4175,11 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.idleLocked': "Экран был неактивен: введите 4-значный PIN, чтобы продолжить.",
   'plan.cancelCodeTitle': "Отмена плана с оплатами",
   'plan.cancelCodeExplain': "Пациент уже платил по этому плану. Введите код из приложения аутентификации, чтобы отменить его.",
+  'plan.bookingFeeCredit': "Пациент оплатил {date} онлайн-сбор за бронирование {amount}. При принятии он засчитывается в первый платёж.",
+  'plan.bookingFeeCreditNoDate': "Пациент оплатил онлайн-сбор за бронирование {amount}. При принятии он засчитывается в первый платёж.",
+  'plan.inclBookingFee': "Вкл. уже оплаченный онлайн-сбор за бронирование {amount}",
+  'plan.bookingFeeOnDeposit': "Оплаченный пациентом онлайн-сбор за бронирование {amount} вычитается из предоплаты.",
+  'plan.depositByBookingFee': "Предоплата {amount} оплачена онлайн-сбором за бронирование",
+  'plan.bookingFeeCredited': "Онлайн-сбор за бронирование {amount} засчитан в первый платёж",
+  'plan.alreadyIncluded': "Уже входит в: {service}",
 }

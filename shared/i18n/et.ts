@@ -6994,4 +6994,11 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.idleLocked': "See vaade oli jõude: jätkamiseks sisestage 4-kohaline PIN.",
   'plan.cancelCodeTitle': "Makstud plaani tühistamine",
   'plan.cancelCodeExplain': "Patsient on selle plaani eest maksnud. Tühistamiseks sisestage autentimisrakenduse kood.",
+  'plan.bookingFeeCredit': "Patsient maksis {date} veebis broneerimistasu {amount}. Kinnitamisel arvestatakse see esimesest maksest maha.",
+  'plan.bookingFeeCreditNoDate': "Patsient maksis veebis broneerimistasu {amount}. Kinnitamisel arvestatakse see esimesest maksest maha.",
+  'plan.inclBookingFee': "Sh juba makstud veebibroneerimise tasu {amount}",
+  'plan.bookingFeeOnDeposit': "Patsiendi makstud veebibroneerimise tasu {amount} arvestatakse ettemaksust maha.",
+  'plan.depositByBookingFee': "Ettemaks {amount} on makstud veebibroneerimise tasuga",
+  'plan.bookingFeeCredited': "Veebibroneerimise tasu {amount} arvestati esimesest maksest maha",
+  'plan.alreadyIncluded': "Sisaldub juba: {service}",
 }

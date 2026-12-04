@@ -20,7 +20,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
-  addDays, boardFromSplit, boardProblems, localDay, ordered, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
+  addDays, boardFromSplit, boardProblems, includedVisitWarnings, localDay, ordered, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
   leftToPay, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
 } from '@shared/plan'
 import type { PublicService } from '@shared/portal/publicService'
@@ -31,7 +31,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useHoldRestart } from '../../lib/restartGuard'
 import {
   PlansNotAvailable, useAcceptPlan, useCancelBookedVisits, useCancelPlan, useInvoicePlanPayment, useNewPlanVersion,
-  usePlanBoardRows, usePlanInvoices, usePlanJobCodes, useReschedulePlan, useSavePlanBoard, type AcceptResult,
+  usePlanBoardRows, usePlanBookingFee, usePlanInvoices, usePlanJobCodes, useReschedulePlan, useSavePlanBoard, type AcceptResult,
 } from '../../hooks/useTreatmentPlans'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
 import { useIdle } from '../../lib/useIdle'
@@ -133,6 +133,9 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const options = draft.options.filter(o => o.items.length > 0)
   const [optionId, setOptionId] = useState<string>(() => chosenId ?? planRow?.chosen_option_id ?? options[0]?.id ?? draft.options[0]?.id ?? '')
   const option = draft.options.find(o => o.id === optionId) ?? draft.options[0]
+  // D2 (sql/198): an online booking fee the patient paid for one of these treatments counts as deposit already paid.
+  const bookingFee = usePlanBookingFee(draft.id, option?.id ?? null, editable).data ?? null
+  const fee = bookingFee?.amount ?? 0
   const [board, setBoard] = useState<VisitBoard | null>(null)
   const [base, setBase] = useState<string>('')
   const [payMode, setPayMode] = useState<PayMode>(planRow?.pay_mode ?? 'per_visit')
@@ -190,12 +193,18 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const schedule = useMemo<PaymentSchedule | null>(() => {
     if (!board || !option) return null
     if (!editable) return frozenSchedule(frozenRows, board)
-    return paymentSchedule(option, splitOf(board), payMode, depositMoved ? Number(planRow?.deposit ?? 0) : deposit, settings)
-  }, [board, option, editable, frozenRows, payMode, deposit, depositMoved, planRow?.deposit, settings])
-  const allAtOnce = board && option ? paymentSchedule(option, splitOf(board), 'all_at_once', deposit, settings).total : 0
+    return paymentSchedule(option, splitOf(board), payMode, depositMoved ? Number(planRow?.deposit ?? 0) : Math.max(deposit, fee), settings)
+  }, [board, option, editable, frozenRows, payMode, deposit, depositMoved, planRow?.deposit, settings, fee])
+  const allAtOnce = board && option ? paymentSchedule(option, splitOf(board), 'all_at_once', Math.max(deposit, fee), settings).total : 0
 
   // E2: the usual lab wait, by the item's maker (a partner's past jobs, else the work type's step times here).
   const byService = useMemo(() => new Map(services.map(x => [x.id, x])), [services])
+  /** D2 (b): a visit item at a visit where a treatment of the plan is done: "Already included in <treatment>". */
+  const includedIn = useMemo(() => {
+    const items = option?.items ?? []
+    const nameOf = new Map(items.map(i => [i.id, i.names.nimi]))
+    return new Map((board ? includedVisitWarnings(board, items, services) : []).map(w => [w.itemId, nameOf.get(w.inItemId) ?? '']))
+  }, [board, option, services])
   const labItems = (option?.items ?? []).filter(i => !!byService.get(i.service_id)?.raviplaan?.restoration)
   const hints = useLabHints(
     labItems.filter(i => i.made_by !== 'partner').map(i => byService.get(i.service_id)?.raviplaan?.workType ?? ''),
@@ -391,7 +400,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
         {stage === 'accept' && canEdit || result
           ? (
             <PlanAccept optionLabel={option.label} total={schedule.total} payModeLabel={PAY_MODE_LABEL(payMode)} visits={board.visits.length}
-              presented={presented} deposit={depositMoved ? Number(planRow?.deposit ?? 0) : Math.min(deposit, schedule.total)} depositMoved={depositMoved}
+              presented={presented} deposit={depositMoved ? Number(planRow?.deposit ?? 0) : Math.min(Math.max(deposit, fee), schedule.total)} depositMoved={depositMoved}
+              bookingFee={depositMoved || !bookingFee ? null : { amount: Math.min(fee, schedule.total), paidAt: bookingFee.paidAt }}
               canPay={canPay} depositReceived={depositReceived} onDepositReceived={setDepositReceived} method={method} onMethod={setMethod}
               agreed={agreed} onAgreed={setAgreed} problems={problems} busy={accept.isPending || save.isPending || cancelVisits.isPending} error={null}
               onAccept={() => void doAccept()} result={result} leftVisits={leftVisits} canCancelVisits={perms.can('visits.write')}
@@ -402,6 +412,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               labHint={labHintOf}
               instalmentMonths={settings.planInstalments} payAllPct={settings.planPayAllDiscountPct} allAtOnceTotal={allAtOnce}
               deposit={depositMoved ? Number(planRow?.deposit ?? 0) : deposit} depositMoved={depositMoved} readOnly={!canEdit} today={today} newId={newId}
+              bookingFee={depositMoved || !bookingFee ? null : bookingFee}
+              includedIn={includedIn}
               onBoard={setBoard} onAutoSplit={() => setBoard(split(board))} onPayMode={setPayMode} onDeposit={setDeposit}
               onDayFocus={setDayAsked} dayInfo={dayAsked ? { day: dayAsked, loading: day.isLoading, visits: day.data ?? [] } : null}
               frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, instalmentsHere: !planRow?.payment_plan_id, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }}
