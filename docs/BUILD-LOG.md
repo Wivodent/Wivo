@@ -3215,3 +3215,119 @@ Settings/serviceEditor.test.tsx, lib/barPerImplant.test.tsx.
 7. Settings -> Prices: a framework type -> Priced -> Per implant. A job with
    an implant bridge (2 implants) and crowns on one bar: the bar is
    2 x its price. As a Network client: the estimate and "/ implant" agree.
+
+---
+
+## Treatment plans, round 2: decisions 41–44, test findings T1–T9, smile preview v1, themes (2026-12-04)
+
+One commit per part on `testing`, 0df4793 to the commit with this entry:
+Q41–44 recorded and public-booking's `verify_jwt` (0df4793), the kiosk
+unlocked by a colleague's PIN (8fc9975), Accept without the authenticator
+code (T9, 71b5162), the booking fee credited (D2, f3d0825), the Latvian list
+(docs/i18n/PLAN-LATVIAN.md, 81bb853), the discount above the maximum (T1,
+01254c7), the buttons after Accept and on navy (T3, T4, 0b028d4), the item
+card (T6, T7, d10a236), the plan's jobs (T5, 1ed091b), the smile preview
+(T8, cf06bcd), the themes (H, d1ab229), the second screen by QR code (T2,
+a40a0af, a965de3).
+
+**Migrations (written, never applied), in this order, on the test copy
+(`jhqyvancrzykxhzwnost`, now at 195) only. Each in its own query in the SQL
+Editor, then `notify pgrst, 'reload schema';` as a separate query, then its
+read-only check (every row `ok = true`):**
+
+1. sql/196_clinic_pin_unlock.sql: any colleague who may write plans unlocks
+   the kiosk (and the idle Accept screen) with their own PIN, audited by
+   name. Check: sql/maintenance/check-clinic-pin-unlock.sql.
+2. sql/197_accept_without_code.sql: Accept needs no authenticator code
+   unless the clinic turns it on; cancelling after a payment and deleting
+   still ask. Check: sql/maintenance/check-accept-without-code.sql.
+3. sql/198_plan_booking_fee.sql: an online booking fee credited against
+   the plan's first payment. Check: sql/maintenance/check-plan-booking-fee.sql.
+4. sql/199_plan_discount_override.sql: the owner or an admin above the
+   clinic's maximum, with a reason, audited. Check:
+   sql/maintenance/check-plan-discount-override.sql.
+5. sql/200_plan_jobs_setup.sql: the bell notice for a plan's job,
+   `plan_jobs()`. Check: sql/maintenance/check-plan-jobs-setup.sql.
+6. sql/201_natural_shade.sql: `patients.natural_shade`. Check:
+   sql/maintenance/check-natural-shade.sql.
+7. sql/202_plan_screens.sql: `plan_screens` (the code's hash only, 2 hours,
+   revocable), the PC's start/push/stop, the device's read/choose (service
+   key only), the audit action `plan_screen`, in the realtime publication.
+   Check: sql/maintenance/check-plan-screens.sql.
+
+**Deploy (test copy only), after migration 7:**
+- `supabase functions deploy plan-screen --no-verify-jwt --project-ref jhqyvancrzykxhzwnost`
+  (new; the patient's device has no token, so the gateway check is off,
+  as in config.toml).
+
+No other function changed in this round. Dentiks is not touched, and
+nothing uses "Set up database updates". After pulling: `npm install` (new
+dependency `qrcode-generator` 2.0.4, MIT, for the QR code).
+
+**The second screen needs the test site built from this `testing`:** the
+QR code opens `https://wivo-test.pages.dev/screen#<code>` in test mode
+(`npm run dev:test`). In plain `npm run dev` it opens main's address, where
+there is no such page.
+
+Tests: 462 files, 5 491 tests green, both typechecks clean. New: sql/test/
+clinicPinUnlock, acceptWithoutCode, planBookingFee, planDiscountOverride,
+planJobsSetup, naturalShade, planScreens (PGlite, each with its read-only
+check); shared/smile, shared/screen; styles/themes (WCAG AA for every
+theme), stores/themeChoice; TreatmentPlan/smile and screen screens;
+supabase/functions/_shared/planScreen.
+
+**Kevin, to decide or know:**
+1. The on-screen mouth map's tooth labels follow the app's language, not
+   the plan's (docs/i18n/PLAN-LATVIAN.md): (a) leave them, or (b) give the
+   map the plan's language in Present mode and on the second screen.
+2. The smile picture's label says "AI-generated illustration, not a shade
+   match" (in all four languages): the one place the wording rule's
+   forbidden words are used, as you asked.
+3. T7: Wivo has no partner price list. A partner's lab cost is the last
+   price it agreed in an earlier job share for that work type.
+4. T5: the job page names its plan as text ("Paid by the patient through
+   plan v2"), not as a link.
+5. The smile's face is kept on this computer under the plan, and in the
+   presented snapshot; another computer starts from the default face. The
+   natural shade is on the patient (patients.read/write, like the mouth
+   record), not in the health record.
+6. "Whitening" is a new tick on a service in the patient price list: that
+   item's shade is the target for the natural teeth.
+7. Themes: someone who never chose a theme now gets the clinic's default,
+   else Navy (before: Light). The Network app stays Navy.
+8. The phone and web app cannot draw the smile (it has no tooth model);
+   the second screen shows the pictures the PC drew.
+9. T9's signature on the tablet or the QR device is not built (no drawn
+   signature in v1, decision Q4).
+
+**Kevin, to test (after the steps above, in `npm run dev:test`):**
+1. Kiosk: hand the tablet over; Doctor -> a colleague's PIN who may write
+   plans unlocks; the audit log names them. A reader's PIN does not.
+2. Accept: no authenticator code; idle more than 15 minutes -> the PIN.
+   Settings: "Ask for a code when accepting a plan" brings the code back.
+3. A patient with a paid online booking for the plan's first service: the
+   deposit row says "incl. booking fee", Accept asks for the rest. A
+   separate consultation item at that visit: "Already included in …".
+4. Discount: a doctor is capped at the maximum ("max 10 %"); the owner
+   types a reason to go above it; the audit log has it.
+5. After Accept: "Done · back to patient", the plan's jobs (each with what
+   it still needs and "Set up now"), "Change the schedule" beside them,
+   the fingerprint under Details. Every button on the navy page readable.
+6. Builder: a treatment without materials says where to add them; maker
+   and shade on every treatment; "Use <partner>'s price"; the doctor-only
+   lab cost and margin.
+7. Jobs board: "From treatment plans · needs setup", the sidebar badge,
+   the bell for the owner and admins.
+8. Smile: the patient's Mouth tab -> Natural shade; the builder's panel
+   (Now / After, woman or man, under 50 or 50+, beard, six tones, show);
+   Present cards and the PDF carry the picture and its label.
+9. Settings -> Appearance: Navy, Foam, Lagoon, each with its preview,
+   switching at once; the owner's clinic default; Present mode and the PDF
+   follow the theme, the PDF page stays white.
+10. Second screen: Present mode -> "Show on a tablet or phone" -> scan the
+    code with a phone. The options in the plan's language and the PC's
+    theme; a tweak or a language change on the PC shows there in about two
+    seconds; "Choose this option" on the phone marks it chosen on the PC.
+    The dialog counts the opens; "Stop showing" or Back to plan -> the
+    phone says the code has ended. The audit log has start, open (with
+    the phone's browser), choose and stop.
