@@ -92,6 +92,9 @@ describe('the PC', () => {
   it('the code opens the clinic\'s own web app; in test mode the test site (it talks to the test copy)', () => {
     expect(screenWebApp('test')).toBe('https://wivo-test.pages.dev')
     expect(screenWebApp('production')).toMatch(/^https:\/\//)
+    // Test mode can point it at the phone app on this computer (npm run mobile:test); no other build can.
+    expect(screenWebApp('test', 'http://192.168.1.20:5174')).toBe('http://192.168.1.20:5174')
+    expect(screenWebApp('production', 'http://192.168.1.20:5174')).not.toContain('192.168')
   })
   it('Present mode offers it to someone who may write plans; kiosk mode does not', () => {
     const options = src('../PlanOptions.tsx')

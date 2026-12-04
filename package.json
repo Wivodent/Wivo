@@ -24,6 +24,7 @@
     "setup-clinic": "node scripts/setup-clinic.mjs",
     "dist-portable": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir --config.forceCodeSigning=false",
     "mobile:dev": "vite --config vite.mobile.config.ts",
+    "mobile:test": "vite --config vite.mobile.config.ts --mode test --host",
     "chart:preview": "vite --config vite.chart-preview.config.ts",
     "chart:shots": "node scripts/chart-preview-shots.mjs",
     "network:preview": "vite --config vite.network-preview.config.ts",

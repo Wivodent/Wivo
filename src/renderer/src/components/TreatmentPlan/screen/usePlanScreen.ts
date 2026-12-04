@@ -21,8 +21,14 @@ export type ScreenProblem = 'unavailable' | 'failed' | 'ended' | null
 const CHECK_MS = 4000
 const PUSH_DELAY_MS = 500
 
-/** The web app the QR code opens: the clinic's own; in test mode (the test copy) the test site. */
-export const screenWebApp = (mode: string = import.meta.env.MODE): string => (mode === 'test' ? TEST_SITE_URL : phoneUrl())
+/**
+ * The web app the QR code opens: the clinic's own. In test mode (the test
+ * copy) the test site, or the phone app this computer serves when
+ * WIVO_SCREEN_ORIGIN names it (config/screenOrigin.ts), so it can be tried
+ * without pushing `testing`. Any other build ignores the override.
+ */
+export const screenWebApp = (mode: string = import.meta.env.MODE, override: string | undefined = import.meta.env.VITE_SCREEN_ORIGIN): string =>
+  mode === 'test' ? (override?.trim() || TEST_SITE_URL) : phoneUrl()
 
 const missingFunction = (e: { code?: string } | null): boolean => !!e && (e.code === 'PGRST202' || e.code === '42883')
 

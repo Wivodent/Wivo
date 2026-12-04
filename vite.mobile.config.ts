@@ -29,6 +29,7 @@ process.env.VITE_APP_COMMIT = buildCommit()
 import react from '@vitejs/plugin-react'
 import { mobileCsp } from './config/csp'
 import { networkPageHex } from './config/themeTokens.mjs'
+import { testCopyDefine } from './config/testCopyEnv'
 
 const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf-8')) as { version: string }
 const STATIC_DIR = resolve('src/renderer/mobile-static')
@@ -56,6 +57,7 @@ function headersFor(mode: string, networkOnly: boolean): (text: string) => strin
 
 /** Whether this is app.wivodent.com's build: the Network only. */
 export function isNetworkOnly(mode: string): boolean {
+  if (mode === 'test') return false
   const env = { ...loadEnv(mode, resolve('.'), 'VITE_'), ...process.env }
   return env.VITE_NETWORK_ONLY === 'true'
 }
@@ -118,6 +120,13 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
       return networkOnly ? html.replace(/(<meta name="theme-color" content=")[^"]*(")/, `$1${networkPageHex()}$2`) : html
     },
     configureServer(server) {
+      // An address of the app (/, /screen, /connection ...) is its page, as Cloudflare's _redirects make it;
+      // without this the dev server would answer with the desktop's index.html.
+      server.middlewares.use((req, _res, next) => {
+        const path = (req.url ?? '/').split('?')[0]
+        if (/^\/(?!@|node_modules\/|src\/|__)[^.]*$/.test(path)) req.url = `/${networkOnly ? 'network' : 'mobile'}.html`
+        next()
+      })
       server.middlewares.use((req, res, next) => {
         const hit = files().find(([name]) => req.url === `/${name}`)
         if (!hit) return next()
@@ -135,15 +144,19 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const networkOnly = isNetworkOnly(mode)
+  // `npm run mobile:test`: the phone app on this computer and its network, against the TEST COPY
+  // (config/test-copy.env, as `npm run dev:test`; no .env is read), e.g. for a plan's second screen
+  // (config/screenOrigin.ts). Never built: what is deployed is built per Pages project.
+  if (mode === 'test' && command === 'build') throw new Error('Test mode is for this computer only (npm run mobile:test); it is never built.')
   return {
   root: resolve('src/renderer'),
   base: '/',
-  envDir: resolve('.'),
+  envDir: mode === 'test' ? resolve('config') : resolve('.'),
   publicDir: resolve('src/renderer/public'),
   plugins: [react(), mobileStatic(mode, networkOnly)],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), ...(mode === 'test' ? testCopyDefine() : {}) },
   resolve: {
     alias: {
       '@renderer': resolve('src/renderer/src'),
