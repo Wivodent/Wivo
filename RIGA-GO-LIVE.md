@@ -135,8 +135,9 @@ build, and that refusal stays.
   Actions, **before** pushing the release. If the step was missed somewhere,
   it then writes empty values rather than Tallinn's.
 - **Kevin deletes the same two variables** in the Cloudflare dashboard for
-  the `wivo` project, also before the push. A push to `main` builds the phone
-  app straight away.
+  the `wivo` project, also before the push. A push to `testing` builds the
+  phone app at app.wivodent.com straight away (`wivo`'s production branch is
+  `testing`), so `testing` is never pushed until a Dentiks release is ready.
 - `wivo-test` keeps the test copy's values until the test copy is deleted
   (D4).
 - **The old installers stay on GitHub Releases** (v2.0.4 and earlier). They

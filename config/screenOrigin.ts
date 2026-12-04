@@ -1,8 +1,9 @@
 /**
  * Where a plan's QR code points in test mode (T2, sql/202; Kevin 2026-12-04):
  * by default the test site (wivo-test.pages.dev), which shows the second
- * screen only once `testing` is pushed. To try it without pushing, run the
- * phone app on this computer and point the QR code at it:
+ * screen only once `testing` is pushed. `testing` is never pushed for a test:
+ * app.wivodent.com builds from it too and serves Dentiks's users (CLAUDE.md).
+ * To try it, run the phone app on this computer and point the QR code at it:
  *
  *   npm run mobile:test                      (prints its Network address, e.g. http://192.168.1.20:5174)
  *   $env:WIVO_SCREEN_ORIGIN='http://192.168.1.20:5174'; npm run dev:test

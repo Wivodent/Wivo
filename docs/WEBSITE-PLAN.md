@@ -87,8 +87,9 @@ decisions in §12. The entry in docs/ROADMAP.md ("Website") points here.
   (module keys, the catalogue).
 
 **What changes for branches:** nothing. `main` stays the only branch the site
-is built from. A push to `main` without a version bump updates the phone app
-and the site. Kevin still does every push.
+is built from. A push to `main` without a version bump updates the site.
+The phone app at app.wivodent.com builds from `testing` (Cloudflare `wivo`),
+which is never pushed until a Dentiks release is ready (CLAUDE.md). Kevin still does every push.
 
 ## 3. Look and feel
 

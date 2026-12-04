@@ -3266,8 +3266,10 @@ dependency `qrcode-generator` 2.0.4, MIT, for the QR code).
 
 **The second screen needs the test site built from this `testing`:** the
 QR code opens `https://wivo-test.pages.dev/screen#<code>` in test mode
-(`npm run dev:test`). In plain `npm run dev` it opens main's address, where
-there is no such page.
+(`npm run dev:test`). In plain `npm run dev` it opens app.wivodent.com,
+where there is no such page yet. (Corrected in round 3: do not push
+`testing` for this. app.wivodent.com also builds from `testing` and serves
+Dentiks's users; use `npm run mobile:test` on this computer's network.)
 
 Tests: 462 files, 5 491 tests green, both typechecks clean. New: sql/test/
 clinicPinUnlock, acceptWithoutCode, planBookingFee, planDiscountOverride,
@@ -3386,8 +3388,9 @@ clinics' web apps are not touched):
    The plan's QR code then opens that address. Only test mode reads the
    variable; a wrong value stops test mode with the reason.
 3. The phone on the same Wi-Fi scans the code.
-Alternative: a Cloudflare preview of `wivo-test` from a branch Kevin
-pushes; not needed for this.
+Not a push of `testing`: app.wivodent.com (Cloudflare `wivo`) builds from
+`testing` too and serves Dentiks's users, so `testing` is pushed only when a
+Dentiks release is ready (CLAUDE.md).
 
 **What was decided here (Kevin's answers):**
 - Themes: nobody who used Wivo before sees a change. Accounts made before

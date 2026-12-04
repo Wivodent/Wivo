@@ -78,7 +78,7 @@ pushed.
 | Test copy Supabase project | `jhqyvancrzykxhzwnost` (eu-west-1) |
 | Test copy Cloudflare Pages | `wivo-test.pages.dev` |
 | Production Supabase project | `wrtucsfmpbwekugzzzxw` (eu-west-1) |
-| Production Cloudflare Pages | project **wivo**, builds from `main` |
+| Production Cloudflare Pages | project **wivo**, built from `main` then; **now from `testing`** (2026-12-04, CLAUDE.md) |
 | Production phone app domain | https://app.wivodent.com, live (CNAME at Veebimajutus) |
 
 ---

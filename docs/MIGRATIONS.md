@@ -39,8 +39,8 @@ Status: **plan only, nothing built.** Written on 3 November 2026, on branch `tes
 - **sql/052 writes production's functions URL into the invoice cron job.** sql/052 and sql/056 put a key into Vault. Neither may be replayed anywhere as it is.
 - **CI:** `.github/workflows/build.yml` runs only on a push to `main`. It ignores `sql/**` and `*.md`, builds the desktop app, and publishes it when the version in `package.json` changed. No tests run in CI.
 - **The phone app** is built by Cloudflare Pages itself from Git:
-  - `wivo` builds from `main`, at app.wivodent.com;
-  - `wivo-test` builds from `testing`.
+  - `wivo` builds from `testing`, at app.wivodent.com (the Cloudflare dashboard, 2026-12-04), and serves Dentiks's users: **never push `testing` until a Dentiks release is ready** (CLAUDE.md);
+  - `wivo-test` builds from `testing` too.
   - Nothing in GitHub can make it wait for the database.
 - **Edge Functions** are deployed by hand: `send-notifications`, `account-security` (not deployed anywhere yet), `file-link`, `send-invoices` and `public-booking`.
   - **`public-booking` is deployed with `--no-verify-jwt`** (the website and Montonio call it with no user token), and `supabase/config.toml` says so too (`[functions.public-booking] verify_jwt = false`, 2026-12-04), so an automatic deploy keeps it reachable.
@@ -417,7 +417,7 @@ production-database:
    - sets himself as required reviewer on `production`;
    - (optionally) creates the `wivo-ci` Supabase account;
    - switches off automatic production deployments for `wivo` on Cloudflare.
-6. **Kevin:** pushes `testing`.
+6. **Kevin:** pushes `testing` (only when a Dentiks release is ready: the same push publishes app.wivodent.com, CLAUDE.md).
    - The first run repairs the test copy (dispatch), then applies whatever of 092–097 it lacks, then deploys the functions.
    - We check the job summaries, then the test copy's `migration list`.
 7. **Kevin:** runs `migration-repair` for production, approves it, and checks `migration list`: only the baseline applied, with 092–097 pending.
