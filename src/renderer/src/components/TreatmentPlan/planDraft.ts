@@ -27,6 +27,12 @@ export interface ItemDraft extends PlanItemLike {
   shade_later: boolean
   case_item: CaseItem | null
   lab_note: string | null
+  /**
+   * The lab's cost for this plan as the doctor set it, for all the units
+   * (sql/203; clinic only). null: the usual figure. Absent: read from a
+   * database before 203. A database without it saves the rest (the save retries without it).
+   */
+  lab_cost?: number | null
   sort: number
 }
 
@@ -77,6 +83,8 @@ export interface ItemRow {
   made_by: 'in_house' | 'partner'; partner_org: string | null; lab_days: number; extra_days: number
   shade: string | null; shade_later: boolean; unit_price: number | string; qty: number | string
   price_override: number | string | null; case_item: CaseItem | null; lab_note: string | null; sort: number
+  /** sql/203; absent before it. */
+  lab_cost?: number | string | null
 }
 
 const newId = (): string => crypto.randomUUID()
@@ -196,7 +204,7 @@ export function withFramework(items: readonly ItemDraft[], parent: ItemDraft, se
   const item: ItemDraft = repricedBar({
     ...(old ?? parent), id: old?.id ?? newId(), teeth: [...parent.teeth], arch: parent.arch,
     names: { nimi: bar.nimi, ...(bar.nimed ?? {}) }, material_key: BAR_KEY_PREFIX + bar.key, material_names: null,
-    shade: null, shade_later: false, price_override: null, lab_note: null,
+    shade: null, shade_later: false, price_override: null, lab_note: null, lab_cost: null,
     case_item: {
       id: old?.id ?? newId(), too: bar.nimi, hambad: csv(parent.teeth), restoration: parent.case_item?.restoration ?? 'bridge',
       ...(implants ? { implantaadid: implants } : {}), framework: { on: [parent.id] },
@@ -222,7 +230,7 @@ export function newItem(service: PublicService, teeth: readonly number[], arch: 
     id: newId(), service_id: service.id, teeth: [...teeth].sort((a, b) => a - b), arch,
     names: { nimi: service.nimi, ...(service.raviplaan?.nimed ?? {}) },
     material_key: null, material_names: null, made_by: 'in_house', partner_org: null, lab_days: 0, extra_days: 0,
-    shade: null, shade_later: false, unit_price: 0, qty: 1, price_override: null, case_item: null, lab_note: null, sort,
+    shade: null, shade_later: false, unit_price: 0, qty: 1, price_override: null, case_item: null, lab_note: null, lab_cost: null, sort,
   }
   return repriced(base, service)
 }
@@ -321,6 +329,7 @@ export function draftFromRows(plan: PlanRow, options: readonly OptionRow[], item
             lab_days: n(i.lab_days), extra_days: n(i.extra_days), shade: i.shade, shade_later: i.shade_later,
             unit_price: n(i.unit_price), qty: n(i.qty), price_override: nOrNull(i.price_override),
             case_item: i.case_item, lab_note: i.lab_note, sort: i.sort,
+            ...(i.lab_cost !== undefined ? { lab_cost: nOrNull(i.lab_cost) } : {}),
           })),
       })),
   }
@@ -344,6 +353,8 @@ export function rowsOfDraft(d: PlanDraft, orgId: string) {
     partner_org: it.partner_org, lab_days: it.lab_days, extra_days: it.extra_days, shade: it.shade_later ? null : it.shade,
     shade_later: it.shade_later, unit_price: it.unit_price, qty: it.qty > 0 ? it.qty : 1, price_override: it.price_override,
     case_item: it.case_item, lab_note: it.lab_note?.trim() || null, sort: i,
+    // Sent when the database has it (read with the plan) or the doctor set one.
+    ...(it.lab_cost !== undefined ? { lab_cost: it.lab_cost } : {}),
   })))
   return { plan, options, items }
 }

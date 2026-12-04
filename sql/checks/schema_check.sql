@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3926.
+-- Expected rows: 3927.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -525,6 +525,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_arch_check', 'CHECK (((arch IS NULL) OR (arch = ANY (ARRAY[''upper''::text, ''lower''::text, ''both''::text]))))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_case_item_check', 'CHECK (((case_item IS NULL) OR (jsonb_typeof(case_item) = ''object''::text)))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_extra_days_check', 'CHECK (((extra_days >= 0) AND (extra_days <= 365)))'),
+    ('constraint', 'public.treatment_plan_items.treatment_plan_items_lab_cost_check', 'CHECK (((lab_cost IS NULL) OR ((lab_cost >= (0)::numeric) AND (lab_cost <= (1000000)::numeric))))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_lab_days_check', 'CHECK (((lab_days >= 0) AND (lab_days <= 365)))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_lab_note_check', 'CHECK (((lab_note IS NULL) OR (char_length(lab_note) <= 2000)))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_made_by_check', 'CHECK ((made_by = ANY (ARRAY[''in_house''::text, ''partner''::text])))'),
@@ -1358,7 +1359,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.network_session_client(p_session text)', 'security definer, stable, search_path=public, extensions, body md5 a911fca23ce27053b862c09d05abcf0c'),
     ('function', 'public.network_set_client_visibility(p_client uuid, p_can_see jsonb)', 'security definer, volatile, search_path=public, body md5 3c032507a2f6fbd599bb64974128ccc1'),
     ('function', 'public.network_settings_for(p_network_clinic uuid)', 'security definer, stable, search_path=public, body md5 42c91095bcda46fc981ee391dfd4da8d'),
-    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 5a3f8dfc6707beb75a323d75d9d3a774'),
+    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 2c5c13f0d62ad2345a4d88f43c64953a'),
     ('function', 'public.next_invoice_number(p_clinic uuid)', 'security definer, volatile, search_path=public, body md5 816dd25c38acc21077b26cb213c93372'),
     ('function', 'public.next_job_code(p_org uuid, p_at timestamp with time zone)', 'security definer, volatile, search_path=public, body md5 edd9a90e9dff9fd5e3aadec935ca99f8'),
     ('function', 'public.next_stage(p_org uuid, p_stage text)', 'security definer, stable, search_path=public, body md5 60afac2586fd4ae09b4a82dde1f17d13'),

@@ -27,10 +27,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarRange, Check, Loader2, MonitorPlay, Plus, Save, Trash2, X } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
+import { fmtDate } from '../../lib/dates'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, discountNeedsReason, estimateOption, isVisitService, labCostOf, partnerUnitOf, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
+  OPTION_LABELS, discountNeedsReason, estimateOption, isVisitService, labCostOf, partnerSourceOf, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
   barKeyOf, isBarItem, ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
 import { useLabHints, usePartnerUnitPrices } from '../../hooks/usePlanLabHints'
@@ -829,12 +830,27 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
   const prices = usePartnerUnitPrices(makes && item.made_by === 'partner' && item.partner_org ? [item.partner_org] : [], makes && canWrite)
   const workType = service?.raviplaan?.workType ?? null
   const units = item.teeth.length || item.qty
+  // Where a partner's price came from: the job and the day it was agreed (Kevin 2026-12-04).
+  const from = item.made_by === 'partner' ? partnerSourceOf(prices.data ?? new Map(), item.partner_org, workType) : null
   const lab$ = makes && workType ? labCostOf({
     madeBy: item.made_by === 'partner' ? 'partner' : 'in_house', units,
     ownAmount: workTypePriceFor(workType, types, units)?.amount ?? null,
-    partnerUnit: partnerUnitOf(prices.data ?? new Map(), item.partner_org, workType),
+    partnerUnit: from?.unit ?? null,
     patientTotal: itemTotal(item),
+    set: item.lab_cost ?? null,
   }) : null
+  const [editLab, setEditLab] = useState(false)
+  const labText = (): string => {
+    if (!lab$) return item.made_by === 'partner' ? t('plan.labCostPartnerUnknown') : t('plan.labCostOwnUnknown', { type: workType ?? '' })
+    const money = { cost: eur(lab$.cost), margin: eur(lab$.margin) }
+    if (lab$.source === 'set') return t('plan.labCostSet', money)
+    if (lab$.source === 'own') return t('plan.labCostOwn', money)
+    const name = partnerName(item.partner_org) ?? ''
+    const date = fmtDate(from?.at, 'd MMM yyyy', '')
+    return from?.jobCode
+      ? t('plan.labCostPartnerFrom', { ...money, name, job: from.jobCode, date })
+      : t('plan.labCostPartnerFromDay', { ...money, name, date })
+  }
 
   return (
     <div className="space-y-3 rounded-xl border border-accent/40 bg-accent/5 p-3" data-plan-item-card>
@@ -942,12 +958,33 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
           {item.qty > 0 ? `${item.qty} × ${eur(item.unit_price)} = ${eur(listTotal)}` : t('plan.tapTeeth')}
         </p>
         {makes && workType && item.qty > 0 && (
-          <p className="rounded-md bg-bg-sidebar px-2 py-1 text-xs text-ink-soft" data-plan-lab-cost title={t('plan.labCostDoctorOnly')}>
-            {lab$
-              ? t(lab$.source === 'partner' ? 'plan.labCostPartner' : 'plan.labCostOwn', { cost: eur(lab$.cost), margin: eur(lab$.margin), name: partnerName(item.partner_org) ?? '' })
-              : item.made_by === 'partner' ? t('plan.labCostPartnerUnknown') : t('plan.labCostOwnUnknown', { type: workType })}
+          <div className="rounded-md bg-bg-sidebar px-2 py-1 text-xs text-ink-soft" data-plan-lab-cost title={t('plan.labCostDoctorOnly')}>
+            <p>{labText()}</p>
             <span className="block text-[11px] text-ink-faint">{t('plan.labCostDoctorOnly')}</span>
-          </p>
+            {/* The doctor may change it for this plan (sql/203); never on what the patient sees. */}
+            {canWrite && (editLab
+              ? (
+                <label className="mt-1 flex flex-wrap items-center gap-2" data-plan-lab-cost-edit>
+                  <span className="font-semibold">{t('plan.labCostField')}</span>
+                  <input type="number" min={0} step="0.01" autoFocus className="input w-28 py-1 text-sm tabular-nums"
+                    defaultValue={lab$ ? String(lab$.cost) : ''}
+                    onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditLab(false) }}
+                    onBlur={e => {
+                      const v = e.target.value.trim() === '' ? null : Number(e.target.value)
+                      if (v === null || (Number.isFinite(v) && v >= 0)) onChange(i => ({ ...i, lab_cost: v === null ? null : Math.round(v * 100) / 100 }))
+                      setEditLab(false)
+                    }} />
+                </label>
+              )
+              : (
+                <span className="mt-1 flex flex-wrap gap-3">
+                  <button type="button" onClick={() => setEditLab(true)} className="font-semibold text-accent" data-plan-lab-cost-change>{t('plan.labCostChange')}</button>
+                  {item.lab_cost != null && (
+                    <button type="button" onClick={() => onChange(i => ({ ...i, lab_cost: null }))} className="font-semibold text-accent" data-plan-lab-cost-usual>{t('plan.labCostUsual')}</button>
+                  )}
+                </span>
+              ))}
+          </div>
         )}
         {canWrite && !editPrice && (
           <button type="button" onClick={() => setEditPrice(true)} className="text-xs font-semibold text-accent">{t('plan.changePrice')}</button>

@@ -7097,6 +7097,12 @@ export const en = {
   'audit.planScreenOpen': "Opened on a device: {device}",
   'audit.planScreenChoose': "An option was chosen on the second screen",
   'audit.planScreenStop': "Second screen ended (opened: {n})",
+  'plan.labCostPartnerFrom': "Lab cost {cost} ({name}, from job #{job}, {date}) · margin {margin}",
+  'plan.labCostPartnerFromDay': "Lab cost {cost} ({name}, from a job on {date}) · margin {margin}",
+  'plan.labCostSet': "Lab cost {cost} (set for this plan) · margin {margin}",
+  'plan.labCostChange': "Change lab cost",
+  'plan.labCostUsual': "Use the usual figure",
+  'plan.labCostField': "Lab cost for this plan (€, all units)",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

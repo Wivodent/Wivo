@@ -7082,4 +7082,10 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'audit.planScreenOpen': "Avati seadmes: {device}",
   'audit.planScreenChoose': "Teisel ekraanil valiti variant",
   'audit.planScreenStop': "Teine ekraan lõpetatud (avatud: {n})",
+  'plan.labCostPartnerFrom': "Labori kulu {cost} ({name}, töölt #{job}, {date}) · marginaal {margin}",
+  'plan.labCostPartnerFromDay': "Labori kulu {cost} ({name}, töölt kuupäevaga {date}) · marginaal {margin}",
+  'plan.labCostSet': "Labori kulu {cost} (selle plaani jaoks muudetud) · marginaal {margin}",
+  'plan.labCostChange': "Muuda labori kulu",
+  'plan.labCostUsual': "Kasuta tavalist summat",
+  'plan.labCostField': "Labori kulu selles plaanis (€, kõik ühikud)",
 }

@@ -280,7 +280,7 @@ describe('treatment plans in the copy', () => {
     const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
     expect(src).toMatch(/from\('treatment_plans'\)\s*\.select\([^)]*\)\s*\.eq\('patient_id', patientId\)/)
     const cols = src.match(/PLAN_ITEM_EXPORT_COLUMNS = '([^']+)'/)![1]
-    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item']) expect(cols, c).not.toContain(c)
+    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item', 'lab_cost']) expect(cols, c).not.toContain(c)
     expect(src).toContain("can('treatment_plans.read')")
   })
 })

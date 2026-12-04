@@ -100,7 +100,7 @@ describe('every table about a patient is in the copy, or exempt with a reason', 
     // The items without who makes them, the lab's days, its note or the case for the lab (10, Q8).
     const cols = COPY.match(/PLAN_ITEM_EXPORT_COLUMNS = '([^']+)'/)?.[1] ?? ''
     expect(cols).toContain('names')
-    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item']) expect(cols, c).not.toContain(c)
+    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item', 'lab_cost']) expect(cols, c).not.toContain(c)
     expect(COPY).not.toMatch(/from\('treatment_plan_items'\)\.select\('\*'/)
   })
 })

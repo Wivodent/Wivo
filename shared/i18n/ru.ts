@@ -4263,4 +4263,10 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'audit.planScreenOpen': "Открыт на устройстве: {device}",
   'audit.planScreenChoose': "На втором экране выбран вариант",
   'audit.planScreenStop': "Второй экран отключён (открыт: {n})",
+  'plan.labCostPartnerFrom': "Стоимость лаборатории {cost} ({name}, по работе №{job}, {date}) · маржа {margin}",
+  'plan.labCostPartnerFromDay': "Стоимость лаборатории {cost} ({name}, по работе от {date}) · маржа {margin}",
+  'plan.labCostSet': "Стоимость лаборатории {cost} (изменена для этого плана) · маржа {margin}",
+  'plan.labCostChange': "Изменить стоимость лаборатории",
+  'plan.labCostUsual': "Вернуть обычную сумму",
+  'plan.labCostField': "Стоимость лаборатории в этом плане (€, все единицы)",
 }

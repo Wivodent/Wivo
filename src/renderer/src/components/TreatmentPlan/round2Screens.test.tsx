@@ -90,6 +90,27 @@ describe('T6 and T7: the item card', () => {
     expect(s).toContain('data-plan-lab-cost')
     for (const f of ['PlanOptions.tsx', 'planPdf.ts', 'shownPlan.ts']) expect(src(f), f).not.toMatch(/labCost|partnerUnit|lab-cost/i)
   })
+  it('the line says where a partner’s price came from, and the doctor may change it for this plan (sql/203)', async () => {
+    expect(s).toContain("t('plan.labCostPartnerFrom', { ...money, name, job: from.jobCode, date })")
+    expect(s).toContain('set: item.lab_cost ?? null,')
+    expect(s).toContain('data-plan-lab-cost-change')
+    expect(s).toContain("onClick={() => onChange(i => ({ ...i, lab_cost: null }))}")
+    expect(src(join('..', '..', 'hooks', 'usePlanLabHints.ts'))).toContain("jobs(too, hambad, job_code)")
+    const { rowsOfDraft, draftFromRows } = await import('./planDraft')
+    const plan = { id: 'p', org_id: 'o', patient_id: 'x', version: 1, previous_id: null, status: 'draft', title: null, doctor_id: null, language: 'en',
+      prices_valid_until: null, chosen_option_id: null, pay_mode: 'per_visit', deposit: 0, deposit_invoice_id: null, payment_plan_id: null,
+      accepted_at: null, accepted_hash: null, note: null, created_at: '', updated_at: '' }
+    const option = { id: 'a', org_id: 'o', plan_id: 'p', label: 'A', title: null, subtitle: null, doctor_recommends: false, discount_pct: 0, discount_amount: 0, sort: 0 }
+    const item = { id: 'i', org_id: 'o', plan_id: 'p', option_id: 'a', service_id: 's', names: {}, teeth: [11], arch: null, material_key: null, material_names: null,
+      made_by: 'partner' as const, partner_org: 'q', lab_days: 0, extra_days: 0, shade: null, shade_later: false, unit_price: 100, qty: 1, price_override: null,
+      case_item: null, lab_note: null, sort: 0 }
+    // Read with the column: kept and written back; read without it (before 203): not sent.
+    const withCol = draftFromRows(plan as never, [option] as never, [{ ...item, lab_cost: '312.50' }] as never)
+    expect(rowsOfDraft(withCol, 'o').items[0]).toMatchObject({ lab_cost: 312.5 })
+    const without = draftFromRows(plan as never, [option] as never, [item] as never)
+    expect(rowsOfDraft(without, 'o').items[0]).not.toHaveProperty('lab_cost')
+    expect(src(join('..', '..', 'hooks', 'useTreatmentPlans.ts'))).toContain("if (noColumn(items.error)) items = await askItems(ITEM_COLUMNS)")
+  })
 })
 
 describe('T5: the jobs of an accepted plan are made and not lost', () => {

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { emptyPublicService, type PublicService, type PublicServicePlan } from '../portal/publicService'
-import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, planJobGaps, planJobNeedsSetup, includedVisitWarnings, labCostOf, partnerUnitOf, partnerUnitPrices, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
+import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, planJobGaps, planJobNeedsSetup, includedVisitWarnings, labCostOf, partnerSourceOf, partnerUnitOf, partnerUnitPrices, partnerUnitSources, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
 
 describe('Q44, change 3: a missing name only in the clinic\'s patient languages', () => {
   it('reads the stored list, only the four plan languages, in their order', () => {
@@ -105,6 +105,18 @@ describe('T7: the lab cost and the margin, for the doctor only', () => {
     expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900 })).toEqual({ cost: 360, source: 'partner', margin: 540 })
     expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: null, patientTotal: 900 })).toBeNull()
     expect(labCostOf({ madeBy: 'in_house', units: 2, ownAmount: null, partnerUnit: 180, patientTotal: 900 })).toBeNull()
+  })
+  it('says where a partner’s price came from: the job and the day (Kevin 2026-12-04)', () => {
+    const src = partnerUnitSources([...rows.slice(0, 2).map((r, i) => ({ ...r, job_code: i ? ' 123 ' : '98' })), { ...rows[3], job_code: null }])
+    expect(partnerSourceOf(src, 'p1', 'Crown')).toEqual({ unit: 180, jobCode: '123', at: '2026-11-01' })
+    expect(partnerSourceOf(src, 'p2', 'crown')).toEqual({ unit: 90, jobCode: null, at: '2026-09-01' })
+    expect(partnerSourceOf(src, 'p1', null)).toBeNull()
+  })
+  it('the doctor’s own figure for this plan wins, also where no price is known; a negative one is not taken', () => {
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900, set: 300 })).toEqual({ cost: 300, source: 'set', margin: 600 })
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: null, partnerUnit: null, patientTotal: 900, set: 0 })).toEqual({ cost: 0, source: 'set', margin: 900 })
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900, set: -5 })).toEqual({ cost: 360, source: 'partner', margin: 540 })
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900, set: null })?.source).toBe('partner')
   })
 })
 
