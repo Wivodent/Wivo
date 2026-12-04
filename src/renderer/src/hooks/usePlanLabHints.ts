@@ -3,7 +3,7 @@
  * feedback E2), for Visits & payment and for the builder's maker choice (C2).
  */
 import { useQuery } from '@tanstack/react-query'
-import { inHouseLabDays, partnerLabDays, type LabHint, type StepTimeRow } from '@shared/plan'
+import { inHouseLabDays, partnerLabDays, partnerUnitPrices, type LabHint, type StepTimeRow } from '@shared/plan'
 import { supabase } from '../lib/supabase'
 
 /**
@@ -41,3 +41,28 @@ export function useLabHints(workTypes: readonly string[], partners: readonly str
   })
 }
 
+
+/**
+ * T7: what this clinic last paid each partner per unit, by work type, from
+ * its own shared jobs (job_share.partner_price over the job's teeth), for the
+ * builder's doctor-only lab cost line. Any refusal is no price.
+ */
+export function usePartnerUnitPrices(partners: readonly string[], enabled: boolean) {
+  const po = [...new Set(partners.filter(Boolean))].sort()
+  return useQuery<Map<string, number>>({
+    queryKey: ['plan_partner_prices', po.join('|')],
+    enabled: enabled && po.length > 0,
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('job_share').select('partner_org, partner_price, created_at, jobs(too, hambad)')
+        .in('partner_org', po).is('revoked_at', null).not('partner_price', 'is', null).order('created_at', { ascending: false }).limit(500)
+      if (error || !data) return new Map()
+      const rows = (data as unknown as { partner_org: string; partner_price: number | string | null; created_at: string; jobs: { too: string | null; hambad: string | null } | null }[])
+        .map(r => ({
+          partner_org: r.partner_org, partner_price: r.partner_price == null ? null : Number(r.partner_price), created_at: r.created_at,
+          work_type: r.jobs?.too ?? null, teeth: (r.jobs?.hambad ?? '').split(',').filter(x => x.trim()).length,
+        }))
+      return partnerUnitPrices(rows)
+    },
+  })
+}

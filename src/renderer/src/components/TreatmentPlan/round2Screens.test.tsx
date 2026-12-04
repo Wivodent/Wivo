@@ -77,3 +77,17 @@ describe('T4: buttons on the navy page are found', () => {
     expect(css).toMatch(/\[data-theme='contrast'\] \.btn-page-primary \{\s*background-color: rgb\(255 255 255\);\s*color: rgb\(35 40 92\)/)
   })
 })
+
+describe('T6 and T7: the item card', () => {
+  const s = src('PlanBuilder.tsx')
+  it('a service with no materials says where to add them; the maker and the shade are offered for every treatment', () => {
+    expect(s).toContain("t('plan.noMaterials')")
+    expect(s).toContain('const makes = !isBar && !!service && !isVisitService(service)')
+    expect(s).toMatch(/\{makes && \(\s*<label[^>]*data-plan-maker>/)
+    expect(s).toContain('const asksShade = makes && (material ? material.toon : true)')
+  })
+  it('the lab cost line is the builder’s only: nothing of it in the patient’s view, the PDF or the snapshot', () => {
+    expect(s).toContain('data-plan-lab-cost')
+    for (const f of ['PlanOptions.tsx', 'planPdf.ts', 'shownPlan.ts']) expect(src(f), f).not.toMatch(/labCost|partnerUnit|lab-cost/i)
+  })
+})

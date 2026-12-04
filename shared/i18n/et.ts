@@ -7011,4 +7011,11 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.doneBackToPatient': "Valmis · tagasi patsiendi juurde",
   'plan.openPlanJobs': "Ava selle plaani tööd",
   'plan.acceptedDetails': "Üksikasjad",
+  'plan.noMaterials': "Sellel teenusel pole materjale · lisa need: Seaded → Patsiendi hinnakiri",
+  'plan.usePartnerPrice': "Kasuta partneri {name} hinda: {price} ühiku kohta",
+  'plan.labCostOwn': "Labori kulu {cost} (oma hinnakiri) · marginaal {margin}",
+  'plan.labCostPartner': "Labori kulu {cost} (viimane hind partnerilt {name}) · marginaal {margin}",
+  'plan.labCostPartnerUnknown': "Labori kulu: sellelt partnerilt pole selle töö eest varasemat hinda; see lepitakse kokku töö jagamisel.",
+  'plan.labCostOwnUnknown': "Labori kulu: töö liigil {type} pole hinda (Seaded → Töötüübid ja hinnad).",
+  'plan.labCostDoctorOnly': "Ainult kliinikule: patsiendile ei näidata.",
 }

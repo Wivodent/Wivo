@@ -4192,4 +4192,11 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.doneBackToPatient': "Готово · назад к пациенту",
   'plan.openPlanJobs': "Открыть работы по этому плану",
   'plan.acceptedDetails': "Подробности",
+  'plan.noMaterials': "У этой услуги нет материалов · добавьте их в Настройки → Прайс-лист для пациентов",
+  'plan.usePartnerPrice': "Взять цену партнёра {name}: {price} за единицу",
+  'plan.labCostOwn': "Стоимость лаборатории {cost} (свой прайс) · маржа {margin}",
+  'plan.labCostPartner': "Стоимость лаборатории {cost} (последняя цена {name}) · маржа {margin}",
+  'plan.labCostPartnerUnknown': "Стоимость лаборатории: у этого партнёра ещё нет цены за такую работу; её согласуют при передаче работы.",
+  'plan.labCostOwnUnknown': "Стоимость лаборатории: у вида работы {type} нет цены (Настройки → Виды работ и цены).",
+  'plan.labCostDoctorOnly': "Только для клиники: пациенту не показывается.",
 }

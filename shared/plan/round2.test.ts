@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { emptyPublicService, type PublicService, type PublicServicePlan } from '../portal/publicService'
-import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, includedVisitWarnings, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
+import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, includedVisitWarnings, labCostOf, partnerUnitOf, partnerUnitPrices, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
 
 describe('Q44, change 3: a missing name only in the clinic\'s patient languages', () => {
   it('reads the stored list, only the four plan languages, in their order', () => {
@@ -83,5 +83,27 @@ describe('T1: the package discount above the maximum, for the owner and an admin
     expect(discountNeedsReason(12, 'Staff', S)).toBe(false)
     expect(discountNeedsReason(10, null, S)).toBe(false)
     expect(discountNeedsReason(null, null, S)).toBe(false)
+  })
+})
+
+describe('T7: the lab cost and the margin, for the doctor only', () => {
+  const rows = [
+    { partner_org: 'p1', partner_price: 300, work_type: 'Crown', teeth: 2, created_at: '2026-10-01' },
+    { partner_org: 'p1', partner_price: 180, work_type: 'crown ', teeth: 1, created_at: '2026-11-01' },
+    { partner_org: 'p1', partner_price: null, work_type: 'Crown', teeth: 1, created_at: '2026-12-01' },
+    { partner_org: 'p2', partner_price: 90, work_type: 'Crown', teeth: 0, created_at: '2026-09-01' },
+  ]
+  it('the latest price per unit each partner was paid for a work type', () => {
+    const m = partnerUnitPrices(rows)
+    expect(partnerUnitOf(m, 'p1', 'Crown')).toBe(180)
+    expect(partnerUnitOf(m, 'p2', 'CROWN')).toBe(90)
+    expect(partnerUnitOf(m, 'p3', 'Crown')).toBeNull()
+    expect(partnerUnitOf(m, 'p1', null)).toBeNull()
+  })
+  it('own price list in-house, the partner’s last unit price by a partner; the margin is what the patient pays less it', () => {
+    expect(labCostOf({ madeBy: 'in_house', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900 })).toEqual({ cost: 240, source: 'own', margin: 660 })
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: 180, patientTotal: 900 })).toEqual({ cost: 360, source: 'partner', margin: 540 })
+    expect(labCostOf({ madeBy: 'partner', units: 2, ownAmount: 240, partnerUnit: null, patientTotal: 900 })).toBeNull()
+    expect(labCostOf({ madeBy: 'in_house', units: 2, ownAmount: null, partnerUnit: 180, patientTotal: 900 })).toBeNull()
   })
 })

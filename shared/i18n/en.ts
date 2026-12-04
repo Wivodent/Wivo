@@ -7026,6 +7026,13 @@ export const en = {
   'plan.doneBackToPatient': "Done · back to patient",
   'plan.openPlanJobs': "Open the jobs from this plan",
   'plan.acceptedDetails': "Details",
+  'plan.noMaterials': "No materials for this service · add them in Settings → Patient price list",
+  'plan.usePartnerPrice': "Use {name}'s price: {price} per unit",
+  'plan.labCostOwn': "Lab cost {cost} (own price list) · margin {margin}",
+  'plan.labCostPartner': "Lab cost {cost} (last price from {name}) · margin {margin}",
+  'plan.labCostPartnerUnknown': "Lab cost: no earlier price from this partner for this work; it is agreed in the job's share.",
+  'plan.labCostOwnUnknown': "Lab cost: the work type {type} has no price (Settings → Work types & prices).",
+  'plan.labCostDoctorOnly': "For the clinic only: never shown to the patient.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

@@ -30,10 +30,11 @@ import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, discountNeedsReason, estimateOption, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
+  OPTION_LABELS, discountNeedsReason, estimateOption, isVisitService, labCostOf, partnerUnitOf, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
   barKeyOf, isBarItem, ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
-import { useLabHints } from '../../hooks/usePlanLabHints'
+import { useLabHints, usePartnerUnitPrices } from '../../hooks/usePlanLabHints'
+import { workTypePriceFor } from '@shared/pricing/priceBook'
 import { NETWORK_LANGUAGES } from '@shared/i18n'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
@@ -758,14 +759,30 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
   const isBar = isBarItem(item)
   const frameworks = isBar ? [] : (service?.raviplaan?.raamid ?? []).filter(f => !f.arhiivis || (bar && barKeyOf(bar) === f.key))
   // C2: who makes it; choosing a partner takes that partner's usual working days here, when known (E2).
-  const lab = !isBar && !!service?.raviplaan?.restoration
   const partnerIds = useMemo(() => partners.map(x => x.id), [partners])
-  const hints = useLabHints([], lab ? partnerIds : [], lab && canWrite)
+  // T6: who makes it and the shade are offered for every treatment (not a bar, not a visit or consultation).
+  const makes = !isBar && !!service && !isVisitService(service)
+  const hints = useLabHints([], makes ? partnerIds : [], makes && canWrite)
   const materials = isBar ? [] : (service?.raviplaan?.materjalid ?? []).filter(m => !m.arhiivis || m.key === item.material_key)
   const material = materials.find(m => m.key === item.material_key)
   const [editPrice, setEditPrice] = useState(item.price_override !== null)
   const listTotal = itemTotal({ ...item, price_override: null })
-  const asksShade = material ? material.toon : false
+  const asksShade = makes && (material ? material.toon : true)
+  // T7: the partner's own price for this treatment, where the price list has a material made by that partner.
+  const partnerMaterial = item.made_by === 'partner' && item.partner_org
+    ? materials.find(m => m.teeb === 'partner' && m.partnerOrg === item.partner_org && m.key !== item.material_key) ?? null
+    : null
+  // T7: the lab's cost and the margin, for the doctor only (never on the patient's view or the PDF).
+  const { types } = useWorkTypes()
+  const prices = usePartnerUnitPrices(makes && item.made_by === 'partner' && item.partner_org ? [item.partner_org] : [], makes && canWrite)
+  const workType = service?.raviplaan?.workType ?? null
+  const units = item.teeth.length || item.qty
+  const lab$ = makes && workType ? labCostOf({
+    madeBy: item.made_by === 'partner' ? 'partner' : 'in_house', units,
+    ownAmount: workTypePriceFor(workType, types, units)?.amount ?? null,
+    partnerUnit: partnerUnitOf(prices.data ?? new Map(), item.partner_org, workType),
+    patientTotal: itemTotal(item),
+  }) : null
 
   return (
     <div className="space-y-3 rounded-xl border border-accent/40 bg-accent/5 p-3" data-plan-item-card>
@@ -777,6 +794,9 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
         <button type="button" onClick={onDone} className="text-xs font-semibold text-accent">{t('plan.done')}</button>
       </div>
       {!service && <p className="text-xs text-amber-700">{t('plan.notInPriceList')}</p>}
+      {service && !isBar && materials.length === 0 && (
+        <p className="text-xs text-ink-muted" data-plan-no-materials>{t('plan.noMaterials')}</p>
+      )}
 
       {materials.length > 0 && (
         <fieldset className="space-y-1.5">
@@ -819,7 +839,7 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
         </label>
       )}
 
-      {lab && (
+      {makes && (
         <label className="block text-xs font-semibold text-ink-soft" data-plan-maker>
           {t('plan.madeBy')}
           <select className="input mt-1 w-full text-sm" disabled={!canWrite} value={item.made_by === 'partner' ? item.partner_org ?? '' : ''}
@@ -838,6 +858,12 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
           </select>
           {item.made_by === 'partner' && item.partner_org && hints.data?.partners.get(item.partner_org) && (
             <span className="mt-1 block font-normal text-ink-muted">{t('plan.labHintPartner', { n: hints.data.partners.get(item.partner_org)!.days })}</span>
+          )}
+          {partnerMaterial && canWrite && (
+            <button type="button" className="mt-1 block text-left font-semibold text-accent" data-plan-partner-price
+              onClick={() => onChange(i => withMaterial(i, service, partnerMaterial.key))}>
+              {t('plan.usePartnerPrice', { name: partnerName(item.partner_org) ?? '', price: eur(partnerMaterial.hind) })}
+            </button>
           )}
         </label>
       )}
@@ -862,6 +888,14 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
         <p className="text-sm tabular-nums text-ink">
           {item.qty > 0 ? `${item.qty} × ${eur(item.unit_price)} = ${eur(listTotal)}` : t('plan.tapTeeth')}
         </p>
+        {makes && workType && item.qty > 0 && (
+          <p className="rounded-md bg-bg-sidebar px-2 py-1 text-xs text-ink-soft" data-plan-lab-cost title={t('plan.labCostDoctorOnly')}>
+            {lab$
+              ? t(lab$.source === 'partner' ? 'plan.labCostPartner' : 'plan.labCostOwn', { cost: eur(lab$.cost), margin: eur(lab$.margin), name: partnerName(item.partner_org) ?? '' })
+              : item.made_by === 'partner' ? t('plan.labCostPartnerUnknown') : t('plan.labCostOwnUnknown', { type: workType })}
+            <span className="block text-[11px] text-ink-faint">{t('plan.labCostDoctorOnly')}</span>
+          </p>
+        )}
         {canWrite && !editPrice && (
           <button type="button" onClick={() => setEditPrice(true)} className="text-xs font-semibold text-accent">{t('plan.changePrice')}</button>
         )}
