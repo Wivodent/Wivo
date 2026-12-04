@@ -87,7 +87,7 @@ function useDayVisits(day: string | null) {
   })
 }
 
-export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onOpenPlan }: {
+export function PlanVisitsStep({ patient, draft, planRow, services, closed, settings, now, stage, onStage, onBack, onOpenPlan, chosenId }: {
   patient: Patient
   /** The saved plan (the builder saves before it opens this). */
   draft: PlanDraft
@@ -101,6 +101,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   onBack: () => void
   /** A new version was made: open it. */
   onOpenPlan?: (planId: string) => void
+  /** The option just chosen in Present mode: preselected (A1). */
+  chosenId?: string | null
 }) {
   const perms = usePermissions()
   const editable = isEditable(draft.status)
@@ -117,7 +119,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const cancelVisits = useCancelBookedVisits()
 
   const options = draft.options.filter(o => o.items.length > 0)
-  const [optionId, setOptionId] = useState<string>(() => planRow?.chosen_option_id ?? options[0]?.id ?? draft.options[0]?.id ?? '')
+  const [optionId, setOptionId] = useState<string>(() => chosenId ?? planRow?.chosen_option_id ?? options[0]?.id ?? draft.options[0]?.id ?? '')
   const option = draft.options.find(o => o.id === optionId) ?? draft.options[0]
   const [board, setBoard] = useState<VisitBoard | null>(null)
   const [base, setBase] = useState<string>('')

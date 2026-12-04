@@ -36,3 +36,20 @@ export function nameIn(names: PlanNames | null | undefined, lang: PlanLang, fall
 export function missingNames(names: PlanNames | null | undefined, langs: readonly PlanLang[]): PlanLang[] {
   return langs.filter(l => !names?.[l]?.trim())
 }
+
+/**
+ * A name that already starts with a doctor's title ("Dr. Meeme Luks",
+ * "Dr.Meeme Luks", "dr Kask", "Д-р Иванов", "врач Петров"): the title is not
+ * added again, in any language. "Drew" is a name, not a title.
+ */
+const DOCTOR_TITLE = /^\s*(dr|doctor|doktor|dokter|д-р|др|доктор|врач)(\.|\s|$)/iu
+
+export function hasDoctorTitle(name: string | null | undefined): boolean {
+  return !!name && DOCTOR_TITLE.test(name)
+}
+
+/** The doctor's name with the title the language adds ("Dr. {name}"), unless the name already has one. */
+export function withDoctorTitle(name: string, titled: (name: string) => string): string {
+  const n = name.trim()
+  return hasDoctorTitle(n) ? n : titled(n)
+}

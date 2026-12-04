@@ -23,6 +23,7 @@ import { assurance, startEnrollment, verifyCode, isWrongCode, type Enrollment } 
 import { supabase } from '../../lib/supabase'
 import { EnrollSteps, CodeForm } from '../Auth/MfaGate'
 import { SignOutOthersSection } from './SignOutOthersSection'
+import { KioskPinSection } from './KioskPinSection'
 import { describeError } from '../Patients/errors'
 import { t, dateLocale } from '@/lib/i18n'
 import { confirmDialog } from '../../lib/confirm'
@@ -35,6 +36,7 @@ export function SecuritySection() {
     <div className="settings-cards space-y-3 [&>section]:card [&>section]:p-4">
       <AuthenticatorsSection />
       <PhonesSection />
+      <KioskPinSection />
       <SignOutOthersSection />
     </div>
   )

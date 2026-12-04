@@ -180,6 +180,8 @@ export function usePresentPlan() {
 export interface PlanSnapshotRow { id: string; kind: 'presented' | 'accepted'; sha256: string; created_at: string }
 
 export interface PlanBoardData {
+  /** The database has sql/193's columns (visit type, "Paid here" %, the wait's unit). */
+  extras: boolean
   visits: PlanVisitRow[]
   steps: PlanStepRow[]
   payments: PlanPaymentRow[]
@@ -191,6 +193,11 @@ export const planBoardKey = (planId: string) => ['treatment_plan_board', planId]
 const VISIT_COLUMNS = 'id, org_id, plan_id, option_id, seq, kind, day, start, chair_min, wait_note, visit_id'
 const STEP_COLUMNS = 'id, org_id, plan_id, item_id, step_no, title, kind, chair_min, wait_days, wait_lab, plan_visit_id, bills, job_id'
 const PAYMENT_COLUMNS = 'id, org_id, plan_id, seq, kind, plan_visit_id, due, amount, deposit_applied, invoice_id'
+/** sql/193's columns: asked for first, and left out on a database before it. */
+const VISIT_EXTRAS = ', visit_type'
+const STEP_EXTRAS = ', pay_pct, wait_unit, wait_n'
+/** A column the database does not have (a database before the migration that adds it). */
+export const noColumn = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === '42703' || e.code === 'PGRST204')
 
 /** A plan's visits, steps, schedule and the dates of its snapshots. */
 export function usePlanBoardRows(planId: string | null, enabled = true) {
@@ -198,12 +205,22 @@ export function usePlanBoardRows(planId: string | null, enabled = true) {
     queryKey: planBoardKey(planId ?? ''),
     enabled: enabled && !!planId,
     queryFn: async () => {
-      const [visits, steps, payments, snapshots] = await Promise.all([
-        supabase.from('treatment_plan_visits').select(VISIT_COLUMNS).eq('plan_id', planId!).order('seq'),
-        supabase.from('treatment_plan_steps').select(STEP_COLUMNS).eq('plan_id', planId!),
-        supabase.from('treatment_plan_payments').select(PAYMENT_COLUMNS).eq('plan_id', planId!).order('seq'),
-        supabase.from('treatment_plan_snapshots').select('id, kind, sha256, created_at').eq('plan_id', planId!).order('created_at'),
+      type Rows = { data: unknown[] | null; error: { code?: string; message: string } | null }
+      let extras = true
+      const ask = (table: string, columns: string, order?: string): Promise<Rows> => {
+        const q = supabase.from(table).select(columns).eq('plan_id', planId!)
+        return (order ? q.order(order) : q) as unknown as Promise<Rows>
+      }
+      let [visits, steps, payments, snapshots] = await Promise.all([
+        ask('treatment_plan_visits', VISIT_COLUMNS + VISIT_EXTRAS, 'seq'),
+        ask('treatment_plan_steps', STEP_COLUMNS + STEP_EXTRAS),
+        ask('treatment_plan_payments', PAYMENT_COLUMNS, 'seq'),
+        ask('treatment_plan_snapshots', 'id, kind, sha256, created_at', 'created_at'),
       ])
+      if (noColumn(visits.error) || noColumn(steps.error)) {
+        extras = false
+        ;[visits, steps] = await Promise.all([ask('treatment_plan_visits', VISIT_COLUMNS, 'seq'), ask('treatment_plan_steps', STEP_COLUMNS)])
+      }
       for (const r of [visits, steps, payments, snapshots]) {
         if (r.error) {
           if (notInstalled(r.error)) throw new PlansNotAvailable()
@@ -211,6 +228,7 @@ export function usePlanBoardRows(planId: string | null, enabled = true) {
         }
       }
       return {
+        extras,
         visits: (visits.data ?? []) as unknown as PlanVisitRow[],
         steps: (steps.data ?? []) as unknown as PlanStepRow[],
         payments: (payments.data ?? []) as unknown as PlanPaymentRow[],
@@ -242,7 +260,7 @@ export function useSavePlanBoard() {
       const p = await supabase.from('treatment_plans')
         .update({ chosen_option_id: a.optionId, pay_mode: a.payMode, ...(a.deposit !== null ? { deposit: a.deposit } : {}) }).eq('id', a.planId)
       if (p.error) throw p.error
-      const { visits, steps } = rowsOfBoard(a.board, { orgId: clinicId, planId: a.planId, optionId: a.optionId }, a.waitNote)
+      const { visits, steps } = rowsOfBoard(a.board, { orgId: clinicId, planId: a.planId, optionId: a.optionId }, a.waitNote, a.saved?.extras ?? false)
       if (visits.length) {
         const v = await supabase.from('treatment_plan_visits').upsert(visits, { onConflict: 'id' })
         if (v.error) {

@@ -34,6 +34,10 @@ export interface PaymentSchedule {
   deposit: number
 }
 
+/** A step's share of its item's price, %: its own, else all of it where it bills (lists saved before "Paid here" %). */
+const pctOf = (s: { bills: boolean; payPct?: number }): number =>
+  typeof s.payPct === 'number' && Number.isFinite(s.payPct) ? Math.min(Math.max(s.payPct, 0), 100) : s.bills ? 100 : 0
+
 /** `total` in `count` parts of whole cents, the remainder on the last (as shared/billing splitAmount). */
 function splitEven(total: number, count: number): number[] {
   if (count < 1) return []
@@ -83,14 +87,18 @@ export function paymentSchedule(
     return { rows, total, deposit: dep }
   }
 
-  // Per visit: what each visit bills, before the discount.
+  // Per visit: what each visit bills, before the discount: each step its share ("Paid here", %) of its item.
   const byItem = new Map<string, PlanItemLike>(option.items.map(i => [i.id, i]))
-  const gross = visits.map(v => round2(v.steps
-    .filter(s => s.bills)
-    .reduce((sum, s) => sum + (byItem.has(s.itemId) ? itemTotal(byItem.get(s.itemId)!) : 0), 0)))
-  // An item no visit bills (none in a split made by splitIntoVisits) is billed at the last visit.
-  const billed = new Set(visits.flatMap(v => v.steps.filter(s => s.bills).map(s => s.itemId)))
-  const unbilled = option.items.filter(i => !billed.has(i.id)).reduce((sum, i) => sum + itemTotal(i), 0)
+  const placed = new Map<string, number>()
+  const gross = visits.map(v => round2(v.steps.reduce((sum, s) => {
+    const item = byItem.get(s.itemId)
+    const pct = pctOf(s)
+    if (!item || pct <= 0) return sum
+    placed.set(s.itemId, (placed.get(s.itemId) ?? 0) + pct)
+    return sum + itemTotal(item) * pct / 100
+  }, 0)))
+  // What no visit bills (an item without a paying step, or shares under 100 %) is billed at the last visit.
+  const unbilled = option.items.reduce((sum, i) => sum + itemTotal(i) * Math.max(0, 100 - Math.min(placed.get(i.id) ?? 0, 100)) / 100, 0)
   if (gross.length) gross[gross.length - 1] = round2(gross[gross.length - 1] + unbilled)
 
   const factor = totals.treatment > 0 ? total / totals.treatment : 0

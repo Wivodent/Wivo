@@ -48,17 +48,15 @@ const stepsOf = (board: VisitBoard, itemId: string): BoardStep[] =>
   board.steps.filter(s => s.itemId === itemId).sort((a, b) => a.stepNo - b.stepNo)
 
 /**
- * The item's step at this visit where its lab work starts: a scan, or a step
- * the next one waits for the lab after. Null: none here.
+ * The item's step at this visit where its lab work starts (the job is made
+ * there): the last visit before the FIRST visit that waits for the lab; with
+ * no lab wait, its first scan. Null: none here.
  */
 export function jobStartStep(board: VisitBoard, itemId: string, visitId: string): BoardStep | null {
   const steps = stepsOf(board, itemId)
-  for (let i = 0; i < steps.length; i++) {
-    const s = steps[i]
-    if (s.visitId !== visitId) continue
-    if (s.kind === 'scan' || steps[i + 1]?.waitLab) return s
-  }
-  return null
+  const firstLab = steps.findIndex(s => s.waitLab)
+  const start = firstLab > 0 ? steps[firstLab - 1] : firstLab < 0 ? steps.find(s => s.kind === 'scan') : undefined
+  return start && start.visitId === visitId ? start : null
 }
 
 /** The items whose lab work starts at this visit: Add Job's case item, and a start step here. In the plan's order. */

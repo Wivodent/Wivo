@@ -19,7 +19,7 @@
  * the plan is presented (the `presented` snapshot and `plan_present`), and
  * only then is the file made. If either fails, there is no file.
  */
-import { pt, planDate, planMoney, type PatientOptionView, type PaymentRow, type PlanLang } from '@shared/plan'
+import { patientDoctor, pt, planDate, planMoney, type PatientOptionView, type PaymentRow, type PlanLang } from '@shared/plan'
 
 export interface PlanPdfInput {
   lang: PlanLang
@@ -82,7 +82,7 @@ const safeSvg = (svg: string | undefined): string =>
 export function planPdfHtml(i: PlanPdfInput): string {
   const L = i.lang
   const money = (n: number) => esc(planMoney(L, n))
-  const doctor = i.doctorName?.trim() ? pt(L, 'doctor', { name: i.doctorName.trim() }) : ''
+  const doctor = i.doctorName?.trim() ? patientDoctor(L, i.doctorName) : ''
   const cols = Math.min(Math.max(i.options.length, 1), 2)
 
   const cards = i.options.map((o, n) => `

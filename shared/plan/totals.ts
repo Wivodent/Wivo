@@ -33,7 +33,7 @@ export function optionTotals(option: PlanOptionLike): OptionTotals {
 /** The units an item is priced by: teeth, bridge units, jaws, or once. */
 export function qtyFor(kind: PlanUnitKind, teeth: readonly number[], arch?: 'upper' | 'lower' | 'both' | null): number {
   switch (kind) {
-    case 'tooth': case 'bridge': return teeth.length
+    case 'tooth': case 'bridge': case 'implant': return teeth.length
     case 'arch': {
       if (arch === 'both') return 2
       if (arch) return 1

@@ -24,7 +24,7 @@ import { t } from '@/lib/i18n'
 
 export const UNIT_KIND_LABEL = (k: PlanUnitKind): string => ({
   tooth: t('planPrice.unitTooth'), bridge: t('planPrice.unitBridge'), arch: t('planPrice.unitArch'),
-  mouth: t('planPrice.unitMouth'), item: t('planPrice.unitItem'),
+  mouth: t('planPrice.unitMouth'), item: t('planPrice.unitItem'), implant: t('planPrice.unitImplant'),
 })[k]
 
 export const MARK_LABEL = (m: PlanMark): string => ({

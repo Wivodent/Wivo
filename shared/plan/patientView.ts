@@ -17,7 +17,7 @@ import type { PlanLang, PlanNames, PublicService } from '../portal/publicService
 import type { PlanItemLike, PlanOptionLike, PlanSettings } from './types'
 import { optionTotals } from './totals'
 import { paymentSchedule } from './schedule'
-import { nameIn } from './wording'
+import { nameIn, withDoctorTitle } from './wording'
 import { pt } from './patientText'
 
 type Names = PlanNames & { nimi?: string }
@@ -109,7 +109,12 @@ export function patientLine(item: PatientItemInput, services: readonly PublicSer
 /** "Dr. Kask recommends" (the doctor's name always; "Your doctor" when the name is not known). */
 export function recommendsText(lang: PlanLang, doctorName: string | null | undefined): string {
   const name = doctorName?.trim()
-  return pt(lang, 'doctorRecommends', { doctor: name ? pt(lang, 'doctor', { name }) : pt(lang, 'theDoctor') })
+  return pt(lang, 'doctorRecommends', { doctor: name ? patientDoctor(lang, name) : pt(lang, 'theDoctor') })
+}
+
+/** "Dr. Kask" in the plan's language; a name that already has its title keeps it ("Dr.Meeme Luks", never "Dr. Dr.Meeme Luks"). */
+export function patientDoctor(lang: PlanLang, name: string): string {
+  return withDoctorTitle(name, n => pt(lang, 'doctor', { name: n }))
 }
 
 /** The options as the patient sees them, in the order given (the doctor's). */

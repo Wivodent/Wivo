@@ -24,14 +24,14 @@
  * how the patient pays, Accept), also on an accepted plan (read only, with
  * "New version" and "Cancel plan").
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, CalendarRange, Check, Loader2, MonitorPlay, Plus, Save, Trash2, X } from 'lucide-react'
 import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
   OPTION_LABELS, clampDiscountPct, estimateOption, itemTotal, localDay, missingPatientNames, offeredInPlans, optionTotals,
-  ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf,
+  ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
 import { NETWORK_LANGUAGES } from '@shared/i18n'
 import type { Job } from '../../types/job'
@@ -49,7 +49,9 @@ import { recordExport } from '../../lib/exportAudit'
 import { downloadFile } from '../../lib/exports'
 import { mouthMapSvg } from '../../lib/mouthMapSvg'
 import { describeError } from '../Patients/errors'
-import { PlanOptions } from './PlanOptions'
+import { PlanOptions, type PlanTweaks } from './PlanOptions'
+import { PinForm } from '../Settings/KioskPinSection'
+import { myPinSet } from '../../lib/kioskPin'
 import { makePlanPdf, planPdfHtml, type PlanPdfSchedule } from './planPdf'
 import { PlanVisitsStep } from './PlanVisitsStep'
 import { boardFromRows } from './planBoardRows'
@@ -118,8 +120,12 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   const [error, setError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   // Step 2: the doctor's look at the options, or the patient's full-screen view (and where it goes back to).
-  const [stage, setStage] = useState<'build' | 'compare' | 'patient' | 'visits' | 'accept'>('build')
-  const [returnTo, setReturnTo] = useState<'build' | 'compare'>('build')
+  // 'present': "Show to patient", the doctor beside the patient, no lock; 'kiosk': the tablet handed over, locked (A1).
+  const [stage, setStage] = useState<'build' | 'compare' | 'present' | 'kiosk' | 'visits' | 'accept'>('build')
+  // "Hand the tablet to the patient" without a PIN yet: set one first.
+  const [askPin, setAskPin] = useState(false)
+  // A tweak in Present mode is saved and shown again shortly after (the presented snapshot follows the screen).
+  const refreshRef = useRef<() => void>(() => {})
   const [busy, setBusy] = useState(false)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [validUntil, setValidUntil] = useState<string | null>(null)
@@ -140,6 +146,12 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     setDraft(d => (d && d.status !== savedStatus ? { ...d, status: savedStatus } : d))
     setBase(b => (b && b.status !== savedStatus ? { ...b, status: savedStatus } : b))
   }, [savedStatus])
+  const draftKey = draft ? JSON.stringify(draft.options) : ''
+  useEffect(() => {
+    if (stage !== 'present') return
+    const id = window.setTimeout(() => refreshRef.current(), 900)
+    return () => window.clearTimeout(id)
+  }, [stage, draftKey])
 
   // Today's mouth, as on the patient card.
   const { types } = useWorkTypes()
@@ -325,7 +337,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     setError(null)
     setStage('compare')
   }
-  const showToPatient = async (from: 'build' | 'compare') => {
+  const showToPatient = async () => {
     // The whole screen, asked for while the click still counts as the doctor's own (the browser allows it only then).
     void document.documentElement.requestFullscreen?.().catch(() => {})
     setBusy(true)
@@ -333,8 +345,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       if (!(await ready()) || !(await namesOk(lang))) { exitFullscreen(); return }
       await presentIn(lang, 'screen')
       setError(null)
-      setReturnTo(from)
-      setStage('patient')
+      setStage('present')
     } catch (e) {
       exitFullscreen()
       failed(e)
@@ -342,15 +353,43 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       setBusy(false)
     }
   }
-  const backToDoctor = () => {
+  /** "Back to plan": the builder, on the option the doctor was looking at. */
+  const backToPlan = (id?: string) => {
     exitFullscreen()
-    setStage(returnTo)
+    if (id) { setOptionId(id); setItemId(null); setBrush(null) }
+    setStage('build')
+  }
+  /** A tweak made in Present mode: saved, then shown again (a new snapshot of what the patient sees). */
+  refreshRef.current = () => {
+    if (!dirty || busy || !canWrite) return
+    setBusy(true)
+    void (async () => {
+      try {
+        if (await saveNow()) await presentIn(lang, 'screen')
+      } catch (e) {
+        failed(e)
+      } finally {
+        setBusy(false)
+      }
+    })()
+  }
+  const handTablet = async () => {
+    try {
+      const has = await myPinSet()
+      // A database without PINs: the account password leaves kiosk mode.
+      if (has === false) { setAskPin(true); return }
+    } catch { /* the password still leaves it */ }
+    setStage('kiosk')
+  }
+  const continueToVisits = () => {
+    exitFullscreen()
+    setStage('visits')
   }
   const changeLanguage = async (l: PlanLang) => {
     if (l === lang) return
     setBusy(true)
     try {
-      if (stage === 'patient') {
+      if (stage === 'present' || stage === 'kiosk') {
         // The patient now reads it in another language: shown again, a new snapshot in that language.
         if (!(await namesOk(l))) return
         await setLanguage(l)
@@ -426,7 +465,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     return (
       <Shell onClose={() => setStage('build')} wide>
         <PlanVisitsStep patient={patient} draft={draft} planRow={planRow} services={services} closed={priceList.data?.closed ?? []}
-          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onOpenPlan={onOpenPlan} />
+          settings={settings} now={now} stage={stage} onStage={setStage} onBack={() => setStage('build')} onOpenPlan={onOpenPlan} chosenId={chosen} />
       </Shell>
     )
   }
@@ -436,11 +475,32 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       lang, views: viewsIn(lang), layers, today: todayMouth, toothChart, patientName: patient.nimi, doctorName: doctorName || null,
       deposit, validUntil: shownUntil, chosenId: chosen, busy, error, onLanguage: (l: PlanLang) => void changeLanguage(l), canPresent: canWrite,
     }
+    const tweaks: PlanTweaks | undefined = canWrite ? {
+      options: draft.options, services: byId, settings,
+      onItem: (oid, iid, fn) => updateOption(oid, o => ({ ...o, items: o.items.map(i => (i.id === iid ? fn(i) : i)) })),
+      onRemoveItem: (oid, iid) => updateOption(oid, o => ({ ...o, items: o.items.filter(i => i.id !== iid) })),
+      onDiscount: (oid, pct) => updateOption(oid, o => ({ ...o, discount_pct: pct || null, discount_amount: null })),
+    } : undefined
     return (
       <Shell onClose={() => { if (stage === 'compare') setStage('build') }} wide>
-        <PlanOptions mode="doctor" {...optionsProps} onBack={() => setStage('build')}
-          onShowToPatient={() => void showToPatient('compare')} onPdf={() => void makePdf()} onNext={() => setStage('visits')} />
-        {stage === 'patient' && <PlanOptions mode="patient" {...optionsProps} onChoose={id => void choose(id)} onBack={backToDoctor} />}
+        <PlanOptions mode="doctor" {...optionsProps} onBack={backToPlan}
+          onShowToPatient={() => void showToPatient()} onPdf={() => void makePdf()} onNext={() => setStage('visits')} />
+        {stage === 'present' && (
+          <PlanOptions mode="present" {...optionsProps} onChoose={id => void choose(id)} onBack={backToPlan} tweaks={tweaks}
+            onKiosk={() => void handTablet()} onNext={continueToVisits} />
+        )}
+        {stage === 'kiosk' && (
+          <PlanOptions mode="kiosk" {...optionsProps} onChoose={id => void choose(id)} onBack={() => {}} onUnlock={() => setStage('present')} />
+        )}
+        {askPin && (
+          <div role="alertdialog" aria-modal="true" aria-label={t('kioskPin.setFirstTitle')} className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-sm space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-set-pin>
+              <h2 className="text-base font-bold text-ink">{t('kioskPin.setFirstTitle')}</h2>
+              <p className="text-xs text-ink-muted">{t('kioskPin.setFirst')}</p>
+              <PinForm autoFocus onCancel={() => setAskPin(false)} onDone={() => { setAskPin(false); setStage('kiosk') }} />
+            </div>
+          </div>
+        )}
       </Shell>
     )
   }
@@ -455,7 +515,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold text-page-ink">{t('plan.title')}</h2>
           <p className="text-xs text-page-muted">
-            {[doctorName ? t('plan.byDoctor', { doctor: doctorName }) : null, day(localDay(now)), t('plan.version', { n: draft.version }), STATUS_LABEL(draft.status)].filter(Boolean).join(' · ')}
+            {[doctorName ? withDoctorTitle(doctorName, n => t('plan.byDoctor', { doctor: n })) : null, day(localDay(now)), t('plan.version', { n: draft.version }), STATUS_LABEL(draft.status)].filter(Boolean).join(' · ')}
           </p>
         </div>
         <input className="input text-sm w-56" value={draft.title ?? ''} disabled={!canWrite} placeholder={t('plan.planTitlePlaceholder')}
@@ -472,7 +532,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           </button>
         )}
         {canWrite && (
-          <button type="button" onClick={() => void showToPatient('build')} disabled={busy || save.isPending}
+          <button type="button" onClick={() => void showToPatient()} disabled={busy || save.isPending}
             className="btn-ghost border border-ink-faint/30 text-sm disabled:opacity-40" data-plan-show>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <MonitorPlay size={14} />} {t('plan.showToPatient')}
           </button>

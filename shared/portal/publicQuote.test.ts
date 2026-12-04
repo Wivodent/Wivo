@@ -98,14 +98,18 @@ describe('the treatment plan part never reaches the website', () => {
     },
   })
 
-  it('returns exactly the same catalogue with and without it', () => {
+  // The service editor's ONE price (Kevin, 2026-12-04): the website's "from X" is worked out from it, so
+  // the price is the one thing that crosses; everything else in the plan part stays inside.
+  it('returns the same catalogue with and without it, but for the price worked out from the one price', () => {
     const plain = [service(), service({ id: 'kroon', nimi: 'Kroon', jarjekord: 2 })]
-    expect(toPublicCatalogue(plain.map(withPlan), CLINIC)).toEqual(toPublicCatalogue(plain, CLINIC))
+    const strip = (c: ReturnType<typeof toPublicCatalogue>) => ({ ...c, services: c.services.map(({ hind: _h, ...x }) => x) })
+    expect(strip(toPublicCatalogue(plain.map(withPlan), CLINIC))).toEqual(strip(toPublicCatalogue(plain, CLINIC)))
+    expect(toPublicCatalogue(plain.map(withPlan), CLINIC).services[0].hind.tekst).toBe('alates 876 543 € / hammas')
   })
 
   it('carries none of its values or names', () => {
     const json = JSON.stringify(toPublicCatalogue([withPlan(service())], CLINIC))
-    for (const bad of [SENTINEL, '987654', '876543', 'raviplaan', 'materjalid', 'partnerOrg', 'laboriPaevad', 'lisaPaevad', 'liik', 'ootabLaborit', 'arveldab', 'surgery']) {
+    for (const bad of [SENTINEL, 'raviplaan', 'materjalid', 'partnerOrg', 'laboriPaevad', 'lisaPaevad', '"77"', '"44"', 'liik', 'ootabLaborit', 'arveldab', 'surgery', 'tasuProtsent', 'partnerilt', 'tyyp']) {
       expect(json).not.toContain(bad)
     }
   })

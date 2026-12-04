@@ -110,7 +110,7 @@ async function stepTwo(): Promise<JSX.Element | null> {
   }
   return (
     <main className="theme-page min-h-screen bg-bg">
-      <PlanOptions mode={page === 'compare' ? 'doctor' : 'patient'} lang={lang} views={views} layers={layers} today={today} toothChart={28}
+      <PlanOptions mode={page === 'compare' ? 'doctor' : 'present'} lang={lang} views={views} layers={layers} today={today} toothChart={28}
         patientName="Anna Tamm" doctorName="Kask" deposit={500} validUntil="2027-01-10" chosenId={null} canPresent
         onLanguage={() => {}} onChoose={() => {}} onBack={() => {}} onShowToPatient={() => {}} onPdf={() => {}} />
     </main>

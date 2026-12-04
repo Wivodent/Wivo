@@ -6,7 +6,9 @@
  *   clinic's words in that language and contain no partner name, no lab note,
  *   no "In-house"/"Partner" line and no changed-price marker (14);
  * - "{doctor} recommends" only where the doctor set it; "Choose ..." per
- *   option; the only way out is the held "Back to doctor view";
+ *   option; Present mode (A1, 2026-12-04) has plain "Back to plan",
+ *   "Hand the tablet to the patient" and "Continue"; kiosk mode's only way
+ *   out is "Doctor" and the person's PIN or password;
  * - the PDF is recorded first, presented second, made last (8.6).
  */
 import { describe, it, expect, vi } from 'vitest'
@@ -51,10 +53,12 @@ const layers = OPTIONS.map(o => planLayerOf(o, LIST, 'plan'))
 /** Everything that must never reach the patient, in any form. */
 const NEVER = ['Dentiks', 'org-dentiks', LAB_NOTE, 'e.max layered', t('plan.inHouse'), t('plan.partnerNamed', { name: '' }).trim(), t('plan.priceChanged'), t('plan.plusDays', { n: 4 })]
 
-const render = (lang: (typeof PLAN_LANGS)[number], mode: 'patient' | 'doctor' = 'patient') => renderToStaticMarkup(
+const render = (lang: (typeof PLAN_LANGS)[number], mode: 'kiosk' | 'present' | 'doctor' = 'kiosk') => renderToStaticMarkup(
   <PlanOptions mode={mode} lang={lang} views={patientOptions(OPTIONS, { lang, services: LIST, settings: PLAN_SETTINGS_DEFAULTS, deposit: 500, doctorName: 'Kask' })}
     layers={layers} today={today} toothChart={28} patientName="Anna Aavik" doctorName="Kask" deposit={500} validUntil="2027-01-10"
-    chosenId="opt-b" onLanguage={() => {}} onChoose={() => {}} onBack={() => {}} canPresent onShowToPatient={() => {}} onPdf={() => {}} />)
+    chosenId="opt-b" onLanguage={() => {}} onChoose={() => {}} onBack={() => {}} canPresent onShowToPatient={() => {}} onPdf={() => {}}
+    onKiosk={() => {}} onNext={() => {}} onUnlock={() => {}}
+    tweaks={{ options: OPTIONS, services: new Map(LIST.map(x => [x.id, x])), settings: PLAN_SETTINGS_DEFAULTS, onItem: () => {}, onRemoveItem: () => {}, onDiscount: () => {} }} />)
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('the options for the patient (8.3), in each language', () => {
@@ -70,7 +74,7 @@ describe('the options for the patient (8.3), in each language', () => {
       expect(words).toContain(planMoney(lang, 600))
       expect(html.match(/data-plan-recommends/g)).toHaveLength(1)
       expect(words).toContain(pt(lang, 'doctorRecommends', { doctor: pt(lang, 'doctor', { name: 'Kask' }) }))
-      expect(words).toContain(pt(lang, 'choose', { label: 'A' }))
+      expect(words).toContain(pt(lang, 'chooseThis'))
       expect(words).toContain(pt(lang, 'chosen'))
       for (const n of NEVER) expect(html, n).not.toContain(n)
       expect(html).toContain(`lang="${lang}"`)
@@ -87,18 +91,39 @@ describe('the options for the patient (8.3), in each language', () => {
     expect(html).toContain('data-plan-mark="extraction"')
   })
 
-  it('no navigation: no link, nothing but the language, Choose, and the held "Back to doctor view"', () => {
+  it('kiosk: no navigation, nothing but the language, Choose, and "Doctor"', () => {
     const html = render('lv')
     expect(html).not.toMatch(/<a\s/)
     // The maps' teeth are drawn as disabled buttons (read only, out of the tab order); the rest:
     const buttons = (html.match(/<button[^>]*>/g) ?? []).filter(b => !/disabled=""/.test(b))
-    // four languages, two Choose, one Back.
+    // four languages, two Choose, one Doctor.
     expect(buttons).toHaveLength(7)
-    expect(html).toContain('data-plan-back')
-    expect(text(html)).toContain(t('plan.backToDoctor'))
+    expect(html).toContain('data-plan-doctor')
+    expect(html).not.toContain('data-plan-back')
+    expect(html).not.toContain('data-plan-adjust')
+    expect(html).not.toContain('data-plan-continue')
+    expect(html).toContain('plan-page')
+    // "Doctor" asks for the PIN, or the password instead; no press-and-hold, no authenticator code.
     const src = readFileSync(join(__dirname, 'PlanOptions.tsx'), 'utf8')
-    expect(src).toContain('<FreshCodeDialog')
-    expect(src).toMatch(/onPointerDown=\{start\}/)
+    expect(src).toContain('checkMyPin(value)')
+    expect(src).toContain('checkMyPassword(value)')
+    expect(src).not.toContain('FreshCodeDialog')
+    expect(src).not.toContain('onPointerDown')
+  })
+
+  it('present: plain buttons for the doctor, and still nothing internal', () => {
+    for (const lang of PLAN_LANGS) {
+      const html = render(lang, 'present')
+      const words = text(html)
+      expect(html).toContain('data-plan-back')
+      expect(words).toContain(t('plan.backToPlan'))
+      expect(words).toContain(t('plan.handTablet'))
+      expect(words).toContain(t('plan.continueVisits'))
+      expect(html.match(/data-plan-adjust/g)).toHaveLength(2)
+      expect(html.match(/data-plan-choose/g)).toHaveLength(2)
+      expect(html).not.toContain('data-plan-doctor')
+      for (const n of NEVER) expect(html, n).not.toContain(n)
+    }
   })
 
   it('the doctor\'s look has the PDF and "Show to patient", and gives nothing away either', () => {

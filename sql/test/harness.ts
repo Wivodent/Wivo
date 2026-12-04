@@ -296,6 +296,9 @@ const SAMPLE_OVERRIDE: Record<string, unknown> = {
   'app_device_seen.build': 'dentiks',
   // sql/175: a JSON object (its check names the word 'object', not a value).
   'treatment_plan_snapshots.data': '{}',
+  // sql/192: a salt of 16 or more characters and a hex SHA-256.
+  'staff_pins.salt': 's'.repeat(32),
+  'staff_pins.pin_hash': 'c'.repeat(64),
 }
 
 /**

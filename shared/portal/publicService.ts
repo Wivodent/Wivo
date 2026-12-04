@@ -43,6 +43,37 @@ export interface PublicPlanStep {
   ootabLaborit?: boolean
   /** The treatment's price is paid at this step. One per treatment; none marked = the last step. */
   arveldab?: boolean
+
+  // -- The service editor's visits table (2026-12-04). Never public either.
+  /** The clinic's own calendar visit type (clinic_settings.visit_types, by name): the type a booked plan visit gets. */
+  tyyp?: string
+  /** The wait before this step with its unit; `ootaegPaevad` is kept in step (in days) for older builds and the website. */
+  ootaeg?: PlanWait
+  /** The share of the treatment's price paid at this step, %. A treatment's steps add up to 100; none set: `arveldab` (100 % there). */
+  tasuProtsent?: number
+  /** This visit's lab work is made by a partner: its wait depends on the partner picked in the plan. */
+  partnerilt?: boolean
+}
+
+/** A wait's unit: hours (a same-day print), days, weeks, months. */
+export const WAIT_UNITS = ['hours', 'days', 'weeks', 'months'] as const
+export type WaitUnit = (typeof WAIT_UNITS)[number]
+export interface PlanWait { n: number; unit: WaitUnit }
+
+/** A wait in calendar days, as the website and older builds read it (`ootaegPaevad`): hours are the same day. */
+export function waitInDays(w: PlanWait | null | undefined): number {
+  if (!w || !Number.isFinite(w.n) || w.n <= 0) return 0
+  const n = Math.round(w.n)
+  return w.unit === 'months' ? n * 30 : w.unit === 'weeks' ? n * 7 : w.unit === 'days' ? n : 0
+}
+
+/** A step's wait with its unit: its own, else its days (older lists), else none. */
+export function stepWait(s: Pick<PublicPlanStep, 'ootaeg' | 'ootaegPaevad'>): PlanWait | null {
+  if (s.ootaeg && Number.isFinite(s.ootaeg.n) && s.ootaeg.n > 0 && (WAIT_UNITS as readonly string[]).includes(s.ootaeg.unit)) {
+    return { n: Math.round(s.ootaeg.n), unit: s.ootaeg.unit }
+  }
+  const d = Number(s.ootaegPaevad)
+  return Number.isFinite(d) && d > 0 ? { n: Math.round(d), unit: 'days' } : null
 }
 
 // -- Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.1) --------------------------
@@ -56,8 +87,13 @@ export type PlanLang = (typeof PLAN_LANGS)[number]
 /** The patient's words in each language; a missing one falls back to `nimi`. */
 export type PlanNames = Partial<Record<PlanLang, string>>
 
-/** What one unit of the price is: a tooth, a bridge unit, a jaw, the whole mouth once, or once. */
-export const PLAN_UNIT_KINDS = ['tooth', 'bridge', 'arch', 'mouth', 'item'] as const
+/**
+ * What one unit of the price is: a tooth, a bridge (span) unit, a jaw, the
+ * whole mouth once, once (a treatment), or an implant. The service editor
+ * offers Treatment ('item'), Tooth, Implant and Span unit ('bridge'); a jaw
+ * and the mouth stay readable for lists saved before.
+ */
+export const PLAN_UNIT_KINDS = ['tooth', 'bridge', 'arch', 'mouth', 'item', 'implant'] as const
 export type PlanUnitKind = (typeof PLAN_UNIT_KINDS)[number]
 
 /** How the mouth map draws a planned item: dashed outline, red cross, screw, dot, nothing. */
@@ -88,6 +124,25 @@ export interface PlanMaterial {
   arhiivis?: boolean
 }
 
+/** A service's patient words in one language. */
+export interface ServiceWords {
+  nimi?: string
+  kategooria?: string
+  luhikirjeldus?: string
+  hinnaMarkus?: string
+}
+
+/** A framework (a bar) the treatment can be made on, with its patient price (the plan builder's item). */
+export interface PlanFramework {
+  key: string
+  nimi: string
+  nimed?: PlanNames
+  hind: number
+  /** Priced once per bar (default), per implant under it, or per unit of its span. */
+  yhik: 'bar' | 'implant' | 'span'
+  arhiivis?: boolean
+}
+
 /** A service's part in treatment plans. Absent: not offered in plans. */
 export interface PublicServicePlan {
   /** Offered in the builder's list. */
@@ -103,6 +158,10 @@ export interface PublicServicePlan {
   nimed?: PlanNames
   /** Empty: one price. */
   materjalid: PlanMaterial[]
+  /** The frameworks (bars) it can be made on; empty or absent: none offered. */
+  raamid?: PlanFramework[]
+  /** The job a plan item makes (section 4 of the editor): Add Job's mouth-map style for it. */
+  kaardiStiil?: 'restoration' | 'implant' | 'bridge'
 }
 
 /**
@@ -228,6 +287,13 @@ export interface PublicService {
 
   // ── Tiered friction ──────────────────────────────────────────────────────
   kinnitus: PublicConfirmation
+
+  /**
+   * The patient's words in the other languages (the service editor's ET / EN /
+   * RU / LV tabs): `nimi`, `kategooria`, `luhikirjeldus` and `hinnaMarkus`
+   * above are the clinic's own language. Plans read the name from here first.
+   */
+  keeled?: Partial<Record<PlanLang, ServiceWords>>
 
   /**
    * INTERNAL ONLY. Never serialised outward.

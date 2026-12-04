@@ -25,11 +25,20 @@ export interface BoardStep {
   title: string
   kind: PlanStepKind
   chairMin: number
-  /** The item's price falls due at this step. */
+  /** The item's price falls due at this step (some of it: `payPct`). */
   bills: boolean
+  /** The share of the item's price paid at this step, % ("Paid here"): the price list's default, changed per plan. */
+  payPct?: number
   /** The wait before this step after the one before it: days, and whether they are the lab's working days. */
   waitDays: number
   waitLab: boolean
+  /** The unit the clinic gave the wait (hours: the same day), for "after 3 months"; absent: days. */
+  waitUnit?: 'hours' | 'days' | 'weeks' | 'months'
+  waitN?: number
+  /** The clinic's calendar visit type of this step. */
+  visitType?: string | null
+  /** A partner's lab work and no partner picked: the wait "depends on the partner". */
+  partnerWait?: boolean
   /** The visit it is placed at; null: at no visit yet. */
   visitId: string | null
 }
@@ -45,6 +54,8 @@ export interface BoardVisit {
   chairMin: number
   /** The booked visit in the calendar, once accepted (or kept from the version before). */
   bookedId: string | null
+  /** The clinic's calendar visit type it is booked as (from its steps); null: the kind's mapping in the plan settings. */
+  visitType?: string | null
 }
 
 export interface VisitBoard {
@@ -53,6 +64,18 @@ export interface VisitBoard {
 }
 
 export const emptyBoard = (): VisitBoard => ({ visits: [], steps: [] })
+
+/** A board step from a step the split placed. */
+function stepOfRef(s: PlanStepRef, id: string, visitId: string | null): BoardStep {
+  return {
+    id, itemId: s.itemId, stepNo: s.stepNo, title: s.title, kind: s.kind, chairMin: s.chairMin, bills: s.bills, payPct: s.payPct,
+    waitDays: s.wait?.days ?? 0, waitLab: s.wait?.lab ?? false,
+    ...(s.wait?.unit && s.wait.unit !== 'days' ? { waitUnit: s.wait.unit, waitN: s.wait.n } : {}),
+    visitType: s.visitType ?? null,
+    ...(s.partnerWait ? { partnerWait: true } : {}),
+    visitId,
+  }
+}
 
 const key = (itemId: string, stepNo: number): string => `${itemId}:${stepNo}`
 
@@ -83,13 +106,8 @@ export function boardFromSplit(split: readonly PlanVisitDraft[], newId: () => st
   const steps: BoardStep[] = []
   for (const v of split) {
     const id = newId()
-    visits.push({ id, seq: v.seq, kind: v.kind, day: v.day, time: null, chairMin: v.chairMin, bookedId: null })
-    for (const s of v.steps) {
-      steps.push({
-        id: ids.get(key(s.itemId, s.stepNo)) ?? newId(), itemId: s.itemId, stepNo: s.stepNo, title: s.title, kind: s.kind,
-        chairMin: s.chairMin, bills: s.bills, waitDays: s.wait?.days ?? 0, waitLab: s.wait?.lab ?? false, visitId: id,
-      })
-    }
+    visits.push({ id, seq: v.seq, kind: v.kind, day: v.day, time: null, chairMin: v.chairMin, bookedId: null, visitType: v.visitType ?? null })
+    for (const s of v.steps) steps.push(stepOfRef(s, ids.get(key(s.itemId, s.stepNo)) ?? newId(), id))
   }
   return ordered({ visits, steps })
 }
@@ -102,10 +120,7 @@ export function withMissingItems(board: VisitBoard, missing: readonly PlanVisitD
   const have = new Set(board.steps.map(s => s.itemId))
   const extra: BoardStep[] = missing.flatMap(v => v.steps)
     .filter(s => !have.has(s.itemId))
-    .map(s => ({
-      id: newId(), itemId: s.itemId, stepNo: s.stepNo, title: s.title, kind: s.kind, chairMin: s.chairMin, bills: s.bills,
-      waitDays: s.wait?.days ?? 0, waitLab: s.wait?.lab ?? false, visitId: null,
-    }))
+    .map(s => stepOfRef(s, newId(), null))
   return extra.length ? { ...board, steps: [...board.steps, ...extra] } : board
 }
 
@@ -190,7 +205,7 @@ export function splitOf(board: VisitBoard): PlanVisitDraft[] {
   return ordered(board).visits.map(v => ({
     seq: v.seq, day: v.day, chairMin: v.chairMin, kind: v.kind,
     steps: board.steps.filter(s => s.visitId === v.id).map((s): PlanStepRef => ({
-      itemId: s.itemId, stepNo: s.stepNo, title: s.title, kind: s.kind, chairMin: s.chairMin, bills: s.bills,
+      itemId: s.itemId, stepNo: s.stepNo, title: s.title, kind: s.kind, chairMin: s.chairMin, bills: s.bills, payPct: s.payPct,
       wait: s.waitDays > 0 ? { days: s.waitDays, lab: s.waitLab } : null,
     })),
   }))
@@ -205,11 +220,35 @@ export function boardProblems(board: VisitBoard): { noVisits: boolean; untimed: 
   }
 }
 
-/** The longest wait before a visit's work, for "after 90 days" under its date. */
-export function waitBefore(board: VisitBoard, visitId: string): { days: number; lab: boolean } | null {
-  let longest: { days: number; lab: boolean } | null = null
+export interface WaitInfo { days: number; lab: boolean; unit?: BoardStep['waitUnit']; n?: number; partner?: boolean }
+
+/** The longest wait before a visit's work, for "after 90 days" / "after 3 months" / "depends on the partner" under its date. */
+export function waitBefore(board: VisitBoard, visitId: string): WaitInfo | null {
+  let longest: WaitInfo | null = null
   for (const s of board.steps) {
-    if (s.visitId === visitId && s.waitDays > 0 && (!longest || s.waitDays > longest.days)) longest = { days: s.waitDays, lab: s.waitLab }
+    if (s.visitId !== visitId) continue
+    if (s.partnerWait) return { days: s.waitDays, lab: true, partner: true }
+    const hours = s.waitUnit === 'hours'
+    if ((s.waitDays > 0 || hours) && (!longest || s.waitDays > longest.days)) {
+      longest = { days: s.waitDays, lab: s.waitLab, ...(s.waitUnit ? { unit: s.waitUnit, n: s.waitN } : {}) }
+    }
   }
   return longest
+}
+
+/** A step's share of its item's price, %: its own, else all of it where it bills (saved before "Paid here" %). */
+export const stepPayPct = (s: Pick<BoardStep, 'payPct' | 'bills'>): number =>
+  typeof s.payPct === 'number' && Number.isFinite(s.payPct) ? Math.min(Math.max(s.payPct, 0), 100) : s.bills ? 100 : 0
+
+/** "Paid here" changed for one step of the plan (D1): the share of its item's price, %. */
+export function setStepPay(board: VisitBoard, stepId: string, pct: number): VisitBoard {
+  const p = Number.isFinite(pct) ? Math.min(Math.max(Math.round(pct * 100) / 100, 0), 100) : 0
+  return { ...board, steps: board.steps.map(s => (s.id === stepId ? { ...s, payPct: p, bills: p > 0 } : s)) }
+}
+
+/** The items whose steps' "Paid here" do not add up to 100 % (D1): their ids and the sum. */
+export function payProblems(board: VisitBoard): { itemId: string; sum: number }[] {
+  const sums = new Map<string, number>()
+  for (const s of board.steps) sums.set(s.itemId, Math.round(((sums.get(s.itemId) ?? 0) + stepPayPct(s)) * 100) / 100)
+  return [...sums].filter(([, sum]) => Math.round(sum * 100) !== 100 * 100).map(([itemId, sum]) => ({ itemId, sum }))
 }

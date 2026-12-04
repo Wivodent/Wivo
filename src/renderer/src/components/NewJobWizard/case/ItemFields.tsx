@@ -235,7 +235,7 @@ export function ShadeField({ value, onChange }: { value: Shade | undefined; onCh
     <div className="flex flex-col gap-2">
       <label htmlFor={base} className={WIZARD_LABEL + ' mb-0'}>{t('caseEditor.shade')}</label>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('caseEditor.shade')}>
-        {VITA_SHADES.slice(0, 16).map(v => (
+        {VITA_SHADES.map(v => (
           <button key={v.code} type="button" aria-pressed={s.base === v.code} onClick={() => set('base', s.base === v.code ? '' : v.code)}
             className={`min-h-[36px] min-w-[44px] px-2 rounded-lg border text-sm font-semibold text-slate-800 ${FOCUS_RING} ${s.base === v.code ? 'ring-2 ring-accent border-accent' : 'border-slate-300'}`}
             style={{ background: v.hex }}>
