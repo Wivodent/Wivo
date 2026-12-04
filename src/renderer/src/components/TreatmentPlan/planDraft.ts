@@ -38,6 +38,8 @@ export interface OptionDraft {
   doctor_recommends: boolean
   discount_pct: number | null
   discount_amount: number | null
+  /** sql/199 (T1): an owner's or admin's reason for a discount above the clinic's cap; null: none given. */
+  discount_reason?: string | null
   sort: number
   items: ItemDraft[]
 }
@@ -67,6 +69,7 @@ export interface PlanRow {
 export interface OptionRow {
   id: string; org_id: string; plan_id: string; label: string; title: string | null; subtitle: string | null
   doctor_recommends: boolean; discount_pct: number | null; discount_amount: number | null; sort: number
+  discount_reason?: string | null
 }
 export interface ItemRow {
   id: string; org_id: string; plan_id: string; option_id: string; service_id: string; names: Record<string, string>
@@ -308,7 +311,7 @@ export function draftFromRows(plan: PlanRow, options: readonly OptionRow[], item
       .sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label))
       .map(o => ({
         id: o.id, label: o.label, title: o.title, subtitle: o.subtitle, doctor_recommends: o.doctor_recommends,
-        discount_pct: nOrNull(o.discount_pct), discount_amount: nOrNull(o.discount_amount), sort: o.sort,
+        discount_pct: nOrNull(o.discount_pct), discount_amount: nOrNull(o.discount_amount), discount_reason: o.discount_reason ?? null, sort: o.sort,
         items: items
           .filter(i => i.option_id === o.id)
           .sort((a, b) => a.sort - b.sort)
@@ -332,6 +335,8 @@ export function rowsOfDraft(d: PlanDraft, orgId: string) {
   const options = d.options.map((o, i) => ({
     id: o.id, org_id: orgId, plan_id: d.id, label: o.label, title: o.title?.trim() || null, subtitle: o.subtitle?.trim() || null,
     doctor_recommends: o.doctor_recommends, discount_pct: o.discount_pct, discount_amount: o.discount_amount, sort: i,
+    // Sent only when given: a database before sql/199 has no such column.
+    ...(o.discount_reason?.trim() ? { discount_reason: o.discount_reason.trim() } : {}),
   }))
   const items = d.options.flatMap(o => o.items.map((it, i) => ({
     id: it.id, org_id: orgId, plan_id: d.id, option_id: o.id, service_id: it.service_id, names: it.names, teeth: it.teeth,

@@ -6825,7 +6825,6 @@ export const en = {
   'plan.chooseFirst': "Choose an option first.",
   'plan.adjust': "Adjust",
   'plan.noMaterial': "No material chosen",
-  'plan.discountMax': "At most {n} %",
   'plan.busyWait': "Wait a moment: the plan is being saved.",
   'plan.readOnlyWhy': "This plan is accepted or you may only read it: the language cannot be changed here.",
   'planPrice.unitImplant': "Implant",
@@ -7016,6 +7015,14 @@ export const en = {
   'plan.depositByBookingFee': "Deposit of {amount} paid by the online booking fee",
   'plan.bookingFeeCredited': "Online booking fee of {amount} credited against the first payment",
   'plan.alreadyIncluded': "Already included in {service}",
+  'audit.discountOver': "Discount above the cap",
+  'audit.discountOverDetail': "Option {label}: {pct} % (the cap is {max} %). Reason: {reason}",
+  'plan.discountMaxShort': "max {n} %",
+  'plan.discountReason': "Reason for going above the maximum",
+  'plan.discountReasonPlaceholder': "e.g. a staff member, a long treatment",
+  'plan.discountReasonHelp': "Above the clinic's maximum of {n} %: only the owner or an admin, and the reason is kept in the audit log.",
+  'plan.discountReasonMissing': "Give a short reason for the discount above the maximum (option {options}).",
+  'plan.discountOverMax': "The package discount is at most {n} %. Only the owner or an admin can give more.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

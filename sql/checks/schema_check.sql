@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3870.
+-- Expected rows: 3876.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -42,7 +42,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.app_min_version.app_min_version_min_version_check', 'CHECK ((min_version ~ ''^\d+\.\d+\.\d+$''::text))'),
     ('constraint', 'public.app_min_version.app_min_version_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.app_min_version.app_min_version_pkey', 'PRIMARY KEY (id)'),
-    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text, ''pay_rate''::text, ''plan_schedule''::text, ''pin_unlock''::text])))'),
+    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text, ''pay_rate''::text, ''plan_schedule''::text, ''pin_unlock''::text, ''plan_discount_over''::text])))'),
     ('constraint', 'public.audit_log.audit_log_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.audit_log.audit_log_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.auto_invoice_item.auto_invoice_item_customer_id_fkey', 'FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE'),
@@ -535,6 +535,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_unit_price_check', 'CHECK ((unit_price >= (0)::numeric))'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_discount_amount_check', 'CHECK (((discount_amount IS NULL) OR (discount_amount >= (0)::numeric)))'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_discount_pct_check', 'CHECK (((discount_pct IS NULL) OR ((discount_pct >= (0)::numeric) AND (discount_pct <= (100)::numeric))))'),
+    ('constraint', 'public.treatment_plan_options.treatment_plan_options_discount_reason_len', 'CHECK (((discount_reason IS NULL) OR ((char_length(btrim(discount_reason)) >= 3) AND (char_length(btrim(discount_reason)) <= 200))))'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_label_check', 'CHECK ((label = ANY (ARRAY[''A''::text, ''B''::text, ''C''::text, ''D''::text])))'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_pkey', 'PRIMARY KEY (id)'),
@@ -1538,12 +1539,14 @@ with expected(kind, key, def) as (values
     ('function', 'public.tooth_history_guard()', 'security definer, volatile, search_path=public, body md5 2799a4ab65564eb914a5ad206129e8bb'),
     ('function', 'public.touch_clinic_settings()', 'security invoker, volatile, search_path=public, body md5 9b1889f56258bf9d6554213c05019c76'),
     ('function', 'public.treatment_plan_booking_fee_of(p_plan uuid, p_option uuid)', 'security definer, stable, search_path=public, body md5 9c23f9956cb68b2e843e857cdf5cc7e3'),
+    ('function', 'public.treatment_plan_discount_max(p_org uuid)', 'security definer, stable, search_path=public, body md5 bc8167cec060c2e2a7e614199082a17d'),
     ('function', 'public.treatment_plan_fee_word(p_lang text)', 'security invoker, immutable, search_path=public, body md5 89dca95bbdac34c586f5f50ca6db5000'),
     ('function', 'public.treatment_plan_frozen(p_status text)', 'security invoker, immutable, search_path=public, body md5 1afe373a7d2d86f9e4f5ac81883dd2ed'),
     ('function', 'public.treatment_plan_invoice_terms(p_org uuid)', 'security definer, stable, search_path=public, body md5 65a08b3f2677ade9a0565e8d23f197b4'),
     ('function', 'public.treatment_plan_items_guard()', 'security definer, volatile, search_path=public, body md5 f0f3f19a4ff0f45cfd039e59b10729e8'),
     ('function', 'public.treatment_plan_net(p_gross numeric, p_rate numeric)', 'security invoker, immutable, search_path=public, body md5 4eb441431742d999df147b4d0a108502'),
     ('function', 'public.treatment_plan_option_totals(p_option uuid)', 'security definer, stable, search_path=public, body md5 d3078839c9e7a11755d51cd617b21b83'),
+    ('function', 'public.treatment_plan_options_discount_check()', 'security definer, volatile, search_path=public, body md5 bc1f9797fe84ed7bbfb4306c980e1719'),
     ('function', 'public.treatment_plan_options_guard()', 'security definer, volatile, search_path=public, body md5 a2c07475659496194e8b125630108500'),
     ('function', 'public.treatment_plan_payments_guard()', 'security definer, volatile, search_path=public, body md5 29672c6542bec5ccd140105277728d8f'),
     ('function', 'public.treatment_plan_schedule(p_option uuid, p_mode text, p_deposit numeric, p_pay_all_pct numeric, p_months integer)', 'security definer, stable, search_path=public, body md5 01d4c2cc1c5f3f14e88b129406039d01'),
@@ -2571,6 +2574,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.touch_clinic_settings() to authenticated', 'EXECUTE'),
     ('grant', 'public.touch_clinic_settings() to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_booking_fee_of(p_plan uuid, p_option uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.treatment_plan_discount_max(p_org uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_fee_word(p_lang text) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_frozen(p_status text) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_invoice_terms(p_org uuid) to service_role', 'EXECUTE'),
@@ -2581,6 +2585,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.treatment_plan_option_totals(p_option uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_options to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.treatment_plan_options to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
+    ('grant', 'public.treatment_plan_options_discount_check() to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_options_guard() to service_role', 'EXECUTE'),
     ('grant', 'public.treatment_plan_payments to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.treatment_plan_payments to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
@@ -3917,6 +3922,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
     ('trigger', 'public.tooth_history.tooth_history_guard', 'CREATE TRIGGER tooth_history_guard BEFORE INSERT OR DELETE OR UPDATE ON public.tooth_history FOR EACH ROW EXECUTE FUNCTION tooth_history_guard()'),
     ('trigger', 'public.treatment_plan_items.treatment_plan_items_guard', 'CREATE TRIGGER treatment_plan_items_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_items FOR EACH ROW EXECUTE FUNCTION treatment_plan_items_guard()'),
+    ('trigger', 'public.treatment_plan_options.treatment_plan_options_discount_check', 'CREATE TRIGGER treatment_plan_options_discount_check AFTER INSERT OR UPDATE ON public.treatment_plan_options FOR EACH ROW EXECUTE FUNCTION treatment_plan_options_discount_check()'),
     ('trigger', 'public.treatment_plan_options.treatment_plan_options_guard', 'CREATE TRIGGER treatment_plan_options_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_options FOR EACH ROW EXECUTE FUNCTION treatment_plan_options_guard()'),
     ('trigger', 'public.treatment_plan_payments.treatment_plan_payments_guard', 'CREATE TRIGGER treatment_plan_payments_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_payments FOR EACH ROW EXECUTE FUNCTION treatment_plan_payments_guard()'),
     ('trigger', 'public.treatment_plan_snapshots.treatment_plan_snapshots_guard', 'CREATE TRIGGER treatment_plan_snapshots_guard BEFORE INSERT OR DELETE OR UPDATE ON public.treatment_plan_snapshots FOR EACH ROW EXECUTE FUNCTION treatment_plan_snapshots_guard()'),

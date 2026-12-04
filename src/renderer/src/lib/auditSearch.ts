@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = [
   'plan_schedule',
   // sql/196: kiosk mode or an idle Accept screen unlocked, with whose PIN (or password).
   'pin_unlock',
+  // sql/199: an owner or admin gave a package discount above the clinic's cap, with a reason.
+  'plan_discount_over',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -71,6 +73,7 @@ export function actionLabel(a: string): string {
     pay_rate: t('audit.payRate'),
     plan_schedule: t('audit.planSchedule'),
     pin_unlock: t('audit.pinUnlock'),
+    plan_discount_over: t('audit.discountOver'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -404,6 +407,9 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
       name: String(d.person_name ?? ''),
       how: d.method === 'password' ? t('audit.byPassword') : t('audit.byPin'),
     })
+  }
+  if (e.action === 'plan_discount_over') {
+    return t('audit.discountOverDetail', { label: String(d.label ?? ''), pct: Number(d.pct ?? 0), max: Number(d.max ?? 0), reason: String(d.reason ?? '') })
   }
   return ''
 }

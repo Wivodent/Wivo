@@ -22,3 +22,22 @@ describe('T9: accepting needs no authenticator code', () => {
     expect(s).toContain("setCancelCode(true)")
   })
 })
+
+describe('T1: the package discount field', () => {
+  it('shows "max N %" and, only for the owner or an admin above it, the reason', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { DiscountField } = await import('./DiscountField')
+    const { t } = await import('@/lib/i18n')
+    const f = (pct: number, mayGoOver: boolean) => renderToStaticMarkup(<DiscountField pct={pct} reason={null} max={10} mayGoOver={mayGoOver} onChange={() => {}} />)
+    expect(f(5, false)).toContain(t('plan.discountMaxShort', { n: 10 }))
+    expect(f(5, true)).not.toContain('data-plan-discount-reason')
+    expect(f(20, true)).toContain('data-plan-discount-reason')
+    expect(f(20, false)).not.toContain('data-plan-discount-reason')
+  })
+  it('the builder lets only the owner or an admin go above, and asks for the reason before saving', () => {
+    const s = src('PlanBuilder.tsx')
+    expect(s).toContain('mayGoOver={perms.isOrgAdmin}')
+    expect(s).toContain("t('plan.discountReasonMissing'")
+    expect(src('PlanOptions.tsx')).toContain('mayGoOver={false}')
+  })
+})

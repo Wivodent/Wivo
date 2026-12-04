@@ -74,3 +74,17 @@ export function clampDiscountPct(pct: number, settings: Pick<PlanSettings, 'plan
   if (!Number.isFinite(pct) || pct <= 0) return 0
   return Math.min(pct, settings.planDiscountMaxPct)
 }
+
+/**
+ * T1 (sql/199): the owner and an admin may give more than the clinic's
+ * maximum, up to 100 %, with a short reason; everyone else is kept within it.
+ */
+export function discountPctFor(pct: number, settings: Pick<PlanSettings, 'planDiscountMaxPct'>, mayGoOver: boolean): number {
+  if (!Number.isFinite(pct) || pct <= 0) return 0
+  return mayGoOver ? Math.min(pct, 100) : clampDiscountPct(pct, settings)
+}
+
+/** A discount above the clinic's maximum needs a reason (3 characters at least); false otherwise. */
+export function discountNeedsReason(pct: number | null | undefined, reason: string | null | undefined, settings: Pick<PlanSettings, 'planDiscountMaxPct'>): boolean {
+  return (pct ?? 0) > settings.planDiscountMaxPct && (reason?.trim().length ?? 0) < 3
+}

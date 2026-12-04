@@ -79,10 +79,13 @@ export function usePatientPlans(patientId: string, enabled = true) {
       const rows = (plans.data ?? []) as unknown as PlanRow[]
       if (rows.length === 0) return { plans: [], options: [], items: [] }
       const ids = rows.map(p => p.id)
-      const [options, items] = await Promise.all([
-        supabase.from('treatment_plan_options').select(OPTION_COLUMNS).in('plan_id', ids),
+      const askOptions = (cols: string) => supabase.from('treatment_plan_options').select(cols).in('plan_id', ids)
+      let [options, items] = await Promise.all([
+        askOptions(OPTION_COLUMNS + ', discount_reason'),
         supabase.from('treatment_plan_items').select(ITEM_COLUMNS).in('plan_id', ids),
       ])
+      // Before sql/199 there is no discount reason.
+      if (noColumn(options.error)) options = await askOptions(OPTION_COLUMNS)
       if (options.error) throw options.error
       if (items.error) throw items.error
       return { plans: rows, options: (options.data ?? []) as unknown as OptionRow[], items: (items.data ?? []) as unknown as ItemRow[] }

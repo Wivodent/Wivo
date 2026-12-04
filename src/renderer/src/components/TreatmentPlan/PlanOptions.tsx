@@ -32,8 +32,9 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, FileDown, Loader2, MonitorPlay, SlidersHorizontal, Tablet, Trash2, UserRound, X } from 'lucide-react'
 import { chartTeeth, type CaseState } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
-import { PLAN_LANG_NAMES, clampDiscountPct, patientDoctor, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
+import { PLAN_LANG_NAMES, patientDoctor, planDate, planMoney, pt, type PatientOptionView, type PlanSettings } from '@shared/plan'
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
+import { DiscountField } from './DiscountField'
 import type { PlanLayer } from '../NewJobWizard/case/chartModel'
 import { VITA_SHADES } from '@/config/vita'
 import { PinUnlockDialog } from './PinUnlockDialog'
@@ -353,13 +354,11 @@ function OptionTweaks({ option, tweaks, busy, lang }: { option: OptionDraft; twe
         )
       })}
       {max > 0 && (
-        <label className="flex items-center gap-2 text-sm text-ink-soft">
-          {t('plan.packageDiscount')}
-          <input type="number" min={0} max={max} step="0.5" disabled={busy} className="input w-20 py-1 text-sm"
-            value={option.discount_pct ?? ''} aria-label={t('plan.packageDiscountPct')} title={t('plan.discountMax', { n: max })}
-            onChange={e => tweaks.onDiscount(option.id, e.target.value === '' ? null : clampDiscountPct(Number(e.target.value), { planDiscountMaxPct: max }))} />
-          %
-        </label>
+        // In front of the patient: within the clinic's maximum only (T1); a higher one is given in the builder, with its reason.
+        <span className="text-sm">
+          <DiscountField pct={option.discount_pct} reason={option.discount_reason} max={max} mayGoOver={false} disabled={busy}
+            onChange={pct => tweaks.onDiscount(option.id, pct)} />
+        </span>
       )}
     </div>
   )

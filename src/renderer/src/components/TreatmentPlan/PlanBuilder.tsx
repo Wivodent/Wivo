@@ -30,7 +30,7 @@ import { format, isValid, parseISO } from 'date-fns'
 import { chartTeeth, teethLabel } from '@shared/case'
 import { PLAN_LANGS, type PlanLang, type PublicService } from '@shared/portal/publicService'
 import {
-  OPTION_LABELS, clampDiscountPct, estimateOption, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
+  OPTION_LABELS, discountNeedsReason, estimateOption, includedVisitWarningsOfSplit, itemTotal, localDay, splitIntoVisits, missingPatientNames, offeredInPlans, optionTotals,
   barKeyOf, isBarItem, ordered, patientOptions, paymentSchedule, pt, shownForSnapshot, splitOf, vatOf, withDoctorTitle,
 } from '@shared/plan'
 import { useLabHints } from '../../hooks/usePlanLabHints'
@@ -54,6 +54,7 @@ import { PlanOptions, type PlanTweaks } from './PlanOptions'
 import { PinForm } from '../Settings/KioskPinSection'
 import { myPinSet } from '../../lib/kioskPin'
 import { makePlanPdf, planPdfHtml, type PlanPdfSchedule } from './planPdf'
+import { DiscountField } from './DiscountField'
 import { PlanVisitsStep } from './PlanVisitsStep'
 import { boardFromRows } from './planBoardRows'
 import { usePlanSettings, useToothChart, useWorkTypes } from '@/stores/useSettings'
@@ -256,7 +257,11 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   }
   const addOption = () => {
     if (!option || draft.options.length >= OPTION_LABELS.length) return
-    const next = copyOption(option, OPTION_LABELS[draft.options.length], draft.options.length)
+    const copy = copyOption(option, OPTION_LABELS[draft.options.length], draft.options.length)
+    // T1: a discount above the clinic's maximum is copied only by someone who may give it (with its reason).
+    const next = perms.isOrgAdmin || (copy.discount_pct ?? 0) <= settings.planDiscountMaxPct
+      ? copy
+      : { ...copy, discount_pct: settings.planDiscountMaxPct || null, discount_reason: null }
     update(d => ({ ...d, options: [...d.options, next] }))
     setOptionId(next.id)
     setItemId(null)
@@ -274,6 +279,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
   const saveNow = async (): Promise<boolean> => {
     setError(null)
     if (missingTeeth.length) { setError(t('plan.tapTeethFirst', { items: missingTeeth.map(m => `${m.option}: ${m.item.names.nimi ?? ''}`).join(', ') })); return false }
+    const noReason = draft.options.filter(o => discountNeedsReason(o.discount_pct, o.discount_reason, settings))
+    if (noReason.length) { setError(t('plan.discountReasonMissing', { options: noReason.map(o => o.label).join(', ') })); return false }
     try {
       await save.mutateAsync({ draft, saved: base })
       const next = { ...draft, isNew: false }
@@ -282,7 +289,9 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
       setSavedAt(Date.now())
       return true
     } catch (e) {
-      setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet') : t('plan.saveFailed'))
+      setError(e instanceof PlansNotAvailable ? t('app.notAvailableYet')
+        : (e as { hint?: string } | null)?.hint === 'discount_over_max' ? t('plan.discountOverMax', { n: settings.planDiscountMaxPct })
+          : t('plan.saveFailed'))
       return false
     }
   }
@@ -687,18 +696,11 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
               {/* The live total: the package discount is the doctor's, within the clinic's maximum. */}
               <div className="space-y-1 border-t border-ink-faint/15 pt-2 text-sm" data-plan-totals>
                 <div className="flex justify-between"><span className="text-ink-soft">{t('plan.treatmentTotal')}</span><span className="tabular-nums">{eur(totals.treatment)}</span></div>
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 text-ink-soft">
-                    {t('plan.packageDiscount')}
-                    <input type="number" min={0} max={settings.planDiscountMaxPct} step="0.5" disabled={!canWrite} className="input w-20 py-1 text-sm"
-                      value={option.discount_pct ?? ''} aria-label={t('plan.packageDiscountPct')}
-                      onChange={e => {
-                        const v = e.target.value === '' ? null : clampDiscountPct(Number(e.target.value), settings)
-                        updateOption(option.id, o => ({ ...o, discount_pct: v || null, discount_amount: null }))
-                      }} />
-                    %
-                  </label>
-                  <span className="tabular-nums">{totals.discount > 0 ? `−${eur(totals.discount)}` : eur(0)}</span>
+                <div className="flex items-start justify-between gap-2">
+                  <DiscountField pct={option.discount_pct} reason={option.discount_reason} max={settings.planDiscountMaxPct}
+                    mayGoOver={perms.isOrgAdmin} disabled={!canWrite}
+                    onChange={(pct, reason) => updateOption(option.id, o => ({ ...o, discount_pct: pct, discount_reason: reason, discount_amount: null }))} />
+                  <span className="pt-1 tabular-nums">{totals.discount > 0 ? `−${eur(totals.discount)}` : eur(0)}</span>
                 </div>
                 <div className="flex justify-between text-base font-bold"><span>{t('plan.total')}</span><span className="tabular-nums">{eur(totals.total)}</span></div>
                 {estimate && estimate.visits > 0 && (

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { emptyPublicService, type PublicService, type PublicServicePlan } from '../portal/publicService'
-import { PLAN_SETTINGS_DEFAULTS, includedVisitWarnings, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
+import { PLAN_SETTINGS_DEFAULTS, discountNeedsReason, discountPctFor, includedVisitWarnings, includedVisitWarningsOfSplit, isVisitService, patientLangsOf, planSettingsOf, splitIntoVisits } from './index'
 
 describe('Q44, change 3: a missing name only in the clinic\'s patient languages', () => {
   it('reads the stored list, only the four plan languages, in their order', () => {
@@ -66,5 +66,22 @@ describe('D2 (b): a separate visit item at a visit of a treatment is "already in
     const together = split.some(v => v.steps.some(s => s.itemId === 'i1') && v.steps.some(s => s.itemId === 'i2'))
     expect(includedVisitWarningsOfSplit(split, its, LIST).map(w => w.itemId)).toEqual(together ? ['i2'] : [])
     expect(together).toBe(true)
+  })
+})
+
+describe('T1: the package discount above the maximum, for the owner and an admin only', () => {
+  const S = { planDiscountMaxPct: 10 }
+  it('others are kept within the maximum; the owner or an admin up to 100 %', () => {
+    expect(discountPctFor(25, S, false)).toBe(10)
+    expect(discountPctFor(25, S, true)).toBe(25)
+    expect(discountPctFor(140, S, true)).toBe(100)
+    expect(discountPctFor(-3, S, true)).toBe(0)
+  })
+  it('a reason of three characters at least, only above the maximum', () => {
+    expect(discountNeedsReason(12, null, S)).toBe(true)
+    expect(discountNeedsReason(12, ' ok ', S)).toBe(true)
+    expect(discountNeedsReason(12, 'Staff', S)).toBe(false)
+    expect(discountNeedsReason(10, null, S)).toBe(false)
+    expect(discountNeedsReason(null, null, S)).toBe(false)
   })
 })
