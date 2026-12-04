@@ -6829,6 +6829,19 @@ export const en = {
   'plan.busyWait': "Wait a moment: the plan is being saved.",
   'plan.readOnlyWhy': "This plan is accepted or you may only read it: the language cannot be changed here.",
   'planPrice.unitImplant': "Implant",
+  'plan.waitPartner': "the wait depends on the partner",
+  'plan.afterHours': "the same day, after {n} h",
+  'plan.afterWeeks': "after {n} weeks",
+  'plan.afterMonths': "after {n} months",
+  'plan.labHintSteps': "usually {n} working days here",
+  'plan.labHintPartner': "this partner usually takes {n} working days",
+  'plan.labHintStepsWhy': "The middle value of your last {jobs} jobs of this work type (Reports, Step times). Only a hint: you set the day.",
+  'plan.labHintPartnerWhy': "The middle value of your last {jobs} jobs sent to this partner, from sent to received. Only a hint: you set the day.",
+  'plan.paidHereTitle': "Paid here, per treatment",
+  'plan.paidHereHelp': "The share of each treatment's price paid at each of its visits. They add up to 100 %. The price list gives the default; this changes it for this plan only.",
+  'plan.paidHerePct': "Paid at {step}, %",
+  'plan.paidHereSum': "These add up to {n} %, not 100 %.",
+  'plan.errPayShares': "A treatment's shares paid at its visits do not add up to 100 %.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

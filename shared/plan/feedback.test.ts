@@ -197,3 +197,24 @@ describe('the website keeps its own copy of the wait helpers (publicQuote is bun
     }
   })
 })
+
+describe('E2: the usual lab wait, from this clinic\'s own data', () => {
+  it('made here: the median of each job\'s summed lead hours, in working days; too few jobs, none', async () => {
+    const { inHouseLabDays } = await import('./labTurnaround')
+    const job = (id: string, ...h: number[]) => h.map(lead_hours => ({ job_id: id, kind: 'Kroon', lead_hours }))
+    const rows = [...job('a', 8, 16), ...job('b', 40), ...job('c', 20, 4), ...job('d', 500).map(r => ({ ...r, lead_outlier: true })),
+      { job_id: 'e', kind: 'Sild', lead_hours: 99 }]
+    // a 24 h, b 40 h, c 24 h (d is an outlier, e another work type): median 24 h = 3 working days.
+    expect(inHouseLabDays(rows, 'kroon')).toEqual({ days: 3, jobs: 3, source: 'steps' })
+    expect(inHouseLabDays(rows.slice(0, 3), 'Kroon')).toBeNull()
+    expect(inHouseLabDays(rows, null)).toBeNull()
+  })
+
+  it('made by a partner: shared -> received, calendar days to working days', async () => {
+    const { partnerLabDays } = await import('./labTurnaround')
+    const d = (from: string, to: string | null) => ({ shared_at: `${from}T09:00:00Z`, received_at: to ? `${to}T09:00:00Z` : null })
+    expect(partnerLabDays([d('2026-11-02', '2026-11-09'), d('2026-11-02', '2026-11-16'), d('2026-11-02', '2026-11-09'), d('2026-11-02', null)]))
+      .toEqual({ days: 5, jobs: 3, source: 'partner' })
+    expect(partnerLabDays([d('2026-11-02', '2026-11-09')])).toBeNull()
+  })
+})

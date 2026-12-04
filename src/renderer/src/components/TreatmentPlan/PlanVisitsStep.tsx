@@ -15,8 +15,8 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
-  addDays, boardFromSplit, boardProblems, localDay, ordered, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
-  type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
+  addDays, boardFromSplit, boardProblems, inHouseLabDays, localDay, ordered, partnerLabDays, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
+  type LabHint, type PayMode, type PaymentSchedule, type PlanSettings, type StepTimeRow, type VisitBoard,
 } from '@shared/plan'
 import type { PublicService } from '@shared/portal/publicService'
 import type { Patient } from '../../types/patient'
@@ -65,7 +65,7 @@ export function acceptError(e: unknown): string {
     fresh_code_required: t('plan.errFreshCode'), prices_expired: t('plan.errPricesExpired'), no_visits: t('plan.errNoVisits'),
     visit_without_time: t('plan.errVisitTime'), step_without_visit: t('plan.errUnplaced'), not_agreed: t('plan.errNotAgreed'),
     instalments_off: t('plan.errInstalmentsOff'), plan_frozen: t('plan.errFrozen'), no_items: t('plan.addTreatmentFirst'),
-    reason_required: t('plan.errReason'), not_accepted: t('plan.errFrozen'),
+    reason_required: t('plan.errReason'), not_accepted: t('plan.errFrozen'), pay_pct_sum: t('plan.errPayShares'),
   }
   return (hint && known[hint]) || t('plan.acceptFailed', { reason: describeError(e) })
 }
@@ -83,6 +83,41 @@ function useDayVisits(day: string | null) {
         .gte('algus', from.toISOString()).lt('algus', to.toISOString()).neq('staatus', 'tuhistatud').order('algus')
       if (error) return []
       return (data ?? []).map(v => ({ start: v.algus as string, minutes: Number(v.kestus_min) || 0, type: (v.tyyp as string | null) ?? null }))
+    },
+  })
+}
+
+/**
+ * The usual lab wait from this clinic's own data (E2): step times of the work
+ * types made here, and "shared -> received" of the jobs sent to each partner,
+ * over the last year. Only someone who may see Reports gets step times; any
+ * refusal is no hint.
+ */
+function useLabHints(workTypes: readonly string[], partners: readonly string[], enabled: boolean) {
+  const wt = [...new Set(workTypes.filter(Boolean))].sort()
+  const po = [...new Set(partners.filter(Boolean))].sort()
+  return useQuery<{ steps: Map<string, LabHint>; partners: Map<string, LabHint> }>({
+    queryKey: ['plan_lab_hints', wt.join('|'), po.join('|')],
+    enabled: enabled && (wt.length > 0 || po.length > 0),
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10)
+      const steps = new Map<string, LabHint>()
+      const partnerHints = new Map<string, LabHint>()
+      if (wt.length) {
+        const { data, error } = await supabase.rpc('step_durations', { p_from: from, p_to: null })
+        if (!error && Array.isArray(data)) for (const w of wt) { const h = inHouseLabDays(data as StepTimeRow[], w); if (h) steps.set(w, h) }
+      }
+      for (const org of po) {
+        const { data, error } = await supabase.from('job_share').select('created_at, jobs(received_at)')
+          .eq('partner_org', org).is('revoked_at', null).gte('created_at', from).limit(500)
+        if (error || !data) continue
+        const rows = (data as unknown as { created_at: string; jobs: { received_at: string | null } | null }[])
+          .map(r => ({ shared_at: r.created_at, received_at: r.jobs?.received_at ?? null }))
+        const h = partnerLabDays(rows)
+        if (h) partnerHints.set(org, h)
+      }
+      return { steps, partners: partnerHints }
     },
   })
 }
@@ -178,6 +213,22 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   }, [board, option, editable, frozenRows, payMode, deposit, depositMoved, planRow?.deposit, settings])
   const allAtOnce = board && option ? paymentSchedule(option, splitOf(board), 'all_at_once', deposit, settings).total : 0
 
+  // E2: the usual lab wait, by the item's maker (a partner's past jobs, else the work type's step times here).
+  const byService = useMemo(() => new Map(services.map(x => [x.id, x])), [services])
+  const labItems = (option?.items ?? []).filter(i => !!byService.get(i.service_id)?.raviplaan?.restoration)
+  const hints = useLabHints(
+    labItems.filter(i => i.made_by !== 'partner').map(i => byService.get(i.service_id)?.raviplaan?.workType ?? ''),
+    labItems.filter(i => i.made_by === 'partner').map(i => i.partner_org ?? ''),
+    editable,
+  )
+  const labHintOf = (itemId: string): LabHint | null => {
+    const i = option?.items.find(x => x.id === itemId)
+    if (!i || !hints.data) return null
+    if (i.made_by === 'partner') return i.partner_org ? hints.data.partners.get(i.partner_org) ?? null : null
+    const wt = byService.get(i.service_id)?.raviplaan?.workType
+    return wt ? hints.data.steps.get(wt) ?? null : null
+  }
+
   if (rows.error instanceof PlansNotAvailable) {
     return <Frame onBack={onBack} title={t('plan.visitsStep')}><p className="p-6 text-sm text-page-muted">{t('app.notAvailableYet')}</p></Frame>
   }
@@ -211,6 +262,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
     if (b.noVisits) out.push(t('plan.errNoVisits'))
     if (b.untimed) out.push(t('plan.untimed', { n: b.untimed }))
     if (b.unplaced) out.push(t('plan.errUnplaced'))
+    if (payProblems(board).length) out.push(t('plan.errPayShares'))
     if (planRow?.prices_valid_until && planRow.prices_valid_until < today) out.push(t('plan.errPricesExpired'))
     if (payMode === 'instalments' && !settings.planInstalments) out.push(t('plan.errInstalmentsOff'))
     return out
@@ -349,6 +401,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
           )
           : (
             <PlanVisits optionLabel={option.label} board={board} items={option.items} closed={closed} schedule={schedule} payMode={payMode}
+              labHint={labHintOf}
               instalmentMonths={settings.planInstalments} payAllPct={settings.planPayAllDiscountPct} allAtOnceTotal={allAtOnce}
               deposit={depositMoved ? Number(planRow?.deposit ?? 0) : deposit} depositMoved={depositMoved} readOnly={!canEdit} today={today} newId={newId}
               onBoard={setBoard} onAutoSplit={() => setBoard(split(board))} onPayMode={setPayMode} onDeposit={setDeposit}

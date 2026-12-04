@@ -22,7 +22,7 @@ import { et } from '@shared/i18n/et'
 import { ru } from '@shared/i18n/ru'
 import { t } from '@/lib/i18n'
 import { newItem, withMaterial, type ItemDraft } from './planDraft'
-import { PlanVisits, type PlanVisitsProps } from './PlanVisits'
+import { PlanVisits, waitLabel, type PlanVisitsProps } from './PlanVisits'
 import { PlanAccept, type PlanAcceptProps } from './PlanAccept'
 import { boardFromRows, paymentRowsOf, rowsOfBoard, startOf, timeOf, type PlanPaymentRow, type PlanStepRow, type PlanVisitRow } from './planBoardRows'
 import { planPdfHtml, scheduleHtml } from './planPdf'
@@ -280,5 +280,34 @@ describe('the accepted plan\'s schedule and the refusals in words', async () => 
     expect(acceptError({ hint: 'not_agreed' })).toBe(t('plan.errNotAgreed'))
     expect(acceptError({ hint: 'plan_frozen' })).toBe(t('plan.errFrozen'))
     expect(acceptError(new Error('boom'))).toContain(t('plan.acceptFailed', { reason: '' }).trim().slice(0, 10))
+  })
+})
+
+describe('test feedback D1, E1, E2, E3 on the board', () => {
+  it('"Paid here" per treatment: a share per visit, and a sum that is not 100 is named', () => {
+    const implant = BOARD.steps.filter(s => s.itemId === ITEMS[1].id)
+    const ok = renderToStaticMarkup(<PlanVisits {...visitsProps()} />)
+    expect(ok).toContain('data-plan-paid-here')
+    expect(ok).not.toContain('data-plan-pay-problem')
+    const off = { ...BOARD, steps: BOARD.steps.map(s => (s.id === implant[0].id ? { ...s, payPct: 30 } : s)) }
+    const bad = renderToStaticMarkup(<PlanVisits {...visitsProps({ board: off })} />)
+    expect(bad).toContain('data-plan-pay-problem')
+    expect(text(bad)).toContain(t('plan.paidHereSum', { n: 30 }))
+  })
+
+  it("a wait says its unit, and a partner's wait waits for the partner", () => {
+    expect(waitLabel({ days: 0, lab: false, unit: 'hours', n: 4 })).toBe(t('plan.afterHours', { n: 4 }))
+    expect(waitLabel({ days: 90, lab: false, unit: 'months', n: 3 })).toBe(t('plan.afterMonths', { n: 3 }))
+    expect(waitLabel({ days: 14, lab: false, unit: 'weeks', n: 2 })).toBe(t('plan.afterWeeks', { n: 2 }))
+    expect(waitLabel({ days: 9, lab: true })).toBe(t('plan.afterLabDays', { n: 9 }))
+    expect(waitLabel({ days: 0, lab: true, partner: true })).toBe(t('plan.waitPartner'))
+  })
+
+  it('the usual lab wait is a hint beside a lab wait only, never beside healing', () => {
+    const html = renderToStaticMarkup(<PlanVisits {...visitsProps({ labHint: () => ({ days: 6, jobs: 12, source: 'steps' }) })} />)
+    const hints = html.match(/data-plan-lab-hint/g) ?? []
+    const labVisits = BOARD.visits.filter(v => BOARD.steps.some(s => s.visitId === v.id && s.waitLab))
+    expect(hints).toHaveLength(labVisits.length)
+    expect(text(html)).toContain(t('plan.labHintSteps', { n: 6 }))
   })
 })

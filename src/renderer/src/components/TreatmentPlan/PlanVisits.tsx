@@ -25,8 +25,8 @@ import { AlertTriangle, ArrowRight, CalendarCheck2, CalendarPlus, GripVertical, 
 import { format, isValid, parseISO } from 'date-fns'
 import { teethLabel } from '@shared/case'
 import {
-  earlyMarks, moveStep, ordered, removeVisit, setVisit, addVisit, waitBefore,
-  type BoardStep, type PayMode, type PaymentSchedule, type PlanStepKind, type VisitBoard,
+  earlyMarks, moveStep, ordered, payProblems, removeVisit, setStepPay, setVisit, addVisit, stepPayPct, waitBefore,
+  type BoardStep, type LabHint, type PayMode, type PaymentSchedule, type PlanStepKind, type VisitBoard, type WaitInfo,
 } from '@shared/plan'
 import type { ItemDraft } from './planDraft'
 import type { PlanPaymentRow } from './planBoardRows'
@@ -58,6 +58,18 @@ export const KIND_CHIP: Record<PlanStepKind, string> = {
 
 export interface DayVisit { start: string; minutes: number; type: string | null }
 
+/** "after 90 days", "after 3 months", "same day, after 4 h", "depends on the partner" (E1, E3). */
+export function waitLabel(w: WaitInfo): string {
+  if (w.partner) return t('plan.waitPartner')
+  const n = w.n ?? w.days
+  switch (w.unit) {
+    case 'hours': return t('plan.afterHours', { n })
+    case 'weeks': return t('plan.afterWeeks', { n })
+    case 'months': return t('plan.afterMonths', { n })
+    default: return w.lab ? t('plan.afterLabDays', { n: w.days }) : t('plan.afterDays', { n: w.days })
+  }
+}
+
 export interface PlanVisitsProps {
   optionLabel: string
   board: VisitBoard
@@ -83,6 +95,8 @@ export interface PlanVisitsProps {
   onAutoSplit: () => void
   onPayMode: (m: PayMode) => void
   onDeposit: (n: number) => void
+  /** E2: the usual lab wait for an item, from this clinic's own data; null when there is too little. */
+  labHint?: (itemId: string) => LabHint | null
   /** A visit's day is being changed: the calendar's visits of that day are asked for. */
   onDayFocus?: (day: string) => void
   /** The calendar's visits (times only) of the day last asked for. */
@@ -212,7 +226,18 @@ export function PlanVisits(p: PlanVisitsProps) {
                     <input type="number" min={0} max={600} step={5} className="input mt-0.5 w-20 py-1 text-sm" value={v.chairMin} disabled={p.readOnly}
                       onChange={e => p.onBoard(setVisit(board, v.id, { chairMin: Math.max(0, Math.min(600, Number(e.target.value) || 0)) }))} />
                   </label>
-                  {wait && <span className="pb-1.5 text-xs text-ink-muted">{wait.lab ? t('plan.afterLabDays', { n: wait.days }) : t('plan.afterDays', { n: wait.days })}</span>}
+                  {wait && <span className="pb-1.5 text-xs text-ink-muted" data-plan-wait>{waitLabel(wait)}</span>}
+                  {(() => {
+                    // E2: only a wait for the lab gets a hint, never healing (E4); the doctor moves the day.
+                    if (!wait?.lab || !p.labHint) return null
+                    const hint = at.map(s => (s.waitLab ? p.labHint!(s.itemId) : null)).find(Boolean)
+                    return hint ? (
+                      <span className="pb-1.5 text-xs text-ink-soft" data-plan-lab-hint
+                        title={hint.source === 'partner' ? t('plan.labHintPartnerWhy', { jobs: hint.jobs }) : t('plan.labHintStepsWhy', { jobs: hint.jobs })}>
+                        · {hint.source === 'partner' ? t('plan.labHintPartner', { n: hint.days }) : t('plan.labHintSteps', { n: hint.days })}
+                      </span>
+                    ) : null
+                  })()}
                   {!p.readOnly && at.length === 0 && (
                     <button type="button" onClick={() => p.onBoard(removeVisit(board, v.id))} className="mb-1 p-1 text-ink-faint hover:text-red-600"
                       aria-label={t('plan.removeVisit', { n: v.seq })} title={t('plan.removeVisit', { n: v.seq })}><Trash2 size={14} /></button>
@@ -287,6 +312,7 @@ export function PlanVisits(p: PlanVisitsProps) {
             onChange={e => p.onDeposit(Math.max(0, Number(e.target.value) || 0))} data-plan-deposit />
         </label>
         {p.depositMoved && <p className="text-xs text-ink-muted">{t('plan.depositMovedNote')}</p>}
+        {p.payMode === 'per_visit' && <PaidHere board={board} items={p.items} readOnly={p.readOnly} onBoard={p.onBoard} />}
 
         <table className="w-full text-sm" data-plan-schedule>
           <tbody>
@@ -323,6 +349,42 @@ export function PlanVisits(p: PlanVisitsProps) {
         </table>
       </section>
     </div>
+  )
+}
+
+/** D1: each treatment's "Paid here" %, per visit; the shares add up to 100. The service's default, changed for this plan. */
+function PaidHere({ board, items, readOnly, onBoard }: { board: VisitBoard; items: readonly ItemDraft[]; readOnly: boolean; onBoard: (b: VisitBoard) => void }) {
+  const bad = new Map(payProblems(board).map(x => [x.itemId, x.sum]))
+  const seqOf = new Map(board.visits.map(v => [v.id, v.seq]))
+  const multi = items.filter(i => board.steps.filter(s => s.itemId === i.id).length > 1)
+  if (!multi.length && !bad.size) return null
+  return (
+    <details className="rounded-lg border border-ink-faint/20 p-2" open={bad.size > 0} data-plan-paid-here>
+      <summary className="cursor-pointer text-sm font-semibold text-ink">{t('plan.paidHereTitle')}</summary>
+      <p className="mt-1 text-xs text-ink-muted">{t('plan.paidHereHelp')}</p>
+      <ul className="mt-2 space-y-2">
+        {items.filter(i => multi.includes(i) || bad.has(i.id)).map(i => {
+          const steps = board.steps.filter(s => s.itemId === i.id)
+          return (
+            <li key={i.id}>
+              <p className="text-xs font-semibold text-ink">{i.names.nimi ?? i.service_id}{i.teeth.length ? ` · ${teethLabel(i.teeth)}` : ''}</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {steps.map(s => (
+                  <label key={s.id} className="flex items-center gap-1 text-xs text-ink-soft">
+                    {s.visitId ? t('plan.visitN', { n: seqOf.get(s.visitId) ?? '?' }) : t('plan.notAtVisit')}
+                    <input type="number" min={0} max={100} step={5} className="input w-16 py-0.5 text-xs" disabled={readOnly}
+                      value={stepPayPct(s)} aria-label={t('plan.paidHerePct', { step: s.title || STEP_KIND_LABEL(s.kind) })}
+                      onChange={e => onBoard(setStepPay(board, s.id, Math.max(0, Math.min(100, Number(e.target.value) || 0))))} />
+                    %
+                  </label>
+                ))}
+              </div>
+              {bad.has(i.id) && <p role="alert" className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200" data-plan-pay-problem>{t('plan.paidHereSum', { n: bad.get(i.id)! })}</p>}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
   )
 }
 
