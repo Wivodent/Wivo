@@ -1290,7 +1290,7 @@ export const en = {
   'wizard.orDescribeItInWordsIf': "Or describe it in words if there's no match on the scale",
   'wizard.eGTitaniumAbutmentMetalPost': "e.g. titanium abutment, metal post",
   'wizard.reddishBrownShades': "Reddish-brown shades",
-  'wizard.yellowishShades': "Yellowish shades",
+  'wizard.yellowishShades': "Reddish-yellowish shades",
   'wizard.greyishShades': "Greyish shades",
   'wizard.reddishGreyShades': "Reddish-grey shades",
   'wizard.vITAShadeGroups': "VITA shade groups",
@@ -7123,6 +7123,8 @@ export const en = {
   'plan.weekClosed': "Closed",
   'plan.weekPlanVisit': "Visit {n}",
   'plan.weekLoading': "Loading the calendar…",
+  'wizard.bleachedShades': "Bleached shades (0M1–0M3): near-neutral white, for whitened teeth. A group of their own, never part of B.",
+  'wizard.bleachedGroup': "Bleached 0M",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

@@ -19,7 +19,7 @@
  */
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { SMILE_SHADES, groupOf, sameTune, smileTeeth, tuneFor, type SmileFace, type TuneScope, type TuneSet } from '@shared/smile'
+import { SHADE_FAMILIES, SMILE_SHADES, groupOf, shadeHex, sameTune, smileTeeth, tuneFor, type SmileFace, type TuneScope, type TuneSet } from '@shared/smile'
 import { FACES, TUNES, TUNE_LIMITS, tuneOf, type FaceTune } from '../components/TreatmentPlan/smile/faceData'
 import { renderSmile } from '../components/TreatmentPlan/smile/smileRender'
 
@@ -142,6 +142,20 @@ function App() {
             Shade (to look at only, not saved){' '}
             <select value={shade} onChange={e => setShade(e.target.value)}>{SMILE_SHADES.map(s => <option key={s}>{s}</option>)}</select>
           </label>
+          {/* The shade ladder: all 19, bleached 0M first, each family on its own row (shared/smile/shade.ts). */}
+          <div style={{ marginBottom: 12 }} data-calibrate-ladder>
+            {SHADE_FAMILIES.map(f => (
+              <div key={f.family} style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}>
+                <span style={{ width: 28, fontSize: 11, fontWeight: 600, color: '#555' }}>{f.family}</span>
+                {f.shades.map(s => (
+                  <button key={s} type="button" title={s} onClick={() => setShade(s)}
+                    style={{ width: 40, height: 34, padding: 0, fontSize: 10, background: shadeHex(s), border: s === shade ? '2px solid #0f766e' : '1px solid rgba(0,0,0,.15)', cursor: 'pointer' }}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" style={btn} onClick={() => void save('all')} data-calibrate-all>Apply to all faces</button>
             <button type="button" style={btn} onClick={() => void save('group')} data-calibrate-group>Apply to this group ({groupLabel(group)})</button>

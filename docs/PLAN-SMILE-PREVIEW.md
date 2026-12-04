@@ -616,12 +616,26 @@ eye against a published Lab table. The file's header states:
 - that the values are an approximation for illustration;
 - which source was used.
 
-| Group | Codes in the table (v1) |
-|---|---|
-| VITA classical | A1, A2, A3, A3.5, A4, B1, B2, B3, B4, C1, C2, C3, C4, D2, D3, D4 |
-| Bleach (already offered in `MATERIAL_SHADES`) | BL1, BL2, BL3, BL4 |
-| Kept from today's swatches | A2.5 (not VITA classical, but in `vita.ts`; Q7) |
-| VITA 3D-Master | Not in v1: no list in the code. Added to the table when a 3D-Master list exists. |
+**As built (Kevin, 2026-12-04):** the table is `shared/smile/shade.ts`
+(`SHADE_LAB`, in CIELAB), and `config/vita.ts` takes its codes, groups and
+swatch colours from it. 19 shades, in the ladder's order, each family held
+to VITA's description by the ladder test (`shared/smile/smile.test.ts`):
+
+| Group | Codes | Look |
+|---|---|---|
+| Bleached 0M (first, apart from B) | 0M1, 0M2, 0M3 | near-neutral snow white; 0M1 the brightest, each step a little less bright and slightly greyer; almost no yellow |
+| A | A1, A2, A3, A3.5, A4 | reddish-brownish: warm white, darker and more yellow-brown at each step |
+| B | B1, B2, B3, B4 | reddish-yellowish: B1 the lightest classical shade, B2–B4 clearly more yellow |
+| C | C1, C2, C3, C4 | greyish: lower chroma and darker (older, worn teeth) |
+| D | D2, D3, D4 | reddish-grey |
+
+Not offered: A2.5 (not a VITA classical tab) and the first bleach scale
+BL1–BL4. A saved one still shows as typed; BL1–BL4 are drawn as the nearest
+0M (BL1 0M1, BL2 0M2, BL3 and BL4 0M3). `MATERIAL_SHADES` (`types/job.ts`)
+still lists BL1/BL2 for Crown HT: that is product data, not the picker.
+
+Later, not now: a whitening item's target on the VITA Bleachedguide
+3D-MASTER scale (29 steps, 0M1 to 5M3), to show progress in steps.
 
 **Decided: default:** the swatches (`vita.ts`) and the illustration read
 **one table**. A chip and the picture then never show two different "A2".
@@ -1172,7 +1186,7 @@ not planned** (decided, Kevin).
 | Q4 | **The TurboSquid Standard licence:** please confirm that renders shipped inside the app and the web app are covered (§6.4). | Assumed yes; step 2 waits for the confirmation before its output is committed. |
 | Q5 | **The face choices in the patient's full-screen view:** shown (the doctor is beside the patient), or the doctor's view only? | Shown (§12.2). |
 | Q6 | **Patients under 18:** no picture, the doctor picks an adult face, or a young set later? | The doctor picks (§11.1). |
-| Q7 | **The shade list:** today's chips show A2.5 (not a VITA classical shade) and leave out D4 (`ShadeField` takes the first 16 of 17). Keep A2.5, add D4? Add 3D-Master? | The table has all 16 classical, BL1–BL4 and A2.5. The chips are not changed by this plan. |
+| Q7 | **The shade list:** today's chips show A2.5 (not a VITA classical shade) and leave out D4 (`ShadeField` takes the first 16 of 17). Keep A2.5, add D4? Add 3D-Master? | **Answered (Kevin, 2026-12-04):** VITA classical's 16 and the bleached 0M1–0M3, first and apart from B; A2.5 and BL1–BL4 not offered (§8.2). |
 | Q8 | **The access copy:** the drawing's tone shown inside the plan's presentation line (recommended), or left out? The lawyer to confirm. | Shown, as part of the presentation only (§11.4). |
 | Q9 | **The own-photo phase:** the lawyer on the MDR wording ("not a prediction") and on consent (a `smile_photo` consent kind, or the treatment basis). | Not built until both are answered (§14). |
 | Q10 | **Drafts on several computers:** is option B enough (the face is remembered on the device until the first presentation), or do drafts need option A's column (a migration, 192+)? | B (§11.3). |

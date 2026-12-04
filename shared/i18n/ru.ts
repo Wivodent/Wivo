@@ -195,7 +195,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'wizard.orDescribeItInWordsIf': "Или опишите словами, если на шкале нет подходящего",
   'wizard.eGTitaniumAbutmentMetalPost': "напр. титановый абатмент, металлический штифт",
   'wizard.reddishBrownShades': "Красновато-коричневые оттенки",
-  'wizard.yellowishShades': "Желтоватые оттенки",
+  'wizard.yellowishShades': "Красновато-жёлтые оттенки",
   'wizard.greyishShades': "Сероватые оттенки",
   'wizard.reddishGreyShades': "Красновато-серые оттенки",
   'wizard.vITAShadeGroups': "Группы цветов VITA",
@@ -4289,4 +4289,6 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'plan.weekClosed': "Закрыто",
   'plan.weekPlanVisit': "Визит {n}",
   'plan.weekLoading': "Загрузка календаря…",
+  'wizard.bleachedShades': "Отбелённые оттенки (0M1–0M3): почти нейтральный белый, для отбелённых зубов. Отдельная группа, не часть B.",
+  'wizard.bleachedGroup': "Отбелённые 0M",
 }

@@ -1277,7 +1277,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'wizard.orDescribeItInWordsIf': "Või kirjelda sõnadega, kui skaalal vastet ei ole",
   'wizard.eGTitaniumAbutmentMetalPost': "Nt titaanabutment, metallitihvt",
   'wizard.reddishBrownShades': "Punakaspruunid toonid",
-  'wizard.yellowishShades': "Kollakad toonid",
+  'wizard.yellowishShades': "Punakaskollased toonid",
   'wizard.greyishShades': "Hallikad toonid",
   'wizard.reddishGreyShades': "Punakashallid toonid",
   'wizard.vITAShadeGroups': "VITA värvigrupid",
@@ -7108,4 +7108,6 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'plan.weekClosed': "Suletud",
   'plan.weekPlanVisit': "Visiit {n}",
   'plan.weekLoading': "Kalendri laadimine…",
+  'wizard.bleachedShades': "Valgendatud toonid (0M1–0M3): peaaegu neutraalne valge, valgendatud hammastele. Eraldi grupp, mitte B osa.",
+  'wizard.bleachedGroup': "Valgendatud 0M",
 }

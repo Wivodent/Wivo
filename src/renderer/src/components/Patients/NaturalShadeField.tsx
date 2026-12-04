@@ -6,7 +6,7 @@
  * database before 201 (the field is not shown).
  */
 import { useId } from 'react'
-import { SMILE_SHADES } from '@shared/smile'
+import { VITA_GROUPS, VITA_SHADES, shadeGroupLabel } from '@/config/vita'
 import type { Patient } from '../../types/patient'
 import { useUpdatePatient } from '../../hooks/usePatients'
 import { usePermissions } from '../../hooks/usePermissions'
@@ -28,7 +28,12 @@ function Field({ patient, onError }: { patient: Patient; onError: (err: unknown)
         title={t('smile.naturalShadeHelp')}
         onChange={e => update.mutate({ id: patient.id, natural_shade: e.target.value || null }, { onError })}>
         <option value="">{t('smile.naturalShadeNone')}</option>
-        {SMILE_SHADES.map(s => <option key={s} value={s}>{s}</option>)}
+        {VITA_GROUPS.map(g => (
+          <optgroup key={g} label={shadeGroupLabel(g)}>
+            {VITA_SHADES.filter(v => v.group === g).map(v => <option key={v.code} value={v.code}>{v.code}</option>)}
+          </optgroup>
+        ))}
+        {patient.natural_shade && !VITA_SHADES.some(v => v.code === patient.natural_shade) && <option value={patient.natural_shade}>{patient.natural_shade}</option>}
       </select>
       <span className="text-[11px] text-ink-faint">{t('smile.naturalShadeHelp')}</span>
     </div>

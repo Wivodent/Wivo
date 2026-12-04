@@ -16,7 +16,7 @@ import {
   materialLabel, systemLabel, connectionLabel, connectorLabel, isBuiltIn, optionLabel, optionValue, partLabel,
   type CaseCatalog, type ImplantSpec, type ListKind, type ListOption, type Method, type Restoration, type Shade, type Connector,
 } from '@shared/case'
-import { VITA_SHADES } from '@/config/vita'
+import { VITA_GROUPS, VITA_SHADES, shadeGroupLabel } from '@/config/vita'
 import { WivoIcon } from '@/components/icons/WivoIcon'
 import { WIZARD_INPUT, WIZARD_LABEL, FOCUS_RING } from '../wizardTheme'
 import { AddToListOffer } from './caseListOffer'
@@ -234,13 +234,18 @@ export function ShadeField({ value, onChange }: { value: Shade | undefined; onCh
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={base} className={WIZARD_LABEL + ' mb-0'}>{t('caseEditor.shade')}</label>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('caseEditor.shade')}>
-        {VITA_SHADES.map(v => (
-          <button key={v.code} type="button" aria-pressed={s.base === v.code} onClick={() => set('base', s.base === v.code ? '' : v.code)}
-            className={`min-h-[36px] min-w-[44px] px-2 rounded-lg border text-sm font-semibold text-slate-800 ${FOCUS_RING} ${s.base === v.code ? 'ring-2 ring-accent border-accent' : 'border-slate-300'}`}
-            style={{ background: v.hex }}>
-            {v.code}
-          </button>
+      {/* One row per family, bleached 0M first and apart from B: a lab order never mixes them up. */}
+      <div className="flex flex-col gap-1.5" role="group" aria-label={t('caseEditor.shade')}>
+        {VITA_GROUPS.map(g => (
+          <div key={g} className="flex flex-wrap gap-1.5" role="group" aria-label={shadeGroupLabel(g)} data-shade-family={g}>
+            {VITA_SHADES.filter(v => v.group === g).map(v => (
+              <button key={v.code} type="button" aria-pressed={s.base === v.code} onClick={() => set('base', s.base === v.code ? '' : v.code)}
+                className={`min-h-[36px] min-w-[44px] px-2 rounded-lg border text-sm font-semibold text-slate-800 ${FOCUS_RING} ${s.base === v.code ? 'ring-2 ring-accent border-accent' : 'border-slate-300'}`}
+                style={{ background: v.hex }}>
+                {v.code}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
       {/* As many in a row as fit whole (Add Job's narrow How column: two, then one): no cut placeholder. */}

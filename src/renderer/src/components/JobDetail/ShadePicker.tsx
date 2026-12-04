@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { VITA_SHADES, VITA_GROUPS } from '../../config/vita'
+import { VITA_SHADES, VITA_GROUPS, shadeGroupLabel } from '../../config/vita'
 import { t } from '@/lib/i18n'
 
 interface ShadePickerProps {
@@ -14,13 +14,13 @@ export function ShadePicker({ value, onChange, disabled }: ShadePickerProps) {
 
   return (
     <div className="space-y-2">
-      {/* VITA swatch grid grouped by A/B/C/D */}
+      {/* VITA swatch grid: bleached 0M first, then A/B/C/D */}
       <div className="space-y-1.5">
         {VITA_GROUPS.map((group) => {
           const shades = VITA_SHADES.filter((s) => s.group === group)
           return (
             <div key={group} className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-ink-muted w-4">{group}</span>
+              <span className="text-xs font-bold text-ink-muted w-6" title={shadeGroupLabel(group)}>{group}</span>
               <div className="flex gap-1 flex-wrap">
                 {shades.map((shade) => {
                   const active = value === shade.code

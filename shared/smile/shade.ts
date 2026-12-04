@@ -6,9 +6,24 @@
  * label "not a shade match" for that reason (docs/PLAN-SMILE-PREVIEW.md 8.1).
  *
  * The values Kevin gave (L*, a*, b*): A1 80/0.5/13, A2 77/1.5/17, A3 74/2.5/21,
- * A3.5 71/3/24, B1 81/-0.5/9, BL 88/-0.5/4. The rest of VITA classical and
- * the BL steps are filled in by eye around them (each group's lightness
- * falling and its chroma rising with the number).
+ * A3.5 71/3/24, B1 81/-0.5/9. The rest are filled in by eye around them,
+ * following VITA classical's families (Kevin, 2026-12-04; the ladder test in
+ * smile.test.ts holds each family to its description):
+ *
+ *   0M  bleached (0M1-0M3, the VITA 3D-MASTER bleached shades that extend the
+ *       classical guide): near-neutral snow white, 0M1 the brightest, each
+ *       step a little less bright and slightly greyer, almost no yellow. A
+ *       family of its own, first, apart from B, so a lab order never mixes
+ *       them up.
+ *   A   reddish-brownish: a warm white getting darker and more yellow-brown.
+ *   B   reddish-yellowish: B1 the lightest classical shade, B2-B4 clearly
+ *       more yellow.
+ *   C   greyish: lower chroma and darker (older, worn teeth).
+ *   D   reddish-grey.
+ *
+ * Within a family the lightness falls with the number. A2.5 is not a VITA
+ * classical tab and is not offered; the old BL1-BL4 (a first bleach scale)
+ * are read as the nearest 0M (shadeCode), so a saved one still draws.
  *
  * Nothing here reads a colour from anything: the shade is what the doctor
  * set on an item or on the patient's mouth record.
@@ -16,7 +31,21 @@
 
 export interface Lab { L: number; a: number; b: number }
 
+export type ShadeFamily = '0M' | 'A' | 'B' | 'C' | 'D'
+
+/** The families in the order a picker and the ladder show them: bleached first. */
+export const SHADE_FAMILIES: ReadonlyArray<{ family: ShadeFamily; shades: readonly string[] }> = [
+  { family: '0M', shades: ['0M1', '0M2', '0M3'] },
+  { family: 'A', shades: ['A1', 'A2', 'A3', 'A3.5', 'A4'] },
+  { family: 'B', shades: ['B1', 'B2', 'B3', 'B4'] },
+  { family: 'C', shades: ['C1', 'C2', 'C3', 'C4'] },
+  { family: 'D', shades: ['D2', 'D3', 'D4'] },
+]
+
 export const SHADE_LAB: Readonly<Record<string, Lab>> = {
+  '0M1': { L: 92, a: -0.6, b: 2.5 },
+  '0M2': { L: 90, a: -0.5, b: 3 },
+  '0M3': { L: 88, a: -0.4, b: 3.5 },
   A1: { L: 80, a: 0.5, b: 13 },
   A2: { L: 77, a: 1.5, b: 17 },
   A3: { L: 74, a: 2.5, b: 21 },
@@ -24,35 +53,39 @@ export const SHADE_LAB: Readonly<Record<string, Lab>> = {
   A4: { L: 67, a: 3.5, b: 26 },
   B1: { L: 81, a: -0.5, b: 9 },
   B2: { L: 78, a: 0, b: 14 },
-  B3: { L: 74, a: 1.5, b: 21 },
-  B4: { L: 72, a: 2, b: 23 },
+  B3: { L: 74, a: 1.5, b: 22 },
+  B4: { L: 72, a: 2, b: 25 },
   C1: { L: 75, a: 0, b: 12 },
   C2: { L: 71, a: 0.5, b: 15 },
   C3: { L: 68, a: 0.5, b: 16 },
   C4: { L: 63, a: 1.5, b: 18 },
   D2: { L: 74, a: 1, b: 13 },
   D3: { L: 71, a: 1.5, b: 17 },
-  D4: { L: 70, a: 1, b: 19 },
-  BL1: { L: 90, a: -0.5, b: 3 },
-  BL2: { L: 88, a: -0.5, b: 4 },
-  BL3: { L: 86, a: -0.3, b: 6 },
-  BL4: { L: 84, a: 0, b: 7 },
+  D4: { L: 70, a: 2, b: 19 },
 }
 
-/** The codes the illustration knows, in the order a picker shows them. */
-export const SMILE_SHADES = Object.keys(SHADE_LAB) as readonly string[]
+/** The 19 codes the illustration knows, in the ladder's order (0M1 first, D4 last). */
+export const SMILE_SHADES: readonly string[] = SHADE_FAMILIES.flatMap(f => f.shades)
+
+/** A code's family; null for one the table does not have. */
+export function shadeFamilyOf(code: string): ShadeFamily | null {
+  return SHADE_FAMILIES.find(f => f.shades.includes(code))?.family ?? null
+}
 
 /** The natural shade when the mouth record has none (Kevin: A3). */
 export const DEFAULT_NATURAL_SHADE = 'A3'
 
+/** The first bleach scale, as the nearest bleached 0M: still drawn when saved, never offered. */
+const OLD_BLEACH: Readonly<Record<string, string>> = { BL: '0M2', BL1: '0M1', BL2: '0M2', BL3: '0M3', BL4: '0M3' }
+
 /**
  * A shade as the doctor typed or picked it, as the table's code: " a3,5 " is
- * A3.5, "BL" is BL2 (Kevin's one bleach value). Anything else: null.
+ * A3.5, "om1" is 0M1 (a letter O for the zero), "BL2" is 0M2. Anything else: null.
  */
 export function shadeCode(raw: string | null | undefined): string | null {
   if (!raw) return null
-  const s = raw.trim().toUpperCase().replace(',', '.').replace(/\s+/g, '')
-  if (s === 'BL') return 'BL2'
+  const s = raw.trim().toUpperCase().replace(',', '.').replace(/\s+/g, '').replace(/^OM/, '0M')
+  if (s in OLD_BLEACH) return OLD_BLEACH[s]
   return s in SHADE_LAB ? s : null
 }
 

@@ -40,7 +40,7 @@ import { PLAN_LANG_NAMES, patientDoctor, patientMapWords, planDate, planMoney, p
 import { CaseChart } from '../NewJobWizard/case/CaseChart'
 import { DiscountField } from './DiscountField'
 import type { PlanLayer } from '../NewJobWizard/case/chartModel'
-import { VITA_SHADES } from '@/config/vita'
+import { VITA_GROUPS, VITA_SHADES, shadeGroupLabel } from '@/config/vita'
 import { PinUnlockDialog } from './PinUnlockDialog'
 import { repriced, withMaterial, type ItemDraft, type OptionDraft } from './planDraft'
 import { t } from '@/lib/i18n'
@@ -371,7 +371,13 @@ function OptionTweaks({ option, tweaks, busy, lang }: { option: OptionDraft; twe
                 }}>
                 <option value="">{t('caseEditor.shade')}</option>
                 <option value="__later">{t('plan.shadeLater')}</option>
-                {VITA_SHADES.map(v => <option key={v.code} value={v.code}>{v.code}</option>)}
+                {/* Bleached 0M as a group of its own, first: never read as a B. A saved shade the list does not have (A2.5, BL2) stays, as typed. */}
+                {VITA_GROUPS.map(g => (
+                  <optgroup key={g} label={shadeGroupLabel(g)}>
+                    {VITA_SHADES.filter(v => v.group === g).map(v => <option key={v.code} value={v.code}>{v.code}</option>)}
+                  </optgroup>
+                ))}
+                {i.shade && !VITA_SHADES.some(v => v.code === i.shade) && <option value={i.shade}>{i.shade}</option>}
               </select>
             )}
           </div>
