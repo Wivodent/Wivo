@@ -3331,3 +3331,132 @@ supabase/functions/_shared/planScreen.
     The dialog counts the opens; "Stop showing" or Back to plan -> the
     phone says the code has ended. The audit log has start, open (with
     the phone's browser), choose and stop.
+
+## Treatment plans, round 3: Kevin's answers and smile/plan feedback S1–S6 (2026-12-04)
+
+One commit per part on `testing`: themes (7ff3cd4), the second screen
+without pushing (a5bb22a), the mouth map in the plan's language (232be04),
+the plan link on the job (74cea06), the lab cost's source and the doctor's
+own figure (c8bfad3, sql/203), S4 the readable disabled button (156fbaf),
+S3 Now / After (b586a00), S1 and S2 the smile's look and placement
+(d3b79d3, sql/204), S5 booking a plan visit (e670942, sql/205).
+
+**Migrations (written, never applied), in this order, on the test copy
+(`jhqyvancrzykxhzwnost`, still at 195) only. This list replaces round 2's
+(it is round 2's seven plus three). Each in its own query in the SQL Editor,
+then `notify pgrst, 'reload schema';` as a separate query, then its
+read-only check (every row `ok = true`):**
+
+1. sql/196_clinic_pin_unlock.sql. Check: sql/maintenance/check-clinic-pin-unlock.sql.
+2. sql/197_accept_without_code.sql. Check: sql/maintenance/check-accept-without-code.sql.
+3. sql/198_plan_booking_fee.sql. Check: sql/maintenance/check-plan-booking-fee.sql.
+4. sql/199_plan_discount_override.sql. Check: sql/maintenance/check-plan-discount-override.sql.
+5. sql/200_plan_jobs_setup.sql. Check: sql/maintenance/check-plan-jobs-setup.sql.
+6. sql/201_natural_shade.sql. Check: sql/maintenance/check-natural-shade.sql.
+7. sql/202_plan_screens.sql. Check: sql/maintenance/check-plan-screens.sql.
+8. sql/203_plan_lab_cost.sql: `treatment_plan_items.lab_cost`, the lab cost
+   the doctor set for this plan; a new version carries it; never in the
+   patient's snapshot or copy. Check: sql/maintenance/check-plan-lab-cost.sql.
+9. sql/204_plan_shade_thirds.sql: `shade_incisal` and `shade_cervical` on
+   a plan item (the smile draws the thirds in them); a new version carries
+   them. Check: sql/maintenance/check-plan-shade-thirds.sql.
+10. sql/205_clinic_opening_hours.sql: `clinic_opening_hours()`, the hours,
+    breaks, closed days, chairs and step from the booking settings, for
+    whoever may read the calendar (nothing else from those settings).
+    Check: sql/maintenance/check-clinic-opening-hours.sql.
+
+The app works with or without 203–205: without them the lab cost is the
+usual figure, the incisal and cervical shades are not kept, and the
+booking warning checks the other visits only (the week says the hours are
+not set).
+
+**Deploy (test copy only), after migration 7:**
+- `supabase functions deploy plan-screen --no-verify-jwt --project-ref jhqyvancrzykxhzwnost`
+
+After pulling: `npm install` (`qrcode-generator`, from round 2). Dentiks is
+not touched, nothing uses "Set up database updates", nothing was pushed.
+
+**The second screen without pushing `testing`** (app.wivodent.com and the
+clinics' web apps are not touched):
+1. `npm run mobile:test`: the phone app on this computer, against the
+   test copy only (config/test-copy.env; it is never built). It prints a
+   Network address, e.g. `http://192.168.1.20:5174`. Allow Node through
+   the Windows firewall on a private network if asked.
+2. In a second terminal: `$env:WIVO_SCREEN_ORIGIN='http://192.168.1.20:5174'; npm run dev:test`.
+   The plan's QR code then opens that address. Only test mode reads the
+   variable; a wrong value stops test mode with the reason.
+3. The phone on the same Wi-Fi scans the code.
+Alternative: a Cloudflare preview of `wivo-test` from a branch Kevin
+pushes; not needed for this.
+
+**What was decided here (Kevin's answers):**
+- Themes: nobody who used Wivo before sees a change. Accounts made before
+  2026-12-05 keep exactly their look (Light when they never chose);
+  accounts made from 2026-12-05 on get Navy. A clinic default the owner
+  sets applies to everyone who never chose. Light stays a first choice; in
+  Light the PDF and Present mode are as before. No migration.
+- The mouth map in Present mode and on the second screen speaks the plan's
+  language; the builder's stays in the app's.
+- The job page's "Paid by the patient through plan v2" opens the plan.
+- The partner's lab cost says where it came from ("from job #123, 12 Nov
+  2026"); the doctor may set another figure for this plan (sql/203).
+
+**S1–S6 (the smile and the plan screen):**
+- S1: each face is calibrated by the white of its eyes
+  (scripts/smile-face-data.py measures it into faces.json, next to the
+  pictures): A1 is drawn just below it, in the photo's white balance, and
+  every other shade keeps its own distance from A1. The enamel has a clear
+  coat and a highlight; the incisal third is a little translucent and
+  bluish, the cervical third warmer (the item's Incisal and Cervical shades
+  when set, sql/204); occlusion between the teeth, a darker buccal
+  corridor, a shadow under the upper lip; a very light blur and grain.
+  Note: these illustrations' eye whites are not bright (L* 65–79), so
+  "A1 just below the sclera" makes A1 about as light as the eye whites,
+  not paper white. The step is one number, `A1_BELOW_SCLERA` in
+  shared/smile/shade.ts (2 now; a negative number makes the teeth lighter
+  than the eyes).
+- S2: the teeth sit by each face's own mouth opening. The calibration
+  screen, for Kevin only: `npm run smile:calibrate` ->
+  http://localhost:5192/smile-calibrate.html (this computer only, never
+  built). Pick a face, move scale, x, y and the lip line, Save: it writes
+  that face's `tune` into src/renderer/src/assets/smile/faces/faces.json
+  (commit the file afterwards). `*` marks the faces already tuned; the
+  shade picker is only for looking.
+- S3: After draws every item's shade (the rest natural); Now the natural
+  shade with the missing teeth as gaps. Tested.
+- S4: a disabled button on the page is dashed and fully readable, and says
+  why under it ("Show to patient" needs a saved option, and so on).
+- S5: picking a visit's day or time opens the clinic's week: the
+  calendar's visits in red with their type and length only (the plan never
+  asks the calendar for names), green where this visit fits; picking a
+  green slot sets the day and time. Under the visit, a warning when all
+  the clinic's chairs are booked at that time, outside its hours or over
+  its break, on a closed day, or on another visit of the same plan. The
+  calendar records no treating doctor or chair per visit, so the warning
+  counts the visits against the clinic's chairs (Settings -> Online
+  booking -> hours and "how many at once"); a doctor's own diary would
+  need a doctor on each visit (a later migration).
+- S6: the PDF still carries the smile with its label (unchanged path,
+  tested).
+
+Tests: 473 files, 5 560 tests green, both typechecks clean.
+
+**Kevin, to test (after the steps above, in `npm run dev:test`):**
+1. Settings -> Appearance on an existing account: the look is as before;
+   a new account starts in Navy.
+2. Present mode and the second screen: the mouth map's labels in the
+   plan's language.
+3. A job made from a plan: "Paid by the patient through plan v2" opens it.
+4. A partner item: "Lab cost … (Dentiks, from job #…, date)"; Change lab
+   cost -> a figure for this plan; "Use the usual figure" removes it.
+5. The builder's top right "Show to patient" with nothing saved: dashed,
+   readable, the reason under it.
+6. Smile: Now and After differ with an item at A4; an Incisal or Cervical
+   shade on the item changes that third. Then `npm run smile:calibrate`
+   and tune any face that is off.
+7. Visits & payment: click a visit's time: the week opens; a red block
+   shows only its type and length; a green slot sets the time; a taken
+   time, a time after closing, a Saturday and the same time as another
+   visit of the plan each give their warning. Without 205 (or with no
+   hours set) the week says the hours are not set.
+8. Make PDF: the smile and its label are on each option.
