@@ -41,6 +41,8 @@ export const PRODUCTION_REF = 'wrtucsfmpbwekugzzzxw'
 
 /** The test copy (CLAUDE.md). The ONLY project test mode talks to. If it ever changes, change it here. */
 export const TEST_REF = 'jhqyvancrzykxhzwnost'
+/** The test site (Cloudflare Pages `wivo-test`, the `testing` branch): test mode's web app, e.g. for a plan's QR code (sql/202). */
+export const TEST_SITE_URL = 'https://wivo-test.pages.dev'
 /**
  * `npm run dev:fake`: one's own project of FAKE data (docs/TEST-PROJECT.md).
  * Its id comes from config/test-fake.env, checked at build time

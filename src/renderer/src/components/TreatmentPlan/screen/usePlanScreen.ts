@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { phoneUrl } from '../../../lib/releaseNotes'
+import { TEST_SITE_URL } from '../../../lib/testCopy'
 import { screenUrl, type ScreenState } from '@shared/screen'
 
 export interface ScreenSession { id: string; url: string; expiresAt: string }
@@ -19,6 +20,9 @@ export type ScreenProblem = 'unavailable' | 'failed' | 'ended' | null
 
 const CHECK_MS = 4000
 const PUSH_DELAY_MS = 500
+
+/** The web app the QR code opens: the clinic's own; in test mode (the test copy) the test site. */
+export const screenWebApp = (mode: string = import.meta.env.MODE): string => (mode === 'test' ? TEST_SITE_URL : phoneUrl())
 
 const missingFunction = (e: { code?: string } | null): boolean => !!e && (e.code === 'PGRST202' || e.code === '42883')
 
@@ -48,7 +52,7 @@ export function usePlanScreen(opts: { planId: string | null; state: ScreenState 
       pushed.current = JSON.stringify(opts.state)
       chosenAt.current = null
       setOpens(0)
-      setSession({ id: d.id, url: screenUrl(phoneUrl(), d.token), expiresAt: d.expires_at })
+      setSession({ id: d.id, url: screenUrl(screenWebApp(), d.token), expiresAt: d.expires_at })
       return true
     } catch {
       setProblem('failed')

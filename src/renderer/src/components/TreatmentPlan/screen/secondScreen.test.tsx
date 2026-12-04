@@ -14,6 +14,7 @@ import { t } from '@/lib/i18n'
 import { qrModules, qrPath } from './QrCode'
 import { ScreenQrDialog } from './ScreenQrDialog'
 import { PlanScreenPage } from '../../../mobile/PlanScreenPage'
+import { screenWebApp } from './usePlanScreen'
 
 const src = (f: string) => readFileSync(join(__dirname, f), 'utf8')
 const URL_ = `https://wivo.dentiks.lv/screen#${'c0'.repeat(32)}`
@@ -88,6 +89,10 @@ describe('the patient\'s device', () => {
 })
 
 describe('the PC', () => {
+  it('the code opens the clinic\'s own web app; in test mode the test site (it talks to the test copy)', () => {
+    expect(screenWebApp('test')).toBe('https://wivo-test.pages.dev')
+    expect(screenWebApp('production')).toMatch(/^https:\/\//)
+  })
   it('Present mode offers it to someone who may write plans; kiosk mode does not', () => {
     const options = src('../PlanOptions.tsx')
     expect(options).toContain('{!kiosk && p.onSecondScreen && (')
