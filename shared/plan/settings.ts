@@ -18,6 +18,9 @@ export const PLAN_SETTINGS_DEFAULTS: PlanSettings = {
   planMaxVisitMin: 120,
   planVisitTypes: {},
   planPatientLangs: [],
+  planAcceptCode: false,
+  planIdlePinMin: 15,
+  planLabBufferDays: 1,
 }
 
 const num = (v: unknown, lo: number, hi: number): number | undefined => {
@@ -44,6 +47,9 @@ export function planSettingsOf(raw: unknown): PlanSettings {
     planPatientLangs: Array.isArray(r.planPatientLangs)
       ? PLAN_LANGS.filter(l => (r.planPatientLangs as unknown[]).includes(l))
       : [],
+    planAcceptCode: r.planAcceptCode === true,
+    planIdlePinMin: Math.round(num(r.planIdlePinMin, 0, 120) ?? d.planIdlePinMin),
+    planLabBufferDays: Math.round(num(r.planLabBufferDays, 0, 30) ?? d.planLabBufferDays),
   }
 }
 

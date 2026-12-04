@@ -9,9 +9,11 @@
  *       payment";
  *   [ ] "The patient agreed to option B in person" (the doctor's tick).
  *
- * Accepting asks for a code from the authenticator app (FreshCodeDialog; the
- * database wants one entered in the last two minutes). No drawn signature in
- * v1 (decision 3). After it: what was booked and invoiced, and the earlier
+ * Accepting needs the "patient agreed" tick and treatment_plans.write only
+ * (test finding T9, sql/197): the audit log records who, when and the
+ * fingerprint. A code from the authenticator app only where the clinic asks
+ * for one; a 4-digit PIN when the screen was idle (PlanVisitsStep). No drawn
+ * signature in v1 (decision 3). After it: what was booked and invoiced, and the earlier
  * version's booked visits this one does not keep, listed to cancel or keep:
  * nothing is cancelled without the user.
  */

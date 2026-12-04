@@ -38,6 +38,7 @@ const patient = async (t: Tenant, name: string): Promise<string> =>
   (await db.query<{ id: string }>(`insert into public.patients (nimi, clinic_id) values ($1, $2) returning id`, [name, t.clinicId])).rows[0].id
 /** Signed in with the second factor and a code entered `ago` seconds ago. */
 const fresh = (id: string, ago = 5): Actor => ({ id, claims: { amr: freshAmr(ago) } })
+const BASE = { planPayAllDiscountPct: 3, kmVaba: true, kmVabaViide: 'PVN likuma 52. pants', makseTahtaegPaevades: 10 }
 const settings = (pricing: Record<string, unknown>) => db.query(
   `insert into public.clinic_settings (clinic_id, pricing) values ($1, $2::jsonb) on conflict (clinic_id) do update set pricing = excluded.pricing`,
   [T.clinicId, JSON.stringify(pricing)])
@@ -60,7 +61,7 @@ beforeAll(async () => {
   reception = await member(T, 'Reception', 'assistant', ['treatment_plans.read', 'payments.read', 'payments.write'])
   anna = await patient(T, 'Anna Aavik')
   await db.query(`update public.clinics set country = 'LV' where id = $1`, [T.clinicId])
-  await settings({ planPayAllDiscountPct: 3, kmVaba: true, kmVabaViide: 'PVN likuma 52. pants', makseTahtaegPaevades: 10 })
+  await settings(BASE)
 }, 120_000)
 
 describe('the totals twin equals shared/plan (fixtures 1, 3, 4)', () => {
@@ -109,7 +110,8 @@ describe('the totals twin equals shared/plan (fixtures 1, 3, 4)', () => {
 })
 
 describe('accepting (accept_treatment_plan, sql/178)', () => {
-  it('without a fresh code it is refused, and nothing happens', async () => {
+  it('with "Ask for a code" on (sql/197), without a fresh code it is refused, and nothing happens', async () => {
+    await settings({ ...BASE, planAcceptCode: true })
     const b = await makeBoard(db, { id: doctor }, T.clinicId, anna, doctor)
     expect(await errorAs(db, { id: doctor }, `select public.accept_treatment_plan($1, $2, 'per_visit', null, true)`, [b.plan, b.option]))
       .toMatch(/authenticator app/)
@@ -118,6 +120,7 @@ describe('accepting (accept_treatment_plan, sql/178)', () => {
     const { rows: [p] } = await db.query<{ status: string }>(`select status from public.treatment_plans where id = $1`, [b.plan])
     expect(p.status).toBe('draft')
     expect((await db.query(`select 1 from public.visits where patient_id = $1`, [anna])).rows).toEqual([])
+    await settings(BASE)
   })
 
   it('refuses another clinic, read only, a password-only session, anon, no agreement, a visit with no time, expired prices', async () => {
@@ -249,7 +252,7 @@ describe('accepting (accept_treatment_plan, sql/178)', () => {
     const { rows: linked } = await db.query<{ n: number }>(
       `select count(*)::int as n from public.treatment_plan_payments where plan_id = $1 and kind = 'instalment' and invoice_id is not null`, [b.plan])
     expect(linked[0].n).toBe(12)
-    await settings({ planPayAllDiscountPct: 3, kmVaba: true, kmVabaViide: 'PVN likuma 52. pants', makseTahtaegPaevades: 10 })
+    await settings(BASE)
   })
 
   it('with VAT on top: the invoice still comes to the deposit', async () => {
@@ -260,7 +263,7 @@ describe('accepting (accept_treatment_plan, sql/178)', () => {
       `select gross_total::text, vat_rate::text from public.invoices where id = $1`, [r.deposit_invoice])
     expect(Number(i.vat_rate)).toBe(21)
     expect(Number(i.gross_total)).toBe(500)
-    await settings({ planPayAllDiscountPct: 3, kmVaba: true, kmVabaViide: 'PVN likuma 52. pants', makseTahtaegPaevades: 10 })
+    await settings(BASE)
   })
 })
 

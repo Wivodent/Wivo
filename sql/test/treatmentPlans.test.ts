@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import { freshDb, createTenant, createUser, rowsAs, errorAs, grant, SQL_DIR, type Tenant } from './harness'
+import { freshAmr } from './planBoard'
 
 let db: PGlite
 let T: Tenant
@@ -149,7 +150,9 @@ describe('the rules of a plan (sql/175)', () => {
 
   it('a draft is deleted with its options and items; snapshots cannot be written by the app', async () => {
     const d = await draft(doctor)
-    expect(await rowsAs(db, { id: doctor }, `delete from public.treatment_plans where id = $1 returning 1`, [d.plan])).toHaveLength(1)
+    // sql/197: only after a fresh code from the authenticator app.
+    expect(await rowsAs(db, { id: doctor }, `delete from public.treatment_plans where id = $1 returning 1`, [d.plan])).toHaveLength(0)
+    expect(await rowsAs(db, { id: doctor, claims: { amr: freshAmr() } }, `delete from public.treatment_plans where id = $1 returning 1`, [d.plan])).toHaveLength(1)
     expect((await db.query(`select 1 from public.treatment_plan_items where id = $1`, [d.item])).rows).toEqual([])
     expect(await errorAs(db, { id: T.ownerId }, `insert into public.treatment_plan_snapshots (org_id, plan_id, kind, data, sha256) values ($1, $2, 'presented', '{}', repeat('a', 64))`, [T.clinicId, d.plan])).not.toBeNull()
   })

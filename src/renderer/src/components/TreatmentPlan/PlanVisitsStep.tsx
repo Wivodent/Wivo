@@ -4,6 +4,11 @@
  * their saving, the fresh code, and, on an accepted plan, "New version",
  * "Cancel plan" and "Invoice this visit".
  *
+ * Accepting needs the patient's agreement and treatment_plans.write only
+ * (T9, sql/197): a code from the authenticator app only where the clinic
+ * asks for one; after a pause, a 4-digit PIN. Cancelling a plan with a
+ * payment asks for the code.
+ *
  * Save draft writes the visits, steps and the draft schedule (sql/177).
  * Accepting is the database's (sql/178 accept_treatment_plan): it recomputes
  * the totals and the schedule itself, books the visits, invoices the deposit
@@ -29,6 +34,8 @@ import {
   usePlanBoardRows, usePlanInvoices, usePlanJobCodes, useReschedulePlan, useSavePlanBoard, type AcceptResult,
 } from '../../hooks/useTreatmentPlans'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
+import { useIdle } from '../../lib/useIdle'
+import { PinUnlockDialog } from './PinUnlockDialog'
 import { describeError } from '../Patients/errors'
 import { isEditable, type PlanDraft, type PlanRow } from './planDraft'
 import { openingBoard, type PlanPaymentRow } from './planBoardRows'
@@ -141,6 +148,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const [method, setMethod] = useState<PaymentMethod>('kaart')
   const [agreed, setAgreed] = useState(false)
   const [asking, setAsking] = useState(false)
+  // T9: a fresh code only to cancel a plan that has payments (sql/197).
+  const [cancelCode, setCancelCode] = useState(false)
   const [result, setResult] = useState<AcceptResult | null>(null)
   const [leftVisits, setLeftVisits] = useState<{ id: string; algus: string }[]>([])
   const [cancelling, setCancelling] = useState(false)
@@ -170,6 +179,8 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
     || (!depositMoved && Number(planRow?.deposit ?? settings.planDeposit) !== deposit) || (planRow?.chosen_option_id ?? null) !== optionId)
   useHoldRestart(dirty && canEdit)
 
+  // T9: the Accept screen left idle asks for a 4-digit PIN (any colleague's who may write plans, sql/196).
+  const idle = useIdle(settings.planIdlePinMin, stage === 'accept' && canEdit && !result)
   const presented = (rows.data?.snapshots ?? []).some(s => s.kind === 'presented')
   const frozenRows = rows.data?.payments ?? []
   const invoiceIds = [...frozenRows.map(r => r.invoice_id), planRow?.deposit_invoice_id].filter((x): x is string => !!x)
@@ -242,12 +253,15 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
     if (dirty && !(await saveNow())) return
     onStage('accept')
   }
+  // T9 (sql/197): accepting needs the patient's agreement only; a code from the authenticator app
+  // only where the clinic asks for one (or the database is older and still does).
   const doAccept = async () => {
     if (dirty && !(await saveNow())) return
     setError(null)
-    setAsking(true)
+    if (settings.planAcceptCode) setAsking(true)
+    else await confirmed(false)
   }
-  const confirmed = async () => {
+  const confirmed = async (withCode = true) => {
     try {
       const r = await accept.mutateAsync({
         planId: draft.id, patientId: patient.id, optionId: option.id, payMode,
@@ -256,6 +270,7 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
       setResult(r)
       setLeftVisits(r.old_visits ?? [])
     } catch (e) {
+      if (!withCode && (e as { hint?: string } | null)?.hint === 'fresh_code_required') { setAsking(true); return }
       setError(acceptError(e))
     }
   }
@@ -268,13 +283,15 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
       setError(acceptError(e))
     }
   }
-  const doCancel = async () => {
+  const doCancel = async (withCode = false) => {
     setError(null)
     try {
       const r = await cancelPlan.mutateAsync({ planId: draft.id, patientId: patient.id, reason })
       setCancelling(false)
       setLeftVisits(r.visits ?? [])
     } catch (e) {
+      // sql/197: a plan with a payment is cancelled only after a fresh code.
+      if (!withCode && (e as { hint?: string } | null)?.hint === 'fresh_code_required') { setCancelCode(true); return }
       setError(acceptError(e))
     }
   }
@@ -412,7 +429,14 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
       </div>
       {asking && (
         <FreshCodeDialog title={t('plan.acceptCodeTitle')} explanation={t('plan.acceptCodeExplain')} confirmLabel={t('plan.acceptCodeConfirm')}
-          onConfirmed={confirmed} onClose={() => setAsking(false)} />
+          onConfirmed={() => confirmed(true)} onClose={() => setAsking(false)} />
+      )}
+      {cancelCode && (
+        <FreshCodeDialog title={t('plan.cancelCodeTitle')} explanation={t('plan.cancelCodeExplain')} confirmLabel={t('plan.cancelPlan')}
+          onConfirmed={() => doCancel(true)} onClose={() => setCancelCode(false)} />
+      )}
+      {idle.idle && (
+        <PinUnlockDialog planId={draft.id} why="accept" help={t('plan.idleLocked')} onUnlocked={idle.wake} />
       )}
       <footer className="border-t border-ink-faint/20 px-4 py-2 text-center text-xs font-medium text-page-muted sm:px-6">{t('plan.footer')}</footer>
     </Frame>

@@ -74,7 +74,7 @@ export function PlanDefaults() {
   const { setPlanSetting } = useSettings()
   const s = usePlanSettings()
   const [months, setMonths] = useState(s.planInstalments ? String(s.planInstalments) : '')
-  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin' | 'planDeposit' | 'planValidDays' | 'planPayAllDiscountPct'>, label: string, max: number) => (
+  const field = (key: Extract<PlanSettingKey, 'planDiscountPct' | 'planDiscountMaxPct' | 'planMaxVisitMin' | 'planDeposit' | 'planValidDays' | 'planPayAllDiscountPct' | 'planIdlePinMin' | 'planLabBufferDays'>, label: string, max: number) => (
     <div className="w-36">
       <label className="label">{label}</label>
       <input type="number" min={0} max={max} className="input text-sm" value={s[key]}
@@ -106,7 +106,18 @@ export function PlanDefaults() {
           <input type="checkbox" checked={s.planScanTogether} onChange={e => setPlanSetting('planScanTogether', e.target.checked)} />
           {t('planPrice.scansTogether')}
         </label>
+        {/* T5: a job made from a plan is due this many working days before the first visit that waits for the lab. */}
+        {field('planLabBufferDays', t('planPrice.labBufferDays'), 30)}
       </div>
+      {/* T9: accepting needs only the patient's agreement; a code only if the clinic wants one; a PIN after a pause. */}
+      <div className="mt-3 flex flex-wrap items-end gap-3" data-plan-accept-settings>
+        {field('planIdlePinMin', t('planPrice.idlePinMin'), 120)}
+        <label className="flex items-center gap-1.5 text-xs text-ink-soft pb-2">
+          <input type="checkbox" checked={s.planAcceptCode} onChange={e => setPlanSetting('planAcceptCode', e.target.checked)} />
+          {t('planPrice.acceptCode')}
+        </label>
+      </div>
+      <p className="mt-1 text-[11px] text-ink-faint">{t('planPrice.acceptHelp')}</p>
       {/* Q44, change 3: the service editor flags a missing name only in these and the clinic's own language. */}
       <fieldset className="mt-3" data-plan-patient-langs>
         <legend className="label">{t('planPrice.patientLangs')}</legend>

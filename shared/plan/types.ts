@@ -54,7 +54,7 @@ export interface OptionTotals {
 export const PLAN_SETTING_KEYS = [
   'planDeposit', 'planValidDays', 'planDiscountPct', 'planDiscountMaxPct',
   'planPayAllDiscountPct', 'planInstalments', 'planScanTogether', 'planMaxVisitMin', 'planVisitTypes',
-  'planPatientLangs',
+  'planPatientLangs', 'planAcceptCode', 'planIdlePinMin', 'planLabBufferDays',
 ] as const
 export type PlanSettingKey = (typeof PLAN_SETTING_KEYS)[number]
 
@@ -77,4 +77,10 @@ export interface PlanSettings {
    * the clinic's own language only.
    */
   planPatientLangs: PlanLang[]
+  /** "Ask for a code when accepting a plan" (T9, sql/197): off by default. */
+  planAcceptCode: boolean
+  /** The Accept screen asks for a PIN after this many idle minutes (T9); 0: never. */
+  planIdlePinMin: number
+  /** A plan job is due this many working days before the first visit that waits for the lab (T5). */
+  planLabBufferDays: number
 }

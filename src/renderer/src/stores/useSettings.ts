@@ -215,6 +215,9 @@ export interface WivoSettings {
   planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
   /** The languages the clinic's patients read (Q44, change 3). In `pricing`. */
   planPatientLangs?: import('@shared/plan').PlanLang[]
+  planAcceptCode?: boolean
+  planIdlePinMin?: number
+  planLabBufferDays?: number
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.

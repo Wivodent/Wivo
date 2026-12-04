@@ -6363,7 +6363,7 @@ export const en = {
   'plan.depositReception': "Deposit {amount} invoiced; reception records the payment",
   'plan.patientAgreed': "The patient agreed to option {label} in person",
   'plan.acceptButton': "Accept plan · book {n} visits",
-  'plan.acceptNote': "Books the visits and invoices the deposit. Asks for a code from your authenticator app. Jobs come at the scan visit.",
+  'plan.acceptNote': "Books the visits and invoices the deposit. Recorded in the audit log with your name and the plan's fingerprint. Jobs come at the scan visit.",
   'plan.acceptCodeTitle': "Accept the treatment plan",
   'plan.acceptCodeExplain': "Enter a code from your authenticator app. It confirms that you accept this plan with the patient's agreement; it counts as your signature.",
   'plan.acceptCodeConfirm': "Accept plan",
@@ -7002,6 +7002,13 @@ export const en = {
   'audit.pinUnlockKiosk': "Kiosk mode left",
   'audit.pinUnlockAccept': "Accept screen opened after a pause",
   'audit.byPin': "with a PIN",
+  'planPrice.labBufferDays': "Lab work due, working days before the fit visit",
+  'planPrice.idlePinMin': "Ask for a PIN on Accept after idle minutes (0: never)",
+  'planPrice.acceptCode': "Ask for a code when accepting a plan",
+  'planPrice.acceptHelp': "Accepting needs the patient's agreement and permission to write treatment plans. The audit log records who, when and the plan's fingerprint. A code from the authenticator app is always asked for cancelling a plan with payments and for deleting a draft.",
+  'plan.idleLocked': "This screen was idle: enter a 4-digit PIN to go on.",
+  'plan.cancelCodeTitle': "Cancel a plan with payments",
+  'plan.cancelCodeExplain': "The patient has paid on this plan. Enter a code from your authenticator app to cancel it.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

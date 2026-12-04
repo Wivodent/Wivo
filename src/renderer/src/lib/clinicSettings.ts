@@ -71,6 +71,9 @@ export interface ClinicSettingsRow {
     planMaxVisitMin?: number
     planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
     planPatientLangs?: import('@shared/plan').PlanLang[]
+    planAcceptCode?: boolean
+    planIdlePinMin?: number
+    planLabBufferDays?: number
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -190,6 +193,9 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       planMaxVisitMin: s.planMaxVisitMin,
       planVisitTypes: s.planVisitTypes,
       planPatientLangs: s.planPatientLangs,
+      planAcceptCode: s.planAcceptCode,
+      planIdlePinMin: s.planIdlePinMin,
+      planLabBufferDays: s.planLabBufferDays,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -273,6 +279,9 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   planMaxVisitMin: 'pricing',
   planVisitTypes: 'pricing',
   planPatientLangs: 'pricing',
+  planAcceptCode: 'pricing',
+  planIdlePinMin: 'pricing',
+  planLabBufferDays: 'pricing',
   toothChart: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',
