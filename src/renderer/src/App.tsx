@@ -124,6 +124,8 @@ function AppContent() {
   const [search, setSearch] = useState('')
   // Set when another view asks to open a patient profile (from a job or a visit).
   const [focusPatientId, setFocusPatientId] = useState<string | null>(null)
+  /** With focusPatientId: open this treatment plan on the patient's page ("Paid by the patient through plan v2" on a job). */
+  const [focusPlanId, setFocusPlanId] = useState<string | null>(null)
   // Calendar controls live in the TopBar, so their state is lifted here.
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('kombineeritud')
   const [calendarScale, setCalendarScale] = useState<CalendarScale>('kuu')
@@ -256,10 +258,11 @@ function AppContent() {
   // Jump to a patient's profile from anywhere. Closes the open panels first —
   // they are viewport-fixed overlays and would otherwise cover the page we just
   // navigated to.
-  const openPatient = useCallback((patientId: string) => {
+  const openPatient = useCallback((patientId: string, planId?: string) => {
     setPanelJob(null); setPanelRevisionId(undefined); setPanelNoteId(undefined)
     setBottomJob(null); setBottomRevisionId(undefined)
     setFocusPatientId(patientId)
+    setFocusPlanId(planId ?? null)
     setView('patients')
   }, [])
 
@@ -611,7 +614,8 @@ function AppContent() {
               search={search}
               onSearchChange={setSearch}
               focusPatientId={focusPatientId}
-              onFocusHandled={() => setFocusPatientId(null)}
+              focusPlanId={focusPlanId}
+              onFocusHandled={() => { setFocusPatientId(null); setFocusPlanId(null) }}
             />
           )}
           {view === 'kliendid' && <CustomersView focus={customersFocus} />}

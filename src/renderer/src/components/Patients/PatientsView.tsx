@@ -22,6 +22,8 @@ interface PatientsViewProps {
   // Cleared through onFocusHandled so returning to Patsiendid later does not
   // force the same patient open again.
   focusPatientId?: string | null
+  /** With focusPatientId: this treatment plan opens on their page (a job's "Paid through plan v2"). */
+  focusPlanId?: string | null
   onFocusHandled?: () => void
   search: string
   onSearchChange: (v: string) => void
@@ -37,12 +39,14 @@ interface PatientsViewProps {
  */
 export function PatientsView({
   jobs, onJobClick, onRevisionClick, onJobNoteClick, onNewJob, search, onSearchChange,
-  focusPatientId, onFocusHandled
+  focusPatientId, focusPlanId, onFocusHandled
 }: PatientsViewProps) {
   const { data: patients = [], isLoading, isError, error } = usePatients()
   const createPatient = useCreatePatient()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** A plan to open on the selected patient's page, once (each ask is new: n). */
+  const [openPlan, setOpenPlan] = useState<{ patientId: string; planId: string; n: number } | null>(null)
   // Old jobs linked to no patient: reviewed, never linked by name on their own (Kevin, 2026-12-01).
   const [reviewing, setReviewing] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -83,9 +87,10 @@ export function PatientsView({
   useEffect(() => {
     if (!focusPatientId) return
     setSelectedId(focusPatientId)
+    setOpenPlan(focusPlanId ? { patientId: focusPatientId, planId: focusPlanId, n: Date.now() } : null)
     setProfileDirty(false)
     onFocusHandled?.()
-  }, [focusPatientId, onFocusHandled])
+  }, [focusPatientId, focusPlanId, onFocusHandled])
 
   const goBack = useCallback(async () => {
     if (profileDirty && !(await confirmDialog({ message: t('patients.unsavedChangesWillBeLostContinue'), danger: true }))) return
@@ -147,6 +152,8 @@ export function PatientsView({
       onDirtyChange={setProfileDirty}
       actionError={actionError}
       onDismissError={() => setActionError(null)}
+      openPlan={openPlan?.patientId === selected.id ? openPlan : null}
+      onPlanOpened={() => setOpenPlan(null)}
     />
   )
 }

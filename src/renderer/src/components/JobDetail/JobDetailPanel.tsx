@@ -86,7 +86,8 @@ interface JobDetailPanelProps {
   initialDate?: string           // pre-fill valmis_aeg for new jobs (ISO or datetime-local)
   highlightRevisionId?: string   // auto-expand + scroll to this revision on open
   highlightNoteId?: string       // scroll to + highlight this note on open
-  onOpenPatient?: (patientId: string) => void
+  /** Open a patient's page; with planId, that treatment plan on it. */
+  onOpenPatient?: (patientId: string, planId?: string) => void
 }
 
 const EMPTY_FORM: JobInput = {
@@ -164,20 +165,27 @@ function CustomerSelect({ value, onChange }: {
  * T5 (sql/200): a job made from a treatment plan is paid by the patient through
  * the plan; the job's own price here is what the lab's work costs the clinic.
  */
-function PlanPaidNote({ jobId, labCost }: { jobId: string; labCost: number | null }) {
+function PlanPaidNote({ jobId, labCost, onOpenPlan }: { jobId: string; labCost: number | null; onOpenPlan?: (patientId: string, planId: string) => void }) {
   const { data: links } = usePlanJobs()
   const link = links?.get(jobId)
   if (!link) return null
+  const label = t('jobs.paidThroughPlan', { version: link.version })
   return (
     <p className="rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-ink" data-job-plan-paid>
-      {t('jobs.paidThroughPlan', { version: link.version })}
+      {/* A link to the plan (Kevin 2026-12-04): its patient's page, the plan open. */}
+      {onOpenPlan && link.patient_id
+        ? <button type="button" onClick={() => onOpenPlan(link.patient_id, link.plan_id)} data-job-plan-link
+            className="font-semibold text-accent underline underline-offset-2 hover:text-accent/80">{label}</button>
+        : label}
       {labCost != null && <span className="block text-ink-muted">{t('jobs.planLabCost', { cost: `${labCost.toFixed(2)} €` })}</span>}
     </p>
   )
 }
 
-function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, hasCalc, onHindChange, useDiscount, onDiscountChange, onRequestMarkPaid, paidSoFar, allRates, jobId }: {
+function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, hasCalc, onHindChange, useDiscount, onDiscountChange, onRequestMarkPaid, paidSoFar, allRates, jobId, onOpenPlan }: {
   form: JobInput
+  /** The plan's link in "Paid by the patient through plan v2". */
+  onOpenPlan?: (patientId: string, planId: string) => void
   /** T5: the saved job, for "Paid by the patient through treatment plan". */
   jobId?: string
   set: <K extends keyof JobInput>(key: K, val: JobInput[K]) => void
@@ -227,7 +235,7 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
         <Euro size={15} className="text-accent" />
         {t('jobDetail.priceAndPayment')}
       </p>
-      {jobId && <PlanPaidNote jobId={jobId} labCost={form.hind ?? null} />}
+      {jobId && <PlanPaidNote jobId={jobId} labCost={form.hind ?? null} onOpenPlan={onOpenPlan} />}
 
       {/* The auto-price deliberately leaves the field alone when it cannot work
           a number out. Silence would read as "nothing to do here", so it says
@@ -1588,7 +1596,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
 
                 {/* Price and payment: payments.read only (sql/102); hidden, the values are kept as they are. */}
                 {money && <PricingBlock
-                  form={liveForm} set={set} settings={settings} jobId={job?.id}
+                  form={liveForm} set={set} settings={settings} jobId={job?.id} onOpenPlan={onOpenPatient}
                   smallCount={smallCount} largeCount={largeCount}
                   prodPrice={prodPrice} hasCalc={hasCalc}
                   onHindChange={v => { hindAutoRef.current = false; set('hind', v) }}

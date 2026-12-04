@@ -54,6 +54,9 @@ interface PatientProfileProps {
   onBack: () => void
   actionError?: string | null
   onDismissError?: () => void
+  /** Open this plan's builder (a job's "Paid by the patient through plan v2"); onPlanOpened once it is. */
+  openPlan?: { planId: string; n: number } | null
+  onPlanOpened?: () => void
 }
 
 // Fields the profile form owns. `markused` is deliberately absent: NotesPanel
@@ -102,7 +105,7 @@ function formFromPatient(p: Patient): PatientInput {
  */
 export function PatientProfile({
   patient, jobs, onJobClick, onRevisionClick, onJobNoteClick, onDeleted, onError, onDirtyChange, onNewJob, onBack,
-  actionError, onDismissError
+  actionError, onDismissError, openPlan, onPlanOpened
 }: PatientProfileProps) {
   // Two tabs (the boards PatientMouth and PatientInfo, Kevin 2026-12-01): the
   // mouth and its history first, then the details and visits.
@@ -122,6 +125,11 @@ export function PatientProfile({
   // The treatment plan builder (docs/PLAN-TREATMENT-PLAN.md 8.1): a saved plan, or a new one (null).
   // "Plan on 21" (a tooth's card): a new plan with those teeth picked.
   const [builder, setBuilder] = useState<{ planId: string | null; teeth?: number[] } | null>(null)
+  useEffect(() => {
+    if (!openPlan) return
+    setBuilder({ planId: openPlan.planId })
+    onPlanOpened?.()
+  }, [openPlan?.n]) // eslint-disable-line react-hooks/exhaustive-deps -- each ask once
   const plans = usePlanAccess()
   // "Show plan" on Mouth & history: the accepted (else latest) plan, only with treatment plans on.
   const shownPlan = useShownPlan(patient.id, plans.on)
