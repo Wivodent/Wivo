@@ -18,7 +18,9 @@
  *
  *   release:sign -- --clinic <id> --refresh        a new list for the published release (one touch)
  *   release:publish -- --clinic <id> --refresh     publishes that list
- *   release:publish -- --clinic <id> --check       only reads back what is published
+ *   release:publish -- --clinic <id> --check       only reads back what is published (after a
+ *                                                  --refresh, against the refreshed list)
+ *   release:publish -- --clinic <id> --refresh --check   only reads back the refreshed list
  *
  * `--min-version x.y.z` on the build, or on sign (also with --refresh): the oldest
  *   desktop that may still save (docs/RELEASE.md §6a); `off` removes it. Not given:
@@ -464,7 +466,27 @@ function gh(argv, quiet = false) {
   return spawnSync(cmd, [...pre, ...argv], { cwd: ROOT, stdio: quiet ? 'ignore' : 'inherit' })
 }
 
-async function readBack(files) {
+/** A list's serial, read from its index token (no trust needed: readBack compares bytes); -1 when unreadable. */
+function serialOf(list) {
+  try { return JSON.parse(Buffer.from(String(list.index).split('.')[1], 'base64url').toString('utf8')).serial ?? -1 } catch { return -1 }
+}
+
+/**
+ * The newest list signed here for a release: its own updates.json, or the one
+ * `--refresh` signed after it (releases/<id>/refresh/), when that one carries
+ * this very release statement and a higher serial. After a refresh the
+ * published list is the refreshed one, so that is what --check compares.
+ */
+function newestListFor(list) {
+  const refreshed = join(RELEASES, REFRESH, 'updates.json')
+  if (!existsSync(refreshed)) return list
+  const own = R.parsePublishedList(new Uint8Array(readFileSync(list)))
+  const re = R.parsePublishedList(new Uint8Array(readFileSync(refreshed)))
+  if (!own?.app || !re?.app || re.app !== own.app) return list
+  return serialOf(re) > serialOf(own) ? refreshed : list
+}
+
+async function readBack(files, refresh = false) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const wrong = []
     for (const [name, path] of files) {
@@ -473,7 +495,7 @@ async function readBack(files) {
     }
     if (!wrong.length) return true
     if (attempt < 3) { console.log(`  not yet the same: ${wrong.join(', ')}; trying again in 20 s`); await new Promise(r => setTimeout(r, FEED_DIR ? 10 : 20_000)) }
-    else console.error(`  still not the same: ${wrong.join(', ')}. GitHub may take a minute: npm run release:publish ${ON} --check`)
+    else console.error(`  still not the same: ${wrong.join(', ')}. GitHub may take a minute: npm run release:publish ${ON}${refresh ? ' --refresh' : ''} --check`)
   }
   return false
 }
@@ -508,7 +530,10 @@ async function publish() {
     if (facts.sha512 !== rel.sha512) fail(`${rel.file} has changed since it was signed`)
     const already = published && published.list.index === signed.index
     if (has('--check')) {
-      console.log((await readBack([...packageFiles, ['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])) ? 'Published, and the same as here.' : 'Not the same yet.')
+      // After a --refresh the public list is the refreshed one, not the release's own.
+      const current = newestListFor(list)
+      if (current !== list) console.log(`updates.json: comparing with ${SHOWN}/${REFRESH}/updates.json (the refreshed list of ${version})`)
+      console.log((await readBack([...packageFiles, ['updates.json', current], ['latest.yml', join(dir, 'latest.yml')]])) ? 'Published, and the same as here.' : 'Not the same yet.')
       return
     }
     if (!already) {
@@ -516,6 +541,11 @@ async function publish() {
       if (!ok.ok) fail(`updates.json does not pass the app's own check (${ok.reason}): sign again`)
     }
   } else {
+    // --refresh --check: only reads the refreshed list back; nothing is uploaded.
+    if (has('--check')) {
+      console.log((await readBack([['updates.json', list]], true)) ? 'Published, and the same as here.' : 'Not the same yet.')
+      return
+    }
     if (!published?.app) fail('nothing is published to refresh')
     const ok = await appAccepts(signed, published.app.version, { sha512: published.app.sha512, size: published.app.size }, published)
     if (!ok.ok && !(published.list.index === signed.index)) fail(`the refreshed list does not pass the app's own check (${ok.reason})`)
@@ -547,7 +577,7 @@ async function publish() {
   }
 
   console.log('\nReading it back from the public address…')
-  const same = await readBack(refresh ? [['updates.json', list]] : [...packageFiles, ['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]])
+  const same = await readBack(refresh ? [['updates.json', list]] : [...packageFiles, ['updates.json', list], ['latest.yml', join(dir, 'latest.yml')]], refresh)
   if (!refresh && SHARED) {
     console.log(`\n${same ? 'Published' : 'Uploaded'}: Wivo ${version} on ${CHANNEL}.`)
     console.log(`  Installer: ${WHERE()}${rel.file}\n  SHA-256:   ${rel.sha256}`)
@@ -585,7 +615,7 @@ if (cmd === 'build') await build()
 else if (cmd === 'sign') await sign()
 else if (cmd === 'publish') await publish()
 else {
-  console.log('Usage: npm run release -- --clinic <id> [--first --min-version x.y.z|off] | release:sign -- --clinic <id> [--yubikey D --days 30 --refresh --min-version x.y.z|off] | release:publish -- --clinic <id> [--refresh --check]')
+  console.log('Usage: npm run release -- --clinic <id> [--first --min-version x.y.z|off] | release:sign -- --clinic <id> [--yubikey D --days 30 --refresh --min-version x.y.z|off] | release:publish -- --clinic <id> [--refresh] [--check]')
   console.log('   or: the same three with --channel stable|beta instead of --clinic <id> (the shared build, docs/UPDATES-CHANNEL.md)')
   process.exit(1)
 }

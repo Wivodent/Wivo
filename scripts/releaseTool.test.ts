@@ -245,6 +245,10 @@ describe('publishing it (npm run release:publish -- --clinic dentiks)', () => {
 })
 
 describe('a new list for the published release (--refresh)', () => {
+  /** The release's own list (serial 1), as published before any refresh. */
+  let original: Buffer
+  beforeAll(() => { original = readFileSync(join(FEED, 'updates.json')) })
+
   it('one touch on the update key, the next serial, and the app still accepts it after the old one', async () => {
     rmSync(join(dir, 'floor.json'), { force: true })
     makeRelease() // the same bytes as published: the app checks them against the list
@@ -256,6 +260,22 @@ describe('a new list for the published release (--refresh)', () => {
     expect(index.serial).toBe(2)
     expect(Date.parse(index.expires) - Date.parse(index.generated_at)).toBe(7 * 86_400_000)
     expect((await appCheck()).ok).toBe(true)
+  })
+
+  it('--check after a refresh compares the published list with the refreshed one, and uploads nothing', () => {
+    writeFileSync(join(RELEASES, VERSION, 'updates.json'), original) // the release's own list, still here
+    const calls = () => readFileSync(GH_LOG, 'utf8').trim().split('\n').length
+    const before = calls()
+    const out = run(['publish', '--check', '--release-version', VERSION])
+    expect(out).toContain(`releases/${CLINIC}/refresh/updates.json`)
+    expect(out).toMatch(/Published, and the same as here\./)
+    expect(run(['publish', '--refresh', '--check'])).toMatch(/Published, and the same as here\./)
+    expect(calls()).toBe(before) // a check never uploads
+    // A public list that is still the release's own is not the refreshed one.
+    const refreshed = readFileSync(join(FEED, 'updates.json'))
+    writeFileSync(join(FEED, 'updates.json'), original)
+    expect(run(['publish', '--refresh', '--check'])).toMatch(/Not the same yet\./)
+    writeFileSync(join(FEED, 'updates.json'), refreshed)
   })
 
   it('refuses a list valid for more than 30 days', () => {
