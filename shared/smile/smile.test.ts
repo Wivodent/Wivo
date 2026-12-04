@@ -3,7 +3,7 @@ import { forbiddenWords } from '../plan/wording'
 import { PLAN_LANGS } from '../portal/publicService'
 import {
   DEFAULT_NATURAL_SHADE, SHADE_LAB, SMILE_TEXT, faceDefault, faceName, faceOf, labToLinear, parseFace, shadeCode, shadeHex,
-  smileTeeth, toSrgbByte, type SmileItem,
+  smileTeeth, smileTeethKey, toSrgbByte, type SmileItem,
 } from '.'
 
 const item = (more: Partial<SmileItem>): SmileItem => ({ teeth: [], arch: null, mark: 'restoration', restoration: 'crown', shade: null, whitening: false, ...more })
@@ -64,7 +64,7 @@ describe('Now and After', () => {
     expect(at(after, 15).shown).toBe(false)
     expect(at(after, 14)).toMatchObject({ shown: true, shade: 'A2' })
   })
-  it('whitening sets the natural teeth to its target; "Decide later" is drawn in it too; fillings and guards change nothing', () => {
+  it('whitening sets the natural teeth to its target; "Decide later" is drawn in it too; guards change nothing', () => {
     const after = smileTeeth({
       view: 'after', missingToday: [], natural: 'A3', items: [
         item({ teeth: [], arch: null, mark: 'none', restoration: null, shade: 'BL2', whitening: true }),
@@ -75,8 +75,30 @@ describe('Now and After', () => {
     })
     expect(at(after, 22).shade).toBe('BL2')
     expect(at(after, 11)).toMatchObject({ shade: 'BL2', planned: true })
-    expect(at(after, 21)).toMatchObject({ shade: 'BL2', planned: false })
-    expect(after.filter(t => t.planned).map(t => t.fdi)).toEqual([11])
+    // S3: the inlay's own shade (the items' shades, the rest natural).
+    expect(at(after, 21)).toMatchObject({ shade: 'A4', planned: true })
+    expect(after.filter(t => t.planned).map(t => t.fdi)).toEqual([11, 21])
+  })
+  it('S3: Now and After differ for any item with a shade: a service with no kind of restoration, a filling; a gap stays a gap', () => {
+    const items = [
+      item({ teeth: [11], restoration: null, shade: 'A4' }),
+      item({ teeth: [21], mark: 'surface', restoration: null, shade: 'A4' }),
+      item({ teeth: [22], mark: 'restoration', restoration: null, shade: null }),
+      item({ teeth: [36], mark: 'surface', restoration: null, shade: 'A4' }),
+    ]
+    const now = smileTeeth({ view: 'now', missingToday: [22, 36], natural: 'A2', items })
+    const after = smileTeeth({ view: 'after', missingToday: [22, 36], natural: 'A2', items })
+    expect(smileTeethKey(now)).not.toBe(smileTeethKey(after))
+    expect(at(now, 11).shade).toBe('A2')
+    expect(at(after, 11)).toMatchObject({ shown: true, shade: 'A4', planned: true })
+    expect(at(after, 21)).toMatchObject({ shown: true, shade: 'A4', planned: true })
+    // A restoration with no kind and no shade brings the tooth back in the natural shade.
+    expect(at(now, 22).shown).toBe(false)
+    expect(at(after, 22)).toMatchObject({ shown: true, shade: 'A2', planned: true })
+    // A filling on a missing tooth draws nothing.
+    expect(at(after, 36).shown).toBe(false)
+    // The rest natural.
+    expect(at(after, 12)).toMatchObject({ shown: true, shade: 'A2', planned: false })
   })
   it('a full denture fills its arch; a partial one only the arch\'s gaps', () => {
     const full = smileTeeth({ view: 'after', missingToday: [11, 12, 13], natural: null, items: [item({ arch: 'upper', restoration: 'denture_full', shade: 'A2' })] })
