@@ -27,7 +27,7 @@ import {
 } from '@shared/portal/publicService'
 import { publicPlanSummary, publicPriceRange, totalDays, type PublishIssue } from '@shared/portal/publicQuote'
 import { RESTORATIONS, restorationLabel, type Restoration } from '@shared/case'
-import { planMoney } from '@shared/plan'
+import { patientLangsOf, planMoney } from '@shared/plan'
 import { translate, type MessageKey } from '@shared/i18n'
 import { useSettings, usePlanSettings, useVisitTypes, useWorkTypes } from '../../stores/useSettings'
 import { usePartnerOrgs } from '../../hooks/usePartners'
@@ -119,7 +119,9 @@ export function ServiceEditor({ teenus, onPatch, defLang }: {
   const patchCalc = (p: Partial<NonNullable<PublicService['kalkulaator']>>) =>
     patch({ kalkulaator: { hambaHind: priceOf(teenus) ?? 0, ...(teenus.kalkulaator ?? {}), ...p } })
 
-  const checks = editorChecks(teenus, defLang)
+  // Q44, change 3: a missing name is flagged only in the clinic's own and its patients' languages.
+  const patientLangs = patientLangsOf(usePlanSettings(), defLang)
+  const checks = editorChecks(teenus, defLang, patientLangs)
 
   /** Brings a field into view: its language tab or the website part opened first. */
   const goTo = (id: string, opts: { lang?: PlanLang; website?: boolean } = {}) => {
@@ -136,7 +138,7 @@ export function ServiceEditor({ teenus, onPatch, defLang }: {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]" data-service-editor>
       <div className="min-w-0 space-y-3">
         <WhereSection teenus={teenus} fid={fid} onPlan={on => patchPlan({ pakutav: on })} onWebsite={on => patch({ avalik: on })} />
-        <WhatSection teenus={teenus} defLang={defLang} tab={tab} setTab={setTab} fid={fid}
+        <WhatSection teenus={teenus} defLang={defLang} patientLangs={patientLangs} tab={tab} setTab={setTab} fid={fid}
           onWord={(l, f, v) => patch(setWord(teenus, l, defLang, f, v))} />
         <PriceSection teenus={teenus} fid={fid} patch={patch} patchPlan={patchPlan} patchCalc={patchCalc} />
         <VisitsSection teenus={teenus} fid={fid} patch={patch} />
@@ -199,15 +201,16 @@ function WhereSection({ teenus, fid, onPlan, onWebsite }: {
 
 // ── 1. What it is ────────────────────────────────────────────────────────────
 
-function WhatSection({ teenus, defLang, tab, setTab, fid, onWord }: {
+function WhatSection({ teenus, defLang, patientLangs, tab, setTab, fid, onWord }: {
   teenus: PublicService
   defLang: PlanLang
+  patientLangs: readonly PlanLang[]
   tab: PlanLang
   setTab: (l: PlanLang) => void
   fid: (n: string) => string
   onWord: (l: PlanLang, f: WordField, v: string) => void
 }) {
-  const missing = new Set(langsWithoutName(teenus, defLang))
+  const missing = new Set(langsWithoutName(teenus, defLang, patientLangs))
   const words = wordsOf(teenus, tab, defLang)
   const own = wordsOf(teenus, defLang, defLang)
   const isOwn = tab === defLang

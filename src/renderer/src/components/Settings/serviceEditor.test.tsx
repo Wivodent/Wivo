@@ -163,10 +163,14 @@ describe('inStep: the older copies of each fact stay equal', () => {
   })
 
   it('before saving: a lab visit without a work type, a language without a name; never a suggested wait', () => {
-    const codes = editorChecks(crown(), 'et').map(c => c.code)
+    const codes = editorChecks(crown(), 'et', ['et', 'lv']).map(c => c.code)
     expect(codes).toContain('lab_work_type')
     expect(codes).toContain('lang_name')
     expect(codes).not.toContain('no_price')
+    // Q44, change 3: only the clinic's own and its patients' languages are flagged.
+    const langs = editorChecks(crown(), 'et', ['et', 'lv']).find(c => c.code === 'lang_name')
+    expect(langs && 'langs' in langs ? langs.langs : []).toEqual(['lv'])
+    expect(editorChecks(crown(), 'et').map(c => c.code)).not.toContain('lang_name')
     expect(jobVisitOf(crown().samm)).toBe(0)
     expect(jobVisitOf([{ pealkiri: 'A' }])).toBeNull()
   })

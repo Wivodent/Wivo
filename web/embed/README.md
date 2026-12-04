@@ -38,7 +38,7 @@ asju, mis seisab selle ja iga interneti lehe vahel.
 **macOS / Linux / Git Bash:**
 
 ```bash
-supabase secrets set \
+supabase secrets set --project-ref <REF> \
   PUBLIC_BOOKING_ORIGINS="https://minukliinik.ee,https://www.minukliinik.ee,http://localhost:3000" \
   IP_HASH_PEPPER="$(openssl rand -hex 32)"
 ```
@@ -50,7 +50,7 @@ $bytes = New-Object byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $pepper = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
 
-supabase secrets set PUBLIC_BOOKING_ORIGINS="https://minukliinik.ee,https://www.minukliinik.ee,http://localhost:3000" IP_HASH_PEPPER="$pepper"
+supabase secrets set --project-ref <REF> PUBLIC_BOOKING_ORIGINS="https://minukliinik.ee,https://www.minukliinik.ee,http://localhost:3000" IP_HASH_PEPPER="$pepper"
 ```
 
 `Get-Random` siin ei kõlba — pepper peab olema krüptograafiliselt juhuslik,
@@ -66,7 +66,7 @@ ainult räsi, ja ilma pepperita oleks räsi tagasi arvutatav.
 ### 3. Funktsiooni deploy
 
 ```bash
-supabase functions deploy public-booking --no-verify-jwt
+supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt
 ```
 
 `--no-verify-jwt` on siin **õige**: alternatiiv on panna anon-võti avalikku
@@ -241,7 +241,7 @@ kindlad inimesed tulevad". Läheb ravi hinna sisse, kui töö läheb suuremaks.
 `partner.montonio.com` → Sandbox võtmed esimeseks. Siis:
 
 ```bash
-supabase secrets set   MONTONIO_ACCESS_KEY="..."   MONTONIO_SECRET_KEY="..."   MONTONIO_ENV="sandbox"
+supabase secrets set --project-ref <REF>   MONTONIO_ACCESS_KEY="..."   MONTONIO_SECRET_KEY="..."   MONTONIO_ENV="sandbox"
 ```
 
 `MONTONIO_ENV` on **sandbox kõike muud kui täpselt `live`**. See on tahtlik:
@@ -341,9 +341,9 @@ taotlus tuleb ikka kohale — nii saab kogu voo läbi mängida enne, kui raha
 
 3. **Deploy:**
    ```bash
-   supabase secrets set      PUBLIC_BOOKING_ORIGINS="http://localhost:3000,https://sinu-leht.ee"      IP_HASH_PEPPER="$(openssl rand -hex 32)"
+   supabase secrets set --project-ref <REF>      PUBLIC_BOOKING_ORIGINS="http://localhost:3000,https://sinu-leht.ee"      IP_HASH_PEPPER="$(openssl rand -hex 32)"
 
-   supabase functions deploy public-booking --no-verify-jwt
+   supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt
    ```
 
 4. **Proovi kohalikult:**

@@ -5,7 +5,7 @@
  * longest visit and whether scans share a visit.
  */
 import type { PlanSettings, PlanStepKind } from './types'
-import { PLAN_STEP_KINDS } from '../portal/publicService'
+import { PLAN_LANGS, PLAN_STEP_KINDS, type PlanLang } from '../portal/publicService'
 
 export const PLAN_SETTINGS_DEFAULTS: PlanSettings = {
   planDeposit: 500,
@@ -17,6 +17,7 @@ export const PLAN_SETTINGS_DEFAULTS: PlanSettings = {
   planScanTogether: true,
   planMaxVisitMin: 120,
   planVisitTypes: {},
+  planPatientLangs: [],
 }
 
 const num = (v: unknown, lo: number, hi: number): number | undefined => {
@@ -40,7 +41,15 @@ export function planSettingsOf(raw: unknown): PlanSettings {
     planScanTogether: typeof r.planScanTogether === 'boolean' ? r.planScanTogether : d.planScanTogether,
     planMaxVisitMin: num(r.planMaxVisitMin, 15, 600) ?? d.planMaxVisitMin,
     planVisitTypes: visitTypesOf(r.planVisitTypes),
+    planPatientLangs: Array.isArray(r.planPatientLangs)
+      ? PLAN_LANGS.filter(l => (r.planPatientLangs as unknown[]).includes(l))
+      : [],
   }
+}
+
+/** The languages whose words a service needs (Q44, change 3): the clinic's own first, then its patients'. */
+export function patientLangsOf(settings: Pick<PlanSettings, 'planPatientLangs'>, clinicLang: PlanLang): PlanLang[] {
+  return [clinicLang, ...settings.planPatientLangs.filter(l => l !== clinicLang)]
 }
 
 /** The visit type per step kind, as stored: only the known kinds, only a name. */

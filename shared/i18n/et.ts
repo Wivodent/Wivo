@@ -6978,4 +6978,6 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'framework.unitImplant': "Kandva implantaadi kohta",
   'framework.unitImplantNote': "Loeb raamil olevate tööde märgitud implantaate. Ilma implantaatideta raam hinda ei saa: see hinnatakse käsitsi.",
   'network.perImplant': "implantaat",
+  'planPrice.patientLangs': "Teie patsientide keeled",
+  'planPrice.patientLangsHelp': "Lisaks kliiniku enda keelele. Teenuse puuduvat nime märgitakse ainult nendes keeltes.",
 }

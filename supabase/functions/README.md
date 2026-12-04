@@ -12,13 +12,13 @@ files in `sql/`.
 ```bash
 supabase link --project-ref <ref>          # once
 
-supabase secrets set \
+supabase secrets set --project-ref <REF> \
   PUBLIC_BOOKING_ORIGINS="https://your-site.framer.website,https://www.kliinik.ee" \
   IP_HASH_PEPPER="$(openssl rand -hex 32)"
 
 # SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected by the runtime.
 
-supabase functions deploy public-booking --no-verify-jwt
+supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt
 ```
 
 `--no-verify-jwt` is deliberate: the callers are anonymous visitors. The guard is

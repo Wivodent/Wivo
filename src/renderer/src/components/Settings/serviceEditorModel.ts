@@ -67,9 +67,13 @@ export function setWord(s: PublicService, lang: PlanLang, def: PlanLang, field: 
   return { keeled }
 }
 
-/** The languages whose name is empty (the tab's dot; "Before saving"). */
-export function langsWithoutName(s: PublicService, def: PlanLang): PlanLang[] {
-  return EDITOR_LANGS.filter(l => !wordsOf(s, l, def).nimi?.trim())
+/**
+ * The languages whose name is empty (the tab's dot; "Before saving"): only
+ * the clinic's own and its patients' languages (Q44, change 3, Kevin
+ * 2026-12-04). No list given: the clinic's own only.
+ */
+export function langsWithoutName(s: PublicService, def: PlanLang, patientLangs: readonly PlanLang[] = [def]): PlanLang[] {
+  return EDITOR_LANGS.filter(l => (l === def || patientLangs.includes(l)) && !wordsOf(s, l, def).nimi?.trim())
 }
 
 /** The plan part, made when a price or lab field is first set: not offered in the builder until switched on. */
@@ -178,13 +182,13 @@ export type EditorCheck =
   | { code: 'lang_name'; langs: PlanLang[] }
   | { code: 'lab_work_type' }
 
-export function editorChecks(s: PublicService, def: PlanLang): EditorCheck[] {
+export function editorChecks(s: PublicService, def: PlanLang, patientLangs: readonly PlanLang[] = [def]): EditorCheck[] {
   const out: EditorCheck[] = publishIssues(s).map(code => ({ code }))
   if (s.samm.length > 1 && s.samm.some(x => typeof x.tasuProtsent === 'number')) {
     const sum = paySum(s.samm)
     if (sum !== 100) out.push({ code: 'pay_sum', sum })
   }
-  const missing = langsWithoutName(s, def).filter(l => l !== def || !out.some(c => c.code === 'no_name'))
+  const missing = langsWithoutName(s, def, patientLangs).filter(l => l !== def || !out.some(c => c.code === 'no_name'))
   if (missing.length) out.push({ code: 'lang_name', langs: missing })
   if (s.samm.some(x => x.ootabLaborit) && !s.raviplaan?.workType) out.push({ code: 'lab_work_type' })
   return out

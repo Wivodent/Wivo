@@ -70,6 +70,7 @@ export interface ClinicSettingsRow {
     planScanTogether?: boolean
     planMaxVisitMin?: number
     planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
+    planPatientLangs?: import('@shared/plan').PlanLang[]
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -188,6 +189,7 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       planScanTogether: s.planScanTogether,
       planMaxVisitMin: s.planMaxVisitMin,
       planVisitTypes: s.planVisitTypes,
+      planPatientLangs: s.planPatientLangs,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -270,6 +272,7 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   planScanTogether: 'pricing',
   planMaxVisitMin: 'pricing',
   planVisitTypes: 'pricing',
+  planPatientLangs: 'pricing',
   toothChart: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',

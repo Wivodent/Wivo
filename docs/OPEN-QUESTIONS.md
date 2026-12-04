@@ -651,6 +651,10 @@ wivo-2.0-spec.md or an approved plan.
       collecting the tablet) may unlock it with their own PIN. That needs a
       new function that checks a PIN against the clinic's members and a
       second answer for "whose PIN was it" in the audit log.
+    - **Decided (Kevin, 2026-12-04).** Any member of the clinic who may write
+      treatment plans (`treatment_plans.write`) unlocks the kiosk with their
+      own PIN. Every unlock goes in the audit log with that person's name.
+      Built in sql/196 (`check_clinic_pin`, docs/BUILD-LOG.md).
 
 42. **Visit fees in treatment plans** (treatment plan test feedback D2,
     held)
@@ -663,6 +667,12 @@ wivo-2.0-spec.md or an approved plan.
     - **To decide.** Whether a plan's visit should carry a fee of its own
       (e.g. a consultation fee on visit 1). Not built; it would be an item
       kind of its own and would change the plan's totals.
+    - **Decided (Kevin, 2026-12-04).** "Visit fees included" means:
+      (a) if the patient paid an online booking fee (Montonio) for visit 1
+      of this service, that amount is credited against the plan's first
+      payment; (b) if the plan also has a separate visit or consultation
+      service for the same visits, the builder warns "Already included in
+      <service>". Built in sql/197 (docs/BUILD-LOG.md).
 
 43. **A partner's usual lab wait from its own profile** (treatment plan test
     feedback E2)
@@ -674,6 +684,8 @@ wivo-2.0-spec.md or an approved plan.
     - **To decide.** Later (Wivo Network, 5.0): a partner could publish its
       usual turnaround in its Network profile, used when the clinic has too
       few jobs of its own. Not before the Network profile exists.
+    - **Decided (Kevin, 2026-12-04).** Later, as written: the clinic's own
+      jobs only until the Network profile exists. Nothing changes now.
 
 44. **The patient price list's new service editor: five defaults**
     (treatment plan test feedback B, A6)
@@ -693,4 +705,10 @@ wivo-2.0-spec.md or an approved plan.
          builds.
     - **To decide.** Each of the five; 3 is the likeliest to change (only
       the languages the clinic shows its patients).
+    - **Decided (Kevin, 2026-12-04).** 1, 2, 4 and 5 as built. 3 changed: a
+      missing name is flagged only in the clinic's own patient languages:
+      its own language and the ones ticked in Settings -> Patient price list
+      -> Treatment plan defaults -> "Your patients' languages"
+      (`planPatientLangs` in `clinic_settings.pricing`, no migration; empty:
+      the clinic's own language only).
 

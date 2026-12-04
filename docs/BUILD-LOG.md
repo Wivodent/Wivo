@@ -3184,7 +3184,7 @@ read-only check (every row `ok = true`):**
    sql/maintenance/check-order-bar-implant.sql.
 
 **Deploy (test copy only), after the migrations:**
-- `supabase functions deploy public-booking --project-ref jhqyvancrzykxhzwnost`
+- `supabase functions deploy public-booking --project-ref jhqyvancrzykxhzwnost --no-verify-jwt`
   (shared/portal/publicQuote.ts changed: A5's "from … / tooth").
 - `supabase functions deploy network-client --project-ref jhqyvancrzykxhzwnost`
   (its generated order.ts has the catalogue's new `framework_unit`; a type

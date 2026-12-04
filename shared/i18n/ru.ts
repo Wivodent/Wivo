@@ -4159,4 +4159,6 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'framework.unitImplant': "За несущий имплантат",
   'framework.unitImplantNote': "Считает имплантаты, отмеченные на работах на балке. Балка без них не получает цену: её оценивают вручную.",
   'network.perImplant': "имплантат",
+  'planPrice.patientLangs': "Языки ваших пациентов",
+  'planPrice.patientLangsHelp': "Кроме языка клиники. Отсутствующее название услуги отмечается только на этих языках.",
 }

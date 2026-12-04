@@ -400,7 +400,7 @@ ilma Turnstile'i saladuseta ei võta funktsioon ühtegi taotlust vastu
 supabase secrets set --project-ref <REF> \
   TURNSTILE_SECRET_KEY=<salavõti> TURNSTILE_SITE_KEY=<saidivõti> \
   PUBLIC_BOOKING_ORIGINS=https://<kliiniku-koduleht> IP_HASH_PEPPER=<juhuslik pikk tekst>
-supabase functions deploy public-booking --project-ref <REF> --use-api
+supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt --use-api
 ```
 
 Kodulehe vidin peab Turnstile'i näitama (`/services` annab `turnstileSiteKey`)

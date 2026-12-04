@@ -461,3 +461,11 @@ verify_jwt = false
 # database on every call: _shared/networkClient.ts, sql/138.
 [functions.network-client]
 verify_jwt = false
+
+# public-booking: the clinic's website widget (web/embed/wivo-booking.js) and
+# Montonio's return and webhook call it with no user token and no key of this
+# project. Its guards are the origin allowlist, Turnstile, the rate limits and
+# Montonio's signed tokens: supabase/functions/public-booking/index.ts. Every
+# deploy line in the docs says --no-verify-jwt, the same as this.
+[functions.public-booking]
+verify_jwt = false

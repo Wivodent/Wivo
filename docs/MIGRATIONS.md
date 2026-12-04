@@ -43,7 +43,7 @@ Status: **plan only, nothing built.** Written on 3 November 2026, on branch `tes
   - `wivo-test` builds from `testing`.
   - Nothing in GitHub can make it wait for the database.
 - **Edge Functions** are deployed by hand: `send-notifications`, `account-security` (not deployed anywhere yet), `file-link`, `send-invoices` and `public-booking`.
-  - **`public-booking` must be deployed with `--no-verify-jwt`, but `supabase/config.toml` does not say so.** An automatic deploy of every function would break it. This is fixed before anything deploys automatically (step 2e).
+  - **`public-booking` is deployed with `--no-verify-jwt`** (the website and Montonio call it with no user token), and `supabase/config.toml` says so too (`[functions.public-booking] verify_jwt = false`, 2026-12-04), so an automatic deploy keeps it reachable.
 - **This Mac:** Supabase CLI 3.0.0; no `pg_dump`, `psql` or Docker. Production and the test copy run Postgres 17.
 
 ---
@@ -380,7 +380,7 @@ production-database:
 
 ### 2e. Before anything deploys by itself
 
-- **`config.toml`:** add `[functions.public-booking] verify_jwt = false`. Today only the README says so. The other functions keep their present setting. `account-security`, `team-account`, `send-notifications` and `send-invoices` already say `false` (each checks its caller itself), and `file-link` uses the default (`true`).
+- **`config.toml`:** `[functions.public-booking] verify_jwt = false` (added 2026-12-04). The other functions keep their present setting. `account-security`, `team-account`, `send-notifications` and `send-invoices` already say `false` (each checks its caller itself), and `file-link` uses the default (`true`).
 - **Function secrets** (VAPID, Resend, `APP_LINK`, `WIVO_SERVICE_SECRET_KEY`) stay set by hand per project, as today. **The workflows never set them,** so no function secret passes through GitHub.
 - **The warning in `config.toml` stays:** the workflows never run `supabase config push`, `db reset`, `db pull` or `db dump`.
 

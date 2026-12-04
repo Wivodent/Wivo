@@ -6993,6 +6993,8 @@ export const en = {
   'framework.unitImplant': "Per implant that carries it",
   'framework.unitImplantNote': "Counts the implants marked on the items on the bar. A bar with none gets no price: it is quoted by hand.",
   'network.perImplant': "implant",
+  'planPrice.patientLangs': "Your patients' languages",
+  'planPrice.patientLangsHelp': "Besides the clinic's own language. A service's name is flagged as missing only in these.",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

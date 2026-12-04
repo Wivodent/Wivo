@@ -121,7 +121,7 @@ $bytes = New-Object byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $pepper = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
 
-supabase secrets set PUBLIC_BOOKING_ORIGINS="http://localhost:3000,https://www.fullgevitydental.ee,https://fullgevitydental.ee" IP_HASH_PEPPER="$pepper"
+supabase secrets set --project-ref <REF> PUBLIC_BOOKING_ORIGINS="http://localhost:3000,https://www.fullgevitydental.ee,https://fullgevitydental.ee" IP_HASH_PEPPER="$pepper"
 ```
 
 Kõik ühel real — reamurdmist ei ole.
@@ -136,10 +136,11 @@ Kõik ühel real — reamurdmist ei ole.
 Siis:
 
 ```powershell
-supabase functions deploy public-booking --no-verify-jwt
+supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt
 ```
 
 `--no-verify-jwt` on siin õige: alternatiiv on panna anon-võti avalikku lehte.
+Sama ütleb `supabase/config.toml` (`[functions.public-booking] verify_jwt = false`).
 
 > ⚠ `send-invoices` deploy'takse **ILMA** selle liputa — ta saadab kirju kliiniku
 > aadressilt ja peab jääma autenditud pinnaks.
@@ -238,7 +239,7 @@ Vabatahtlik. Ilma võtmeteta jäetakse tasu vaikselt vahele ja taotlus tuleb ikk
 kohale, nii et kogu voog on testitav enne, kui raha mängu tuleb.
 
 ```powershell
-supabase secrets set MONTONIO_ACCESS_KEY="..." MONTONIO_SECRET_KEY="..." MONTONIO_ENV="sandbox"
+supabase secrets set --project-ref <REF> MONTONIO_ACCESS_KEY="..." MONTONIO_SECRET_KEY="..." MONTONIO_ENV="sandbox"
 ```
 
 `MONTONIO_ENV` on **sandbox kõik muu peale täpselt `live`**. Tahtlik: kirjaviga

@@ -107,6 +107,22 @@ export function PlanDefaults() {
           {t('planPrice.scansTogether')}
         </label>
       </div>
+      {/* Q44, change 3: the service editor flags a missing name only in these and the clinic's own language. */}
+      <fieldset className="mt-3" data-plan-patient-langs>
+        <legend className="label">{t('planPrice.patientLangs')}</legend>
+        <div className="flex flex-wrap gap-3">
+          {PLAN_LANGS.map(l => (
+            <label key={l} className="flex items-center gap-1.5 text-xs text-ink-soft">
+              <input type="checkbox" checked={s.planPatientLangs.includes(l)}
+                onChange={e => setPlanSetting('planPatientLangs', e.target.checked
+                  ? PLAN_LANGS.filter(x => x === l || s.planPatientLangs.includes(x))
+                  : s.planPatientLangs.filter(x => x !== l))} />
+              {langLabel(l)}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-ink-faint">{t('planPrice.patientLangsHelp')}</p>
+      </fieldset>
       <p className="mt-1 text-[11px] text-ink-faint">{t('planPrice.defaultsHelp')}</p>
     </details>
   )
