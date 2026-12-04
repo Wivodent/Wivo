@@ -205,3 +205,29 @@ describe('the PDF is recorded first, presented second, made last (8.6)', () => {
     expect(call.indexOf("present: () => presentIn(lang, 'pdf')")).toBeGreaterThan(call.indexOf('record:'))
   })
 })
+
+describe('S4: a disabled button stays readable and says why (Kevin 2026-12-04)', () => {
+  const doctor = (busy: boolean) => renderToStaticMarkup(
+    <PlanOptions mode="doctor" lang="en" views={patientOptions(OPTIONS, { lang: 'en', services: LIST, settings: PLAN_SETTINGS_DEFAULTS, deposit: 500, doctorName: 'Kask' })}
+      layers={layers} today={today} toothChart={28} patientName="Anna Aavik" doctorName="Kask" deposit={500} validUntil="2027-01-10"
+      chosenId="opt-b" onLanguage={() => {}} onChoose={() => {}} onBack={() => {}} canPresent onShowToPatient={() => {}} onPdf={() => {}}
+      onKiosk={() => {}} onNext={() => {}} onUnlock={() => {}} busy={busy}
+      tweaks={{ options: OPTIONS, services: new Map(LIST.map(x => [x.id, x])), settings: PLAN_SETTINGS_DEFAULTS, onItem: () => {}, onRemoveItem: () => {}, onDiscount: () => {} }} />)
+
+  it('the compare screen: while busy, the reason is written beside the buttons; none of them is faded', () => {
+    const busy = doctor(true)
+    expect(busy).toMatch(/data-plan-why[^>]*>[^<]*/)
+    expect(text(busy)).toContain(t('plan.busyWait'))
+    expect(busy).not.toMatch(/disabled:opacity/)
+    expect(doctor(false)).not.toContain('data-plan-why')
+  })
+
+  it('the builder says why "Show to patient" is disabled; the page buttons are never faded, in every theme', () => {
+    const builder = readFileSync(join(__dirname, 'PlanBuilder.tsx'), 'utf8')
+    expect(builder).toContain("const showWhy: string | null = !hasItems ? t('plan.addTreatmentFirst') : busy || save.isPending ? t('plan.busyWait') : null")
+    expect(builder).toContain('data-plan-show-why>{showWhy}</p>')
+    expect(builder).not.toMatch(/btn-(on-page|page-primary) disabled:opacity/)
+    const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
+    expect(css).toMatch(/:root \.btn-on-page:disabled,\s*:root \.btn-page-primary:disabled \{\s*@apply cursor-not-allowed border-2 border-dashed border-page-ink\/70 bg-transparent text-page-ink shadow-none;\s*opacity: 1;/)
+  })
+})

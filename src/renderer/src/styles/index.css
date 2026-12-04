@@ -740,6 +740,19 @@
            transition-colors duration-150 flex items-center gap-2 text-sm;
   }
 
+  /* S4 (Kevin 2026-12-04): a disabled button on the page stays readable. Never
+     faded: the page's full ink on no fill, with a dashed border and a not-allowed
+     cursor, in every theme. Why it is disabled is written beside it (never only a
+     tooltip: a disabled button shows none in Chromium). After the themes' filled
+     .btn-page-primary, with the same weight, so this wins. */
+  :root .btn-on-page:disabled,
+  :root .btn-page-primary:disabled {
+    @apply cursor-not-allowed border-2 border-dashed border-page-ink/70 bg-transparent text-page-ink shadow-none;
+    opacity: 1;
+  }
+  :root .btn-on-page:disabled:hover,
+  :root .btn-page-primary:disabled:hover { @apply bg-transparent; }
+
   /* A destructive action on the page (cancel a plan): the page's ink with a
      red border, readable on navy and on a light page alike. */
   .btn-on-page-danger {

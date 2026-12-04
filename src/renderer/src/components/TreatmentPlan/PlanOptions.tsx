@@ -107,7 +107,7 @@ export function PlanOptions(p: PlanOptionsProps) {
 }
 
 /** A plain button for the page background (Contrast: light on navy). */
-const ON_PAGE = 'btn-on-page disabled:opacity-50 disabled:cursor-not-allowed'
+const ON_PAGE = 'btn-on-page'
 
 /** The doctor's look at the options, inside the builder. */
 function DoctorScreen(p: PlanOptionsProps) {
@@ -132,7 +132,7 @@ function DoctorScreen(p: PlanOptionsProps) {
             <button type="button" onClick={p.onPdf} disabled={p.busy} title={why} className={ON_PAGE} data-plan-pdf>
               {p.busy ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />} {t('plan.makePdf')}
             </button>
-            <button type="button" onClick={p.onShowToPatient} disabled={p.busy} title={why} className="btn-page-primary disabled:opacity-50" data-plan-show>
+            <button type="button" onClick={p.onShowToPatient} disabled={p.busy} title={why} aria-describedby={why ? 'plan-compare-why' : undefined} className="btn-page-primary" data-plan-show>
               <MonitorPlay size={14} /> {t('plan.showToPatient')}
             </button>
           </>
@@ -143,6 +143,8 @@ function DoctorScreen(p: PlanOptionsProps) {
           </button>
         )}
       </header>
+      {/* S4: why the buttons cannot be pressed now, in words beside them. */}
+      {why && <p id="plan-compare-why" role="status" className="px-4 pt-2 text-right text-xs font-medium text-page-ink sm:px-6" data-plan-why>{why}</p>}
       {p.error && <p role="alert" className="mx-4 mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-6">{p.error}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
         <div className="mx-auto max-w-[1600px] rounded-2xl border border-ink-faint/20 bg-bg-card p-4 sm:p-6">

@@ -388,6 +388,8 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
     setError(null)
     setStage('compare')
   }
+  /** S4: why "Show to patient" is disabled, said beside it; null when it may be pressed. */
+  const showWhy: string | null = !hasItems ? t('plan.addTreatmentFirst') : busy || save.isPending ? t('plan.busyWait') : null
   const showToPatient = async () => {
     // The whole screen, asked for while the click still counts as the doctor's own (the browser allows it only then).
     void document.documentElement.requestFullscreen?.().catch(() => {})
@@ -597,23 +599,27 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
         </select>
         {hasItems && !draft.isNew && (
           <button type="button" onClick={() => void openVisits()} disabled={busy || save.isPending}
-            className="btn-on-page disabled:opacity-40" data-plan-visits-open>
+            className="btn-on-page" data-plan-visits-open>
             <CalendarRange size={14} /> {t('plan.visitsStep')}
           </button>
         )}
         {canWrite && (
-          <button type="button" onClick={() => void showToPatient()} disabled={busy || save.isPending}
-            className="btn-on-page disabled:opacity-40" data-plan-show>
+          <button type="button" onClick={() => void showToPatient()} disabled={!!showWhy}
+            aria-describedby={showWhy ? 'plan-show-why' : undefined} className="btn-on-page" data-plan-show>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <MonitorPlay size={14} />} {t('plan.showToPatient')}
           </button>
         )}
         {canWrite && (
-          <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-page-primary disabled:opacity-40" data-plan-save>
+          <button type="button" onClick={onSave} disabled={save.isPending || !dirty} className="btn-page-primary" data-plan-save>
             {save.isPending ? <Loader2 size={14} className="animate-spin" /> : savedAt && !dirty ? <Check size={14} /> : <Save size={14} />}
             {savedAt && !dirty ? t('plan.saved') : t('plan.saveDraft')}
           </button>
         )}
       </header>
+      {/* S4: why "Show to patient" cannot be pressed now, in words beside it. */}
+      {canWrite && showWhy && (
+        <p id="plan-show-why" role="status" className="px-4 pt-2 text-right text-xs font-medium text-page-ink sm:px-6" data-plan-show-why>{showWhy}</p>
+      )}
       {error && (
         <div role="alert" className="mx-4 mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-6">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}
