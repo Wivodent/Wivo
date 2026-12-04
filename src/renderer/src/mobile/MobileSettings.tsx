@@ -133,7 +133,7 @@ function PushSection() {
   )
 }
 
-/** Light or Contrast (2.3.2): the same choice as the desktop, kept on the person's profile. */
+/** Navy, Foam or Lagoon (H, 2026-12-04; 2.3.2 for the profile): the same choice as the desktop, kept on the person's profile. */
 function ThemeChoice() {
   const { settings, setTeema } = useSettings()
   return (

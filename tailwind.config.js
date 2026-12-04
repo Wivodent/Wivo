@@ -23,7 +23,13 @@ export default {
         // two to be opposites, and no single token can be both.
         page: {
           ink:   'rgb(var(--c-page-ink) / <alpha-value>)',
-          muted: 'rgb(var(--c-page-ink-muted) / <alpha-value>)'
+          muted: 'rgb(var(--c-page-ink-muted) / <alpha-value>)',
+          // Lines and connectors on the page (H: the theme's line).
+          line: 'rgb(var(--c-page-line) / <alpha-value>)'
+        },
+        // A heading the patient reads on a card (H): the theme's bg, or the ink.
+        heading: {
+          DEFAULT: 'rgb(var(--c-heading) / <alpha-value>)'
         },
         ink: {
           DEFAULT: 'rgb(var(--c-ink) / <alpha-value>)',

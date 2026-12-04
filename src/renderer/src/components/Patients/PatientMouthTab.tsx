@@ -194,7 +194,7 @@ export function PatientMouthTab({ patient, patientJobs, orderRefs, onJobClick, o
               )}
             </div>
           )}
-          <div data-patient-mouth className="mx-auto w-full max-w-[560px]">
+          <div data-patient-mouth className="surface-warm mx-auto w-full max-w-[560px] rounded-xl">
             <CaseChart kase={mouth.kase} colors={mouth.colors} selection={tooth != null ? [tooth] : []} anchor={null} activeId={null}
               mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer}
               onTooth={n => setTooth(n)} onSweep={(_teeth, start) => setTooth(start)} onMenu={n => setTooth(n)} />

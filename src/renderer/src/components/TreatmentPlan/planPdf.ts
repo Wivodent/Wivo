@@ -20,6 +20,7 @@
  * only then is the file made. If either fails, there is no file.
  */
 import { patientDoctor, pt, planDate, planMoney, type PatientOptionView, type PaymentRow, type PlanLang } from '@shared/plan'
+import { tokensOf, type ThemeTokens } from '../../lib/themeTokens'
 
 export interface PlanPdfInput {
   lang: PlanLang
@@ -43,6 +44,8 @@ export interface PlanPdfInput {
   smiles?: readonly (string | null)[]
   /** The words under a smile illustration ("AI-generated illustration, not a shade match"), in the plan's language. */
   smileLabel?: string
+  /** The theme's colours (H): its bg for the headings, warm for the option cards; the page stays white. Absent: Navy's. */
+  theme?: ThemeTokens
   /** The chosen option's visits and how the patient pays, once the plan is split into visits (release 3). */
   schedule?: PlanPdfSchedule | null
 }
@@ -108,17 +111,22 @@ export function planPdfHtml(i: PlanPdfInput): string {
 
   const vat = i.vat === 'included' ? pt(L, 'vatIncluded') : i.vat === 'added' ? pt(L, 'vatNotIncluded') : ''
 
+  // Only #rrggbb reaches the stylesheet; anything else is Navy's.
+  const navy = tokensOf('contrast')
+  const col = (v: string | undefined, d: string) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d)
+  const th = { bg: col(i.theme?.bg, navy.bg), soft: col(i.theme?.soft, navy.soft), warm: col(i.theme?.warm, navy.warm) }
+
   return `<!doctype html><html lang="${esc(L)}"><head><meta charset="utf-8"><title>${esc(pt(L, 'pdfTitle'))}</title><style>
     @page{size:A4;margin:14mm}
     body{font-family:Inter,system-ui,sans-serif;font-size:10.5pt;color:#111;margin:0}
-    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:12px}
-    h1{font-size:18pt;margin:0} .clinic{font-weight:700;font-size:12pt;margin:0 0 2px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid ${th.bg};padding-bottom:8px;margin-bottom:12px}
+    h1{font-size:18pt;margin:0;color:${th.bg}} .clinic{font-weight:700;font-size:12pt;margin:0 0 2px}
     dl{display:grid;grid-template-columns:auto auto;gap:2px 10px;margin:0;font-size:9.5pt} dt{color:#555} dd{margin:0}
     .grid{display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px}
-    .opt{border:1px solid #cbd5e1;border-radius:8px;padding:10px;break-inside:avoid}
-    .opt.rec{border:2px solid #0f766e}
-    .badge{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#134e4a;font-size:8.5pt;font-weight:700}
-    h2{font-size:12.5pt;margin:0} .sub{margin:2px 0 0;color:#444}
+    .opt{border:1px solid #cbd5e1;border-radius:8px;padding:10px;break-inside:avoid;background:${th.warm}}
+    .opt.rec{border:2px solid ${th.bg}}
+    .badge{display:inline-block;margin:0 0 4px;padding:2px 8px;border-radius:999px;background:${th.soft};color:${th.bg};font-size:8.5pt;font-weight:700}
+    h2{font-size:12.5pt;margin:0;color:${th.bg}} .sub{margin:2px 0 0;color:#444}
     .map{margin:6px 0;text-align:center} .map svg{max-width:100%;height:auto}
     .smile{margin:4px 0 6px;text-align:center} .smile img{width:100%;max-width:240px;border-radius:6px} .smile figcaption{font-size:8pt;color:#555;margin-top:2px}
     ul{margin:4px 0 6px;padding-left:16px} li{margin:1px 0}

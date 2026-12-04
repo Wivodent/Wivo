@@ -7058,4 +7058,12 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'smile.whitening': "Valgendus: plaani reale märgitud toon on loomulike hammaste sihttoon (naeratuse illustratsioon)",
   'smile.whiteningTarget': "Valgenduse sihttoon",
   'auditField.naturalShade': "Loomulik toon",
+  'useSettings.foamHint': "Tumeroheline taust, valged kaardid",
+  'useSettings.lagoonHint': "Tume sinakasroheline taust, valged kaardid",
+  'settingsPage.clinicTheme': "Kliiniku vaiketeema",
+  'settingsPage.clinicThemeHelp': "Kõigile kliinikus, kes pole ise teemat valinud. Igaüks saab ülal ikka oma teema valida.",
+  'settingsPage.clinicThemeWivo': "Navy (Wivo vaikimisi)",
+  'settingsPage.themePreviewButton': "Salvesta",
+  'settingsPage.themePreviewChip': "Täna",
+  'settingsPage.themePreviewTitle': "Tööd",
 }

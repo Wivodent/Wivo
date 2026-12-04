@@ -107,7 +107,7 @@ function DoctorScreen(p: PlanOptionsProps) {
   const why = p.busy ? t('plan.busyWait') : undefined
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-plan-compare>
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-page-muted/30 px-4 py-3 sm:px-6">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-page-line/60 px-4 py-3 sm:px-6">
         <button type="button" onClick={() => p.onBack()} className="flex items-center gap-1.5 text-sm font-medium text-page-muted hover:text-page-ink">
           <ArrowLeft size={15} /> {t('plan.backToPlan')}
         </button>
@@ -142,7 +142,7 @@ function DoctorScreen(p: PlanOptionsProps) {
           <OptionsBody {...p} onCard />
         </div>
       </div>
-      <footer className="border-t border-page-muted/30 px-4 py-2 text-center text-xs font-medium text-page-muted sm:px-6">{t('plan.footer')}</footer>
+      <footer className="border-t border-page-line/60 px-4 py-2 text-center text-xs font-medium text-page-muted sm:px-6">{t('plan.footer')}</footer>
     </div>
   )
 }
@@ -207,7 +207,7 @@ function PatientScreen(p: PlanOptionsProps) {
         <OptionsBody {...p} onChoose={p.onChoose ? choose : undefined} tweaks={kiosk ? undefined : p.tweaks} onFocus={setFocus} />
       </main>
       {!kiosk && p.onNext && (
-        <div className="sticky bottom-0 flex justify-end border-t border-page-muted/30 bg-bg px-4 py-3 sm:px-8">
+        <div className="sticky bottom-0 flex justify-end border-t border-page-line/60 bg-bg px-4 py-3 sm:px-8">
           <button type="button" onClick={p.onNext} disabled={p.busy || !p.chosenId} title={p.chosenId ? undefined : t('plan.chooseFirst')}
             className="btn-page-primary min-h-[48px] px-5 text-base disabled:opacity-50" data-plan-continue>
             {t('plan.continueVisits')} <ArrowRight size={16} />
@@ -268,7 +268,7 @@ function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoo
   const chart = chartTeeth(toothChart, { items: [...today.kase.items, ...(layer?.kase.items ?? [])], missing: today.kase.missing })
   return (
     <section data-plan-option={v.label} aria-label={v.heading}
-      className={`flex flex-col gap-3 rounded-2xl border bg-bg-card p-4 ${v.recommends ? 'border-2 border-accent' : 'border-ink-faint/25'} ${chosen ? 'ring-4 ring-accent/40' : ''}`}>
+      className={`surface-warm flex flex-col gap-3 rounded-2xl border bg-bg-card p-4 ${v.recommends ? 'border-2 border-accent' : 'border-ink-faint/25'} ${chosen ? 'ring-4 ring-accent/40' : ''}`}>
       <div className="flex min-h-[1.5rem] items-start justify-between gap-2">
         {v.recommends ? <span className="inline-block rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent" data-plan-recommends>{v.recommends}</span> : <span />}
         {tweaks && option && (
@@ -279,7 +279,7 @@ function OptionCard({ view: v, lang: L, layer, today, toothChart, chosen, onChoo
         )}
       </div>
       <div>
-        <h2 className="break-words text-xl font-bold text-ink">{v.heading}</h2>
+        <h2 className="break-words text-xl font-bold text-heading">{v.heading}</h2>
         {v.subtitle && <p className="break-words text-sm text-ink-soft">{v.subtitle}</p>}
       </div>
       <div className="mx-auto w-full max-w-[330px]" aria-label={pt(L, 'mapOf', { label: v.label })}>

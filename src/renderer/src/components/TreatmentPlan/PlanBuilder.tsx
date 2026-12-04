@@ -73,6 +73,7 @@ import { UNIT_KIND_LABEL } from '../Settings/PlanPriceEditor'
 import { t, dateLocale } from '@/lib/i18n'
 import { faceDefault, faceName, faceOf, smileTeeth, smileText } from '@shared/smile'
 import { SmilePanel } from './smile/SmilePanel'
+import { currentTheme, tokensOf } from '../../lib/themeTokens'
 import { usePlanSmile } from './smile/planSmile'
 import { smileItemsOf } from './smile/smileItems'
 import { smileImage, useSmileImages } from './smile/useSmile'
@@ -496,7 +497,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           lang, clinicName: clinic?.name ?? '', patientName: patient.nimi, doctorName: doctorName || null, today: day0,
           version: draft.version, title: draft.title, note: planRow?.note ?? null, validUntil: until, deposit,
           vat: vatOf(draft.options, services), options: views, maps, schedule: pdfSchedule(),
-          smiles, smileLabel: smileText(lang).label,
+          smiles, smileLabel: smileText(lang).label, theme: tokensOf(currentTheme()),
         }),
         toPdf: async html => (window.wivo?.htmlToPdf ? window.wivo.htmlToPdf(html) : undefined),
         save: downloadFile,
@@ -630,7 +631,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
               </button>
             ))}
           </div>
-          <div data-plan-map className="mx-auto w-full max-w-[640px]">
+          <div data-plan-map className="surface-warm mx-auto w-full max-w-[640px] rounded-xl">
             <CaseChart kase={todayMouth.kase} colors={todayMouth.colors} selection={item?.teeth ?? picked} anchor={null} activeId={null}
               mirror={false} chart={chart} minWidth={320} noGroupLegend plan={layer} readOnly={!canWrite}
               onTooth={onTooth} onSweep={onSweep} onMenu={onTooth} />

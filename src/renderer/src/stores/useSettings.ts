@@ -6,6 +6,7 @@ import {
 } from '../config/workTypes'
 import { DEFAULT_VISIT_TYPES, visitTypeHexIn, type VisitType } from '../config/visitTypes'
 import { customThemeCss, normaliseCustomTheme, type CustomTheme } from '../lib/customTheme'
+import { THEME_TOKENS } from '../lib/themeTokens'
 import { PLAN_SETTING_KEYS, planSettingsOf, type PlanSettingKey, type PlanSettings } from '@shared/plan'
 import { emptyPublicService, slugify, type PublicService } from '@shared/portal/publicService'
 import {
@@ -48,14 +49,29 @@ const STORAGE_KEY = 'wivo_settings_v2'
 // this next to the function puts it in the temporal dead zone at that call.
 const CUSTOM_STYLE_ID = 'wivo-oma-teema'
 
-export type ThemeKey = 'hele' | 'contrast' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+// Up here for the same reason as CUSTOM_STYLE_ID (no temporal dead zone).
+/**
+ * Whether the signed-in person chose a theme (H): 'unknown' until their
+ * profile is read; 'none' while they never chose, so the clinic's default
+ * (or Navy) applies, and follows it when the owner changes it.
+ */
+let personalTheme: 'unknown' | 'none' | 'set' = 'unknown'
+
+/** 'contrast' is Navy (its key since 2.3.2, stored on profiles, so it stays). */
+export type ThemeKey = 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
 
 /** Every theme this build can draw. */
-export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'navy-cloud', 'cloudy-navy', 'oma']
+export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
 export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
 
-/** The two themes Settings → Appearance offers first (2.3.2). The rest stay under "More themes". */
-export const MAIN_THEMES: readonly ThemeKey[] = ['hele', 'contrast']
+/**
+ * The themes Settings → Appearance offers first (H, Kevin 2026-12-04): Navy,
+ * Foam and Lagoon. Light and the older ones stay under "More themes".
+ */
+export const MAIN_THEMES: readonly ThemeKey[] = ['contrast', 'foam', 'lagoon']
+
+/** Someone who never chose a theme, in a clinic with no default: Navy (H). */
+export const DEFAULT_THEME: ThemeKey = 'contrast'
 
 export interface ThemeOption {
   key: ThemeKey
@@ -75,9 +91,21 @@ export const THEMES: ThemeOption[] = [
   },
   {
     key: 'contrast',
-    label: t('useSettings.contrast'),
+    label: 'Navy',
     hint: t('useSettings.contrastHint'),
-    preview: { bg: '#23285C', card: '#FFFFFF' }
+    preview: { bg: THEME_TOKENS.contrast.bg, card: '#FFFFFF' }
+  },
+  {
+    key: 'foam',
+    label: 'Foam',
+    hint: t('useSettings.foamHint'),
+    preview: { bg: THEME_TOKENS.foam.bg, card: '#FFFFFF' }
+  },
+  {
+    key: 'lagoon',
+    label: 'Lagoon',
+    hint: t('useSettings.lagoonHint'),
+    preview: { bg: THEME_TOKENS.lagoon.bg, card: '#FFFFFF' }
   },
   {
     key: 'navy-cloud',
@@ -165,6 +193,8 @@ export interface WivoSettings {
   defaultMachine: string
   kasutajaNimi: string    // Sinu nimi — stamped as the author on patient notes
   teema: ThemeKey         // Teema — see THEMES / styles/index.css
+  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Navy. */
+  kliinikuTeema?: ThemeKey
   /**
    * The user's own colours, when `teema` is 'oma'. Absent until they make
    * one, and KEPT when they switch back to a built-in theme — switching away
@@ -371,7 +401,7 @@ function defaultSettings(): WivoSettings {
     designFee: 0,
     defaultMachine: '',
     kasutajaNimi: '',
-    teema: 'hele',
+    teema: DEFAULT_THEME,
     omaTeema: undefined,
     ribaLaiendatud: true,
     paneeliSuund: 'fullscreen' as const,
@@ -584,7 +614,8 @@ function loadSettings(): WivoSettings {
       designFee: stored.designFee ?? 0,
       defaultMachine: stored.defaultMachine ?? '',
       kasutajaNimi: stored.kasutajaNimi ?? '',
-      teema: isThemeKey(stored.teema) ? stored.teema : 'hele',
+      teema: isThemeKey(stored.teema) ? stored.teema : DEFAULT_THEME,
+      kliinikuTeema: isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
       // Validated on the way IN, not only on the way out: this value is
       // injected into a live stylesheet, and localStorage is editable.
       omaTeema: normaliseCustomTheme(stored.omaTeema),
@@ -807,6 +838,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
           automaatneViide: row.features.auto_reference ?? true,
           hinnangud: row.features.ratings ?? false,
           vastuvotuPaevad: row.features.received_reminder_days ?? 3,
+          kliinikuTeema: isThemeKey(row.features.default_theme) ? row.features.default_theme : undefined,
         }
       : {}),
     // Merged onto what is already loaded, never taken whole: a row written
@@ -818,6 +850,8 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     ...(row.calendar && 'labHours' in row.calendar ? { labHours: normaliseLabHours(row.calendar.labHours) } : {}),
     ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
+  // H: someone who never chose a theme follows the clinic's default.
+  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? DEFAULT_THEME
   persistLocal(next)
 }
 
@@ -833,6 +867,14 @@ export function clinicSliceOf(s: WivoSettings = snapshot): Omit<ClinicSettingsRo
  * left alone, and so is the local one.
  */
 export function applyThemeFromProfile(theme: string | null): void {
+  if (theme === null) {
+    // Never chosen (H): the clinic's default, else Navy.
+    personalTheme = 'none'
+    const fallback = snapshot.kliinikuTeema ?? DEFAULT_THEME
+    if (fallback !== snapshot.teema) persistLocal({ ...snapshot, teema: fallback })
+    return
+  }
+  personalTheme = 'set'
   if (!isThemeKey(theme) || theme === snapshot.teema) return
   persistLocal({ ...snapshot, teema: theme })
 }
@@ -914,7 +956,13 @@ export function useSettings() {
     setSettings(prev => ({ ...prev, defaultMachine: machine }), ['pricing'])
   }, [setSettings])
 
+  /** The clinic's default theme (H): the owner's choice, for everyone who never chose one. */
+  const setKliinikuTeema = useCallback((teema: ThemeKey | undefined) => {
+    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? DEFAULT_THEME } : {}) }), ['features'])
+  }, [setSettings])
+
   const setTeema = useCallback((teema: ThemeKey) => {
+    personalTheme = 'set'
     setSettings(prev => ({ ...prev, teema }))
     // On the person's profile too (2.3.2), so it follows them to other
     // computers and the phone. The local copy above is what paints now.
@@ -1287,7 +1335,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setLabHours, setStepHours, setPlanSetting, addCatalogueType, setPaneeliSuund,
+    setTeema, setKliinikuTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setLabHours, setStepHours, setPlanSetting, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,

@@ -121,6 +121,8 @@ export interface ClinicSettingsRow {
     ratings?: boolean
     /** Days after Sent before "Did your order arrive?" (sql/145); the database reads it (received_reminder_days). Absent: 3. */
     received_reminder_days?: number
+    /** The clinic's default theme (H): for those who never chose one. Absent: Navy. */
+    default_theme?: string
   }
   calendar: {
     ajajoonAlgus: number
@@ -210,6 +212,7 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       auto_reference: s.automaatneViide,
       ratings: s.hinnangud,
       received_reminder_days: s.vastuvotuPaevad,
+      default_theme: s.kliinikuTeema,
     },
     // Spread, so a field added to the settings shape is carried here without
     // this mapper having to be remembered — the omission that silently dropped
@@ -261,6 +264,7 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   automaatneViide: 'features',
   hinnangud: 'features',
   vastuvotuPaevad: 'features',
+  kliinikuTeema: 'features',
   epost: 'email',
   fixedCostsPerJob: 'pricing',
   lisateenused: 'pricing',

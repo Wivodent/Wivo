@@ -74,7 +74,7 @@ describe('T4: buttons on the navy page are found', () => {
   })
   it('in Contrast the page primary is white with navy text', () => {
     const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
-    expect(css).toMatch(/\[data-theme='contrast'\] \.btn-page-primary \{\s*background-color: rgb\(255 255 255\);\s*color: rgb\(35 40 92\)/)
+    expect(css).toMatch(/\[data-theme='lagoon'\]\) \.btn-page-primary \{\s*background-color: rgb\(255 255 255\);\s*color: rgb\(var\(--t-bg\)\)/)
   })
 })
 

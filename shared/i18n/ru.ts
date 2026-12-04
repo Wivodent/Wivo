@@ -4239,4 +4239,12 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'smile.whitening': "Отбеливание: оттенок в строке плана — цель для естественных зубов (иллюстрация улыбки)",
   'smile.whiteningTarget': "Целевой оттенок отбеливания",
   'auditField.naturalShade': "Естественный оттенок",
+  'useSettings.foamHint': "Тёмно-зелёный фон, белые карточки",
+  'useSettings.lagoonHint': "Тёмный сине-зелёный фон, белые карточки",
+  'settingsPage.clinicTheme': "Тема клиники по умолчанию",
+  'settingsPage.clinicThemeHelp': "Для всех в клинике, кто не выбрал свою тему. Каждый по-прежнему может выбрать свою выше.",
+  'settingsPage.clinicThemeWivo': "Navy (по умолчанию в Wivo)",
+  'settingsPage.themePreviewButton': "Сохранить",
+  'settingsPage.themePreviewChip': "Сегодня",
+  'settingsPage.themePreviewTitle': "Работы",
 }

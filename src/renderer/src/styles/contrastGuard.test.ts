@@ -127,7 +127,7 @@ describe('the Contrast stylesheet keeps the rule', () => {
   }
 
   it('the page shell does not flip the text tokens', () => {
-    const shell = rule(/:root\[data-theme='contrast'\] \.theme-page/)
+    const shell = rule(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) \.theme-page/)
     expect(shell).not.toBe('')
     expect(shell).not.toMatch(/--c-(ink|accent)/)
   })
@@ -143,7 +143,7 @@ describe('the Contrast stylesheet keeps the rule', () => {
   })
 
   it('every surface resets the tokens: cards, settings sections, dialogs, menus, fields', () => {
-    const m = css.match(/:root\[data-theme='contrast'\] :is\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*\{([^}]*)\}/)
+    const m = css.match(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) :is\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*\{([^}]*)\}/)
     expect(m).not.toBeNull()
     const [, selectors, body] = m as RegExpMatchArray
     for (const s of ['.card', '.settings-cards > section', "[role='dialog']", "[role='menu']", "[role='listbox']", '.input']) {
@@ -245,7 +245,7 @@ describe('the Add Job wizard is a page in Contrast: navy outside its cards', () 
     expect(shell).not.toMatch(/ref=\{scrollRef\} className="[^"]*bg-bg-sidebar/)
     // In the other themes it keeps its colour.
     expect(css).toMatch(/\.wizard-page\s*\{[^}]*background-color:\s*rgb\(var\(--c-bg-sidebar\)\)/)
-    const contrast = css.match(/:root\[data-theme='contrast'\] \.wizard-page\s*\{([^}]*)\}/)
+    const contrast = css.match(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) \.wizard-page\s*\{([^}]*)\}/)
     expect(contrast).not.toBeNull()
     expect((contrast as RegExpMatchArray)[1]).toMatch(/--c-page-ink:\s*255 255 255/)
     expect((contrast as RegExpMatchArray)[1]).toMatch(/--c-page-ink-muted:/)
@@ -363,7 +363,7 @@ describe('the job page looks like every page in Contrast', () => {
     // Its old nav colour in the other themes, navy in Contrast (the .theme-page rule out-ranks it), light text on it there.
     const css = read('styles/index.css')
     expect(css).toMatch(/\.job-page\s*\{[^}]*background-color:\s*rgb\(var\(--c-nav-bg\)\)/)
-    expect(css).toMatch(/:root\[data-theme='contrast'\] \.job-page\s*\{[^}]*--c-page-ink:\s*255 255 255/)
+    expect(css).toMatch(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) \.job-page\s*\{[^}]*--c-page-ink:\s*255 255 255/)
   })
 
   it('nothing it draws straight on the page is in card ink: every part sits in a card', () => {

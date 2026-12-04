@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MyFeedback } from './Feedback/Feedback'
 import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText, MonitorSmartphone
 } from 'lucide-react'
-import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES } from '../stores/useSettings'
+import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES, isThemeKey } from '../stores/useSettings'
+import { THEME_TOKENS, isPageTheme, type ThemeTokens } from '../lib/themeTokens'
 import { NotificationChannels } from './Settings/NotificationChannels'
 import { ThemeEditor } from './Settings/ThemeEditor'
 import { overheadsMonthly } from '@shared/pricing/priceBook'
@@ -150,17 +151,42 @@ function ThemeTile({ theme, preview, active, onPick, large }: {
         active ? 'border-accent shadow-card' : 'border-ink-faint/25 hover:border-accent/40'
       }`}
     >
-      <span className={`block relative ${large ? 'h-24' : 'h-16'}`} style={{ background: preview.bg }}>
-        <span
-          className="absolute left-3 top-3 right-8 bottom-6 rounded-md"
-          style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
-        />
-      </span>
+      {isPageTheme(theme.key)
+        ? <ThemeMiniPreview tokens={THEME_TOKENS[theme.key]} />
+        : (
+          <span className={`block relative ${large ? 'h-24' : 'h-16'}`} style={{ background: preview.bg }}>
+            <span
+              className="absolute left-3 top-3 right-8 bottom-6 rounded-md"
+              style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
+            />
+          </span>
+        )}
       <span className="block px-3 py-2.5">
         <span className={`block font-semibold text-ink ${large ? 'text-sm' : 'text-xs'}`}>{theme.label}</span>
         <span className="block text-xs text-ink-muted leading-tight">{theme.hint}</span>
       </span>
     </button>
+  )
+}
+
+/**
+ * A page theme in small (H): its header on the page colour, a filled button
+ * and a chip on a card. Drawn from the tokens (lib/themeTokens), so it shows
+ * the theme even while another one is in use. Data colours, not the app's.
+ */
+function ThemeMiniPreview({ tokens }: { tokens: ThemeTokens }) {
+  return (
+    <span className="block p-2.5" style={{ background: tokens.bg }} aria-hidden="true" data-theme-preview>
+      <span className="flex items-center justify-between pb-2">
+        <span className="text-xs font-bold" style={{ color: '#ffffff' }}>{t('settingsPage.themePreviewTitle')}</span>
+        <span className="h-1.5 w-10 rounded-full" style={{ background: tokens.m1 }} />
+      </span>
+      <span className="flex items-center gap-2 rounded-md p-2" style={{ background: '#ffffff' }}>
+        <span className="rounded-md px-2 py-1 text-[11px] font-semibold" style={{ background: tokens.bg, color: '#ffffff' }}>{t('settingsPage.themePreviewButton')}</span>
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: tokens.soft, color: tokens.bg }}>{t('settingsPage.themePreviewChip')}</span>
+        <span className="ml-auto h-2 w-2 rounded-full" style={{ background: tokens.hl }} />
+      </span>
+    </span>
   )
 }
 
@@ -1369,7 +1395,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
   onOpenView?: (v: ViewMode) => void
 } = {}) {
   const {
-    settings, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setTeema, setNumber, setFlag, setYldkulud, setKapslimasinad,
+    settings, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setTeema, setKliinikuTeema, setNumber, setFlag, setYldkulud, setKapslimasinad,
     setTekstiSuurus, setFixedCosts, setLisateenused, setPaneeliSuund,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
     addVisitType, removeVisitType, updateVisitType, moveVisitType, resetVisitTypes,
@@ -1381,7 +1407,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
   const estonianTax = hasEstonianTax(clinicCountry(auth.clinic))
   const latviaTax = payrollTaxSystem(clinicCountry(auth.clinic)) === 'LV'
   const lvRules = latviaRulesFor(new Date().getFullYear())
-  const { can, moduleOn } = usePermissions()
+  const { can, moduleOn, isOwner, isOrgAdmin: orgAdmin } = usePermissions()
 
   const [group, setGroup] = useState<GroupKey>(initialGroup)
   // Prices page (docs/design prices.html): search, the add row, the folded rest.
@@ -1748,12 +1774,24 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            <div className="grid grid-cols-2 gap-3 max-w-xl">
+            {/* H: Navy, Foam and Lagoon, each with a small preview; a pick applies at once. */}
+            <div className="grid grid-cols-1 gap-3 max-w-2xl sm:grid-cols-3" data-theme-main>
               {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
               ))}
             </div>
+            {(isOwner || orgAdmin) && (
+              <div className="mt-4 max-w-xl" data-clinic-theme>
+                <label className="text-sm font-semibold text-ink" htmlFor="clinic-theme">{t('settingsPage.clinicTheme')}</label>
+                <p className="settings-help">{t('settingsPage.clinicThemeHelp')}</p>
+                <select id="clinic-theme" className="input mt-1 w-auto" value={settings.kliinikuTeema ?? ''}
+                  onChange={e => setKliinikuTeema(isThemeKey(e.target.value) ? e.target.value : undefined)}>
+                  <option value="">{t('settingsPage.clinicThemeWivo')}</option>
+                  {THEMES.filter(theme => theme.key !== 'oma' && theme.key !== 'contrast').map(theme => <option key={theme.key} value={theme.key}>{theme.label}</option>)}
+                </select>
+              </div>
+            )}
             <details className="mt-4 border-t border-ink-faint/15 pt-3" open={!MAIN_THEMES.includes(settings.teema)}>
               <summary className="cursor-pointer text-sm font-semibold text-ink min-h-[40px] flex items-center">
                 {t('settingsPage.moreThemes')}

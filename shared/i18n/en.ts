@@ -7073,6 +7073,14 @@ export const en = {
   'smile.whitening': "Whitening: the shade set on the plan item is the target for the natural teeth (smile illustration)",
   'smile.whiteningTarget': "Whitening target",
   'auditField.naturalShade': "Natural shade",
+  'useSettings.foamHint': "Deep green background, white cards",
+  'useSettings.lagoonHint': "Deep blue-green background, white cards",
+  'settingsPage.clinicTheme': "The clinic's default theme",
+  'settingsPage.clinicThemeHelp': "For everyone in the clinic who has not chosen a theme of their own. Each person can still pick their own above.",
+  'settingsPage.clinicThemeWivo': "Navy (Wivo's default)",
+  'settingsPage.themePreviewButton': "Save",
+  'settingsPage.themePreviewChip': "Today",
+  'settingsPage.themePreviewTitle': "Jobs",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */
