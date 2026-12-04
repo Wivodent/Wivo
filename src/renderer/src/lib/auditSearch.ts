@@ -43,6 +43,8 @@ export const AUDIT_ACTIONS = [
   'plan_present', 'plan_version', 'plan_cancel', 'plan_accept',
   // sql/187: a pay rate added, changed or removed (one person's own, or the clinic's table).
   'pay_rate',
+  // sql/194: an accepted plan's schedule changed (what is not invoiced yet).
+  'plan_schedule',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -65,6 +67,7 @@ export function actionLabel(a: string): string {
     plan_present: t('audit.planPresent'), plan_version: t('audit.planVersion'),
     plan_cancel: t('audit.planCancel'), plan_accept: t('audit.planAccept'),
     pay_rate: t('audit.payRate'),
+    plan_schedule: t('audit.planSchedule'),
   } as Record<string, string>)[a] ?? a
 }
 

@@ -218,3 +218,19 @@ describe('E2: the usual lab wait, from this clinic\'s own data', () => {
     expect(partnerLabDays([d('2026-11-02', '2026-11-09')])).toBeNull()
   })
 })
+
+describe('D3: changing an accepted plan\'s schedule', () => {
+  it('the rest at once, or a part in monthly instalments with the cents on the last; the sum is checked', async () => {
+    const { leftToPay, restAtOnce, inInstalments, rescheduleProblems } = await import('./reschedule')
+    const rows = [{ kind: 'deposit', amount: 500, invoice_id: 'i1' }, { kind: 'visit', amount: '678.00', invoice_id: 'i2' },
+      { kind: 'visit', amount: 988, invoice_id: null }, { kind: 'visit', amount: '798.00', invoice_id: null }]
+    expect(leftToPay(rows)).toBe(1786)
+    expect(restAtOnce(1786, '2027-02-01')).toEqual([{ kind: 'all', due: '2027-02-01', amount: 1786 }])
+    const six = inInstalments(1232, 6, '2027-01-31')
+    expect(six.map(r => r.amount)).toEqual([205.33, 205.33, 205.33, 205.33, 205.33, 205.35])
+    expect(six.map(r => r.due).slice(0, 3)).toEqual(['2027-01-31', '2027-02-28', '2027-03-31'])
+    expect(rescheduleProblems([...inInstalments(893, 6, '2027-01-14'), ...inInstalments(893, 1, '2027-01-14')], 1786)).toEqual([])
+    expect(rescheduleProblems(inInstalments(1000, 2, '2027-01-14'), 1786)).toEqual(['total'])
+    expect(rescheduleProblems([{ kind: 'all', due: '', amount: 1786.001 }], 1786)).toEqual(['amount', 'due'])
+  })
+})

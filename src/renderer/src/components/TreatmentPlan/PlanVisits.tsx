@@ -106,6 +106,8 @@ export interface PlanVisitsProps {
     payments: readonly PlanPaymentRow[]
     invoiceNo: (id: string) => string | null
     canInvoice: boolean
+    /** sql/194: an instalment made by changing the schedule is invoiced here (not one of the clinic's own instalments plan). */
+    instalmentsHere?: boolean
     busyId: string | null
     onInvoice: (paymentId: string) => void
   }
@@ -328,7 +330,7 @@ export function PlanVisits(p: PlanVisitsProps) {
                     {p.frozen && frozen && (
                       frozen.invoice_id
                         ? <span className="block text-xs text-ink-muted"><Receipt size={11} className="inline" /> {invoiceNo ? t('plan.invoicedNo', { number: invoiceNo }) : t('plan.invoiced')}</span>
-                        : p.frozen.canInvoice && (r.kind === 'visit' || r.kind === 'all') && r.amount + r.depositApplied > 0 && (
+                        : p.frozen.canInvoice && (r.kind === 'visit' || r.kind === 'all' || (r.kind === 'instalment' && p.frozen.instalmentsHere)) && r.amount + r.depositApplied > 0 && (
                           <button type="button" onClick={() => p.frozen!.onInvoice(frozen.id)} disabled={p.frozen.busyId === frozen.id}
                             className="mt-0.5 block text-xs font-semibold text-accent hover:underline disabled:opacity-50" data-plan-invoice-visit>
                             {t('plan.invoiceVisit')}

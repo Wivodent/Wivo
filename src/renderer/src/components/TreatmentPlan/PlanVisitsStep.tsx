@@ -16,7 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, CopyPlus, Loader2, Save, XCircle } from 'lucide-react'
 import {
   addDays, boardFromSplit, boardProblems, localDay, ordered, payProblems, paymentSchedule, splitIntoVisits, splitOf, waitBefore,
-  type LabHint, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
+  leftToPay, type LabHint, type NewPayment, type PayMode, type PaymentSchedule, type PlanSettings, type VisitBoard,
 } from '@shared/plan'
 import type { PublicService } from '@shared/portal/publicService'
 import type { Patient } from '../../types/patient'
@@ -26,13 +26,14 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useHoldRestart } from '../../lib/restartGuard'
 import {
   PlansNotAvailable, useAcceptPlan, useCancelBookedVisits, useCancelPlan, useInvoicePlanPayment, useNewPlanVersion,
-  usePlanBoardRows, usePlanInvoices, usePlanJobCodes, useSavePlanBoard, type AcceptResult,
+  usePlanBoardRows, usePlanInvoices, usePlanJobCodes, useReschedulePlan, useSavePlanBoard, type AcceptResult,
 } from '../../hooks/useTreatmentPlans'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
 import { describeError } from '../Patients/errors'
 import { isEditable, type PlanDraft, type PlanRow } from './planDraft'
 import { openingBoard, type PlanPaymentRow } from './planBoardRows'
 import { PlanVisits, type DayVisit } from './PlanVisits'
+import { PlanReschedule } from './PlanReschedule'
 import { LeftVisits, PlanAccept } from './PlanAccept'
 import { jobItemsOf, jobsByVisit, visitsToMakeJobs } from './planJobRows'
 import { useLabHints } from '../../hooks/usePlanLabHints'
@@ -118,6 +119,9 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
   const cancelPlan = useCancelPlan()
   const invoicePayment = useInvoicePlanPayment()
   const cancelVisits = useCancelBookedVisits()
+  const reschedule = useReschedulePlan()
+  const [rescheduling, setRescheduling] = useState(false)
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null)
 
   const options = draft.options.filter(o => o.items.length > 0)
   const [optionId, setOptionId] = useState<string>(() => chosenId ?? planRow?.chosen_option_id ?? options[0]?.id ?? draft.options[0]?.id ?? '')
@@ -274,6 +278,17 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
       setError(acceptError(e))
     }
   }
+  const saveSchedule = async (rows: NewPayment[], reason: string | null) => {
+    setRescheduleError(null)
+    try {
+      await reschedule.mutateAsync({ planId: draft.id, patientId: patient.id, rows, reason })
+      setRescheduling(false)
+    } catch (e) {
+      setRescheduleError(e instanceof PlansNotAvailable ? t('app.notAvailableYet')
+        : (e as { hint?: string } | null)?.hint === 'total_changed' ? t('plan.rescheduleSumWrong')
+        : t('plan.rescheduleFailed', { reason: describeError(e) }))
+    }
+  }
   const invoiceOne = async (paymentId: string) => {
     setBusyPayment(paymentId)
     setError(null)
@@ -372,13 +387,23 @@ export function PlanVisitsStep({ patient, draft, planRow, services, closed, sett
               deposit={depositMoved ? Number(planRow?.deposit ?? 0) : deposit} depositMoved={depositMoved} readOnly={!canEdit} today={today} newId={newId}
               onBoard={setBoard} onAutoSplit={() => setBoard(split(board))} onPayMode={setPayMode} onDeposit={setDeposit}
               onDayFocus={setDayAsked} dayInfo={dayAsked ? { day: dayAsked, loading: day.isLoading, visits: day.data ?? [] } : null}
-              frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }}
+              frozen={editable ? undefined : { payments: frozenRows, invoiceNo, canInvoice: canPay && accepted, instalmentsHere: !planRow?.payment_plan_id, busyId: busyPayment, onInvoice: id => void invoiceOne(id) }}
               jobs={accepted ? {
                 made: new Map([...madeByVisit].map(([v, ids]) => [v, ids.map(id => jobCodes.data?.get(id) ?? '')])),
                 makeAt: canMakeJobs ? visitsToMakeJobs(board, stepRows, jobItems) : new Set<string>(),
                 onMake: setMakingAt,
               } : undefined} />
           )}
+        {accepted && canPay && !planRow?.payment_plan_id && leftToPay(frozenRows) > 0 && (rescheduling ? (
+          <PlanReschedule payments={frozenRows} today={today} busy={reschedule.isPending} error={rescheduleError}
+            onSave={(rows, reason) => void saveSchedule(rows, reason)} onClose={() => { setRescheduling(false); setRescheduleError(null) }} />
+        ) : (
+          <div className="flex justify-end">
+            <button type="button" className="btn-on-page text-sm" onClick={() => setRescheduling(true)} data-plan-reschedule-open>
+              {t('plan.rescheduleOpen')}
+            </button>
+          </div>
+        ))}
         {!editable && planRow?.deposit_invoice_id && (
           <p className="text-center text-xs text-ink-muted">
             {invoiceNo(planRow.deposit_invoice_id) ? t('plan.depositInvoiceNo', { number: invoiceNo(planRow.deposit_invoice_id)! }) : t('plan.depositInvoiced', { amount: eur(Number(planRow.deposit ?? 0)) })}

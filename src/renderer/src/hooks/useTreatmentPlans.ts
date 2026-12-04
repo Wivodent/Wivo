@@ -9,7 +9,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import type { PublicService } from '@shared/portal/publicService'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import type { PayMode, PaymentSchedule, VisitBoard } from '@shared/plan'
+import type { NewPayment, PayMode, PaymentSchedule, VisitBoard } from '@shared/plan'
 import type { PaymentMethod } from '../types/invoice'
 import {
   draftFromRows, rowsOfDraft, type ItemRow, type OptionRow, type PlanDraft, type PlanRow,
@@ -379,6 +379,22 @@ export function useInvoicePlanPayment() {
       const { data, error } = await supabase.rpc('invoice_plan_payment', { p_payment: a.paymentId })
       if (error) throw error
       return data as string
+    },
+    onSettled: (_r, _e, a) => afterPlanChange(qc, a.planId, a.patientId),
+  })
+}
+
+/** D3 (sql/194): what is not invoiced yet of an accepted plan, as new rows that add up to the same. */
+export function useReschedulePlan() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { planId: string; patientId: string; rows: readonly NewPayment[]; reason: string | null }) => {
+      const { data, error } = await supabase.rpc('reschedule_plan_payments', { p_plan: a.planId, p_rows: a.rows, p_reason: a.reason })
+      if (error) {
+        if (error.code === 'PGRST202' || error.code === '42883') throw new PlansNotAvailable()
+        throw error
+      }
+      return data as number
     },
     onSettled: (_r, _e, a) => afterPlanChange(qc, a.planId, a.patientId),
   })

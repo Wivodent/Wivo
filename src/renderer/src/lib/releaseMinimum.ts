@@ -43,6 +43,8 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   'patient_price_list',
   // sql/190: the lab's typical step times a step's proposed due date is worked out from.
   'step_plan_hours',
+  // sql/185: step times, for a plan's usual lab wait (E2); sql/192: whether I have a kiosk PIN.
+  'step_durations', 'my_pin_set',
 ])
 
 /**

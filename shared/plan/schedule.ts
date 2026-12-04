@@ -48,7 +48,7 @@ function splitEven(total: number, count: number): number[] {
 }
 
 /** A month after a 'YYYY-MM-DD', the day kept where the month has it (31 Jan -> 28 Feb). */
-function addMonths(day: string, n: number): string {
+export function addMonths(day: string, n: number): string {
   const y = Number(day.slice(0, 4))
   const m = Number(day.slice(5, 7)) - 1 + n
   const d = Number(day.slice(8, 10))

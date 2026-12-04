@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3835.
+-- Expected rows: 3838.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -42,7 +42,7 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.app_min_version.app_min_version_min_version_check', 'CHECK ((min_version ~ ''^\d+\.\d+\.\d+$''::text))'),
     ('constraint', 'public.app_min_version.app_min_version_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.app_min_version.app_min_version_pkey', 'PRIMARY KEY (id)'),
-    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text, ''pay_rate''::text])))'),
+    ('constraint', 'public.audit_log.audit_log_action_valid', 'CHECK ((action = ANY (ARRAY[''view''::text, ''download''::text, ''upload''::text, ''share''::text, ''unshare''::text, ''stage_move''::text, ''partnership''::text, ''export''::text, ''question''::text, ''delete''::text, ''restore''::text, ''stock_override''::text, ''mfa_added''::text, ''mfa_removed''::text, ''mfa_reset''::text, ''account_deleted''::text, ''create''::text, ''edit''::text, ''permission''::text, ''file_deleted''::text, ''update''::text, ''stage_start''::text, ''stage_edit''::text, ''password_set''::text, ''purge''::text, ''cancel''::text, ''credit''::text, ''stage_done''::text, ''step_pay_edit''::text, ''convert_step''::text, ''link_jobs''::text, ''setup''::text, ''claim''::text, ''plan_present''::text, ''plan_version''::text, ''plan_cancel''::text, ''plan_accept''::text, ''pay_rate''::text, ''plan_schedule''::text])))'),
     ('constraint', 'public.audit_log.audit_log_org_id_fkey', 'FOREIGN KEY (org_id) REFERENCES clinics(id) ON DELETE CASCADE'),
     ('constraint', 'public.audit_log.audit_log_pkey', 'PRIMARY KEY (id)'),
     ('constraint', 'public.auto_invoice_item.auto_invoice_item_customer_id_fkey', 'FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE'),
@@ -1203,7 +1203,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.invoice_line_word(p_lang text, p_word text, p_arg text)', 'security invoker, immutable, search_path=public, body md5 b2ab6037b522be2429903d19640f2bf6'),
     ('function', 'public.invoice_lines_once()', 'security definer, volatile, search_path=public, body md5 35992c037cf328384476cfe0c010a459'),
     ('function', 'public.invoice_lines_touch()', 'security definer, volatile, search_path=public, body md5 6d05ff87d9d8314651ac19bc50db91e9'),
-    ('function', 'public.invoice_plan_payment(p_payment uuid)', 'security definer, volatile, search_path=public, body md5 306b1580b233e897016a83a852d644af'),
+    ('function', 'public.invoice_plan_payment(p_payment uuid)', 'security definer, volatile, search_path=public, body md5 5e3c08da343950c993563e464cfc5d52'),
     ('function', 'public.invoice_prefix(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 7aab886c3e29df67c1ced26cd06215fb'),
     ('function', 'public.invoice_recipient_email(p_customer uuid)', 'security definer, stable, search_path=public, body md5 7cdb0cf45ea0d70f7d95bce89e1fb5e1'),
     ('function', 'public.invoice_send_prepare(p_invoice uuid)', 'security definer, stable, search_path=public, body md5 94d814f426be2b5dbab7d4ea49565de2'),
@@ -1456,6 +1456,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.require_app_version()', 'security definer, stable, search_path=public, body md5 18b12f2d95c7a74fbec461a5375aa336'),
     ('function', 'public.require_mfa_for_api()', 'security definer, stable, search_path=public, body md5 d6124691cccfed1be9fcb477432631ec'),
     ('function', 'public.require_own_mfa()', 'security definer, stable, search_path=public, body md5 de7e9962cab60bfd50fa630bbad498ca'),
+    ('function', 'public.reschedule_plan_payments(p_plan uuid, p_rows jsonb, p_reason text)', 'security definer, volatile, search_path=public, body md5 88495874c63a178b05a2760873d6b85b'),
     ('function', 'public.resolve_question(p_message uuid)', 'security definer, volatile, search_path=public, body md5 acc16c58031accc4e1663fbc304fb95f'),
     ('function', 'public.restore_job(p_job uuid)', 'security definer, volatile, search_path=public, body md5 6e76f0e9c785bf460e4efe011f0c498a'),
     ('function', 'public.return_stock(p_item uuid, p_qty integer, p_reason text)', 'security definer, volatile, search_path=public, body md5 3214d694aba554847f5a96682d23ed13'),
@@ -1529,7 +1530,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.treatment_plan_net(p_gross numeric, p_rate numeric)', 'security invoker, immutable, search_path=public, body md5 4eb441431742d999df147b4d0a108502'),
     ('function', 'public.treatment_plan_option_totals(p_option uuid)', 'security definer, stable, search_path=public, body md5 d3078839c9e7a11755d51cd617b21b83'),
     ('function', 'public.treatment_plan_options_guard()', 'security definer, volatile, search_path=public, body md5 a2c07475659496194e8b125630108500'),
-    ('function', 'public.treatment_plan_payments_guard()', 'security definer, volatile, search_path=public, body md5 73a974b1416011502f0d10974a640ea3'),
+    ('function', 'public.treatment_plan_payments_guard()', 'security definer, volatile, search_path=public, body md5 29672c6542bec5ccd140105277728d8f'),
     ('function', 'public.treatment_plan_schedule(p_option uuid, p_mode text, p_deposit numeric, p_pay_all_pct numeric, p_months integer)', 'security definer, stable, search_path=public, body md5 01d4c2cc1c5f3f14e88b129406039d01'),
     ('function', 'public.treatment_plan_snapshots_guard()', 'security definer, volatile, search_path=public, body md5 f7395f5374c44e3d546cb2c901cb174c'),
     ('function', 'public.treatment_plan_steps_guard()', 'security definer, volatile, search_path=public, body md5 a826cb282ee451b77d4c377059c03803'),
@@ -2407,6 +2408,8 @@ with expected(kind, key, def) as (values
     ('grant', 'public.require_mfa_for_api() to authenticated', 'EXECUTE'),
     ('grant', 'public.require_mfa_for_api() to service_role', 'EXECUTE'),
     ('grant', 'public.require_own_mfa() to service_role', 'EXECUTE'),
+    ('grant', 'public.reschedule_plan_payments(p_plan uuid, p_rows jsonb, p_reason text) to authenticated', 'EXECUTE'),
+    ('grant', 'public.reschedule_plan_payments(p_plan uuid, p_rows jsonb, p_reason text) to service_role', 'EXECUTE'),
     ('grant', 'public.resolve_question(p_message uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.resolve_question(p_message uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.restore_job(p_job uuid) to authenticated', 'EXECUTE'),
