@@ -5,30 +5,35 @@
  * - mouth: the mouth opening, measured from the picture's own transparent hole
  *   (scripts/smile-face-data.py): the teeth are placed by each face's box
  *   (its centre, its width, its lip line), never by numbers shared by all.
- * - sclera: the white of the eyes (CIELAB), which sets how white A1 is drawn
- *   and the photo's white balance (shared/smile faceShadeLab).
+ * - display (the file's): the display brightness, set on the same screen;
+ *   the chips (config/vita.ts) and the picture both show the shades through
+ *   it (shared/smile/shade.ts displayLab). Nothing is read from a face's
+ *   picture for the colour: no exposure or white balance per face.
  * - tune (the file's, not a face's): the calibration from the dev-only screen
  *   (npm run smile:calibrate), relative to each mouth box: one setting for
  *   all faces, a group's (same sex and age), a face's own (shared/smile/tune.ts).
  */
 import data from '../../../assets/smile/faces/faces.json'
-import { tuneFor, tuneSetOf, type FaceTune, type Sclera, type TuneSet, type TuneSource } from '@shared/smile'
+import { displayOf, tuneFor, tuneSetOf, type FaceTune, type ShadeDisplay, type TuneSet, type TuneSource } from '@shared/smile'
 
 export { NO_TUNE, TUNE_LIMITS, tuneOf, type FaceTune } from '@shared/smile'
 
 export const FACE_SIZE = 512
 
 export interface FaceMouth { left: number; right: number; top: number; bottom: number }
-export interface FaceData { mouth: FaceMouth; sclera: Sclera | null; tune: FaceTune; tuneFrom: TuneSource }
+export interface FaceData { mouth: FaceMouth; tune: FaceTune; tuneFrom: TuneSource }
 
-const file = data as unknown as { tune?: unknown; faces: Record<string, { mouth: FaceMouth; sclera: Sclera | null }> }
+const file = data as unknown as { tune?: unknown; display?: unknown; faces: Record<string, { mouth: FaceMouth }> }
 
 /** The calibration as committed. */
 export const TUNES: TuneSet = tuneSetOf(file.tune)
 
+/** The display brightness as committed: the chips and the picture use it. */
+export const SHADE_DISPLAY: ShadeDisplay = displayOf(file.display)
+
 export const FACES: Readonly<Record<string, FaceData>> = Object.fromEntries(
   Object.entries(file.faces).map(([name, f]) => {
     const { tune, from } = tuneFor(TUNES, name)
-    return [name, { mouth: f.mouth, sclera: f.sclera, tune, tuneFrom: from }]
+    return [name, { mouth: f.mouth, tune, tuneFrom: from }]
   }),
 )

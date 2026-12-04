@@ -113,44 +113,59 @@ export function toSrgbByte(v: number): number {
   return Math.round(Math.min(1, Math.max(0, s)) * 255)
 }
 
-/** A known shade's linear-light colour; an unknown one gets the default natural shade's. */
-export function shadeLinear(code: string | null | undefined): [number, number, number] {
-  return labToLinear(SHADE_LAB[shadeCode(code) ?? DEFAULT_NATURAL_SHADE])
-}
-
-/** "#e9dcc0": a shade's approximate sRGB colour, for a swatch. */
-export function shadeHex(code: string | null | undefined): string {
-  return '#' + shadeLinear(code).map(v => toSrgbByte(v).toString(16).padStart(2, '0')).join('')
-}
-
-/** A face picture's sclera (the white of the eye), CIELAB D65: measured once per face (scripts/smile-face-data.py). */
-export interface Sclera { L: number; a: number; b: number }
-
 /**
- * S1 (Kevin, 2026-12-04): each face is calibrated by its sclera, the whitest
- * thing in the photo. A1 is drawn a little below the sclera's lightness, in
- * the photo's white balance; every other shade keeps its own distance from
- * A1 (its Delta L*, a*, b* in the table). So A1 looks as white as the photo
- * allows, and A4 as much darker than A1 as the tabs are.
+ * How the measured table is shown on a screen (Kevin, 2026-12-04): ONE
+ * transform, the same for the chips and the picture, so they always match.
+ *
+ * The table above stays the measured VITA values. A screen shows them too
+ * dark (0M1 looked like A1 should), so every shade is lifted toward white by
+ * the same share of its distance to white, and its chroma scaled by the same
+ * gentle factor; the hue is kept. Every shade is moved alike, so the order
+ * and the families stay as the ladder test wants (it runs on the shown
+ * values too).
+ *
+ *   lift  % of each shade's distance to white taken away (L* only):
+ *         L' = L + lift/100 * (100 - L). 40 puts A1 at L* 88 and 0M1 at 95.2.
+ *
+ * Set by eye on the dev calibration screen ("Display brightness"), kept in
+ * faces.json next to the calibration (`display`).
  */
-export const A1_BELOW_SCLERA = 2
-/** A healthy sclera under neutral light: a little pink and warm. The photo's cast is its sclera less this. */
-export const NEUTRAL_SCLERA: Readonly<Sclera> = { L: 85, a: 4, b: 8 }
-/** A face whose eyes could not be measured: the faces' typical sclera. */
-export const DEFAULT_SCLERA: Readonly<Sclera> = { L: 72, a: 8.5, b: 10 }
-/** The white balance moves a shade at most this far in a* and b*. */
-const MAX_CAST = 6
+export interface ShadeDisplay { lift: number }
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+export const DEFAULT_DISPLAY: Readonly<ShadeDisplay> = { lift: 40 }
+/** The slider's range. */
+export const DISPLAY_LIMITS: Readonly<Record<keyof ShadeDisplay, readonly [number, number]>> = { lift: [0, 70] }
+/** The chroma's scaling per unit of lift: at a lift of 40, chroma x 0.9. */
+export const CHROMA_PER_LIFT = 0.25
 
-/** A shade as drawn on a face: A1 just below the sclera's lightness, the photo's cast added, the table's distances kept. */
-export function faceShadeLab(code: string | null | undefined, sclera?: Sclera | null): Lab {
-  const s = sclera ?? DEFAULT_SCLERA
-  const tab = SHADE_LAB[shadeCode(code) ?? DEFAULT_NATURAL_SHADE]
-  const dL = s.L - A1_BELOW_SCLERA - SHADE_LAB.A1.L
-  const da = clamp(s.a - NEUTRAL_SCLERA.a, -MAX_CAST, MAX_CAST)
-  const db = clamp(s.b - NEUTRAL_SCLERA.b, -MAX_CAST, MAX_CAST)
-  return { L: clamp(tab.L + dL, 5, 98), a: tab.a + da, b: tab.b + db }
+/** A display setting as read or sent: in range (one decimal); anything else the default. */
+export function displayOf(v: unknown): ShadeDisplay {
+  const raw = v && typeof v === 'object' ? (v as Record<string, unknown>).lift : undefined
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : DEFAULT_DISPLAY.lift
+  const [lo, hi] = DISPLAY_LIMITS.lift
+  return { lift: Math.round(Math.min(hi, Math.max(lo, n)) * 10) / 10 }
+}
+
+/** A measured colour as shown: lifted toward white, its chroma scaled, its hue kept. */
+export function displayLab(l: Lab, d: ShadeDisplay = DEFAULT_DISPLAY): Lab {
+  const k = d.lift / 100
+  const c = 1 - CHROMA_PER_LIFT * k
+  return { L: l.L + k * (100 - l.L), a: l.a * c, b: l.b * c }
+}
+
+/** A shade as shown (chip and picture); an unknown one is the default natural shade. */
+export function shadeDisplayLab(code: string | null | undefined, d: ShadeDisplay = DEFAULT_DISPLAY): Lab {
+  return displayLab(SHADE_LAB[shadeCode(code) ?? DEFAULT_NATURAL_SHADE], d)
+}
+
+/** A shade's linear-light colour as shown: the one Lab to sRGB conversion (the renderer's output encodes it once). */
+export function shadeLinear(code: string | null | undefined, d: ShadeDisplay = DEFAULT_DISPLAY): [number, number, number] {
+  return labToLinear(shadeDisplayLab(code, d))
+}
+
+/** "#e9dcc0": a shade's sRGB colour as shown, for a chip. */
+export function shadeHex(code: string | null | undefined, d: ShadeDisplay = DEFAULT_DISPLAY): string {
+  return '#' + shadeLinear(code, d).map(v => toSrgbByte(v).toString(16).padStart(2, '0')).join('')
 }
 
 /** The incisal third without its own shade: the base a little darker, greyer and bluer (translucent enamel). */

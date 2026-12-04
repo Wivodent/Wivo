@@ -637,6 +637,21 @@ still lists BL1/BL2 for Crown HT: that is product data, not the picker.
 Later, not now: a whitening item's target on the VITA Bleachedguide
 3D-MASTER scale (29 steps, 0M1 to 5M3), to show progress in steps.
 
+**Display brightness (Kevin, 2026-12-04):** the measured table showed too
+dark on a screen (0M1 looked like A1 should). One display transform, used
+by both the chips and the picture, lifts every shade toward white by the
+same share of its distance to white and scales its chroma by the same
+gentle factor (`displayLab`); the hue is kept, so the order and the
+families hold (the ladder test runs on the shown values too). It starts at
+a lift of 40 (A1 L* 88, 0M1 95.2, C4 77.8), is set by eye with the
+"Display brightness" slider on the calibration screen, and is kept in
+faces.json (`display`). The picture has no per-face exposure or white
+balance (the sclera calibration is gone), converts Lab to sRGB once, has no
+tone mapping, and its light is set so the body of a front tooth comes out
+at the shown lightness (within about 1.5 L*, measured on rendered faces).
+The shadows (the model's occlusion, between the teeth, under the lip) are
+at half the strength they had.
+
 **Decided: default:** the swatches (`vita.ts`) and the illustration read
 **one table**. A chip and the picture then never show two different "A2".
 Moving the swatches onto it is part of step 1 (§16). It changes the chips'

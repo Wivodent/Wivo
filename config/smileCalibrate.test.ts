@@ -1,6 +1,7 @@
 /**
  * S2 (Kevin, 2026-12-04): the smile calibration screen is for this computer
- * only. Its server writes the calibration into faces.json and nothing else,
+ * only. Its server writes the calibration and the display brightness into
+ * faces.json and nothing else,
  * migrates the first (pixel) form to the relative one, and there is no build
  * of it.
  */
@@ -8,7 +9,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import config from '../vite.smile-calibrate.config'
-import { FACES_JSON, migrateFacesJson, withTune } from './smileCalibrate'
+import { FACES_JSON, migrateFacesJson, withDisplay, withTune } from './smileCalibrate'
+import { DEFAULT_DISPLAY, DISPLAY_LIMITS } from '../shared/smile/shade'
 import { NO_TUNE } from '../shared/smile/tune'
 
 const ROOT = join(__dirname, '..')
@@ -29,7 +31,8 @@ describe('the smile calibration screen', () => {
   it('faces.json is in the relative form, and stays as it is when read and written again', () => {
     const data = JSON.parse(json)
     expect(data.tune).toBeDefined()
-    for (const f of Object.values(data.faces) as { tune?: unknown }[]) expect(f.tune).toBeUndefined()
+    expect(data.display).toEqual({ lift: expect.any(Number) })
+    for (const f of Object.values(data.faces) as object[]) expect(Object.keys(f)).toEqual(['mouth'])
     expect(migrateFacesJson(json)).toBe(json)
   })
 
@@ -40,10 +43,23 @@ describe('the smile calibration screen', () => {
       const after = JSON.parse(text)
       expect(after.faces).toEqual(before.faces)
       expect(after.size).toBe(before.size)
+      expect(after.display).toEqual(before.display)
     }
     expect(withTune(json, 'all', 'male-40-tone3', T).tune).toEqual({ all: T, groups: {}, faces: {} })
     expect(withTune(json, 'group', 'male-40-tone3', T).tune.groups['male-40']).toEqual(T)
     expect(withTune(json, 'face', 'male-40-tone3', T).tune.faces['male-40-tone3']).toEqual(T)
+  })
+
+  it('the display brightness: saved clamped, and nothing else changes', () => {
+    const before = JSON.parse(json)
+    const { text, display } = withDisplay(json, { lift: 33.33 })
+    expect(display).toEqual({ lift: 33.3 })
+    const after = JSON.parse(text)
+    expect(after.display).toEqual({ lift: 33.3 })
+    expect(after.tune).toEqual(before.tune)
+    expect(after.faces).toEqual(before.faces)
+    expect(withDisplay(json, { lift: 500 }).display.lift).toBe(DISPLAY_LIMITS.lift[1])
+    expect(withDisplay(json, 'nonsense').display).toEqual(DEFAULT_DISPLAY)
   })
 
   it('refuses a face the file does not have, or another kind of save; clamps the numbers', () => {
@@ -64,6 +80,7 @@ describe('the smile calibration screen', () => {
     }
     const out = JSON.parse(migrateFacesJson(JSON.stringify(v1)))
     expect(out.tune).toEqual({ all: NO_TUNE, groups: {}, faces: { 'female-40-tone1': { scale: 79, x: 0, y: 10.5, lip: 1.6 } } })
-    expect(out.faces['female-40-tone1']).toEqual({ mouth: v1.faces['female-40-tone1'].mouth, sclera: null })
+    expect(out.faces['female-40-tone1']).toEqual({ mouth: v1.faces['female-40-tone1'].mouth })
+    expect(out.display).toEqual(DEFAULT_DISPLAY)
   })
 })

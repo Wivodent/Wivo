@@ -1,5 +1,6 @@
 import { shadeCode, shadeHex } from '@shared/smile'
 import { VITA_SHADES } from '../../config/vita'
+import { SHADE_DISPLAY } from '../TreatmentPlan/smile/faceData'
 import { dieShadeOf } from '../../config/dieShades'
 
 interface ShadeChipProps {
@@ -15,7 +16,7 @@ export function ShadeChip({ shade, size = 'sm' }: ShadeChipProps) {
   // thing that shade is telling you it is not.
   // A saved code the pickers no longer offer (BL2, typed "0m1") as the shade it is read as.
   const hex = VITA_SHADES.find(s => s.code === shade)?.hex
-    ?? (shadeCode(shade) ? shadeHex(shade) : undefined)
+    ?? (shadeCode(shade) ? shadeHex(shade, SHADE_DISPLAY) : undefined)
     ?? dieShadeOf(shade)?.hex
     ?? '#F5E6C8'
 

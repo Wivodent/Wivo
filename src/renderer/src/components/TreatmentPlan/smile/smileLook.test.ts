@@ -1,8 +1,9 @@
 /**
  * S1 and S2 (Kevin, 2026-12-04): each face's own data, and the look.
  *
- * - Every face has its mouth (from its own picture) and a tune; a face whose
- *   eyes could be measured has its sclera, and the teeth are calibrated by it.
+ * - Every face has its mouth (from its own picture) and a tune. Nothing of a
+ *   face sets the teeth's colour: the shade as shown (the display
+ *   brightness) is the same on every face, and the same as its chip.
  * - The teeth are placed by the face's own box and its tune.
  * - The renderer: a physical enamel with a clear coat, a studio environment, a
  *   key light; the incisal and cervical thirds; the shadows; blur and grain.
@@ -15,26 +16,28 @@ import { join } from 'node:path'
 vi.mock('../../teeth/teethModel', () => ({ sharedModel: async () => null }))
 vi.mock('../../teeth/odontogram3dCore', () => ({ parseToothName: () => null }))
 
-const { FACES } = await import('./faceData')
+const { FACES, SHADE_DISPLAY } = await import('./faceData')
+const { VITA_SHADES } = await import('../../../config/vita')
+const { shadeHex } = await import('@shared/smile')
 const { fitOf, MOUTH_UNITS } = await import('./smileRender')
 
 describe('the faces’ data (faces.json)', () => {
-  it('36 faces, each with its mouth inside the picture, its tune, and (all but at most two) its sclera in a sane range', () => {
+  it('36 faces, each with its mouth inside the picture and its tune; nothing for the colour', () => {
     const names = Object.keys(FACES)
     expect(names).toHaveLength(36)
-    let noSclera = 0
     for (const n of names) {
-      const { mouth: m, sclera, tune } = FACES[n]
+      const { mouth: m, tune } = FACES[n]
+      expect(Object.keys(FACES[n]).sort(), n).toEqual(['mouth', 'tune', 'tuneFrom'])
       expect(m.left, n).toBeGreaterThan(0)
       expect(m.right, n).toBeLessThan(512)
       expect(m.top, n).toBeLessThan(m.bottom)
       expect(tune, n).toMatchObject({ scale: expect.any(Number), x: expect.any(Number), y: expect.any(Number), lip: expect.any(Number) })
-      if (!sclera) { noSclera++; continue }
-      expect(sclera.L, n).toBeGreaterThan(55)
-      expect(sclera.L, n).toBeLessThan(95)
-      expect(Math.hypot(sclera.a, sclera.b), n).toBeLessThan(20)
     }
-    expect(noSclera).toBeLessThanOrEqual(2)
+  })
+
+  it('a chip is the picture\'s colour: the pickers show every shade through the committed display brightness', () => {
+    expect(VITA_SHADES).toHaveLength(19)
+    for (const v of VITA_SHADES) expect(v.hex, v.code).toBe(shadeHex(v.code, SHADE_DISPLAY))
   })
 
   it('the teeth sit by the face’s own box; the setting is relative to it, so one setting moves every face alike', () => {
@@ -73,10 +76,24 @@ describe('the renderer', () => {
     expect(src).toMatch(/key\.position\.set\([\d.]+, [\d.]+, [\d.]+\)/)
     expect(src).toContain('antialias: true')
   })
-  it('colour: calibrated by the face’s sclera; the incisal and cervical thirds from the item’s own shades or derived', () => {
-    expect(src).toContain('faceShadeLab(t.shade, sclera)')
-    expect(src).toContain('t.incisal ? faceShadeLab(t.incisal, sclera) : incisalOf(baseLab)')
-    expect(src).toContain('t.cervical ? faceShadeLab(t.cervical, sclera) : cervicalOf(baseLab)')
+  it('colour: the shade as shown (the chip\'s), the same on every face; the incisal and cervical thirds from the item\'s own shades or derived', () => {
+    expect(src).toContain('shadeDisplayLab(t.shade, display)')
+    expect(src).toContain('t.incisal ? shadeDisplayLab(t.incisal, display) : incisalOf(baseLab)')
+    expect(src).toContain('t.cervical ? shadeDisplayLab(t.cervical, display) : cervicalOf(baseLab)')
+    expect(src).toContain('r.display ?? SHADE_DISPLAY')
+    // No exposure or white balance per face.
+    expect(src).not.toMatch(/sclera|faceShadeLab/i)
+  })
+  it('colour management: Lab to sRGB once (linear vertex colours, sRGB output), no tone mapping', () => {
+    expect(src).toContain('renderer.toneMapping = THREE.NoToneMapping')
+    expect(src).toContain('renderer.outputColorSpace = THREE.SRGBColorSpace')
+    expect(src).not.toMatch(/toneMappingExposure|NeutralToneMapping|ACESFilmic|AgX|convertSRGBToLinear|SRGBToLinear/)
+  })
+  it('the shadows at half strength: the model\'s occlusion, between the teeth, under the lip', () => {
+    expect(src).toContain('const AO_MAP = 0.425')
+    expect(src).toContain('const OCCLUSION = 0.275')
+    expect(src).toContain('const LIP_SHADOW = 0.25')
+    expect(src).toContain('aoMapIntensity: AO_MAP')
   })
   it('shadows, softness and grain: occlusion from the teeth’s outline, the lip’s shadow, the corridor, a light blur, a fixed grain', () => {
     expect(src).toContain("bc.filter = 'blur(2.5px)'")

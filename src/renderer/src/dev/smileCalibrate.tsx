@@ -12,6 +12,11 @@
  *   Save for this face    this face's own, over the shared one
  *   Reset to shared       this face back to its group's or the shared setting
  *
+ * Display brightness (beside the shade ladder): how light every shade is
+ * shown, the chips and the picture alike (shared/smile/shade.ts displayLab):
+ * one lift toward white for all 19, so the order and the families stay.
+ * "Save brightness" writes it into faces.json, which the app reads.
+ *
  * The grid draws all 36 faces with the sliders' setting (or each as saved),
  * so a face where it does not fit stands out; click one to work on it. Every
  * save writes faces.json (the server checks the face and clamps the numbers);
@@ -19,8 +24,8 @@
  */
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { SHADE_FAMILIES, SMILE_SHADES, groupOf, shadeHex, sameTune, smileTeeth, tuneFor, type SmileFace, type TuneScope, type TuneSet } from '@shared/smile'
-import { FACES, TUNES, TUNE_LIMITS, tuneOf, type FaceTune } from '../components/TreatmentPlan/smile/faceData'
+import { DISPLAY_LIMITS, SHADE_FAMILIES, SMILE_SHADES, displayOf, groupOf, shadeDisplayLab, shadeHex, type ShadeDisplay, sameTune, smileTeeth, tuneFor, type SmileFace, type TuneScope, type TuneSet } from '@shared/smile'
+import { FACES, SHADE_DISPLAY, TUNES, TUNE_LIMITS, tuneOf, type FaceTune } from '../components/TreatmentPlan/smile/faceData'
 import { renderSmile } from '../components/TreatmentPlan/smile/smileRender'
 
 // The model comes over IPC in the app; here, from the dev server (config/smileCalibrate.ts).
@@ -61,6 +66,8 @@ function App() {
   const [name, setName] = useState(() => (NAMES.includes(location.hash.slice(1)) ? location.hash.slice(1) : NAMES[0]))
   const [draft, setDraft] = useState<FaceTune>(() => tuneFor(TUNES, name).tune)
   const [shade, setShade] = useState('A1')
+  const [display, setDisplay] = useState<ShadeDisplay>(SHADE_DISPLAY)
+  const [savedDisplay, setSavedDisplay] = useState<ShadeDisplay>(SHADE_DISPLAY)
   const [pic, setPic] = useState<string | null>(null)
   const [gridMode, setGridMode] = useState<'draft' | 'saved'>('draft')
   const [grid, setGrid] = useState<Record<string, string>>({})
@@ -71,17 +78,20 @@ function App() {
 
   // What is in the file now (the module's copy is from when the page loaded).
   useEffect(() => {
-    fetch('/__smile/tune').then(r => r.json()).then((d: { tune: TuneSet }) => { setSet(d.tune); setDraft(tuneFor(d.tune, name).tune) }).catch(() => {})
+    fetch('/__smile/tune').then(r => r.json()).then((d: { tune: TuneSet; display?: unknown }) => {
+      setSet(d.tune); setDraft(tuneFor(d.tune, name).tune)
+      const shown = displayOf(d.display); setDisplay(shown); setSavedDisplay(shown)
+    }).catch(() => {})
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { location.hash = name; setDraft(tuneFor(set, name).tune); setMsg('') }, [name]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true
-    renderSmile({ face: faceOfName(name), teeth, size: BIG, stamp: name, tune: draft })
+    renderSmile({ face: faceOfName(name), teeth, size: BIG, stamp: name, tune: draft, display })
       .then(url => { if (live) setPic(url) })
       .catch(e => { if (live) setMsg(String(e)) })
     return () => { live = false }
-  }, [name, teeth, draft])
+  }, [name, teeth, draft, display])
 
   // The grid: after the sliders rest, one face at a time; a newer setting stops an older pass.
   const pass = useRef(0)
@@ -91,13 +101,13 @@ function App() {
       for (const n of NAMES) {
         if (pass.current !== me) return
         try {
-          const url = await renderSmile({ face: faceOfName(n), teeth, size: GRID_SIZE, stamp: '', tune: gridMode === 'draft' ? draft : tuneFor(set, n).tune })
+          const url = await renderSmile({ face: faceOfName(n), teeth, size: GRID_SIZE, stamp: '', tune: gridMode === 'draft' ? draft : tuneFor(set, n).tune, display })
           if (pass.current === me) setGrid(g => ({ ...g, [n]: url }))
         } catch { /* a face that cannot be drawn stays empty */ }
       }
     }, 500)
     return () => clearTimeout(timer)
-  }, [draft, set, teeth, gridMode])
+  }, [draft, set, teeth, gridMode, display])
 
   const dirty = !sameTune(draft, using.tune)
   const inGroup = NAMES.filter(n => groupOf(n) === group)
@@ -117,6 +127,13 @@ function App() {
     setSet(body.tune)
     setDraft(tuneFor(body.tune, name).tune)
     setMsg({ all: 'Saved for all faces', group: `Saved for ${groupLabel(group)}`, face: `Saved for ${name} only`, reset: `${name} uses the shared setting again` }[scope] + ' (faces.json)')
+  }
+  const saveDisplay = async () => {
+    const res = await fetch('/__smile/display', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display }) })
+    const body = (await res.json()) as { display?: ShadeDisplay; error?: string }
+    if (!res.ok || !body.display) { setMsg(`Not saved: ${body.error ?? res.status}`); return }
+    setDisplay(body.display); setSavedDisplay(body.display)
+    setMsg(`Display brightness ${body.display.lift} saved (faces.json)`)
   }
   const go = (d: number) => setName(NAMES[(NAMES.indexOf(name) + d + NAMES.length) % NAMES.length])
   const btn = { padding: '4px 10px' } as const
@@ -142,6 +159,20 @@ function App() {
             Shade (to look at only, not saved){' '}
             <select value={shade} onChange={e => setShade(e.target.value)}>{SMILE_SHADES.map(s => <option key={s}>{s}</option>)}</select>
           </label>
+          {/* Display brightness, beside the ladder it changes: the chips and the picture alike. */}
+          <label style={{ display: 'block', marginBottom: 6 }} data-calibrate-display>
+            Display brightness (lift toward white, %): <b>{display.lift}</b>
+            {display.lift !== savedDisplay.lift ? ' (changed, not saved)' : ''}
+            <input type="range" min={DISPLAY_LIMITS.lift[0]} max={DISPLAY_LIMITS.lift[1]} step={0.5} value={display.lift} style={{ width: '100%' }}
+              onChange={e => setDisplay(displayOf({ lift: Number(e.target.value) }))} />
+          </label>
+          <p style={{ margin: '0 0 6px', fontSize: 12, color: '#555' }}>
+            Shown L*: {['0M1', 'A1', 'C4'].map(c => `${c} ${shadeDisplayLab(c, display).L.toFixed(1)} ${shadeHex(c, display)}`).join(' · ')}
+          </p>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <button type="button" style={btn} onClick={() => void saveDisplay()} disabled={display.lift === savedDisplay.lift} data-calibrate-display-save>Save brightness</button>
+            <button type="button" style={btn} onClick={() => setDisplay(savedDisplay)} disabled={display.lift === savedDisplay.lift}>Undo brightness</button>
+          </div>
           {/* The shade ladder: all 19, bleached 0M first, each family on its own row (shared/smile/shade.ts). */}
           <div style={{ marginBottom: 12 }} data-calibrate-ladder>
             {SHADE_FAMILIES.map(f => (
@@ -149,7 +180,7 @@ function App() {
                 <span style={{ width: 28, fontSize: 11, fontWeight: 600, color: '#555' }}>{f.family}</span>
                 {f.shades.map(s => (
                   <button key={s} type="button" title={s} onClick={() => setShade(s)}
-                    style={{ width: 40, height: 34, padding: 0, fontSize: 10, background: shadeHex(s), border: s === shade ? '2px solid #0f766e' : '1px solid rgba(0,0,0,.15)', cursor: 'pointer' }}>
+                    style={{ width: 40, height: 34, padding: 0, fontSize: 10, background: shadeHex(s, display), border: s === shade ? '2px solid #0f766e' : '1px solid rgba(0,0,0,.15)', cursor: 'pointer' }}>
                     {s}
                   </button>
                 ))}
