@@ -9,7 +9,7 @@
     "types": ["electron-vite/node"]
   },
   "include": [
-    "electron.vite.config.*", "config/testCopyEnv.ts", "config/testFakeEnv.ts", "config/screenOrigin.ts", "config/csp.ts", "config/dataUrl.ts", "src/main/**/*", "src/preload/**/*", "src/types/**/*",
-    "shared/license/token.ts", "shared/license/published.ts", "shared/license/connect.ts", "shared/license/keys.ts", "shared/privacy/scrub.ts", "shared/release/release.ts"
+    "electron.vite.config.*", "config/testCopyEnv.ts", "config/testFakeEnv.ts", "config/screenOrigin.ts", "config/csp.ts", "config/dataUrl.ts", "config/smileCalibrate.ts", "vite.smile-calibrate.config.ts", "src/main/**/*", "src/preload/**/*", "src/types/**/*",
+    "shared/license/token.ts", "shared/license/published.ts", "shared/license/connect.ts", "shared/license/keys.ts", "shared/privacy/scrub.ts", "shared/release/release.ts", "shared/smile/tune.ts"
   ]
 }

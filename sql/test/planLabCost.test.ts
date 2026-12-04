@@ -49,3 +49,20 @@ describe('the lab cost for this plan', () => {
     expect(rows.every(r => r.lab_cost === '444.40')).toBe(true)
   })
 })
+
+describe('sql/204: the incisal and cervical shades', () => {
+  it('kept on the item (at most 12 characters); a new version carries them with the lab cost', async () => {
+    const b = await makeBoard(db, { id: doctor }, T.clinicId, anna, doctor)
+    await rowsAs(db, { id: doctor }, `update public.treatment_plan_items set shade_incisal = 'A1', shade_cervical = 'A3.5', lab_cost = 10 where plan_id = $1 returning id`, [b.plan])
+    expect(await errorAs(db, { id: doctor }, `update public.treatment_plan_items set shade_incisal = repeat('x', 13) where plan_id = $1`, [b.plan])).toMatch(/check/)
+    await rowsAs(db, { id: doctor }, `select public.present_treatment_plan($1)`, [b.plan])
+    const { rows: snaps } = await db.query<{ data: unknown }>(`select data from public.treatment_plan_snapshots where plan_id = $1`, [b.plan])
+    for (const s of snaps) expect(JSON.stringify(s.data)).not.toMatch(/shade_incisal|shade_cervical/)
+    await rowsAs(db, fresh(doctor), `select public.accept_treatment_plan($1, $2, 'per_visit', null, true)`, [b.plan, b.option])
+    const [{ v2 }] = await rowsAs<{ v2: string }>(db, fresh(doctor), `select public.new_treatment_plan_version($1) as v2`, [b.plan])
+    const { rows } = await db.query<{ i: string; c: string; l: string }>(
+      `select shade_incisal as i, shade_cervical as c, lab_cost::text as l from public.treatment_plan_items where plan_id = $1`, [v2])
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.every(r => r.i === 'A1' && r.c === 'A3.5' && r.l === '10.00')).toBe(true)
+  })
+})

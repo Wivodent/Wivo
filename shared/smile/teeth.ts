@@ -54,6 +54,9 @@ export interface SmileItem {
   restoration: string | null
   /** The item's shade; null with "Decide later" or none set. */
   shade: string | null
+  /** Its incisal and cervical shades (the builder's Incisal and Cervical); null or absent: none. */
+  incisal?: string | null
+  cervical?: string | null
   /** A service ticked "Whitening": its shade is the target for the natural teeth. */
   whitening: boolean
 }
@@ -64,6 +67,9 @@ export interface SmileTooth {
   shown: boolean
   /** The shade it is drawn in (a code of the shade table). */
   shade: string
+  /** The incisal and cervical thirds' shades (codes); null: drawn from the base (bluish-grey at the edge, warmer at the neck). */
+  incisal?: string | null
+  cervical?: string | null
   /** Planned work in this option (After only). */
   planned: boolean
 }
@@ -109,20 +115,28 @@ export function smileTeeth(a: SmileTeethInput): SmileTooth[] {
           : archTeeth(item.arch)
       for (const fdi of on) {
         const t = teeth.get(fdi)
-        if (t) { t.shown = true; t.shade = own ?? after; t.planned = true }
+        if (t) { t.shown = true; t.shade = own ?? after; t.planned = true; thirds(t, item) }
       }
     } else if (own) {
       // A treatment on a tooth that is there, with a shade: the tooth in it. A gap stays a gap.
       for (const fdi of item.teeth) {
         const t = teeth.get(fdi)
-        if (t?.shown) { t.shade = own; t.planned = true }
+        if (t?.shown) { t.shade = own; t.planned = true; thirds(t, item) }
       }
     }
   }
   return [...teeth.values()]
 }
 
+/** The item's incisal and cervical shades on the tooth, when it has them and they are shades the table knows. */
+function thirds(t: SmileTooth, item: SmileItem): void {
+  const inc = shadeCode(item.incisal)
+  const cer = shadeCode(item.cervical)
+  if (inc) t.incisal = inc; else delete t.incisal
+  if (cer) t.cervical = cer; else delete t.cervical
+}
+
 /** A short key of what is drawn: two pictures with the same key are the same picture. */
 export function smileTeethKey(teeth: readonly SmileTooth[]): string {
-  return teeth.map(t => (t.shown ? `${t.fdi}${t.shade}` : `${t.fdi}-`)).join(' ')
+  return teeth.map(t => (t.shown ? `${t.fdi}${t.shade}${t.incisal ? `i${t.incisal}` : ''}${t.cervical ? `c${t.cervical}` : ''}` : `${t.fdi}-`)).join(' ')
 }

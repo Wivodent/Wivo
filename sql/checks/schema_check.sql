@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3927.
+-- Expected rows: 3929.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -540,7 +540,9 @@ with expected(kind, key, def) as (values
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_price_override_check', 'CHECK (((price_override IS NULL) OR (price_override >= (0)::numeric)))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_qty_check', 'CHECK ((qty > (0)::numeric))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_service_id_check', 'CHECK (((char_length(service_id) >= 1) AND (char_length(service_id) <= 200)))'),
+    ('constraint', 'public.treatment_plan_items.treatment_plan_items_shade_cervical_check', 'CHECK (((shade_cervical IS NULL) OR ((char_length(shade_cervical) >= 1) AND (char_length(shade_cervical) <= 12))))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_shade_check', 'CHECK (((shade IS NULL) OR (char_length(shade) <= 40)))'),
+    ('constraint', 'public.treatment_plan_items.treatment_plan_items_shade_incisal_check', 'CHECK (((shade_incisal IS NULL) OR ((char_length(shade_incisal) >= 1) AND (char_length(shade_incisal) <= 12))))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_teeth_check', 'CHECK ((teeth <@ ARRAY[(11)::smallint, (12)::smallint, (13)::smallint, (14)::smallint, (15)::smallint, (16)::smallint, (17)::smallint, (18)::smallint, (21)::smallint, (22)::smallint, (23)::smallint, (24)::smallint, (25)::smallint, (26)::smallint, (27)::smallint, (28)::smallint, (31)::smallint, (32)::smallint, (33)::smallint, (34)::smallint, (35)::smallint, (36)::smallint, (37)::smallint, (38)::smallint, (41)::smallint, (42)::smallint, (43)::smallint, (44)::smallint, (45)::smallint, (46)::smallint, (47)::smallint, (48)::smallint]))'),
     ('constraint', 'public.treatment_plan_items.treatment_plan_items_unit_price_check', 'CHECK ((unit_price >= (0)::numeric))'),
     ('constraint', 'public.treatment_plan_options.treatment_plan_options_discount_amount_check', 'CHECK (((discount_amount IS NULL) OR (discount_amount >= (0)::numeric)))'),
@@ -1359,7 +1361,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.network_session_client(p_session text)', 'security definer, stable, search_path=public, extensions, body md5 a911fca23ce27053b862c09d05abcf0c'),
     ('function', 'public.network_set_client_visibility(p_client uuid, p_can_see jsonb)', 'security definer, volatile, search_path=public, body md5 3c032507a2f6fbd599bb64974128ccc1'),
     ('function', 'public.network_settings_for(p_network_clinic uuid)', 'security definer, stable, search_path=public, body md5 42c91095bcda46fc981ee391dfd4da8d'),
-    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 2c5c13f0d62ad2345a4d88f43c64953a'),
+    ('function', 'public.new_treatment_plan_version(p_plan uuid)', 'security definer, volatile, search_path=public, body md5 1707c9e6bbbaf281b93086082d11bdb4'),
     ('function', 'public.next_invoice_number(p_clinic uuid)', 'security definer, volatile, search_path=public, body md5 816dd25c38acc21077b26cb213c93372'),
     ('function', 'public.next_job_code(p_org uuid, p_at timestamp with time zone)', 'security definer, volatile, search_path=public, body md5 edd9a90e9dff9fd5e3aadec935ca99f8'),
     ('function', 'public.next_stage(p_org uuid, p_stage text)', 'security definer, stable, search_path=public, body md5 60afac2586fd4ae09b4a82dde1f17d13'),

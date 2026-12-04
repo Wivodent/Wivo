@@ -9,9 +9,9 @@ src/renderer/src/assets/smile/faces/<name>.webp: the lower face cropped to a
 square around the mouth, 512 x 512, with the mouth interior (the solid black
 area, max RGB < 40, connected to the mouth's centre) made transparent and
 its edge feathered over about 1.5 px, so the teeth drawn behind show through.
-It also writes src/renderer/src/components/TreatmentPlan/smile/faces.gen.ts:
-each face's mouth opening in the 512 x 512 picture (left, right, the upper
-lip's line at the middle, the lower lip's), which places the teeth.
+Then run scripts/smile-face-data.py: it measures each picture's mouth
+opening and the white of its eyes into faces.json, next to the pictures,
+keeping the calibration (npm run smile:calibrate) already saved there.
 
 The pictures are illustrations made with an image generator (Kevin,
 2026-12-04), shown with the label "AI-generated illustration, not a shade
@@ -29,7 +29,6 @@ from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'src', 'renderer', 'src', 'assets', 'smile', 'faces')
-GEN = os.path.join(ROOT, 'src', 'renderer', 'src', 'components', 'TreatmentPlan', 'smile', 'faces.gen.ts')
 
 SIZE = 512
 # The crop in the 1254 x 1254 source: eyes to chin, the mouth in the lower middle.
@@ -65,10 +64,7 @@ def mouth_hole(a):
 
 def main(src):
     os.makedirs(OUT, exist_ok=True)
-    os.makedirs(os.path.dirname(GEN), exist_ok=True)
     names = sorted(f[:-4] for f in os.listdir(src) if f.endswith('.png'))
-    rows = []
-    scale = SIZE / (CROP[2] - CROP[0])
     for name in names:
         img = Image.open(os.path.join(src, name + '.png')).convert('RGB')
         a = np.asarray(img)
@@ -80,22 +76,7 @@ def main(src):
         alpha = Image.fromarray(255 - np.asarray(m))
         face.putalpha(alpha)
         face.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=80, method=6)
-        ys, xs = np.nonzero(hole)
-        mid = int(round((xs.min() + xs.max()) / 2))
-        col = ys[np.abs(xs - mid) <= 3]
-        px = lambda v, o: round((v - o) * scale, 1)
-        rows.append((name, px(xs.min(), CROP[0]), px(xs.max(), CROP[0]), px(col.min(), CROP[1]), px(col.max(), CROP[1])))
-    with open(GEN, 'w', encoding='utf8', newline='\n') as f:
-        f.write('/**\n * Made by scripts/smile-faces.py: do not edit. Each face\'s mouth opening in\n')
-        f.write(' * its %d x %d picture (src/renderer/src/assets/smile/faces): left and right\n' % (SIZE, SIZE))
-        f.write(' * corners, the upper and the lower lip at the middle.\n */\n')
-        f.write('export const FACE_SIZE = %d\n\n' % SIZE)
-        f.write('export interface FaceMouth { left: number; right: number; top: number; bottom: number }\n\n')
-        f.write('export const FACE_MOUTHS: Record<string, FaceMouth> = {\n')
-        for r in rows:
-            f.write("  '%s': { left: %s, right: %s, top: %s, bottom: %s },\n" % r)
-        f.write('}\n')
-    print('faces', len(rows))
+    print('faces', len(names), '- now run scripts/smile-face-data.py')
 
 
 if __name__ == '__main__':

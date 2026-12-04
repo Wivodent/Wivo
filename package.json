@@ -37,6 +37,7 @@
     "updates:shots": "node scripts/updates-preview-shots.mjs",
     "plan:preview": "vite --config vite.plan-preview.config.ts",
     "plan:shots": "node scripts/plan-preview-shots.mjs",
+    "smile:calibrate": "vite --config vite.smile-calibrate.config.ts",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {

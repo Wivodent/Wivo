@@ -89,3 +89,38 @@ export function shadeLinear(code: string | null | undefined): [number, number, n
 export function shadeHex(code: string | null | undefined): string {
   return '#' + shadeLinear(code).map(v => toSrgbByte(v).toString(16).padStart(2, '0')).join('')
 }
+
+/** A face picture's sclera (the white of the eye), CIELAB D65: measured once per face (scripts/smile-face-data.py). */
+export interface Sclera { L: number; a: number; b: number }
+
+/**
+ * S1 (Kevin, 2026-12-04): each face is calibrated by its sclera, the whitest
+ * thing in the photo. A1 is drawn a little below the sclera's lightness, in
+ * the photo's white balance; every other shade keeps its own distance from
+ * A1 (its Delta L*, a*, b* in the table). So A1 looks as white as the photo
+ * allows, and A4 as much darker than A1 as the tabs are.
+ */
+export const A1_BELOW_SCLERA = 2
+/** A healthy sclera under neutral light: a little pink and warm. The photo's cast is its sclera less this. */
+export const NEUTRAL_SCLERA: Readonly<Sclera> = { L: 85, a: 4, b: 8 }
+/** A face whose eyes could not be measured: the faces' typical sclera. */
+export const DEFAULT_SCLERA: Readonly<Sclera> = { L: 72, a: 8.5, b: 10 }
+/** The white balance moves a shade at most this far in a* and b*. */
+const MAX_CAST = 6
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+/** A shade as drawn on a face: A1 just below the sclera's lightness, the photo's cast added, the table's distances kept. */
+export function faceShadeLab(code: string | null | undefined, sclera?: Sclera | null): Lab {
+  const s = sclera ?? DEFAULT_SCLERA
+  const tab = SHADE_LAB[shadeCode(code) ?? DEFAULT_NATURAL_SHADE]
+  const dL = s.L - A1_BELOW_SCLERA - SHADE_LAB.A1.L
+  const da = clamp(s.a - NEUTRAL_SCLERA.a, -MAX_CAST, MAX_CAST)
+  const db = clamp(s.b - NEUTRAL_SCLERA.b, -MAX_CAST, MAX_CAST)
+  return { L: clamp(tab.L + dL, 5, 98), a: tab.a + da, b: tab.b + db }
+}
+
+/** The incisal third without its own shade: the base a little darker, greyer and bluer (translucent enamel). */
+export const incisalOf = (l: Lab): Lab => ({ L: l.L - 6, a: l.a - 1, b: l.b - 8 })
+/** The cervical third without its own shade: the base a little darker, warmer and more saturated. */
+export const cervicalOf = (l: Lab): Lab => ({ L: l.L - 3, a: l.a + 1.5, b: l.b + 5 })

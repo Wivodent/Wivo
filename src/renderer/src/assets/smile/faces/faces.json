@@ -1,0 +1,685 @@
+{
+  "size": 512,
+  "faces": {
+    "female-40-tone1": {
+      "mouth": {
+        "left": 151,
+        "right": 365,
+        "top": 279,
+        "bottom": 341
+      },
+      "sclera": {
+        "L": 73,
+        "a": 8.1,
+        "b": 7.3
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-40-tone2": {
+      "mouth": {
+        "left": 159,
+        "right": 371,
+        "top": 273,
+        "bottom": 334
+      },
+      "sclera": {
+        "L": 74.6,
+        "a": 6.3,
+        "b": 5
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-40-tone3": {
+      "mouth": {
+        "left": 137,
+        "right": 376,
+        "top": 289,
+        "bottom": 343
+      },
+      "sclera": {
+        "L": 68.2,
+        "a": 6.1,
+        "b": 7.7
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-40-tone4": {
+      "mouth": {
+        "left": 157,
+        "right": 369,
+        "top": 269,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 67.6,
+        "a": 8.9,
+        "b": 8.2
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-40-tone5": {
+      "mouth": {
+        "left": 143,
+        "right": 373,
+        "top": 271,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 65,
+        "a": 9.9,
+        "b": 8.1
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-40-tone6": {
+      "mouth": {
+        "left": 143,
+        "right": 376,
+        "top": 268,
+        "bottom": 336
+      },
+      "sclera": {
+        "L": 70.1,
+        "a": 5.1,
+        "b": 3.3
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone1": {
+      "mouth": {
+        "left": 156,
+        "right": 365,
+        "top": 270,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 77.6,
+        "a": 10.7,
+        "b": 8.3
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone2": {
+      "mouth": {
+        "left": 155,
+        "right": 376,
+        "top": 269,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 69.8,
+        "a": 12,
+        "b": 8.1
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone3": {
+      "mouth": {
+        "left": 154,
+        "right": 368,
+        "top": 269,
+        "bottom": 331
+      },
+      "sclera": {
+        "L": 70.3,
+        "a": 9.7,
+        "b": 9.5
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone4": {
+      "mouth": {
+        "left": 156,
+        "right": 376,
+        "top": 268,
+        "bottom": 332
+      },
+      "sclera": {
+        "L": 66.9,
+        "a": 8,
+        "b": 9.7
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone5": {
+      "mouth": {
+        "left": 145,
+        "right": 373,
+        "top": 267,
+        "bottom": 331
+      },
+      "sclera": {
+        "L": 68.3,
+        "a": 6.5,
+        "b": 6.4
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "female-65-tone6": {
+      "mouth": {
+        "left": 146,
+        "right": 375,
+        "top": 264,
+        "bottom": 331
+      },
+      "sclera": null,
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone1": {
+      "mouth": {
+        "left": 154,
+        "right": 371,
+        "top": 276,
+        "bottom": 338
+      },
+      "sclera": {
+        "L": 74.1,
+        "a": 12.1,
+        "b": 6.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone1-beard": {
+      "mouth": {
+        "left": 148,
+        "right": 376,
+        "top": 276,
+        "bottom": 337
+      },
+      "sclera": {
+        "L": 73.9,
+        "a": 11.9,
+        "b": 7.1
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone2": {
+      "mouth": {
+        "left": 152,
+        "right": 369,
+        "top": 271,
+        "bottom": 338
+      },
+      "sclera": {
+        "L": 72.5,
+        "a": 10.6,
+        "b": 8.1
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone2-beard": {
+      "mouth": {
+        "left": 152,
+        "right": 370,
+        "top": 271,
+        "bottom": 338
+      },
+      "sclera": {
+        "L": 74.6,
+        "a": 9,
+        "b": 10.7
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone3": {
+      "mouth": {
+        "left": 146,
+        "right": 373,
+        "top": 285,
+        "bottom": 341
+      },
+      "sclera": {
+        "L": 75.4,
+        "a": 7.3,
+        "b": 4.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone3-beard": {
+      "mouth": {
+        "left": 146,
+        "right": 368,
+        "top": 286,
+        "bottom": 341
+      },
+      "sclera": {
+        "L": 70.7,
+        "a": 7,
+        "b": 6.4
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone4": {
+      "mouth": {
+        "left": 150,
+        "right": 372,
+        "top": 273,
+        "bottom": 337
+      },
+      "sclera": {
+        "L": 65.7,
+        "a": 9,
+        "b": 7.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone4-beard": {
+      "mouth": {
+        "left": 149,
+        "right": 370,
+        "top": 272,
+        "bottom": 337
+      },
+      "sclera": {
+        "L": 67.4,
+        "a": 8.8,
+        "b": 11
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone5": {
+      "mouth": {
+        "left": 146,
+        "right": 373,
+        "top": 272,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 68.5,
+        "a": 5.5,
+        "b": 10
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone5-beard": {
+      "mouth": {
+        "left": 151,
+        "right": 373,
+        "top": 271,
+        "bottom": 334
+      },
+      "sclera": {
+        "L": 68.1,
+        "a": 9.5,
+        "b": 11.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone6": {
+      "mouth": {
+        "left": 135,
+        "right": 376,
+        "top": 264,
+        "bottom": 328
+      },
+      "sclera": {
+        "L": 68.2,
+        "a": 9,
+        "b": 10.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-40-tone6-beard": {
+      "mouth": {
+        "left": 134,
+        "right": 376,
+        "top": 263,
+        "bottom": 328
+      },
+      "sclera": {
+        "L": 66.1,
+        "a": 9.7,
+        "b": 10.7
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone1": {
+      "mouth": {
+        "left": 148,
+        "right": 372,
+        "top": 268,
+        "bottom": 338
+      },
+      "sclera": {
+        "L": 78,
+        "a": 8,
+        "b": 12.4
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone1-beard": {
+      "mouth": {
+        "left": 148,
+        "right": 367,
+        "top": 267,
+        "bottom": 336
+      },
+      "sclera": {
+        "L": 79,
+        "a": 8.6,
+        "b": 11.3
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone2": {
+      "mouth": {
+        "left": 152,
+        "right": 367,
+        "top": 270,
+        "bottom": 335
+      },
+      "sclera": {
+        "L": 76.8,
+        "a": 8,
+        "b": 11.5
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone2-beard": {
+      "mouth": {
+        "left": 150,
+        "right": 366,
+        "top": 269,
+        "bottom": 334
+      },
+      "sclera": {
+        "L": 74.6,
+        "a": 7.5,
+        "b": 12.6
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone3": {
+      "mouth": {
+        "left": 142,
+        "right": 375,
+        "top": 280,
+        "bottom": 344
+      },
+      "sclera": {
+        "L": 71.7,
+        "a": 8.6,
+        "b": 10.7
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone3-beard": {
+      "mouth": {
+        "left": 146,
+        "right": 374,
+        "top": 279,
+        "bottom": 344
+      },
+      "sclera": {
+        "L": 69.2,
+        "a": 7.8,
+        "b": 11.6
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone4": {
+      "mouth": {
+        "left": 143,
+        "right": 374,
+        "top": 267,
+        "bottom": 334
+      },
+      "sclera": {
+        "L": 73.6,
+        "a": 7.5,
+        "b": 12.6
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone4-beard": {
+      "mouth": {
+        "left": 143,
+        "right": 373,
+        "top": 264,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 74.9,
+        "a": 7.6,
+        "b": 11.9
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone5": {
+      "mouth": {
+        "left": 139,
+        "right": 373,
+        "top": 268,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 75,
+        "a": 9.1,
+        "b": 12.8
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone5-beard": {
+      "mouth": {
+        "left": 138,
+        "right": 373,
+        "top": 267,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 73.9,
+        "a": 8.1,
+        "b": 12.4
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone6": {
+      "mouth": {
+        "left": 141,
+        "right": 376,
+        "top": 266,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 71,
+        "a": 8.1,
+        "b": 11.4
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    },
+    "male-65-tone6-beard": {
+      "mouth": {
+        "left": 141,
+        "right": 375,
+        "top": 266,
+        "bottom": 333
+      },
+      "sclera": {
+        "L": 75.9,
+        "a": 9.4,
+        "b": 11.9
+      },
+      "tune": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "lip": 0
+      }
+    }
+  }
+}

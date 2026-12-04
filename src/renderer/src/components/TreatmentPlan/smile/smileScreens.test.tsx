@@ -14,7 +14,7 @@ import { t } from '@/lib/i18n'
 import { planPdfHtml } from '../planPdf'
 import { SmilePanel, type SmilePanelProps } from './SmilePanel'
 import { smileItemsOf } from './smileItems'
-import { FACE_MOUTHS } from './faces.gen'
+import { FACES } from './faceData'
 
 const src = (f: string) => readFileSync(join(__dirname, f), 'utf8')
 const PNG = 'data:image/png;base64,iVBORw0KGgo='
@@ -90,11 +90,11 @@ describe('the rules in the source', () => {
     }
   })
   it('every face has its mouth, and every mouth its picture', () => {
-    const faces = Object.keys(FACE_MOUTHS)
+    const faces = Object.keys(FACES)
     expect(faces).toHaveLength(36)
     for (const f of faces) {
       readFileSync(join(__dirname, '..', '..', '..', 'assets', 'smile', 'faces', `${f}.webp`))
-      const m = FACE_MOUTHS[f]
+      const m = FACES[f].mouth
       expect(m.right - m.left, f).toBeGreaterThan(150)
       expect(m.bottom - m.top, f).toBeGreaterThan(20)
     }

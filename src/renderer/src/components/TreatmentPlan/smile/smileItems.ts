@@ -18,6 +18,9 @@ export function smileItemsOf(option: OptionDraft | undefined, services: readonly
       mark: plan?.marks ?? 'restoration',
       restoration: item.case_item?.restoration ?? plan?.restoration ?? null,
       shade: item.shade_later ? null : item.shade,
+      // The incisal and cervical thirds (sql/204), when the doctor gave them.
+      incisal: item.shade_later ? null : item.shade_incisal ?? null,
+      cervical: item.shade_later ? null : item.shade_cervical ?? null,
       whitening: !!plan?.valgendus,
     }
   })

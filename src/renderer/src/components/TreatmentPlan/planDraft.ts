@@ -33,6 +33,9 @@ export interface ItemDraft extends PlanItemLike {
    * database before 203. A database without it saves the rest (the save retries without it).
    */
   lab_cost?: number | null
+  /** The incisal and cervical shades as typed (sql/204); absent: read from a database before 204. */
+  shade_incisal?: string | null
+  shade_cervical?: string | null
   sort: number
 }
 
@@ -85,6 +88,9 @@ export interface ItemRow {
   price_override: number | string | null; case_item: CaseItem | null; lab_note: string | null; sort: number
   /** sql/203; absent before it. */
   lab_cost?: number | string | null
+  /** sql/204; absent before it. */
+  shade_incisal?: string | null
+  shade_cervical?: string | null
 }
 
 const newId = (): string => crypto.randomUUID()
@@ -137,7 +143,7 @@ const materialOf = (service: PublicService | undefined, key: string | null): Pla
   key ? service?.raviplaan?.materjalid.find(m => m.key === key) : undefined
 
 /** The case item Add Job takes at the scan visit (release 4), for a treatment that makes lab work. */
-function caseItemOf(item: Pick<ItemDraft, 'id' | 'teeth' | 'shade'>, service: PublicService | undefined, material: PlanMaterial | undefined): CaseItem | null {
+function caseItemOf(item: Pick<ItemDraft, 'id' | 'teeth' | 'shade' | 'shade_incisal' | 'shade_cervical'>, service: PublicService | undefined, material: PlanMaterial | undefined): CaseItem | null {
   const plan = service?.raviplaan
   if (!plan?.restoration || !isRestoration(plan.restoration) || item.teeth.length === 0) return null
   const teeth = csv(item.teeth)
@@ -149,7 +155,13 @@ function caseItemOf(item: Pick<ItemDraft, 'id' | 'teeth' | 'shade'>, service: Pu
     ...(plan.restoration === 'bridge' || plan.restoration === 'implant_bridge' ? { bridge: true } : {}),
     ...(plan.marks === 'implant' ? { implantaadid: teeth } : {}),
     ...(material ? { materjal: material.nimi } : {}),
-    ...(item.shade ? { shade: { base: item.shade } } : {}),
+    ...(item.shade ? {
+      shade: {
+        base: item.shade,
+        ...(item.shade_incisal ? { incisal: item.shade_incisal } : {}),
+        ...(item.shade_cervical ? { cervical: item.shade_cervical } : {}),
+      },
+    } : {}),
   }
 }
 
@@ -204,7 +216,7 @@ export function withFramework(items: readonly ItemDraft[], parent: ItemDraft, se
   const item: ItemDraft = repricedBar({
     ...(old ?? parent), id: old?.id ?? newId(), teeth: [...parent.teeth], arch: parent.arch,
     names: { nimi: bar.nimi, ...(bar.nimed ?? {}) }, material_key: BAR_KEY_PREFIX + bar.key, material_names: null,
-    shade: null, shade_later: false, price_override: null, lab_note: null, lab_cost: null,
+    shade: null, shade_later: false, price_override: null, lab_note: null, lab_cost: null, shade_incisal: null, shade_cervical: null,
     case_item: {
       id: old?.id ?? newId(), too: bar.nimi, hambad: csv(parent.teeth), restoration: parent.case_item?.restoration ?? 'bridge',
       ...(implants ? { implantaadid: implants } : {}), framework: { on: [parent.id] },
@@ -230,7 +242,7 @@ export function newItem(service: PublicService, teeth: readonly number[], arch: 
     id: newId(), service_id: service.id, teeth: [...teeth].sort((a, b) => a - b), arch,
     names: { nimi: service.nimi, ...(service.raviplaan?.nimed ?? {}) },
     material_key: null, material_names: null, made_by: 'in_house', partner_org: null, lab_days: 0, extra_days: 0,
-    shade: null, shade_later: false, unit_price: 0, qty: 1, price_override: null, case_item: null, lab_note: null, lab_cost: null, sort,
+    shade: null, shade_later: false, unit_price: 0, qty: 1, price_override: null, case_item: null, lab_note: null, lab_cost: null, shade_incisal: null, shade_cervical: null, sort,
   }
   return repriced(base, service)
 }
@@ -330,6 +342,8 @@ export function draftFromRows(plan: PlanRow, options: readonly OptionRow[], item
             unit_price: n(i.unit_price), qty: n(i.qty), price_override: nOrNull(i.price_override),
             case_item: i.case_item, lab_note: i.lab_note, sort: i.sort,
             ...(i.lab_cost !== undefined ? { lab_cost: nOrNull(i.lab_cost) } : {}),
+            ...(i.shade_incisal !== undefined ? { shade_incisal: i.shade_incisal } : {}),
+            ...(i.shade_cervical !== undefined ? { shade_cervical: i.shade_cervical } : {}),
           })),
       })),
   }
@@ -355,6 +369,9 @@ export function rowsOfDraft(d: PlanDraft, orgId: string) {
     case_item: it.case_item, lab_note: it.lab_note?.trim() || null, sort: i,
     // Sent when the database has it (read with the plan) or the doctor set one.
     ...(it.lab_cost !== undefined ? { lab_cost: it.lab_cost } : {}),
+    // The incisal and cervical shades (sql/204), none with "Decide later".
+    ...(it.shade_incisal !== undefined ? { shade_incisal: it.shade_later ? null : it.shade_incisal?.trim() || null } : {}),
+    ...(it.shade_cervical !== undefined ? { shade_cervical: it.shade_later ? null : it.shade_cervical?.trim() || null } : {}),
   })))
   return { plan, options, items }
 }

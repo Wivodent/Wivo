@@ -1,24 +1,34 @@
 /**
- * Smile preview v1 (Kevin, 2026-12-04): the one function that makes the
- * smile illustration's picture. Bottom up:
+ * Smile preview (Kevin, 2026-12-04; S1 and S2 the same day): the one
+ * function that makes the smile illustration's picture. Bottom up:
  *
  *   1. the mouth interior: dark, darker in the corners;
  *   2. the teeth: the tooth model Wivo owns (resources/teeth.glb), rendered
- *      off screen by three.js from the front with a perspective camera, one
- *      material per tooth in its shade (shared/smile/shade.ts) over the
- *      model's relief and shadowing, a missing tooth hidden; shaded toward the corners and under the lip;
- *   3. the face: an illustration with the mouth cut out (feathered 1-2 px by
- *      scripts/smile-faces.py), drawn over everything;
- *   4. the label, stamped inside the picture, so a screenshot or a forwarded
+ *      off screen by three.js from the front, antialiased and oversampled:
+ *      - enamel: a physical material with a clear coat and low roughness, a
+ *        neutral studio environment for reflections and a key light from
+ *        above the front, so each tooth carries a visible highlight;
+ *      - colour: each face calibrated by its sclera (faceShadeLab: A1 just
+ *        below the eyes' white, in the photo's white balance; every shade
+ *        its own distance from A1); the incisal third a little translucent
+ *        and bluish-grey, the cervical third warmer (the item's Incisal and
+ *        Cervical shades when it has them); the teeth darker toward the back
+ *        (the buccal corridor);
+ *   3. the shadows, on the teeth only: soft occlusion between the teeth (from
+ *      their own outline), a soft shadow under the upper lip;
+ *   4. a very light blur and grain, so the teeth are as soft as the photo;
+ *   5. the face: an illustration with the mouth cut out, over everything;
+ *   6. the label, stamped inside the picture, so a screenshot or a forwarded
  *      PDF page still carries it.
  *
- * It returns a PNG data URL: the builder, the option cards and the PDF use
- * the same picture.
+ * The teeth sit by each face's own mouth box and its calibration
+ * (faceData.ts, faces.json). It returns a PNG data URL: the builder, the
+ * option cards and the PDF use the same picture.
  *
- * The model's frame (Kevin): x across (the patient's right is -x), y up, z
- * toward the viewer, 1 unit about a central incisor's width. The face's mouth
- * opening (faces.gen.ts) is 4.7 units wide, and its upper lip at the middle
- * is at y 0.62, so the teeth fit every face with a scale and a move.
+ * The model's frame: x across (the patient's right is -x; x 0 the midline
+ * between 11 and 21), y up, z toward the viewer, 1 unit about a central
+ * incisor's width. The mouth opening is MOUTH_UNITS wide, its upper lip at
+ * the middle at UPPER_LIP_Y.
  *
  * Packaged builds run from file://, where an image from a file URL would
  * taint the canvas: the faces come inlined as data URLs (a lazy chunk each),
@@ -27,10 +37,12 @@
  */
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { faceName, shadeLinear, type SmileFace, type SmileTooth } from '@shared/smile'
+import { cervicalOf, faceName, faceShadeLab, incisalOf, labToLinear, type Lab, type Sclera, type SmileFace, type SmileTooth } from '@shared/smile'
 import { sharedModel } from '../../teeth/teethModel'
 import { parseToothName } from '../../teeth/odontogram3dCore'
-import { FACE_MOUTHS, FACE_SIZE } from './faces.gen'
+import { FACES, FACE_SIZE, type FaceData, type FaceTune } from './faceData'
+
+export { FACE_SIZE }
 
 /** The face's mouth opening, in model units. */
 export const MOUTH_UNITS = 4.7
@@ -40,18 +52,22 @@ export const UPPER_LIP_Y = 0.62
 const FRONT_Z = 3.0
 const FOV = 18
 /** The teeth are rendered this much larger than the picture, then scaled down (smoother edges). */
-const OVERSAMPLE = 1.5
+const OVERSAMPLE = 2
+/** The light's strength: set so a front-facing A1 comes out at its calibrated lightness (checked by eye and by measure). */
+const EXPOSURE = 0.55
+/** The clinical crown's height in model units, upper and lower: the thirds are of it. */
+const CROWN = { upper: 1.25, lower: 1.0 }
 
 export class SmileUnavailable extends Error {}
 
 // Data URLs (config/dataUrl.ts): a face from a file:// URL would taint the canvas in the packaged app.
-const FACES = import.meta.glob('../../../assets/smile/faces/*.webp', { query: '?dataurl', import: 'default' }) as Record<string, () => Promise<string>>
+const FACE_FILES = import.meta.glob('../../../assets/smile/faces/*.webp', { query: '?dataurl', import: 'default' }) as Record<string, () => Promise<string>>
 
 const faceImages = new Map<string, Promise<HTMLImageElement>>()
 function faceImage(name: string): Promise<HTMLImageElement> {
   let p = faceImages.get(name)
   if (!p) {
-    const load = Object.entries(FACES).find(([path]) => path.endsWith(`/${name}.webp`))?.[1]
+    const load = Object.entries(FACE_FILES).find(([path]) => path.endsWith(`/${name}.webp`))?.[1]
     if (!load) return Promise.reject(new SmileUnavailable(`no face ${name}`))
     p = load().then(async url => {
       const img = new Image()
@@ -67,14 +83,53 @@ function faceImage(name: string): Promise<HTMLImageElement> {
   return p
 }
 
+/** Per vertex, fixed for the model: where it is on its crown (0 the incisal edge, 1 the neck) and how far back (0..1, 1 the front). */
+interface ToothGeo { third: Float32Array; front: Float32Array; colors: THREE.BufferAttribute }
+
 interface Stage {
   renderer: THREE.WebGLRenderer
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
-  teeth: Map<number, THREE.Mesh>
+  teeth: Map<number, { mesh: THREE.Mesh; geo: ToothGeo }>
 }
 
 let stage: Promise<Stage> | null = null
+
+const smooth = (e0: number, e1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
+  return t * t * (3 - 2 * t)
+}
+
+function toothGeo(mesh: THREE.Mesh, fdi: number): ToothGeo {
+  // Its own geometry: the 3D chart shares the model's, and must not get these colours.
+  mesh.geometry = mesh.geometry.clone()
+  mesh.updateWorldMatrix(true, false)
+  const pos = mesh.geometry.getAttribute('position')
+  const n = pos.count
+  const v = new THREE.Vector3()
+  const ys = new Float32Array(n)
+  const zs = new Float32Array(n)
+  let lo = Infinity
+  let hi = -Infinity
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+    ys[i] = v.y
+    zs[i] = v.z
+    lo = Math.min(lo, v.y)
+    hi = Math.max(hi, v.y)
+  }
+  const upper = Math.floor(fdi / 10) <= 2
+  const third = new Float32Array(n)
+  const front = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    third[i] = upper ? Math.min(1, (ys[i] - lo) / CROWN.upper) : Math.min(1, (hi - ys[i]) / CROWN.lower)
+    // The buccal corridor: the teeth further back are darker.
+    front[i] = 0.42 + 0.58 * smooth(-1.6, 2.8, zs[i])
+  }
+  const colors = new THREE.BufferAttribute(new Float32Array(n * 4), 4)
+  mesh.geometry.setAttribute('color', colors)
+  return { third, front, colors }
+}
 
 function makeStage(): Promise<Stage> {
   stage ??= (async () => {
@@ -89,34 +144,36 @@ function makeStage(): Promise<Stage> {
     renderer.setPixelRatio(1)
     renderer.setClearColor(0x000000, 0)
     renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 1.15
+    renderer.toneMappingExposure = EXPOSURE
     renderer.outputColorSpace = THREE.SRGBColorSpace
     const scene = new THREE.Scene()
+    // A neutral studio for the reflections in the clear coat.
     const pmrem = new THREE.PMREMGenerator(renderer)
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-    // Light from the front and above, as a face is lit; a little fill from below.
-    const key = new THREE.DirectionalLight(0xffffff, 1.6)
-    key.position.set(0.5, 4, 10)
-    const fill = new THREE.DirectionalLight(0xfff4e8, 0.35)
+    // The key light from above the front, as a face is lit: it puts the highlight on each tooth. A little fill from below.
+    const key = new THREE.DirectionalLight(0xffffff, 3)
+    key.position.set(0.5, 1.8, 9)
+    const fill = new THREE.DirectionalLight(0xfff4e8, 0.3)
     fill.position.set(0, -3, 8)
     scene.add(key, fill)
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100)
     const root = model.clone(true)
-    const teeth = new Map<number, THREE.Mesh>()
+    root.updateMatrixWorld(true)
+    const teeth = new Map<number, { mesh: THREE.Mesh; geo: ToothGeo }>()
     root.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return
-      const mat = (o.material as THREE.MeshStandardMaterial).clone()
-      o.material = mat
+      const was = o.material as THREE.MeshStandardMaterial
       const fdi = parseToothName(o.name)
-      if (fdi !== null) {
-        teeth.set(fdi, o)
-        // The shade is the tooth's colour: the model's own colour texture goes,
-        // its relief (normal map) and its shadowing (occlusion) stay.
-        mat.map = null
-        // Enamel is no metal: the model's metal channel would darken every shade.
-        mat.metalnessMap = null
-        mat.metalness = 0
-      }
+      if (fdi === null) { o.material = was.clone(); return }
+      // Enamel: the model's colour, metal and roughness maps go (they made it matte); its relief and occlusion stay.
+      o.material = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, vertexColors: true, transparent: true,
+        normalMap: was.normalMap ?? null, normalScale: was.normalScale?.clone() ?? new THREE.Vector2(1, 1),
+        aoMap: was.aoMap ?? null, aoMapIntensity: 0.85,
+        metalness: 0, roughness: 0.32, ior: 1.62, specularIntensity: 1,
+        clearcoat: 1, clearcoatRoughness: 0.2, envMapIntensity: 0.8,
+      })
+      teeth.set(fdi, { mesh: o, geo: toothGeo(o, fdi) })
     })
     scene.add(root)
     return { renderer, scene, camera, teeth }
@@ -132,17 +189,55 @@ export interface SmileRequest {
   size: number
   /** The label stamped inside the picture. */
   stamp: string
+  /** DEV ONLY (the calibration screen): this tune instead of the face's saved one. */
+  tune?: FaceTune
 }
 
-/** Where the face's mouth puts the model: pixels per unit, and the pixel of the model's x 0 and the lip's line. */
-export function fitOf(name: string): { scale: number; cx: number; lipY: number } {
-  const m = FACE_MOUTHS[name]
-  if (!m) throw new SmileUnavailable(`no mouth for ${name}`)
-  return { scale: (m.right - m.left) / MOUTH_UNITS, cx: (m.left + m.right) / 2, lipY: m.top }
+export function faceDataOf(name: string): FaceData {
+  const d = FACES[name]
+  if (!d) throw new SmileUnavailable(`no data for ${name}`)
+  return d
 }
 
-function renderTeeth(s: Stage, name: string, teeth: readonly SmileTooth[], px: number): HTMLCanvasElement {
-  const { scale, cx, lipY } = fitOf(name)
+/**
+ * Where the face's mouth puts the model: pixels per unit, the pixel of the
+ * model's x 0, the pixel the model's lip line is put at, and the lip line
+ * itself (where the shadow under the upper lip starts).
+ */
+export function fitOf(name: string, tune?: FaceTune): { scale: number; cx: number; lipY: number; lipLine: number } {
+  const d = faceDataOf(name)
+  const t = tune ?? d.tune
+  const m = d.mouth
+  const lipLine = m.top + t.lip
+  return { scale: ((m.right - m.left) / MOUTH_UNITS) * t.scale, cx: (m.left + m.right) / 2 + t.x, lipY: lipLine + t.y, lipLine }
+}
+
+/** Linear RGB of a Lab colour. */
+const lin = (l: Lab): [number, number, number] => labToLinear(l)
+
+function paintTooth(geo: ToothGeo, t: SmileTooth, sclera: Sclera | null): void {
+  const baseLab = faceShadeLab(t.shade, sclera)
+  const base = lin(baseLab)
+  const inc = lin(t.incisal ? faceShadeLab(t.incisal, sclera) : incisalOf(baseLab))
+  const cer = lin(t.cervical ? faceShadeLab(t.cervical, sclera) : cervicalOf(baseLab))
+  const c = geo.colors.array as Float32Array
+  for (let i = 0; i < geo.third.length; i++) {
+    const th = geo.third[i]
+    const toInc = 1 - smooth(0, 0.36, th)
+    const toCer = smooth(0.6, 1, th)
+    const f = geo.front[i]
+    for (let k = 0; k < 3; k++) {
+      const mid = base[k] + (inc[k] - base[k]) * toInc
+      c[i * 4 + k] = (mid + (cer[k] - mid) * toCer) * f
+    }
+    // The incisal edge a little translucent: the dark mouth shows through it.
+    c[i * 4 + 3] = 1 - 0.14 * (1 - smooth(0, 0.22, th))
+  }
+  geo.colors.needsUpdate = true
+}
+
+function renderTeeth(s: Stage, name: string, teeth: readonly SmileTooth[], px: number, tune?: FaceTune): HTMLCanvasElement {
+  const { scale, cx, lipY } = fitOf(name, tune)
   const units = FACE_SIZE / scale
   const half = FACE_SIZE / 2
   const x = (half - cx) / scale
@@ -154,17 +249,67 @@ function renderTeeth(s: Stage, name: string, teeth: readonly SmileTooth[], px: n
   s.camera.far = dist + 12
   s.camera.updateProjectionMatrix()
 
+  const sclera = faceDataOf(name).sclera
   const byFdi = new Map(teeth.map(t => [t.fdi, t]))
-  for (const [fdi, mesh] of s.teeth) {
+  for (const [fdi, { mesh, geo }] of s.teeth) {
     const t = byFdi.get(fdi)
     mesh.visible = !!t?.shown
-    if (!t?.shown) continue
-    const c = shadeLinear(t.shade)
-    ;(mesh.material as THREE.MeshStandardMaterial).color.setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace)
+    if (t?.shown) paintTooth(geo, t, sclera)
   }
   s.renderer.setSize(px, px, false)
   s.renderer.render(s.scene, s.camera)
   return s.renderer.domElement
+}
+
+/** A small, fixed random sequence (the same picture for the same teeth: the grain does not flicker between renders). */
+function grainOf(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * The shadows on the teeth only, then the grain: soft occlusion where a tooth
+ * meets its neighbour or the dark (from the teeth's own outline, blurred), the
+ * shadow under the upper lip, a little more dark toward the corners.
+ */
+function shade(layer: HTMLCanvasElement, fit: { cx: number; lipLine: number }, mouth: { left: number; right: number; top: number; bottom: number }, seed: number): void {
+  const n = FACE_SIZE
+  const lc = layer.getContext('2d')!
+  const blurred = document.createElement('canvas')
+  blurred.width = n
+  blurred.height = n
+  const bc = blurred.getContext('2d')!
+  bc.filter = 'blur(2.5px)'
+  bc.drawImage(layer, 0, 0)
+  const img = lc.getImageData(0, 0, n, n)
+  const around = bc.getImageData(0, 0, n, n).data
+  const d = img.data
+  const h = mouth.bottom - mouth.top
+  const halfW = (mouth.right - mouth.left) / 2
+  const lipDepth = Math.max(6, h * 0.24)
+  const rand = grainOf(seed)
+  for (let y = 0; y < n; y++) {
+    const underLip = y >= fit.lipLine - 2 ? 1 - 0.5 * (1 - smooth(fit.lipLine - 2, fit.lipLine + lipDepth, y)) : 0.5
+    for (let x = 0; x < n; x++) {
+      const i = (y * n + x) * 4
+      if (d[i + 3] === 0) continue
+      // Occlusion: how much of the surroundings is not tooth (between the teeth, at the edges).
+      const occ = 1 - 0.55 * (1 - around[i + 3] / 255)
+      const corner = 1 - 0.3 * smooth(0.5, 1, Math.abs(x - fit.cx) / halfW)
+      const k = occ * underLip * corner
+      const g = (rand() - 0.5) * 5
+      d[i] = Math.min(255, Math.max(0, d[i] * k + g))
+      d[i + 1] = Math.min(255, Math.max(0, d[i + 1] * k + g))
+      d[i + 2] = Math.min(255, Math.max(0, d[i + 2] * k + g))
+    }
+  }
+  lc.putImageData(img, 0, 0)
 }
 
 let queue: Promise<unknown> = Promise.resolve()
@@ -176,10 +321,17 @@ export function renderSmile(r: SmileRequest): Promise<string> {
   return run
 }
 
+const seedOf = (s: string): number => {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return h >>> 0
+}
+
 async function draw(r: SmileRequest): Promise<string> {
   const name = faceName(r.face)
   const [s, face] = await Promise.all([makeStage(), faceImage(name)])
-  const m = FACE_MOUTHS[name]
+  const m = faceDataOf(name).mouth
+  const fit = fitOf(name, r.tune)
   const k = r.size / FACE_SIZE
   const out = document.createElement('canvas')
   out.width = r.size
@@ -200,35 +352,26 @@ async function draw(r: SmileRequest): Promise<string> {
   ctx.fillStyle = inside
   ctx.fillRect(m.left - 6, m.top - 6, w + 12, h + 12)
 
-  // 2. The teeth, then their shading (on the teeth only).
-  const teeth = renderTeeth(s, name, r.teeth, Math.round(FACE_SIZE * OVERSAMPLE))
+  // 2. The teeth, oversampled, scaled down with a very light blur (the photo's softness).
+  const teeth = renderTeeth(s, name, r.teeth, Math.round(FACE_SIZE * OVERSAMPLE), r.tune)
   const layer = document.createElement('canvas')
   layer.width = FACE_SIZE
   layer.height = FACE_SIZE
-  const lc = layer.getContext('2d')
+  const lc = layer.getContext('2d', { willReadFrequently: true })
   if (!lc) throw new SmileUnavailable('no 2D canvas')
+  lc.imageSmoothingQuality = 'high'
+  lc.filter = 'blur(0.35px)'
   lc.drawImage(teeth, 0, 0, FACE_SIZE, FACE_SIZE)
-  lc.globalCompositeOperation = 'source-atop'
-  const corners = lc.createLinearGradient(m.left, 0, m.right, 0)
-  corners.addColorStop(0, 'rgba(18,6,6,0.78)')
-  corners.addColorStop(0.2, 'rgba(18,6,6,0.32)')
-  corners.addColorStop(0.36, 'rgba(18,6,6,0)')
-  corners.addColorStop(0.64, 'rgba(18,6,6,0)')
-  corners.addColorStop(0.8, 'rgba(18,6,6,0.32)')
-  corners.addColorStop(1, 'rgba(18,6,6,0.78)')
-  lc.fillStyle = corners
-  lc.fillRect(0, 0, FACE_SIZE, FACE_SIZE)
-  const lip = lc.createLinearGradient(0, m.top, 0, m.top + h * 0.22)
-  lip.addColorStop(0, 'rgba(30,10,10,0.38)')
-  lip.addColorStop(1, 'rgba(30,10,10,0)')
-  lc.fillStyle = lip
-  lc.fillRect(0, m.top - 4, FACE_SIZE, h * 0.22 + 4)
+  lc.filter = 'none'
+
+  // 3 and 4. The shadows on the teeth, and the grain.
+  shade(layer, fit, m, seedOf(name + r.teeth.map(t => `${t.fdi}${t.shown ? t.shade : '-'}`).join('')))
   ctx.drawImage(layer, 0, 0)
 
-  // 3. The face over everything: only the mouth opening shows what is behind.
+  // 5. The face over everything: only the mouth opening shows what is behind.
   ctx.drawImage(face, 0, 0, FACE_SIZE, FACE_SIZE)
 
-  // 4. The label, inside the picture.
+  // 6. The label, inside the picture.
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   const fs = Math.max(10, Math.round(r.size * 0.026))
   ctx.font = `600 ${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`

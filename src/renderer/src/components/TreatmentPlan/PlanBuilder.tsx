@@ -951,8 +951,8 @@ function ItemCard({ item, service, canWrite, partnerName, bar, partners, onFrame
             {t('plan.shadeLater')}
           </label>
           {!item.shade_later && canWrite && (
-            <ShadeField value={item.shade ? { base: item.shade } : undefined}
-              onChange={sh => onChange(i => repriced({ ...i, shade: sh.base ?? null }, service))} />
+            <ShadeField value={item.shade ? { base: item.shade, incisal: item.shade_incisal ?? undefined, cervical: item.shade_cervical ?? undefined } : undefined}
+              onChange={sh => onChange(i => repriced({ ...i, shade: sh.base ?? null, shade_incisal: sh.incisal ?? null, shade_cervical: sh.cervical ?? null }, service))} />
           )}
           {!canWrite && item.shade && <p className="text-sm">{item.shade}</p>}
         </div>

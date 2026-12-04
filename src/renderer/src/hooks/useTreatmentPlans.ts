@@ -84,10 +84,11 @@ export function usePatientPlans(patientId: string, enabled = true) {
       const askItems = (cols: string) => supabase.from('treatment_plan_items').select(cols).in('plan_id', ids)
       let [options, items] = await Promise.all([
         askOptions(OPTION_COLUMNS + ', discount_reason'),
-        askItems(ITEM_COLUMNS + ', lab_cost'),
+        askItems(ITEM_COLUMNS + ', lab_cost, shade_incisal, shade_cervical'),
       ])
-      // Before sql/199 there is no discount reason; before sql/203 no lab cost of the plan's own.
+      // Before sql/199 there is no discount reason; before sql/203 no lab cost of the plan's own; before 204 no incisal or cervical shade.
       if (noColumn(options.error)) options = await askOptions(OPTION_COLUMNS)
+      if (noColumn(items.error)) items = await askItems(ITEM_COLUMNS + ', lab_cost')
       if (noColumn(items.error)) items = await askItems(ITEM_COLUMNS)
       if (options.error) throw options.error
       if (items.error) throw items.error
@@ -129,8 +130,10 @@ export function useSavePlanDraft() {
       }
       if (items.length) {
         let i = await supabase.from('treatment_plan_items').upsert(items, { onConflict: 'id' })
-        // A database before sql/203: everything but the plan's own lab cost.
-        if (noColumn(i.error)) i = await supabase.from('treatment_plan_items').upsert(items.map(({ lab_cost: _l, ...rest }) => rest), { onConflict: 'id' })
+        // A database before sql/204, or 203: everything else.
+        const before204 = items.map(({ shade_incisal: _i, shade_cervical: _c, ...rest }) => rest)
+        if (noColumn(i.error)) i = await supabase.from('treatment_plan_items').upsert(before204, { onConflict: 'id' })
+        if (noColumn(i.error)) i = await supabase.from('treatment_plan_items').upsert(before204.map(({ lab_cost: _l, ...rest }) => rest), { onConflict: 'id' })
         if (i.error) throw i.error
       }
       const keptItems = new Set(items.map(i => i.id))

@@ -4,6 +4,7 @@ import { PLAN_LANGS } from '../portal/publicService'
 import {
   DEFAULT_NATURAL_SHADE, SHADE_LAB, SMILE_TEXT, faceDefault, faceName, faceOf, labToLinear, parseFace, shadeCode, shadeHex,
   smileTeeth, smileTeethKey, toSrgbByte, type SmileItem,
+  A1_BELOW_SCLERA, DEFAULT_SCLERA, NEUTRAL_SCLERA, cervicalOf, faceShadeLab, incisalOf,
 } from '.'
 
 const item = (more: Partial<SmileItem>): SmileItem => ({ teeth: [], arch: null, mark: 'restoration', restoration: 'crown', shade: null, whitening: false, ...more })
@@ -138,5 +139,37 @@ describe('the patient\'s words', () => {
       expect(forbiddenWords(label), l).not.toEqual([])
       for (const [k, v] of Object.entries(rest)) expect(forbiddenWords(v), `${l}.${k}`).toEqual([])
     }
+  })
+})
+
+describe('S1: each face calibrated by its sclera', () => {
+  const sclera = { L: 70, a: 7, b: 10 }
+  it('A1 is drawn just below the sclera, in the photo’s white balance; every shade keeps its distance from A1', () => {
+    const a1 = faceShadeLab('A1', sclera)
+    expect(a1.L).toBe(sclera.L - A1_BELOW_SCLERA)
+    expect(a1.a - SHADE_LAB.A1.a).toBeCloseTo(sclera.a - NEUTRAL_SCLERA.a)
+    expect(a1.b - SHADE_LAB.A1.b).toBeCloseTo(sclera.b - NEUTRAL_SCLERA.b)
+    for (const code of ['A2', 'A3', 'A4', 'B1', 'C4', 'BL2']) {
+      const d = faceShadeLab(code, sclera)
+      expect(d.L - a1.L, code).toBeCloseTo(SHADE_LAB[code].L - SHADE_LAB.A1.L)
+      expect(d.b - a1.b, code).toBeCloseTo(SHADE_LAB[code].b - SHADE_LAB.A1.b)
+    }
+  })
+  it('a strong cast moves a shade at most 6 in a* and b*; no sclera: the typical one', () => {
+    const cast = faceShadeLab('A1', { L: 70, a: 40, b: -40 })
+    expect(cast.a).toBe(SHADE_LAB.A1.a + 6)
+    expect(cast.b).toBe(SHADE_LAB.A1.b - 6)
+    expect(faceShadeLab('A1', null)).toEqual(faceShadeLab('A1', DEFAULT_SCLERA))
+  })
+  it('without their own shades the incisal third is darker and bluer, the cervical warmer', () => {
+    const base = faceShadeLab('A2', sclera)
+    expect(incisalOf(base).b).toBeLessThan(base.b)
+    expect(cervicalOf(base).b).toBeGreaterThan(base.b)
+  })
+  it('an item’s incisal and cervical shades reach its teeth and the picture’s key', () => {
+    const after = smileTeeth({ view: 'after', missingToday: [], natural: null, items: [item({ teeth: [11], shade: 'A2', incisal: 'A1', cervical: 'A3.5' })] })
+    expect(at(after, 11)).toMatchObject({ shade: 'A2', incisal: 'A1', cervical: 'A3.5' })
+    const plain = smileTeeth({ view: 'after', missingToday: [], natural: null, items: [item({ teeth: [11], shade: 'A2' })] })
+    expect(smileTeethKey(after)).not.toBe(smileTeethKey(plain))
   })
 })
