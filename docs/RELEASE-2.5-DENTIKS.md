@@ -329,3 +329,45 @@ English.
 
 The Latvian and Russian texts of the app itself are machine-drafted (2.5);
 docs/TRANSLATIONS-TO-REVIEW.md lists every one, patient-facing first.
+
+## 11. Legal texts
+
+**The pages exist.** `/network/terms` and `/network/privacy`
+(`LEGAL_PATHS` in src/renderer/src/lib/legal.ts, shown by the Network app's
+`LegalPage`; the site's `_redirects` sends every path to the app, so both
+addresses open directly). They show **docs/legal/network-terms.md** and
+**network-privacy.md**, in English only (other languages say a translation
+is coming).
+
+**They are drafts.** `LEGAL_PUBLISHED = false` and `TERMS_VERSION =
+'2026-11-draft'`, as in 2.4.2: both pages carry a **Draft** banner, and an
+account accepts the draft version. legal.test.ts refuses
+`LEGAL_PUBLISHED = true` while a text has a placeholder or its draft line.
+2.5 changes neither; it edits the texts (both pages show the new wording).
+
+Every text in docs/legal still says "DRAFT – pending legal review":
+
+| Text | What it is | Waiting for |
+|---|---|---|
+| `network-terms.md` | Wivo Network's Terms of Use (the page) | the lawyer; `[EFFECTIVE DATE]` |
+| `network-privacy.md` | Wivo Network's Privacy Notice (the page) | the lawyer; `[EFFECTIVE DATE]` |
+| `network-connection-terms.md` | terms between two connected clinics | the lawyer; `[EFFECTIVE DATE]`, 15 × `[LAWYER]` |
+| `clinic-dpa.md` | the data processing agreement with a clinic | the lawyer; clinic name, address, registry code, `[EFFECTIVE DATE]`, 4 × `[LAWYER]` |
+| `DATA-MAP.md` | what personal data is where (for the lawyer) | the lawyer's review |
+| `QUESTIONS-FOR-LAWYER.md` | the questions | **6 open:** roles in patient data; Wivo's role towards the clinic; retention after a connection ends; the liability cap (500 €); the language of the texts; the final review of all four |
+| `Wivo-Network-legal-drafts.docx` | the same four texts, for the lawyer | as above |
+
+The company's own details (name, registry code, address, contact e-mail,
+court, retention periods) are still placeholders in the questions file.
+
+**Also waiting for the lawyer, and not in 2.5** (docs/ROADMAP-2.5.md):
+the refund rule for online booking fees (C4: 2.5 counts a fee towards the
+first payment; it takes no money); a drawn signature on a treatment plan
+(not in v1: a plan is accepted with the patient, 197); the patient's own
+photo in the smile preview (2.5 draws a face, no photo); Latvian medical
+record rules, if Wivo replaces Dentas (T1); the partnership questions Q3–Q6
+before the first real shared job. The wording of a plan's deposit invoice
+waits for the accountant.
+
+None of this blocks 2.5 for Dentiks: it ships with the Draft banner, as
+2.4.2 does.
