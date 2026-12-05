@@ -6,6 +6,65 @@ has been done on the test copy (at 205), and is rehearsed first on a fresh
 169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
 been run on Dentiks.
 
+## Release blockers
+
+2.5.0 does not ship to Dentiks until every box is ticked.
+
+**Before the evening**
+
+- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–205 on a
+      fresh 169 project, every check ok, schema / trigger / orphan checks
+      empty, the four functions deployed, the app tried against it. **Each
+      file's time is written down**, 179 above all, and the evening is
+      planned from them (part 3).
+- [ ] `sql/test/upgradeFrom169.test.ts` and the whole `npm test` pass on the
+      commit to be released.
+- [ ] **The health-notes check (2b) has been run on Dentiks and gone through
+      with Gary:** every `LOSES` row either made a doctor before 179 or
+      noted for a Health notes grant after it.
+- [ ] **Gary knows who gets treatment plans** (2c), and that the reception
+      no longer sees health notes.
+- [ ] **The backup:** the newest backup's time is known, and the decision on
+      point-in-time recovery for the window is made (2d).
+- [ ] **The licence with `treatment_plans`** is signed and ready (2e); it is
+      published only after the database.
+- [ ] **The "Set up database updates" button** (part 8): decided. Either Gary
+      is told not to press it, or the button is hidden in 2.5.0.
+- [ ] **A native speaker has checked at least the patient-facing Latvian and
+      Russian** (docs/TRANSLATIONS-TO-REVIEW.md: plan, Present mode, the
+      tablet screen, PDF, smile, patient price list, kiosk; and the "words
+      to decide first"). The rest of the interface may follow in 2.5.x.
+- [ ] Gary has agreed the evening, and nobody works from 20:00.
+
+**On the evening, in this order** (part 3)
+
+- [ ] Dentiks at 205: every migration and every check ok; schema, trigger
+      and orphan checks empty; `wivo-step-due-reminders` in `cron.job`.
+- [ ] The four Edge Functions deployed (part 5); `wivo-update` not.
+- [ ] Only then `testing` pushed, with the **version bump to 2.5.0 as its last
+      commit** (app.wivodent.com builds from it).
+- [ ] The licence published; the release built, signed and published,
+      **without** `--min-version`.
+- [ ] `riga` moved to the release's commit **after** the release is published.
+- [ ] One Dentiks desktop updated and the test list's first items passed.
+
+**After**
+
+- [ ] The minimum version raised to 2.5.0 **only after one machine has
+      installed 2.5.0** and passed the test list (part 7).
+
+**Known, and not blocking**
+
+- The Network legal texts are drafts waiting for the lawyer; the pages keep
+  their Draft banner, as in 2.4.2 (part 11).
+- Latvian is not an app language yet (needs a migration, ROADMAP-2.5 L2):
+  the patient's plan, PDF, screen and smile label are in Latvian; the staff
+  interface is en / et / ru.
+- Electron 32 is out of support; the upgrade is its own release after 2.5
+  (docs/NPM-AUDIT-2.5.md). 53 npm audit findings remain, each with its
+  reason there.
+- Database updates (adoption) are not part of 2.5 (part 8).
+
 ---
 
 ## 1. Where Dentiks is now: 169
