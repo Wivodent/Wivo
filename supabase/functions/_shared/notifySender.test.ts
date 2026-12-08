@@ -26,6 +26,8 @@ function harness(opts: {
   const pushed: string[] = []
   const messages: ({ keys: { p256dh: string; auth: string }; text: string } | null)[] = []
   const mailed: { to: string; subject: string }[] = []
+  /** Each e-mail's plain text, by the address it went to. */
+  const texts: { to: string; text?: string }[] = []
   const warnings: string[] = []
   const signedWith: { publicKey: string; subject: string }[] = []
   const deps: SenderDeps = {
@@ -40,9 +42,10 @@ function harness(opts: {
       return { data: [], error: null }
     },
     fetch: async (_url, init) => {
-      const body = JSON.parse(init.body) as { to: string; subject: string }
+      const body = JSON.parse(init.body) as { to: string; subject: string; text?: string }
       const answer = opts.resend?.(mailed.length) ?? { status: 200, body: '' }
       mailed.push({ to: body.to, subject: body.subject })
+      texts.push({ to: body.to, text: body.text })
       return { ok: answer.status < 300, status: answer.status, text: async () => answer.body }
     },
     signingKey: async () => ({}) as CryptoKey,
@@ -50,7 +53,7 @@ function harness(opts: {
     warn: m => warnings.push(m),
   }
   const called = (fn: string) => calls.filter(c => c.fn === fn)
-  return { deps, calls, called, pushed, messages, mailed, warnings, signedWith }
+  return { deps, calls, called, pushed, messages, mailed, texts, warnings, signedWith }
 }
 
 const phone = (n: string, sub = 's1') => ({ notification_id: n, subscription_id: sub, endpoint: `https://web.push.apple.com/${sub}` })
@@ -315,5 +318,24 @@ describe('the push keys made inside the project (sql/171)', () => {
     const h = harness({ env: VAPID, pending: [phone('n1')], rpcError: 'wivo_push_keys' })
     await runSender(h.deps, false)
     expect(h.signedWith).toEqual([{ publicKey: 'pub', subject: 'mailto:ops@test.invalid' }])
+  })
+})
+
+describe('a bug report, mailed to Wivo (SECURITY-REVIEW-2026-12 M6)', () => {
+  it('the description and the errors are scrubbed again: an older desktop sent them as typed', async () => {
+    const h = harness({
+      env: { ...EMAIL, BUG_REPORT_TO: 'bugs@test.invalid' },
+      bugs: [{
+        id: 'b1', org_name: 'Dentiks', app_version: '2.4.2', screen: 'patients', has_screenshot: false, created_at: '2026-12-08T06:30:00Z',
+        message: 'The card of mari@example.com, +371 2612 3456, 010190-12345 will not open',
+        recent_errors: [{ at: '2026-12-08T06:29:00Z', message: 'duplicate for kati@example.com 49001010000', stack: 'at save (x.ts:1:2)' }],
+      }],
+    })
+    await runSender(h.deps, false)
+    const mail = h.texts.find(m => m.to === 'bugs@test.invalid')
+    expect(mail?.text).toContain('The card of [email], [number], [personal-code] will not open')
+    expect(mail?.text).toContain('duplicate for [email] [personal-code]')
+    expect(mail?.text).not.toMatch(/mari@|kati@|2612|010190|49001010000/)
+    expect(h.called('mark_bug_reports_emailed')).toHaveLength(1)
   })
 })

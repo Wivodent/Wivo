@@ -25,6 +25,7 @@
 import { mayMail } from './mailAllow.ts'
 import { quotaLimit, QUOTA_WARNING, type QuotaKind } from './mailQuota.ts'
 import { pushText, pushLang } from './pushText.ts'
+import { scrubPersonalData } from './generated/scrub.ts'
 import { clientMailSubject, clientMailText, type ClientMailKind } from './generated/clientMail.ts'
 
 export type PushResult = 'ok' | 'gone' | 'failed'
@@ -207,12 +208,15 @@ async function sendBugReports(deps: SenderDeps, dry: boolean, key: string | unde
   let limit: QuotaKind | null = null
   for (const b of (data ?? []) as BugReport[]) {
     const subject = `Wivo bug: ${b.org_name ?? '—'} · ${b.screen ?? '—'} · v${b.app_version ?? '?'}`
-    const errors = (b.recent_errors ?? []).map(e => `- ${e.at ?? ''} ${e.message ?? ''}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`).join('\n')
+    // Scrubbed again before it leaves the clinic's project (SECURITY-REVIEW-2026-12
+    // M6): a desktop older than 2.5 sends the description as typed. A name cannot
+    // be recognised; the app asks for none and shows the text before it is sent.
+    const errors = (b.recent_errors ?? []).map(e => scrubPersonalData(`- ${e.at ?? ''} ${e.message ?? ''}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`)).join('\n')
     const text = [
       `Organisation: ${b.org_name ?? '—'}`, `Screen: ${b.screen ?? '—'}`, `Version: ${b.app_version ?? '—'}`,
       `Reported: ${b.created_at}`, `Report id: ${b.id}`,
       `Screenshot: ${b.has_screenshot ? 'yes, in the bug-reports bucket' : 'none'}`,
-      '', b.message, '', 'Recent errors:', errors || '(none)',
+      '', scrubPersonalData(b.message ?? ''), '', 'Recent errors:', errors || '(none)',
     ].join('\n')
     if (dry) { done.push(b.id); continue }
     const res = await deps.fetch('https://api.resend.com/emails', {

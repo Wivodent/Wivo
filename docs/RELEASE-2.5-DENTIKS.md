@@ -656,7 +656,7 @@ The review found no critical finding and two high ones, both fixed on
 `testing` (H1, H2). What that changes here:
 
 **Migrations and check files.** Neither high fix needs one. The follow-up
-fixes medium findings too (M4 and M3 so far); M3 is a migration:
+fixes three medium findings too (M3, M4, M6); M3 is a migration:
 
 | # | File | What it does | Check (`sql/maintenance/`) |
 |---|---|---|---|
@@ -666,7 +666,10 @@ So 2.5.0 is 170–206 (part 4 lists it; the PowerShell filter and the count
 include it), and the next free number is 207.
 `sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so 206 is in
 its one-transaction run by itself. M4 (licence install) is an app change
-only: nothing to apply.
+only. M6 (bug reports) is the app, plus `send-notifications`, which now
+scrubs a bug report again before mailing it to Wivo (for desktops older than
+2.5); it is one of the four functions deployed in the morning anyway
+(part 5), so nothing is added to the morning.
 
 **206 on the test copy (Kevin, before the rehearsal).** The test copy is at
 205. In its SQL Editor (`jhqyvancrzykxhzwnost`), from the repository on

@@ -1714,19 +1714,32 @@ for any key, naming the row.
 | billing.thePaymentTermMustBeIn | The payment term must be in days, 0 or more. | Apmaksas termiņam jābūt dienās, 0 vai vairāk. | Срок оплаты указывается в днях, 0 или больше. |
 | billing.anInstalmentWouldComeToLess | An instalment would come to less than a cent — reduce the number of instalments. | Iemaksa sanāktu mazāka par centu — samaziniet iemaksu skaitu. | Взнос получился бы меньше цента — уменьшите число взносов. |
 
-### 4.18. Bug report (`bugReport.*`, 9)
+### 4.18. Bug report (`bugReport.*`, 22)
 
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | bugReport.send | Send | Nosūtīt | Отправить |
 | bugReport.cancel | Cancel | Atcelt | Отмена |
-| bugReport.whatIsSent | Also sent: Wivo {version}, your organisation, the screen ({screen}) and {errors} recent error messages, with e-mails, phone numbers and personal codes removed. | Tiek nosūtīts arī: Wivo {version}, jūsu organizācija, ekrāns ({screen}) un {errors} nesenie kļūdu ziņojumi, no kuriem izņemti e-pasti, tālruņa numuri un personas kodi. | Также отправляются: Wivo {version}, ваша организация, экран ({screen}) и последние сообщения об ошибках ({errors}), из которых удалены адреса эл. почты, номера телефонов и личные коды. |
+| bugReport.whatIsSent | Also sent: Wivo {version}, your organisation, the screen ({screen}) and {errors} recent error messages. E-mails, phone numbers and personal codes are removed from all of it, your description included, and you see it before it is sent. | Tiek nosūtīts arī: Wivo {version}, jūsu organizācija, ekrāns ({screen}) un {errors} nesenie kļūdu ziņojumi. E-pasti, tālruņa numuri un personas kodi tiek izņemti no visa, arī no jūsu apraksta, un jūs to redzat pirms nosūtīšanas. | Также отправляются: Wivo {version}, ваша организация, экран ({screen}) и последние сообщения об ошибках ({errors}). Адреса эл. почты, номера телефонов и личные коды удаляются из всего, включая ваше описание, и вы увидите это до отправки. |
 | bugReport.screenshotWarning | Only if you choose one. Check it shows no patient details first. | Tikai tad, ja to izvēlaties. Vispirms pārbaudiet, vai tajā nav redzami pacienta dati. | Только если вы его выберете. Сначала проверьте, что на нём нет данных пациентов. |
 | bugReport.attachScreenshot | Attach a screenshot (optional) | Pievienot ekrānuzņēmumu (nav obligāti) | Прикрепить снимок экрана (необязательно) |
 | bugReport.whatHappened | What happened? What did you expect? | Kas notika? Ko jūs gaidījāt? | Что произошло? Чего вы ожидали? |
 | bugReport.thanks | Sent. Thank you — Kevin gets it by e-mail. | Nosūtīts. Paldies — Kevins to saņems e-pastā. | Отправлено. Спасибо — Kevin получит это по эл. почте. |
 | bugReport.close | Close | Aizvērt | Закрыть |
 | bugReport.reportABug | Report a bug | Ziņot par kļūdu | Сообщить об ошибке |
+| bugReport.noPatientNames | Don't write a patient's name or details. Write "a patient" instead. | Nerakstiet pacienta vārdu vai datus. Tā vietā rakstiet "pacients". | Не пишите имя пациента или его данные. Пишите вместо этого «пациент». |
+| bugReport.review | Check what is sent | Pārbaudīt, kas tiks nosūtīts | Проверить, что будет отправлено |
+| bugReport.reviewTitle | This is exactly what is sent | Tieši tas tiks nosūtīts | Будет отправлено именно это |
+| bugReport.reviewScrubbed | E-mails, phone numbers and personal codes are shown as [email], [number] and [personal-code]. A name cannot be found automatically: check that none is left, or go back and remove it. | E-pasti, tālruņa numuri un personas kodi ir redzami kā [email], [number] un [personal-code]. Vārdu nevar atrast automātiski: pārbaudiet, vai neviens nav palicis, vai atgriezieties un izdzēsiet to. | Адреса эл. почты, номера телефонов и личные коды показаны как [email], [number] и [personal-code]. Имя нельзя найти автоматически: проверьте, что ни одного не осталось, или вернитесь и удалите его. |
+| bugReport.back | Back | Atpakaļ | Назад |
+| bugReport.fieldMessage | Your description | Jūsu apraksts | Ваше описание |
+| bugReport.fieldVersion | Wivo version | Wivo versija | Версия Wivo |
+| bugReport.fieldScreen | Screen | Ekrāns | Экран |
+| bugReport.fieldOrganisation | Organisation | Organizācija | Организация |
+| bugReport.yourOrganisation | Your organisation (its name) | Jūsu organizācija (tās nosaukums) | Ваша организация (её название) |
+| bugReport.fieldScreenshot | Screenshot | Ekrānuzņēmums | Снимок экрана |
+| bugReport.fieldErrors | Recent error messages ({count}) | Nesenie kļūdu ziņojumi ({count}) | Последние сообщения об ошибках ({count}) |
+| bugReport.none | None | Nav | Нет |
 
 ### 4.19. Calendar (`calendarView.*`, 114)
 
