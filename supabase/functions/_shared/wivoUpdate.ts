@@ -35,6 +35,7 @@
 import * as release from './generated/release.ts'
 import type { Channel, Fetcher, Index, IndexEntry, Manifest, RootKey, SerialFloor, Trust } from './generated/release.ts'
 import { claim, claimStatus, setupClinic, type ClaimAuth } from './ownerClaim.ts'
+import { isUuid } from './generated/claimCode.ts'
 
 export type { Fetcher }
 export { limitedFetcher } from './generated/release.ts'
@@ -582,6 +583,15 @@ export interface RequestDeps {
   pushKeys?: () => Promise<{ publicKey: string; privateKey: string }>
   /** Auth's admin API with the project's own service key, for the owner claim (ownerClaim.ts). */
   claimAuth?: ClaimAuth
+  /**
+   * WIVO_ADOPT_ORG: the organisation this project belongs to (clinics/<id>.json
+   * orgId), set by Wivo at deploy. `adopt` binds the project's updates to the
+   * caller's clinic for good, and any signed-in account without a clinic may
+   * create one and own it (sql/014, sql/085), so the caller's clinic alone
+   * proves nothing: adopt goes ahead only for this organisation, and not at
+   * all without it (docs/SECURITY-REVIEW-2026-12.md H1).
+   */
+  adoptOrg?: string | null
 }
 
 export interface Answer {
@@ -638,7 +648,11 @@ export async function handleUpdateRequest(authorization: string | null, body: un
   // What this deployment can do, so the app offers only that (Settings -> Updates hides
   // "Set up database updates" until the clinic's own function answers 'adopt' here).
   // No token: it names actions, nothing about the project.
-  if (b.action === 'capabilities') return { status: 200, body: { ok: true, actions: ACTIONS.filter(a => a !== 'capabilities') } }
+  // 'adopt' only where it can go ahead: with the organisation it is for (adoptOrg).
+  if (b.action === 'capabilities') {
+    const actions = ACTIONS.filter(a => a !== 'capabilities' && (a !== 'adopt' || isUuid(deps.adoptOrg)))
+    return { status: 200, body: { ok: true, actions } }
+  }
 
   // The first owner (onboarding 6.5). The claim needs no token: the code is the proof, and the database decides.
   if (b.action === 'setup_clinic') {
@@ -673,6 +687,7 @@ export async function handleUpdateRequest(authorization: string | null, body: un
   }
 
   if (b.action === 'adopt') {
+    if (!isUuid(deps.adoptOrg)) return no(503, 'not_available')
     let who: { user_id?: unknown; clinic_id?: unknown; owner?: unknown; fresh?: unknown; instance?: unknown } | null = null
     try {
       const { data, error } = await deps.asUser('adopt_approval')
@@ -680,6 +695,8 @@ export async function handleUpdateRequest(authorization: string | null, body: un
     } catch { /* answered below */ }
     if (!who || typeof who.user_id !== 'string') return no(401, 'sign_in')
     if (who.owner !== true || typeof who.clinic_id !== 'string') return no(403, 'not_owner')
+    // The owner of another clinic in this project (one they may have just made themselves): not this one.
+    if (who.clinic_id.toLowerCase() !== deps.adoptOrg.toLowerCase()) return no(403, 'not_this_clinic')
     if (who.fresh !== true) return no(403, 'not_fresh')
     if (who.instance === true) return no(409, 'already_set_up')
     const r = await adopt(deps.updater, { by: who.user_id, clinic: who.clinic_id }, asked)

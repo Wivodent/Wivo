@@ -419,6 +419,13 @@ Saladused: Dashboard → **Edge Functions → Secrets → Add new secret**:
 |---|---|
 | `WIVO_BUILD` | `dentiks` |
 | `WIVO_RELEASES_REPO` | `Wivodent/wivo-dentiks-releases` |
+| `WIVO_ADOPT_ORG` | selle kliiniku organisatsiooni id, kelle omanik seadistab (testkoopias selle kliiniku oma, kellega 6.4 tehakse; Dentiksis `0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`, clinics/dentiks.json `orgId`) |
+
+`WIVO_ADOPT_ORG` (docs/SECURITY-REVIEW-2026-12.md H1): „Seadista andmebaasi
+uuendused" seob projekti uuendused alatiseks vajutaja kliinikuga, ja iga
+kliinikuta konto (nt eemaldatud töötaja) võib endale kliiniku teha. Seepärast
+teeb `wivo-update` seda ainult selle organisatsiooni omanikule; ilma
+saladuseta üldse mitte, ja rakendus nuppu siis ei näita.
 
 **Ära pane** `WIVO_SETUP_SECRET`-i (ainult tühja projekti esimesele
 paigaldusele, 6.8) ega `WIVO_CHANNEL`-it. Need kaks saladust ütlevad ainult,
@@ -472,7 +479,8 @@ uuendused on seadistatud (versioon <v>)". Siis sama koht näitab: paigaldatud
 - Töötaja kontoga sisse logides seda nuppu ei ole.
 
 **6.5. Dentiks** (alles pärast 6.0 ja 6.4). `wivo-update` ja
-`send-notifications` Dentiksisse ning samad kaks saladust:
+`send-notifications` Dentiksisse ning samad saladused (6.2), `WIVO_ADOPT_ORG` =
+`0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`:
 
 ```powershell
 supabase functions deploy wivo-update --project-ref fwsrnsdrlrlmjfkkkhvp --no-verify-jwt --use-api

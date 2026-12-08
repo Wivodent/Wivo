@@ -599,6 +599,15 @@ question and answers `bad_request`, so the button stays hidden. The code is
 kept: it shows by itself once a `wivo-update` that can do the setup is
 deployed on Dentiks, which is its own step after 2.5.
 
+**When `wivo-update` is deployed on Dentiks for that step**, it needs the
+function secret **`WIVO_ADOPT_ORG` = `0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`**
+(clinics/dentiks.json `orgId`) beside `WIVO_BUILD` and `WIVO_RELEASES_REPO`
+(docs/CLINIC-ROLLOUT.md 6.2, 6.5). Without it the function refuses to set up
+and does not offer it (docs/SECURITY-REVIEW-2026-12.md H1): the setup binds
+the project's updates for good to the clinic of whoever presses it, so it is
+done only for Dentiks's own organisation. Nothing of this is part of 2.5.0's
+evening.
+
 ## 9. Test list for Gary's team
 
 On one desktop first, then the rest. About 30 minutes.

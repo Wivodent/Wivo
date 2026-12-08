@@ -42,6 +42,8 @@ export function updateReasonText(reason: string): string {
     out_of_order: 'dbUpdate.reasonHistory',
     not_set_up: 'dbUpdate.reasonHistory',
     not_owner: 'dbUpdate.reasonNotOwner',
+    // The owner of another clinic in the same project: not this clinic's owner.
+    not_this_clinic: 'dbUpdate.reasonNotOwner',
     already_set_up: 'dbUpdate.reasonAlreadySetUp',
     checks_found_rows: 'dbUpdate.reasonDatabaseDiffers',
   }

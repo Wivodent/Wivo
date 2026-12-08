@@ -114,7 +114,8 @@ describe('adopting a database built by hand (Dentiks)', () => {
   let A: Tenant
   let pkg: Awaited<ReturnType<typeof publishPackage>>
   const approval = (a: Record<string, unknown> | null) => async () => ({ data: a, error: null })
-  const deps = (a: Record<string, unknown> | null): RequestDeps => ({ updater: updater(pg), isService: () => false, asUser: approval(a) })
+  const deps = (a: Record<string, unknown> | null, adoptOrg: string | null = A.clinicId): RequestDeps =>
+    ({ updater: updater(pg), isService: () => false, asUser: approval(a), adoptOrg })
   const owner = () => ({ user_id: A.ownerId, clinic_id: A.clinicId, owner: true, fresh: true, instance: false })
 
   beforeAll(async () => {
@@ -134,6 +135,21 @@ describe('adopting a database built by hand (Dentiks)', () => {
     expect(await handleUpdateRequest('Bearer x', { action: 'adopt', version: 'newest' }, deps(owner())))
       .toEqual({ status: 400, body: { ok: false, error: 'bad_request' } })
     expect(await rows(pg, `select 1 from public.wivo_instance`)).toEqual([])
+  })
+
+  it('only for the organisation in WIVO_ADOPT_ORG: another clinic\'s owner, or no organisation set, is refused', async () => {
+    // Any account without a clinic may make one and own it (sql/014, sql/085): a removed worker, say.
+    const other = await createTenant(pg, 'Made by a removed worker')
+    const stranger = { ...owner(), user_id: other.ownerId, clinic_id: other.clinicId }
+    expect(await handleUpdateRequest('Bearer x', { action: 'adopt' }, deps(stranger)))
+      .toEqual({ status: 403, body: { ok: false, error: 'not_this_clinic' } })
+    // Nor the real owner, while the deployment names no organisation.
+    expect(await handleUpdateRequest('Bearer x', { action: 'adopt' }, deps(owner(), null)))
+      .toEqual({ status: 503, body: { ok: false, error: 'not_available' } })
+    expect(await handleUpdateRequest('Bearer x', { action: 'adopt' }, deps(owner(), 'not-a-uuid')))
+      .toEqual({ status: 503, body: { ok: false, error: 'not_available' } })
+    expect(await rows(pg, `select 1 from public.wivo_instance`)).toEqual([])
+    expect(await rows(pg, `select 1 from public.wivo_schema_migration`)).toEqual([])
   })
 
   it('refused, and nothing written, when the checks find the database is not what the package builds', async () => {

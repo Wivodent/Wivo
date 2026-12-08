@@ -11,7 +11,8 @@
  *   { action: 'claim', org, email, password, code }
  *                                          before sign-in: the first owner's account, once, with the claim code
  *   { action: 'capabilities' }             anyone: the actions this deployment answers (the app offers
- *                                          "Set up database updates" only when 'adopt' is among them)
+ *                                          "Set up database updates" only when 'adopt' is among them,
+ *                                          which it is only with WIVO_ADOPT_ORG set)
  *
  * Everything that decides is in ../_shared/wivoUpdate.ts, tested against the
  * real migrations. This file only connects it: the project's own database
@@ -27,6 +28,8 @@
  *   WIVO_CHANNEL                     `test` for a test project's new instance, `beta` for a shared-channel
  *                                    beta clinic (sql/172), else `stable`;
  *   WIVO_SETUP_SECRET                a first install only; deleted right after it.
+ *   WIVO_ADOPT_ORG                   the organisation this project belongs to (clinics/<id>.json orgId):
+ *                                    `adopt` only for it, and not at all without it (SECURITY-REVIEW-2026-12 H1).
  * None is a key to anything: the address is not trusted (signatures are), and
  * the setup secret opens only the first install of an empty project.
  *
@@ -115,6 +118,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       setupSecret: env('WIVO_SETUP_SECRET') ?? null,
       publishableKey: publishableKeyFromEnv(env),
       claimAuth,
+      adoptOrg: env('WIVO_ADOPT_ORG') ?? null,
     })
     return json(answer.status, answer.body)
   } catch (e) {
