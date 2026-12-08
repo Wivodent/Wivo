@@ -45,6 +45,8 @@ data leaves Supabase.
       04:20 UTC (06:20 in Riga); the morning starts only once that day's
       backup is listed. Optional, with Gary's OK only: the whole morning
       rehearsed on a copy of Dentiks restored to a new project (2g).
+- [ ] **Public sign-up is off on Dentiks** (2h): "Allow new users to sign
+      up" off, and adding a team member still works.
 - [ ] **The licence stays as it is:** no `treatment_plans` in 2.5.0 (2e).
 - [x] **The "Set up database updates" button** (part 8): hidden in 2.5.0.
       It shows again only when Dentiks's own `wivo-update` answers that it
@@ -288,6 +290,47 @@ Supabase organisation; it never leaves Supabase):
    there and set no function secret (no mail can go out).
 4. **Delete the new project the same day** (Settings → General → Delete
    project), and tell Gary it is gone.
+
+### 2h. Public sign-up off on Dentiks (any day before; independent of 2.5)
+
+Nothing in Wivo needs an account to be made with the public key on a
+clinic's own project, so nobody should be able to make one there. Checked in
+the code on 2026-12-08:
+
+- **Team members** are made by `team-account` with the admin API
+  (`generateLink` invite, `createUser`; supabase/functions/_shared/teamAccount.ts),
+  which works with sign-up off (docs/ACCOUNTS.md §5).
+- **The owner claim** (a clinic set up by provisioning, §6.5 of
+  docs/PLAN-SELF-SERVE-ONBOARDING.md) makes the owner with the admin
+  `createUser` in `wivo-update`. Dentiks has an owner and does not use it.
+- **Password reset, e-mail change, the second factor** are for accounts
+  that exist; sign-up does not touch them.
+- **The app calls `auth.signUp` in one place only**: Wivo Network's sign-up
+  (src/renderer/src/mobile/network/NetworkApp.tsx), against the central
+  Network project, not Dentiks's. Leave sign-up **on** there.
+- Desktops of 2.0.2 and older made accounts with the public `signUp`;
+  Dentiks runs 2.4.2.
+
+docs/CLINIC-SETUP.md (Auth, step 3) already says "off" for a clinic's
+project; nothing records whether it was done on Dentiks. So:
+
+1. Dentiks's Dashboard (`fwsrnsdrlrlmjfkkkhvp`) → Authentication → Sign In /
+   Providers → **"Allow new users to sign up"**: if on, turn it **off** and
+   save. Nothing else on that page changes.
+2. Check, with the owner (or Gary), in the app: Team → add a member with a
+   real address of the clinic's: the invite e-mail arrives and the link
+   sets a password. Then remove the test member again, if it was not a real
+   one. (Do the same on the test copy first if you want it seen before
+   Dentiks: the same switch, then `npm run dev:test`.)
+
+**What would break with it off:** for Dentiks, nothing Wivo does. Only an
+account made with the public key fails ("Signups not allowed"): a desktop
+of 2.0.2 or older adding a member (none at Dentiks), or anyone outside the
+clinic who has the project address and public key (both are in the app)
+making an account of their own, which is the point. With it off that person
+cannot reach the "create a clinic" step either (security review M5).
+**Turn it back on** only if a future Wivo feature on the clinic's project
+needs public sign-up; none does today.
 
 ## 3. The evening before, and the morning
 
