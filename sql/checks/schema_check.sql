@@ -1237,7 +1237,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.invoice_plan_payment(p_payment uuid)', 'security definer, volatile, search_path=public, body md5 3543a9b978930c965e83a5fcd4f42d42'),
     ('function', 'public.invoice_prefix(p_clinic uuid)', 'security definer, stable, search_path=public, body md5 7aab886c3e29df67c1ced26cd06215fb'),
     ('function', 'public.invoice_recipient_email(p_customer uuid)', 'security definer, stable, search_path=public, body md5 7cdb0cf45ea0d70f7d95bce89e1fb5e1'),
-    ('function', 'public.invoice_send_prepare(p_invoice uuid)', 'security definer, stable, search_path=public, body md5 94d814f426be2b5dbab7d4ea49565de2'),
+    ('function', 'public.invoice_send_prepare(p_invoice uuid)', 'security definer, stable, search_path=public, body md5 113af32ca8489b97b192dc5cdc538fa9'),
     ('function', 'public.invoice_send_record(p_invoice uuid, p_by uuid, p_to text[], p_subject text, p_copy boolean, p_redirected text, p_ok boolean, p_error text)', 'security definer, volatile, search_path=public, body md5 b81c3e712e6f22a570a554d8c8adf9fd'),
     ('function', 'public.invoices_delete_guard()', 'security definer, volatile, search_path=public, body md5 220a386eeb7291af459e0e66a739316c'),
     ('function', 'public.invoices_lifecycle()', 'security definer, volatile, search_path=public, body md5 e45ffd03e94ab609ae21a3ca4e0afd41'),

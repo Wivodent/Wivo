@@ -2,8 +2,8 @@
 
 For Kevin. Dentiks's project is `fwsrnsdrlrlmjfkkkhvp` (clinics/dentiks.json);
 its phone app is https://wivo.dentiks.lv, built from `riga`. Everything here
-has been done on the test copy (at 205), and is rehearsed first on a fresh
-169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
+has been done on the test copy (at 205; 206 goes there first, part 12), and
+is rehearsed first on a fresh 169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
 been run on Dentiks. The upgrade runs **one morning, after Dentiks's own
 daily backup and before the clinic opens** (part 3); no copy of Dentiks's
 data leaves Supabase.
@@ -14,7 +14,9 @@ data leaves Supabase.
 
 **Before the evening before**
 
-- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–205 in
+- [ ] **206 is on the test copy** (part 12: pasted, its check all ok,
+      schema check empty) and a hand-sent invoice tried there.
+- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–206 in
       one transaction on a fresh 169 project, every check ok, schema /
       trigger / orphan checks empty, the four functions deployed, the app
       tried against it. **Its times are written down**, 179 above all, and
@@ -62,7 +64,7 @@ data leaves Supabase.
 
 - [ ] Today's backup listed in Database → Backups (2d).
 - [ ] The health-notes check, read only.
-- [ ] 170–205 as one transaction (part 4); every check ok; schema, trigger
+- [ ] 170–206 as one transaction (part 4); every check ok; schema, trigger
       and orphan checks empty; `wivo-step-due-reminders` in `cron.job`.
 - [ ] The four Edge Functions deployed (part 5); `wivo-update` not.
 - [ ] `testing` and `riga` pushed (app.wivodent.com and wivo.dentiks.lv
@@ -109,7 +111,8 @@ From `releases/dentiks/2.4.2/release.json` and docs/RELEASE-2.4.2-DENTIKS.md
 ("No migration … Dentiks stays on schema 169_app_devices.sql"). The fixes of
 2.4.1 and 2.4.2 are already on `testing` (cherry-picked, `dbf79fa`).
 
-So 2.5.0 needs **migrations 170 to 205**, 36 files, and four Edge Functions.
+So 2.5.0 needs **migrations 170 to 206**, 37 files, and four Edge Functions.
+(206 came with the security review's follow-up: part 12.)
 
 ## 2. Before the morning
 
@@ -177,7 +180,7 @@ Dentiks's own daily backup, and the upgrade is timed after it.
 **What a restore brings back:** the whole database as it was at 04:20 UTC:
 every schema (`public`, Auth's users, the scheduled jobs, the Vault,
 Storage's file list), at 169. **Storage's files are not in the backup** (only
-their list is, in the database) **and are not changed by 170–205** (183 adds
+their list is, in the database) **and are not changed by 170–206** (183 adds
 one upload policy, which is database, not files). Edge Functions are not in
 the backup either: see part 6 for putting the old ones back.
 
@@ -210,7 +213,7 @@ keeps its current licence (jobs, payroll, stock, invoices, patients, stats,
 partners, ratings, portal; plan labor, 10 seats, until 2027-11-27). Nothing
 is signed or published for it in the morning. Without the module nobody sees a
 treatment plan (src/renderer/src/components/TreatmentPlan/planAccess.ts):
-no plans panel, no Present mode, no tablet screen. 174–205 still run (the
+no plans panel, no Present mode, no tablet screen. 174–206 still run (the
 tables are there, empty); the patient price list in Settings works without
 the module, so the owner may fill it in.
 
@@ -238,8 +241,8 @@ phone app, which has no plan screen.
 ### 2f. The evening before: the 169 checks on Dentiks
 
 To find drift early, not in the morning: the read-only checks **as they were
-at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 205, so at
-169 they list everything 170–205 adds; the 169 ones are in git, at the
+at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 206, so at
+169 they list everything 170–206 adds; the 169 ones are in git, at the
 published 2.4.2 commit `3127eb2`. In **Git Bash** (it keeps the bytes as they
 are; PowerShell's `>` would re-encode them), into a folder outside the
 repository (they hold no data, only the checks' text):
@@ -278,7 +281,7 @@ Supabase organisation; it never leaves Supabase):
    **Dentiks's own** functions address and key (in its Vault): left running,
    they would call Dentiks's real `send-notifications` and `send-invoices`.
 3. On the new project: the whole morning (part 3b, steps 2–5: health-notes
-   check, 170–205 in one transaction, every check, the four functions), with
+   check, 170–206 in one transaction, every check, the four functions), with
    its ref in place of Dentiks's. **Time each step.** Then unschedule again
    (190 adds `wivo-step-due-reminders`; harmless, but nothing should run).
    Nobody signs in to it with the app; no phone. Deploy no `send-invoices`
@@ -298,8 +301,8 @@ says it is done.
 | # | Step | Rough minutes |
 |---|---|---|
 | 1 | `testing` clean, at the commit to be released, `npm test` passing. **The version bump to 2.5.0** in package.json committed: the **last commit** on `testing`, nothing after it. Not pushed. | 10 |
-| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `205_clinic_opening_hours.sql` and new migrations 170–205, and print the `riga` command for the morning (write it down). | 20 |
-| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–205: answer `yes`. The signed files stay on this machine; they are published only in the morning, after the database is at 205 (3b step 7). | 10 |
+| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `206_invoice_send_cap.sql` and new migrations 170–206, and print the `riga` command for the morning (write it down). | 20 |
+| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–206: answer `yes`. The signed files stay on this machine; they are published only in the morning, after the database is at 206 (3b step 7). | 10 |
 | 4 | **The day-before checks** on Dentiks (2f): the three 169 checks, no rows each. A row: stop, the morning waits. | 15 |
 | 5 | Confirm with Gary: the morning stands, the opening time, nobody works. | 5 |
 
@@ -313,10 +316,10 @@ number of patients.
 |---|---|---|---|
 | 1 | Nobody signed in and working (ask Gary). **Today's backup is listed** in Database → Backups, 04:20 UTC (2d). Not listed: wait; still not by 07:00, stop: no upgrade today. | 5 | 06:35 |
 | 2 | **The health-notes check** (2b), read only: the same rows as gone through with Gary. A new `LOSES`: decide with Gary now, or stop. | 5 | 06:40 |
-| 3 | **170–205 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 06:50 |
+| 3 | **170–206 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 06:50 |
 | 4 | **The checks** (part 4): `notify pgrst`, every file's check `ok`, schema / trigger / orphan checks empty, `cron.job` as in part 4. **The decision point:** anything wrong here, restore now (2d, part 6), well before opening. | 20 | 07:10 |
 | 5 | **The four Edge Functions** (part 5). | 10 | 07:20 |
-| 6 | **Push `testing`** (Kevin; app.wivodent.com builds from it, and needs 205 from now) and **`riga`** with the command from 3a step 2 (`git push origin <commit>:refs/heads/riga`, never forced; wivo.dentiks.lv builds from it). Cloudflare builds both in a few minutes. | 5 | 07:25 |
+| 6 | **Push `testing`** (Kevin; app.wivodent.com builds from it, and needs 206 from now) and **`riga`** with the command from 3a step 2 (`git push origin <commit>:refs/heads/riga`, never forced; wivo.dentiks.lv builds from it). Cloudflare builds both in a few minutes. | 5 | 07:25 |
 | 7 | **Publish:** `npm run release:publish -- --clinic dentiks`. No licence (2e). | 5 | 07:30 |
 | 8 | On one Dentiks desktop: Settings → Updates → Check now, install, restart, sign in; the test list (part 9) items 1–5. On a phone: wivo.dentiks.lv shows 2.5. | 20 | 07:50 |
 | 9 | Tell Gary it is done. | – | 07:50 |
@@ -327,10 +330,10 @@ and the upgrade moves to another morning.
 
 Next morning: the minimum version (part 7).
 
-## 4. Migrations 170 to 205: one transaction (all or nothing)
+## 4. Migrations 170 to 206: one transaction (all or nothing)
 
-Every file from 170 to 205 in **one** transaction: if anything fails,
-nothing of 170–205 stays and Dentiks is at 169 as before, with no restore.
+Every file from 170 to 206 in **one** transaction: if anything fails,
+nothing of 170–206 stays and Dentiks is at 169 as before, with no restore.
 
 **Checked (2026-12-08):**
 - No file has its own `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `VACUUM`,
@@ -357,8 +360,8 @@ holds it gives it for the morning and may reset it after. Nothing is read
 out of the database: psql prints only notices and errors.
 
 ```powershell
-$files = Get-ChildItem sql -Filter '*.sql' | Where-Object { $_.Name -match '^(1[7-9][0-9]|20[0-5])_' } | Sort-Object Name
-$files.Count   # 36
+$files = Get-ChildItem sql -Filter '*.sql' | Where-Object { $_.Name -match '^(1[7-9][0-9]|20[0-6])_' } | Sort-Object Name
+$files.Count   # 37
 $psqlArgs = @('-v', 'ON_ERROR_STOP=1', '--single-transaction') + ($files | ForEach-Object { '-f'; $_.FullName })
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" "postgresql://postgres.fwsrnsdrlrlmjfkkkhvp@<SESSION_POOLER_HOST>:5432/postgres" -W @psqlArgs
 ```
@@ -416,12 +419,13 @@ Every file is ASCII only.
 | 203 | `203_plan_lab_cost.sql` | an item's lab cost and margin, shown to the clinic only | `check-plan-lab-cost.sql` |
 | 204 | `204_plan_shade_thirds.sql` | incisal and cervical shades | `check-plan-shade-thirds.sql` |
 | 205 | `205_clinic_opening_hours.sql` | the clinic's opening hours and chairs, for booking a plan's visits | `check-clinic-opening-hours.sql` |
+| 206 | `206_invoice_send_cap.sql` | the daily cap on hand-sent invoices counts every send, re-sends included (security review M3) | `check-invoice-send-cap.sql` |
 
 **At the end:** `sql/checks/schema_check.sql`, `sql/checks/trigger_check.sql`
 and `sql/checks/orphan_users.sql`: no rows each.
 
 **What 2.4.2 desktops do meanwhile:** every migration is additive, and old
-builds keep working against 205. After 179 the old health columns hold a
+builds keep working against 206. After 179 the old health columns hold a
 "moved" text; an old build that tries to save a health note gets "Update
 Wivo" (PT426) instead of overwriting. So the release does not have to follow
 within minutes, but it follows the same morning.
@@ -438,7 +442,7 @@ Dentiks has `pg_cron` and `pg_net` (since sql/052).
   `check-db-packages.sql` passes without it.
 - **171** schedules nothing on Dentiks.
 
-After 205: `select jobname, schedule from cron.job order by 1;` shows
+After 206: `select jobname, schedule from cron.job order by 1;` shows
 `wivo-step-due-reminders` beside the jobs Dentiks already had, and no
 `wivo-update-check`.
 
@@ -481,7 +485,7 @@ secret changes.
 
 ## 6. Rollback
 
-**The transaction fails (3b step 3).** Nothing of 170–205 stays: Dentiks is
+**The transaction fails (3b step 3).** Nothing of 170–206 stays: Dentiks is
 at 169, as before. Stop. No restore. Keep the output (psql names the file
 and line; no patient), compare with the rehearsal. Fix forward: a **new**
 migration, tested on the test copy and a fresh rehearsal, on another
@@ -493,7 +497,7 @@ steps), before opening. Then:
 
 - If the four Edge Functions were already deployed (3b step 5), put back
   ones that fit 169, from 2.4.2's commit `3127eb2` (the 2.5 ones expect
-  205):
+  206):
 
   ```powershell
   git switch --detach 3127eb2
@@ -651,10 +655,37 @@ None of this blocks 2.5 for Dentiks: it ships with the Draft banner, as
 The review found no critical finding and two high ones, both fixed on
 `testing` (H1, H2). What that changes here:
 
-**Migrations and check files: none new.** Neither fix needs one: 2.5.0 is
-still 170–205 with the checks of part 4, and the next free number stays 206.
-`sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so a later
-migration would join it by itself.
+**Migrations and check files.** Neither high fix needs one. The follow-up
+fixes medium findings too (M4 and M3 so far); M3 is a migration:
+
+| # | File | What it does | Check (`sql/maintenance/`) |
+|---|---|---|---|
+| 206 | `206_invoice_send_cap.sql` | `invoice_send_prepare` only: the daily cap on hand-sent invoices counts every successful send in the last 24 hours, re-sends of the same invoice included, by its recipients (one when the test address took it), plus the automatic sender's invoices. No table, column or policy. | `check-invoice-send-cap.sql` |
+
+So 2.5.0 is 170–206 (part 4 lists it; the PowerShell filter and the count
+include it), and the next free number is 207.
+`sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so 206 is in
+its one-transaction run by itself. M4 (licence install) is an app change
+only: nothing to apply.
+
+**206 on the test copy (Kevin, before the rehearsal).** The test copy is at
+205. In its SQL Editor (`jhqyvancrzykxhzwnost`), from the repository on
+`testing`:
+
+1. Paste the whole of `sql/206_invoice_send_cap.sql` and run it. It ends
+   with one row from `lock_anon_functions()`.
+2. On its own: `notify pgrst, 'reload schema';`
+3. Paste `sql/maintenance/check-invoice-send-cap.sql`: four rows `ok = true`,
+   then a line with the last 24 hours' hand sends (numbers only).
+4. Paste `sql/checks/schema_check.sql`: no rows (it now expects 206's
+   `invoice_send_prepare`; before step 1 it shows exactly that one row).
+5. In `npm run dev:test`: send one invoice by hand to the test address
+   twice. Both go; the cap is now counted per send, so a clinic with a low
+   daily cap (Settings → Email) reaches it after that many sends, re-sends
+   included, and is told "daily limit".
+
+Dentiks gets 206 in the morning with the rest (part 4); nothing is run on
+Dentiks for it beforehand.
 
 **Edge Functions in the morning: no change.** The four of part 5 are as
 listed; `wivo-update` is still not deployed on Dentiks.
