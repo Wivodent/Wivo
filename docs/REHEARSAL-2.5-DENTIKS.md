@@ -92,6 +92,19 @@ Check the scheduled jobs are the rehearsal project's own, never another
 project's: paste `sql/checks/scheduled_jobs.sql` and run it. Every job must
 name this project (fresh-schema already removed sql/052's production job).
 
+## Step 4b. The 169 checks, then the dump (release doc 2d, 2f)
+
+Exactly as on Dentiks, with the rehearsal project's ref and its database
+password:
+
+1. The three 169 checks (release doc 2f: `git show 3127eb2:...` into a
+   folder outside the repository): **no rows each** on this fresh 169.
+   A row here is not drift but a difference between the checks and a
+   fresh 169: note it, it would show on Dentiks too.
+2. The dump (release doc 2d, "Making it"), into that folder. **Write down how
+   long each `supabase db dump` took** and the files' sizes (the fake clinic
+   is small; Dentiks's will take longer).
+
 ## Step 5. Before 179: who loses the health notes
 
 Paste `sql/maintenance/check-patient-health-access.sql` and run it. With the
@@ -103,8 +116,13 @@ check reads as the release doc says.
 ## Step 6. Exactly the Dentiks runbook, timed
 
 Open docs/RELEASE-2.5-DENTIKS.md, part "Migrations", and do every step of it
-on the rehearsal project, **in the SQL Editor** (not psql), exactly as on
-Dentiks:
+on the rehearsal project, the way Kevin chose for the evening:
+
+- **All at once (4a):** the psql command there, with this project's ref;
+  write down the total time. Then every check and the three schema checks.
+  (To try both ways: do 4a, then Step 10's restore, then 4b.)
+- **One file at a time (4b):** in the SQL Editor (not psql), exactly as on
+  Dentiks:
 
 1. Each file on its own, in order, 170 to 205: open the file, copy it whole,
    paste, Run.
@@ -148,19 +166,36 @@ npm run dev:fake
 Sign in as `owner@fake.wivodent.com` and go through the release doc's test
 list for Gary's team. The treatment plan shows only when the licence in use
 has the `treatment_plans` module (planAccess.ts): if a patient card has no
-Treatment plan, that is the licence, the same blocker as on Dentiks. Two windows (`npm run dev:fake:2` as
+Treatment plan, that is the licence: on Dentiks the module stays off in
+2.5.0 (release doc 2e), so the plan part of the test list is tried here
+with a licence that has it, for the demo later. Two windows (`npm run dev:fake:2` as
 `desk@fake.wivodent.com`) show the health-notes change from the reception's
 side: the card says the notes are for doctors.
 
 The second screen (QR code) needs the phone app on this computer's network:
 `npm run mobile:test` (config/screenOrigin.ts), as on the test copy.
 
-## Step 10. Optional: the rollback
+## Step 10. The restore from the dump (not optional)
 
-Only if the rehearsal project is on a paid plan (Free has no backups).
-Database → Backups: restore the newest backup and see how long the project is
-down and what it says while it is. That is the number the rollback plan
-needs.
+The release doc's 2d, "The restore, in place", on this project at 205, with
+the dump from step 4b:
+
+- it ends with the three 169 checks **empty inside the transaction**, then
+  `commit`; the project is at 169 again (`select count(*) from
+  pg_tables where schemaname = 'public' and tablename = 'patient_health'` is 0);
+- **write down how long it took**;
+- sign in with the app (step 9's `npm run dev:fake`): the fake clinic is
+  there, with its health notes in the old columns;
+- then 170–205 again, as in step 6: the evening's way works after a restore.
+
+If anything stops it (an `ERROR`, for example `drop schema public cascade`
+refused because some object in `public` is not the `postgres` role's, or a
+check with rows): `rollback`, keep the output, and the release doc's restore
+is fixed before Dentiks's evening. A restore that has not worked here is not
+used on Dentiks.
+
+Optional, on a paid plan: Database → Backups, restore the newest backup and
+see how long the project is down. That is the last resort's number.
 
 ## Then
 
