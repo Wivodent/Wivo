@@ -682,3 +682,53 @@ waits for the accountant.
 
 None of this blocks 2.5 for Dentiks: it ships with the Draft banner, as
 2.4.2 does.
+
+## 12. After the security review (docs/SECURITY-REVIEW-2026-12.md)
+
+The review found no critical finding and two high ones, both fixed on
+`testing` (H1, H2). What that changes here:
+
+**Migrations and check files: none new.** Neither fix needs one: 2.5.0 is
+still 170–205 with the checks of part 4, and the next free number stays 206.
+`sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so a later
+migration would join it by itself.
+
+**Edge Functions on the evening: no change.** The four of part 5 are as
+listed; `wivo-update` is still not deployed on Dentiks.
+
+**What changed, for later steps:**
+- `wivo-update` (H1) has a new action `capabilities` and a new function
+  secret **`WIVO_ADOPT_ORG`**: setting up database updates goes ahead only
+  for that organisation, and is not offered without it. Whenever
+  `wivo-update` is deployed on a project to be set up (Dentiks after 2.5,
+  part 8), the secret is set first (docs/CLINIC-ROLLOUT.md 6.2, 6.5).
+- `make-license.mjs renew` and `terminate` (H2) refuse an old token not
+  signed by licence key C or D (docs/RELEASE.md §7). The treatment-plan
+  licence of 2e is made with `sign`, so it is not affected; a later `renew`
+  takes Dentiks's token from `licences/<org>.json` in its releases.
+
+**On the test copy (Kevin, when `wivo-update` is next used there):** no SQL.
+
+1. Find the organisation the test copy's owner signs in to: Settings →
+   Licence in `npm run dev:test` shows the licence's organisation (or the
+   `org` of the licence used with the test copy).
+2. Dashboard of the test copy (`jhqyvancrzykxhzwnost`) → Edge Functions →
+   Secrets → add `WIVO_ADOPT_ORG` = that organisation's id.
+3. From the repository on `testing`:
+
+   ```
+   npx supabase functions deploy wivo-update --project-ref jhqyvancrzykxhzwnost --no-verify-jwt --use-api
+   ```
+
+   It ends with `Deployed Functions on project jhqyvancrzykxhzwnost`.
+4. Check, in `npm run dev:test` as the owner: Settings → Updates.
+   - If the test copy is already set up for database updates (it has an
+     installed version): nothing changes there.
+   - If it is not: "Set up database updates" shows only now (with the
+     secret). Signed in as anyone else, it does not.
+   - Then delete the secret, or set it to another organisation's id: the
+     button goes (the function no longer offers it), which shows the
+     refusal works.
+
+Until step 3, an older `wivo-update` on the test copy does not answer
+`capabilities`, so the button stays hidden there too (part 8).
