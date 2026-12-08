@@ -4,19 +4,21 @@ For Kevin. Dentiks's project is `fwsrnsdrlrlmjfkkkhvp` (clinics/dentiks.json);
 its phone app is https://wivo.dentiks.lv, built from `riga`. Everything here
 has been done on the test copy (at 205), and is rehearsed first on a fresh
 169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
-been run on Dentiks.
+been run on Dentiks. The upgrade runs **one morning, after Dentiks's own
+daily backup and before the clinic opens** (part 3); no copy of Dentiks's
+data leaves Supabase.
 
 ## Release blockers
 
 2.5.0 does not ship to Dentiks until every box is ticked.
 
-**Before the evening**
+**Before the evening before**
 
-- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–205 on a
-      fresh 169 project, every check ok, schema / trigger / orphan checks
-      empty, the four functions deployed, the app tried against it. **Each
-      file's time is written down**, 179 above all, and the evening is
-      planned from them (part 3).
+- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–205 in
+      one transaction on a fresh 169 project, every check ok, schema /
+      trigger / orphan checks empty, the four functions deployed, the app
+      tried against it. **Its times are written down**, 179 above all, and
+      the morning is planned from them (part 3).
 - [ ] `sql/test/upgradeFrom169.test.ts` and the whole `npm test` pass on the
       commit to be released.
       (Flakiness, 2026-12-08, at `4df5622`: the whole suite three times in a
@@ -28,51 +30,52 @@ been run on Dentiks.
       is. The browser tests vary most, `caseLists.browser.test.ts` 17–33 s
       of 180 s and `stageToggle.browser.test.ts` 8–17 s of 120 s, far from
       their limits.)
-- [ ] **A day before: the 169 checks on Dentiks (2f)** came back empty
-      (schema, trigger, orphan users), so any drift is known before the
-      evening, not found in the middle of it.
 - [ ] **The health-notes check (2b) has been run on Dentiks and gone through
       with Gary:** every `LOSES` row either made a doctor before 179 or
       noted for a Health notes grant after it.
 - [ ] **Gary knows** that the reception no longer sees health notes (2b),
       and that treatment plans come later, after a demo (2e).
-- [ ] **The dump (2d) is rehearsed:** made and restored on the rehearsal
-      project, the 169 checks empty after the restore, its time written down.
-      Gary has agreed that the dump is made and where it is kept.
-- [ ] **How 170–205 run is decided** (part 4): one file at a time, or all in
-      one transaction (all or nothing). The rehearsal has done the chosen way.
+- [ ] **Gary has agreed the morning:** the day, that nobody uses Wivo
+      (desktop or phone) from the evening before until Kevin says it is
+      done, and **when the clinic opens** that day (the morning must end,
+      a restore included, before it: part 3).
+- [ ] **The restore is understood** (2d): Dentiks's daily backup runs at
+      04:20 UTC (06:20 in Riga); the morning starts only once that day's
+      backup is listed. Optional, with Gary's OK only: the whole morning
+      rehearsed on a copy of Dentiks restored to a new project (2g).
 - [ ] **The licence stays as it is:** no `treatment_plans` in 2.5.0 (2e).
-- [ ] **What's new** opens with "Treatment plans", which Dentiks will not see
-      in 2.5.0: Kevin decides whether its text says plans come after a demo
-      (release-notes/2.5.0, en, et, ru, lv) before the release is built.
 - [x] **The "Set up database updates" button** (part 8): hidden in 2.5.0.
       It shows again only when Dentiks's own `wivo-update` answers that it
       can do the setup.
 - [ ] **A native speaker has checked at least the patient-facing Latvian and
-      Russian** (docs/TRANSLATIONS-TO-REVIEW.md: plan, Present mode, the
-      tablet screen, PDF, smile, patient price list, kiosk; and the "words
-      to decide first"). The rest of the interface may follow in 2.5.x.
-- [ ] Gary has agreed the evening, and nobody works from 20:00.
+      Russian** (docs/TRANSLATIONS-TO-REVIEW.md: What's new 2.5.0 first,
+      then the "words to decide first"). The rest of the interface may
+      follow in 2.5.x.
 
-**On the evening, in this order** (part 3)
+**The evening before** (part 3a)
 
-- [ ] The dump made right before the first migration (2d), its files
-      checked.
-- [ ] Dentiks at 205: every migration and every check ok; schema, trigger
+- [ ] The version bump to 2.5.0 committed on `testing`, the **last commit**.
+- [ ] The release built and signed (YubiKey); not published.
+- [ ] The day-before checks on Dentiks (2f): the three 169 checks empty.
+
+**The morning, in this order** (part 3b)
+
+- [ ] Today's backup listed in Database → Backups (2d).
+- [ ] The health-notes check, read only.
+- [ ] 170–205 as one transaction (part 4); every check ok; schema, trigger
       and orphan checks empty; `wivo-step-due-reminders` in `cron.job`.
 - [ ] The four Edge Functions deployed (part 5); `wivo-update` not.
-- [ ] Only then `testing` pushed, with the **version bump to 2.5.0 as its last
-      commit** (app.wivodent.com builds from it).
-- [ ] The release built, signed and published, **without**
-      `--min-version`. No licence is published.
-- [ ] `riga` moved to the release's commit **after** the release is published.
-- [ ] One Dentiks desktop updated and the test list's first items passed.
+- [ ] `testing` and `riga` pushed (app.wivodent.com and wivo.dentiks.lv
+      build from them).
+- [ ] The release published, **without** `--min-version`. No licence.
+- [ ] One Dentiks desktop updated and the test list's first items passed,
+      before the clinic opens.
 
 **After**
 
 - [ ] The minimum version raised to 2.5.0 **only after one machine has
       installed 2.5.0** and passed the test list (part 7).
-- [ ] The dump deleted once 2.5 is confirmed (2d).
+- [ ] If 2g was done: the restored copy deleted the same day.
 - [ ] **Electron 32 upgraded in its own release right after 2.5**
       (2.5.1 or the next step; docs/NPM-AUDIT-2.5.md). It is out of support,
       and nothing else goes into that release.
@@ -108,14 +111,14 @@ From `releases/dentiks/2.4.2/release.json` and docs/RELEASE-2.4.2-DENTIKS.md
 
 So 2.5.0 needs **migrations 170 to 205**, 36 files, and four Edge Functions.
 
-## 2. Before the evening
+## 2. Before the morning
 
 ### 2a. The rehearsal
 
 docs/REHEARSAL-2.5-DENTIKS.md, all steps, with the times written down. The
 PGlite part (`sql/test/upgradeFrom169.test.ts`) passes on every `npm test`.
 
-### 2b. Who loses the health notes at 179 (earlier that day, with Gary)
+### 2b. Who loses the health notes at 179 (a day or more before, with Gary; again in the morning)
 
 179 moves the patients' health notes (treatment notes, allergies, material and
 shade preferences, occlusion, TMJ) out of `patients` into `patient_health`,
@@ -155,155 +158,57 @@ Owners and admins have both without a grant. Technicians get nothing. The
 owner changes it in Team. `check-patient-price-list.sql` (after 174) lists
 who got what.
 
-### 2d. The dump, right before the upgrade (instead of point-in-time recovery)
+### 2d. The backup: Supabase's own, that morning
 
-Decided: **no point-in-time recovery.** Instead a full dump of Dentiks's
-database (roles, schema and data) is made **right before the first
-migration**, with `supabase db dump` and the database password. A restore
-from it goes back to that minute; nobody works in between.
+No copy of Dentiks's data leaves Supabase: no dump, nothing on Kevin's
+machine ("Wivo never sees a clinic's data", CLAUDE.md). The safety net is
+Dentiks's own daily backup, and the upgrade is timed after it.
 
-**Storage is not part of it, and does not need to be:** the migrations
-170–205 change no file in Storage and no bucket. The only Storage change is
-one new upload policy (183, `patient_files_insert`), which is database, not
-files. A file uploaded after the upgrade and before a restore stays in
-Storage without its row; it harms nothing and can be listed later.
+- Dentiks's project is on Pro: a **daily backup at 04:20 UTC (06:20 in
+  Riga in winter, EET)**, kept 7 days. No point-in-time recovery.
+- The upgrade runs **the same morning, after that backup is listed** in
+  Database → Backups and **before the clinic opens**. Nobody works between
+  the backup and the upgrade (Gary has agreed), so restoring that backup
+  loses no work.
+- The migrations and the rest of the morning run inside Supabase (the SQL
+  Editor, psql over Supabase's pooler, the CLI's deploys); no table is read
+  out of it. The checks print rows that name no patient.
 
-**The dump holds every patient of Dentiks.** CLAUDE.md: Wivo does not keep a
-clinic's data. So, agreed with Gary beforehand:
-- made on Kevin's machine into a folder **outside the repository and outside
-  any synced folder** (not OneDrive, not Dropbox), on an encrypted disk
-  (BitLocker on);
-- never sent, copied or attached anywhere;
-- **deleted** (the folder, and the recycle bin emptied) once 2.5 is confirmed
-  on Dentiks: after the morning's test list and the minimum version (part 7),
-  at the latest 7 days after. From then on the daily backups cover it.
+**What a restore brings back:** the whole database as it was at 04:20 UTC:
+every schema (`public`, Auth's users, the scheduled jobs, the Vault,
+Storage's file list), at 169. **Storage's files are not in the backup** (only
+their list is, in the database) **and are not changed by 170–205** (183 adds
+one upload policy, which is database, not files). Edge Functions are not in
+the backup either: see part 6 for putting the old ones back.
 
-**Needs:** the database password (Dentiks's project → Database settings; Gary
-or whoever holds it gives it for the evening, and resets it after if it was
-shared), the Supabase CLI and **Docker Desktop running** (`supabase db dump`
-runs `pg_dump` in a container), psql 18 (as in the rehearsal), and the
-session pooler's address (Connect → Session pooler, port 5432).
-`supabase db dump` takes the database's address (`--db-url`), not
-`--project-ref`; the address names Dentiks's project, and no `supabase link`
-is made (CLAUDE.md).
+**The restore, step by step (Dashboard)** — only on part 6's word:
 
-#### Making it (the evening, step 2 of part 3)
+1. Supabase Dashboard → Dentiks's project (`fwsrnsdrlrlmjfkkkhvp`) →
+   **Database → Backups** → **Scheduled backups**.
+2. Find **today's** backup (its time is 04:20 UTC, i.e. 06:20 in Riga) and
+   press **Restore** on it. Not yesterday's.
+3. Read the confirmation: it names the backup's time and says the project
+   is unavailable while it restores. Confirm.
+4. Wait. The project shows that it is restoring; it can take from minutes to
+   much longer, depending on the database's size (2g measures it on
+   Dentiks's own data). The dashboard says when it is done.
+5. Then, in the SQL Editor: `notify pgrst, 'reload schema';` and the three
+   169 checks (2f): **no rows each**. `select count(*) from pg_tables where
+   schemaname = 'public' and tablename = 'patient_health';` is `0` (169).
+6. Part 6's remaining steps (the old Edge Functions).
 
-PowerShell, in the backup folder (e.g. `D:\dentiks-2.5-dump`, never inside
-the repository):
-
-```powershell
-$pw  = Read-Host "Dentiks database password" -AsSecureString
-$url = "postgresql://postgres.fwsrnsdrlrlmjfkkkhvp:" + [uri]::EscapeDataString([Net.NetworkCredential]::new('', $pw).Password) + "@<SESSION_POOLER_HOST>:5432/postgres"
-
-npx supabase db dump --db-url $url -f roles.sql --role-only
-npx supabase db dump --db-url $url -f schema.sql --schema public
-npx supabase db dump --db-url $url -f data.sql --schema public --data-only --use-copy
-npx supabase db dump --db-url $url -f data-all.sql --data-only --use-copy
-
-Remove-Variable pw, url
-Get-ChildItem | Select-Object Name, Length
-Get-FileHash *.sql | Select-Object Hash, Path | Out-File hashes.txt
-```
-
-- `roles.sql`: the project's own roles; `schema.sql`: everything in
-  `public` (tables, functions, policies, grants, triggers); `data.sql`:
-  every row of `public`; `data-all.sql`: every row of every schema Supabase
-  lets it dump (Auth's users too), for a restore into a **new** project if
-  Dentiks's own were ever lost (Supabase's own restore order: roles, schema,
-  `set session_replication_role = replica`, data).
-- Check before going on: none is empty; `schema.sql` contains
-  `CREATE TABLE IF NOT EXISTS "public"."patients"` (or `CREATE TABLE
-  "public"."patients"`); `data.sql` contains `COPY "public"."patients"`.
-  Anything else: stop, no migration tonight.
-- The password is typed once, with the echo off, and is in no file or
-  history. (`--db-url` puts it in the command line of the `npx` process while
-  it runs; nobody else uses the machine then.)
-
-#### The restore, in place (only if the data is damaged after 170–205 ran)
-
-One psql transaction: nothing changes until its `commit`, and the 169 checks
-are read **inside** it, before deciding. Needs the dump's files and the 169
-checks (2f) in the same folder, and
-`sql/maintenance/restore-169-outside-public.sql` from the repository.
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" "postgresql://postgres.fwsrnsdrlrlmjfkkkhvp@<SESSION_POOLER_HOST>:5432/postgres" -W
-```
-
-Then in psql, line by line (forward slashes in the paths):
-
-```sql
-\set ON_ERROR_STOP on
-begin;
--- What 170-205 made outside public: 190's job (and 170's, if it exists), 183's policy.
-select cron.unschedule(jobid) from cron.job where jobname in ('wivo-step-due-reminders', 'wivo-update-check');
-drop policy if exists "patient_files_insert" on storage.objects;
--- public as at 169: the schema, then the rows without firing triggers again.
-drop schema public cascade;
-\i D:/dentiks-2.5-dump/schema.sql
-set session_replication_role = replica;
-\i D:/dentiks-2.5-dump/data.sql
-set session_replication_role = origin;
--- What lives outside public at 169 and went with the cascade.
-\i C:/Users/fullg/Documents/GitHub/Wivo/sql/maintenance/restore-169-outside-public.sql
--- The 169 checks, inside the transaction: each must return NO rows.
-\i D:/dentiks-2.5-dump/schema_check-169.sql
-\i D:/dentiks-2.5-dump/trigger_check-169.sql
-\i D:/dentiks-2.5-dump/orphan_users.sql
-```
-
-- All three empty: `commit;` then `notify pgrst, 'reload schema';`. Dentiks
-  is at 169, as before the evening.
-- Any row, or any `ERROR` on the way (psql stops at it): `rollback;`.
-  Nothing has changed; Dentiks is as it was before the restore. Keep the
-  output and decide with the daily backup (Database → Backups) as the last
-  resort.
-- `roles.sql` is not needed in place: the roles are still there. Auth's
-  users and Storage's files are not touched by the migrations nor by this.
-- `restore-169-outside-public.sql` puts back what `drop schema public
-  cascade` takes with it outside `public` (the two triggers on `auth.users`,
-  the four policies on `storage.objects`, `public`'s tables in the realtime
-  publication), idempotently, so it is right whether or not `schema.sql`
-  already made them (`sql/test/restore169OutsidePublic.test.ts`).
-
-**Rehearsed first, timed** (docs/REHEARSAL-2.5-DENTIKS.md): the dump made on
-the rehearsal project at 169, 170–205 run, the restore above, the three 169
-checks empty, then 170–205 again. Not done on Dentiks before it has worked
-there.
-
-### 2f. A day before: the 169 checks on Dentiks
-
-To find drift early, not on the evening: the read-only checks **as they were
-at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 205, so at
-169 they list everything 170–205 adds; the 169 ones are in git, at the
-published 2.4.2 commit `3127eb2`. In **Git Bash** (it keeps the bytes as they
-are; PowerShell's `>` would re-encode them), into the dump folder:
-
-```sh
-cd /d/dentiks-2.5-dump
-git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/schema_check.sql > schema_check-169.sql
-git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/trigger_check.sql > trigger_check-169.sql
-git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/orphan_users.sql > orphan_users.sql
-```
-
-(`schema_check.sql` last changed with 169 itself, `350c40d`; the trigger
-check with 163; both are the same at `3127eb2`.) Open each, copy it whole,
-paste, Run, in Dentiks's SQL Editor. **No rows each.**
-
-- A row: drift (something on Dentiks that the migrations do not describe,
-  or the other way round). Do not fix it by hand. Bring the output (it names
-  no patient) to the test copy and the rehearsal; a fix is a new migration.
-  The evening waits until it is understood.
-- The same three files are used again inside the restore (2d), and on the
-  rehearsal project at 169 (they must be empty there too).
+**What is lost:** whatever was written to the database after 04:20 UTC. If
+nobody worked (desktop, phone, the website), that is **nothing**: the
+morning's own changes are what is being undone. Restoring **after** the
+clinic opened would also undo that day's real work, so the decision to
+restore is made **before opening** (part 3b, step 4).
 
 ### 2e. The licence: no treatment plans in 2.5.0
 
 Decided: **the `treatment_plans` licence module stays OFF in 2.5.0.** Dentiks
 keeps its current licence (jobs, payroll, stock, invoices, patients, stats,
 partners, ratings, portal; plan labor, 10 seats, until 2027-11-27). Nothing
-is signed or published on the evening. Without the module nobody sees a
+is signed or published for it in the morning. Without the module nobody sees a
 treatment plan (src/renderer/src/components/TreatmentPlan/planAccess.ts):
 no plans panel, no Present mode, no tablet screen. 174–205 still run (the
 tables are there, empty); the patient price list in Settings works without
@@ -330,53 +235,104 @@ the module, so the owner may fill it in.
 `riga` must be at 2.5's commit by then (part 3), or the QR code opens 2.4's
 phone app, which has no plan screen.
 
-## 3. The evening
+### 2f. The evening before: the 169 checks on Dentiks
 
-**When:** after Dentiks closes and the last person is out. Riga time
-(EET, the same as Tallinn), from 20:00 at the earliest, on a Monday to
-Thursday, so that Kevin and Gary are both reachable the next morning. Tell
-Gary the day before: nobody uses Wivo, desktop or phone, from 20:00 until
-Kevin says it is done. Plan for **2 hours**, more if the rehearsal's 179 was
-slow (Dentiks has many more patients than the fake clinic's 30).
+To find drift early, not in the morning: the read-only checks **as they were
+at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 205, so at
+169 they list everything 170–205 adds; the 169 ones are in git, at the
+published 2.4.2 commit `3127eb2`. In **Git Bash** (it keeps the bytes as they
+are; PowerShell's `>` would re-encode them), into a folder outside the
+repository (they hold no data, only the checks' text):
 
-Order (do not reorder):
+```sh
+mkdir -p ~/dentiks-169-checks && cd ~/dentiks-169-checks
+git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/schema_check.sql > schema_check-169.sql
+git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/trigger_check.sql > trigger_check-169.sql
+git -C /c/Users/fullg/Documents/GitHub/Wivo show 3127eb2:sql/checks/orphan_users.sql > orphan_users.sql
+```
 
-1. Check nobody is signed in and working (ask Gary).
-2. **The dump** (2d), right before the first migration. Its files checked.
-3. **Migrations 170 to 205** (part 4): one file at a time with its check, or
-   all in one transaction, as decided.
-4. **Edge Functions** (part 5).
-5. **Push `testing`** (Kevin). Only now: app.wivodent.com builds from it, and
-   from this push it runs code that needs 205. Before the Dentiks database is
-   at 205, it must not be pushed.
-6. The version bump to 2.5.0 in package.json is the **last commit** on
-   `testing` (made before the push in step 5, with nothing after it).
-7. **No licence.** Dentiks keeps its licence without `treatment_plans` (2e).
-8. **The release:** `npm run release -- --clinic dentiks` (it must report
-   schema `205_clinic_opening_hours.sql` and new migrations 170–205; it builds
-   the database package, every file of which is transaction safe),
-   `npm run release:sign -- --clinic dentiks` (it asks to confirm the
-   database is ready: it is, after step 3), `npm run release:publish --
-   --clinic dentiks`. **No `--min-version` yet** (part 7).
-9. **Move `riga`** to the release's commit, with the command the release tool
-   prints (`git push origin <commit>:refs/heads/riga`, never forced). Dentiks's
-   phones need it for 2.5's phone app (and, once plans are on, the tablet
-   screen `wivo.dentiks.lv/screen`).
-10. On one Dentiks desktop: Settings → Updates → Check now, install, restart,
-    sign in. Then the test list (part 9), at least items 1–4.
-11. Next morning: the minimum version (part 7).
+(`schema_check.sql` last changed with 169 itself, `350c40d`; the trigger
+check with 163; both are the same at `3127eb2`.) Open each, copy it whole,
+paste, Run, in Dentiks's SQL Editor. **No rows each.**
 
-## 4. Migrations 170 to 205
+- A row: drift (something on Dentiks that the migrations do not describe,
+  or the other way round). Do not fix it by hand. Bring the output (it names
+  no patient) to the test copy and the rehearsal; a fix is a new migration.
+  The morning waits until it is understood.
+- The same three files are used again after a restore (2d step 5), and on
+  the rehearsal project at 169 (they must be empty there too).
 
-Two ways; Kevin decides before the evening, and the rehearsal does the
-chosen one.
+### 2g. Optional: the morning rehearsed on Dentiks's own data (Gary's OK first)
 
-### 4a. All at once: one transaction (all or nothing)
+Only with Gary's explicit OK (it is a copy of his patients, inside his own
+Supabase organisation; it never leaves Supabase):
+
+1. Dentiks's Dashboard → Database → Backups → the latest backup →
+   **Restore to new project** (if the dashboard offers it on Dentiks's plan;
+   the new project is billed while it exists, to whoever pays for
+   Dentiks's). Note how long it takes: that is also roughly what a restore
+   of Dentiks itself would take.
+2. **First, before anything else, on the new project** (its SQL Editor):
+   `select cron.unschedule(jobid) from cron.job;` then
+   `select count(*) from cron.job;` is `0`. The copy's scheduled jobs carry
+   **Dentiks's own** functions address and key (in its Vault): left running,
+   they would call Dentiks's real `send-notifications` and `send-invoices`.
+3. On the new project: the whole morning (part 3b, steps 2–5: health-notes
+   check, 170–205 in one transaction, every check, the four functions), with
+   its ref in place of Dentiks's. **Time each step.** Then unschedule again
+   (190 adds `wivo-step-due-reminders`; harmless, but nothing should run).
+   Nobody signs in to it with the app; no phone. Deploy no `send-invoices`
+   there and set no function secret (no mail can go out).
+4. **Delete the new project the same day** (Settings → General → Delete
+   project), and tell Gary it is gone.
+
+## 3. The evening before, and the morning
+
+**When:** a Monday to Thursday morning, so that Kevin and Gary are both
+reachable all day. Riga time (EET in winter, UTC+2). Gary has said when the
+clinic opens that day; nobody uses Wivo from the evening before until Kevin
+says it is done.
+
+### 3a. The evening before (about 1 hour; nothing changes for Dentiks)
+
+| # | Step | Rough minutes |
+|---|---|---|
+| 1 | `testing` clean, at the commit to be released, `npm test` passing. **The version bump to 2.5.0** in package.json committed: the **last commit** on `testing`, nothing after it. Not pushed. | 10 |
+| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `205_clinic_opening_hours.sql` and new migrations 170–205, and print the `riga` command for the morning (write it down). | 20 |
+| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–205: answer `yes`. The signed files stay on this machine; they are published only in the morning, after the database is at 205 (3b step 7). | 10 |
+| 4 | **The day-before checks** on Dentiks (2f): the three 169 checks, no rows each. A row: stop, the morning waits. | 15 |
+| 5 | Confirm with Gary: the morning stands, the opening time, nobody works. | 5 |
+
+### 3b. The morning (about 1 h 30 min, from about 06:30)
+
+Dentiks's backup runs at 06:20 Riga time; start when it is listed. Times are
+rough until the rehearsal (2a, 2g) replaces them; 179 grows with Dentiks's
+number of patients.
+
+| # | Step | Rough minutes | Ends at about |
+|---|---|---|---|
+| 1 | Nobody signed in and working (ask Gary). **Today's backup is listed** in Database → Backups, 04:20 UTC (2d). Not listed: wait; still not by 07:00, stop: no upgrade today. | 5 | 06:35 |
+| 2 | **The health-notes check** (2b), read only: the same rows as gone through with Gary. A new `LOSES`: decide with Gary now, or stop. | 5 | 06:40 |
+| 3 | **170–205 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 06:50 |
+| 4 | **The checks** (part 4): `notify pgrst`, every file's check `ok`, schema / trigger / orphan checks empty, `cron.job` as in part 4. **The decision point:** anything wrong here, restore now (2d, part 6), well before opening. | 20 | 07:10 |
+| 5 | **The four Edge Functions** (part 5). | 10 | 07:20 |
+| 6 | **Push `testing`** (Kevin; app.wivodent.com builds from it, and needs 205 from now) and **`riga`** with the command from 3a step 2 (`git push origin <commit>:refs/heads/riga`, never forced; wivo.dentiks.lv builds from it). Cloudflare builds both in a few minutes. | 5 | 07:25 |
+| 7 | **Publish:** `npm run release:publish -- --clinic dentiks`. No licence (2e). | 5 | 07:30 |
+| 8 | On one Dentiks desktop: Settings → Updates → Check now, install, restart, sign in; the test list (part 9) items 1–5. On a phone: wivo.dentiks.lv shows 2.5. | 20 | 07:50 |
+| 9 | Tell Gary it is done. | – | 07:50 |
+
+If a restore is needed (part 6), add its time (2g measures it) after step 4:
+the morning must still end before opening, or the day starts on 2.4.2 at 169
+and the upgrade moves to another morning.
+
+Next morning: the minimum version (part 7).
+
+## 4. Migrations 170 to 205: one transaction (all or nothing)
 
 Every file from 170 to 205 in **one** transaction: if anything fails,
 nothing of 170–205 stays and Dentiks is at 169 as before, with no restore.
 
-**Checked first (2026-12-08):**
+**Checked (2026-12-08):**
 - No file has its own `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `VACUUM`,
   `CONCURRENTLY`, `ALTER SYSTEM` or `CREATE/DROP DATABASE`, and none adds an
   enum value (`transactionSafe`, the same function the release tool and
@@ -389,13 +345,16 @@ nothing of 170–205 stays and Dentiks is at 169 as before, with no restore.
   in between, then every check ok and the schema and trigger checks empty;
   and a run that fails in its last statement leaves 169 untouched.
 - PGlite has no real pg_cron, Vault or Storage, so the rehearsal on a real
-  project (docs/REHEARSAL-2.5-DENTIKS.md) does it once the same way.
+  project (docs/REHEARSAL-2.5-DENTIKS.md) does it the same way.
 
 **Before it:** the health-notes check (2b, `check-patient-health-access.sql`)
-in the SQL Editor, read only, as on the day before.
+in the SQL Editor, read only (3b step 2).
 
-**How** (psql 18 as in the rehearsal, the session pooler, port 5432; from the
-repository folder on `testing`, at the commit to be released):
+**How** (psql 18 as in the rehearsal, Supabase's session pooler, port 5432;
+from the repository folder on `testing`, at the release's commit). psql asks
+for Dentiks's database password (`-W`): typed, not stored; Gary or whoever
+holds it gives it for the morning and may reset it after. Nothing is read
+out of the database: psql prints only notices and errors.
 
 ```powershell
 $files = Get-ChildItem sql -Filter '*.sql' | Where-Object { $_.Name -match '^(1[7-9][0-9]|20[0-5])_' } | Sort-Object Name
@@ -407,27 +366,17 @@ $psqlArgs = @('-v', 'ON_ERROR_STOP=1', '--single-transaction') + ($files | ForEa
 `--single-transaction` with `ON_ERROR_STOP` sends `BEGIN` before the first
 file and `COMMIT` after the last; at the first error psql stops and the whole
 transaction is rolled back. It ends with no `ERROR` (a failed run prints the
-file and line). Then, in the SQL Editor:
+file and line). Then, in the SQL Editor (3b step 4):
 
 1. `notify pgrst, 'reload schema';`
 2. Every check of the table below, in order (not 179's "before" one): every
    row `ok = true`.
 3. The schema, trigger and orphan checks: no rows.
+4. `cron.job` as under "pg_cron" below.
 
-If it fails: nothing changed. Stop, keep the output, compare with the
-rehearsal (part 6). No restore is needed.
+If it fails: nothing changed. Stop (part 6). No restore is needed.
 
-### 4b. One file at a time
-
-In Dentiks's **SQL Editor**, each file on its own, in this order:
-
-1. open the file, copy it whole, paste, Run;
-2. `notify pgrst, 'reload schema';` as a separate query;
-3. its check (`sql/maintenance/…`), pasted whole: **every row `ok = true`**.
-   Not all ok: stop (part 6).
-
-Every file is ASCII only and runs as one transaction: an error leaves that
-file with no effect.
+Every file is ASCII only.
 
 | # | File | What | Check |
 |---|---|---|---|
@@ -475,7 +424,7 @@ and `sql/checks/orphan_users.sql`: no rows each.
 builds keep working against 205. After 179 the old health columns hold a
 "moved" text; an old build that tries to save a health note gets "Update
 Wivo" (PT426) instead of overwriting. So the release does not have to follow
-within minutes, but it follows the same evening.
+within minutes, but it follows the same morning.
 
 ### pg_cron
 
@@ -532,30 +481,38 @@ secret changes.
 
 ## 6. Rollback
 
-**During the migrations, all at once (4a).** An error rolls back all of
-170–205: Dentiks is at 169, as before. Stop; nothing to restore.
+**The transaction fails (3b step 3).** Nothing of 170–205 stays: Dentiks is
+at 169, as before. Stop. No restore. Keep the output (psql names the file
+and line; no patient), compare with the rehearsal. Fix forward: a **new**
+migration, tested on the test copy and a fresh rehearsal, on another
+morning. 2.4.2 desktops keep working; the signed release stays unpublished.
 
-**During the migrations, one at a time (4b).** Each file is one transaction:
-an error changes nothing for that file. **Stop there.** Do not edit the file and run it again,
-and do not run the next one. 2.4.2 desktops keep working on whatever level
-was reached (every step is additive). Fix forward: a **new** migration, tested
-on the test copy and on a fresh rehearsal project, on another evening. Do not
-push `testing` or publish the release until Dentiks is at 205.
+**A check is not all ok, or the data is wrong** (3b step 4, e.g. 179's check
+says a field did not copy): **restore today's backup** (2d, the Dashboard
+steps), before opening. Then:
 
-**A check that is not all ok** after a file that ran: the same. Stop, keep
-the output (it names no patient), compare with the rehearsal.
+- If the four Edge Functions were already deployed (3b step 5), put back
+  ones that fit 169, from 2.4.2's commit `3127eb2` (the 2.5 ones expect
+  205):
 
-**Data damaged** (the migrations ran and the data is wrong, e.g. 179's check
-says a field did not copy): restore the dump (2d, "The restore"). It goes
-back to the minute before the first migration; nobody worked in between.
+  ```powershell
+  git switch --detach 3127eb2
+  npx supabase functions deploy file-link --project-ref fwsrnsdrlrlmjfkkkhvp --use-api
+  npx supabase functions deploy send-notifications --project-ref fwsrnsdrlrlmjfkkkhvp --no-verify-jwt --use-api
+  npx supabase functions deploy network-client --project-ref fwsrnsdrlrlmjfkkkhvp --no-verify-jwt --use-api
+  npx supabase functions delete plan-screen --project-ref fwsrnsdrlrlmjfkkkhvp
+  git switch testing
+  ```
 
-- The restore is one transaction: until its `commit`, Dentiks is as it was.
-- Storage's files need nothing: the migrations do not change them (2d).
-- The daily backup (Database → Backups) stays the last resort: it goes back
-  to the night before.
-- After a restore Dentiks is at 169 with 2.4.2 desktops: as before the
-  evening. Nothing else to undo, as long as `testing` was not pushed, the
-  licence not published and the release not published (part 3's order).
+  (`plan-screen` did not exist before 2.5; with 202 gone it has nothing to
+  read.)
+- `testing` and `riga` are not pushed yet: the restore is decided at step 4,
+  before any push (step 6). That order is why: a pushed `testing` cannot be
+  taken back, and app.wivodent.com would run 2.5 against 169.
+- After the restore Dentiks is at 169 with 2.4.2 desktops: as before the
+  morning. The signed release stays unpublished; it can be published on the
+  next attempt only if nothing on `testing` changed (else build and sign
+  again).
 
 **After the release is published** (an app problem, the database fine):
 electron-updater never downgrades, so the way back is forward: a hotfix
@@ -567,7 +524,7 @@ so a desktop that has not updated yet keeps working.
 
 Today the signed list says `min_version` 2.4.0.
 
-- **On the evening:** leave it. Publish 2.5.0 without `--min-version`.
+- **On the morning:** leave it. Publish 2.5.0 without `--min-version`.
 - **After one Dentiks machine has installed 2.5.0** and passed the test list
   (the next morning at the earliest), raise it:
 
@@ -606,7 +563,7 @@ function secret **`WIVO_ADOPT_ORG` = `0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`**
 and does not offer it (docs/SECURITY-REVIEW-2026-12.md H1): the setup binds
 the project's updates for good to the clinic of whoever presses it, so it is
 done only for Dentiks's own organisation. Nothing of this is part of 2.5.0's
-evening.
+morning.
 
 ## 9. Test list for Gary's team
 
@@ -693,7 +650,7 @@ still 170–205 with the checks of part 4, and the next free number stays 206.
 `sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so a later
 migration would join it by itself.
 
-**Edge Functions on the evening: no change.** The four of part 5 are as
+**Edge Functions in the morning: no change.** The four of part 5 are as
 listed; `wivo-update` is still not deployed on Dentiks.
 
 **What changed, for later steps:**

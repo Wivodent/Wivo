@@ -1,6 +1,6 @@
 # Rehearsal: Dentiks's 2.5 upgrade on a fresh 169 database
 
-For Kevin. Do this **before** the evening on Dentiks (docs/RELEASE-2.5-DENTIKS.md).
+For Kevin. Do this **before** the morning on Dentiks (docs/RELEASE-2.5-DENTIKS.md).
 It runs the same upgrade, the same way, on a database that is where Dentiks is
 today (sql/169) but holds **only made-up data**.
 
@@ -92,18 +92,12 @@ Check the scheduled jobs are the rehearsal project's own, never another
 project's: paste `sql/checks/scheduled_jobs.sql` and run it. Every job must
 name this project (fresh-schema already removed sql/052's production job).
 
-## Step 4b. The 169 checks, then the dump (release doc 2d, 2f)
+## Step 4b. The 169 checks (release doc 2f)
 
-Exactly as on Dentiks, with the rehearsal project's ref and its database
-password:
-
-1. The three 169 checks (release doc 2f: `git show 3127eb2:...` into a
-   folder outside the repository): **no rows each** on this fresh 169.
-   A row here is not drift but a difference between the checks and a
-   fresh 169: note it, it would show on Dentiks too.
-2. The dump (release doc 2d, "Making it"), into that folder. **Write down how
-   long each `supabase db dump` took** and the files' sizes (the fake clinic
-   is small; Dentiks's will take longer).
+The three 169 checks (release doc 2f: `git show 3127eb2:...` into a folder
+outside the repository): **no rows each** on this fresh 169. A row here is
+not drift but a difference between the checks and a fresh 169: note it, it
+would show on Dentiks too.
 
 ## Step 5. Before 179: who loses the health notes
 
@@ -113,25 +107,16 @@ patients, is no doctor. That is the row Gary's team will see for their own
 reception (release doc, step 2). Nothing to change here; just see that the
 check reads as the release doc says.
 
-## Step 6. Exactly the Dentiks runbook, timed
+## Step 6. Exactly the Dentiks morning, timed
 
-Open docs/RELEASE-2.5-DENTIKS.md, part "Migrations", and do every step of it
-on the rehearsal project, the way Kevin chose for the evening:
-
-- **All at once (4a):** the psql command there, with this project's ref;
-  write down the total time. Then every check and the three schema checks.
-  (To try both ways: do 4a, then Step 10's restore, then 4b.)
-- **One file at a time (4b):** in the SQL Editor (not psql), exactly as on
-  Dentiks:
-
-1. Each file on its own, in order, 170 to 205: open the file, copy it whole,
-   paste, Run.
-2. After each: `notify pgrst, 'reload schema';` as a separate query.
-3. Then that file's check (the table names it); every row `ok = true`.
-4. **Write down how long each file took** (the Editor shows it). 179 is the
-   one that rewrites every patient row (it moves the health notes and checks
-   the copy field by field); Dentiks has many more patients than the fake
-   clinic's 30, so every time here is a floor.
+Open docs/RELEASE-2.5-DENTIKS.md, part 4, and do it on the rehearsal
+project as on Dentiks: **170–205 in one transaction** with the psql command
+there (this project's ref in place of Dentiks's). **Write down the total
+time**: 179 rewrites every patient row (it moves the health notes and checks
+the copy field by field), and Dentiks has many more patients than the fake
+clinic's 30, so this time is a floor (the release doc's 2g, on a copy of
+Dentiks's own data, gives the real one). Then every file's check, as listed
+there: every row `ok = true`; write down how long the checks took.
 
 Note anything that differs from the runbook: a check that is not all ok, an
 error, a step that is unclear. Fix the runbook before Dentiks, never the
@@ -175,27 +160,14 @@ side: the card says the notes are for doctors.
 The second screen (QR code) needs the phone app on this computer's network:
 `npm run mobile:test` (config/screenOrigin.ts), as on the test copy.
 
-## Step 10. The restore from the dump (not optional)
+## Step 10. Optional: the restore
 
-The release doc's 2d, "The restore, in place", on this project at 205, with
-the dump from step 4b:
-
-- it ends with the three 169 checks **empty inside the transaction**, then
-  `commit`; the project is at 169 again (`select count(*) from
-  pg_tables where schemaname = 'public' and tablename = 'patient_health'` is 0);
-- **write down how long it took**;
-- sign in with the app (step 9's `npm run dev:fake`): the fake clinic is
-  there, with its health notes in the old columns;
-- then 170–205 again, as in step 6: the evening's way works after a restore.
-
-If anything stops it (an `ERROR`, for example `drop schema public cascade`
-refused because some object in `public` is not the `postgres` role's, or a
-check with rows): `rollback`, keep the output, and the release doc's restore
-is fixed before Dentiks's evening. A restore that has not worked here is not
-used on Dentiks.
-
-Optional, on a paid plan: Database → Backups, restore the newest backup and
-see how long the project is down. That is the last resort's number.
+Only if the rehearsal project is on a paid plan (Free has no backups):
+Database → Backups, restore the backup taken before step 6, exactly as the
+release doc's 2d "The restore, step by step", and see how long the project is
+down and what the dashboard says meanwhile. Then the three 169 checks: no
+rows. That is the restore's number for the morning plan (part 3b); the
+release doc's 2g, on a copy of Dentiks, gives it for Dentiks's size.
 
 ## Then
 
