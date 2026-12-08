@@ -1,33 +1,11 @@
 # Mis on uut Wivo 2.5-s
 
-## Raviplaanid
-
-- **Koosta plaan patsiendi kaardil:** kuni neli varianti (A–D), igaüks
-  hinnatud sinu enda patsiendi hinnakirjast (Seaded → Patsiendi hinnakiri).
-  Wivo liidab kokku hinnad ja ajad; ravi üle otsustab arst.
-- **Esitlusrežiim** näitab variante patsiendile ekraanil, patsiendi keeles
-  (inglise, eesti, vene või läti). **Kioskirežiim** hoiab patsiendi seal:
-  väljumiseks on vaja kolleegi 4-kohalist PIN-koodi.
-- **Näita tahvlis või telefonis:** QR-kood avab plaani patsiendi enda
-  seadmes, kus ta saab variante võrrelda ja ühe valida.
-- **PDF** patsiendile, plaani keeles.
-- **Visiidid ja maksmine:** visiidid, ettemaks, maksmine visiidi kaupa,
-  korraga või kliiniku enda osamaksetena, ja veebibroneeringu tasu
-  arvestatakse esimesest maksest maha.
-- **Kinnita** koos patsiendiga: visiidid broneeritakse, arved tulevad
-  graafiku järgi ning plaani labori tööd luuakse ja näidatakse, mida igaüks
-  veel vajab. Kinnitatud plaani graafikut saab hiljem muuta.
-- **Naeratuse eelvaade:** plaani hambad joonistatud näol, praegu ja pärast,
-  VITA toonides (ka intsisaal- ja tservikaaltoonidega).
-
-Kes plaane näeb: arstid ja omanik; sekretär saab neid lugeda. Omanik muudab
-seda jaotises Meeskond.
-
 ## Patsiendi kaart
 
 - **Terviseandmed on arstidele.** Raviandmeid, allergiaid, eelistusi,
   hambumust ja lõualiigest näevad ainult arstid, omanik ja administraatorid
-  või see, kellel on Meeskonnas **Terviseandmed**.
+  või see, kellel on Meeskonnas **Terviseandmed**. Kui sa neid enam ei näe,
+  aga vajad, küsi omanikult.
 - **Nõusolekud** (andmetöötlus, SMS-meeldetuletused, salvestamine) koos
   ajalooga: kes mida ja millal märkis.
 - **Uued väljad:** sugu, keel, eelistatud arst, verevedeldajad, suitsetamine.
@@ -54,3 +32,5 @@ seda jaotises Meeskond.
   muutu midagi, kui sa ise ühte ei vali.
 - **Vene keel** katab nüüd kogu rakenduse. Anna teada, kui mõni sõna kõlab
   valesti.
+- **Raviplaanid** tulevad hiljem: kliinik saab need pärast lühikest
+  tutvustust.

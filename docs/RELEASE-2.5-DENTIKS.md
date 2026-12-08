@@ -595,8 +595,14 @@ et and ru (Russian for Dentiks). `lv.md` is ready for when Latvian becomes an
 app language (ROADMAP-2.5 L2, a migration); until then a Latvian reader sees
 English.
 
+**It leads with what Dentiks gets in 2.5.0:** the patient card (health notes
+for doctors first, with "ask the owner" for whoever no longer sees them),
+then the lab, then themes and Russian. Treatment plans are one line, "come
+later … after a short demo" (2e). Its Latvian and Russian are listed first
+in docs/TRANSLATIONS-TO-REVIEW.md (4.0), for the native speaker.
+
 The Latvian and Russian texts of the app itself are machine-drafted (2.5);
-docs/TRANSLATIONS-TO-REVIEW.md lists every one, patient-facing first.
+docs/TRANSLATIONS-TO-REVIEW.md lists every one, What's new first.
 
 ## 11. Legal texts
 

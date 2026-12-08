@@ -1,33 +1,11 @@
 # What's new in Wivo 2.5
 
-## Treatment plans
-
-- **Build a plan on the patient's card:** up to four options (A–D), each
-  priced from your own patient price list (Settings → Patient price list).
-  Wivo adds up prices and times; the doctor decides the treatment.
-- **Present mode** shows the options to the patient on the screen, in the
-  patient's language (English, Estonian, Russian or Latvian). **Kiosk mode**
-  keeps the patient there: leaving it takes a colleague's 4-digit PIN.
-- **Show on a tablet or phone:** a QR code opens the plan on the patient's
-  own device, where they compare the options and choose one.
-- **The PDF** for the patient, in the plan's language.
-- **Visits and payment:** the visits, a deposit, payment per visit, all at
-  once or in the clinic's own instalments, and an online booking fee
-  counted towards the first payment.
-- **Accept** with the patient: the visits are booked, the invoices follow
-  the schedule, and the plan's lab jobs are made and listed with what each
-  still needs. An accepted plan's schedule can still be changed.
-- **The smile preview:** the plan's teeth on an illustrated face, now and
-  after, in VITA shades (with incisal and cervical shades).
-
-Who sees plans: doctors and the owner; a secretary can read them. The owner
-changes this in Team.
-
 ## The patient card
 
 - **Health notes are for doctors.** Treatment notes, allergies, preferences,
   occlusion and jaw joint are seen only by doctors, the owner and admins, or
-  whoever has **Health notes** in Team.
+  whoever has **Health notes** in Team. If you no longer see them and need
+  them, ask the owner.
 - **Consents** (data processing, SMS reminders, recording) with their
   history: who recorded what, and when.
 - **More fields:** sex, language, preferred doctor, blood thinners, smoker.
@@ -52,3 +30,4 @@ changes this in Team.
 - **Themes:** Navy, Foam and Lagoon in Settings → Theme. Nothing
   changes for you unless you pick one.
 - **Russian** now covers the whole app. Tell us any word that reads wrong.
+- **Treatment plans** come later: your clinic gets them after a short demo.

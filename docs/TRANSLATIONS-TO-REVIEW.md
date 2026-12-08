@@ -24,7 +24,8 @@ is checked with docs/i18n/PLAN-LATVIAN.md, sections 4 and 5.
   (Settings → language). **Latvian is not offered in the app yet** (it needs a
   database change, docs/ROADMAP-2.5.md L2): until then, read Latvian here, or
   on Wivo Network's pages, which do offer it.
-- **Order:** section 4 starts with what a patient sees (the treatment plan,
+- **Order:** section 4 starts with What's new in 2.5.0 (4.0), which every
+  Dentiks user reads on the update, then what a patient sees (the treatment plan,
   Present mode, the smile preview, the kiosk), then the rest of the app by
   screen. Section 2 lists the few words used across many screens: deciding
   them first saves correcting the same word in fifty places.
@@ -378,6 +379,34 @@ What each batch was least sure of. The draft is what the file says now.
 ## 4. Every machine-drafted text, by screen
 
 6158 Latvian and 2665 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
+
+### 4.0. What's new in 2.5.0 (`release-notes/2.5.0/lv.md`, `ru.md`; check these first)
+
+Every Dentiks user sees this once, right after the update (Russian in the
+app; Latvian once it is an app language). Rewritten 2026-12-08 to lead with
+what Dentiks gets in 2.5.0: treatment plans are only "coming later" (the
+licence module stays off). One row per heading or list item; corrections as
+for any key, naming the row.
+
+| # | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| 1 | What's new in Wivo 2.5 | Kas jauns Wivo 2.5 | Что нового в Wivo 2.5 |
+| 2 | The patient card | Pacienta kartīte | Карточка пациента |
+| 3 | **Health notes are for doctors.** Treatment notes, allergies, preferences, occlusion and jaw joint are seen only by doctors, the owner and admins, or whoever has **Health notes** in Team. If you no longer see them and need them, ask the owner. | **Veselības piezīmes ir ārstiem.** Ārstēšanas piezīmes, alerģijas, vēlmes, sakodienu un žokļa locītavu redz tikai ārsti, īpašnieks un administratori vai tas, kam Komandā ir **Veselības piezīmes**. Ja jūs tās vairs neredzat, bet tās jums vajadzīgas, jautājiet īpašniekam. | **Данные о здоровье — только для врачей.** Записи о лечении, аллергии, предпочтения, прикус и ВНЧС видят только врачи, владелец и администраторы или тот, у кого в Команде есть **Данные о здоровье**. Если вы их больше не видите, но они вам нужны, обратитесь к владельцу. |
+| 4 | **Consents** (data processing, SMS reminders, recording) with their history: who recorded what, and when. | **Piekrišanas** (datu apstrāde, SMS atgādinājumi, ierakstīšana) ar vēsturi: kurš, ko un kad atzīmēja. | **Согласия** (обработка данных, SMS-напоминания, запись) с историей: кто, что и когда отметил. |
+| 5 | **More fields:** sex, language, preferred doctor, blood thinners, smoker. | **Jauni lauki:** dzimums, valoda, vēlamais ārsts, asins šķidrinātāji, smēķēšana. | **Новые поля:** пол, язык, предпочитаемый врач, антикоагулянты, курение. |
+| 6 | **The patient's own files**, apart from any job. | **Pacienta paša faili**, atsevišķi no darbiem. | **Собственные файлы пациента**, отдельно от работ. |
+| 7 | **Each tooth's history**, dated and never overwritten; in a new job, **Show history** shows earlier work under the case. | **Katra zoba vēsture**, ar datumiem un nekad nepārrakstīta; jaunā darbā **Rādīt vēsturi** parāda iepriekšējos darbus. | **История каждого зуба**, с датами и без перезаписи; в новой работе **Показать историю** показывает прежние работы. |
+| 8 | In the lab | Laboratorijā | В лаборатории |
+| 9 | **A due date per step**, proposed backwards from the job's due date. A step past its date is told to its people once. | **Katram posmam savs termiņš**, aprēķināts atpakaļ no darba termiņa. Par posmu, kura termiņš pagājis, tā izpildītājiem paziņo vienu reizi. | **Свой срок у каждого этапа**, рассчитанный назад от срока работы. Об этапе, срок которого прошёл, его исполнителям сообщается один раз. |
+| 10 | **Statistics → Step times:** how long each step usually takes. The owner and admins also see when a job is likely to be ready. | **Statistika → Posmu laiki:** cik ilgi katrs posms parasti aizņem. Īpašnieks un administratori redz arī, kad darbs, visticamāk, būs gatavs. | **Статистика → Время этапов:** сколько обычно длится каждый этап. Владелец и администраторы видят также, когда работа, скорее всего, будет готова. |
+| 11 | **Your own case lists** in Settings → Case setup: materials, implant systems, connections, Ti bases and scan bodies. | **Jūsu pašu saraksti** sadaļā Iestatījumi → Darbu iestatīšana: materiāli, implantu sistēmas, savienojumi, Ti bāzes un skenēšanas ķermeņi. | **Ваши собственные списки** в Настройки → Настройка работ: материалы, системы имплантов, соединения, Ti-основания и скан-боди. |
+| 12 | **One bar for several items** (a framework), priced per bar, span or implant, also in Wivo Network orders. | **Viens karkass vairākiem darbiem**, ar cenu par karkasu, laidumu vai implantu, arī Wivo Network pasūtījumos. | **Одна балка на несколько работ** (каркас), с ценой за балку, пролёт или имплант, также в заказах Wivo Network. |
+| 13 | **Pay rates in the audit log:** every rate added, changed or removed. | **Apmaksas likmes audita žurnālā:** katra pievienotā, mainītā vai noņemtā likme. | **Ставки оплаты в журнале аудита:** каждая добавленная, изменённая или удалённая ставка. |
+| 14 | Also | Vēl | Также |
+| 15 | **Themes:** Navy, Foam and Lagoon in Settings → Theme. Nothing changes for you unless you pick one. | **Tēmas:** Navy, Foam un Lagoon sadaļā Iestatījumi → Tēma. Jums nekas nemainās, ja paši neizvēlaties kādu. | **Темы:** Navy, Foam и Lagoon в Настройки → Тема. Для вас ничего не меняется, пока вы сами не выберете тему. |
+| 16 | **Russian** now covers the whole app. Tell us any word that reads wrong. | **Krievu valoda** tagad aptver visu lietotni. Pastāstiet mums, ja kāds vārds izklausās nepareizi. | **Русский язык** теперь охватывает всё приложение. Сообщите нам, если какое-то слово звучит неправильно. |
+| 17 | **Treatment plans** come later: your clinic gets them after a short demo. | **Ārstēšanas plāni** būs vēlāk: klīnika tos saņems pēc īsas demonstrācijas. | **Планы лечения** появятся позже: клиника получит их после короткой демонстрации. |
 
 ### 4.1. Treatment plan: builder, Present mode, visits, accept, jobs (`plan.*`, 338)
 
