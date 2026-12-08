@@ -121,6 +121,8 @@ const wivoAPI = {
   },
   /** "Connect Wivo to your clinic": a licence checked, not installed (main/license.ts previewLicence). */
   licencePreview: (token: string): Promise<unknown> => ipcRenderer.invoke('wivo:licence-preview', token),
+  /** Settings -> Licence: the licence's payload when Wivo signed it, else null; nothing is written (main/license.ts verifyLicenceToken). */
+  licenceCheck: (token: string): Promise<unknown> => ipcRenderer.invoke('wivo:licence-check', token),
   /** The token of a .wivolicence file Wivo was opened with, once; null when none. */
   licenceFile: (): Promise<string | null> => ipcRenderer.invoke('wivo:licence-file'),
   /** A .wivolicence file opened while Wivo is running. */

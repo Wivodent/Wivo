@@ -10,7 +10,7 @@ import {
 } from './updater'
 import {
   clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedBoot, licensedModules, licensingEnforced,
-  pendingLicenceChange, previewLicence,
+  pendingLicenceChange, previewLicence, verifyLicenceToken,
 } from './license'
 import { licenceFileArg, licenceTokenFromFile } from './licenceFile'
 import { registerWatchFolder } from './watchFolder'
@@ -289,6 +289,12 @@ app.whenReady().then(async () => {
   // "Connect Wivo to your clinic": a licence checked but not installed, so the
   // clinic's name can be confirmed first (B1.4).
   ipcMain.handle('wivo:licence-preview', (_e, token: string) => previewLicence(typeof token === 'string' ? token : ''))
+  // Settings -> Licence: the payload a pasted licence would install, checked
+  // but not written, so another clinic's licence is asked about first
+  // (SECURITY-REVIEW-2026-12 M4; lib/connectClinic licenceInstallPlan).
+  ipcMain.handle('wivo:licence-check', (_e, token: string) => {
+    try { return verifyLicenceToken(typeof token === 'string' ? token : '') } catch { return null }
+  })
   // A .wivolicence file Wivo was opened with, once.
   ipcMain.handle('wivo:licence-file', () => {
     const token = openedLicence

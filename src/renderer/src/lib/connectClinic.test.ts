@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LicencePayload } from '@shared/license/token'
 import type { ConnectRefusal } from '@shared/license/connect'
-import { afterConnect, licenceInstallOutcome, previewFromBridge, refusalText, showConnectScreen } from './connectClinic'
+import { afterConnect, licenceInstallOutcome, licenceInstallPlan, payloadFromBridge, previewFromBridge, refusalText, showConnectScreen } from './connectClinic'
 import { bootFromBridge, licensedBoot, setWebLicence } from './licensedApi'
 
 const API = 'https://fwsrnsdrlrlmjfkkkhvp.supabase.co'
@@ -69,6 +69,46 @@ describe('licenceInstallOutcome (Settings -> Licence)', () => {
   })
   it('the shared build and a licence connecting elsewhere: reload and connect there', () => {
     expect(licenceInstallOutcome(p({ api: ['https://own.example'], ...conn('https://own.example') }), 'http://127.0.0.1:9', false)).toBe('reconnect')
+  })
+})
+
+describe('licenceInstallPlan: decided before anything is written (SECURITY-REVIEW-2026-12 M4)', () => {
+  const conn = (url: string) => ({ conn: [{ url, key: 'k' }] })
+  const OTHER_ORG = '9b2f7c1e-1111-4222-8333-444455556666'
+  it('not a licence signed by Wivo: invalid', () => {
+    expect(licenceInstallPlan(null, p(), API, true)).toEqual({ step: 'invalid' })
+  })
+  it('the same clinic again (a renewal), or the first licence: installed without asking', () => {
+    expect(licenceInstallPlan(p({ exp: '2028-01-09' }), p(), API, true)).toEqual({ step: 'install' })
+    expect(licenceInstallPlan(p({ org: p().org!.toUpperCase() }), p(), API, true)).toEqual({ step: 'install' })
+    expect(licenceInstallPlan(p(), null, API, true)).toEqual({ step: 'install' })
+    expect(licenceInstallPlan(p(conn(API)), p(), `${API}/`, false)).toEqual({ step: 'install' })
+  })
+  it('a build with its own address and a licence it cannot use: other-server, never written', () => {
+    expect(licenceInstallPlan(p({ api: ['https://own.example'] }), p(), API, true)).toEqual({ step: 'other-server' })
+    expect(licenceInstallPlan(p({ org: OTHER_ORG, api: ['https://x.supabase.co'], ...conn('https://x.supabase.co') }), p(), API, true))
+      .toEqual({ step: 'other-server' })
+  })
+  it("another clinic's licence on the same server: asks, with its name and address", () => {
+    expect(licenceInstallPlan(p({ org: OTHER_ORG, name: 'Other clinic' }), p(), API, true))
+      .toEqual({ step: 'ask', why: 'other-clinic', name: 'Other clinic', address: API, reconnect: false })
+  })
+  it('a licence without an organisation replacing one with: asks', () => {
+    expect(licenceInstallPlan(p({ v: 1, org: undefined }), p(), API, true))
+      .toMatchObject({ step: 'ask', why: 'other-clinic' })
+  })
+  it('the shared build and a licence connecting elsewhere: asks, naming where it connects, before the reload', () => {
+    const elsewhere = p({ org: OTHER_ORG, name: 'Other clinic', api: ['https://x.supabase.co'], ...conn('https://x.supabase.co') })
+    expect(licenceInstallPlan(elsewhere, p(), 'http://127.0.0.1:9', false))
+      .toEqual({ step: 'ask', why: 'reconnect', name: 'Other clinic', address: 'https://x.supabase.co', reconnect: true })
+    expect(licenceInstallPlan(p({ api: ['https://x.supabase.co'], ...conn('https://x.supabase.co') }), null, 'http://127.0.0.1:9', false))
+      .toMatchObject({ step: 'ask', why: 'reconnect', reconnect: true })
+  })
+  it("reads the main process's payload only when it is one", () => {
+    expect(payloadFromBridge(p())).toEqual(p())
+    expect(payloadFromBridge(null)).toBeNull()
+    expect(payloadFromBridge({ v: 3, name: 'x', exp: 'y' })).toBeNull()
+    expect(payloadFromBridge({ v: 2, name: 1, exp: 'y' })).toBeNull()
   })
 })
 

@@ -5052,7 +5052,7 @@ for any key, naming the row.
 | sendInvoice.errTestAddressNotAllowed | This is the test copy, and the test address in Settings → Email is not one of the allowed addresses. To fix it, add the address to EMAIL_ALLOW_ONLY in Supabase → Edge Functions → Secrets (addresses separated by commas), or set an allowed address as the test address. | Šī ir testa kopija, un testa adrese sadaļā Iestatījumi → E-pasts nav starp atļautajām adresēm. Lai to labotu, pievienojiet adresi EMAIL_ALLOW_ONLY sadaļā Supabase → Edge Functions → Secrets (adreses atdalītas ar komatiem) vai norādiet atļautu adresi kā testa adresi. |  |
 | sendInvoice.details | Details | Sīkāka informācija |  |
 
-### 4.94. Settings (`settings.*`, 329)
+### 4.94. Settings (`settings.*`, 337)
 
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
@@ -5385,6 +5385,14 @@ for any key, naming the row.
 | settings.visitTeeth | The teeth of a visit (a tooth's history lists its visits) | Vizītes zobi (zoba vēsturē redzamas tā vizītes) |  |
 | settings.patientFiles | Files of the patient, not of a job (X-ray, OPG, signed consent) | Pacienta, nevis darba faili (rentgenuzņēmums, OPG, parakstīta piekrišana) |  |
 | settings.toothHistory | A tooth's history: notes and the history from before Wivo | Zoba vēsture: piezīmes un vēsture no laika pirms Wivo |  |
+| settings.licenceAskOtherClinic | This licence is for another clinic. Installing it replaces your clinic's licence. | Šī licence ir citai klīnikai. Ja to instalēsiet, tā aizstās jūsu klīnikas licenci. | Эта лицензия другой клиники. Если её установить, она заменит лицензию вашей клиники. |
+| settings.licenceAskReconnect | This licence connects Wivo to another database. Wivo restarts, and everyone signs in there. | Šī licence pieslēdz Wivo citai datubāzei. Wivo restartējas, un visi pierakstās tur. | Эта лицензия подключает Wivo к другой базе данных. Wivo перезапустится, и все будут входить туда. |
+| settings.licenceAskClinic | Clinic | Klīnika | Клиника |
+| settings.licenceAskAddress | Address | Adrese | Адрес |
+| settings.licenceAskOnlyIf | Install it only if you expected this clinic and this address. A licence sent to you unexpectedly may not be from Wivo's support: ask support first. | Instalējiet to tikai tad, ja gaidījāt tieši šo klīniku un šo adresi. Negaidīti atsūtīta licence var nebūt no Wivo atbalsta: vispirms jautājiet atbalstam. | Устанавливайте её, только если ждали именно эту клинику и этот адрес. Неожиданно присланная лицензия может быть не от поддержки Wivo: сначала спросите поддержку. |
+| settings.licenceAskCancel | Don't install | Neinstalēt | Не устанавливать |
+| settings.licenceAskInstallAnyway | Install anyway | Tomēr instalēt | Всё равно установить |
+| settings.licenceNothingInstalled | Nothing was installed. Your clinic's licence is as it was. | Nekas netika instalēts. Jūsu klīnikas licence ir tāda pati kā iepriekš. | Ничего не установлено. Лицензия вашей клиники осталась прежней. |
 
 ### 4.95. Settings (loading) (`useSettings.*`, 15)
 

@@ -8,7 +8,7 @@ import {
 } from '@shared/license/token'
 import { useLicense } from '../../hooks/useLicense'
 import { BUILD_HAS_ADDRESS, apiUrl } from '../../lib/supabase'
-import { licenceInstallOutcome } from '../../lib/connectClinic'
+import { licenceInstallPlan, payloadFromBridge, type LicenceInstallPlan } from '../../lib/connectClinic'
 import { MODULE_LABEL } from '../../lib/licenceChange'
 import { t } from '@/lib/i18n'
 
@@ -17,44 +17,83 @@ export function LicenseSection() {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  // Another clinic's licence, or one that moves the app to another database:
+  // shown with its name and address, and written only after "Install anyway"
+  // (SECURITY-REVIEW-2026-12 M4). Nothing is written while this is open.
+  // The token asked about is kept with the question: what is confirmed is what is written.
+  const [asking, setAsking] = useState<(Extract<LicenceInstallPlan, { step: 'ask' }> & { token: string }) | null>(null)
 
   // A .wivolicence file opened while Wivo is running: filled in here, for the
   // owner to install (main/licenceFile.ts). Nothing is installed by itself.
   useEffect(() => {
     const w = (window as unknown as { wivo?: { licenceFile?: () => Promise<string | null>; onLicenceFile?: (cb: (t: string) => void) => () => void } }).wivo
     let live = true
-    void w?.licenceFile?.().then(found => { if (live && found) setToken(found) }).catch(() => {})
-    const off = w?.onLicenceFile?.(found => setToken(found))
+    void w?.licenceFile?.().then(found => { if (live && found) { setToken(found); setAsking(null) } }).catch(() => {})
+    const off = w?.onLicenceFile?.(found => { setToken(found); setAsking(null) })
     return () => { live = false; off?.() }
   }, [])
 
   async function handleInstall() {
-    setBusy(true); setMessage(null)
+    const checked = token
+    setBusy(true); setMessage(null); setAsking(null)
     try {
-      const next = await install(token)
-      if (next.state === 'invalid') {
+      const w = (window as unknown as { wivo?: { licenceCheck?: (t: string) => Promise<unknown> } }).wivo
+      if (!w?.licenceCheck) { setMessage(t('settings.couldNotSaveTheKey')); return }
+      const next = payloadFromBridge(await w.licenceCheck(checked))
+      const plan = licenceInstallPlan(next, status.payload, apiUrl, BUILD_HAS_ADDRESS)
+      if (plan.step === 'invalid') {
         setMessage(t('settings.thisKeyIsNotValidCheck'))
-      } else if (next.payload && licenceInstallOutcome(next.payload, apiUrl, BUILD_HAS_ADDRESS) === 'other-server') {
+      } else if (plan.step === 'other-server') {
         // The key is good, but not for the server this app is pointed at. The
-        // database client was built when the app started and cannot be moved,
-        // so saying "installed" here would be a lie that shows up as failing
-        // saves ten minutes later.
+        // database client was built when the app started and cannot be moved;
+        // nothing is written, so this clinic's licence stays as it was.
         setToken('')
         setMessage(t('settings.theKeyIsForAnotherServer'))
-      } else if (next.payload && licenceInstallOutcome(next.payload, apiUrl, BUILD_HAS_ADDRESS) === 'reconnect') {
-        // The shared build: the licence is where it connects. Reload to connect there.
-        setToken('')
-        setMessage(t('settings.licenceReconnecting'))
-        window.setTimeout(() => window.location.reload(), 1200)
+      } else if (plan.step === 'ask') {
+        setAsking({ ...plan, token: checked })
       } else {
-        setToken('')
-        setMessage(t('settings.licenceInstalled'))
+        await write(checked, false)
       }
     } catch {
       setMessage(t('settings.couldNotSaveTheKey'))
     } finally {
       setBusy(false)
     }
+  }
+
+  /** Writes the licence: only after the plan said so, or the person confirmed. */
+  async function write(checked: string, reconnect: boolean) {
+    const next = await install(checked)
+    if (next.state === 'invalid' || next.state === 'missing') {
+      setMessage(t('settings.couldNotSaveTheKey'))
+      return
+    }
+    setToken('')
+    if (reconnect) {
+      // The shared build: the licence is where it connects. Reload to connect there.
+      setMessage(t('settings.licenceReconnecting'))
+      window.setTimeout(() => window.location.reload(), 1200)
+    } else {
+      setMessage(t('settings.licenceInstalled'))
+    }
+  }
+
+  async function confirmInstall() {
+    if (!asking) return
+    const { token: checked, reconnect } = asking
+    setBusy(true); setAsking(null)
+    try {
+      await write(checked, reconnect)
+    } catch {
+      setMessage(t('settings.couldNotSaveTheKey'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function cancelInstall() {
+    setAsking(null)
+    setMessage(t('settings.licenceNothingInstalled'))
   }
 
   const tone =
@@ -119,15 +158,38 @@ export function LicenseSection() {
           <label className="label">{t('settings.newLicenceKey')}</label>
           <textarea
             value={token}
-            onChange={e => setToken(e.target.value)}
+            onChange={e => { setToken(e.target.value); setAsking(null) }}
             rows={3}
             placeholder="WIVO1.…"
             className="input resize-none font-mono text-[11px] max-w-xl"
           />
+          {asking && (
+            <div role="alertdialog" aria-labelledby="licence-ask-title"
+              className="mt-2 max-w-xl rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-2">
+              <p id="licence-ask-title" className="text-sm font-semibold text-amber-700 flex items-center gap-1.5">
+                <AlertTriangle size={14} />
+                {asking.why === 'reconnect' ? t('settings.licenceAskReconnect') : t('settings.licenceAskOtherClinic')}
+              </p>
+              <dl className="space-y-1 text-xs">
+                <Row label={t('settings.licenceAskClinic')} value={asking.name} />
+                <Row label={t('settings.licenceAskAddress')} value={asking.address} />
+              </dl>
+              <p className="text-[11px] text-ink-muted leading-relaxed">{t('settings.licenceAskOnlyIf')}</p>
+              <div className="flex items-center gap-2">
+                <button onClick={cancelInstall} disabled={busy} className="btn-primary disabled:opacity-50">
+                  {t('settings.licenceAskCancel')}
+                </button>
+                <button onClick={confirmInstall} disabled={busy}
+                  className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50">
+                  {t('settings.licenceAskInstallAnyway')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-2 mt-2">
             <button
               onClick={handleInstall}
-              disabled={busy || !token.trim()}
+              disabled={busy || !token.trim() || asking !== null}
               className="btn-primary disabled:opacity-50"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}

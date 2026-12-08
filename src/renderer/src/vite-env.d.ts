@@ -86,6 +86,8 @@ interface Window {
     licensedBoot?: () => unknown
     /** "Connect Wivo to your clinic" (components/Connect/ConnectClinic.tsx). */
     licencePreview?: (token: string) => Promise<unknown>
+    /** Settings -> Licence: a licence checked, not installed (SECURITY-REVIEW-2026-12 M4). */
+    licenceCheck?: (token: string) => Promise<unknown>
     licenceFile?: () => Promise<string | null>
     onLicenceFile?: (cb: (token: string) => void) => () => void
     /** A licence delivered with the updates, until the owner has seen it (main/licenceDelivery.ts). From 2.0.7. */
