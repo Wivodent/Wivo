@@ -10,6 +10,8 @@
  *   { action: 'claim_status', org }        before sign-in: may this clinic still be claimed (onboarding 6.5)
  *   { action: 'claim', org, email, password, code }
  *                                          before sign-in: the first owner's account, once, with the claim code
+ *   { action: 'capabilities' }             anyone: the actions this deployment answers (the app offers
+ *                                          "Set up database updates" only when 'adopt' is among them)
  *
  * Everything that decides is in ../_shared/wivoUpdate.ts, tested against the
  * real migrations. This file only connects it: the project's own database

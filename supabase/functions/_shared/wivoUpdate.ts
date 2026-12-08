@@ -628,10 +628,17 @@ const statusOf = (reason: string): number => (reason.includes(' ') ? 500 : 409)
  *   { action: 'claim_status', org }        anyone, before sign-in: may this clinic still be claimed?
  *   { action: 'claim', org, email, password, code }  anyone, before sign-in: the first owner (ownerClaim.ts)
  */
+/** Every action this function answers. An older deployment answers `capabilities` with bad_request. */
+export const ACTIONS = ['check', 'install', 'adopt', 'first_install', 'setup_clinic', 'claim_status', 'claim', 'capabilities']
+
 export async function handleUpdateRequest(authorization: string | null, body: unknown, deps: RequestDeps): Promise<Answer> {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  const actions = ['check', 'install', 'adopt', 'first_install', 'setup_clinic', 'claim_status', 'claim']
-  if (!actions.includes(b.action as string)) return no(400, 'bad_request')
+  if (!ACTIONS.includes(b.action as string)) return no(400, 'bad_request')
+
+  // What this deployment can do, so the app offers only that (Settings -> Updates hides
+  // "Set up database updates" until the clinic's own function answers 'adopt' here).
+  // No token: it names actions, nothing about the project.
+  if (b.action === 'capabilities') return { status: 200, body: { ok: true, actions: ACTIONS.filter(a => a !== 'capabilities') } }
 
   // The first owner (onboarding 6.5). The claim needs no token: the code is the proof, and the database decides.
   if (b.action === 'setup_clinic') {

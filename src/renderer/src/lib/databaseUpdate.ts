@@ -77,9 +77,33 @@ export const checkDatabaseUpdates = () => call({ action: 'check' })
  */
 export const setUpDatabaseUpdates = () => call({ action: 'adopt' })
 
-/** Whether to offer that: the owner, in a project that isn't set up for database updates yet. */
-export function offersSetup(a: { owner?: unknown; instance?: unknown } | null): boolean {
-  return !!a && a.owner === true && a.instance === false
+/**
+ * Whether to offer that: the owner, in a project that isn't set up for
+ * database updates yet, whose own `wivo-update` can do it (`supported`,
+ * fetchSetupSupported). Hidden in 2.5.0 on Dentiks for that last reason: its
+ * deployed function predates the setup and would only fail
+ * (docs/RELEASE-2.5-DENTIKS.md part 8). It shows by itself once a
+ * `wivo-update` that answers 'adopt' is deployed there.
+ */
+export function offersSetup(a: { owner?: unknown; instance?: unknown } | null, supported: boolean): boolean {
+  return supported === true && !!a && a.owner === true && a.instance === false
+}
+
+/** Whether the clinic's own `wivo-update` can set up database updates: it lists 'adopt' among its capabilities. An older one, or none, can't. */
+export async function fetchSetupSupported(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.functions.invoke('wivo-update', { body: { action: 'capabilities' }, timeout: 15_000 })
+    if (error) return false
+    return supportsSetup(data)
+  } catch {
+    return false
+  }
+}
+
+/** The capabilities answer, read strictly: only an explicit 'adopt' counts. */
+export function supportsSetup(answer: unknown): boolean {
+  const a = answer as { ok?: unknown; actions?: unknown } | null
+  return !!a && a.ok === true && Array.isArray(a.actions) && a.actions.includes('adopt')
 }
 
 /** sql/170 adopt_approval, as the person: null in a database before it, and without the second factor. */

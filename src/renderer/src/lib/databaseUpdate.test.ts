@@ -43,10 +43,21 @@ describe('what wivo-update answered, in words', () => {
 describe('setting up database updates on a database built before them (adopt)', () => {
   it('offered to the owner only, and only while the project is not set up', async () => {
     const { offersSetup } = await import('./databaseUpdate')
-    expect(offersSetup({ owner: true, instance: false })).toBe(true)
-    expect(offersSetup({ owner: true, instance: true })).toBe(false)
-    expect(offersSetup({ owner: false, instance: false })).toBe(false)
-    expect(offersSetup(null)).toBe(false)
+    expect(offersSetup({ owner: true, instance: false }, true)).toBe(true)
+    expect(offersSetup({ owner: true, instance: true }, true)).toBe(false)
+    expect(offersSetup({ owner: false, instance: false }, true)).toBe(false)
+    expect(offersSetup(null, true)).toBe(false)
+  })
+
+  it('hidden while the clinic\'s own wivo-update cannot do it (2.5.0 on Dentiks)', async () => {
+    const { offersSetup, supportsSetup } = await import('./databaseUpdate')
+    expect(offersSetup({ owner: true, instance: false }, false)).toBe(false)
+    // An older function answers the capabilities question with bad_request: no answer, no button.
+    expect(supportsSetup(null)).toBe(false)
+    expect(supportsSetup({ ok: false, error: 'bad_request' })).toBe(false)
+    expect(supportsSetup({ ok: true, actions: ['check', 'install'] })).toBe(false)
+    expect(supportsSetup({ ok: true, actions: 'adopt' })).toBe(false)
+    expect(supportsSetup({ ok: true, actions: ['check', 'install', 'adopt'] })).toBe(true)
   })
 
   it('its refusals are sentences that name no database command', () => {

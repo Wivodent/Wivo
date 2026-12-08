@@ -258,6 +258,14 @@ describe('the request', () => {
     expect(await handleUpdateRequest('Bearer k', { action: 'install', version: '2.8.0' }, deps(approval(null), true))).toEqual({ status: 403, body: { ok: false, error: 'not_approver' } })
   })
 
+  it('capabilities: the actions it answers, adopt among them, to anyone, without touching the database', async () => {
+    const noDb = { ...updater(), db: { query: () => { throw new Error('no') }, exec: () => { throw new Error('no') }, transaction: () => { throw new Error('no') } } }
+    const r = await handleUpdateRequest(null, { action: 'capabilities' }, { updater: noDb, isService: () => false, asUser: approval(null) })
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ ok: true })
+    expect((r.body as { actions: string[] }).actions).toEqual(expect.arrayContaining(['adopt', 'install', 'check']))
+  })
+
   it('a check: the scheduled job with the service key, or an approver', async () => {
     await publishList([pkg1])
     expect(await handleUpdateRequest('Bearer k', { action: 'check' }, deps(approval(null), true))).toMatchObject({ status: 200, body: { ok: true, serial } })

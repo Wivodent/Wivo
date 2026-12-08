@@ -7,13 +7,15 @@
  * section above it (DatabaseUpdatesSection) shows what is installed, and
  * database updates arrive as "Database update ready".
  *
- * Shown to nobody else, and nowhere once the database is set up.
+ * Shown to nobody else, nowhere once the database is set up, and only when
+ * the clinic's own `wivo-update` can do it (offersSetup): hidden in 2.5.0
+ * on Dentiks, whose deployed function predates the setup.
  */
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DatabaseZap } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { fetchSetupApproval, offersSetup, setUpDatabaseUpdates, updateReasonText } from '../../lib/databaseUpdate'
+import { fetchSetupApproval, fetchSetupSupported, offersSetup, setUpDatabaseUpdates, updateReasonText } from '../../lib/databaseUpdate'
 import { FreshCodeDialog } from '../ui/FreshCodeDialog'
 import { t } from '@/lib/i18n'
 
@@ -28,7 +30,14 @@ export function DatabaseSetupSection() {
     enabled: status === 'authenticated' && role === 'owner',
     staleTime: 5 * 60_000,
   })
-  if (!result && !offersSetup(data ?? null)) return null
+  // Asked only when the rest would offer it: the owner, a database not set up.
+  const { data: supported } = useQuery({
+    queryKey: ['update-setup-supported', user?.id],
+    queryFn: fetchSetupSupported,
+    enabled: offersSetup(data ?? null, true),
+    staleTime: 5 * 60_000,
+  })
+  if (!result && !offersSetup(data ?? null, supported === true)) return null
 
   return (
     <DatabaseSetupView

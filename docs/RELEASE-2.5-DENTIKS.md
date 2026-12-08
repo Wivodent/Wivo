@@ -28,8 +28,9 @@ been run on Dentiks.
       point-in-time recovery for the window is made (2d).
 - [ ] **The licence with `treatment_plans`** is signed and ready (2e); it is
       published only after the database.
-- [ ] **The "Set up database updates" button** (part 8): decided. Either Gary
-      is told not to press it, or the button is hidden in 2.5.0.
+- [x] **The "Set up database updates" button** (part 8): hidden in 2.5.0.
+      It shows again only when Dentiks's own `wivo-update` answers that it
+      can do the setup.
 - [ ] **A native speaker has checked at least the patient-facing Latvian and
       Russian** (docs/TRANSLATIONS-TO-REVIEW.md: plan, Present mode, the
       tablet screen, PDF, smile, patient price list, kiosk; and the "words
@@ -347,11 +348,15 @@ Setting Dentiks up for database updates (`wivo-update`, the signed packages,
 tables those need; nothing is adopted, nothing is scheduled, `wivo-update` is
 not deployed. 2.5's migrations are applied by hand, as above.
 
-**One thing to decide (Kevin):** after 170, Settings → Updates shows the
-owner a **Set up database updates** button (`offersSetup`: owner, database not
-set up). Dentiks's deployed `wivo-update` is older than the setup it calls,
-so pressing it fails with an error and changes nothing. Either tell Gary not
-to press it, or hide it in 2.5.0 with a small app change before the release.
+**The "Set up database updates" button is hidden in 2.5.0** (decided).
+After 170 the owner would qualify for it (`offersSetup`: owner, database not
+set up), but Dentiks's deployed `wivo-update` is older than the setup it
+calls, so pressing it would only fail. The app now also asks the clinic's own
+`wivo-update` what it can do (`{ action: 'capabilities' }`) and shows the
+button only when the answer lists `adopt`. Dentiks's function predates that
+question and answers `bad_request`, so the button stays hidden. The code is
+kept: it shows by itself once a `wivo-update` that can do the setup is
+deployed on Dentiks, which is its own step after 2.5.
 
 ## 9. Test list for Gary's team
 
