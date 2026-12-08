@@ -19,6 +19,15 @@ been run on Dentiks.
       planned from them (part 3).
 - [ ] `sql/test/upgradeFrom169.test.ts` and the whole `npm test` pass on the
       commit to be released.
+      (Flakiness, 2026-12-08, at `4df5622`: the whole suite three times in a
+      row, 2 012 suites and 5 604 tests each time, **no test failed even
+      once**, none skipped. The closest to its time limit is
+      `src/renderer/src/lib/testCopy.test.ts` "pointed at production …":
+      21 s of its 30 s every run, by design (three addresses, each waiting
+      out supabase-js's ~7 s retry; timers, not CPU), so it is left as it
+      is. The browser tests vary most, `caseLists.browser.test.ts` 17–33 s
+      of 180 s and `stageToggle.browser.test.ts` 8–17 s of 120 s, far from
+      their limits.)
 - [ ] **A day before: the 169 checks on Dentiks (2f)** came back empty
       (schema, trigger, orphan users), so any drift is known before the
       evening, not found in the middle of it.
