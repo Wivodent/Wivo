@@ -431,16 +431,44 @@ function expiry(args, today) {
   return iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + months, today.getUTCDate())))
 }
 
-/** The old token's payload, from `renew` or `terminate`. Not checked here: it is only what to copy. */
+/**
+ * The old token's payload, from `renew` or `terminate`: only from a token
+ * signed by a pinned licence key (C or D, verifyPinned), or, with `--key
+ * FILE` (tests and practice; every installed app refuses a FILE key's
+ * licence), by that file's own key. Everything in it (organisation,
+ * address, modules, v1's "everything") is signed again, so a token as a
+ * customer sent it is only a claim: an edited one must never come back
+ * signed (docs/SECURITY-REVIEW-2026-12.md H2). Checked before the YubiKey
+ * is asked for anything.
+ */
 function oldPayload(args, cmd) {
   const token = args.find(a => a.startsWith('WIVO1.'))
   if (!token) die(`${cmd} needs the old token: make-license.mjs ${cmd} WIVO1.…`)
   const parts = token.trim().split('.')
   if (parts.length !== 3 || parts[0] !== 'WIVO1') die('That does not look like a Wivo token.')
+  let payload
   try {
-    return JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
+    payload = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
   } catch {
     die('Could not read the old token.')
+  }
+  if (!verifyPinned(token) && !signedByFileKey(parts, payload, args)) {
+    die(`The old token is not signed by a Wivo licence key, so nothing is ${cmd === 'renew' ? 'renewed' : 'ended'} from it: `
+      + 'its organisation, address and modules would be signed as they stand. Use the token as Wivo issued it '
+      + "(the clinic's releases, licences/<org>.json), not a copy someone sent; or issue a new one with sign.")
+  }
+  return payload
+}
+
+/** With `--key FILE`: whether that file's key signed the token (as `issue` signs it). */
+function signedByFileKey(parts, payload, args) {
+  const keyArg = flag(args, '--key')
+  if (keyArg === undefined) return false
+  try {
+    const pub = createPublicKey(createPrivateKey(readFileSync(resolve(root, keyArg))))
+    return nodeVerify(null, signedBytes(parts[1], payload?.v), pub, Buffer.from(parts[2], 'base64url'))
+  } catch {
+    return false
   }
 }
 

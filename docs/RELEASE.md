@@ -371,6 +371,10 @@ node scripts/make-license.mjs terminate WIVO1.… --publish --clinic dentiks    
 ```
 
 The tool checks before the key is asked to sign:
+- for `renew` and `terminate`: the old token is signed by licence key C or D
+  (docs/SECURITY-REVIEW-2026-12.md H2). Everything in it is signed again, so
+  take it as Wivo issued it (the clinic's releases, `licences/<org>.json`),
+  never as a clinic sent it;
 - `clinics/<id>.json` has the clinic's `orgId`;
 - `--org` is that organisation;
 - `--api` names the clinic's database.

@@ -75,6 +75,13 @@ function verifies(token: string, version: number): boolean {
   )
 }
 
+/** A token signed with the test's file key, as the tool would sign it. */
+const signedWithKey = (payload: Record<string, unknown>, keyFile = KEY): string => {
+  const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+  const sig = nodeSign(null, Buffer.from(signingInput(b64, Number(payload.v))), createPrivateKey(readFileSync(keyFile)))
+  return `WIVO1.${b64}.${Buffer.from(sig).toString('base64url')}`
+}
+
 const sign = (...extra: string[]): string =>
   run('sign', '--org', ORG, '--name', 'Riia kliinik', '--api', API,
       '--key', KEY, '--quiet', ...extra).trim()
@@ -203,11 +210,9 @@ describe('renew keeps what renewing must not quietly change', () => {
   })
 
   it('a v1 key renewed stays v1 — renewing cannot invent an organisation', () => {
-    // There is no way to issue v1 any more, so build one the way the script
-    // reads it: the payload alone decides the version.
-    const v1 = 'WIVO1.' + Buffer.from(JSON.stringify({
-      v: 1, name: 'Vana labor', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31',
-    }), 'utf8').toString('base64url') + '.AAAA'
+    // There is no way to issue v1 any more, so sign one the way it was: the
+    // payload alone decides the version.
+    const v1 = signedWithKey({ v: 1, name: 'Vana labor', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31' })
     const out = run('renew', v1, '--key', KEY, '--months', '12', '--quiet').trim()
     const after = parseToken(out)!.payload
     expect(after.v).toBe(1)
@@ -215,6 +220,41 @@ describe('renew keeps what renewing must not quietly change', () => {
     // And it still means everything, as it always did.
     expect([...licenceModules(after)].sort()).toEqual([...MODULE_KEYS].sort())
     expect(verifies(out, 1)).toBe(true)
+  })
+})
+
+describe('renew and terminate sign again only what a licence key signed (SECURITY-REVIEW-2026-12 H2)', () => {
+  const first = sign('--modules', 'jobs', '--months', '1')
+  const [, b64, sig] = first.split('.')
+  const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'))
+  const edited = (over: Record<string, unknown>) =>
+    `WIVO1.${Buffer.from(JSON.stringify({ ...payload, ...over }), 'utf8').toString('base64url')}.${sig}`
+  const NOT_SIGNED = /not signed by a Wivo licence key/
+
+  it('an edited token is refused, whatever was changed: modules, address, organisation, or v1 for "everything"', () => {
+    for (const over of [{ modules: [...MODULE_KEYS] }, { api: ['https://evil.supabase.co'] },
+                        { org: '00000000-0000-4000-8000-000000000000' }, { v: 1 }]) {
+      expect(refusal('renew', edited(over), '--key', KEY, '--months', '12', '--quiet'), JSON.stringify(over)).toMatch(NOT_SIGNED)
+      expect(refusal('terminate', edited(over), '--key', KEY, '--quiet'), JSON.stringify(over)).toMatch(NOT_SIGNED)
+    }
+  })
+
+  it('an unsigned v1 token is refused: renewing it would sign an unrestricted licence', () => {
+    const v1 = 'WIVO1.' + Buffer.from(JSON.stringify({ v: 1, name: 'X', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31' })).toString('base64url') + '.AAAA'
+    expect(refusal('renew', v1, '--key', KEY, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+  })
+
+  it('a token signed by another key is refused', () => {
+    const otherKey = join(dir, 'foreign.pem')
+    run('keygen', '--out', otherKey)
+    const foreign = signedWithKey({ ...payload }, otherKey)
+    expect(refusal('renew', foreign, '--key', KEY, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+    // ...and with no --key at all only C and D count, so a file key's token is not one.
+    expect(refusal('renew', first, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+  })
+
+  it('the token as it was signed still renews', () => {
+    expect(payloadOf(run('renew', first, '--key', KEY, '--months', '12', '--quiet').trim()).modules).toEqual(payload.modules)
   })
 })
 
@@ -293,7 +333,7 @@ describe('terminate: the end of a contract', () => {
     expect(refusal('terminate', old, '--key', KEY, '--until', '2099-06-01')).toMatch(/that is a renewal/)
     expect(refusal('terminate', old, '--key', KEY, '--months', '1')).toMatch(/ends on a date/)
     expect(refusal('terminate', old, '--key', KEY, '--modules', 'jobs')).toMatch(/keeps the licence as it is: --modules/)
-    const gone = 'WIVO1.' + Buffer.from(JSON.stringify({ v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2020-01-01', exp: '2020-06-01', org: ORG, api: [API], modules: ['jobs'] })).toString('base64url') + '.AAAA'
+    const gone = signedWithKey({ v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2020-01-01', exp: '2020-06-01', org: ORG, api: [API], modules: ['jobs'] })
     expect(refusal('terminate', gone, '--key', KEY)).toMatch(/already ended on 2020-06-01/)
     expect(refusal('terminate', '--key', KEY)).toMatch(/terminate needs the old token/)
   })
@@ -647,11 +687,11 @@ describe('the connection, the web app and the channel in a licence', () => {
   })
 
   it('a conn address not in api is refused by the tool too (renewing a licence made elsewhere)', () => {
-    const b64 = Buffer.from(JSON.stringify({
+    // Signed (renew takes only a signed token), but made by something other than this tool.
+    const odd = signedWithKey({
       v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31', org: ORG, api: [API], modules: ['jobs'],
       conn: [{ url: 'https://elsewhere.supabase.co', key: PUBLISHABLE }],
-    })).toString('base64url')
-    const odd = `WIVO1.${b64}.AAAA`
+    })
     expect(parseToken(odd)).toBeNull() // the app's own parser refuses it
     expect(refusal('renew', odd, '--key', KEY, '--months', '1', '--quiet')).toMatch(/is not in --api/)
   })
