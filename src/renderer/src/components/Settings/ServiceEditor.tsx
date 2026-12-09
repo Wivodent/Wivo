@@ -29,6 +29,7 @@ import { publicPlanSummary, publicPriceRange, totalDays, type PublishIssue } fro
 import { RESTORATIONS, restorationLabel, type Restoration } from '@shared/case'
 import { patientLangsOf, planMoney } from '@shared/plan'
 import { translate, type MessageKey } from '@shared/i18n'
+import { useLicense } from '../../hooks/useLicense'
 import { useSettings, usePlanSettings, useVisitTypes, useWorkTypes } from '../../stores/useSettings'
 import { usePartnerOrgs } from '../../hooks/usePartners'
 import { t, lang as uiLang } from '@/lib/i18n'
@@ -111,6 +112,8 @@ export function ServiceEditor({ teenus, onPatch, defLang }: {
 }) {
   const uid = useId()
   const fid = (name: string) => `${uid}-${name}`
+  // The plan-only parts (in plans, the lab's side, the plan preview) show only with the treatment_plans module.
+  const plansOn = useLicense().moduleOn('treatment_plans')
   const [tab, setTab] = useState<PlanLang>(defLang)
   const [websiteOpen, setWebsiteOpen] = useState(false)
 
@@ -137,18 +140,18 @@ export function ServiceEditor({ teenus, onPatch, defLang }: {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]" data-service-editor>
       <div className="min-w-0 space-y-3">
-        <WhereSection teenus={teenus} fid={fid} onPlan={on => patchPlan({ pakutav: on })} onWebsite={on => patch({ avalik: on })} />
+        <WhereSection teenus={teenus} fid={fid} plansOn={plansOn} onPlan={on => patchPlan({ pakutav: on })} onWebsite={on => patch({ avalik: on })} />
         <WhatSection teenus={teenus} defLang={defLang} patientLangs={patientLangs} tab={tab} setTab={setTab} fid={fid}
           onWord={(l, f, v) => patch(setWord(teenus, l, defLang, f, v))} />
         <PriceSection teenus={teenus} fid={fid} patch={patch} patchPlan={patchPlan} patchCalc={patchCalc} />
         <VisitsSection teenus={teenus} fid={fid} patch={patch} />
-        <LabSection teenus={teenus} fid={fid} patchPlan={patchPlan} />
+        {plansOn && <LabSection teenus={teenus} fid={fid} patchPlan={patchPlan} />}
         <WebsiteSection teenus={teenus} fid={fid} open={websiteOpen} setOpen={setWebsiteOpen} patch={patch} patchCalc={patchCalc} />
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4 self-start" data-service-aside>
         <ChecksPanel teenus={teenus} checks={checks} defLang={defLang} goTo={goTo} patch={patch} />
-        <PlanPreviewPanel teenus={teenus} />
+        {plansOn && <PlanPreviewPanel teenus={teenus} />}
         {teenus.avalik && <WebsitePreviewPanel teenus={teenus} />}
       </aside>
     </div>
@@ -183,16 +186,17 @@ function Switch({ id, on, label, help, onChange }: { id: string; on: boolean; la
 
 // ── 0. Where it is used ──────────────────────────────────────────────────────
 
-function WhereSection({ teenus, fid, onPlan, onWebsite }: {
+function WhereSection({ teenus, fid, plansOn, onPlan, onWebsite }: {
   teenus: PublicService
   fid: (n: string) => string
+  plansOn: boolean
   onPlan: (on: boolean) => void
   onWebsite: (on: boolean) => void
 }) {
   return (
     <Block name="where" title={t('serviceEditor.whereHeading')}>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Switch id={fid('inPlans')} on={!!teenus.raviplaan?.pakutav} label={t('serviceEditor.inPlans')} help={t('serviceEditor.inPlansHelp')} onChange={onPlan} />
+        {plansOn && <Switch id={fid('inPlans')} on={!!teenus.raviplaan?.pakutav} label={t('serviceEditor.inPlans')} help={t('serviceEditor.inPlansHelp')} onChange={onPlan} />}
         <Switch id={fid('onWebsite')} on={teenus.avalik} label={t('serviceEditor.onWebsite')} help={t('serviceEditor.onWebsiteHelp')} onChange={onWebsite} />
       </div>
     </Block>

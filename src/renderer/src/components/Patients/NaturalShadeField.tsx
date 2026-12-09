@@ -10,10 +10,13 @@ import { VITA_GROUPS, VITA_SHADES, shadeGroupLabel } from '@/config/vita'
 import type { Patient } from '../../types/patient'
 import { useUpdatePatient } from '../../hooks/usePatients'
 import { usePermissions } from '../../hooks/usePermissions'
+import { useLicense } from '../../hooks/useLicense'
 import { t } from '@/lib/i18n'
 
 export function NaturalShadeField(p: { patient: Patient; onError: (err: unknown) => void }) {
-  return p.patient.natural_shade === undefined ? null : <Field {...p} />
+  // Only the plan's smile illustration uses it: without the treatment_plans module there is no picker (the value stays stored).
+  const { moduleOn } = useLicense()
+  return p.patient.natural_shade === undefined || !moduleOn('treatment_plans') ? null : <Field {...p} />
 }
 
 function Field({ patient, onError }: { patient: Patient; onError: (err: unknown) => void }) {

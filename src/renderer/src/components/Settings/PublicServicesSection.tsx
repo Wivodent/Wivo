@@ -6,6 +6,7 @@ import type { PlanLang, PublicService } from '@shared/portal/publicService'
 import { publicPriceRange, publicPlanSummary, publishIssues, publishProblems } from '@shared/portal/publicQuote'
 import { useSettings } from '../../stores/useSettings'
 import { useAuth } from '../../context/AuthContext'
+import { useLicense } from '../../hooks/useLicense'
 import { PlanDefaults } from './PlanPriceEditor'
 import { ServiceEditor, issueText } from './ServiceEditor'
 import { t } from '@/lib/i18n'
@@ -29,6 +30,7 @@ export function PublicServicesSection() {
   const [avatud, setAvatud] = useState<string | null>(null)
   // The clinic's language: a service's top-level words are in it (older builds and the website read them).
   const { clinic } = useAuth()
+  const { moduleOn } = useLicense()
   const defLang: PlanLang = clinic?.default_language ?? 'et'
   // Online booking (readiness and hours) is its own page since 2.3.2: OnlineBookingSection.
 
@@ -64,7 +66,7 @@ export function PublicServicesSection() {
         {teenused.length > avaldatud && t('settings.draftOrWithIssuesDraftsOr', { teenused, avaldatud, value: teenused.length - avaldatud })}
       </p>
 
-      <PlanDefaults />
+      {moduleOn('treatment_plans') && <PlanDefaults />}
 
       <div className="space-y-1.5 mb-3">
         {teenused.length === 0 && (

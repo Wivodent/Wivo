@@ -10,6 +10,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import type { PublicService } from '@shared/portal/publicService'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
+import { useLicense } from './useLicense'
 import type { NewPayment, PayMode, PaymentSchedule, VisitBoard } from '@shared/plan'
 import type { PaymentMethod } from '../types/invoice'
 import {
@@ -526,9 +527,11 @@ export interface PlanJobLink { plan_id: string; version: number; patient_id: str
  * block. Empty before sql/200, or for someone who may not read jobs.
  */
 export function usePlanJobs(enabled = true) {
+  // Without the treatment_plans module neither the board's list nor the job page's plan note shows.
+  const { moduleOn } = useLicense()
   return useQuery<Map<string, PlanJobLink>>({
     queryKey: ['plan_jobs'],
-    enabled,
+    enabled: enabled && moduleOn('treatment_plans'),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('plan_jobs')

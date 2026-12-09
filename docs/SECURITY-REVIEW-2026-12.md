@@ -140,6 +140,14 @@ small impact.
 
 ---
 
+- **plan-screen has no server-side module flag (accepted low risk, Kevin, 2026-12-09).**
+  The `treatment_plans` module is a licence the app enforces; the database and
+  the `plan-screen` function cannot see it. With the module off the app shows
+  no plan screen (planModuleOff.test.ts). Someone with `treatment_plans.write`
+  could still make a code through the database directly, but only for an
+  existing plan, and Dentiks has none while the module is off. No migration.
+  Revisit when plans are turned on for a clinic.
+
 ## 3. What was checked and is in order
 
 **Edge Functions**
