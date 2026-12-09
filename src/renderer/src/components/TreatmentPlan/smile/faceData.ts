@@ -9,12 +9,14 @@
  *   the chips (config/vita.ts) and the picture both show the shades through
  *   it (shared/smile/shade.ts displayLab). Nothing is read from a face's
  *   picture for the colour: no exposure or white balance per face.
+ * - crop (the file's): the picture's framing, the lower face, relative to each
+ *   mouth box (shared/smile/crop.ts), set on the same screen.
  * - tune (the file's, not a face's): the calibration from the dev-only screen
  *   (npm run smile:calibrate), relative to each mouth box: one setting for
  *   all faces, a group's (same sex and age), a face's own (shared/smile/tune.ts).
  */
 import data from '../../../assets/smile/faces/faces.json'
-import { displayOf, tuneFor, tuneSetOf, type FaceTune, type ShadeDisplay, type TuneSet, type TuneSource } from '@shared/smile'
+import { cropOf, displayOf, tuneFor, tuneSetOf, type FaceTune, type ShadeDisplay, type SmileCrop, type TuneSet, type TuneSource } from '@shared/smile'
 
 export { NO_TUNE, TUNE_LIMITS, tuneOf, type FaceTune } from '@shared/smile'
 
@@ -23,10 +25,13 @@ export const FACE_SIZE = 512
 export interface FaceMouth { left: number; right: number; top: number; bottom: number }
 export interface FaceData { mouth: FaceMouth; tune: FaceTune; tuneFrom: TuneSource }
 
-const file = data as unknown as { tune?: unknown; display?: unknown; faces: Record<string, { mouth: FaceMouth }> }
+const file = data as unknown as { tune?: unknown; display?: unknown; crop?: unknown; faces: Record<string, { mouth: FaceMouth }> }
 
 /** The calibration as committed. */
 export const TUNES: TuneSet = tuneSetOf(file.tune)
+
+/** The framing as committed (shared/smile/crop.ts): the lower face only, no eyes. */
+export const CROP: SmileCrop = cropOf(file.crop)
 
 /** The display brightness as committed: the chips and the picture use it. */
 export const SHADE_DISPLAY: ShadeDisplay = displayOf(file.display)

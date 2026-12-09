@@ -9,9 +9,10 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import config from '../vite.smile-calibrate.config'
-import { FACES_JSON, migrateFacesJson, withDisplay, withTune } from './smileCalibrate'
+import { FACES_JSON, migrateFacesJson, withCrop, withDisplay, withTune } from './smileCalibrate'
 import { DEFAULT_DISPLAY, DISPLAY_LIMITS } from '../shared/smile/shade'
 import { NO_TUNE } from '../shared/smile/tune'
+import { CROP_LIMITS, DEFAULT_CROP } from '../shared/smile/crop'
 
 const ROOT = join(__dirname, '..')
 const json = readFileSync(FACES_JSON, 'utf8')
@@ -60,6 +61,23 @@ describe('the smile calibration screen', () => {
     expect(after.faces).toEqual(before.faces)
     expect(withDisplay(json, { lift: 500 }).display.lift).toBe(DISPLAY_LIMITS.lift[1])
     expect(withDisplay(json, 'nonsense').display).toEqual(DEFAULT_DISPLAY)
+  })
+
+  it('the framing: kept in faces.json, saved clamped, and nothing else changes; the other saves leave it as it is', () => {
+    const before = JSON.parse(json)
+    expect(before.crop).toEqual(DEFAULT_CROP)
+    const { text, crop } = withCrop(json, { top: 80, bottom: 65.55, width: 400 })
+    expect(crop).toEqual({ top: 80, bottom: 65.6, width: CROP_LIMITS.width[1] })
+    const after = JSON.parse(text)
+    expect(after.crop).toEqual(crop)
+    expect(after.tune).toEqual(before.tune)
+    expect(after.display).toEqual(before.display)
+    expect(after.faces).toEqual(before.faces)
+    expect(withCrop(json, 'nonsense').crop).toEqual(DEFAULT_CROP)
+    const custom = withCrop(json, { top: 80, bottom: 65, width: 180 }).text
+    expect(JSON.parse(withTune(custom, 'all', 'male-40-tone3', T).text).crop).toEqual({ top: 80, bottom: 65, width: 180 })
+    expect(JSON.parse(withDisplay(custom, { lift: 30 }).text).crop).toEqual({ top: 80, bottom: 65, width: 180 })
+    expect(migrateFacesJson(custom)).toBe(custom)
   })
 
   it('refuses a face the file does not have, or another kind of save; clamps the numbers', () => {

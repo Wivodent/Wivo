@@ -1207,3 +1207,9 @@ not planned** (decided, Kevin).
 | Q10 | **Drafts on several computers:** is option B enough (the face is remembered on the device until the first presentation), or do drafts need option A's column (a migration, 192+)? | B (§11.3). |
 | Q11 | **The generator:** which one and which plan, so its terms can be checked (§5.4)? | – |
 | Q12 | **In the PDF by default?** With the Smile switch on, or always when an option has a tooth from 15–25 or 45–35? | When the switch was on (§12.3). |
+
+## Framing: the lower face, no eyes (Kevin, 2026-12-09)
+
+Every smile picture (the builder, Present mode, the second screen, the PDF) is cut to the lower face, from about the middle of the nose to just below the chin, landscape about 4:3. The one place that makes the picture, `smileRender.ts`, does the cut; nothing else draws a smile (`smileCrop.test.ts`).
+
+The frame is relative to each face's mouth box (`shared/smile/crop.ts`, in % of the mouth's width): width 190, top 75 above the mouth's centre, bottom 70 below it. It is one shared setting kept in `faces.json` (`crop`), set on the dev calibration page ("Apply framing to all faces"), where the frame is drawn on the big picture and on every face in the grid. A mouth near the picture's edge gets the frame moved inside the picture, never cut. A picture is `size` wide and its height follows the frame.

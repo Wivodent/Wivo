@@ -32,6 +32,11 @@
   "display": {
     "lift": 40
   },
+  "crop": {
+    "top": 75,
+    "bottom": 70,
+    "width": 190
+  },
   "faces": {
     "female-40-tone1": {
       "mouth": {

@@ -7,7 +7,7 @@
  * shade.ts), the faces' measurements stay as they are. The dev server
  * listens on this computer only.
  *
- * faces.json: { size, tune: { all, groups, faces }, display: { lift }, faces: { <name>: { mouth } } }.
+ * faces.json: { size, tune: { all, groups, faces }, display: { lift }, crop: { top, bottom, width }, faces: { <name>: { mouth } } }.
  * The first form kept a pixel tune on each face; migrateFacesJson turns it
  * into the relative one (a face's own setting where it had one). A face's
  * sclera (measured once, for a calibration no longer used) is dropped.
@@ -17,16 +17,18 @@ import { resolve } from 'path'
 import type { Plugin } from 'vite'
 import { NO_TUNE, relativeTune, sameTune, tuneSetOf, withScope, type TuneScope, type TuneSet } from '../shared/smile/tune'
 import { displayOf, type ShadeDisplay } from '../shared/smile/shade'
+import { cropOf, type SmileCrop } from '../shared/smile/crop'
 
 export const FACES_JSON = resolve('src/renderer/src/assets/smile/faces/faces.json')
 const MODEL = resolve('resources/teeth.glb')
 export const TUNE_PATH = '/__smile/tune'
 export const DISPLAY_PATH = '/__smile/display'
+export const CROP_PATH = '/__smile/crop'
 const SCOPES: readonly TuneScope[] = ['face', 'group', 'all', 'reset']
 
 type Mouth = { left: number; right: number; top: number; bottom: number }
-interface FacesFile { size: number; tune?: unknown; display?: unknown; faces: Record<string, { mouth: Mouth; tune?: Record<string, number> }> }
-type Current = FacesFile & { tune: TuneSet; display: ShadeDisplay }
+interface FacesFile { size: number; tune?: unknown; display?: unknown; crop?: unknown; faces: Record<string, { mouth: Mouth; tune?: Record<string, number> }> }
+type Current = FacesFile & { tune: TuneSet; display: ShadeDisplay; crop: SmileCrop }
 
 const write = (data: unknown): string => JSON.stringify(data, null, 2) + '\n'
 
@@ -44,7 +46,7 @@ export function migrateFacesJson(json: string): string {
     }
   }
   const faces = Object.fromEntries(Object.entries(data.faces).map(([n, f]) => [n, { mouth: f.mouth }]))
-  return write({ size: data.size, tune: set, display: displayOf(data.display), faces })
+  return write({ size: data.size, tune: set, display: displayOf(data.display), crop: cropOf(data.crop), faces })
 }
 
 /** faces.json with a setting saved (for one face, its group, or all; or a face's own removed); throws for a face the file does not have. */
@@ -53,14 +55,21 @@ export function withTune(json: string, scope: unknown, name: unknown, tune: unkn
   if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(data.faces, name)) throw new Error('unknown face')
   if (typeof scope !== 'string' || !SCOPES.includes(scope as TuneScope)) throw new Error('unknown scope')
   const set = withScope(tuneSetOf(data.tune), scope as TuneScope, name, tune)
-  return { text: write({ size: data.size, tune: set, display: data.display, faces: data.faces }), tune: set }
+  return { text: write({ size: data.size, tune: set, display: data.display, crop: data.crop, faces: data.faces }), tune: set }
 }
 
 /** faces.json with the display brightness saved (clamped); the rest as it was. */
 export function withDisplay(json: string, display: unknown): { text: string; display: ShadeDisplay } {
   const data = JSON.parse(migrateFacesJson(json)) as Current
   const d = displayOf(display)
-  return { text: write({ size: data.size, tune: data.tune, display: d, faces: data.faces }), display: d }
+  return { text: write({ size: data.size, tune: data.tune, display: d, crop: data.crop, faces: data.faces }), display: d }
+}
+
+/** faces.json with the framing saved (clamped); the rest as it was. */
+export function withCrop(json: string, crop: unknown): { text: string; crop: SmileCrop } {
+  const data = JSON.parse(migrateFacesJson(json)) as Current
+  const c = cropOf(crop)
+  return { text: write({ size: data.size, tune: data.tune, display: data.display, crop: c, faces: data.faces }), crop: c }
 }
 
 /** A POST's JSON body (at most 10 kB). */
@@ -88,12 +97,12 @@ export function smileCalibratePlugin(file = FACES_JSON): Plugin {
           res.end(readFileSync(MODEL))
           return
         }
-        if (path !== TUNE_PATH && path !== DISPLAY_PATH) return next()
+        if (path !== TUNE_PATH && path !== DISPLAY_PATH && path !== CROP_PATH) return next()
         res.setHeader('Content-Type', 'application/json')
         const fail = (e: unknown) => { res.statusCode = 400; res.end(JSON.stringify({ error: String((e as Error).message) })) }
         if (req.method === 'GET') {
           const now = JSON.parse(migrateFacesJson(readFileSync(file, 'utf8'))) as Current
-          res.end(JSON.stringify({ tune: now.tune, display: now.display }))
+          res.end(JSON.stringify({ tune: now.tune, display: now.display, crop: now.crop }))
           return
         }
         if (req.method !== 'POST') { res.statusCode = 405; res.end(); return }
@@ -102,6 +111,12 @@ export function smileCalibratePlugin(file = FACES_JSON): Plugin {
             const next = withDisplay(readFileSync(file, 'utf8'), b.display)
             writeFileSync(file, next.text)
             res.end(JSON.stringify({ display: next.display }))
+            return
+          }
+          if (path === CROP_PATH) {
+            const next = withCrop(readFileSync(file, 'utf8'), b.crop)
+            writeFileSync(file, next.text)
+            res.end(JSON.stringify({ crop: next.crop }))
             return
           }
           const next = withTune(readFileSync(file, 'utf8'), b.scope, b.name, b.tune)

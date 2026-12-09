@@ -28,8 +28,10 @@
  *      PDF page still carries it.
  *
  * The teeth sit by each face's own mouth box and its calibration
- * (faceData.ts, faces.json). It returns a PNG data URL: the builder, the
- * option cards and the PDF use the same picture.
+ * (faceData.ts, faces.json). The picture is then cut to the lower face, no
+ * eyes (shared/smile/crop.ts, relative to the mouth box; Kevin, 2026-12-09).
+ * It returns a PNG data URL: the builder, the option cards, the second screen
+ * and the PDF use the same picture.
  *
  * The model's frame: x across (the patient's right is -x; x 0 the midline
  * between 11 and 21), y up, z toward the viewer, 1 unit about a central
@@ -43,10 +45,10 @@
  */
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { cervicalOf, faceName, incisalOf, labToLinear, shadeDisplayLab, type Lab, type ShadeDisplay, type SmileFace, type SmileTooth } from '@shared/smile'
+import { cervicalOf, cropBox, faceName, incisalOf, labToLinear, shadeDisplayLab, type Lab, type ShadeDisplay, type SmileCrop, type SmileFace, type SmileTooth } from '@shared/smile'
 import { sharedModel } from '../../teeth/teethModel'
 import { parseToothName } from '../../teeth/odontogram3dCore'
-import { FACES, FACE_SIZE, SHADE_DISPLAY, type FaceData, type FaceTune } from './faceData'
+import { CROP, FACES, FACE_SIZE, SHADE_DISPLAY, type FaceData, type FaceTune } from './faceData'
 
 export { FACE_SIZE }
 
@@ -198,7 +200,7 @@ function makeStage(): Promise<Stage> {
 export interface SmileRequest {
   face: SmileFace
   teeth: readonly SmileTooth[]
-  /** The picture's width and height in pixels. */
+  /** The picture's width in pixels (its height follows the framing, landscape). */
   size: number
   /** The label stamped inside the picture. */
   stamp: string
@@ -206,6 +208,8 @@ export interface SmileRequest {
   tune?: FaceTune
   /** DEV ONLY (the calibration screen): this display brightness instead of the saved one. */
   display?: ShadeDisplay
+  /** DEV ONLY (the calibration screen): this framing instead of the saved one; null: the whole face, `size` wide and high. */
+  crop?: SmileCrop | null
 }
 
 export function faceDataOf(name: string): FaceData {
@@ -351,13 +355,16 @@ async function draw(r: SmileRequest): Promise<string> {
   const [s, face] = await Promise.all([makeStage(), faceImage(name)])
   const m = faceDataOf(name).mouth
   const fit = fitOf(name, r.tune)
-  const k = r.size / FACE_SIZE
+  // The frame: the lower face of this face (its mouth box), or the whole picture (the calibration screen only).
+  const box = r.crop === null ? { x: 0, y: 0, w: FACE_SIZE, h: FACE_SIZE } : cropBox(m, r.crop ?? CROP, FACE_SIZE)
+  const k = r.size / box.w
   const out = document.createElement('canvas')
   out.width = r.size
-  out.height = r.size
+  out.height = Math.max(1, Math.round(box.h * k))
   const ctx = out.getContext('2d')
   if (!ctx) throw new SmileUnavailable('no 2D canvas')
   ctx.scale(k, k)
+  ctx.translate(-box.x, -box.y)
 
   // 1. The mouth interior, darker toward the corners.
   const w = m.right - m.left
@@ -396,11 +403,12 @@ async function draw(r: SmileRequest): Promise<string> {
   ctx.font = `600 ${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`
   const tw = Math.min(ctx.measureText(r.stamp).width, r.size - 16)
   const pad = Math.round(fs * 0.45)
+  const H = out.height
   ctx.fillStyle = 'rgba(255,255,255,0.82)'
-  ctx.fillRect(r.size - tw - pad * 2 - 6, r.size - fs - pad * 2 - 6, tw + pad * 2, fs + pad * 2)
+  ctx.fillRect(r.size - tw - pad * 2 - 6, H - fs - pad * 2 - 6, tw + pad * 2, fs + pad * 2)
   ctx.fillStyle = '#1f2937'
   ctx.textBaseline = 'top'
-  ctx.fillText(r.stamp, r.size - tw - pad - 6, r.size - fs - pad - 6, r.size - 16)
+  ctx.fillText(r.stamp, r.size - tw - pad - 6, H - fs - pad - 6, r.size - 16)
 
   return out.toDataURL('image/png')
 }

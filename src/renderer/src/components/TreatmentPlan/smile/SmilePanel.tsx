@@ -8,13 +8,14 @@
 import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import {
-  FACE_TONES, faceDefault, faceOf, smileTeeth, smileText,
+  FACE_TONES, cropAspect, faceDefault, faceOf, smileTeeth, smileText,
   type FaceAge, type FaceSex, type SmileItem, type SmileView,
 } from '@shared/smile'
 import type { PlanLang } from '@shared/plan'
 import { t } from '@/lib/i18n'
 import type { PlanSmile } from './planSmile'
 import { useSmileImages } from './useSmile'
+import { CROP } from './faceData'
 
 /** The skin tones' swatches: data (the drawings' tones), the same in every theme. */
 const TONE_SWATCH = ['#f3d9c4', '#e6bf9b', '#d19f76', '#a8724c', '#7a4e31', '#4f3222'] as const
@@ -63,7 +64,7 @@ export function SmilePanel(p: SmilePanelProps) {
         </div>
       </div>
 
-      <div className="mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-xl bg-bg-sidebar">
+      <div className="mx-auto w-full max-w-[320px] overflow-hidden rounded-xl bg-bg-sidebar" style={{ aspectRatio: cropAspect(CROP) }}>
         {!face
           ? <p className="flex h-full items-center p-4 text-center text-xs text-ink-muted" data-smile-choose>{t('smile.chooseFace')}</p>
           : img.status === 'ready'
