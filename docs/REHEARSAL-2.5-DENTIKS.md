@@ -6,9 +6,9 @@ today (sql/169) but holds **only made-up data**.
 
 Why not a copy of Dentiks: a restore of Dentiks's backup into another project
 puts a clinic's patients in a project the clinic did not authorise, and Wivo
-never holds a clinic's data (CLAUDE.md). Why not the test copy: it is at 205
-(206 next) already, and it holds real data. So: a new, empty project, the schema to 169,
-the fake clinic, then 170 to 206.
+never holds a clinic's data (CLAUDE.md). Why not the test copy: it is at 206
+(207 next) already, and it holds real data. So: a new, empty project, the schema to 169,
+the fake clinic, then 170 to 207.
 
 Takes about an hour and a half. Everything below is in a project you make and
 delete; nothing touches Dentiks, production or the test copy (the scripts
@@ -23,7 +23,7 @@ npx vitest run --mode unit sql/test/upgradeFrom169.test.ts
 ```
 
 It builds a database to 169 in PGlite, fills it with the fake clinic and
-health notes in the old columns, then runs 170 to 206 one file at a time and,
+health notes in the old columns, then runs 170 to 207 one file at a time and,
 after each, the read-only check that migration names. Passing means: every
 migration ran on data, every check said ok, 179 moved the notes, and the
 schema and trigger checks find nothing. It is part of `npm test`.
@@ -65,8 +65,8 @@ Remove-Item fresh-169.sql
 
 (The file holds the key: delete it.) Ends with `NOTIFY` and no `ERROR`.
 
-Do **not** run `sql/checks/schema_check.sql` now: it describes 206, so at 169
-it lists everything 170 to 206 adds. It is run at the end (step 7).
+Do **not** run `sql/checks/schema_check.sql` now: it describes 207, so at 169
+it lists everything 170 to 207 adds. It is run at the end (step 7).
 
 ## Step 4. The fake clinic, and what Dentiks has that it lacks
 
@@ -110,7 +110,7 @@ check reads as the release doc says.
 ## Step 6. Exactly the Dentiks Saturday, timed
 
 Open docs/RELEASE-2.5-DENTIKS.md, part 4, and do it on the rehearsal
-project as on Dentiks: **170–206 in one transaction** with the psql command
+project as on Dentiks: **170–207 in one transaction** with the psql command
 there (this project's ref in place of Dentiks's). **Write down the total
 time**: 179 rewrites every patient row (it moves the health notes and checks
 the copy field by field), and Dentiks has many more patients than the fake

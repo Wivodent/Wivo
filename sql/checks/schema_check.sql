@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3932.
+-- Expected rows: 3935.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1536,6 +1536,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.stage_order(p_org uuid)', 'security definer, stable, search_path=public, body md5 8b65e540568ac02f25d7702cc0fc51b8'),
     ('function', 'public.stamp_message_org()', 'security definer, volatile, search_path=public, body md5 1a6e1edf5863a6156e2fe8aa1a5027e9'),
     ('function', 'public.stamp_message_stage()', 'security definer, volatile, search_path=public, body md5 6faedd854ea5502aa7c0e4da2f81ecd1'),
+    ('function', 'public.stamp_step_completion()', 'security definer, volatile, search_path=public, body md5 d03bcbd7886ef9eae1763b2718fe960a'),
     ('function', 'public.start_job_node(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 3db4adab77990ca3072c8244deb0f15e'),
     ('function', 'public.start_job_stage(p_job uuid)', 'security definer, volatile, search_path=public, body md5 48c999f58743749e23df035d1db945e2'),
     ('function', 'public.start_plan_screen(p_plan uuid, p_state jsonb)', 'security definer, volatile, search_path=public, body md5 9f9905c9411e33c4cafeae4c251ed1c3'),
@@ -2553,6 +2554,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.stamp_message_org() to authenticated', 'EXECUTE'),
     ('grant', 'public.stamp_message_org() to service_role', 'EXECUTE'),
     ('grant', 'public.stamp_message_stage() to service_role', 'EXECUTE'),
+    ('grant', 'public.stamp_step_completion() to service_role', 'EXECUTE'),
     ('grant', 'public.start_job_node(p_stage uuid) to authenticated', 'EXECUTE'),
     ('grant', 'public.start_job_node(p_stage uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.start_job_stage(p_job uuid) to authenticated', 'EXECUTE'),
@@ -3956,6 +3958,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.jobs.notify_job_option_doers', 'CREATE TRIGGER notify_job_option_doers AFTER INSERT OR UPDATE OF work_items ON public.jobs FOR EACH ROW EXECUTE FUNCTION notify_job_option_doers()'),
     ('trigger', 'public.jobs.set_job_code', 'CREATE TRIGGER set_job_code BEFORE INSERT OR UPDATE OF job_code, clinic_id ON public.jobs FOR EACH ROW EXECUTE FUNCTION set_job_code()'),
     ('trigger', 'public.jobs.soft_delete_job', 'CREATE TRIGGER soft_delete_job BEFORE DELETE ON public.jobs FOR EACH ROW EXECUTE FUNCTION soft_delete_job()'),
+    ('trigger', 'public.jobs.stamp_step_completion', 'CREATE TRIGGER stamp_step_completion BEFORE UPDATE OF status ON public.jobs FOR EACH ROW EXECUTE FUNCTION stamp_step_completion()'),
     ('trigger', 'public.messages.guard_partner_visible_message', 'CREATE TRIGGER guard_partner_visible_message BEFORE INSERT OR UPDATE OF body ON public.messages FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_message()'),
     ('trigger', 'public.messages.question_notify', 'CREATE TRIGGER question_notify AFTER INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION on_question_notify()'),
     ('trigger', 'public.messages.stamp_message_org', 'CREATE TRIGGER stamp_message_org BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION stamp_message_org()'),
