@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
-import { LayoutList } from 'lucide-react'
+import { LayoutList, Search, X } from 'lucide-react'
 import type { Job } from '../../types/job'
 import { jobWorkItems } from '../../types/job'
 import { toDate } from '../../lib/dates'
@@ -20,7 +20,7 @@ import { useWorkTypes } from '../../stores/useSettings'
 import { t, dateLocale } from '@/lib/i18n'
 import type { MessageKey } from '@shared/i18n'
 import {
-  DONE_FIELDS, DONE_VIEWS, compactLine, customLines, toggleField, useDoneCardChoice,
+  DONE_FIELDS, DONE_VIEWS, compactLine, customLines, doneMatches, toggleField, useDoneCardChoice,
   type DoneCardChoice, type DoneField, type DoneValues, type DoneView,
 } from './doneCardView'
 
@@ -178,6 +178,33 @@ export function DoneViewChooser({ sample }: { sample: Job | null }) {
             {preview}
           </div>
         </div>
+      )}
+    </div>
+  )
+}
+
+/** The done jobs the column's search leaves (all of them when it is empty); client names looked up once. */
+export function useDoneSearch<T extends { job: Job }>(entries: readonly T[], query: string): T[] {
+  const { data: customers = [] } = useCustomers()
+  return useMemo(() => {
+    if (!query.trim()) return [...entries]
+    const client = new Map(customers.map(c => [c.id, c.name]))
+    return entries.filter(e => doneMatches(e.job, query, e.job.customer_id ? client.get(e.job.customer_id) ?? '' : ''))
+  }, [entries, query, customers])
+}
+
+/** The search field in the Done column's header: patient, client, job number or work type. */
+export function DoneSearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="relative" data-done-search>
+      <Search size={12} aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-ink-faint" />
+      <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={t('doneCards.searchPlaceholder')}
+        aria-label={t('doneCards.search')} className="input w-full py-1 pl-6 pr-6 text-xs" />
+      {value && (
+        <button type="button" onClick={() => onChange('')} aria-label={t('doneCards.searchClear')} title={t('doneCards.searchClear')}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-faint hover:text-ink">
+          <X size={12} aria-hidden="true" />
+        </button>
       )}
     </div>
   )

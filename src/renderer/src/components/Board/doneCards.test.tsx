@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Job } from '../../types/job'
 import { t } from '@/lib/i18n'
 import {
-  DEFAULT_CHOICE, DEFAULT_CUSTOM, DONE_FIELDS, compactLine, customLines, doneCardKey, inOrder, parseChoice, toggleField,
+  DEFAULT_CHOICE, DEFAULT_CUSTOM, DONE_FIELDS, compactLine, customLines, doneCardKey, doneMatches, inOrder, parseChoice, toggleField,
   type DoneValues,
 } from './doneCardView'
 
@@ -25,7 +25,7 @@ vi.mock('./JobCard', () => ({ JobCard: () => <span>FULL-CARD</span> }))
 vi.mock('./RevisionBoardCard', () => ({ RevisionBoardCard: () => null }))
 vi.mock('./MergedValmisCard', () => ({ MergedValmisCard: () => <span>FULL-MERGED</span> }))
 
-const { DoneCard, DoneCardList } = await import('./DoneCard')
+const { DoneCard, DoneCardList, useDoneSearch } = await import('./DoneCard')
 const { BoardColumn } = await import('./BoardColumn')
 
 const job = {
@@ -133,5 +133,41 @@ describe('the Done column', () => {
       entries={[{ type: 'job', job: { ...job, status: 'disain' } } as never]} onJobClick={() => {}} />)
     expect(html).not.toContain('data-done-view-button')
     expect(html).toContain('FULL-CARD')
+  })
+})
+
+describe('the Done column\'s search (Gary)', () => {
+  it('matches the patient, the client (name or case number), the job number in any spelling, or a work type', () => {
+    const j = { patsient: 'Anna Aavik', job_code: 'TAL-26-0042', customer_ref: 'K-77', too: 'Kroon', work_items: [{ too: 'Kroon' }, { too: 'Sild' }] }
+    expect(doneMatches(j, '', '')).toBe(true)
+    expect(doneMatches(j, 'aavik', '')).toBe(true)
+    expect(doneMatches(j, 'hamba', 'Hambakliinik OÜ')).toBe(true)
+    expect(doneMatches(j, 'k-77', '')).toBe(true)
+    for (const q of ['TAL-26-0042', 'tal260042', '26 0042', '0042']) expect(doneMatches(j, q, ''), q).toBe(true)
+    expect(doneMatches(j, 'sild', '')).toBe(true)
+    expect(doneMatches(j, 'Mari', 'Hambakliinik OÜ')).toBe(false)
+    expect(doneMatches(j, '0043', '')).toBe(false)
+  })
+
+  it('filters the column\'s entries, client names looked up', () => {
+    const other = { ...job, id: 'j2', patsient: 'Peeter Pann', customer_id: null, job_code: 'TAL-26-0050', too: 'Sild', work_items: [{ id: 'w', too: 'Sild' }] } as unknown as Job
+    let seen: string[] = []
+    const Probe = ({ q }: { q: string }) => { seen = useDoneSearch([{ type: 'job', job }, { type: 'job', job: other }], q).map(e => e.job.id); return null }
+    renderToStaticMarkup(<Probe q="hambakliinik" />)
+    expect(seen).toEqual(['j1'])
+    renderToStaticMarkup(<Probe q="sild" />)
+    expect(seen).toEqual(['j2'])
+    renderToStaticMarkup(<Probe q="" />)
+    expect(seen).toEqual(['j1', 'j2'])
+  })
+
+  it('the field is in the Done column\'s header only', () => {
+    const done = renderToStaticMarkup(<BoardColumn stage={{ key: 'valmis', label: 'Valmis', hex: '#000' } as never} wide
+      entries={[{ type: 'job', job } as never]} onJobClick={() => {}} />)
+    expect(done).toContain('data-done-search')
+    expect(done).toContain(t('doneCards.searchPlaceholder').replace('…', ''))
+    const other = renderToStaticMarkup(<BoardColumn stage={{ key: 'disain', label: 'Disain', hex: '#000' } as never}
+      entries={[]} onJobClick={() => {}} />)
+    expect(other).not.toContain('data-done-search')
   })
 })

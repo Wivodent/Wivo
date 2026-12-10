@@ -11,7 +11,7 @@ import { JobCard } from './JobCard'
 import type { FlowRow } from '@shared/workflow/flow'
 import { RevisionBoardCard } from './RevisionBoardCard'
 import { MergedValmisCard } from './MergedValmisCard'
-import { DoneCardList, DoneViewChooser, useDoneChoice } from './DoneCard'
+import { DoneCardList, DoneSearchField, DoneViewChooser, useDoneChoice, useDoneSearch } from './DoneCard'
 import { t } from '@/lib/i18n'
 
 interface BoardColumnProps {
@@ -52,6 +52,8 @@ export function BoardColumn({
   const { doneStageKey } = usePipeline()
   const [isDragOver, setIsDragOver] = useState(false)
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  // The Done column's own search (patient, client, job number, work type); not kept.
+  const [doneQuery, setDoneQuery] = useState('')
   const columnRef = useRef<HTMLDivElement>(null)
 
   /**
@@ -102,9 +104,9 @@ export function BoardColumn({
   const jobCount = entries.filter(e => e.type === 'job').length
 
   // The board's own cards: every column, and the Done column in its Full view.
-  const cards = (
+  const cardsOf = (list: readonly BoardEntry[]) => (
     <AnimatePresence mode="popLayout">
-      {entries.map(entry => {
+      {list.map(entry => {
         if (entry.type === 'rev') {
           return (
             <div
@@ -222,6 +224,13 @@ export function BoardColumn({
         </div>
       </div>
 
+      {/* The Done column's search, part of its header. */}
+      {wide && (
+        <div className="board-col-search bg-bg-card px-2 pb-1.5 pt-0.5 mb-0.5">
+          <DoneSearchField value={doneQuery} onChange={setDoneQuery} />
+        </div>
+      )}
+
       {/* ── Drop zone ── */}
       <div
         ref={columnRef}
@@ -238,12 +247,10 @@ export function BoardColumn({
           </p>
         )}
         {wide
-          ? <DoneEntries entries={entries} onJobClick={onJobClick}
+          ? <DoneEntries entries={entries} query={doneQuery} onJobClick={onJobClick} cardsOf={cardsOf}
               draggable={job => !!onStageChange && !flows?.has(job.id)}
-              onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd}>
-              {cards}
-            </DoneEntries>
-          : cards}
+              onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd} />
+          : cardsOf(entries)}
 
         {entries.length === 0 && !isDragOver && (
           <div className={`flex items-center justify-center py-6 ${wide ? 'col-span-2' : ''}`}>
@@ -260,16 +267,21 @@ export function BoardColumn({
  * person's Compact or Custom view (DoneCard.tsx). A click opens the job either
  * way, and a card drags back as before.
  */
-function DoneEntries({ entries, onJobClick, draggable, onDragStart, onDragEnd, children }: {
+function DoneEntries({ entries, query, onJobClick, cardsOf, draggable, onDragStart, onDragEnd }: {
   entries: BoardEntry[]
+  query: string
   onJobClick: (job: Job) => void
+  cardsOf: (list: readonly BoardEntry[]) => React.ReactNode
   draggable: (job: Job) => boolean
   onDragStart: (e: React.DragEvent, job: Job) => void
   onDragEnd: () => void
-  children: React.ReactNode
 }) {
   const [choice] = useDoneChoice()
-  if (choice.view === 'full') return <div className="grid grid-cols-2 gap-2 content-start" data-done-list="full">{children}</div>
-  return <DoneCardList choice={choice} jobs={entries.filter(e => e.type === 'job').map(e => e.job)} onJobClick={onJobClick}
+  const shown = useDoneSearch(entries, query)
+  if (query.trim() && shown.length === 0) {
+    return <p className="board-col-empty py-6 text-center text-xs text-ink-faint" data-done-no-match>{t('doneCards.noMatch')}</p>
+  }
+  if (choice.view === 'full') return <div className="grid grid-cols-2 gap-2 content-start" data-done-list="full">{cardsOf(shown)}</div>
+  return <DoneCardList choice={choice} jobs={shown.filter(e => e.type === 'job').map(e => e.job)} onJobClick={onJobClick}
     draggable={draggable} onDragStart={onDragStart} onDragEnd={onDragEnd} />
 }

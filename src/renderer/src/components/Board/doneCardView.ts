@@ -107,3 +107,25 @@ export function compactLine(v: DoneValues): { main: string; small: string } {
     small: [v.jobCode, v.finished].filter(Boolean).join(' · '),
   }
 }
+
+const bare = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/**
+ * The Done column's own search (Gary, 2026-12-10): a done job matches by its
+ * patient, its client (the name, or the client's own case number), its job
+ * number ("26 0042", "TAL260042" and "tal-26-0042" alike) or a work type of any
+ * of its items. Case does not matter; an empty search matches everything.
+ */
+export function doneMatches(
+  job: { patsient?: string | null; job_code?: string | null; customer_ref?: string | null; too?: string | null; work_items?: readonly { too?: string | null }[] | null },
+  query: string,
+  clientName: string,
+): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const has = (s: string | null | undefined) => !!s && s.toLowerCase().includes(q)
+  const code = bare(q)
+  return has(job.patsient) || has(clientName) || has(job.customer_ref)
+    || (!!code && bare(job.job_code ?? '').includes(code))
+    || has(job.too) || (job.work_items ?? []).some(i => has(i.too))
+}
