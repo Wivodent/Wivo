@@ -407,6 +407,7 @@ for any key, naming the row.
 | 15 | **Themes:** Navy, Foam and Lagoon in Settings → Theme. Nothing changes for you unless you pick one. | **Tēmas:** Navy, Foam un Lagoon sadaļā Iestatījumi → Tēma. Jums nekas nemainās, ja paši neizvēlaties kādu. | **Темы:** Navy, Foam и Lagoon в Настройки → Тема. Для вас ничего не меняется, пока вы сами не выберете тему. |
 | 16 | **Russian** now covers the whole app. Tell us any word that reads wrong. | **Krievu valoda** tagad aptver visu lietotni. Pastāstiet mums, ja kāds vārds izklausās nepareizi. | **Русский язык** теперь охватывает всё приложение. Сообщите нам, если какое-то слово звучит неправильно. |
 | 17 | **Treatment plans** come later: your clinic gets them after a short demo. | **Ārstēšanas plāni** būs vēlāk: klīnika tos saņems pēc īsas demonstrācijas. | **Планы лечения** появятся позже: клиника получит их после короткой демонстрации. |
+| 18 | **Done column:** choose how finished jobs look (Full, Compact or Custom, with the fields you tick), and search them by patient, client, job number or work type. | **Gatavo darbu kolonna:** izvēlieties, kā izskatās pabeigtie darbi (Pilns, Kompakts vai Pielāgots, ar jūsu atzīmētajiem laukiem), un meklējiet tos pēc pacienta, klienta, darba numura vai darba veida. | **Колонка готовых работ:** выберите, как выглядят готовые работы (Полный, Компактный или Свой, с отмеченными вами полями), и ищите их по пациенту, клиенту, номеру работы или виду работы. |
 
 ### 4.1. Treatment plan: builder, Present mode, visits, accept, jobs (`plan.*`, 338)
 
@@ -7262,3 +7263,33 @@ for any key, naming the row.
 | workingHours.usualFor | Usually takes, {step} | Parasti aizņem, {step} |  |
 | workingHours.h | h | h |  |
 
+### 4.136. Jobs board: the Done column's view and search (`doneCards.*`, 24)
+
+Added 2026-12-10 (Gary's request): how done cards look (Full, Compact, Custom, with the fields to tick and a preview) and the Done column's own search. Check the three view names first: they also appear in What's new 2.5.0 (4.0, row 18). `doneCards.dateFormat` is a date pattern (d day, MMM month, yyyy year): only its order and punctuation may change.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| doneCards.view | How done cards look | Gatavo karšu skats | Вид готовых карточек |
+| doneCards.full | Full | Pilns | Полный |
+| doneCards.compact | Compact | Kompakts | Компактный |
+| doneCards.custom | Custom | Pielāgots | Свой |
+| doneCards.compactHelp | One line per job: patient · work (teeth), with the job number and the finish date. | Viena rinda katram darbam: pacients · darbs (zobi), darba numurs un pabeigšanas datums. | Одна строка на работу: пациент · работа (зубы), номер работы и дата готовности. |
+| doneCards.customHelp | Tick what a done card shows. The order stays the same on every card. | Atzīmējiet, ko rāda gatavā karte. Secība visās kartēs ir vienāda. | Отметьте, что показывает готовая карточка. Порядок на всех карточках одинаковый. |
+| doneCards.preview | Preview | Priekšskatījums | Предпросмотр |
+| doneCards.noPreview | No finished job this week to preview. | Šonedēļ nav gatava darba priekšskatījumam. | На этой неделе нет готовой работы для предпросмотра. |
+| doneCards.fullPreview | Done cards look as they do on the rest of the board. | Gatavās kartes izskatās tāpat kā pārējā dēlī. | Готовые карточки выглядят так же, как на остальной доске. |
+| doneCards.dateFormat | d MMM yyyy | d. MMM yyyy | d MMM yyyy |
+| doneCards.fieldPatient | Patient | Pacients | Пациент |
+| doneCards.fieldClient | Client | Klients | Клиент |
+| doneCards.fieldWork | Work type | Darba veids | Вид работы |
+| doneCards.fieldTeeth | Teeth | Zobi | Зубы |
+| doneCards.fieldJobCode | Job number | Darba numurs | Номер работы |
+| doneCards.fieldFinished | Finish date | Pabeigšanas datums | Дата готовности |
+| doneCards.fieldDoer | Who did it | Kas izdarīja | Кто сделал |
+| doneCards.fieldMaterial | Material | Materiāls | Материал |
+| doneCards.fieldShade | Shade | Tonis | Оттенок |
+| doneCards.fieldPrice | Price | Cena | Цена |
+| doneCards.search | Search done jobs | Meklēt gatavos darbus | Поиск готовых работ |
+| doneCards.searchPlaceholder | Patient, client, job no., work… | Pacients, klients, darba nr., darbs… | Пациент, клиент, № работы, работа… |
+| doneCards.searchClear | Clear search | Notīrīt meklēšanu | Очистить поиск |
+| doneCards.noMatch | No done job matches. | Neviens gatavs darbs neatbilst. | Нет подходящих готовых работ. |

@@ -25,6 +25,9 @@
 - **Üks tala mitmele tööle** (karkass), hinnaga tala, ulatuse või
   implantaadi kohta, ka Wivo Networki tellimustes.
 - **Tasumäärad auditilogis:** iga lisatud, muudetud või eemaldatud määr.
+- **Valmis veerg:** vali, kuidas valmis tööd välja näevad (Täielik,
+  Kompaktne või Oma valik, sinu märgitud väljadega), ja otsi neid patsiendi,
+  kliendi, töö numbri või töö liigi järgi.
 
 ## Veel
 

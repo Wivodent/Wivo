@@ -26,6 +26,9 @@
   implantu, arī Wivo Network pasūtījumos.
 - **Apmaksas likmes audita žurnālā:** katra pievienotā, mainītā vai noņemtā
   likme.
+- **Gatavo darbu kolonna:** izvēlieties, kā izskatās pabeigtie darbi (Pilns,
+  Kompakts vai Pielāgots, ar jūsu atzīmētajiem laukiem), un meklējiet tos pēc
+  pacienta, klienta, darba numura vai darba veida.
 
 ## Vēl
 

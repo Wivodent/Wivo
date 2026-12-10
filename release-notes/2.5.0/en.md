@@ -24,6 +24,9 @@
 - **One bar for several items** (a framework), priced per bar, span or
   implant, also in Wivo Network orders.
 - **Pay rates in the audit log:** every rate added, changed or removed.
+- **Done column:** choose how finished jobs look (Full, Compact or Custom,
+  with the fields you tick), and search them by patient, client, job number
+  or work type.
 
 ## Also
 
