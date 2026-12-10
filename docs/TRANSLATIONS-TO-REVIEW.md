@@ -7139,7 +7139,7 @@ for any key, naming the row.
 |---|---|---|---|
 | workflow.showSkipped | Show skipped stages ({n}) | Rādīt izlaistos posmus ({n}) |  |
 | workflow.hideSkipped | Hide skipped stages | Paslēpt izlaistos posmus |  |
-| workflow.stageSwitchedOff | This stage is switched off for this job. Turn it on first. | Šis posms šim darbam ir izslēgts. Vispirms ieslēdziet to. |  |
+| workflow.stageSwitchedOff | This stage is switched off for this job. To switch it on, open the job, press Edit flow and turn the step on. | Šis posms šim darbam ir izslēgts. Lai to ieslēgtu, atveriet darbu, nospiediet „Rediģēt plūsmu” un ieslēdziet soli. | Этот этап отключён для этой работы. Чтобы включить его, откройте работу, нажмите «Изменить поток» и включите шаг. |
 | workflow.turnOnAndMove | Turn on and move | Ieslēgt un pārvietot |  |
 | workflow.moveNotOnStage | Only the people on the stage this job is at, or on the very next stage, can move it. Ask one of them or your clinic's owner. | Pārvietot šo darbu var tikai cilvēki, kas ir posmā, kurā darbs atrodas, vai tieši nākamajā posmā. Palūdziet kādam no viņiem vai klīnikas īpašniekam. |  |
 | workflow.moveRefused | You can't move this job to that stage. Only the people on its current stage or the next one can move it, and never into a stage switched off for this job. | Jūs nevarat pārvietot šo darbu uz šo posmu. Pārvietot to var tikai pašreizējā vai nākamā posma cilvēki, un nekad uz posmu, kas šim darbam ir izslēgts. |  |
@@ -7293,3 +7293,14 @@ Added 2026-12-10 (Gary's request): how done cards look (Full, Compact, Custom, w
 | doneCards.searchPlaceholder | Patient, client, job no., work… | Pacients, klients, darba nr., darbs… | Пациент, клиент, № работы, работа… |
 | doneCards.searchClear | Clear search | Notīrīt meklēšanu | Очистить поиск |
 | doneCards.noMatch | No done job matches. | Neviens gatavs darbs neatbilst. | Нет подходящих готовых работ. |
+
+### 4.137. Jobs board: why a job did not move (`workflow.*`, 4)
+
+Added 2026-12-10 (Dentiks 2.4.2 bug, fixed in 2.5.0): a step-by-step job dragged on the board told even the owner "Only the people on the stage…". Now the reason is said for the move tried, with an **Open job** button. `workflow.stageSwitchedOff` is changed (also in 4.134). The quoted button names must match the buttons themselves: `flow.done` ("Mark done") and `flow.edit` ("Edit flow"); a test checks that each text contains them.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| workflow.moveFlowJob | This job's steps are marked done one by one. Open the job and press Mark done on the current step. | Šī darba soļus atzīmē kā pabeigtus pa vienam. Atveriet darbu un pie pašreizējā soļa nospiediet „Atzīmēt kā pabeigtu”. | Шаги этой работы отмечаются выполненными по одному. Откройте работу и нажмите «Отметить выполненным» на текущем шаге. |
+| workflow.moveStageNotOnJob | This job has no such step. To add it, open the job and press Edit flow. | Šim darbam nav šāda soļa. Lai to pievienotu, atveriet darbu un nospiediet „Rediģēt plūsmu”. | У этой работы нет такого шага. Чтобы добавить его, откройте работу и нажмите «Изменить поток». |
+| workflow.stageSwitchedOff | This stage is switched off for this job. To switch it on, open the job, press Edit flow and turn the step on. | Šis posms šim darbam ir izslēgts. Lai to ieslēgtu, atveriet darbu, nospiediet „Rediģēt plūsmu” un ieslēdziet soli. | Этот этап отключён для этой работы. Чтобы включить его, откройте работу, нажмите «Изменить поток» и включите шаг. |
+| workflow.openJob | Open job | Atvērt darbu | Открыть работу |

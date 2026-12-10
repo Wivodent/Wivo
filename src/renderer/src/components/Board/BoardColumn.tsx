@@ -14,6 +14,25 @@ import { MergedValmisCard } from './MergedValmisCard'
 import { DoneCardList, DoneSearchField, DoneViewChooser, useDoneChoice, useDoneSearch } from './DoneCard'
 import { t } from '@/lib/i18n'
 
+/**
+ * What a drop on a column moves, from the dragged card's data; null: nothing.
+ * A revision moves itself (falling back to the job would put the parent in a
+ * stage nobody asked for and leave the card where it was). A job moves only
+ * into a column that is not closed to it, and only when it may be moved by
+ * hand: never a step-by-step (flow) job, whose steps are marked done on its
+ * page (sql/159). Pure.
+ */
+export function dropAction(
+  get: (key: 'jobId' | 'revId') => string, closed: boolean, movable: (jobId: string) => boolean,
+): { jobId: string; revId?: string } | null {
+  const jobId = get('jobId')
+  const revId = get('revId')
+  if (!jobId) return null
+  if (revId) return { jobId, revId }
+  if (closed || !movable(jobId)) return null
+  return { jobId }
+}
+
 interface BoardColumnProps {
   stage: PipelineStage
   entries: BoardEntry[]
@@ -30,6 +49,8 @@ interface BoardColumnProps {
   skipped?: ReadonlyMap<string, ReadonlySet<string>>
   /** The flow jobs (sql/159) with their step rows: their cards are not dragged. */
   flows?: ReadonlyMap<string, FlowRow[]>
+  /** May this job's card be moved by hand (arrows, drag, drop)? Absent: every job but a flow job (lib/jobFlow movableOnBoard). */
+  movable?: (jobId: string) => boolean
   /** Days after the due date each job will probably be ready (sql/186; owners and admins): the card's amber warning. */
   lateDays?: ReadonlyMap<string, number>
   /** The current step's due date of each job (sql/190): on its card. */
@@ -46,7 +67,7 @@ interface BoardColumnProps {
 
 export function BoardColumn({
   stage, entries, onJobClick, onStageChange,
-  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows, lateDays, stepDues,
+  onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows, movable: movableProp, lateDays, stepDues,
   wide, totalCount, weekLabel, isCurrentWeek, onPrevWeek, onNextWeek, onThisWeek,
 }: BoardColumnProps) {
   const { doneStageKey } = usePipeline()
@@ -55,6 +76,8 @@ export function BoardColumn({
   // The Done column's own search (patient, client, job number, work type); not kept.
   const [doneQuery, setDoneQuery] = useState('')
   const columnRef = useRef<HTMLDivElement>(null)
+  // A step-by-step job's card has no arrows, does not drag and is not taken by a drop.
+  const movable = (jobId: string) => !!onStageChange && !flows?.has(jobId) && (movableProp ? movableProp(jobId) : true)
 
   /**
    * `revId` is what makes a revision card draggable in its own right.
@@ -86,19 +109,11 @@ export function BoardColumn({
     // The card moves to another column and unmounts, so its own dragend may
     // never come: the board stops greying here.
     onJobDrag?.(null)
-    const id = e.dataTransfer.getData('jobId')
-    if (closed && !e.dataTransfer.getData('revId')) return
-    const revId = e.dataTransfer.getData('revId')
-    if (!id) return
+    const drop = dropAction(k => e.dataTransfer.getData(k), closed, movable)
+    if (!drop) return
     playSound('ui-drop')
-    // A revision moves itself. Falling back to the job would put the parent in
-    // a stage nobody asked for and leave the card on screen where it was —
-    // which is exactly how this went unnoticed for so long.
-    if (revId) {
-      onRevisionStageChange?.(id, revId, stage.key)
-      return
-    }
-    onStageChange?.(id, stage.key)
+    if (drop.revId) onRevisionStageChange?.(drop.jobId, drop.revId, stage.key)
+    else onStageChange?.(drop.jobId, stage.key)
   }
 
   const jobCount = entries.filter(e => e.type === 'job').length
@@ -137,7 +152,7 @@ export function BoardColumn({
               <div
                 key={entry.job.id}
                 className="col-span-2"
-                draggable={!!onStageChange}
+                draggable={movable(entry.job.id)}
                 onDragStart={e => handleDragStart(e, entry.job.id)}
                 onDragEnd={handleDragEnd}
               >
@@ -151,7 +166,7 @@ export function BoardColumn({
         return (
           <div
             key={entry.job.id}
-            draggable={!!onStageChange && !flows?.has(entry.job.id)}
+            draggable={movable(entry.job.id)}
             onDragStart={e => handleDragStart(e, entry.job.id)}
             onDragEnd={handleDragEnd}
           >
@@ -159,7 +174,7 @@ export function BoardColumn({
               job={entry.job}
               onClick={onJobClick}
               flow={flows?.get(entry.job.id)}
-              onStageChange={onStageChange && !flows?.has(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
+              onStageChange={onStageChange && movable(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
               skippedStages={skipped?.get(entry.job.id)}
               lateDays={lateDays?.get(entry.job.id)}
               stepDue={stepDues?.get(entry.job.id) ?? null}
@@ -248,7 +263,7 @@ export function BoardColumn({
         )}
         {wide
           ? <DoneEntries entries={entries} query={doneQuery} onJobClick={onJobClick} cardsOf={cardsOf}
-              draggable={job => !!onStageChange && !flows?.has(job.id)}
+              draggable={job => movable(job.id)}
               onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd} />
           : cardsOf(entries)}
 

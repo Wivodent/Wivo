@@ -9,7 +9,7 @@ import { BoardColumn } from './BoardColumn'
 import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivityLive } from '../../hooks/useJobActivity'
 import { closedStagesFor, useSkippedStages } from '../../lib/jobStages'
-import { useFlowRows } from '../../lib/jobFlow'
+import { useBoardFlows, movableOnBoard } from '../../lib/jobFlow'
 import { useOldJobDues, jobStepDue } from '../../lib/stepDues'
 import { useReadyEstimates } from '../../lib/stepTimes'
 import { lateDaysOf } from '@shared/schedule/readyEstimate'
@@ -119,8 +119,12 @@ export function Board({
   // read for someone who moves nothing here.
   const cardJobIds = Object.values(byStage).flatMap(list => list.flatMap(e => e.type === 'job' ? [e.job.id] : []))
   const { data: skipped } = useSkippedStages(onStageChange ? cardJobIds : [])
-  // Flow jobs (sql/159): their card names its current steps and is not dragged (its nodes are marked done).
-  const { data: flows } = useFlowRows(cardJobIds)
+  // Flow jobs (sql/159): their card names its current steps and is not moved
+  // by hand (its nodes are marked done): no arrows, no drag, no drop. A card
+  // whose job is not known yet is not moved either (lib/jobFlow movableOnBoard).
+  const { data: boardFlows, isError: flowsFailed } = useBoardFlows(cardJobIds)
+  const flows = boardFlows?.rows
+  const movable = (jobId: string) => movableOnBoard(jobId, boardFlows, flowsFailed)
   // The current step's due date on each open card (sql/190): a flow job's from its rows, an older job's from its dated rows.
   const { data: oldDues } = useOldJobDues(cardJobIds)
   const stepDues = new Map(jobs.filter(j => j.status !== doneStageKey).flatMap(j => {
@@ -175,6 +179,7 @@ export function Board({
           onJobDrag={onStageChange ? setDraggingId : undefined}
           skipped={skipped}
           flows={flows}
+          movable={movable}
           lateDays={lateDays}
           stepDues={stepDues}
           closed={closed.has(stage.key)}

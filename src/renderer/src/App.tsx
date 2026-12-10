@@ -95,7 +95,7 @@ function AppContent() {
   // A stage move on the board that was refused or failed: said at the top.
   // Why the last move on the board did not happen. `turnOn`: the target is
   // switched off on that job and this person may switch it back on.
-  const [moveError, setMoveError] = useState<{ message: string; turnOn?: { jobId: string; stage: StageKey } } | null>(null)
+  const [moveError, setMoveError] = useState<{ message: string; turnOn?: { jobId: string; stage: StageKey }; openJobId?: string } | null>(null)
   const [turningOn, setTurningOn] = useState(false)
   const [settingsAt, setSettingsAt] = useState<{ group?: GroupKey; workType?: string; n: number }>({ n: 0 })
   // Only for that one opening: Settings from the sidebar opens where it always does.
@@ -284,8 +284,14 @@ function AppContent() {
         // The card goes back to where it was; the reason is said, not swallowed,
         // and for the move tried: a stage switched off on the job is not "no
         // permission" (lib/stageMoveError).
+        // A step-by-step job is marked done on its page, and a stage switched
+        // off or missing is put right there with Edit flow: "Open job".
         const why = await explainStageMove(e, jobId, stage)
-        setMoveError({ message: why.message, ...(why.mayTurnOn ? { turnOn: { jobId, stage } } : {}) })
+        setMoveError({
+          message: why.message,
+          ...(why.mayTurnOn ? { turnOn: { jobId, stage } } : {}),
+          ...(why.openJob ? { openJobId: jobId } : {}),
+        })
       }
     },
     [updateJob, jobs, doneStageKey]
@@ -402,7 +408,10 @@ function AppContent() {
       const failed = results.flatMap((r, i) => r.status === 'rejected' ? [{ id: ids[i], reason: r.reason as unknown }] : [])
       if (failed.length > 0) {
         const why = await explainStageMove(failed[0].reason, failed[0].id, status)
-        setMoveError({ message: ids.length === 1 ? why.message : t('app.someNotMoved', { n: failed.length, total: ids.length, e: why.message }) })
+        setMoveError({
+          message: ids.length === 1 ? why.message : t('app.someNotMoved', { n: failed.length, total: ids.length, e: why.message }),
+          ...(ids.length === 1 && why.openJob ? { openJobId: failed[0].id } : {}),
+        })
       }
     },
     [updateJob, jobs, doneStageKey]
@@ -542,6 +551,17 @@ function AppContent() {
                 onClick={() => { const to = moveError.turnOn; if (to) void turnOnAndMove(to.jobId, to.stage) }}
                 className="btn-primary min-h-[40px] px-4 text-sm font-semibold disabled:opacity-50">
                 {t('workflow.turnOnAndMove')}
+              </button>
+            )}
+            {moveError.openJobId && (
+              <button type="button" data-move-open-job
+                onClick={() => {
+                  const job = jobs.find(j => j.id === moveError.openJobId)
+                  setMoveError(null)
+                  if (job) openEdit(job)
+                }}
+                className="btn-primary min-h-[40px] px-4 text-sm font-semibold">
+                {t('workflow.openJob')}
               </button>
             )}
             <button type="button" onClick={() => setMoveError(null)} className="text-sm font-semibold text-ink-soft hover:text-ink">{t('app.dismiss')}</button>

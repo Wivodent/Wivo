@@ -125,3 +125,41 @@ export function useFlowRows(jobIds: readonly string[]) {
     queryFn: () => fetchFlowRows(ids),
   })
 }
+
+/** The board's flow jobs, with the jobs they were read for. */
+export interface BoardFlows {
+  rows: ReadonlyMap<string, FlowRow[]>
+  /** Every job the rows were read for: a job here and not in `rows` is not a flow job. */
+  asked: ReadonlySet<string>
+}
+
+/**
+ * The board's flow jobs, live, knowing which cards they cover: a card shown
+ * before its job's rows have come (the first paint, a job just added) is not
+ * yet known not to be a flow job.
+ */
+export function useBoardFlows(jobIds: readonly string[]) {
+  useRealtimeInvalidate('job_stage', [['job_stages']], jobIds.length > 0)
+  const ids = [...jobIds].sort()
+  return useQuery<BoardFlows>({
+    queryKey: ['job_stages', 'flow-board', ids.join(',')],
+    enabled: ids.length > 0,
+    staleTime: 30_000,
+    placeholderData: previous => previous,
+    queryFn: async () => ({ rows: await fetchFlowRows(ids), asked: new Set(ids) }),
+  })
+}
+
+/**
+ * May this card be moved by hand on the board (its arrows, a drag, a drop)?
+ * Never a step-by-step (flow) job: its steps are marked done on its page, and
+ * the database refuses the move (sql/159). Nor a card whose job is not known
+ * yet, so the arrows never show for a moment on a flow job (Dentiks 2.4.2).
+ * When the rows could not be read at all, the move is offered: the database
+ * still refuses a flow job, and the board says why (lib/stageMoveError). Pure.
+ */
+export function movableOnBoard(jobId: string, flows: BoardFlows | undefined, failed: boolean): boolean {
+  if (flows?.rows.has(jobId)) return false
+  if (flows?.asked.has(jobId)) return true
+  return failed
+}
