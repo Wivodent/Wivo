@@ -14,6 +14,13 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     setupFiles: ['./vitest.setup.ts'],
+    // The full suite runs ~480 files on every core at once: a test that takes
+    // half a second alone (PGlite running migrations, a scan of every app file,
+    // a child process) can take more than vitest's default 5 s then, and a
+    // different one timed out on each run (2026-12-10). 20 s is the realistic
+    // bound under that load; a test that hangs still fails. The release and
+    // licence script tests, which start many processes, set 30 s themselves.
+    testTimeout: 20_000,
   },
   resolve: {
     alias: {

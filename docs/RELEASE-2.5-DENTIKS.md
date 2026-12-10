@@ -32,6 +32,16 @@ data leaves Supabase.
       is. The browser tests vary most, `caseLists.browser.test.ts` 17–33 s
       of 180 s and `stageToggle.browser.test.ts` 8–17 s of 120 s, far from
       their limits.)
+      (Timeouts, 2026-12-10: after the Done column and smile crop commits,
+      `npm test` failed one test per run, a different one each time, every
+      one a 5 s timeout under load that passes alone: two release and licence
+      script tests, a PGlite migration test, the scan for SQL advice. Fixed
+      by a realistic time limit, not by skipping anything: 20 s for every test
+      in `vitest.config.mts`, 30 s in the four script test files that start
+      child processes (`scripts/makeLicense`, `releaseTool`, `releaseBranch`,
+      `releaseShared`), each with a comment why. Then the whole suite three
+      times in a row: 479 files and 5 655 tests each time, **no test failed**,
+      about 140 s a run.)
 - [ ] **The health-notes check (2b) has been run on Dentiks and gone through
       with Gary:** every `LOSES` row either made a doctor before 179 or
       noted for a Health notes grant after it.

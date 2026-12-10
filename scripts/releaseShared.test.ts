@@ -8,7 +8,7 @@
  * desktop's own check (src/main/releaseCheck.ts verifyDownloadedApp) and
  * wivo-update's package check.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign as nodeSign } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -18,6 +18,14 @@ import { SHARED_SOURCE, checkPackage, encode, listAddress, trustFrom, type Fetch
 import { verifyDownloadedApp, type ReleaseCheckDeps } from '../src/main/releaseCheck'
 // @ts-expect-error plain .mjs without types
 import { latestYml } from './release-lib.mjs'
+
+// These tests run the real tool as a child process (node, and git where it
+// makes repositories), several times in one test. Alone each test takes well
+// under a second, but in the full suite every worker is busy and starting a
+// process can take several seconds; the default 5 s then fails a test that is
+// correct (seen 2026-12-10: two timeouts, both passing alone). 30 s is the
+// realistic bound under load, and a real hang still fails.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const SCRIPT = 'scripts/release.mjs'
 const dir = mkdtempSync(join(tmpdir(), 'wivo-release-shared-'))
