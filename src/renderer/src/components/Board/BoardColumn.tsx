@@ -11,6 +11,7 @@ import { JobCard } from './JobCard'
 import type { FlowRow } from '@shared/workflow/flow'
 import { RevisionBoardCard } from './RevisionBoardCard'
 import { MergedValmisCard } from './MergedValmisCard'
+import { DoneCardList, DoneViewChooser, useDoneChoice } from './DoneCard'
 import { t } from '@/lib/i18n'
 
 interface BoardColumnProps {
@@ -100,6 +101,74 @@ export function BoardColumn({
 
   const jobCount = entries.filter(e => e.type === 'job').length
 
+  // The board's own cards: every column, and the Done column in its Full view.
+  const cards = (
+    <AnimatePresence mode="popLayout">
+      {entries.map(entry => {
+        if (entry.type === 'rev') {
+          return (
+            <div
+              key={`rev-${entry.job.id}-${entry.rev.id}`}
+              draggable={!!onRevisionStageChange}
+              onDragStart={e => handleDragStart(e, entry.job.id, entry.rev.id)}
+              onDragEnd={handleDragEnd}
+            >
+              <RevisionBoardCard
+                job={entry.job}
+                revision={entry.rev}
+                revIndex={entry.revNum}
+                onClick={() => onRevisionClick?.(entry.job, entry.rev.id)}
+                onRevisionStageChange={onRevisionStageChange
+                  ? (j, revId, s) => onRevisionStageChange(j.id, revId, s)
+                  : undefined}
+                isDragging={draggingId === entry.job.id}
+              />
+            </div>
+          )
+        }
+
+        // 'job' entry in wide (done) column → check for completed revisions
+        if (wide) {
+          const hasCompletedRevs = (entry.job.revisions ?? []).some(r => r.status === doneStageKey)
+          if (hasCompletedRevs) {
+            return (
+              <div
+                key={entry.job.id}
+                className="col-span-2"
+                draggable={!!onStageChange}
+                onDragStart={e => handleDragStart(e, entry.job.id)}
+                onDragEnd={handleDragEnd}
+              >
+                <MergedValmisCard job={entry.job} onClick={() => onJobClick(entry.job)} />
+              </div>
+            )
+          }
+        }
+
+        // Normal job card
+        return (
+          <div
+            key={entry.job.id}
+            draggable={!!onStageChange && !flows?.has(entry.job.id)}
+            onDragStart={e => handleDragStart(e, entry.job.id)}
+            onDragEnd={handleDragEnd}
+          >
+            <JobCard
+              job={entry.job}
+              onClick={onJobClick}
+              flow={flows?.get(entry.job.id)}
+              onStageChange={onStageChange && !flows?.has(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
+              skippedStages={skipped?.get(entry.job.id)}
+              lateDays={lateDays?.get(entry.job.id)}
+              stepDue={stepDues?.get(entry.job.id) ?? null}
+              isDragging={draggingId === entry.job.id}
+            />
+          </div>
+        )
+      })}
+    </AnimatePresence>
+  )
+
   return (
     <div className={`board-col flex flex-col flex-shrink-0 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${wide ? 'min-w-[500px] w-[500px]' : 'min-w-[240px] w-[240px]'}`}
       aria-disabled={closed || undefined}>
@@ -123,6 +192,8 @@ export function BoardColumn({
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">
+          {/* How done cards look (Full, Compact, Custom): this person's choice on this device. */}
+          {wide && <DoneViewChooser sample={entries.find(e => e.type === 'job')?.job ?? null} />}
           {/* Week navigation (Valmis only) */}
           {weekLabel && (
             <>
@@ -158,7 +229,7 @@ export function BoardColumn({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`board-col-zone flex-1 min-h-[200px] p-2 rounded-b-card transition-colors duration-150
-          ${wide ? 'grid grid-cols-2 gap-2 content-start' : 'flex flex-col gap-2'}
+          ${wide ? 'flex flex-col' : 'flex flex-col gap-2'}
           ${closed ? 'cursor-not-allowed bg-bg-sidebar/30' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : 'bg-bg-sidebar/60'}`}
       >
         {closed && (
@@ -166,70 +237,13 @@ export function BoardColumn({
             {t('workflow.offForThisJob')}
           </p>
         )}
-        <AnimatePresence mode="popLayout">
-          {entries.map(entry => {
-            if (entry.type === 'rev') {
-              return (
-                <div
-                  key={`rev-${entry.job.id}-${entry.rev.id}`}
-                  draggable={!!onRevisionStageChange}
-                  onDragStart={e => handleDragStart(e, entry.job.id, entry.rev.id)}
-                  onDragEnd={handleDragEnd}
-                >
-                  <RevisionBoardCard
-                    job={entry.job}
-                    revision={entry.rev}
-                    revIndex={entry.revNum}
-                    onClick={() => onRevisionClick?.(entry.job, entry.rev.id)}
-                    onRevisionStageChange={onRevisionStageChange
-                      ? (j, revId, s) => onRevisionStageChange(j.id, revId, s)
-                      : undefined}
-                    isDragging={draggingId === entry.job.id}
-                  />
-                </div>
-              )
-            }
-
-            // 'job' entry in wide (done) column → check for completed revisions
-            if (wide) {
-              const hasCompletedRevs = (entry.job.revisions ?? []).some(r => r.status === doneStageKey)
-              if (hasCompletedRevs) {
-                return (
-                  <div
-                    key={entry.job.id}
-                    className="col-span-2"
-                    draggable={!!onStageChange}
-                    onDragStart={e => handleDragStart(e, entry.job.id)}
-                    onDragEnd={handleDragEnd}
-                  >
-                    <MergedValmisCard job={entry.job} onClick={() => onJobClick(entry.job)} />
-                  </div>
-                )
-              }
-            }
-
-            // Normal job card
-            return (
-              <div
-                key={entry.job.id}
-                draggable={!!onStageChange && !flows?.has(entry.job.id)}
-                onDragStart={e => handleDragStart(e, entry.job.id)}
-                onDragEnd={handleDragEnd}
-              >
-                <JobCard
-                  job={entry.job}
-                  onClick={onJobClick}
-                  flow={flows?.get(entry.job.id)}
-                  onStageChange={onStageChange && !flows?.has(entry.job.id) ? (j, s) => onStageChange(j.id, s) : undefined}
-                  skippedStages={skipped?.get(entry.job.id)}
-                  lateDays={lateDays?.get(entry.job.id)}
-                  stepDue={stepDues?.get(entry.job.id) ?? null}
-                  isDragging={draggingId === entry.job.id}
-                />
-              </div>
-            )
-          })}
-        </AnimatePresence>
+        {wide
+          ? <DoneEntries entries={entries} onJobClick={onJobClick}
+              draggable={job => !!onStageChange && !flows?.has(job.id)}
+              onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd}>
+              {cards}
+            </DoneEntries>
+          : cards}
 
         {entries.length === 0 && !isDragOver && (
           <div className={`flex items-center justify-center py-6 ${wide ? 'col-span-2' : ''}`}>
@@ -239,4 +253,23 @@ export function BoardColumn({
       </div>
     </div>
   )
+}
+
+/**
+ * The Done column's cards: the board's own (Full, the default) or the
+ * person's Compact or Custom view (DoneCard.tsx). A click opens the job either
+ * way, and a card drags back as before.
+ */
+function DoneEntries({ entries, onJobClick, draggable, onDragStart, onDragEnd, children }: {
+  entries: BoardEntry[]
+  onJobClick: (job: Job) => void
+  draggable: (job: Job) => boolean
+  onDragStart: (e: React.DragEvent, job: Job) => void
+  onDragEnd: () => void
+  children: React.ReactNode
+}) {
+  const [choice] = useDoneChoice()
+  if (choice.view === 'full') return <div className="grid grid-cols-2 gap-2 content-start" data-done-list="full">{children}</div>
+  return <DoneCardList choice={choice} jobs={entries.filter(e => e.type === 'job').map(e => e.job)} onJobClick={onJobClick}
+    draggable={draggable} onDragStart={onDragStart} onDragEnd={onDragEnd} />
 }
