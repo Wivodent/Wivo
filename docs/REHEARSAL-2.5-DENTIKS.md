@@ -1,6 +1,6 @@
 # Rehearsal: Dentiks's 2.5 upgrade on a fresh 169 database
 
-For Kevin. Do this **before** the morning on Dentiks (docs/RELEASE-2.5-DENTIKS.md).
+For Kevin. Do this **before** the evening on Dentiks (docs/RELEASE-2.5-DENTIKS.md).
 It runs the same upgrade, the same way, on a database that is where Dentiks is
 today (sql/169) but holds **only made-up data**.
 
@@ -107,7 +107,7 @@ patients, is no doctor. That is the row Gary's team will see for their own
 reception (release doc, step 2). Nothing to change here; just see that the
 check reads as the release doc says.
 
-## Step 6. Exactly the Dentiks morning, timed
+## Step 6. Exactly the Dentiks evening, timed
 
 Open docs/RELEASE-2.5-DENTIKS.md, part 4, and do it on the rehearsal
 project as on Dentiks: **170–206 in one transaction** with the psql command
@@ -166,7 +166,7 @@ Only if the rehearsal project is on a paid plan (Free has no backups):
 Database → Backups, restore the backup taken before step 6, exactly as the
 release doc's 2d "The restore, step by step", and see how long the project is
 down and what the dashboard says meanwhile. Then the three 169 checks: no
-rows. That is the restore's number for the morning plan (part 3b); the
+rows. That is the restore's number for the evening plan (part 3b); the
 release doc's 2g, on a copy of Dentiks, gives it for Dentiks's size.
 
 ## Then
