@@ -32,6 +32,7 @@ vi.mock('../../hooks/usePermissions', () => ({ usePermissions: () => ({ can: () 
 vi.mock('../../hooks/usePartners', () => ({ useOpenQuestions: () => ({ data: new Map() }) }))
 vi.mock('../../hooks/useJobActivity', () => ({ useJobActivity: () => new Map() }))
 vi.mock('../JobDetail/OptionDoers', () => ({ OptionDoers: () => null }))
+vi.mock('./FreeSteps', () => ({ FreeStepsList: () => null, FreeStepsButton: () => null }))
 vi.mock('framer-motion', () => ({ motion: { div: ({ children, className }: { children: unknown; className?: string }) => <div className={className}>{children as never}</div> } }))
 
 const { FlowGraph, FlowList } = await import('./FlowGraph')

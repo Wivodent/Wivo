@@ -7384,3 +7384,35 @@ Added 2026-12-11 (2.5.0): a template step can name several people, but a job's s
 |---|---|---|---|
 | flow.possibleDoer | can do it | var veikt | может выполнить |
 | flow.oneDoerOnly | A step has one person doing it. Choose one person for this step. | Posmam ir viens izpildītājs. Izvēlieties šim posmam vienu cilvēku. | У этапа один исполнитель. Выберите для этапа одного человека. |
+
+### 4.144. Free steps: take a step yourself (`freeSteps.*`, 21; `notifications.step*`, 4)
+
+Added 2026-12-11 (2.5.0): a step with nobody on it is free. Everyone who may do it sees it (on the board, the phone's Home and the job page) with their own pay, and takes it with one button; the clinic may ask for the owner's OK first (Settings → Stages & templates). "Take" is the word for making a step one's own; "give back" makes it free again. The teeth count is written as "teeth: 4" in Latvian and Russian so that no plural form is needed.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| freeSteps.title | Free steps | Brīvie posmi | Свободные этапы |
+| freeSteps.oneTooth | 1 tooth | zobi: 1 | зубов: 1 |
+| freeSteps.teeth | {n} teeth | zobi: {n} | зубов: {n} |
+| freeSteps.yourPay | your pay {amount} | jūsu samaksa {amount} | ваша оплата {amount} |
+| freeSteps.take | Take this step | Uzņemties šo posmu | Взять этот этап |
+| freeSteps.later | Its turn comes later | Tā kārta būs vēlāk | Его очередь позже |
+| freeSteps.asks | {name} asks to take it | {name} lūdz to uzņemties | {name} просит взять его |
+| freeSteps.waitingOk | Waiting for the owner's OK | Gaida īpašnieka piekrišanu | Ждёт согласия владельца |
+| freeSteps.approve | Approve | Apstiprināt | Одобрить |
+| freeSteps.decline | Decline | Noraidīt | Отклонить |
+| freeSteps.withdraw | Withdraw | Atsaukt | Отозвать |
+| freeSteps.alreadyTaken | This step is already taken. | Šis posms jau ir uzņemts. | Этот этап уже взят. |
+| freeSteps.yours | {step}: yours, not started yet | {step}: jūsu, vēl nav sākts | {step}: ваш, ещё не начат |
+| freeSteps.giveBack | Give back | Atdot atpakaļ | Вернуть |
+| freeSteps.settingTitle | Taking steps | Posmu uzņemšanās | Взятие этапов |
+| freeSteps.settingSub | How a free step gets its doer | Kā brīvs posms iegūst izpildītāju | Как свободный этап получает исполнителя |
+| freeSteps.settingHelp | A step with nobody on it is free: everyone who may do it (the template's people for that step, else everyone who works on jobs) sees it with their own pay and can take it. Assigning a step yourself stays possible. | Posms, kuram nav neviena, ir brīvs: visi, kas to drīkst veikt (veidnes cilvēki šim posmam, citādi visi, kas strādā ar darbiem), redz to ar savu samaksu un var to uzņemties. Posmu joprojām var piešķirt arī pats. | Этап без исполнителя свободен: все, кто может его выполнить (люди шаблона для этого этапа, иначе все, кто работает с работами), видят его со своей оплатой и могут взять. Назначать этап самому по-прежнему можно. |
+| freeSteps.instant | At once | Uzreiz | Сразу |
+| freeSteps.instantHelp | Whoever takes a free step first is its doer. | Kas pirmais uzņemas brīvu posmu, tas ir tā izpildītājs. | Кто первым взял свободный этап, тот и исполнитель. |
+| freeSteps.needsOk | With the owner's OK | Ar īpašnieka piekrišanu | С согласия владельца |
+| freeSteps.needsOkHelp | Taking a step asks the owner, who says yes or no. | Posma uzņemšanās jautā īpašniekam, kurš atbild jā vai nē. | Взятие этапа отправляет запрос владельцу, который отвечает да или нет. |
+| notifications.stepFree | {stage} on job {code} is free: you can take it | Darba {code} posms {stage} ir brīvs: varat to uzņemties | Этап {stage} работы {code} свободен: можно взять |
+| notifications.stepTakeRequest | Someone asks to take {stage} on job {code} | Kāds lūdz uzņemties darba {code} posmu {stage} | Кто-то просит взять этап {stage} работы {code} |
+| notifications.stepTakeOk | {stage} on job {code} is yours | Darba {code} posms {stage} ir jūsu | Этап {stage} работы {code} ваш |
+| notifications.stepTakeDeclined | Your request to take {stage} on job {code} was declined | Jūsu lūgums uzņemties darba {code} posmu {stage} tika noraidīts | Ваш запрос взять этап {stage} работы {code} отклонён |

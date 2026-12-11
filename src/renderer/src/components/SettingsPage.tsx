@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { StepTakingCard } from './Settings/StepTakingCard'
 import { MyFeedback } from './Feedback/Feedback'
 import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText, MonitorSmartphone
 } from 'lucide-react'
@@ -2703,6 +2704,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             >
               <WorkflowTemplatesSection part="defaults" />
             </SectionCard>
+
+            {/* Free steps (sql/213): taken at once, or with the owner's OK. */}
+            <StepTakingCard canEdit={canEditClinic} />
 
             <SectionCard
               step={4}

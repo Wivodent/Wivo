@@ -19,6 +19,7 @@ import type { JobActivity } from '../lib/jobActivity'
 import { useFlowRows } from '../lib/jobFlow'
 import { useOldJobDues, jobStepDue } from '../lib/stepDues'
 import { StepDueChip } from '../components/flow/StepDue'
+import { FreeStepsList } from '../components/flow/FreeSteps'
 
 type Tab = 'mine' | 'active' | 'shared'
 
@@ -86,6 +87,8 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
         </button>
       )}
       {notFound && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{t('mobile.noJobFound', { q: query.trim() })}</p>}
+      {/* Open steps I may take (sql/213), with my pay for each. */}
+      <FreeStepsList onOpenJob={onOpen} />
 
       <div role="tablist" className="board-tabs flex gap-1 rounded-xl bg-bg-sidebar p-1">
         {tabs.map(tb => (

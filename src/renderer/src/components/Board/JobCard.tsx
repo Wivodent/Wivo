@@ -12,6 +12,7 @@ import { DeadlineChip } from '../ui/DeadlineChip'
 import { ShadeChip } from '../ui/ShadeChip'
 import { ToothBadges } from '../ui/ToothBadges'
 import { OptionDoers } from '../JobDetail/OptionDoers'
+import { FreeStepsList } from '../flow/FreeSteps'
 import { useOpenQuestions } from '../../hooks/usePartners'
 import { useJobActivity } from '../../hooks/useJobActivity'
 import { JobActivityBadge } from '../ui/JobActivityBadge'
@@ -162,6 +163,8 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
 
       {/* The chosen options and who makes each (sql/130). */}
       <OptionDoers job={job} compact className="mb-2" />
+      {/* Its open steps I may take (sql/213), with my pay: "Printing · 4 teeth · your pay €40.00". */}
+      <FreeStepsList jobId={job.id} compact heading={false} />
 
       {/* Tooth badges */}
       {job.hambad && (

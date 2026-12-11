@@ -55,6 +55,8 @@ import { HandoverDialog } from '../Conversation/HandoverDialog'
 import { useConversation } from '@/hooks/useJobConversation'
 import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
+import { givableBack, useStepClaim } from '@/lib/freeSteps'
+import { FreeStepsList } from '../flow/FreeSteps'
 
 /**
  * "Now" and "Next" above the flow: each step and doer once. Two nodes of one
@@ -279,6 +281,8 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           </button>
         </div>
       )}
+      {!editing && <FreeStepsList jobId={job.id} />}
+      {!editing && <GiveBack nodes={saved} me={me} jobId={job.id} label={k => labels.stage(k).label} />}
       {phone
         ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
@@ -312,6 +316,34 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           onDone={() => { setHandover(null); refresh(job.id) }} onClose={() => setHandover(null)} />
       )}
     </div>
+  )
+}
+
+/**
+ * My steps on this job not started yet (sql/213): each may be given back, and
+ * is open again for whoever may do it. Only a step with me alone on it.
+ */
+function GiveBack({ nodes, me, jobId, label }: {
+  nodes: readonly FlowNode[]; me: string; jobId: string; label: (key: string) => string
+}) {
+  const claim = useStepClaim()
+  const [error, setError] = useState<string | null>(null)
+  const mine = givableBack(nodes, me)
+  if (mine.length === 0) return null
+  return (
+    <ul className="flex flex-col gap-1.5" data-give-back>
+      {mine.map(n => (
+        <li key={n.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-ink-faint/25 bg-bg-card px-3 py-2 text-sm">
+          <span className="flex-1 min-w-0 text-ink">{t('freeSteps.yours', { step: label(n.stageKey) })}</span>
+          <button type="button" disabled={claim.giveBack.isPending}
+            className="min-h-[34px] rounded-lg border border-ink-faint/40 px-3 text-sm font-semibold text-ink disabled:opacity-50"
+            onClick={() => { setError(null); claim.giveBack.mutate({ stageId: n.rowId ?? n.id, jobId }, { onError: e => setError(describeError(e)) }) }}>
+            {t('freeSteps.giveBack')}
+          </button>
+        </li>
+      ))}
+      {error && <li role="alert" className="text-sm font-medium text-rose-600">{error}</li>}
+    </ul>
   )
 }
 

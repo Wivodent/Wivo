@@ -23,6 +23,8 @@ export interface AppNotification {
     | 'step_overdue'
     // sql/200: a job made from an accepted treatment plan (owners and admins, who assign it).
     | 'plan_job'
+    // sql/213: an open step I may take; a request to take one (owners); the answer to mine.
+    | 'step_free' | 'step_take_request' | 'step_take_answer'
     // sql/125: Resend's sending limit was reached (owners; the bell and the phone, never e-mail).
     | 'mail_quota'
     // sql/130: made the one who makes an option of a job (the bell only).

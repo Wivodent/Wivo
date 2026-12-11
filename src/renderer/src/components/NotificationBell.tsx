@@ -48,6 +48,13 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
       ? t('notifications.planJob', { patient: String(n.detail.patient ?? ''), work: String(n.detail.work ?? code), due })
       : t('notifications.planJobNoDue', { patient: String(n.detail.patient ?? ''), work: String(n.detail.work ?? code) })
   }
+  // sql/213: an open step I may take; a request to take one (the owner); the owner's answer.
+  if (n.kind === 'step_free') return t('notifications.stepFree', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  if (n.kind === 'step_take_request') return t('notifications.stepTakeRequest', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  if (n.kind === 'step_take_answer') {
+    const stage = stageLabel(String(n.detail.stage_key ?? ''))
+    return n.detail.ok ? t('notifications.stepTakeOk', { code, stage }) : t('notifications.stepTakeDeclined', { code, stage })
+  }
   if (n.kind === 'step_message') return t('notifications.stepMessage', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
   if (n.kind === 'step_handover') {
     return t('notifications.stepHandover', { code, from: stageLabel(String(n.detail.from_key ?? '')), to: stageLabel(String(n.detail.to_key ?? '')) })

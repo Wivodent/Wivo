@@ -30,6 +30,10 @@ export function describeError(err: unknown): string {
   if (e?.code === 'WV004') {
     return t('flow.oneDoerOnly')
   }
+  // sql/213: someone took the step first.
+  if (e?.code === 'WV005') {
+    return t('freeSteps.alreadyTaken')
+  }
   // sql/159: a flow job moves by its steps being marked done, never by a move to a step.
   if (e?.code === '55000' && /one by one/i.test(msg)) {
     return t('flow.oneByOne')

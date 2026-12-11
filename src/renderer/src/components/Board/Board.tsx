@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FreeStepsButton } from '../flow/FreeSteps'
 import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { startOfWeek, endOfWeek, addWeeks, parseISO, isWithinInterval, format } from 'date-fns'
 import type { Job, StageKey, Revision } from '../../types/job'
@@ -155,17 +156,21 @@ export function Board({
     // background reaches the bottom of its cards (Contrast, 2026-11-30: it
     // stopped at the window's height while the cards went on below it).
     <div className="h-full overflow-auto pb-4 px-4 pt-2">
-      {(needSetup.length > 0 || planOnly) && (
-        <div className="mb-2 flex items-center gap-2" data-board-plan-filter>
-          <button type="button" aria-pressed={planOnly} onClick={() => setPlanOnly(v => !v)}
-            className={planOnly ? 'btn-page-primary py-1.5' : 'btn-on-page py-1.5'} data-board-plan-jobs>
-            {t('board.planJobsFilter')} · {needSetup.length}
-          </button>
-          {planOnly && (
-            <button type="button" onClick={() => setPlanOnly(false)} className="btn-on-page py-1.5">{t('board.planJobsFilterOff')}</button>
-          )}
-        </div>
-      )}
+      <div className="mb-2 flex items-center gap-2 empty:hidden" data-board-top>
+        {/* Open steps I may take (sql/213), with my pay for each. */}
+        <FreeStepsButton onOpenJob={id => { const j = allJobs.find(x => x.id === id); if (j) onJobClick(j) }} />
+        {(needSetup.length > 0 || planOnly) && (
+          <div className="flex items-center gap-2" data-board-plan-filter>
+            <button type="button" aria-pressed={planOnly} onClick={() => setPlanOnly(v => !v)}
+              className={planOnly ? 'btn-page-primary py-1.5' : 'btn-on-page py-1.5'} data-board-plan-jobs>
+              {t('board.planJobsFilter')} · {needSetup.length}
+            </button>
+            {planOnly && (
+              <button type="button" onClick={() => setPlanOnly(false)} className="btn-on-page py-1.5">{t('board.planJobsFilterOff')}</button>
+            )}
+          </div>
+        )}
+      </div>
       <div className="flex gap-3 min-h-full w-max min-w-full" data-board-row>
       {stages.map((stage) => (
         <BoardColumn

@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 104.
+-- Expected rows: 105.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -54,6 +54,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_recheck', 'CREATE TRIGGER job_stage_step_pay_recheck BEFORE UPDATE OF started_by, done_by, done_at, work_item_ids, stage_key ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_recheck()'),
+    ('trigger', 'public.job_stage_person.job_stage_person_ends_request', 'CREATE TRIGGER job_stage_person_ends_request AFTER INSERT ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_ends_request()'),
     ('trigger', 'public.job_stage_person.job_stage_person_one_doer', 'CREATE TRIGGER job_stage_person_one_doer BEFORE INSERT ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_one_doer()'),
     ('trigger', 'public.job_stage_person.job_stage_person_step_pay', 'CREATE TRIGGER job_stage_person_step_pay AFTER INSERT OR DELETE OR UPDATE ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_step_pay()'),
     ('trigger', 'public.jobs.audit_job_change', 'CREATE TRIGGER audit_job_change AFTER INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION audit_job_change()'),
