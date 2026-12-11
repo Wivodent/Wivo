@@ -7363,3 +7363,15 @@ Added 2026-12-11 (2.5.0): a remake's redone steps are paid by each step's "Pay a
 | payRates.redoOn | pays again | maksā vēlreiz | оплачивается снова |
 | payRates.redoOff | free | bez maksas | бесплатно |
 | payRates.redoHelp | Pay again on redo: when a step is done again (the job went back, or a remake starts again before it), the person who does it is paid for it again. Off: done again without pay. | Maksāt par atkārtojumu: ja posms tiek veikts vēlreiz (darbs tika atgriezts vai pārtaisījums sākas pirms tā), tā veicējs saņem samaksu par to vēlreiz. Izslēgts: atkārtojums bez samaksas. | Оплачивать повтор: когда этап выполняется снова (работа вернулась или переделка начинается до него), исполнитель получает оплату за него ещё раз. Выключено: повтор без оплаты. |
+
+### 4.142. A workflow per item in Add Job (`flow.itemTemplate*`, 5)
+
+Added 2026-12-11 (2.5.0): in Add Job's step 2, next to the steps, each item's workflow can be chosen; by default the one its work type is linked to (now in Settings → Stages & templates, "Steps per work type"), else the job's. The settings path must match `settingsHome.stages`. "Workflow" is the word the app already uses for a template (lv "darbplūsma", ru "процесс").
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| flow.itemTemplates | Workflow per item | Darbplūsma katrai pozīcijai | Процесс для каждой позиции |
+| flow.itemTemplatesHelp | Each item's steps come from its workflow. A work type linked to a workflow in Settings → Stages & templates picks it by itself; choose another here for this job. | Katras pozīcijas posmi nāk no tās darbplūsmas. Darba veids, kas sadaļā Iestatījumi → Posmi un veidnes ir saistīts ar darbplūsmu, to izvēlas pats; šeit šim darbam var izvēlēties citu. | Этапы каждой позиции берутся из её процесса. Тип работы, связанный с процессом в Настройки → Этапы и шаблоны, выбирает его сам; здесь можно выбрать другой для этой работы. |
+| flow.itemTemplateFor | Workflow for {item} | Darbplūsma: {item} | Процесс для {item} |
+| flow.itemTemplateByType | {name} (by its work type) | {name} (pēc darba veida) | {name} (по типу работы) |
+| flow.itemTemplateJob | {name} (the job's) | {name} (darba darbplūsma) | {name} (процесс работы) |

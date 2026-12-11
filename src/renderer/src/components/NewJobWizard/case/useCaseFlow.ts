@@ -27,6 +27,7 @@
  * making step (barOwnSteps); from the step after them it shares one node per
  * step with its items (barSteps, applied after reconcileFlow).
  */
+import { itemTemplateId } from './itemTemplate'
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
 import { withProposedDues, type StepPlanInputs } from '@shared/schedule/stepDue'
@@ -87,6 +88,8 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
   defaultPeople: (stageKey: string) => string[]
   /** A rebuild that would drop edits made by hand: what would go, and the two answers. */
   rebuild: FlowRebuildOffer | null
+  /** The clinic's workflows (archived ones too), for each item's choice in step 2 (case/ItemTemplates). */
+  templates: readonly { id: string; name: string; isDefault: boolean; archived: boolean }[]
 } {
   const { data: templates, isLoading } = useWorkflowTemplates()
   const { data: clinicDefaults = {} } = useStageDefaults()
@@ -94,10 +97,10 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
   const { user } = useAuth()
   const { types } = useWorkTypes()
   const list = templates ?? []
-  /** An item's template: its work type's own (Settings → Case setup), else the job's. */
+  /** An item's template: chosen for it in step 2, else its work type's own, else the job's (case/itemTemplate). */
   const templateOf = (item: CaseItem) => {
-    const own = types.find(w => w.nimi === item.too)?.workflowId
-    return (own ? list.find(x => x.id === own && !x.archived) : null) ?? active
+    const id = itemTemplateId(item, { chosen: state.itemTemplates, types, templates: list, jobTemplateId: active?.id ?? null })
+    return list.find(x => x.id === id) ?? active
   }
   const active = list.find(x => x.id === state.templateId) ?? list.find(x => x.isDefault) ?? list[0] ?? null
   const ready = !isLoading && templates !== undefined
@@ -122,7 +125,7 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
     if (!isFramework(it)) return steps
     // A bar: only its own steps; the later ones it shares with its items (barSteps).
-    const ownId = types.find(w => w.nimi === it.too)?.workflowId
+    const ownId = state.itemTemplates?.[it.id] ?? types.find(w => w.nimi === it.too)?.workflowId
     const ownTemplate = !!ownId && list.some(x => x.id === ownId && !x.archived)
     return barOwnSteps(steps, ownTemplate, stageOrder[stageOrder.length - 1], makingStage(stages))
   }
@@ -167,6 +170,7 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     setSteps: steps => patch({ flowSteps: steps }),
     ready,
     defaultPeople: key => [...(clinicDefaults[key] ?? [])],
+    templates: list,
     rebuild: offer ? {
       lost: offer.lost,
       keep: () => patch({ flowRebuild: undefined }),

@@ -195,6 +195,12 @@ export interface NewJobState {
    * null for the clinic's default one. docs/WORKFLOW-STAGES.md §2.4.
    */
   templateId: string | null
+  /**
+   * A template chosen for one item in step 2 (2.5.0), by item id, over its
+   * work type's own (Settings → Stages & templates) and the job's. Only the
+   * items somebody chose for are here (case/itemTemplate).
+   */
+  itemTemplates?: Record<string, string>
   /** §2.5 rule field: how the impression was taken. Null: not said. */
   impressionType: 'digital' | 'conventional' | null
   /** §2.5 rule field: how the work is made. Null: not said. */

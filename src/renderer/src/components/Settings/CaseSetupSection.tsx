@@ -64,7 +64,6 @@ export function CaseSetupSection({ canEdit }: { canEdit: boolean }) {
       <SimpleListCard kind="designModes" canEdit={canEdit} title={t('caseLists.designModesTitle')} subtitle={t('caseLists.designModesSub')} />
       <MachinesListCard canEdit={canEdit} note={t('caseLists.sameAsMachines')} />
       <MappingCard canEdit={canEdit} />
-      <WorkflowsCard canEdit={canEdit} />
     </div>
   )
 }
@@ -92,11 +91,13 @@ function ToothChartCard({ canEdit }: { canEdit: boolean }) {
 }
 
 /**
- * Settings → Case setup → Steps per work type (docs/WORK-STEPS-PLAN.md §13.3):
- * the workflow each work type's items follow in a new job's case flow.
- * "The job's workflow" (no choice) is the template the job is made from.
+ * Settings → Stages & templates → Steps per work type (docs/WORK-STEPS-PLAN.md
+ * §13.3; moved here from Case setup in 2.5.0): the workflow each work type's
+ * items follow in a new job's case flow, picked automatically (Add Job can
+ * choose another per item, case/ItemTemplates). "The job's workflow" (no
+ * choice) is the template the job is made from.
  */
-function WorkflowsCard({ canEdit }: { canEdit: boolean }) {
+export function WorkflowsCard({ canEdit }: { canEdit: boolean }) {
   const { types } = useWorkTypes()
   const { updateWorkType } = useSettings()
   const { data: templates = [] } = useWorkflowTemplates()

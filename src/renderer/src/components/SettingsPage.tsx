@@ -54,7 +54,7 @@ import { InvoiceMailTemplateSection } from './Settings/InvoiceMailTemplateSectio
 import { DraftNumberInput, DraftTextInput } from './ui/DraftInput'
 import { InfoButton } from './ui/InfoButton'
 import { SectionCard } from './ui/SectionCard'
-import { CaseSetupSection, MaterialsListCard, MachinesListCard } from './Settings/CaseSetupSection'
+import { CaseSetupSection, MaterialsListCard, MachinesListCard, WorkflowsCard } from './Settings/CaseSetupSection'
 import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
 import { SettingsHome, countryName, COUNTRY_CHOICES, OTHER_COUNTRY } from './Settings/SettingsHome'
 import { WorkingHoursSection } from './Settings/WorkingHoursSection'
@@ -2691,6 +2691,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             >
               <WorkflowTemplatesSection part="templates" />
             </SectionCard>
+
+            {/* Which workflow each work type follows, picked by itself in Add Job (2.5.0; was in Case setup). */}
+            <WorkflowsCard canEdit={canEditClinic} />
 
             <SectionCard
               step={3}

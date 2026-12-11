@@ -32,6 +32,7 @@ import type { JobFinish } from '../case/CasePanel'
 import { usePlanSteps } from '../case/usePlanSteps'
 import { useCaseFlow, itemPlanSteps } from '../case/useCaseFlow'
 import { CaseFlow } from '../case/CaseFlow'
+import { ItemTemplates } from '../case/ItemTemplates'
 import { usePipeline } from '@/context/PipelineContext'
 import { useWizardPriceBook } from '../case/useWizardPriceBook'
 import { useCaseHistory } from '../case/useCaseHistory'
@@ -81,6 +82,8 @@ export const StepCase: WizardStepComponent = ({ state, patch, errors, showErrors
 
       {/* The case flow, full width under the chart and the panel (§13.1 A3): it fits the width it has. */}
       <SectionCard title={t('flow.title')} subtitle={t('flow.sub')}>
+        {/* Each item's workflow, next to its steps (2.5.0). */}
+        <ItemTemplates state={state} patch={patch} items={kase.items} templates={flow.templates} />
         <CaseFlow items={kase.items} nodes={flow.nodes} steps={flow.steps} onSteps={flow.setSteps} defaultPeople={flow.defaultPeople} rebuild={flow.rebuild} proposed={flow.proposed} />
       </SectionCard>
     </div>
