@@ -68,30 +68,30 @@ describe('one notification for several stages', () => {
 
   it('put on three stages one call at a time: one notification with all three, in the job\'s order', async () => {
     const j = await createJob({ id: doctor })
-    expect(await setPeople(j, 'viimistlus', [tech1, tech2])).toBeNull()
-    expect(await setPeople(j, 'disain', [tech1, tech2])).toBeNull()
-    expect(await setPeople(j, 'freesimine', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j, 'viimistlus', [tech2])).toBeNull()
+    expect(await setPeople(j, 'disain', [tech2])).toBeNull()
+    expect(await setPeople(j, 'freesimine', [tech2])).toBeNull()
     expect(await notes(tech2, j)).toEqual([{ stage: 'disain', new: false, stages: ['disain', 'freesimine', 'viimistlus'] }])
-    // Janis was already on them: told once, by the new job, and nothing more.
+    // One doer (sql/212): Liga takes Janis's place. Janis was told once, by the new job, and nothing more.
     expect(await notes(tech1, j)).toHaveLength(1)
   })
 
   it('one stage only: the notification looks as before (stage and new, no list)', async () => {
     const j = await createJob({ id: doctor })
-    expect(await setPeople(j, 'disain', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j, 'disain', [tech2])).toBeNull()
     expect(await notes(tech2, j)).toEqual([{ stage: 'disain', new: false }])
   })
 
   it('a notification already read, or older than two minutes, is left alone: a new one is made', async () => {
     const j = await createJob({ id: doctor })
-    expect(await setPeople(j, 'disain', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j, 'disain', [tech2])).toBeNull()
     await db.query(`update public.notification set read_at = now() where user_id = $1`, [tech2])
-    expect(await setPeople(j, 'freesimine', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j, 'freesimine', [tech2])).toBeNull()
     // Older than two minutes; the first older still, so the order stays known.
     await db.query(`update public.notification set created_at = now() - interval '5 minutes'
                      - case when detail ->> 'stage' = 'disain' then interval '5 minutes' else interval '0' end
                     where user_id = $1`, [tech2])
-    expect(await setPeople(j, 'viimistlus', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j, 'viimistlus', [tech2])).toBeNull()
     expect(await notes(tech2, j)).toEqual([
       { stage: 'disain', new: false }, { stage: 'freesimine', new: false }, { stage: 'viimistlus', new: false },
     ])
@@ -100,15 +100,15 @@ describe('one notification for several stages', () => {
   it('another job is another notification', async () => {
     const j1 = await createJob({ id: doctor })
     const j2 = await createJob({ id: doctor })
-    expect(await setPeople(j1, 'disain', [tech1, tech2])).toBeNull()
-    expect(await setPeople(j2, 'disain', [tech1, tech2])).toBeNull()
+    expect(await setPeople(j1, 'disain', [tech2])).toBeNull()
+    expect(await setPeople(j2, 'disain', [tech2])).toBeNull()
     expect(await notes(tech2, j1)).toEqual([{ stage: 'disain', new: false }])
     expect(await notes(tech2, j2)).toEqual([{ stage: 'disain', new: false }])
   })
 
   it('nobody is told what they did themselves, and it stays out of e-mail and push', async () => {
     const j = await createJob({ id: doctor })
-    expect(await setPeople(j, 'disain', [doctor, tech1])).toBeNull()
+    expect(await setPeople(j, 'disain', [doctor])).toBeNull()
     expect(await notes(doctor, j)).toEqual([])
     expect((await db.query(`select * from public.pending_pushes() where kind = 'stage_assigned'`)).rows).toEqual([])
     expect((await db.query(`select * from public.pending_notification_emails() where kind = 'stage_assigned'`)).rows).toEqual([])

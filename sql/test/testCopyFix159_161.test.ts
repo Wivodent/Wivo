@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { PGlite } from '@electric-sql/pglite'
-import { freshDb, createTenant, SQL_DIR } from './harness'
+import { freshDb, emptyDb, applyMigrations, migrationFiles, createTenant, SQL_DIR } from './harness'
 
 const read = (f: string) => readFileSync(join(SQL_DIR, f), 'utf8').replace(/\r\n/g, '\n')
 const FIX = read('maintenance/test-copy-fix-159-161-paste.sql')
@@ -82,7 +82,8 @@ describe('on the test copy\'s drift', () => {
 
     expect((await checkRows(d)).every(r => r.ok)).toBe(true)
     expect((await checkRows(d)).every(r => r.ok)).toBe(true)
-    expect(await differences(d)).toEqual([])
+    // 159's on_job_created_stages is back; sql/212 (run after this fix) replaces it.
+    expect(await differences(d)).toEqual(['differs function public.on_job_created_stages()'])
 
     const res = await d.exec(PART2)
     expect(res[0].rows).toEqual([{ garbled_messages: 1 }])
@@ -93,9 +94,21 @@ describe('on the test copy\'s drift', () => {
 })
 
 describe('anywhere else', () => {
-  it('on a database built from every migration (Dentiks) PART 1 changes nothing', async () => {
-    const d = await freshDb()
+  it('on a database built from every migration before 212 (Dentiks) PART 1 changes nothing', async () => {
+    const d = await emptyDb()
+    await applyMigrations(d, migrationFiles().filter(f => f < '212'))
+    const hashes = `select string_agg(md5(prosrc), ',' order by proname) as h from pg_proc
+                     where proname in ('on_job_created_stages', 'on_job_team_notify', 'post_job_message')`
+    const before = (await d.query<{ h: string }>(hashes)).rows[0].h
     expect((await checkRows(d)).every(r => r.ok)).toBe(true)
+    expect((await d.query<{ h: string }>(hashes)).rows[0].h).toBe(before)
+    await d.close()
+  }, 120_000)
+
+  it('after 212 (on_job_created_stages redefined) it stops and changes nothing', async () => {
+    const d = await freshDb()
+    expect(await differences(d)).toEqual([])
+    await expect(d.exec(PART1)).rejects.toThrow(/on_job_created_stages\(\) is neither/)
     expect(await differences(d)).toEqual([])
     await d.close()
   }, 120_000)

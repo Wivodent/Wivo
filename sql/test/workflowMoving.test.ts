@@ -375,8 +375,10 @@ describe('editing a job\'s stages', () => {
 
   it('the doctor who ordered it may; a person of another clinic cannot be put on it', async () => {
     await clearNotes()
-    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'disain', $2)`, [j, [tech1, tech2]])).toBeNull()
-    expect((await stagesOf(j)).find(s => s.stage_key === 'disain')!.people).toEqual([tech1, tech2].sort())
+    // One doer (sql/212): tech2 takes tech1's place.
+    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'disain', $2)`, [j, [tech1, tech2]])).toMatch(/one doer/)
+    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'disain', $2)`, [j, [tech2]])).toBeNull()
+    expect((await stagesOf(j)).find(s => s.stage_key === 'disain')!.people).toEqual([tech2])
     expect(await notes(tech2, j)).toEqual([{ kind: 'stage_assigned', detail: { stage: 'disain', new: false } }])
     expect(await notes(tech1, j)).toEqual([])
     expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'disain', $2)`, [j, [B.workerId]])).toMatch(/Only members/)
@@ -562,7 +564,9 @@ describe('files.write', () => {
     const other = (await createJob({ id: doctor }, { patsient: 'P', template_id: await makeTemplate('No IT', [{ key: 'disain', people: [tech1] }]) })).id
     expect(await register({ id: itPerson }, other)).toMatch(/Not allowed/)
     const noFiles = await member('No files', [])
-    const s = (await db.query<{ id: string }>(`select id from public.job_stage where job_id = $1 and stage_key = 'vastuvott'`, [j])).rows[0].id
+    // On a step with nobody yet: a step has one doer (sql/212).
+    const s = (await db.query<{ id: string }>(`select id from public.job_stage s where job_id = $1
+      and not exists (select 1 from public.job_stage_person p where p.job_stage_id = s.id) order by position limit 1`, [j])).rows[0].id
     await db.query(`insert into public.job_stage_person (job_stage_id, profile_id, org_id) values ($1, $2, $3)`, [s, noFiles, A.clinicId])
     expect(await register({ id: noFiles }, j)).toMatch(/Not allowed/)
     const f = (await db.query<{ id: string }>(`select id from public.job_file where job_id = $1`, [j])).rows[0].id

@@ -9,9 +9,10 @@ describe('stage people helpers', () => {
     expect(initials(null)).toBe('?')
     expect(initials('Õie Šmidt')).toBe('ÕŠ')
   })
-  it('adds and removes a person without duplicates', () => {
-    expect(withPerson(['a'], 'b', true)).toEqual(['a', 'b'])
-    expect(withPerson(['a', 'b'], 'a', true)).toEqual(['b', 'a'])
+  it('a step has one doer: choosing a person replaces the one before; removing clears it', () => {
+    expect(withPerson(['a'], 'b', true)).toEqual(['b'])
+    expect(withPerson(['a', 'b'], 'a', true)).toEqual(['a'])
+    expect(withPerson(['a'], 'a', false)).toEqual([])
     expect(withPerson(['a', 'b'], 'a', false)).toEqual(['b'])
   })
   it('shows two circles and a count for the rest', () => {

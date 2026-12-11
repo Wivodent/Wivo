@@ -122,7 +122,7 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
       orderedBy: user?.id ?? null,
       switches: switchesToSend(tpl.stages, state.switches),
       clinicDefaults,
-    }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
+    }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, candidates: p.candidates, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
     if (!isFramework(it)) return steps
     // A bar: only its own steps; the later ones it shares with its items (barSteps).
     const ownId = state.itemTemplates?.[it.id] ?? types.find(w => w.nimi === it.too)?.workflowId

@@ -6146,6 +6146,8 @@ export const en = {
   'flow.doneLocked': "This step is done. Done steps stay as they are.",
   'flow.doer': "Who does it",
   'flow.doerNow': "Now: {who}",
+  'flow.possibleDoer': "can do it",
+  'flow.oneDoerOnly': "A step has one person doing it. Choose one person for this step.",
   'flow.skip': "Skip this step",
   'flow.unskip': "Take the skip back",
   'flow.split': "Split by item",

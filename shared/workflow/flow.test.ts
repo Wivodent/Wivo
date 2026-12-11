@@ -434,3 +434,35 @@ describe('a due date per step (sql/190)', () => {
     expect(r.lost).toEqual([])
   })
 })
+
+describe('one doer per step (sql/212)', () => {
+  const two = (): FlowSteps => ({
+    A: { type: 't', steps: [{ key: 'disain', people: [], candidates: ['ann', 'ben'] }, { key: 'valmis', people: [] }] },
+    B: { type: 't', steps: [{ key: 'disain', people: [], candidates: ['cid'] }, { key: 'valmis', people: [] }] },
+  })
+  it('a node carries its possible people, and the payload sends them for create_job', () => {
+    const s = two()
+    s.B.steps[0].group = '~g'; s.A.steps[0].group = '~g'
+    const nodes = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])
+    expect(nodes[0].candidates).toEqual(['ann', 'ben', 'cid'])
+    expect(flowPayload(nodes)[0]).toMatchObject({ stage_key: 'disain', people: [], candidates: ['ann', 'ben', 'cid'] })
+    expect('candidates' in flowPayload(nodes)[1]).toBe(false)
+  })
+  it('choosing a doer keeps one person, the last chosen; none leaves the step open', () => {
+    let s = two()
+    const node = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])[0]
+    s = setNodePeople(s, node, ['ann', 'ben'])
+    expect(s.A.steps[0].people).toEqual(['ben'])
+    expect(s.A.steps[0].candidates).toEqual(['ann', 'ben'])
+    s = setNodePeople(s, node, [])
+    expect(s.A.steps[0].people).toEqual([])
+  })
+  it('a step added by hand with several default people gets them as possible people, no doer', () => {
+    const s = two()
+    const node = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])[0]
+    const many = addStepAfter(s, node, 'qc', ['p', 'q'])
+    expect(many.A.steps[1]).toEqual({ key: 'qc', people: [], candidates: ['p', 'q'] })
+    const one = addStepAfter(s, node, 'qc', ['p'])
+    expect(one.A.steps[1]).toEqual({ key: 'qc', people: ['p'] })
+  })
+})

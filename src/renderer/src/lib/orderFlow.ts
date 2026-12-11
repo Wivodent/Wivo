@@ -69,7 +69,7 @@ export function orderFlowSteps(order: { work_type: string; payload: WivoOrder | 
       switches: switchesToSend(tpl.stages, {}),
       clinicDefaults: ctx.clinicDefaults,
     })
-    const all = plan.map(p => ({ key: p.stageKey, people: p.people }))
+    const all = plan.map(p => ({ key: p.stageKey, people: p.people, candidates: p.candidates }))
     // A shared bar (order v4, sql/191): only its own steps; the later ones it shares with its items (as Add Job builds it).
     const mine = 'framework' in it && it.framework
       ? barOwnSteps(all, !!own && tpl.id === own, ctx.stageOrder[ctx.stageOrder.length - 1], ctx.isMaking ?? (() => false))

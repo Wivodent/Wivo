@@ -6583,6 +6583,8 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'flow.doneLocked': "Šis posms ir pabeigts. Pabeigtie posmi paliek nemainīti.",
   'flow.doer': "Kas to veic",
   'flow.doerNow': "Tagad: {who}",
+  'flow.possibleDoer': "var veikt",
+  'flow.oneDoerOnly': "Posmam ir viens izpildītājs. Izvēlieties šim posmam vienu cilvēku.",
   'flow.skip': "Izlaist šo posmu",
   'flow.unskip': "Atcelt izlaišanu",
   'flow.split': "Sadalīt pa pozīcijām",

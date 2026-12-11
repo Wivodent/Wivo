@@ -16,7 +16,10 @@
 /** One step of one item: who does it, whether it is skipped, and an optional group set by hand. */
 export interface ItemStep {
   key: string
+  /** Its doer: one person at most (sql/212). */
   people: string[]
+  /** Who may do it (the template's people): the doer is one of them, or nobody yet. */
+  candidates?: string[]
   skipped?: boolean
   /**
    * Items with the same step and the same group form one node ("Do
@@ -58,6 +61,8 @@ export interface FlowNode {
   /** The items it covers, in the case's order. */
   itemIds: string[]
   people: string[]
+  /** Who may do it (sql/212), when known: Add Job, from the template. */
+  candidates?: string[]
   skipped: boolean
   position: number
   /** The `job_stage` row it is (the job page), or none yet (Add Job). */
@@ -134,21 +139,22 @@ export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageO
   const keys = orderKeys(ids.map(id => steps[id].steps.map(s => s.key)), stageOrder)
   const nodes: FlowNode[] = []
   for (const key of keys) {
-    const groups = new Map<string, { itemIds: string[]; step: ItemStep }>()
+    const groups = new Map<string, { itemIds: string[]; step: ItemStep; candidates: Set<string> }>()
     for (const id of ids) {
       const s = steps[id].steps.find(x => x.key === key)
       if (!s) continue
       const g = groupOf(s, id)
       const at = groups.get(g)
-      if (at) at.itemIds.push(id)
-      else groups.set(g, { itemIds: [id], step: s })
+      if (at) { at.itemIds.push(id); for (const c of s.candidates ?? []) at.candidates.add(c) }
+      else groups.set(g, { itemIds: [id], step: s, candidates: new Set(s.candidates ?? []) })
     }
-    for (const { itemIds, step } of groups.values()) {
+    for (const { itemIds, step, candidates } of groups.values()) {
       // A saved node keeps its row's id; a new one is named by its step and items.
       const rowId = step.group && !step.group.startsWith('~') ? step.group : null
       nodes.push({
         id: rowId ?? `${key}@${itemIds.join('+')}`,
         stageKey: key, itemIds, people: [...step.people], skipped: !!step.skipped,
+        ...(candidates.size ? { candidates: [...candidates] } : {}),
         position: nodes.length, rowId, group: step.group ?? null,
         ...('due' in step ? { dueAt: step.due ?? null } : {}),
         ...(step.dueManual ? { dueManual: true } : {}),
@@ -272,9 +278,13 @@ function onItems(steps: FlowSteps, node: Pick<FlowNode, 'stageKey' | 'itemIds'>,
   return out
 }
 
-/** Who does this node. Nodes are put together only by hand (mergeNodes): the same people alone do not join them. */
+/**
+ * Who does this node: one person at most (sql/212), the last one given; none
+ * leaves it open. Nodes are put together only by hand (mergeNodes): the same
+ * people alone do not join them.
+ */
 export const setNodePeople = (steps: FlowSteps, node: FlowNode, people: readonly string[]): FlowSteps =>
-  onItems(steps, node, s => ({ ...s, people: [...new Set(people)] }))
+  onItems(steps, node, s => ({ ...s, people: people.length ? [people[people.length - 1]] : [] }))
 
 export const setNodeSkipped = (steps: FlowSteps, node: FlowNode, skipped: boolean): FlowSteps =>
   onItems(steps, node, s => ({ ...s, skipped }))
@@ -286,15 +296,17 @@ export const setNodeSkipped = (steps: FlowSteps, node: FlowNode, skipped: boolea
 export const setNodeDue = (steps: FlowSteps, node: FlowNode, due: string | null, manual: boolean): FlowSteps =>
   onItems(steps, node, s => ({ ...s, due, dueManual: manual && !!due }))
 
-/** A step after this node, on each of its items that does not have it yet, with these people. */
+/** A step after this node, on each of its items that does not have it yet: these people may do it, its doer only when there is one (sql/212). */
 export function addStepAfter(steps: FlowSteps, node: FlowNode, key: string, people: readonly string[]): FlowSteps {
+  const possible = [...new Set(people)]
+  const doer = possible.length === 1 ? possible : []
   const out: FlowSteps = { ...steps }
   for (const id of node.itemIds) {
     const f = out[id]
     if (!f || f.steps.some(s => s.key === key)) continue
     const at = f.steps.findIndex(s => s.key === node.stageKey)
     const list = [...f.steps]
-    list.splice(at + 1, 0, { key, people: [...people] })
+    list.splice(at + 1, 0, { key, people: [...doer], ...(possible.length > 1 ? { candidates: [...possible] } : {}) })
     out[id] = { ...f, steps: list }
   }
   return out
@@ -413,6 +425,8 @@ export interface FlowNodePayload {
   stage_key: string
   items: string[]
   people: string[]
+  /** Who may do it (sql/212): kept as the step's possible people. */
+  candidates?: string[]
   skipped: boolean
   due_at?: string | null
   due_manual?: boolean
@@ -422,6 +436,7 @@ export const flowPayload = (nodes: readonly FlowNode[]): FlowNodePayload[] =>
   [...nodes].sort((a, b) => a.position - b.position).map(n => ({
     ...(n.rowId ? { id: n.rowId } : {}),
     stage_key: n.stageKey, items: [...n.itemIds], people: [...n.people], skipped: n.skipped,
+    ...(n.candidates?.length ? { candidates: [...n.candidates] } : {}),
     ...(n.dueAt !== undefined ? { due_at: n.dueAt, due_manual: !!n.dueManual && !!n.dueAt } : {}),
   }))
 

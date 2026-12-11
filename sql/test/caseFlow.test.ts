@@ -398,9 +398,9 @@ describe('Edit flow (save_job_flow)', () => {
     expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'glasuur', $2)`, [job, [janis]])).toMatch(/more than once/)
     expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_skipped($1, 'disain', true)`, [job])).toMatch(/more than once/)
     expect(await errorAs(db, { id: doctor }, `select public.add_job_stage($1, 'freesimine', 'glasuur')`, [job])).toMatch(/more than once/)
-    // A step it holds once still works by name: Layering's people.
-    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'kihtimine', $2)`, [job, [marta, anna]])).toBeNull()
-    expect((await nodes(job))[2].people).toEqual([marta, anna].sort())
+    // A step it holds once still works by name: Layering's doer (one, sql/212).
+    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'kihtimine', $2)`, [job, [anna]])).toBeNull()
+    expect((await nodes(job))[2].people).toEqual([anna])
   })
 
   it('a node that is now may be skipped; the next ones become now and hear it', async () => {

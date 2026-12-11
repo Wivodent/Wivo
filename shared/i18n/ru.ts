@@ -3289,6 +3289,8 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'flow.doneLocked': "Этот этап выполнен. Выполненные этапы не меняются.",
   'flow.doer': "Кто выполняет",
   'flow.doerNow': "Сейчас: {who}",
+  'flow.possibleDoer': "может выполнить",
+  'flow.oneDoerOnly': "У этапа один исполнитель. Выберите для этапа одного человека.",
   'flow.skip': "Пропустить этап",
   'flow.unskip': "Вернуть этап",
   'flow.split': "Разделить по позициям",

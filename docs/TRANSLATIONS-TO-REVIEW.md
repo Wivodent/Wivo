@@ -7375,3 +7375,12 @@ Added 2026-12-11 (2.5.0): in Add Job's step 2, next to the steps, each item's wo
 | flow.itemTemplateFor | Workflow for {item} | Darbplūsma: {item} | Процесс для {item} |
 | flow.itemTemplateByType | {name} (by its work type) | {name} (pēc darba veida) | {name} (по типу работы) |
 | flow.itemTemplateJob | {name} (the job's) | {name} (darba darbplūsma) | {name} (процесс работы) |
+
+### 4.143. One doer per step (`flow.possibleDoer`, `flow.oneDoerOnly`, 2)
+
+Added 2026-12-11 (2.5.0): a template step can name several people, but a job's step has one doer. In a step's editor the template's people are listed first, each marked "can do it" (short, beside a name); choosing one makes them the doer. The second is shown when a save would put a second person on a step.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| flow.possibleDoer | can do it | var veikt | может выполнить |
+| flow.oneDoerOnly | A step has one person doing it. Choose one person for this step. | Posmam ir viens izpildītājs. Izvēlieties šim posmam vienu cilvēku. | У этапа один исполнитель. Выберите для этапа одного человека. |

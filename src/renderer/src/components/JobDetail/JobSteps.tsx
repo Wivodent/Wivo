@@ -139,7 +139,7 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
       stages: tpl.stages,
       facts: { productionMethod: bar.method === 'milled' ? 'mill' : bar.method === 'printed' ? 'print' : null, printedModel: !!job.printed_model, implantCount: 0 },
       orderedBy: null, clinicDefaults,
-    }).map(p => ({ key: p.stageKey, people: p.people }))
+    }).map(p => ({ key: p.stageKey, people: p.people, candidates: p.candidates }))
     return barOwnSteps(steps, !!own, stageOrder[stageOrder.length - 1], makingStage(clinicStages))
   }
   const updateBarSteps = () => {

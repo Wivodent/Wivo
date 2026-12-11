@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3973.
+-- Expected rows: 3978.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1204,6 +1204,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.export_filters_ok(p jsonb)', 'security invoker, immutable, search_path=public, body md5 191e362187f84a7ba80f04521f06e079'),
     ('function', 'public.export_kinds()', 'security invoker, immutable, search_path=public, body md5 9bfd2bf6e399847b8ed3bdc5d39be53f'),
     ('function', 'public.find_invite(p_org uuid, p_code text)', 'security definer, volatile, search_path=public, extensions, body md5 6523f69ddb889c699c8e612c89b46734'),
+    ('function', 'public.flow_node_candidates(p_org uuid, p_node jsonb)', 'security definer, stable, search_path=public, body md5 6e720aa37e821ef96ad928cd5954a3a4'),
     ('function', 'public.flow_nodes_parsed(p_org uuid, p_item_ids text[], p_nodes jsonb)', 'security definer, stable, search_path=public, body md5 e5377c4c46c9107a1b218ffcb55de251'),
     ('function', 'public.free_code_prefix(p_name text, p_except uuid)', 'security definer, stable, search_path=public, body md5 2f8d8fe865dae3e7988cc7f6af0874a1'),
     ('function', 'public.fresh_second_factor(p_max_age_seconds integer)', 'security invoker, stable, search_path=public, body md5 e4d4423fdb8dbd06ebb11fa6c862e4fa'),
@@ -1290,6 +1291,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.job_stage_due_keep()', 'security definer, volatile, search_path=public, body md5 a7b99cb7351f8836f1bb643ed5211fc9'),
     ('function', 'public.job_stage_pay_role_from_template()', 'security definer, volatile, search_path=public, body md5 86f79d3260945ac2c53f49313d8c9d6a'),
     ('function', 'public.job_stage_people(p_job uuid, p_stage text)', 'security definer, stable, search_path=public, body md5 fa7d043db8303307b0dc4038288569c2'),
+    ('function', 'public.job_stage_person_one_doer()', 'security definer, volatile, search_path=public, body md5 989a48e7aa751ce091b45de0cb882772'),
     ('function', 'public.job_stage_person_step_pay()', 'security definer, volatile, search_path=public, body md5 47c8fe721f05a32e869fb30ef95a85a2'),
     ('function', 'public.job_stage_plan(p_org uuid, p_template uuid, p_impression text, p_implants integer, p_method text, p_printed boolean, p_switches jsonb, p_orderer uuid)', 'security definer, stable, search_path=public, body md5 2bfa9ec6a113d7ebfed4abe31ece9b53'),
     ('function', 'public.job_stage_step_pay_recheck()', 'security definer, volatile, search_path=public, body md5 88d23be0d7e4006a8254fa585d11b0a3'),
@@ -1391,7 +1393,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.on_auth_email_changed()', 'security definer, volatile, search_path=public, body md5 1400a6a0c183a500bc035a5fbc743a44'),
     ('function', 'public.on_clinic_default_template()', 'security definer, volatile, search_path=public, body md5 7e3b7d19a9221f847f152e715063d9fe'),
     ('function', 'public.on_file_added_notify()', 'security definer, volatile, search_path=public, body md5 12a19139096778d04e3b7e99ffc22489'),
-    ('function', 'public.on_job_created_stages()', 'security definer, volatile, search_path=public, body md5 8fdf3d2667153eaab1898bc5e572d4af'),
+    ('function', 'public.on_job_created_stages()', 'security definer, volatile, search_path=public, body md5 a1f0e5563554540a808132a0fee54d56'),
     ('function', 'public.on_job_revisions_step_pay()', 'security definer, volatile, search_path=public, body md5 26535456fe77e65bfee4fcd771d38cad'),
     ('function', 'public.on_job_share_notify()', 'security definer, volatile, search_path=public, body md5 568a52c6987ddb7ec5a5245f938c84f5'),
     ('function', 'public.on_job_stage(p_job uuid)', 'security definer, stable, search_path=public, body md5 538f4276171a3d16bda3cc6faf743863'),
@@ -1907,6 +1909,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.file_download_grant_id_seq to authenticated', 'SELECT,UPDATE,USAGE'),
     ('grant', 'public.file_download_grant_id_seq to service_role', 'SELECT,UPDATE,USAGE'),
     ('grant', 'public.find_invite(p_org uuid, p_code text) to service_role', 'EXECUTE'),
+    ('grant', 'public.flow_node_candidates(p_org uuid, p_node jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.flow_nodes_parsed(p_org uuid, p_item_ids text[], p_nodes jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.free_code_prefix(p_name text, p_except uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.fresh_second_factor(p_max_age_seconds integer) to authenticated', 'EXECUTE'),
@@ -2085,6 +2088,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.job_stage_people(p_job uuid, p_stage text) to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_person to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.job_stage_person to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
+    ('grant', 'public.job_stage_person_one_doer() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_person_step_pay() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_plan(p_org uuid, p_template uuid, p_impression text, p_implants integer, p_method text, p_printed boolean, p_switches jsonb, p_orderer uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_step_pay_recheck() to service_role', 'EXECUTE'),
@@ -3971,6 +3975,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_recheck', 'CREATE TRIGGER job_stage_step_pay_recheck BEFORE UPDATE OF started_by, done_by, done_at, work_item_ids, stage_key ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_recheck()'),
+    ('trigger', 'public.job_stage_person.job_stage_person_one_doer', 'CREATE TRIGGER job_stage_person_one_doer BEFORE INSERT ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_one_doer()'),
     ('trigger', 'public.job_stage_person.job_stage_person_step_pay', 'CREATE TRIGGER job_stage_person_step_pay AFTER INSERT OR DELETE OR UPDATE ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_step_pay()'),
     ('trigger', 'public.jobs.audit_job_change', 'CREATE TRIGGER audit_job_change AFTER INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION audit_job_change()'),
     ('trigger', 'public.jobs.client_job_notices', 'CREATE TRIGGER client_job_notices AFTER UPDATE OF status, delivery_status ON public.jobs FOR EACH ROW EXECUTE FUNCTION client_job_notices()'),

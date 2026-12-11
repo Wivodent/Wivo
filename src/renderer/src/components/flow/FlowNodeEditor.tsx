@@ -72,6 +72,12 @@ function DueFields({ node, steps, due, onChange }: {
   )
 }
 
+/** The team with a step's possible people first (sql/212), each list in its own order. */
+export function possibleFirst<P extends { id: string }>(people: readonly P[], candidates: readonly string[] | undefined): P[] {
+  if (!candidates?.length) return [...people]
+  return [...people.filter(p => candidates.includes(p.id)), ...people.filter(p => !candidates.includes(p.id))]
+}
+
 const BTN = `min-h-[38px] px-3 rounded-lg border border-ink-faint/40 bg-bg-card text-sm text-ink hover:border-accent ${FOCUS_RING}`
 
 export function FlowNodeEditor({
@@ -143,13 +149,15 @@ export function FlowNodeEditor({
           <fieldset className="flex flex-col gap-1">
             <legend className="text-sm font-semibold text-ink-soft mb-1">{t('flow.doer')}</legend>
             <div className="flex flex-col max-h-44 overflow-y-auto rounded-lg border border-ink-faint/25 p-1">
-              {people.map(p => {
+              {/* One doer (sql/212): choosing a person replaces the one before; the template's possible people come first. */}
+              {possibleFirst(people, node.candidates).map(p => {
                 const on = node.people.includes(p.id)
                 return (
                   <label key={p.id} className="flex items-center gap-2 min-h-[34px] px-2 rounded-md text-sm text-ink hover:bg-bg-sidebar cursor-pointer">
                     <input type="checkbox" className="h-4 w-4" checked={on}
-                      onChange={() => onChange(setNodePeople(steps, node, on ? node.people.filter(x => x !== p.id) : [...node.people, p.id]))} />
-                    {p.name}
+                      onChange={() => onChange(setNodePeople(steps, node, on ? [] : [p.id]))} />
+                    <span className="flex-1 truncate">{p.name}</span>
+                    {node.candidates?.includes(p.id) && <span className="text-xs text-ink-muted">{t('flow.possibleDoer')}</span>}
                   </label>
                 )
               })}

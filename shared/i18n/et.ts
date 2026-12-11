@@ -6132,6 +6132,8 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'flow.doneLocked': "See samm on tehtud. Tehtud sammud jäävad nii, nagu on.",
   'flow.doer': "Kes teeb",
   'flow.doerNow': "Praegu: {who}",
+  'flow.possibleDoer': "võib teha",
+  'flow.oneDoerOnly': "Etapil on üks tegija. Vali sellele etapile üks inimene.",
   'flow.skip': "Jäta see samm vahele",
   'flow.unskip': "Võta vahelejätmine tagasi",
   'flow.split': "Jaga töö kaupa",

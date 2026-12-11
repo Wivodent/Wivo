@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  ONLY_IF_RULES, PAY_ROLES, canMoveStage, materialiseTemplate, previousStage, ruleHolds, rulesHold,
+  ONLY_IF_RULES, PAY_ROLES, canMoveStage, materialiseTemplate, oneDoer, previousStage, ruleHolds, rulesHold,
   splitEqually, validateTemplate, type JobStageState, type TemplateStage,
 } from './workflow'
 
@@ -117,9 +117,26 @@ describe('a job from a template (§2.3–2.6a)', () => {
     expect(people.vastuvott).toEqual(['it'])
     expect(people.disain).toEqual(['digi'])
     expect(people.freesimine).toEqual(['miller'])
-    expect(people.viimistlus).toEqual(['hand1', 'hand2'])
+    // Two possible people: nobody is the doer by default (sql/212), both may take it.
+    expect(people.viimistlus).toEqual([])
+    expect(plan.find(s => s.stageKey === 'viimistlus')?.candidates).toEqual(['hand1', 'hand2'])
+    expect(plan.find(s => s.stageKey === 'disain')?.candidates).toEqual(['digi'])
     expect(people.valmis).toEqual([])
     expect(plan.find(s => s.stageKey === 'disain')).toMatchObject({ task: 'Design the crown', payRole: 'disain' })
+  })
+
+  it('a step never gets several doers by default: one possible person is the doer, several leave it open', () => {
+    expect(oneDoer(['a'])).toEqual(['a'])
+    expect(oneDoer(['a', 'a'])).toEqual(['a'])
+    expect(oneDoer(['a', 'b'])).toEqual([])
+    expect(oneDoer([])).toEqual([])
+    // The orderer and a named person: two possible people, no doer.
+    const plan = materialiseTemplate({ stages: [stage('skaneering', 0, { orderer: true, people: ['x'] })], facts: {}, orderedBy: 'dr' })
+    expect(plan[0].people).toEqual([])
+    expect([...plan[0].candidates].sort()).toEqual(['dr', 'x'])
+    // Several clinic defaults: possible people, no doer.
+    const defaults = materialiseTemplate({ stages: [stage('qc', 0)], facts: {}, orderedBy: null, clinicDefaults: { qc: ['p', 'q'] } })
+    expect(defaults[0]).toMatchObject({ people: [], candidates: ['p', 'q'] })
   })
 
   it('an old job with no orderer gets nobody on an orderer stage, unless the clinic has a default', () => {

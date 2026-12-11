@@ -188,10 +188,13 @@ describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', 
     await db.query(`update public.profiles set kiirtoo_kordaja = null where id = $1`, [anna])
   })
 
-  it('two people on a step split it equally in cents', async () => {
+  it('two people on a step (one from before sql/212, which keeps them) split it equally in cents', async () => {
     const j = await crownJob({ work_items: [{ id: 'a', too: CROWN, hambad: '13' }] })
     const st = (await db.query<{ id: string }>(`select id from public.job_stage where job_id = $1 and stage_key = 'disain'`, [j])).rows[0].id
+    // Since 212 a second person is refused; a step that had two before keeps them.
+    await db.exec(`alter table public.job_stage_person disable trigger job_stage_person_one_doer`)
     await db.query(`insert into public.job_stage_person (job_stage_id, profile_id, org_id) values ($1, $2, $3)`, [st, janis, A.clinicId])
+    await db.exec(`alter table public.job_stage_person enable trigger job_stage_person_one_doer`)
     await rate('disain', 8.01)
     await move(j, 'freesimine')
     const ls = (await lines(j)).filter(l => l.stage_key === 'disain')
