@@ -23,6 +23,8 @@ import { abutmentUnitPrice, abutmentUnitParts } from '../../config/workTypes'
 import { usesCapsules } from '@shared/pricing/priceBook'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
+import { useJobStages } from '../../lib/jobStages'
+import { revisionStepOptions, redoStepsFrom, revisionMissing, withStart } from '../../lib/revisionSteps'
 
 interface RevisionEditFullscreenProps {
   revision: Revision
@@ -37,15 +39,26 @@ interface RevisionEditFullscreenProps {
    * material and a capsule price set on the Midas tab never applied.
    */
   jobMasina?: string | null
+  /** The job: its steps are what a remake starts again from (2.5.0). */
+  jobId?: string | null
+  /** A remake being added: it needs a reason and the step it starts from. */
+  isNew?: boolean
   onSave: (updated: Revision) => void
   onCancel: () => void
   saving?: boolean
 }
 
-export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy, jobMasina, onSave, onCancel, saving }: RevisionEditFullscreenProps) {
+export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, isNew = false, onSave, onCancel, saving }: RevisionEditFullscreenProps) {
   // An update restart waits while a remake is being edited (lib/restartGuard).
   useHoldRestart()
-  const { stages } = usePipeline()
+  const { stages, stageMap, doneStageKey } = usePipeline()
+  const { data: jobSteps } = useJobStages(jobId)
+  // The steps a remake may start again from: the job's own (lib/revisionSteps).
+  const stepOptions = useMemo(
+    () => revisionStepOptions(jobSteps, stages.map(s => s.key), doneStageKey),
+    [jobSteps, stages, doneStageKey],
+  )
+  const stageLabel = (key: string) => stageMap[key]?.label ?? key
   const { settings } = useSettings()
   const wt = settings.tooTuubid
   const { types: caseTypes } = useWorkTypes()
@@ -92,6 +105,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
     disain_id: revision.disain_id ?? '',
     mudel_id: revision.mudel_id ?? '',
     status: revision.status ?? 'disain' as StageKey,
+    from_step: revision.from_step ?? null as StageKey | null,
   })
 
   const [showBreakageOdonto, setShowBreakageOdonto] = useState(false)
@@ -178,10 +192,17 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
   const extraTotal = form.extra_costs.reduce((s, c) => s + (c.summa || 0), 0)
   const autoPrice = Math.round((matCost + labourCost + extraTotal + tarvikuKulu) * (form.kiirtoo ? settings.kiirtooKordaja : 1) * 100) / 100
 
+  const missing = revisionMissing(
+    { note: form.note, reasons: form.reasons, fromStep: form.from_step },
+    { isNew, hadReason: revisionReasons(revision).length > 0 },
+  )
+  // What a new remake redoes, as it will be stored; an older one keeps what it said.
+  const redoSteps = isNew ? redoStepsFrom(stepOptions, form.from_step) : (revision.redo_steps ?? [])
+
   function handleSubmit(e?: React.FormEvent | React.MouseEvent) {
     e?.preventDefault()
-    if (!form.note.trim()) return
-    onSave({
+    if (missing.length > 0) return
+    const out: Revision = {
       ...revision,
       note: form.note.trim(),
       reasons: form.reasons.length > 0 ? form.reasons : undefined,
@@ -209,7 +230,9 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
       // Dropped along with the flag — see JobDetailPanel's save for why.
       mudel_id: form.mudel ? (form.mudel_id || undefined) : undefined,
       status: form.status || 'disain',
-    })
+    }
+    // A new remake starts at the step it goes back to (lib/revisionSteps).
+    onSave(isNew && form.from_step ? withStart(out, form.from_step, stepOptions) : out)
   }
 
   return (
@@ -224,7 +247,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={saving || !form.note.trim()}
+            disabled={saving || missing.length > 0}
             className="btn-primary disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
@@ -242,7 +265,52 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
 
           {/* ── LEFT COLUMN ── */}
           <div className="space-y-5">
-            {/* Status */}
+            {/* Where the remake starts again (2.5.0): one of the job's steps, and
+                every step from there on is done again. Chosen when it is made. */}
+            {isNew && (
+              <div>
+                <label className="label text-slate-400">{t('jobDetail.revisionStartFrom')}</label>
+                <div className="flex flex-wrap gap-1.5">
+                  {stepOptions.map(key => (
+                    <button key={key} type="button"
+                      onClick={() => set('from_step', key as StageKey)}
+                      style={form.from_step === key ? stageChipStyle(stageMap[key]?.hex ?? '#64748b') : undefined}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium border-2 transition-all ${
+                        form.from_step === key ? 'border-current' : 'bg-slate-800 text-slate-400 border-slate-600 hover:border-slate-400'
+                      }`}
+                    >
+                      {stageLabel(key)}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">{t('jobDetail.revisionStartFromHelp')}</p>
+                {missing.includes('fromStep') && (
+                  <p className="text-[11px] text-amber-400 mt-1">{t('jobDetail.revisionNeedsStart')}</p>
+                )}
+              </div>
+            )}
+            {!isNew && revision.from_step && (
+              <div>
+                <label className="label text-slate-400">{t('jobDetail.revisionStartedFrom')}</label>
+                <p className="text-sm text-slate-200">{stageLabel(revision.from_step)}</p>
+              </div>
+            )}
+            {redoSteps.length > 0 && (
+              <div>
+                <label className="label text-slate-400">{t('jobDetail.revisionRedoSteps')}</label>
+                <ol className="flex flex-wrap items-center gap-1 text-xs text-slate-200">
+                  {redoSteps.map((key, i) => (
+                    <li key={key} className="flex items-center gap-1">
+                      {i > 0 && <span className="text-slate-500">→</span>}
+                      <span className="bg-slate-800 border border-slate-600 rounded px-2 py-0.5">{stageLabel(key)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {/* Status: a new remake's is the step it starts from. */}
+            {!isNew && (
             <div>
               <label className="label text-slate-400">{t('jobDetail.status')}</label>
               <div className="flex flex-wrap gap-1.5">
@@ -259,6 +327,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
                 ))}
               </div>
             </div>
+            )}
 
             {/* Kiirtöö + Mudel */}
             <div className="flex gap-2">
@@ -311,6 +380,9 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
             {/* Reasons */}
             <div className="relative">
               <label className="label text-slate-400">{t('jobDetail.reason')}</label>
+              {missing.includes('reason') && (
+                <p className="text-[11px] text-amber-400 mb-1">{t('jobDetail.revisionNeedsReason')}</p>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {REVISION_REASONS.map(r => (
                   <button key={r} type="button"

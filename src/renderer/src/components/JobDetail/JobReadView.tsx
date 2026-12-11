@@ -386,6 +386,10 @@ export function JobReadView({
               {rev && (
                 <Cell label={t('jobDetail.belongsToJob')} value={job.too || '—'} />
               )}
+              {/* What the remake redoes (2.5.0): the job's steps from the one it went back to. */}
+              {rev && (rev.redo_steps?.length ?? 0) > 0 && (
+                <Cell label={t('jobDetail.revisionRedoes')} value={rev.redo_steps!.map(k => stageMap[k]?.label ?? k).join(' → ')} />
+              )}
               {/* The date wages are paid on. It was editable only inside the
                   form, and only once the job had reached the done stage — so
                   correcting an imported job's month meant opening a form you

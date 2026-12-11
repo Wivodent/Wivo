@@ -6,6 +6,7 @@ import { revisionReasonDisplay } from '../../types/job'
 import { RevisionEditFullscreen } from './RevisionEditFullscreen'
 import { debugLog } from '../Workers/DebugConsole'
 import { useSettings } from '../../stores/useSettings'
+import { usePipeline } from '../../context/PipelineContext'
 import { t } from '@/lib/i18n'
 
 interface RevisionBlockProps {
@@ -18,9 +19,12 @@ interface RevisionBlockProps {
   jobAssignedTo?: string | null
   jobDesignedBy?: string | null
   jobMasina?: string | null
+  /** The job: its steps are what a remake starts again from. */
+  jobId?: string | null
 }
 
-export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina }: RevisionBlockProps) {
+export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null }: RevisionBlockProps) {
+  const { stageMap } = usePipeline()
   const { settings } = useSettings()
   const [adding, setAdding] = useState(false)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
@@ -110,6 +114,8 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
           jobAssignedTo={jobAssignedTo}
           jobDesignedBy={jobDesignedBy}
           jobMasina={jobMasina}
+          jobId={jobId}
+          isNew
           onSave={rev => {
             if (!rev.note.trim()) return
             onChange([...value, rev])
@@ -187,6 +193,12 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
                   {revisionReasonDisplay(rev) && (
                     <span className="text-[10px] bg-pink-500/30 text-pink-200 px-1.5 py-0.5 rounded font-medium">
                       {revisionReasonDisplay(rev)}
+                    </span>
+                  )}
+                  {(rev.redo_steps?.length ?? 0) > 0 && (
+                    <span className="text-[10px] bg-slate-600 text-slate-100 px-1.5 py-0.5 rounded font-medium"
+                      title={t('jobDetail.revisionRedoSteps')}>
+                      {rev.redo_steps!.map(k => stageMap[k]?.label ?? k).join(' → ')}
                     </span>
                   )}
                   {rev.purunenud_hambad && (
@@ -273,6 +285,7 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
                 jobAssignedTo={jobAssignedTo}
                 jobDesignedBy={jobDesignedBy}
                 jobMasina={jobMasina}
+                jobId={jobId}
                 onSave={updated => {
                   try {
                     debugLog('info', 'Revision save', { id: rev.id, mudel: updated.mudel, keys: Object.keys(updated) })

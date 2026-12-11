@@ -7320,3 +7320,17 @@ Added 2026-12-11 (test copy, job FUL-26-0140): the job page now lists everyone t
 | jobPay.jobTotal | Job total | Darbs kopā | Итого по работе |
 | jobPay.note | Expected: by today's rates, once the step or the job is done. Paid: earned when it was done. Revisions are paid separately. | Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Samaksāts: nopelnīts, kad tas tika pabeigts. Pārtaisījumi tiek apmaksāti atsevišķi. | Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Оплачено: заработано, когда было готово. Переделки оплачиваются отдельно. |
 | payRates.movedToTable | In the table now, for open jobs too (their steps not done yet). Their own rules still pay until you end them: until then both pay. | Tagad tabulā, arī atvērtajiem darbiem (to nepabeigtajiem posmiem). Viņu pašu noteikumi maksā, līdz tos izbeidzat: līdz tam maksā abi. | Теперь в таблице, и для открытых работ (их невыполненных этапов). Собственные правила платят, пока вы их не завершите: до тех пор оплачиваются оба. |
+
+### 4.139. A remake's start and the steps it redoes (`jobDetail.revision*`, 7)
+
+Added 2026-12-11 (2.5.0): a new remake ("revision") starts again from a step of the job, for example back to Scan, and lists the steps it will redo; it needs at least one reason. "Remake" here is the word already used for a revision in each language (et "muudatus", lv "pārtaisījums", ru "переделка").
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| jobDetail.revisionStartFrom | Start again from | Sākt no jauna no | Начать заново с |
+| jobDetail.revisionStartFromHelp | The step the remake goes back to. Every step from there on is done again. | Solis, uz kuru pārtaisījums atgriežas. Visi soļi no tā tiek veikti no jauna. | Шаг, к которому возвращается переделка. Все шаги начиная с него выполняются заново. |
+| jobDetail.revisionStartedFrom | Started again from | Sākts no jauna no | Начато заново с |
+| jobDetail.revisionRedoSteps | Steps it will redo | Soļi, kas tiks veikti no jauna | Шаги, которые будут выполнены заново |
+| jobDetail.revisionRedoes | Redoes | Atkārto | Повторяет |
+| jobDetail.revisionNeedsReason | Pick at least one reason. | Izvēlieties vismaz vienu iemeslu. | Выберите хотя бы одну причину. |
+| jobDetail.revisionNeedsStart | Pick the step the remake starts from. | Izvēlieties soli, no kura sākas pārtaisījums. | Выберите шаг, с которого начинается переделка. |

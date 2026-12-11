@@ -1647,6 +1647,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                   jobAssignedTo={form.assigned_to}
                   jobDesignedBy={form.designed_by}
                   jobMasina={liveForm.masina}
+                  jobId={job?.id ?? null}
                 />
               </div>
             </div>
@@ -1690,6 +1691,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             jobAssignedTo={job.assigned_to}
             jobDesignedBy={job.designed_by}
             jobMasina={job.masina}
+            jobId={job.id}
+            isNew={isNew}
             onSave={async rev => {
               if (!rev.note.trim()) return
               try {
