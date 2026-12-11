@@ -34,6 +34,7 @@ import type { WorkerPayout } from '../hooks/useWorkerPay'
 import { outstanding, paidAmount, PAYMENT_METHOD_LABEL } from '../types/invoice'
 import type { Payment as PaymentRow } from '../types/invoice'
 import { jobTotalValue } from './jobPayments'
+import { revisionCharge } from './revisionBilling'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -636,7 +637,8 @@ export function calculateFinance(input: FinanceInput): FinanceStats {
           reason, count: 0, labour: 0, material: 0, recovered: 0, net: 0,
         }
         b.count++
-        b.recovered += shareOf(Number(r.price ?? 0))
+        // What the client was charged for it (2.5.0): the remake's `price` is the lab's cost.
+        b.recovered += shareOf(revisionCharge(r))
         b.material += shareOf(revMaterial + revExtras + revTarvikud)
         reasonBuckets.set(reason, b)
       }

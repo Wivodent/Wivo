@@ -220,17 +220,18 @@ export const priceDifference = (changes: readonly BarPriceChange[]): number =>
   round2(changes.reduce((s, c) => s + (c.after ?? 0) - (c.before ?? 0), 0))
 
 /**
- * [Bill the difference] (§8.3, invoiced and higher): a revision with the
- * difference as its price, billed as its own line as remakes are
- * (invoiceCandidates, `job_id:revision_id`). Done at once (it is no work), no
- * pay for anyone (`taspidev: false`), the note naming the change.
+ * [Bill the difference] (§8.3, invoiced and higher): a revision charged to
+ * the client with the difference as its client price (2.5.0, sql/210), billed
+ * as its own line as charged remakes are (invoiceCandidates,
+ * `job_id:revision_id`). No `price`: it cost the lab nothing. Done at once (it
+ * is no work), no pay for anyone (`taspidev: false`), the note naming the change.
  */
 export function differenceRevision(changes: readonly BarPriceChange[], at: { id: string; ts: string; today: string; doneStageKey: string }): Revision {
   const note = changes.map(c => (c.fromOption
     ? t('framework.oneBarBillNote', { option: c.fromOption.name, n: c.fromOption.items, bar: c.label })
     : t('framework.billNote', { from: c.spanBefore, to: c.spanAfter }))).join('; ')
   return {
-    id: at.id, ts: at.ts, note, price: priceDifference(changes),
+    id: at.id, ts: at.ts, note, bill_to: 'client', client_price: priceDifference(changes),
     status: at.doneStageKey, valmis_kuupaev: at.today, taspidev: false,
   }
 }

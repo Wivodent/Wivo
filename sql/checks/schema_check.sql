@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3964.
+-- Expected rows: 3966.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1113,7 +1113,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.authorize_mfa_removal(p_factor uuid, p_password text)', 'security definer, volatile, search_path=public, body md5 72a67295b232dcb89b2cbaf32cbf9fb7'),
     ('function', 'public.authorize_mfa_reset(p_user uuid, p_reason text)', 'security definer, volatile, search_path=public, body md5 7929d733c566caabe31fba35cfc7210b'),
     ('function', 'public.authorize_password_set(p_user uuid)', 'security definer, stable, search_path=public, body md5 fc3c1a7574b62589f18977dbd904590a'),
-    ('function', 'public.auto_invoice_make(p_items uuid[], p_period text)', 'security definer, volatile, search_path=public, body md5 d0aa14ec0e5bb76bcfcf16a5ecf84984'),
+    ('function', 'public.auto_invoice_make(p_items uuid[], p_period text)', 'security definer, volatile, search_path=public, body md5 5e73d94065276169f7069c66b0d8406e'),
     ('function', 'public.auto_invoice_period(p_clinic uuid, p_at timestamp with time zone)', 'security invoker, stable, search_path=public, body md5 19113b97b9405b4ecbdfe49d59e4ecf4'),
     ('function', 'public.auto_invoice_policy(p_clinic uuid, p_customer uuid)', 'security definer, stable, search_path=public, body md5 c6d9f5bc11c4aab7625f836433283c6c'),
     ('function', 'public.auto_invoice_run()', 'security definer, volatile, search_path=public, body md5 18c2799bba7485d9f3580807d267cf5e'),
@@ -1409,7 +1409,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.order_upload_slot_open(p_path text)', 'security definer, stable, search_path=public, body md5 96ae0794c879cf1b211445946774642d'),
     ('function', 'public.partner_jobs()', 'security definer, stable, search_path=public, body md5 d7bb6bb3b14bd87bad9ff3f38c60fbff'),
     ('function', 'public.partner_orgs()', 'security definer, stable, search_path=public, body md5 5df12145c1f721e7301749b962e80a7d'),
-    ('function', 'public.partner_revisions(p_revisions jsonb)', 'security invoker, immutable, search_path=public, body md5 b517fcc8affa58c3ced2e048cb2dbc68'),
+    ('function', 'public.partner_revisions(p_revisions jsonb)', 'security invoker, immutable, search_path=public, body md5 635b652c437f2a1d2fb10bfbef3b4068'),
     ('function', 'public.partner_sees(p_author_org uuid, p_created timestamp with time zone, s job_share)', 'security definer, stable, search_path=public, body md5 d96208e39c90f0499823b52662e1a036'),
     ('function', 'public.partner_sees_message(p_author uuid, p_created timestamp with time zone, s job_share)', 'security definer, stable, search_path=public, body md5 a0dcad9786960779b7336cd3d2ac9170'),
     ('function', 'public.partner_stock()', 'security definer, stable, search_path=public, body md5 7241fba8ecbd1f03b17afaf0f962dd3a'),
@@ -1505,6 +1505,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.resolve_question(p_message uuid)', 'security definer, volatile, search_path=public, body md5 acc16c58031accc4e1663fbc304fb95f'),
     ('function', 'public.restore_job(p_job uuid)', 'security definer, volatile, search_path=public, body md5 6e76f0e9c785bf460e4efe011f0c498a'),
     ('function', 'public.return_stock(p_item uuid, p_qty integer, p_reason text)', 'security definer, volatile, search_path=public, body md5 3214d694aba554847f5a96682d23ed13'),
+    ('function', 'public.revision_charged(p_rev jsonb)', 'security invoker, immutable, search_path=public, body md5 60b38dce8c7793b3290f9df6f42f43aa'),
     ('function', 'public.save_job_flow(p_job uuid, p_nodes jsonb)', 'security definer, volatile, search_path=public, body md5 be4b17e99cda54f98ab27383b40a56a3'),
     ('function', 'public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text)', 'security definer, volatile, search_path=public, body md5 80cb15daf71cf8c5188fb59aedcdb9f7'),
     ('function', 'public.save_rating(p_org uuid, p_job uuid, p_direction text, p_rater_profile uuid, p_rater_client uuid, p_ratee_profile uuid, p_ratee_client uuid, p_score integer, p_comment text)', 'security definer, volatile, search_path=public, body md5 af496ad84dc3fbac77eed8e36ac782cd'),
@@ -2499,6 +2500,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.restore_job(p_job uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.return_stock(p_item uuid, p_qty integer, p_reason text) to authenticated', 'EXECUTE'),
     ('grant', 'public.return_stock(p_item uuid, p_qty integer, p_reason text) to service_role', 'EXECUTE'),
+    ('grant', 'public.revision_charged(p_rev jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.save_job_flow(p_job uuid, p_nodes jsonb) to authenticated', 'EXECUTE'),
     ('grant', 'public.save_job_flow(p_job uuid, p_nodes jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text) to authenticated', 'EXECUTE'),

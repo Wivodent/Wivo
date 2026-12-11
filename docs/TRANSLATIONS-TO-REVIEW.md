@@ -7334,3 +7334,19 @@ Added 2026-12-11 (2.5.0): a new remake ("revision") starts again from a step of 
 | jobDetail.revisionRedoes | Redoes | Atkārto | Повторяет |
 | jobDetail.revisionNeedsReason | Pick at least one reason. | Izvēlieties vismaz vienu iemeslu. | Выберите хотя бы одну причину. |
 | jobDetail.revisionNeedsStart | Pick the step the remake starts from. | Izvēlieties soli, no kura sākas pārtaisījums. | Выберите шаг, с которого начинается переделка. |
+
+### 4.140. Who pays for a remake (`jobDetail.revision*`, 9)
+
+Added 2026-12-11 (2.5.0): a remake is either the lab's own cost, never on an invoice (the default, and what every older remake is), or charged to the client: then it goes on the client's invoice like a normal item, at its client price (filled from the price list, editable). `{amount}` is filled in by the app.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| jobDetail.revisionWhoPays | Who pays | Kas maksā | Кто платит |
+| jobDetail.revisionLabCost | Lab's cost (not invoiced) | Laboratorijas izmaksas (bez rēķina) | Расход лаборатории (без счёта) |
+| jobDetail.revisionChargeClient | Charge the client | Iekļaut klienta rēķinā | Выставить клиенту |
+| jobDetail.revisionClientPrice | Client price | Cena klientam | Цена для клиента |
+| jobDetail.revisionClientPriceHelp | Added to the client's invoice like a normal item. | Tiek pievienota klienta rēķinam kā parasta pozīcija. | Добавляется в счёт клиента как обычная позиция. |
+| jobDetail.revisionFromPriceList | From the price list: {amount} €. | Pēc cenrāža: {amount} €. | По прайс-листу: {amount} €. |
+| jobDetail.revisionNeedsClientPrice | Enter the client price. | Ievadiet cenu klientam. | Укажите цену для клиента. |
+| jobDetail.revisionChargedToClient | Charged to the client | Iekļauts klienta rēķinā | Выставлено клиенту |
+| jobDetail.revisionsChargedToClient | Remakes charged to the client | Klienta rēķinā iekļautie pārtaisījumi | Переделки, выставленные клиенту |

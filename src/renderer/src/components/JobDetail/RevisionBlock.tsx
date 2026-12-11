@@ -21,9 +21,11 @@ interface RevisionBlockProps {
   jobMasina?: string | null
   /** The job: its steps are what a remake starts again from. */
   jobId?: string | null
+  /** May see prices: who pays for a remake and its client price. */
+  money?: boolean
 }
 
-export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null }: RevisionBlockProps) {
+export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, money = false }: RevisionBlockProps) {
   const { stageMap } = usePipeline()
   const { settings } = useSettings()
   const [adding, setAdding] = useState(false)
@@ -115,6 +117,7 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
           jobDesignedBy={jobDesignedBy}
           jobMasina={jobMasina}
           jobId={jobId}
+          money={money}
           isNew
           onSave={rev => {
             if (!rev.note.trim()) return
@@ -286,6 +289,7 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
                 jobDesignedBy={jobDesignedBy}
                 jobMasina={jobMasina}
                 jobId={jobId}
+                money={money}
                 onSave={updated => {
                   try {
                     debugLog('info', 'Revision save', { id: rev.id, mudel: updated.mudel, keys: Object.keys(updated) })

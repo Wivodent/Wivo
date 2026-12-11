@@ -14,7 +14,7 @@ import { revisionStartCase, revisionWorkFromCase } from './revisionCase'
 import { keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
 import { EMPTY_CASE } from '@shared/case'
 import { usePipeline } from '../../context/PipelineContext'
-import { useSettings, useWorkTypes } from '../../stores/useSettings'
+import { useSettings, useWorkTypes, priceBookOf } from '../../stores/useSettings'
 import { stageChipStyle } from '../../config/pipeline'
 import { jobMaterialCost, jobMaterialDetail } from '../../lib/finance'
 import { pickRateFor, type WorkerRate } from '../../lib/earnings'
@@ -25,6 +25,7 @@ import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
 import { useJobStages } from '../../lib/jobStages'
 import { revisionStepOptions, redoStepsFrom, revisionMissing, withStart } from '../../lib/revisionSteps'
+import { revisionListPrice } from '../../lib/revisionBilling'
 
 interface RevisionEditFullscreenProps {
   revision: Revision
@@ -43,12 +44,14 @@ interface RevisionEditFullscreenProps {
   jobId?: string | null
   /** A remake being added: it needs a reason and the step it starts from. */
   isNew?: boolean
+  /** May see prices (payments.read): who pays for the remake and its client price. */
+  money?: boolean
   onSave: (updated: Revision) => void
   onCancel: () => void
   saving?: boolean
 }
 
-export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, isNew = false, onSave, onCancel, saving }: RevisionEditFullscreenProps) {
+export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, isNew = false, money = false, onSave, onCancel, saving }: RevisionEditFullscreenProps) {
   // An update restart waits while a remake is being edited (lib/restartGuard).
   useHoldRestart()
   const { stages, stageMap, doneStageKey } = usePipeline()
@@ -106,6 +109,10 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
     mudel_id: revision.mudel_id ?? '',
     status: revision.status ?? 'disain' as StageKey,
     from_step: revision.from_step ?? null as StageKey | null,
+    // Who pays (2.5.0, lib/revisionBilling): the lab by default.
+    bill_to: (revision.bill_to === 'client' ? 'client' : 'lab') as 'lab' | 'client',
+    // Text while typed; empty: the price list's, until somebody types one.
+    client_price: revision.client_price != null ? String(revision.client_price) : '',
   })
 
   const [showBreakageOdonto, setShowBreakageOdonto] = useState(false)
@@ -192,6 +199,11 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
   const extraTotal = form.extra_costs.reduce((s, c) => s + (c.summa || 0), 0)
   const autoPrice = Math.round((matCost + labourCost + extraTotal + tarvikuKulu) * (form.kiirtoo ? settings.kiirtooKordaja : 1) * 100) / 100
 
+  // A charged remake's client price: typed, else the price list's for its items.
+  const listPrice = revisionListPrice({ work_items: workItems, materjal: work.materjal, kiirtoo: form.kiirtoo, mudel: form.mudel }, priceBookOf(settings))
+  const clientPrice = form.client_price.trim() !== '' ? Math.round((parseFloat(form.client_price) || 0) * 100) / 100 : (listPrice ?? 0)
+  const missingPrice = money && form.bill_to === 'client' && !(clientPrice > 0)
+
   const missing = revisionMissing(
     { note: form.note, reasons: form.reasons, fromStep: form.from_step },
     { isNew, hadReason: revisionReasons(revision).length > 0 },
@@ -201,7 +213,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
 
   function handleSubmit(e?: React.FormEvent | React.MouseEvent) {
     e?.preventDefault()
-    if (missing.length > 0) return
+    if (missing.length > 0 || missingPrice) return
     const out: Revision = {
       ...revision,
       note: form.note.trim(),
@@ -230,6 +242,10 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
       // Dropped along with the flag — see JobDetailPanel's save for why.
       mudel_id: form.mudel ? (form.mudel_id || undefined) : undefined,
       status: form.status || 'disain',
+      // Who pays: only someone who may see prices sets it; otherwise as it was.
+      ...(money ? (form.bill_to === 'client'
+        ? { bill_to: 'client' as const, client_price: clientPrice }
+        : { bill_to: undefined, client_price: undefined }) : {}),
     }
     // A new remake starts at the step it goes back to (lib/revisionSteps).
     onSave(isNew && form.from_step ? withStart(out, form.from_step, stepOptions) : out)
@@ -247,7 +263,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={saving || missing.length > 0}
+            disabled={saving || missing.length > 0 || missingPrice}
             className="btn-primary disabled:opacity-50"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
@@ -521,6 +537,43 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
                 />
               </div>
             </div>
+
+            {/* Who pays (2.5.0): the lab's cost, never invoiced (the default), or the
+                client, on their invoice like a normal item at the client price. */}
+            {money && (
+              <div>
+                <label className="label text-slate-400">{t('jobDetail.revisionWhoPays')}</label>
+                <div className="flex flex-wrap gap-2">
+                  {(['lab', 'client'] as const).map(v => (
+                    <button key={v} type="button" onClick={() => set('bill_to', v)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        form.bill_to === v ? 'bg-accent text-white border-accent' : 'bg-slate-800 text-slate-300 border-slate-600 hover:border-accent/50'
+                      }`}
+                    >
+                      {v === 'lab' ? t('jobDetail.revisionLabCost') : t('jobDetail.revisionChargeClient')}
+                    </button>
+                  ))}
+                </div>
+                {form.bill_to === 'client' && (
+                  <div className="mt-2">
+                    <label className="label text-slate-400">{t('jobDetail.revisionClientPrice')}</label>
+                    <div className="relative w-32">
+                      <input type="number" min="0" step="0.01" value={form.client_price}
+                        onChange={e => set('client_price', e.target.value)}
+                        placeholder={listPrice != null ? listPrice.toFixed(2) : '0.00'}
+                        className="input pr-6 bg-slate-800 border-slate-600 text-slate-100 placeholder:text-slate-400 focus:border-accent text-xs"
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-500 pointer-events-none">€</span>
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      {t('jobDetail.revisionClientPriceHelp')}
+                      {listPrice != null && <> {t('jobDetail.revisionFromPriceList', { amount: listPrice.toFixed(2) })}</>}
+                    </p>
+                    {missingPrice && <p className="text-[11px] text-amber-400 mt-1">{t('jobDetail.revisionNeedsClientPrice')}</p>}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Auto-computed cost */}
             <div>

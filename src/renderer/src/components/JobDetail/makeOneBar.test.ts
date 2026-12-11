@@ -157,7 +157,7 @@ describe('on an invoice: the usual extra or credit', () => {
     const dear = { ...BOOK, workTypes: TYPES.map(w => (w.nimi === 'Titanium bar' ? { ...w, hind: 1500, hinnaTyyp: 'too' as const } : w)) }
     const c = barPriceChanges(s.kase, proposeOneBar(s.editing, oneBarOffers(s.editing, TYPES, OPTIONS)[0]).state, dear)
     const rev = differenceRevision(c, { id: 'r1', ts: '2026-12-03T10:00:00Z', today: '2026-12-03', doneStageKey: 'valmis' })
-    expect(rev).toMatchObject({ price: 600, taspidev: false, status: 'valmis', note: t('framework.oneBarBillNote', { option: 'Metal bar', n: 2, bar: 'Titanium bar 15–11' }) })
+    expect(rev).toMatchObject({ bill_to: 'client', client_price: 600, taspidev: false, status: 'valmis', note: t('framework.oneBarBillNote', { option: 'Metal bar', n: 2, bar: 'Titanium bar 15–11' }) })
   })
 })
 

@@ -604,10 +604,10 @@ on a priced job today (JobDetailPanel `hindAutoRef`). Never silently.
 **Already invoiced** (the job is on an invoice that is not cancelled,
 `billedKeys`):
 
-- the price goes **up**: [Bill the difference] adds a revision with the
-  difference as its price and the note "Bar changed: 15–11 → 16–11"; it is
-  billed as its own line, as remakes are (invoiceCandidates by
-  `job_id:revision_id`);
+- the price goes **up**: [Bill the difference] adds a revision charged to
+  the client with the difference as its client price (2.5.0, sql/210) and
+  the note "Bar changed: 15–11 → 16–11"; it is billed as its own line, as
+  charged remakes are (invoiceCandidates by `job_id:revision_id`);
 - the price goes **down**: "This job is on invoice 2026-041. To give the
   difference back, make a credit note." with a link to the invoice
   (InvoiceLifecycle "Create credit note"); the job's new price is then billed
@@ -623,7 +623,8 @@ price in Edit job, with payments.read, for an existing job that has a price
 the job's price by the difference (so a price set by hand keeps its own
 adjustment). On an invoice (`jobInvoice`: not cancelled, the job's own line)
 [Use the new price] is not offered: higher, [Bill the difference] adds a
-revision with the difference as its price, done at once (status the done
+revision charged to the client with the difference as its client price
+(2.5.0: `bill_to: 'client'`, no `price`, it cost the lab nothing), done at once (status the done
 stage, its finished date today) and paying nobody (`taspidev: false`), the
 note "Bar changed: 15–11 → 16–11"; it is billed as its own line. Lower: "This
 job is on invoice 2026-041. To give the difference back, make a credit note

@@ -137,7 +137,7 @@ describe('the bar\'s price (§8.3)', () => {
     const s = open()
     const next = commit(s.editing, updateItem(s.editing, 'it-fw2', { hambad: '12,11,21' }))
     const rev = differenceRevision(barPriceChanges(s.kase, next, BOOK), { id: 'r1', ts: '2026-12-03T10:00:00Z', today: '2026-12-03', doneStageKey: 'valmis' })
-    expect(rev).toEqual({ id: 'r1', ts: '2026-12-03T10:00:00Z', note: t('framework.billNote', { from: '15–11', to: '15–21' }), price: 120, status: 'valmis', valmis_kuupaev: '2026-12-03', taspidev: false })
+    expect(rev).toEqual({ id: 'r1', ts: '2026-12-03T10:00:00Z', note: t('framework.billNote', { from: '15–11', to: '15–21' }), bill_to: 'client', client_price: 120, status: 'valmis', valmis_kuupaev: '2026-12-03', taspidev: false })
     // The invoice offers it as its own line, the job itself already billed.
     const billed = new Set([`${JOB.id}:`])
     const out = unbilledCandidates([{ ...JOB, customer_id: 'cust-oz', revisions: [rev] } as Job], { billTo: 'customer', customerId: 'cust-oz', patientId: null, patientName: '' }, billed, BOOK, [])

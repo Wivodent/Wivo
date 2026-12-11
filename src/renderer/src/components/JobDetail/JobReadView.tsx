@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase'
 import type { Job, Revision, WorkItem } from '../../types/job'
 import { jobWorkItems, abutmentSummary, jobImplantTeeth, designTeeth, designIsPartial } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
+import { revisionCharge, revisionCharged, revisionChargesTotal } from '../../lib/revisionBilling'
 import { usePatients } from '../../hooks/usePatients'
 import { usePayments, useDeletePayment, useInvoices } from '../../hooks/useInvoices'
 import { jobPaymentState } from '../../lib/jobPayments'
@@ -166,8 +167,10 @@ export function JobReadView({
   // questions and were only ever confusable because one label said "kulu".
   const revTotal = revisions.reduce((s, r) => s + (r.price ?? 0), 0)
   const extras = job.disain_hind ?? 0
-  // Revision costs are internal (technician cost), not client-facing
-  const jobGrandTotal = (job.hind ?? 0) + extras
+  // Revision costs are internal (technician cost), not client-facing; a remake
+  // charged to the client is on the bill (2.5.0, lib/revisionBilling).
+  const charged = revisionChargesTotal(job)
+  const jobGrandTotal = (job.hind ?? 0) + extras + charged
 
   // What this variant is: a revision falls back to nothing, not to the original.
   // Showing the parent's teeth on a revision row is exactly the confusion this
@@ -478,11 +481,16 @@ export function JobReadView({
                     {revisions.length > 1 && (
                       <Line label={t('jobDetail.allRevisions', { revisionsCount: revisions.length })} value={`${revTotal.toFixed(2)} €`} muted />
                     )}
+                    {/* Who pays for this remake (2.5.0). */}
+                    {revisionCharged(rev)
+                      ? <Line label={t('jobDetail.revisionChargedToClient')} value={`${revisionCharge(rev).toFixed(2)} €`} />
+                      : <Line label={t('jobDetail.revisionWhoPays')} value={t('jobDetail.revisionLabCost')} muted />}
                   </>
                 ) : (
                   <>
                     <Line label={t('jobDetail.jobPrice')} value={`${(job.hind ?? 0).toFixed(2)} €`} />
                     {extras > 0 && <Line label={t('jobDetail.extraCosts')} value={`${extras.toFixed(2)} €`} />}
+                    {charged > 0 && <Line label={t('jobDetail.revisionsChargedToClient')} value={`${charged.toFixed(2)} €`} />}
                   </>
                 )}
                 <div className="flex items-center justify-between pt-1.5 border-t border-ink-faint/15">

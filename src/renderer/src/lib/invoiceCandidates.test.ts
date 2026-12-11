@@ -89,12 +89,22 @@ describe('unbilled work on an invoice', () => {
     expect(lines).toEqual([{ description: 'TF-1 · All-on-4 (Metal bar)', unit_price: 2100 }])
   })
 
-  it('billed work is not offered; a remake with a price is its own line; another client’s jobs are not here', () => {
-    const j = job({ revisions: [{ id: 'r1', price: 80, reasons: ['Halb passivus'] }] as unknown as Job['revisions'] })
+  it('billed work is not offered; a remake charged to the client is its own line at its client price; another client’s jobs are not here', () => {
+    const j = job({ revisions: [
+      { id: 'r1', price: 80, reasons: ['Halb passivus'], bill_to: 'client', client_price: 95 },
+      // The lab's cost (2.5.0): never on an invoice, whatever it cost; an older remake is one.
+      { id: 'r2', price: 40, bill_to: 'lab', client_price: 70 },
+      { id: 'r3', price: 60 },
+    ] as unknown as Job['revisions'] })
     const billed = billedKeys([{ status: 'saadetud', lines: [{ job_id: 'j1', revision_id: null }] }, { status: 'tuhistatud', lines: [{ job_id: 'j1', revision_id: 'r1' }] }])
     const cands = unbilledCandidates([j, job({ id: 'j2', customer_id: 'c2' })], toClient, billed, book, options)
     expect(cands.map(c => c.key)).toEqual(['j1:r1'])
-    expect(cands[0].lines[0].unit_price).toBe(80)
+    expect(cands[0].lines[0].unit_price).toBe(95)
+  })
+
+  it('a job with a charged remake still gets its own lines from the price list', () => {
+    const j = job({ revisions: [{ id: 'r1', price: 80, bill_to: 'client', client_price: 95 }] as unknown as Job['revisions'] })
+    expect(jobLines(j, book, options, 'TF-1').map(l => l.unit_price)).toEqual([2000, 300])
   })
 
   it('nothing until the client is chosen; a patient’s jobs by patient', () => {

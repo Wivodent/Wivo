@@ -48,7 +48,7 @@ describe('the remake editor uses it', () => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')
     const src = readFileSync(join(__dirname, '../components/JobDetail/RevisionEditFullscreen.tsx'), 'utf8')
-    expect(src).toContain('disabled={saving || missing.length > 0}')
+    expect(src).toContain('disabled={saving || missing.length > 0 || missingPrice}')
     expect(src).toContain('withStart(out, form.from_step, stepOptions)')
     expect(src).toContain("t('jobDetail.revisionRedoSteps')")
   })

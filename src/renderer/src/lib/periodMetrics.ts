@@ -22,6 +22,7 @@
 import type { Job, Revision } from '../types/job'
 import { jobPeriodDate } from '../types/job'
 import type { InvoiceFull, Payment } from '../types/invoice'
+import { revisionCharge } from './revisionBilling'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -164,7 +165,8 @@ export function periodMetrics(input: MetricInput, params: MetricParams): PeriodM
     // Summing `j.hind + Σ rev.price` over in-period JOBS instead would put an
     // August redo's charge into June, which is what Tootmine used to do.
     money = jobRows.reduce((s, j) => s + Number(j.hind ?? 0), 0)
-      + changeRows.reduce((s, c) => s + Number(c.revision.price ?? 0), 0)
+      // What the client is charged for a remake (2.5.0); its `price` is the lab's cost.
+      + changeRows.reduce((s, c) => s + revisionCharge(c.revision), 0)
   } else if (moneyConcept === 'arveldatud') {
     money = invoices
       .filter(i => i.status !== 'tuhistatud' && within((i.issue_date ?? '').slice(0, 10), range))

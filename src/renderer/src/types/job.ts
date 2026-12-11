@@ -34,6 +34,14 @@ export interface Revision {
    * stays what was said, whatever happens to the job's flow later.
    */
   redo_steps?: StageKey[]
+  /**
+   * Who pays for the remake (2.5.0, sql/210): absent or 'lab' = the lab's
+   * cost, never invoiced (every remake from before); 'client' = on the
+   * client's invoice like a normal item, at `client_price` (lib/revisionBilling).
+   */
+  bill_to?: 'lab' | 'client'
+  /** What the client is charged (EUR), when `bill_to` is 'client'. `price` stays the lab's cost. */
+  client_price?: number
   // Millal muudatus tegelikult valmis sai. Nagu tööl: deadline on plaan, palka
   // makstakse selle järgi, mis juhtus. Pannakse valmis-etappi liikumisel.
   valmis_kuupaev?: string
