@@ -533,21 +533,9 @@ select s.id, s.job_id, s.stage_key
  where j.switched and not s.step_pay
    and pg_temp.cut_pays_by_step(s);
 
--- Saturday's sql/208 decides every step not done by the same rule, on every
--- job. On a job the cutover leaves on the old rules (its pay already in a
--- payout, or done before the cutover) it can still switch a step that was
--- never marked done (a board move jumps over it): paid by step if that step is
--- marked done later. Listed, to decide with Gary.
-insert into cut_problem
-select 'note', 'after 208', count(distinct j.id) || ' job(s) the cutover leaves on the old rules have steps not done that '
-       || 'sql/208 will set to pay by step on Saturday (paid only if marked done later): '
-       || string_agg(distinct coalesce(j.job_code, j.id::text), ', ')
-  from public.job_stage s join cut_job j on j.id = s.job_id
- where not j.switched and s.done_at is null and not s.step_pay
-   and not exists (select 1 from public.job_step_pay l join public.worker_payout_lines w on w.line_key = 'step:' || l.id::text
-                    where l.job_stage_id = s.id)
-   and pg_temp.cut_pays_by_step(s)
-having count(*) > 0;
+-- Saturday's sql/208 decides every step not done by the same rule; sql/209
+-- leaves the jobs not switched here (completed before the cutover, or their
+-- pay already in a payout) on the old rules, steps never marked done included.
 
 -- Done, not skipped, paid by step after the cutover, and with no line of its
 -- own yet (a step that has one keeps it; none is paid twice).

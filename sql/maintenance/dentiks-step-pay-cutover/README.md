@@ -140,11 +140,12 @@ by hand. 3-5 need the CSV.
   the audit skips a change made without one. At 169, step rates and worker
   rules have no audit at all; that comes with 2.5. The result CSV is the
   record, and the new lines carry `detail.cutover`.
-- **Saturday's sql/208** decides every step not done by the same rule, on
-  every job. The NOTE "after 208" lists jobs the cutover leaves on the old
-  rules (held, or done before 1 December) that have a step never marked done
-  which 208 will set to pay by step: paid only if that step is marked done
-  later. Decide them with Gary.
+- **Saturday's sql/208 and 209:** 208 decides every step not done by the
+  same rule; 209 keeps the jobs the cutover leaves on the old rules
+  (completed before 1 December, or their pay already in a payout) off step
+  pay for good, steps never marked done included. 209 also records the
+  cutover date as the clinic's step pay start (`clinic_settings.step_pay_from
+  = 2026-12-01`).
 - **A step done between the cutover and Saturday** by someone whose own rate
   is the only price for it gets no line at 169 (nobody is on it at the
   cutover, so it was not switched). Add it in Pay if it happens.

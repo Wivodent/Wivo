@@ -281,10 +281,6 @@ describe("Dentiks's step pay cutover, on a database at sql/169", () => {
     expect(rows('NO MARK').map(r => [r.job, r.step])).toContainEqual(['D-502', 'Staining'])
     expect(rows('DATE').find(r => r.job === 'D-503')?.detail).toMatch(/completion date 2026-12-03.*moves from 2026-11 to 2026-12.*paid by step/)
     expect(rows('HELD').map(r => r.job)).toContain('D-505')
-    // D-505 stays on the old rules; its printing, never marked done, has a
-    // clinic price: Saturday's sql/208 sets it to pay by step. Said.
-    expect(rows('NOTE').map(r => String(r.detail))).toContainEqual(
-      expect.stringMatching(/^after 208: 1 job\(s\) the cutover leaves on the old rules .*: D-505$/))
     expect(rows('RULE').find(r => String(r.detail).startsWith('12 EUR%'))?.detail).toMatch(/becomes step Polishing: default 25.00\/tooth \(own\), default 20.00\/tooth \(clinic\); ends 2026-11-30/)
     expect(rows('RATE').find(r => r.person === 'Tomas Testcrown' && r.step === 'Staining')?.detail).toMatch(/kept/)
     // Nothing of D-501 (done in November) changes.
@@ -377,5 +373,14 @@ describe("Dentiks's step pay cutover, on a database at sql/169", () => {
     }
     expect(notOk).toEqual([])
     expect(byJob(await appPay())).toEqual(previewAfter)
+    // D-505 (its pay in November's payout) and D-501 (done in November) stay on
+    // the old rules for good (sql/209): a step never marked done that 208's
+    // rule alone would pay by step stays off.
+    const open = (await db.query<{ job_code: string; step_pay: boolean; would: boolean }>(
+      `select j.job_code, s.step_pay, public.stage_pays_by_step(s) as would
+         from public.job_stage s join public.jobs j on j.id = s.job_id
+        where s.job_id in ($1, $2) and s.done_at is null`, [J.held, J.nov])).rows
+    expect(open.some(r => r.job_code === 'D-505' && r.would)).toBe(true)
+    expect(open.filter(r => r.step_pay)).toEqual([])
   }, 180_000)
 })

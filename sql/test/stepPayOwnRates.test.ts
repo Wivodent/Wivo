@@ -200,16 +200,16 @@ describe('the read-only check (sql/maintenance/check-step-pay-own-rates.sql)', (
     expect(rows[8].check).toMatch(/^steps not done that pay by step: \d+, of them by an own rate only: [1-9]/)
   })
 
-  it('finds a step not done whose value disagrees', async () => {
+  it('finds a step not done that pays by step with nothing to pay it', async () => {
     const j = await flowJob([
-      { stage_key: 'printimine', items: ['a'], people: [tester] },
+      { stage_key: 'printimine', items: ['a'], people: [other] },
       { stage_key: 'valmis', items: ['a', 'b'] },
     ])
     const [print] = await nodes(j)
-    await db.query(`update public.job_stage set step_pay = false where id = $1`, [print.id])
+    await db.query(`update public.job_stage set step_pay = true where id = $1`, [print.id])
     const rows = (await db.query<{ check: string; ok: boolean }>(
       readFileSync(join(SQL_DIR, 'maintenance', 'check-step-pay-own-rates.sql'), 'utf8'))).rows
-    expect(rows.filter(r => !r.ok).map(r => r.check)).toEqual(['every step not done and not held agrees with stage_pays_by_step'])
-    await db.query(`update public.job_stage set step_pay = true where id = $1`, [print.id])
+    expect(rows.filter(r => !r.ok).map(r => r.check)).toEqual(['no step not done and not held pays by step without a clinic price or an own rate'])
+    await db.query(`update public.job_stage set step_pay = false where id = $1`, [print.id])
   })
 })

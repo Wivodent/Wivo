@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 100.
+-- Expected rows: 102.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -63,6 +63,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.jobs.guard_job_template', 'CREATE TRIGGER guard_job_template BEFORE UPDATE OF template_id ON public.jobs FOR EACH ROW EXECUTE FUNCTION guard_job_template()'),
     ('trigger', 'public.jobs.guard_partner_visible_job_text', 'CREATE TRIGGER guard_partner_visible_job_text BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_job_text()'),
     ('trigger', 'public.jobs.guard_stage_change', 'CREATE TRIGGER guard_stage_change BEFORE UPDATE OF status ON public.jobs FOR EACH ROW EXECUTE FUNCTION guard_stage_change()'),
+    ('trigger', 'public.jobs.job_dates_step_pay', 'CREATE TRIGGER job_dates_step_pay AFTER UPDATE OF status, valmis_kuupaev, valmis_aeg, kuupaev ON public.jobs FOR EACH ROW EXECUTE FUNCTION job_dates_step_pay()'),
     ('trigger', 'public.jobs.job_stage_notify', 'CREATE TRIGGER job_stage_notify AFTER UPDATE OF status ON public.jobs FOR EACH ROW EXECUTE FUNCTION on_job_stage_notify()'),
     ('trigger', 'public.jobs.job_stage_progress', 'CREATE TRIGGER job_stage_progress AFTER UPDATE OF status ON public.jobs FOR EACH ROW EXECUTE FUNCTION on_job_stage_progress()'),
     ('trigger', 'public.jobs.job_stages_from_template', 'CREATE TRIGGER job_stages_from_template AFTER INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION on_job_created_stages()'),
@@ -118,6 +119,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.wivo_update_check.wivo_update_check_order', 'CREATE TRIGGER wivo_update_check_order BEFORE INSERT ON public.wivo_update_check FOR EACH ROW EXECUTE FUNCTION wivo_update_check_order()'),
     ('trigger', 'public.wivo_update_install.wivo_update_install_append_only', 'CREATE TRIGGER wivo_update_install_append_only BEFORE DELETE OR UPDATE ON public.wivo_update_install FOR EACH ROW EXECUTE FUNCTION wivo_append_only()'),
     ('trigger', 'public.wivo_update_install.wivo_update_install_no_truncate', 'CREATE TRIGGER wivo_update_install_no_truncate BEFORE TRUNCATE ON public.wivo_update_install FOR EACH STATEMENT EXECUTE FUNCTION wivo_no_truncate()'),
+    ('trigger', 'public.worker_payout_lines.payout_line_old_rule_pay', 'CREATE TRIGGER payout_line_old_rule_pay AFTER INSERT ON public.worker_payout_lines FOR EACH ROW EXECUTE FUNCTION payout_line_old_rule_pay()'),
     ('trigger', 'public.worker_permissions.audit_permissions_deleted', 'CREATE TRIGGER audit_permissions_deleted AFTER DELETE ON public.worker_permissions REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION audit_permissions_deleted()'),
     ('trigger', 'public.worker_permissions.audit_permissions_inserted', 'CREATE TRIGGER audit_permissions_inserted AFTER INSERT ON public.worker_permissions REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION audit_permissions_inserted()'),
     ('trigger', 'public.worker_permissions.audit_permissions_updated', 'CREATE TRIGGER audit_permissions_updated AFTER UPDATE ON public.worker_permissions REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION audit_permissions_updated()'),

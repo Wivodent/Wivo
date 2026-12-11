@@ -16,7 +16,8 @@ union all
 select 'the snapshot when a step is added uses it',
        exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                 where n.nspname = 'public' and p.proname = 'job_stage_step_pay_snapshot'
-                  and p.prosrc like '%stage_pays_by_step(new)%')
+                  and (p.prosrc like '%stage_pays_by_step(new)%'
+                       or p.prosrc like '%stage_step_pay_now(new)%'))  -- sql/209 wraps it
 union all
 select 'its helpers are there (people, work types, held, refresh)',
        (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -54,11 +55,14 @@ select 'decided again when a step rate changes',
                   and not t.tgisinternal and t.tgenabled <> 'D'
                   and pg_get_triggerdef(t.oid) like '%AFTER INSERT OR DELETE OR UPDATE ON public.step_rate%')
 union all
-select 'every step not done and not held agrees with stage_pays_by_step',
+-- Only one way: from sql/209 on, a job paid by the old rules keeps its steps
+-- off although this rule would pay them (check-step-pay-old-jobs.sql checks
+-- both ways).
+select 'no step not done and not held pays by step without a clinic price or an own rate',
        not exists (select 1 from public.job_stage s
-                    where s.done_at is null
+                    where s.done_at is null and s.step_pay
                       and not public.stage_pay_held(s.id)
-                      and s.step_pay is distinct from public.stage_pays_by_step(s))
+                      and not public.stage_pays_by_step(s))
 union all
 select 'steps not done that pay by step: ' || count(*) filter (where s.step_pay)
        || ', of them by an own rate only: '
