@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 4004.
+-- Expected rows: 4007.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1300,6 +1300,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.job_stage_person_one_doer()', 'security definer, volatile, search_path=public, body md5 989a48e7aa751ce091b45de0cb882772'),
     ('function', 'public.job_stage_person_step_pay()', 'security definer, volatile, search_path=public, body md5 47c8fe721f05a32e869fb30ef95a85a2'),
     ('function', 'public.job_stage_plan(p_org uuid, p_template uuid, p_impression text, p_implants integer, p_method text, p_printed boolean, p_switches jsonb, p_orderer uuid)', 'security definer, stable, search_path=public, body md5 2bfa9ec6a113d7ebfed4abe31ece9b53'),
+    ('function', 'public.job_stage_start_takes()', 'security definer, volatile, search_path=public, body md5 3f7d391f0f7fc21c9571e3e954e75383'),
     ('function', 'public.job_stage_step_pay_recheck()', 'security definer, volatile, search_path=public, body md5 88d23be0d7e4006a8254fa585d11b0a3'),
     ('function', 'public.job_stage_step_pay_snapshot()', 'security definer, volatile, search_path=public, body md5 78017bc201128463751a299af2723f97'),
     ('function', 'public.job_thread(p_job uuid)', 'security definer, stable, search_path=public, body md5 cb23ed149de7e57f39f066a52ca22730'),
@@ -2109,6 +2110,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.job_stage_person_one_doer() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_person_step_pay() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_plan(p_org uuid, p_template uuid, p_impression text, p_implants integer, p_method text, p_printed boolean, p_switches jsonb, p_orderer uuid) to service_role', 'EXECUTE'),
+    ('grant', 'public.job_stage_start_takes() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_step_pay_recheck() to service_role', 'EXECUTE'),
     ('grant', 'public.job_stage_step_pay_snapshot() to service_role', 'EXECUTE'),
     ('grant', 'public.job_step_pay to authenticated', 'SELECT'),
@@ -3997,6 +3999,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_stage.client_flow_ready_notice', 'CREATE TRIGGER client_flow_ready_notice AFTER UPDATE OF done_at, skipped_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (old.skipped_at IS NULL) AND ((new.done_at IS NOT NULL) OR (new.skipped_at IS NOT NULL)))) EXECUTE FUNCTION client_flow_ready_notice()'),
     ('trigger', 'public.job_stage.job_stage_due_keep', 'CREATE TRIGGER job_stage_due_keep BEFORE INSERT OR UPDATE OF due_at ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_due_keep()'),
     ('trigger', 'public.job_stage.job_stage_pay_role', 'CREATE TRIGGER job_stage_pay_role BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_pay_role_from_template()'),
+    ('trigger', 'public.job_stage.job_stage_start_takes', 'CREATE TRIGGER job_stage_start_takes AFTER UPDATE OF started_at ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_start_takes()'),
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_recheck', 'CREATE TRIGGER job_stage_step_pay_recheck BEFORE UPDATE OF started_by, done_by, done_at, work_item_ids, stage_key ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_recheck()'),

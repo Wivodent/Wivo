@@ -155,6 +155,12 @@ by hand. 3-5 need the CSV.
   redo", but only for a remake made with 2.5.0 (it names the steps it
   redoes). Every remake at the cutover is older and pays as before: nothing
   for the engine or the preview to change.
+- **Saturday's sql/212 to 214** (one doer per step, free steps, starting a
+  free step takes it) change who becomes a step's doer from 2.5.0 on, for
+  new jobs and for steps started after them. The engine only reads a step's
+  people, starter and finisher as they stand, never adds a person or starts
+  a step, and a step that has two people from before keeps them and still
+  splits: nothing for the engine or the preview to change.
 - **Temporary objects only:** the engine makes temporary tables and
   functions (`pg_temp`). They are gone when the editor's connection closes
   and are never in `public`, which the schema checks read.

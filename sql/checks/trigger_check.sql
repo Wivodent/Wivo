@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 105.
+-- Expected rows: 106.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -51,6 +51,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_stage.client_flow_ready_notice', 'CREATE TRIGGER client_flow_ready_notice AFTER UPDATE OF done_at, skipped_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (old.skipped_at IS NULL) AND ((new.done_at IS NOT NULL) OR (new.skipped_at IS NOT NULL)))) EXECUTE FUNCTION client_flow_ready_notice()'),
     ('trigger', 'public.job_stage.job_stage_due_keep', 'CREATE TRIGGER job_stage_due_keep BEFORE INSERT OR UPDATE OF due_at ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_due_keep()'),
     ('trigger', 'public.job_stage.job_stage_pay_role', 'CREATE TRIGGER job_stage_pay_role BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_pay_role_from_template()'),
+    ('trigger', 'public.job_stage.job_stage_start_takes', 'CREATE TRIGGER job_stage_start_takes AFTER UPDATE OF started_at ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_start_takes()'),
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_recheck', 'CREATE TRIGGER job_stage_step_pay_recheck BEFORE UPDATE OF started_by, done_by, done_at, work_item_ids, stage_key ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_recheck()'),
