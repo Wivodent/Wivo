@@ -81,6 +81,14 @@ export interface JobCostsInput {
    * cost is a consumables line ("All-on-4 · Metal bar"). Absent: none.
    */
   options?: WorkOption[]
+  /**
+   * What the job pays its people, by step and by the old rules
+   * (lib/jobPayBreakdown payCostLines): the same lines as the job's pay card.
+   * Given, the technician and designer buckets are these lines (design lines
+   * to the designer, every other line to the technician) instead of the
+   * rules re-derived here. Absent: re-derived, as before.
+   */
+  pay?: { work: CostLine[]; design: CostLine[] }
 }
 
 export interface JobCosts {
@@ -272,8 +280,8 @@ export function jobCosts(input: JobCostsInput): JobCosts {
   }
 
   const categories: CostCategory[] = [
-    build('tehnik', techLines),
-    build('disainija', designLines),
+    build('tehnik', input.pay ? input.pay.work : techLines),
+    build('disainija', input.pay ? input.pay.design : designLines),
     build('materjal', matLines),
     build('tarvikud', consLines),
   ]

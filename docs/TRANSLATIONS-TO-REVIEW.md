@@ -7304,3 +7304,19 @@ Added 2026-12-10 (Dentiks 2.4.2 bug, fixed in 2.5.0): a step-by-step job dragged
 | workflow.moveStageNotOnJob | This job has no such step. To add it, open the job and press Edit flow. | Šim darbam nav šāda soļa. Lai to pievienotu, atveriet darbu un nospiediet „Rediģēt plūsmu”. | У этой работы нет такого шага. Чтобы добавить его, откройте работу и нажмите «Изменить поток». |
 | workflow.stageSwitchedOff | This stage is switched off for this job. To switch it on, open the job, press Edit flow and turn the step on. | Šis posms šim darbam ir izslēgts. Lai to ieslēgtu, atveriet darbu, nospiediet „Rediģēt plūsmu” un ieslēdziet soli. | Этот этап отключён для этой работы. Чтобы включить его, откройте работу, нажмите «Изменить поток» и включите шаг. |
 | workflow.openJob | Open job | Atvērt darbu | Открыть работу |
+
+### 4.138. A job's pay card (`jobPay.*`, 8; `payRates.movedToTable` changed)
+
+Added 2026-12-11 (test copy, job FUL-26-0140): the job page now lists everyone the job pays, by step and by the old rules, each line "expected" (not done yet, by today's rates) or "paid" (done), with a total per person and for the job. "Both pay" marks a rule and a step that pay one person for the same work. `jobDetail.technicianPay`, `jobDetail.designerPay` and `jobDetail.payProjectionNote` are gone (the old card). `payRates.movedToTable` is changed: a price added to the step table now also reaches open jobs.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| jobPay.title | Pay on this job | Atalgojums par šo darbu | Оплата по этой работе |
+| jobPay.expected | expected | gaidāms | ожидается |
+| jobPay.paid | paid | samaksāts | оплачено |
+| jobPay.bothPay | both pay | maksā abi | оплачиваются оба |
+| jobPay.bothPayHelp | Both pay: a rule and a step pay this person for the same work on this job. The payroll manager decides which to keep. | Maksā abi: noteikums un posms maksā šim darbiniekam par to pašu šajā darbā. Kuru paturēt, izlemj algu aprēķina atbildīgais. | Оплачиваются оба: правило и этап платят этому сотруднику за одно и то же в этой работе. Какой оставить, решает ответственный за оплату. |
+| jobPay.notAssigned | Not assigned yet | Vēl nav piešķirts | Ещё не назначено |
+| jobPay.jobTotal | Job total | Darbs kopā | Итого по работе |
+| jobPay.note | Expected: by today's rates, once the step or the job is done. Paid: earned when it was done. Revisions are paid separately. | Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Samaksāts: nopelnīts, kad tas tika pabeigts. Pārtaisījumi tiek apmaksāti atsevišķi. | Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Оплачено: заработано, когда было готово. Переделки оплачиваются отдельно. |
+| payRates.movedToTable | In the table now, for open jobs too (their steps not done yet). Their own rules still pay until you end them: until then both pay. | Tagad tabulā, arī atvērtajiem darbiem (to nepabeigtajiem posmiem). Viņu pašu noteikumi maksā, līdz tos izbeidzat: līdz tam maksā abi. | Теперь в таблице, и для открытых работ (их невыполненных этапов). Собственные правила платят, пока вы их не завершите: до тех пор оплачиваются оба. |

@@ -57,6 +57,8 @@ import { jobPaymentState } from '../../lib/jobPayments'
 import { jobMaterialDetail } from '../../lib/finance'
 import { usesCapsules } from '@shared/pricing/priceBook'
 import { jobCosts } from '../../lib/jobCosts'
+import { payCostLines } from '../../lib/jobPayBreakdown'
+import { useJobPayBreakdown } from '../../hooks/useJobPayBreakdown'
 import { CostBreakdown } from './CostBreakdown'
 import { usePlanJobs } from '../../hooks/useTreatmentPlans'
 import { MarkPaidDialog } from './MarkPaidDialog'
@@ -214,6 +216,16 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
   const { data: costWorkers = [] } = useClinicProfiles()
   const workerNameOf = (id: string | null | undefined): string =>
     (id ? costWorkers.find(w => w.id === id)?.full_name : '') || ''
+
+  // What the job pays its people, by step and by the old rules, as on the
+  // read view's pay card: the cost price's technician and designer lines.
+  // Everyone's only for a payroll manager; anyone else sees the rules
+  // re-derived from what they may read, as before.
+  const { can } = usePermissions()
+  const editPay = useJobPayBreakdown({ ...form, id: jobId ?? '' } as Job)
+  const payLines = can('payroll.manage')
+    ? payCostLines(editPay, id => (id ? workerNameOf(id) || '?' : t('jobPay.notAssigned')))
+    : undefined
 
   // Same reasoning as above: computed here, from the same function the
   // auto-price effect and the repricer call, rather than passed down.
@@ -384,6 +396,7 @@ function PricingBlock({ form, set, settings, smallCount, largeCount, prodPrice, 
           materialPrices: settings.materialPrices,
           workers: costWorkers,
           options: settings.tooValikud,
+          pay: payLines,
         })
         return (
           <CostBreakdown

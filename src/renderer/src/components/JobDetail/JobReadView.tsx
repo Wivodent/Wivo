@@ -30,6 +30,8 @@ import { ToothBadges } from '../ui/ToothBadges'
 import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
+import { useJobPayBreakdown } from '../../hooks/useJobPayBreakdown'
+import { payCostLines } from '../../lib/jobPayBreakdown'
 import { JobMouthMapButton } from './JobMouthMap'
 import { ReadyEstimateLine } from './ReadyEstimate'
 import { t } from '@/lib/i18n'
@@ -121,10 +123,14 @@ export function JobReadView({
   // Changing anything here is editing the job.
   const canEdit = can('jobs.write')
   const money = can('payments.read')
+  // What the job pays its people, by step and by the old rules: the pay card
+  // and the cost price below read the same lines.
+  const jobPay = useJobPayBreakdown(job)
   // The whole case, remakes included. `jobTotalCosts` runs `jobCosts` inside
   // itself, so the original's four categories and the case total come from one
   // call and cannot disagree about what the original cost.
   const total = jobTotalCosts({
+    pay: payCostLines(jobPay, id => (id ? staff.find(s => s.id === id)?.full_name || '?' : t('jobPay.notAssigned'))),
     job,
     rates,
     workTypes: settings.tooTuubid,
@@ -453,7 +459,7 @@ export function JobReadView({
           </Card>
 
           <div className="order-4 space-y-3">
-            <JobPayCard job={job} />
+            <JobPayCard pay={jobPay} />
             {/* The price and what has been paid: payments.read only (sql/102). The pay
                 card above stays: it shows only the viewer's own pay. */}
             {money && (

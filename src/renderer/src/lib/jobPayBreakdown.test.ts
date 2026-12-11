@@ -1,0 +1,202 @@
+/**
+ * The job's pay, person by person, by step and by the old rules (test copy,
+ * FUL-26-0140: a crown and a bridge, steps split between Testkasutaja and
+ * Tehnik; the job page showed nobody's pay).
+ */
+import './_domStub'
+import { describe, it, expect } from 'vitest'
+import type { Job } from '../types/job'
+import type { WorkType } from '../config/workTypes'
+import type { WorkerRate } from './earnings'
+import type { JobStage } from './jobStages'
+import type { StepPayLine, StepRate, StageKind } from '@shared/workflow/stepPay'
+import { jobPayBreakdown, payCostLines, expectedStepKey, type JobPayInput } from './jobPayBreakdown'
+import { jobCosts } from './jobCosts'
+
+const TYPES: WorkType[] = [{ nimi: 'Kroon', hex: '#3B82F6' }, { nimi: 'Sild', hex: '#10B981' }]
+const TECH = 'tehnik'
+const TESTER = 'testkasutaja'
+
+const rule = (over: Partial<WorkerRate>): WorkerRate => ({
+  id: 'r1', clinic_id: 'c', profile_id: TECH, applies_to: 'too', work_type: null, priority: 0,
+  kind: 'hammas', amount: 15, label: null, pay_revisions: false, auto_hours: false, hours_per_day: null,
+  work_days: '12345', active_from: null, active_to: null, note: null,
+  created_at: '2026-01-01', updated_at: '2026-01-01', ...over,
+} as WorkerRate)
+
+const job = (over: Partial<Job> = {}): Job => ({
+  id: 'job-1', job_code: 'FUL-26-0140', status: 'disain', kuupaev: '2026-12-01', patsient: 'X', patient_id: null,
+  customer_id: null, customer_ref: null, too: 'Kroon', materjal: null, masina: null, print_id: null, disain_id: null,
+  extra_costs: [], varv: null, hambad: '11,21,13,14,15', kirjeldus: null, valmis_aeg: null, valmis_kuupaev: null,
+  kiirtoo: false, delivery_status: 'labor', delivered_at: null,
+  work_items: [{ id: 'a', too: 'Kroon', hambad: '11,21' }, { id: 'b', too: 'Sild', hambad: '13,14,15' }],
+  revisions: [], markused: [], extras: [], hind: null, disain_hind: null, makstud: false, makse_kuupaev: null,
+  assigned_to: TECH, designed_by: TECH, created_at: '2026-12-01', updated_at: '2026-12-01', ...over,
+} as Job)
+
+const stage = (id: string, stageKey: string, over: Partial<JobStage> = {}): JobStage => ({
+  id, stageKey, position: 0, task: null, skipped: false, startedAt: null, startedBy: null,
+  doneAt: null, doneBy: null, people: [], itemIds: null, stepPay: true, ...over,
+})
+
+const R = (stageKey: string, amount: number, o: Partial<StepRate> = {}): StepRate =>
+  ({ stageKey, workType: null, profileId: null, unit: 'tooth', amount, ...o })
+
+const line = (o: Partial<StepPayLine>): StepPayLine => ({
+  id: 'l1', job_id: 'job-1', job_stage_id: 's-design', stage_key: 'disain', profile_id: TECH, round: 1,
+  unit: 'tooth', qty: 2, rate: 8, amount: 16, rush: 1, detail: { items: [{ too: 'Kroon', teeth: 2 }], people: 1 },
+  earned_on: '2026-12-05', source: 'auto', reason: null, voided_at: null, void_reason: null, reassigned_from: null,
+  created_at: '2026-12-05', job_code: 'FUL-26-0140', job_cancelled: false, frozen: false, ...o,
+})
+
+const kinds: Record<string, StageKind> = { disain: 'design', printimine: 'work', poleerimine: 'work', glasuur: 'work', valmis: 'work' }
+
+// Tehnik's old rules: 15 EUR/tooth on all work, 10 EUR/tooth design.
+const RULES = [rule({}), rule({ id: 'r2', applies_to: 'disain', amount: 10 })]
+// Only design on a crown is a clinic price; the rest are own rates.
+const STEP_RATES = [
+  R('disain', 8, { workType: 'Kroon' }),
+  R('printimine', 5, { profileId: TESTER }),
+  R('poleerimine', 2, { profileId: TESTER }),
+  R('glasuur', 3, { profileId: TECH }),
+]
+const STAGES = [
+  stage('s-design', 'disain', { people: [TECH], itemIds: ['a', 'b'] }),
+  stage('s-print', 'printimine', { people: [TESTER] }),
+  stage('s-polish', 'poleerimine', { people: [TESTER] }),
+  stage('s-glaze', 'glasuur', { people: [TECH] }),
+  stage('s-done', 'valmis', { stepPay: false }),
+]
+
+const input = (o: Partial<JobPayInput> = {}): JobPayInput => ({
+  job: job(), rates: RULES, types: TYPES, doneStageKey: 'valmis', today: '2026-12-11',
+  workers: [{ id: TECH }, { id: TESTER }], stages: STAGES, stepRates: STEP_RATES, stepLines: [],
+  stageKind: k => kinds[k] ?? 'work', ...o,
+})
+
+const summary = (b: ReturnType<typeof jobPayBreakdown>) => Object.fromEntries(b.people.map(p => [
+  p.profileId ?? '-', p.lines.map(l => [l.source, l.stageKey ?? l.key.split(':')[0], l.status, l.amount, l.bothPay]),
+]))
+
+describe('jobPayBreakdown: FUL-26-0140', () => {
+  it('nothing done yet: every person, every step and old rule, expected by today\'s rates', () => {
+    const b = jobPayBreakdown(input())
+    expect(summary(b)).toEqual({
+      // Tehnik: 15 x 5 teeth and 10 x 5 by the rules; the design step's clinic
+      // 8 x 2 (crown only) and their own glazing 3 x 5 by step. Rule and step
+      // both pay them for the same work: said on each.
+      [TECH]: [
+        ['rule', 'job', 'expected', 75, true],
+        ['rule', 'design', 'expected', 50, true],
+        ['step', 'disain', 'expected', 16, true],
+        ['step', 'glasuur', 'expected', 15, true],
+      ],
+      // Testkasutaja: own rates on steps with no clinic price, 5 x 5 and 2 x 5.
+      [TESTER]: [
+        ['step', 'printimine', 'expected', 25, false],
+        ['step', 'poleerimine', 'expected', 10, false],
+      ],
+    })
+    expect(b.people.map(p => [p.profileId, p.total, p.paid, p.expected])).toEqual([
+      [TECH, 156, 0, 156], [TESTER, 35, 0, 35],
+    ])
+    expect(b.total).toBe(191)
+    expect(b.bothPay).toBe(true)
+  })
+
+  it('a done step shows its line as paid (the database\'s amount), and is not expected again; a voided line is not there', () => {
+    const b = jobPayBreakdown(input({
+      stages: STAGES.map(s => (s.id === 's-design' ? { ...s, doneAt: '2026-12-05T10:00:00Z', doneBy: TECH } : s)),
+      stepLines: [line({}), line({ id: 'l0', amount: 99, voided_at: '2026-12-05T11:00:00Z' }), line({ id: 'x', job_id: 'other' })],
+    }))
+    const tech = b.people.find(p => p.profileId === TECH)!
+    expect(tech.lines.filter(l => l.stageKey === 'disain').map(l => [l.key, l.status, l.amount])).toEqual([['step:l1', 'paid', 16]])
+    expect([tech.paid, tech.expected, tech.total]).toEqual([16, 140, 156])
+  })
+
+  it('a done job: its rule lines are paid', () => {
+    const b = jobPayBreakdown(input({ job: job({ status: 'valmis', valmis_kuupaev: '2026-12-09' }) }))
+    const tech = b.people.find(p => p.profileId === TECH)!
+    expect(tech.lines.filter(l => l.source === 'rule').map(l => l.status)).toEqual(['paid', 'paid'])
+  })
+
+  it('a step nobody is on yet: the clinic\'s rate, for nobody in particular; who started it is paid', () => {
+    const b = jobPayBreakdown(input({
+      stages: [stage('s-design', 'disain'), stage('s-glaze', 'glasuur', { startedBy: TECH })],
+      rates: [],
+    }))
+    expect(summary(b)).toEqual({
+      '-': [['step', 'disain', 'expected', 16, false]],
+      [TECH]: [['step', 'glasuur', 'expected', 15, false]],
+    })
+    expect(b.people.find(p => p.profileId === null)!.lines[0].key).toBe(expectedStepKey('s-design', null))
+  })
+
+  it('a step that does not pay by step, a skipped one, the done stage: nothing expected', () => {
+    const b = jobPayBreakdown(input({
+      rates: [],
+      stages: [
+        stage('s-print', 'printimine', { people: [TESTER], stepPay: false }),
+        stage('s-polish', 'poleerimine', { people: [TESTER], skipped: true }),
+        stage('s-done', 'valmis', { people: [TECH] }),
+      ],
+      stepRates: [...STEP_RATES, R('valmis', 9)],
+    }))
+    expect(b.people).toEqual([])
+    expect(b.total).toBe(0)
+  })
+
+  it('rush and a split, as make_step_pay: in whole cents, the leftover cent to the first id', () => {
+    const b = jobPayBreakdown(input({
+      job: job({ kiirtoo: true }), rates: [],
+      workers: [{ id: TECH, kiirtoo_kordaja: 1.5 }, { id: TESTER }],
+      stages: [stage('s-glaze', 'glasuur', { people: [TECH] }), stage('s-print', 'printimine', { people: [TESTER, 'a-third', TECH] })],
+      stepRates: [R('glasuur', 3, { profileId: TECH }), R('printimine', 10, { unit: 'job' })],
+    }))
+    expect(summary(b)).toEqual({
+      [TECH]: [['step', 'glasuur', 'expected', 22.5, false], ['step', 'printimine', 'expected', 5, false]],
+      'a-third': [['step', 'printimine', 'expected', 3.34, false]],
+      [TESTER]: [['step', 'printimine', 'expected', 3.33, false]],
+    })
+  })
+
+  it('both pay only where both really pay', () => {
+    // Their own 0 on glazing: the step pays them nothing, so no line and no "both pay".
+    // A design rule and a work step: different work.
+    const b = jobPayBreakdown(input({
+      rates: [rule({ id: 'r2', applies_to: 'disain', amount: 10 })],
+      stages: [stage('s-glaze', 'glasuur', { people: [TECH] }), stage('s-print', 'printimine', { people: [TECH] })],
+      stepRates: [R('glasuur', 0, { profileId: TECH }), R('glasuur', 6), R('printimine', 5)],
+    }))
+    expect(summary(b)).toEqual({
+      [TECH]: [['rule', 'design', 'expected', 50, false], ['step', 'printimine', 'expected', 25, false]],
+    })
+    expect(b.bothPay).toBe(false)
+  })
+})
+
+describe('the cost price reads the same lines', () => {
+  const costInput = {
+    job: job(), rates: RULES, workTypes: TYPES, materialCosts: {}, materialPrices: {},
+    workers: [{ id: TECH, full_name: 'Tehnik' }, { id: TESTER, full_name: 'Testkasutaja' }], on: '2026-12-11',
+  }
+
+  it('technician and designer buckets are the pay card\'s lines, and the total includes them', () => {
+    const b = jobPayBreakdown(input())
+    const pay = payCostLines(b, id => (id === TECH ? 'Tehnik' : id === TESTER ? 'Testkasutaja' : '-'))
+    const c = jobCosts({ ...costInput, pay })
+    const cat = (k: string) => c.categories.find(x => x.key === k)!
+    // Design: the rule's 50 and the design step's 16. Everything else: 75 + 15 + 25 + 10.
+    expect(cat('disainija').amount).toBe(66)
+    expect(cat('tehnik').amount).toBe(125)
+    expect(cat('tehnik').amount + cat('disainija').amount).toBe(b.total)
+    expect(cat('tehnik').lines.map(l => l.label)).toContain('printimine · Kroon + Sild (Testkasutaja)')
+    expect(c.total).toBe(191)
+  })
+
+  it('without the pay lines: the rules re-derived, as before (no step pay)', () => {
+    const c = jobCosts(costInput)
+    expect(c.categories.find(x => x.key === 'tehnik')!.amount).toBe(75)
+    expect(c.categories.find(x => x.key === 'disainija')!.amount).toBe(50)
+  })
+})
