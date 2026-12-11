@@ -7350,3 +7350,16 @@ Added 2026-12-11 (2.5.0): a remake is either the lab's own cost, never on an inv
 | jobDetail.revisionNeedsClientPrice | Enter the client price. | Ievadiet cenu klientam. | Укажите цену для клиента. |
 | jobDetail.revisionChargedToClient | Charged to the client | Iekļauts klienta rēķinā | Выставлено клиенту |
 | jobDetail.revisionsChargedToClient | Remakes charged to the client | Klienta rēķinā iekļautie pārtaisījumi | Переделки, выставленные клиенту |
+
+### 4.141. Pay again on redo, and a remake's pay on the job (`payRates.*`, 3 new, 2 changed; `jobPay.note` changed)
+
+Added 2026-12-11 (2.5.0): a remake's redone steps are paid by each step's "Pay again on redo" setting, which Pay rates now says in words beside each box ("pays again" / "free") with a line explaining it. The job's pay card now lists a remake's pay lines too. The setting's name must read the same in `payRates.redoPays` and inside `payRates.redoHelp` and `jobPay.note`.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| payRates.redoPays (changed) | Pay again on redo | Maksāt par atkārtojumu | Оплачивать повтор |
+| payRates.redoFor (changed) | Pay {step} again when it is done again: the job went back, or a remake redoes it | Maksāt par posmu {step} vēlreiz, ja tas tiek veikts atkārtoti: darbs tika atgriezts vai pārtaisījums to veic no jauna | Оплачивать этап {step} повторно, если он выполнен снова: работа вернулась или переделка выполняет его заново |
+| jobPay.note (changed) | Expected: by today's rates, once the step or the job is done. Paid: earned when it was done. A remake's lines are named with it: its pay by the rules once it is finished, its redone steps by each step's "Pay again on redo". | Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Samaksāts: nopelnīts, kad tas tika pabeigts. Pārtaisījuma rindas ir apzīmētas ar to: tā samaksa pēc noteikumiem, kad tas ir pabeigts, un atkārtoti veiktie posmi pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Оплачено: заработано, когда было готово. Строки переделки помечены ею: её оплата по правилам, когда она готова, и повторно выполненные этапы по настройке этапа «Оплачивать повтор». |
+| payRates.redoOn | pays again | maksā vēlreiz | оплачивается снова |
+| payRates.redoOff | free | bez maksas | бесплатно |
+| payRates.redoHelp | Pay again on redo: when a step is done again (the job went back, or a remake starts again before it), the person who does it is paid for it again. Off: done again without pay. | Maksāt par atkārtojumu: ja posms tiek veikts vēlreiz (darbs tika atgriezts vai pārtaisījums sākas pirms tā), tā veicējs saņem samaksu par to vēlreiz. Izslēgts: atkārtojums bez samaksas. | Оплачивать повтор: когда этап выполняется снова (работа вернулась или переделка начинается до него), исполнитель получает оплату за него ещё раз. Выключено: повтор без оплаты. |

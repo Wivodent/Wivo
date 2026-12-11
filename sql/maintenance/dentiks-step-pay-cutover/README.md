@@ -151,6 +151,10 @@ by hand. 3-5 need the CSV.
   cutover, so it was not switched). Add it in Pay if it happens.
 - **Revisions are not compared** (a NOTE lists any done in December). They
   are paid as today unless the rule that pays them ends.
+- **Saturday's sql/211** pays a remake's redone steps by "Pay again on
+  redo", but only for a remake made with 2.5.0 (it names the steps it
+  redoes). Every remake at the cutover is older and pays as before: nothing
+  for the engine or the preview to change.
 - **Temporary objects only:** the engine makes temporary tables and
   functions (`pg_temp`). They are gone when the editor's connection closes
   and are never in `public`, which the schema checks read.

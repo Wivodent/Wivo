@@ -27,7 +27,7 @@
 -- (security, volatility, settings, a fingerprint of the body) and the grants
 -- to anon, authenticated, service_role and PUBLIC on tables, columns and
 -- functions, and the tables in the realtime publication supabase_realtime.
--- Expected rows: 3966.
+-- Expected rows: 3973.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -1316,6 +1316,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.lock_anon_functions()', 'security invoker, volatile, search_path=public, body md5 249267a0d7f35b2493c5377bddcbbc9a'),
     ('function', 'public.log_job_view(p_job uuid)', 'security definer, volatile, search_path=public, body md5 9207357a79769a4e50f22c0219a0d1c8'),
     ('function', 'public.log_password_unlock(p_plan uuid, p_why text)', 'security definer, volatile, search_path=public, body md5 f68dccbb660ae1458245f6440661c7fd'),
+    ('function', 'public.make_revision_step_pay(p_job uuid, p_rev jsonb, p_from text, p_to text)', 'security definer, volatile, search_path=public, body md5 4f39b6c4699ae0fdc73e42b955b8f70e'),
     ('function', 'public.make_step_pay(p_stage uuid)', 'security definer, volatile, search_path=public, body md5 76db80af9166fb47fc38dc6f81684fc3'),
     ('function', 'public.mark_bug_reports_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 bd294034918ec5ef63b3e6af04092072'),
     ('function', 'public.mark_client_notifications_emailed(p_ids uuid[])', 'security definer, volatile, search_path=public, body md5 9d7cd4c971f6f40f8b7bd8c0e35ccda0'),
@@ -1391,6 +1392,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.on_clinic_default_template()', 'security definer, volatile, search_path=public, body md5 7e3b7d19a9221f847f152e715063d9fe'),
     ('function', 'public.on_file_added_notify()', 'security definer, volatile, search_path=public, body md5 12a19139096778d04e3b7e99ffc22489'),
     ('function', 'public.on_job_created_stages()', 'security definer, volatile, search_path=public, body md5 8fdf3d2667153eaab1898bc5e572d4af'),
+    ('function', 'public.on_job_revisions_step_pay()', 'security definer, volatile, search_path=public, body md5 26535456fe77e65bfee4fcd771d38cad'),
     ('function', 'public.on_job_share_notify()', 'security definer, volatile, search_path=public, body md5 568a52c6987ddb7ec5a5245f938c84f5'),
     ('function', 'public.on_job_stage(p_job uuid)', 'security definer, stable, search_path=public, body md5 538f4276171a3d16bda3cc6faf743863'),
     ('function', 'public.on_job_stage_done_pay()', 'security definer, volatile, search_path=public, body md5 fc5072ced9413f4fe8e57f21e6830b67'),
@@ -1506,6 +1508,7 @@ with expected(kind, key, def) as (values
     ('function', 'public.restore_job(p_job uuid)', 'security definer, volatile, search_path=public, body md5 6e76f0e9c785bf460e4efe011f0c498a'),
     ('function', 'public.return_stock(p_item uuid, p_qty integer, p_reason text)', 'security definer, volatile, search_path=public, body md5 3214d694aba554847f5a96682d23ed13'),
     ('function', 'public.revision_charged(p_rev jsonb)', 'security invoker, immutable, search_path=public, body md5 60b38dce8c7793b3290f9df6f42f43aa'),
+    ('function', 'public.revision_step_pay_amount(p_org uuid, p_stage text, p_items jsonb, p_profile uuid)', 'security definer, stable, search_path=public, body md5 76306a19188f0b0a252a72565f170cd3'),
     ('function', 'public.save_job_flow(p_job uuid, p_nodes jsonb)', 'security definer, volatile, search_path=public, body md5 be4b17e99cda54f98ab27383b40a56a3'),
     ('function', 'public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text)', 'security definer, volatile, search_path=public, body md5 80cb15daf71cf8c5188fb59aedcdb9f7'),
     ('function', 'public.save_rating(p_org uuid, p_job uuid, p_direction text, p_rater_profile uuid, p_rater_client uuid, p_ratee_profile uuid, p_ratee_client uuid, p_score integer, p_comment text)', 'security definer, volatile, search_path=public, body md5 af496ad84dc3fbac77eed8e36ac782cd'),
@@ -2126,6 +2129,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.log_password_unlock(p_plan uuid, p_why text) to service_role', 'EXECUTE'),
     ('grant', 'public.mail_quota_hit to authenticated', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
     ('grant', 'public.mail_quota_hit to service_role', 'DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE'),
+    ('grant', 'public.make_revision_step_pay(p_job uuid, p_rev jsonb, p_from text, p_to text) to service_role', 'EXECUTE'),
     ('grant', 'public.make_step_pay(p_stage uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.mark_bug_reports_emailed(p_ids uuid[]) to service_role', 'EXECUTE'),
     ('grant', 'public.mark_client_notifications_emailed(p_ids uuid[]) to service_role', 'EXECUTE'),
@@ -2247,6 +2251,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.on_file_added_notify() to authenticated', 'EXECUTE'),
     ('grant', 'public.on_file_added_notify() to service_role', 'EXECUTE'),
     ('grant', 'public.on_job_created_stages() to service_role', 'EXECUTE'),
+    ('grant', 'public.on_job_revisions_step_pay() to service_role', 'EXECUTE'),
     ('grant', 'public.on_job_share_notify() to PUBLIC', 'EXECUTE'),
     ('grant', 'public.on_job_share_notify() to anon', 'EXECUTE'),
     ('grant', 'public.on_job_share_notify() to authenticated', 'EXECUTE'),
@@ -2501,6 +2506,7 @@ with expected(kind, key, def) as (values
     ('grant', 'public.return_stock(p_item uuid, p_qty integer, p_reason text) to authenticated', 'EXECUTE'),
     ('grant', 'public.return_stock(p_item uuid, p_qty integer, p_reason text) to service_role', 'EXECUTE'),
     ('grant', 'public.revision_charged(p_rev jsonb) to service_role', 'EXECUTE'),
+    ('grant', 'public.revision_step_pay_amount(p_org uuid, p_stage text, p_items jsonb, p_profile uuid) to service_role', 'EXECUTE'),
     ('grant', 'public.save_job_flow(p_job uuid, p_nodes jsonb) to authenticated', 'EXECUTE'),
     ('grant', 'public.save_job_flow(p_job uuid, p_nodes jsonb) to service_role', 'EXECUTE'),
     ('grant', 'public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text) to authenticated', 'EXECUTE'),
@@ -3982,6 +3988,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.jobs.jobs_auto_invoice', 'CREATE TRIGGER jobs_auto_invoice AFTER UPDATE OF received_at, fitted_at ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_auto_invoice()'),
     ('trigger', 'public.jobs.jobs_claim_reference', 'CREATE TRIGGER jobs_claim_reference BEFORE INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_claim_reference()'),
     ('trigger', 'public.jobs.jobs_delivery_guard', 'CREATE TRIGGER jobs_delivery_guard BEFORE INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_delivery_guard()'),
+    ('trigger', 'public.jobs.jobs_revision_step_pay', 'CREATE TRIGGER jobs_revision_step_pay AFTER UPDATE OF revisions ON public.jobs FOR EACH ROW WHEN ((old.revisions IS DISTINCT FROM new.revisions)) EXECUTE FUNCTION on_job_revisions_step_pay()'),
     ('trigger', 'public.jobs.jobs_shift_step_dues', 'CREATE TRIGGER jobs_shift_step_dues AFTER UPDATE OF valmis_aeg ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_shift_step_dues()'),
     ('trigger', 'public.jobs.jobs_updated_at', 'CREATE TRIGGER jobs_updated_at BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION set_updated_at()'),
     ('trigger', 'public.jobs.notify_job_option_doers', 'CREATE TRIGGER notify_job_option_doers AFTER INSERT OR UPDATE OF work_items ON public.jobs FOR EACH ROW EXECUTE FUNCTION notify_job_option_doers()'),

@@ -88,7 +88,7 @@ export interface JobCostsInput {
    * to the designer, every other line to the technician) instead of the
    * rules re-derived here. Absent: re-derived, as before.
    */
-  pay?: { work: CostLine[]; design: CostLine[] }
+  pay?: { work: CostLine[]; design: CostLine[]; revisions?: Record<string, number> }
 }
 
 export interface JobCosts {
@@ -412,6 +412,10 @@ export function jobTotalCosts(input: JobTotalInput): JobTotal {
         if (!l.revision_id) continue
         labourOf.set(l.revision_id, (labourOf.get(l.revision_id) ?? 0) + l.amount)
       }
+    }
+    // Its redone steps' step lines (sql/211), from the job's pay card.
+    for (const [id, amount] of Object.entries(input.pay?.revisions ?? {})) {
+      labourOf.set(id, (labourOf.get(id) ?? 0) + amount)
     }
   }
 

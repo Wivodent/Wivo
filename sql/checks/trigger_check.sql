@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 102.
+-- Expected rows: 103.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -71,6 +71,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.jobs.jobs_auto_invoice', 'CREATE TRIGGER jobs_auto_invoice AFTER UPDATE OF received_at, fitted_at ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_auto_invoice()'),
     ('trigger', 'public.jobs.jobs_claim_reference', 'CREATE TRIGGER jobs_claim_reference BEFORE INSERT ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_claim_reference()'),
     ('trigger', 'public.jobs.jobs_delivery_guard', 'CREATE TRIGGER jobs_delivery_guard BEFORE INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_delivery_guard()'),
+    ('trigger', 'public.jobs.jobs_revision_step_pay', 'CREATE TRIGGER jobs_revision_step_pay AFTER UPDATE OF revisions ON public.jobs FOR EACH ROW WHEN ((old.revisions IS DISTINCT FROM new.revisions)) EXECUTE FUNCTION on_job_revisions_step_pay()'),
     ('trigger', 'public.jobs.jobs_shift_step_dues', 'CREATE TRIGGER jobs_shift_step_dues AFTER UPDATE OF valmis_aeg ON public.jobs FOR EACH ROW EXECUTE FUNCTION jobs_shift_step_dues()'),
     ('trigger', 'public.jobs.jobs_updated_at', 'CREATE TRIGGER jobs_updated_at BEFORE UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION set_updated_at()'),
     ('trigger', 'public.jobs.notify_job_option_doers', 'CREATE TRIGGER notify_job_option_doers AFTER INSERT OR UPDATE OF work_items ON public.jobs FOR EACH ROW EXECUTE FUNCTION notify_job_option_doers()'),

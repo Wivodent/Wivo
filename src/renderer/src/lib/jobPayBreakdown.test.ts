@@ -11,7 +11,7 @@ import type { WorkerRate } from './earnings'
 import type { JobStage } from './jobStages'
 import type { StepPayLine, StepRate, StageKind } from '@shared/workflow/stepPay'
 import { jobPayBreakdown, payCostLines, expectedStepKey, type JobPayInput } from './jobPayBreakdown'
-import { jobCosts } from './jobCosts'
+import { jobCosts, jobTotalCosts } from './jobCosts'
 
 const TYPES: WorkType[] = [{ nimi: 'Kroon', hex: '#3B82F6' }, { nimi: 'Sild', hex: '#10B981' }]
 const TECH = 'tehnik'
@@ -198,5 +198,36 @@ describe('the cost price reads the same lines', () => {
     const c = jobCosts(costInput)
     expect(c.categories.find(x => x.key === 'tehnik')!.amount).toBe(75)
     expect(c.categories.find(x => x.key === 'disainija')!.amount).toBe(50)
+  })
+})
+
+describe('a remake\'s pay on the job (2.5.0, sql/211)', () => {
+  const REV = { id: 'rv1', ts: '2026-12-10T10:00:00Z', note: 'chipped', status: 'poleerimine', redo_steps: ['printimine', 'poleerimine'] }
+  const redo = line({
+    id: 'l-redo', job_stage_id: 's-print', stage_key: 'printimine', profile_id: TESTER, amount: 10, round: 2,
+    detail: { items: [{ too: 'Kroon', teeth: 1 }], people: 1, revision: 'rv1', redo: true }, earned_on: '2026-12-11',
+  })
+  const costInput = {
+    rates: RULES, workTypes: TYPES, materialCosts: {}, materialPrices: {},
+    workers: [{ id: TECH, full_name: 'Tehnik' }, { id: TESTER, full_name: 'Testkasutaja' }], on: '2026-12-11',
+  }
+
+  it('a redone step\'s line is on the card, paid, named with the remake; the job\'s own step is still its own', () => {
+    const b = jobPayBreakdown(input({ job: job({ revisions: [REV] as Job['revisions'] }), stepLines: [redo] }))
+    const tester = b.people.find(p => p.profileId === TESTER)!
+    const l = tester.lines.find(x => x.key === 'step:l-redo')!
+    expect(l).toMatchObject({ source: 'step', status: 'paid', revisionId: 'rv1', amount: 10, stageKey: 'printimine', bothPay: false })
+    expect(l.description).toMatch(/#1$/)
+    expect(tester.lines.some(x => x.stageKey === 'printimine' && x.status === 'expected' && x.revisionId === null)).toBe(true)
+  })
+
+  it('the cost price counts it as the remake\'s labour, never as the job\'s own work', () => {
+    const j = job({ revisions: [REV] as Job['revisions'] })
+    const b = jobPayBreakdown(input({ job: j, stepLines: [redo] }))
+    const pay = payCostLines(b, () => 'x')
+    expect(pay.revisions).toEqual({ rv1: 10 })
+    expect(pay.work.some(w => w.label.includes('#1'))).toBe(false)
+    const total = jobTotalCosts({ ...costInput, job: j, doneStageKey: 'valmis', pay })
+    expect(total.revisions[0].labour).toBe(10)
   })
 })

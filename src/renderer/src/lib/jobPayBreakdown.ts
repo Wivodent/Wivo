@@ -4,9 +4,11 @@
  * pay was involved).
  *
  * - Rule lines come from the pay engine itself (calculateEarnings), asked
- *   about this job only, as if it were done today when it is not. Remakes are
- *   not here: each is paid when it is finished (the cost price adds them on
- *   its own, lib/jobCosts jobTotalCosts).
+ *   about this job only, as if it were done today when it is not.
+ * - A remake's lines (2.5.0): its pay by the old rules once it is finished,
+ *   and its redone steps' step lines (sql/211), all "paid" and marked with
+ *   the remake (`revisionId`). The cost price counts them as the remake's
+ *   (lib/jobCosts jobTotalCosts), never as the job's own work.
  * - Step lines of done steps are the database's own (job_step_pay, read by
  *   my_step_pay_lines): "paid".
  * - Steps not done yet that pay by step (job_stage.step_pay, sql/208): what
@@ -47,6 +49,8 @@ export interface JobPayLine {
   bothPay: boolean
   /** The step of a step line. */
   stageKey: string | null
+  /** The remake the line pays for; null: the job itself. */
+  revisionId: string | null
 }
 
 export interface JobPayPerson {
@@ -93,8 +97,8 @@ export const expectedStepKey = (stageId: string, profileId: string | null): stri
 /** What a rule line pays for, from its key (lib/earnings keys). */
 function ruleKind(key: string, rates: readonly WorkerRate[]): JobPayKind {
   const [family, ruleId] = key.split(':')
-  if (family === 'design') return 'design'
-  if (family === 'mudel') return 'model'
+  if (family === 'design' || family === 'revdesign') return 'design'
+  if (family === 'mudel' || family === 'revmudel') return 'model'
   if (family === 'extra' || family === 'option') {
     const scope = rates.find(r => r.id === ruleId)?.applies_to ?? 'too'
     return scope === 'disain' ? 'design' : scope === 'mudel' ? 'model' : 'work'
@@ -127,19 +131,21 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
       profileId, rates, jobs: [asDone], hours: [], types, ...ALL_TIME, doneStageKey,
       includeMonthly: false, rushMultiplier: workers.find(w => w.id === profileId)?.kiirtoo_kordaja ?? 1,
       lang, stepLines: jobLines.filter(l => l.profile_id === profileId), stageLabel,
-    }).filter(l => l.job_id === job.id && l.revision_id === null && l.amount > 0)
+    }).filter(l => l.job_id === job.id && l.amount > 0)
     for (const l of lines) {
       const step = jobLines.find(s => stepLineKey(s) === l.key)
       if (step) stageOfKey.set(l.key, step.stage_key)
       add(profileId, l, {
         key: l.key,
         source: step ? 'step' : 'rule',
-        status: step || done ? 'paid' : 'expected',
+        // A remake's line exists only once it is paid: finished, or its step redone.
+        status: step || done || l.revision_id ? 'paid' : 'expected',
         kind: step ? stageKind(step.stage_key) : ruleKind(l.key, rates),
         description: l.description,
         amount: l.amount,
         bothPay: false,
         stageKey: step?.stage_key ?? null,
+        revisionId: l.revision_id,
       })
     }
   }
@@ -172,7 +178,7 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
       }
       add(who, line, {
         key, source: 'step', status: 'expected', kind: stageKind(s.stageKey),
-        description: line.description, amount, bothPay: false, stageKey: s.stageKey,
+        description: line.description, amount, bothPay: false, stageKey: s.stageKey, revisionId: null,
       })
     })
   }
@@ -200,18 +206,27 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
   }
 }
 
-/** The breakdown's lines for the cost price: design and the rest, each line with whose it is. */
+/**
+ * The breakdown's lines for the cost price: design and the rest of the job's
+ * own work, each line with whose it is; and per remake what its redone steps
+ * paid (the cost price counts a remake's lines by the old rules itself).
+ */
 export function payCostLines(
   pay: JobPayBreakdown, nameOf: (profileId: string | null) => string,
-): { work: { label: string; amount: number }[]; design: { label: string; amount: number }[] } {
+): { work: { label: string; amount: number }[]; design: { label: string; amount: number }[]; revisions: Record<string, number> } {
   const work: { label: string; amount: number }[] = []
   const design: { label: string; amount: number }[] = []
+  const revisions: Record<string, number> = {}
   for (const p of pay.people) {
     for (const l of p.lines) {
+      if (l.revisionId) {
+        if (l.source === 'step') revisions[l.revisionId] = round2((revisions[l.revisionId] ?? 0) + l.amount)
+        continue
+      }
       const line = { label: `${l.description} (${nameOf(p.profileId)})`, amount: l.amount }
       if (l.kind === 'design') design.push(line)
       else work.push(line)
     }
   }
-  return { work, design }
+  return { work, design, revisions }
 }

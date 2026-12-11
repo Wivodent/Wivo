@@ -138,7 +138,8 @@ export interface StepPayLine {
   rate: number
   amount: number
   rush: number
-  detail: { items?: { too?: string; teeth?: number }[]; job_code?: string; people?: number } | null
+  /** `revision`: the remake whose redone step this pays (sql/211), with `redo: true`. */
+  detail: { items?: { too?: string; teeth?: number }[]; job_code?: string; people?: number; revision?: string; redo?: boolean } | null
   earned_on: string
   source: 'auto' | 'manual'
   reason: string | null

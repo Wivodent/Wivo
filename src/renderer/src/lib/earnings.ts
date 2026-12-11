@@ -1073,11 +1073,14 @@ export function calculateEarnings(ctx: EarningsContext): EarningLine[] {
     if (!inPeriod(s.earned_on)) continue
     const key = stepLineKey(s)
     if (alreadyPaid.has(key)) continue
+    // A remake's redone step (sql/211): the remake's line, named as one.
+    const revisionId = s.detail?.revision ?? null
+    const revN = revisionId ? (jobs.find(j => j.id === s.job_id)?.revisions ?? []).findIndex(r => r.id === revisionId) + 1 : 0
     lines.push({
       key,
-      job_id: s.job_id, revision_id: null, work_hours_id: null,
+      job_id: s.job_id, revision_id: revisionId, work_hours_id: null,
       kind: s.unit === 'tooth' ? 'hammas' : 'too',
-      description: stepLineDescription(s, stageLabel, L),
+      description: stepLineDescription(s, stageLabel, L) + (revN > 0 ? ` · ${L('payLine.revision', { n: revN })}` : ''),
       qty: s.qty, rate: s.rate, amount: s.amount, earned_on: s.earned_on,
     })
   }
