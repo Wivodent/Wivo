@@ -54,7 +54,8 @@ insert into cut_step_price (step, work_type, amount, unit) values
 
 -- --- 2. One person's exceptions to the table ---
 insert into cut_personal (person, step, work_type, amount, unit) values
-  ('Tomas', 'Polishing', null, 25, 'tooth');
+  ('Tomas', 'Polishing', null, 25, 'tooth'),
+  ('Tomas', 'Cleaning', null, 4, 'tooth');   -- no clinic price: his own rate alone pays (sql/208)
 
 -- --- 3. The old worker rules, and what happens to each ---
 insert into cut_old_rule (person, shown_as, unit, amount, work_type, applies, action, step) values

@@ -243,8 +243,10 @@ describe("Dentiks's step pay cutover, on a database at sql/169", () => {
     const jobRow = (person: string, code: string) => rows('JOB').find(r => r.person === person && r.job === code)
 
     // D-502, done 5 Dec: Tomas's 12 % (of 395) ends; his polishing, by the
-    // done mark only, is 3 x 25 (his own rate); Dana's design rule ends.
-    expect(jobRow('Tomas Testcrown', 'D-502')).toMatchObject({ today: '47.40', after: '75.00' })
+    // done mark only, is 3 x 25 (his own rate), and his cleaning 3 x 4: his
+    // own rate on a step with no clinic price pays too (sql/208); Dana's
+    // design rule ends.
+    expect(jobRow('Tomas Testcrown', 'D-502')).toMatchObject({ today: '47.40', after: '87.00' })
     expect(jobRow('Dana Pixelmock', 'D-502')).toMatchObject({ today: '63.00', after: '0' })
     // D-503: no completion date, due 28 Nov: today November's; after, its last
     // step's day (3 Dec, Riga), so December's: the metal bar rule is kept
@@ -275,9 +277,14 @@ describe("Dentiks's step pay cutover, on a database at sql/169", () => {
     expect(rows('EARLIER').find(r => r.person === 'Dana Pixelmock' && r.job === '2026-11')?.detail).toMatch(/D-502/)
     expect(rows('EARLIER').find(r => r.person === 'Tomas Testcrown')?.detail).toMatch(/already has a payout/)
     expect(rows('GUESS').map(r => [r.job, r.step])).toContainEqual(['D-502', 'Polishing'])
+    expect(rows('GUESS').map(r => [r.job, r.step, r.after])).toContainEqual(['D-502', 'Cleaning', '12.00'])
     expect(rows('NO MARK').map(r => [r.job, r.step])).toContainEqual(['D-502', 'Staining'])
     expect(rows('DATE').find(r => r.job === 'D-503')?.detail).toMatch(/completion date 2026-12-03.*moves from 2026-11 to 2026-12.*paid by step/)
     expect(rows('HELD').map(r => r.job)).toContain('D-505')
+    // D-505 stays on the old rules; its printing, never marked done, has a
+    // clinic price: Saturday's sql/208 sets it to pay by step. Said.
+    expect(rows('NOTE').map(r => String(r.detail))).toContainEqual(
+      expect.stringMatching(/^after 208: 1 job\(s\) the cutover leaves on the old rules .*: D-505$/))
     expect(rows('RULE').find(r => String(r.detail).startsWith('12 EUR%'))?.detail).toMatch(/becomes step Polishing: default 25.00\/tooth \(own\), default 20.00\/tooth \(clinic\); ends 2026-11-30/)
     expect(rows('RATE').find(r => r.person === 'Tomas Testcrown' && r.step === 'Staining')?.detail).toMatch(/kept/)
     // Nothing of D-501 (done in November) changes.
@@ -314,7 +321,7 @@ describe("Dentiks's step pay cutover, on a database at sql/169", () => {
     undo = result.filter(r => r.section === 'UNDO').map(r => String(r.detail))
     const done = Object.fromEntries(result.filter(r => r.section === 'DONE').map(r => [r.item, num(r.count)]))
     expect(done['1 completion dates']).toBeGreaterThanOrEqual(1)
-    expect(done['2 step rates']).toBe(6)
+    expect(done['2 step rates']).toBe(7)
     expect(done['5 old rules ended']).toBe(4)
     expect(result.filter(r => r.section === 'UNDO').map(r => r.item)).toEqual(
       ['1 rules', '2 lines', '3 steps', '4 rates', '5 completion dates'])

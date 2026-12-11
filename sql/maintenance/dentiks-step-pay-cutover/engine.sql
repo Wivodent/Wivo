@@ -11,7 +11,8 @@
 --   cut_rule_match    each old rule of the mapping, matched to its worker_rates row
 --   cut_rate          the step rates after the cutover (kept, changed, new)
 --   cut_job           every job: its pay date today and after, switched or not
---   cut_switch_stage  the steps of switched jobs to be paid by step
+--   cut_switch_stage  the steps of switched jobs to be paid by step (a clinic
+--                     price or an own rate of the step's people, as sql/208)
 --   cut_pay_stage     the done steps of switched jobs that get their lines now
 --   cut_new_line      the lines make_step_pay will write for them
 --   cut_line          the month's pay, line by line, 'today' and 'after'
@@ -207,16 +208,6 @@ select null, i.stage_key, i.work_type, i.profile_id, i.unit, i.amount, 'new'
                       and r.profile_id is not distinct from i.profile_id);
 drop table cut_rate_in;
 
--- An exception alone pays nothing: only a step with a clinic price is paid by
--- step (sql/155 stage_has_clinic_rate).
-insert into cut_problem
-select 'note', 'step prices', coalesce(p.name, r.profile_id::text) || '''s own rate on step '
-       || coalesce((select s.label from cut_stage_name s where s.key = r.stage_key limit 1), r.stage_key)
-       || ' pays nothing while that step has no clinic price.'
-  from cut_rate r left join cut_people p on p.id = r.profile_id
- where r.profile_id is not null
-   and not exists (select 1 from cut_rate c where c.stage_key = r.stage_key and c.profile_id is null);
-
 /** public.step_rate_for, on the rates after the cutover. */
 create or replace function pg_temp.cut_rate_for(p_stage text, p_type text, p_profile uuid)
 returns table (unit text, amount numeric, source text) language sql stable as $$
@@ -250,6 +241,29 @@ returns text[] language sql stable as $$
               else (select coalesce(array_agg(distinct btrim(i->>'too')) filter (where coalesce(btrim(i->>'too'), '') <> ''), '{}')
                       from public.job_items(p_job) i
                      where coalesce(i->>'id', '') = any (p_items)) end
+$$;
+
+/** public.stage_pay_people (sql/208): the step's people, else who started it, else who marked it done. */
+create or replace function pg_temp.cut_stage_people(s public.job_stage)
+returns uuid[] language sql stable as $$
+  select coalesce(
+    (select array_agg(sp.profile_id order by sp.profile_id) from public.job_stage_person sp where sp.job_stage_id = s.id),
+    case when s.started_by is not null then array[s.started_by]
+         when s.done_by is not null then array[s.done_by]
+         else '{}'::uuid[] end)
+$$;
+
+/** public.stage_pays_by_step (sql/208), on the rates after the cutover: a
+    clinic price for the step, or an own rate above 0 of one of its people. */
+create or replace function pg_temp.cut_pays_by_step(s public.job_stage)
+returns boolean language sql stable as $$
+  with t as (select pg_temp.cut_stage_types(s.job_id, s.work_item_ids) as types)
+  select pg_temp.cut_has_clinic_rate(s.stage_key, (select types from t))
+      or exists (
+        select 1 from cut_rate r
+         where r.stage_key = s.stage_key and r.profile_id = any (pg_temp.cut_stage_people(s)) and r.amount > 0
+           and (r.work_type is null
+                or lower(btrim(r.work_type)) = any (select lower(btrim(x)) from unnest(coalesce((select types from t), '{}')) x)))
 $$;
 
 /** public.step_pay_amount (sql/168), on the rates after the cutover: the amount only. */
@@ -517,7 +531,23 @@ create temp table cut_switch_stage as
 select s.id, s.job_id, s.stage_key
   from public.job_stage s join cut_job j on j.id = s.job_id
  where j.switched and not s.step_pay
-   and pg_temp.cut_has_clinic_rate(s.stage_key, pg_temp.cut_stage_types(s.job_id, s.work_item_ids));
+   and pg_temp.cut_pays_by_step(s);
+
+-- Saturday's sql/208 decides every step not done by the same rule, on every
+-- job. On a job the cutover leaves on the old rules (its pay already in a
+-- payout, or done before the cutover) it can still switch a step that was
+-- never marked done (a board move jumps over it): paid by step if that step is
+-- marked done later. Listed, to decide with Gary.
+insert into cut_problem
+select 'note', 'after 208', count(distinct j.id) || ' job(s) the cutover leaves on the old rules have steps not done that '
+       || 'sql/208 will set to pay by step on Saturday (paid only if marked done later): '
+       || string_agg(distinct coalesce(j.job_code, j.id::text), ', ')
+  from public.job_stage s join cut_job j on j.id = s.job_id
+ where not j.switched and s.done_at is null and not s.step_pay
+   and not exists (select 1 from public.job_step_pay l join public.worker_payout_lines w on w.line_key = 'step:' || l.id::text
+                    where l.job_stage_id = s.id)
+   and pg_temp.cut_pays_by_step(s)
+having count(*) > 0;
 
 -- Done, not skipped, paid by step after the cutover, and with no line of its
 -- own yet (a step that has one keeps it; none is paid twice).

@@ -11,8 +11,11 @@ then cutover, check, undo, and the upgrade from 170 to the newest.
 - **Jobs completed before 1 December** stay on the old rules, untouched.
 - **Jobs completed on or after 1 December, and jobs still open**, are paid
   fully by step:
-  - every step the clinic's table pays is marked step-paid, including steps
-    already done;
+  - every step that pays by step is marked step-paid, including steps
+    already done. A step pays by step when the clinic's table prices it or
+    one of its people has an own rate above 0 for it (the rule of sql/208,
+    which comes with Saturday's upgrade; until then the app at 169 marks only
+    steps the table prices, so the cutover does it for these jobs);
   - each done step gets the line the app would have written when it was
     marked done. The person is taken from the step's people, else from who
     pressed "I started", else from who marked it done. The rate comes from
@@ -137,6 +140,14 @@ by hand. 3-5 need the CSV.
   the audit skips a change made without one. At 169, step rates and worker
   rules have no audit at all; that comes with 2.5. The result CSV is the
   record, and the new lines carry `detail.cutover`.
+- **Saturday's sql/208** decides every step not done by the same rule, on
+  every job. The NOTE "after 208" lists jobs the cutover leaves on the old
+  rules (held, or done before 1 December) that have a step never marked done
+  which 208 will set to pay by step: paid only if that step is marked done
+  later. Decide them with Gary.
+- **A step done between the cutover and Saturday** by someone whose own rate
+  is the only price for it gets no line at 169 (nobody is on it at the
+  cutover, so it was not switched). Add it in Pay if it happens.
 - **Revisions are not compared** (a NOTE lists any done in December). They
   are paid as today unless the rule that pays them ends.
 - **Temporary objects only:** the engine makes temporary tables and
