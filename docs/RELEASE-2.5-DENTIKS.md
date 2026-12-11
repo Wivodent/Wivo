@@ -2,7 +2,7 @@
 
 For Kevin. Dentiks's project is `fwsrnsdrlrlmjfkkkhvp` (clinics/dentiks.json);
 its phone app is https://wivo.dentiks.lv, built from `riga`. Everything here
-has been done on the test copy (at 206; 207 goes there first, part 12), and
+has been done on the test copy (at 206; 207 and 208 go there first, part 12), and
 is rehearsed first on a fresh 169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
 been run on Dentiks. The upgrade runs on **Saturday 12 December 2026**, a day
 nobody at Dentiks works (part 3); Friday 11 December is "the day before". No
@@ -10,7 +10,7 @@ copy of Dentiks's data leaves Supabase.
 
 **Where the safety comes from** (Dentiks has no point-in-time recovery):
 
-1. **170–207 run as one transaction** (part 4): a failure anywhere leaves
+1. **170–208 run as one transaction** (part 4): a failure anywhere leaves
    Dentiks at 169, exactly as before, with nothing to restore.
 2. **The day-before checks at 169** (2f), on Friday: drift is found before
    Saturday, not in the middle of the upgrade.
@@ -52,7 +52,10 @@ copy of Dentiks's data leaves Supabase.
 - [ ] **207 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty) and a job done there through Mark
       done on its last step shows today's completion date.
-- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–207 in
+- [ ] **208 is on the test copy** (part 12: pasted, its check all ok,
+      schema and trigger checks empty) and FUL-26-0140 tried there: an own
+      step rate on a step with no clinic price pays when the step is done.
+- [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–208 in
       one transaction on a fresh 169 project, every check ok, schema /
       trigger / orphan checks empty, the four functions deployed, the app
       tried against it. **Its times are written down**, 179 above all, and
@@ -87,7 +90,7 @@ copy of Dentiks's data leaves Supabase.
       (desktop or phone) from Saturday's backup until Kevin says it is done,
       and Gary is reachable that day.
 - [ ] **The rehearsal on Dentiks's own data is done** (2g): restored to a
-      new project, 170–207 and every check ok there, **each step timed**,
+      new project, 170–208 and every check ok there, **each step timed**,
       the restore's own time noted, the copy deleted the same day. At the
       latest on Friday (3a step 5).
 - [ ] **The restore is understood** (2d): Saturday's 04:20 UTC (06:20
@@ -117,7 +120,7 @@ copy of Dentiks's data leaves Supabase.
 
 - [ ] Saturday's backup listed in Database → Backups (2d); nobody working.
 - [ ] The health-notes check, read only.
-- [ ] 170–207 as one transaction (part 4); every check ok; schema, trigger
+- [ ] 170–208 as one transaction (part 4); every check ok; schema, trigger
       and orphan checks empty; `wivo-step-due-reminders` in `cron.job`.
 - [ ] The four Edge Functions deployed (part 5); `wivo-update` not.
 - [ ] `testing` and `riga` pushed (app.wivodent.com and wivo.dentiks.lv
@@ -165,9 +168,9 @@ From `releases/dentiks/2.4.2/release.json` and docs/RELEASE-2.4.2-DENTIKS.md
 ("No migration … Dentiks stays on schema 169_app_devices.sql"). The fixes of
 2.4.1 and 2.4.2 are already on `testing` (cherry-picked, `dbf79fa`).
 
-So 2.5.0 needs **migrations 170 to 207**, 38 files, and four Edge Functions.
+So 2.5.0 needs **migrations 170 to 208**, 39 files, and four Edge Functions.
 (206 came with the security review's follow-up, 207 with the completion date
-of a job done through its steps: part 12.)
+of a job done through its steps, 208 with own step rates that pay: part 12.)
 
 ## 2. Before Saturday
 
@@ -265,7 +268,7 @@ keeps its current licence (jobs, payroll, stock, invoices, patients, stats,
 partners, ratings, portal; plan labor, 10 seats, until 2027-11-27). Nothing
 is signed or published for it on Saturday. Without the module nobody sees a
 treatment plan (src/renderer/src/components/TreatmentPlan/planAccess.ts):
-no plans panel, no Present mode, no tablet screen. 174–207 still run (the
+no plans panel, no Present mode, no tablet screen. 174–208 still run (the
 tables are there, empty); the patient price list in Settings works without
 the module, so the owner may fill it in.
 
@@ -293,8 +296,8 @@ phone app, which has no plan screen.
 ### 2f. Friday: the 169 checks on Dentiks
 
 To find drift early, not on Saturday itself: the read-only checks **as they were
-at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 207, so at
-169 they list everything 170–207 adds; the 169 ones are in git, at the
+at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 208, so at
+169 they list everything 170–208 adds; the 169 ones are in git, at the
 published 2.4.2 commit `3127eb2`. In **Git Bash** (it keeps the bytes as they
 are; PowerShell's `>` would re-encode them), into a folder outside the
 repository (they hold no data, only the checks' text):
@@ -336,7 +339,7 @@ Its times replace the rough minutes of 3b.
    **Dentiks's own** functions address and key (in its Vault): left running,
    they would call Dentiks's real `send-notifications` and `send-invoices`.
 3. On the new project: the whole upgrade (part 3b, steps 2–5: health-notes
-   check, 170–207 in one transaction, every check, the four functions), with
+   check, 170–208 in one transaction, every check, the four functions), with
    its ref in place of Dentiks's. **Time each step.** Then unschedule again
    (190 adds `wivo-step-due-reminders`; harmless, but nothing should run).
    Nobody signs in to it with the app; no phone. Deploy no `send-invoices`
@@ -401,8 +404,8 @@ Kevin says it is done. Dentiks's team tries 2.5 on its next work day (part 9).
 | # | Step | Rough minutes |
 |---|---|---|
 | 1 | `testing` clean, at the commit to be released, `npm test` passing. **The version bump to 2.5.0** in package.json committed: the **last commit** on `testing`, nothing after it. Not pushed. | 10 |
-| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `207_step_completion_date.sql` and new migrations 170–207, and print the `riga` command for Saturday (write it down). | 20 |
-| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–207: answer `yes`. The signed files stay on this machine; they are published only on Saturday, after the database is at 207 (3b step 7). | 10 |
+| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `208_step_pay_own_rates.sql` and new migrations 170–208, and print the `riga` command for Saturday (write it down). | 20 |
+| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–208: answer `yes`. The signed files stay on this machine; they are published only on Saturday, after the database is at 208 (3b step 7). | 10 |
 | 4 | **The day-before checks** on Dentiks (2f): the three 169 checks, no rows each. A row: stop, Saturday waits. | 15 |
 | 5 | **The rehearsal on Dentiks's own data** (2g), if not done yet: restore to a new project, unschedule, Saturday's steps 2–5 timed, delete it. Anything not ok: stop, Saturday waits. | about 90–120, most of it waiting for the restore |
 | 6 | Confirm with Gary: Saturday stands, nobody works, he is reachable; the four people for Network orders (blockers, "Agreed"). | 5 |
@@ -418,7 +421,7 @@ the time since step 1 began.
 |---|---|---|---|
 | 1 | **Saturday's backup is listed** in Database → Backups, 12 December 04:20 UTC (2d). Not listed: wait; nothing starts without it. Nobody signed in and working (ask Gary). | 5 | 0:05 |
 | 2 | **The health-notes check** (2b), read only: the same rows as gone through with Gary. A new `LOSES`: decide with Gary now, or stop. | 5 | 0:10 |
-| 3 | **170–207 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 0:20 |
+| 3 | **170–208 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 0:20 |
 | 4 | **The checks** (part 4): `notify pgrst`, every file's check `ok`, schema / trigger / orphan checks empty, `cron.job` as in part 4. **The decision point:** anything wrong here, restore Saturday's backup now (2d, part 6); it loses nothing. Nothing is pushed or published before this is all ok. | 20 | 0:40 |
 | 5 | **The four Edge Functions** (part 5). | 10 | 0:50 |
 | 6 | **Push `testing`** (Kevin; app.wivodent.com builds from it, and needs 206 from now) and **`riga`** with the command from 3a step 2 (`git push origin <commit>:refs/heads/riga`, never forced; wivo.dentiks.lv builds from it). Cloudflare builds both in a few minutes. | 5 | 0:55 |
@@ -432,10 +435,10 @@ It is done on Saturday, before the clinic's next work day, and loses nothing.
 
 After the first work day at the earliest: the minimum version (part 7).
 
-## 4. Migrations 170 to 207: one transaction (all or nothing)
+## 4. Migrations 170 to 208: one transaction (all or nothing)
 
-Every file from 170 to 207 in **one** transaction: if anything fails,
-nothing of 170–207 stays and Dentiks is at 169 as before, with no restore.
+Every file from 170 to 208 in **one** transaction: if anything fails,
+nothing of 170–208 stays and Dentiks is at 169 as before, with no restore.
 
 **Checked (2026-12-08):**
 - No file has its own `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `VACUUM`,
@@ -523,12 +526,13 @@ Every file is ASCII only.
 | 205 | `205_clinic_opening_hours.sql` | the clinic's opening hours and chairs, for booking a plan's visits | `check-clinic-opening-hours.sql` |
 | 206 | `206_invoice_send_cap.sql` | the daily cap on hand-sent invoices counts every send, re-sends included (security review M3) | `check-invoice-send-cap.sql` |
 | 207 | `207_step_completion_date.sql` | a job done through Mark done on its last step gets its completion date; Undo done clears it (part 12) | `check-step-completion-date.sql` |
+| 208 | `208_step_pay_own_rates.sql` | a person's own step rate pays on a step with no clinic price; a step not done is decided again when its people or a step rate change (part 12) | `check-step-pay-own-rates.sql` |
 
 **At the end:** `sql/checks/schema_check.sql`, `sql/checks/trigger_check.sql`
 and `sql/checks/orphan_users.sql`: no rows each.
 
 **What 2.4.2 desktops do meanwhile:** every migration is additive, and old
-builds keep working against 207. After 179 the old health columns hold a
+builds keep working against 208. After 179 the old health columns hold a
 "moved" text; an old build that tries to save a health note gets "Update
 Wivo" (PT426) instead of overwriting. So the release does not have to follow
 within minutes, but it follows the same Saturday.
@@ -545,7 +549,7 @@ Dentiks has `pg_cron` and `pg_net` (since sql/052).
   `check-db-packages.sql` passes without it.
 - **171** schedules nothing on Dentiks.
 
-After 207: `select jobname, schedule from cron.job order by 1;` shows
+After 208: `select jobname, schedule from cron.job order by 1;` shows
 `wivo-step-due-reminders` beside the jobs Dentiks already had, and no
 `wivo-update-check`.
 
@@ -588,7 +592,7 @@ secret changes.
 
 ## 6. Rollback
 
-**The transaction fails (3b step 3).** Nothing of 170–207 stays: Dentiks is
+**The transaction fails (3b step 3).** Nothing of 170–208 stays: Dentiks is
 at 169, as before. Stop. No restore. Keep the output (psql names the file
 and line; no patient), compare with the rehearsals. Fix forward: a **new**
 migration, tested on the test copy and a fresh rehearsal, on another day
@@ -767,8 +771,8 @@ fixes three medium findings too (M3, M4, M6); M3 is a migration:
 |---|---|---|---|
 | 206 | `206_invoice_send_cap.sql` | `invoice_send_prepare` only: the daily cap on hand-sent invoices counts every successful send in the last 24 hours, re-sends of the same invoice included, by its recipients (one when the test address took it), plus the automatic sender's invoices. No table, column or policy. | `check-invoice-send-cap.sql` |
 
-So 2.5.0 is 170–207 (part 4 lists it; the PowerShell filter and the count
-include it), and the next free number is 208.
+So 2.5.0 is 170–208 (part 4 lists it; the PowerShell filter and the count
+include it), and the next free number is 209.
 `sql/test/upgradeFrom169.test.ts` covers whatever follows 169, so 206 is in
 its one-transaction run by itself. M4 (licence install) is an app change
 only. M6 (bug reports) is the app, plus `send-notifications`, which now
@@ -830,6 +834,45 @@ or price. It changes nothing. Each date is put right by hand on the job (Edit
 → Completion date), with Gary; a job already in a payout goes to the payroll
 manager first. On Dentiks it is run on Saturday after the upgrade, or before,
 by whoever holds the password; nothing in 2.5.0 changes these jobs.
+
+**208: own step rates pay** (test copy, job FUL-26-0140, steps split between
+two people). A person's own step rate paid nothing when the step had no
+clinic price: a step paid by step only when the clinic's table priced it,
+decided once when the step was made (`job_stage.step_pay`, sql/155). The step
+rates page says "Everyone gets these, unless they have their own rate".
+
+| # | File | What it does | Check (`sql/maintenance/`) |
+|---|---|---|---|
+| 208 | `208_step_pay_own_rates.sql` | a step pays by step when the clinic's table prices it **or** one of its people (set on the step, else who started it, else who marked it done) has an own rate above 0 for it (`stage_pays_by_step`). Decided again while the step is not done: when its people change, when it is started or marked done, when a step rate is added, changed or removed. A done step keeps its value, and so does one whose line is in a payout. Steps not done yet are decided once when it runs. No table, column or policy; the amounts and the worker rules are unchanged. | `check-step-pay-own-rates.sql` |
+
+What it changes for a clinic: a price added to the step table (clinic or
+own) now also reaches the jobs already open, for their steps not done yet;
+before 208 only jobs made afterwards got it. A step already done is never
+paid afresh. The worker rules still pay as before: where a rule and a step
+both pay the same work, the step rates page and the rule say so ("both pay"),
+and so does the job's pay card.
+
+**208 on the test copy (Kevin, before the rehearsal).** The test copy is at
+207 (after the steps above). In its SQL Editor (`jhqyvancrzykxhzwnost`), from
+the repository on `testing`:
+
+1. Paste the whole of `sql/208_step_pay_own_rates.sql` and run it. It ends
+   with one row from `lock_anon_functions()`.
+2. On its own: `notify pgrst, 'reload schema';`
+3. Paste `sql/maintenance/check-step-pay-own-rates.sql`: eight rows
+   `ok = true`, then a line with how many steps not done pay by step, and how
+   many of them by an own rate only (numbers only).
+4. Paste `sql/checks/schema_check.sql` and `sql/checks/trigger_check.sql`: no
+   rows each.
+5. In `npm run dev:test`, on FUL-26-0140: the pay card lists testkasutaja's
+   and Tehnik's steps as expected, by their own rates; **Mark done** on
+   testkasutaja's Printimine: the card shows it as paid, and Payroll has the
+   line.
+
+**The step pay cutover** (sql/maintenance/dentiks-step-pay-cutover, at 169,
+before Saturday) decides its switched steps by the same rule: a clinic price
+or an own rate of the step's people, from its mapping. Saturday's 208 then
+finds nothing to change on those steps.
 
 **Edge Functions on Saturday: no change.** The four of part 5 are as
 listed; `wivo-update` is still not deployed on Dentiks.

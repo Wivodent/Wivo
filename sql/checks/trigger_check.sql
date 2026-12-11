@@ -18,7 +18,7 @@
 -- No rows: this database matches the migrations in all of it.
 --
 -- Covered: trigger.
--- Expected rows: 97.
+-- Expected rows: 100.
 -- ============================================================================
 
 with expected(kind, key, def) as (values
@@ -53,6 +53,8 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.job_stage.job_stage_pay_role', 'CREATE TRIGGER job_stage_pay_role BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_pay_role_from_template()'),
     ('trigger', 'public.job_stage.job_stage_step_pay', 'CREATE TRIGGER job_stage_step_pay BEFORE INSERT ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_snapshot()'),
     ('trigger', 'public.job_stage.job_stage_step_pay_done', 'CREATE TRIGGER job_stage_step_pay_done AFTER UPDATE OF done_at ON public.job_stage FOR EACH ROW WHEN (((old.done_at IS NULL) AND (new.done_at IS NOT NULL) AND new.step_pay)) EXECUTE FUNCTION on_job_stage_done_pay()'),
+    ('trigger', 'public.job_stage.job_stage_step_pay_recheck', 'CREATE TRIGGER job_stage_step_pay_recheck BEFORE UPDATE OF started_by, done_by, done_at, work_item_ids, stage_key ON public.job_stage FOR EACH ROW EXECUTE FUNCTION job_stage_step_pay_recheck()'),
+    ('trigger', 'public.job_stage_person.job_stage_person_step_pay', 'CREATE TRIGGER job_stage_person_step_pay AFTER INSERT OR DELETE OR UPDATE ON public.job_stage_person FOR EACH ROW EXECUTE FUNCTION job_stage_person_step_pay()'),
     ('trigger', 'public.jobs.audit_job_change', 'CREATE TRIGGER audit_job_change AFTER INSERT OR UPDATE ON public.jobs FOR EACH ROW EXECUTE FUNCTION audit_job_change()'),
     ('trigger', 'public.jobs.client_job_notices', 'CREATE TRIGGER client_job_notices AFTER UPDATE OF status, delivery_status ON public.jobs FOR EACH ROW EXECUTE FUNCTION client_job_notices()'),
     ('trigger', 'public.jobs.guard_job_option_doers', 'CREATE TRIGGER guard_job_option_doers BEFORE INSERT OR UPDATE OF work_items, clinic_id ON public.jobs FOR EACH ROW EXECUTE FUNCTION guard_job_option_doers()'),
@@ -92,6 +94,7 @@ with expected(kind, key, def) as (values
     ('trigger', 'public.profiles.audit_role_change', 'CREATE TRIGGER audit_role_change AFTER UPDATE OF role, org_role ON public.profiles FOR EACH ROW EXECUTE FUNCTION audit_role_change()'),
     ('trigger', 'public.profiles.guard_profile_change', 'CREATE TRIGGER guard_profile_change BEFORE INSERT OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION guard_profile_change()'),
     ('trigger', 'public.step_rate.step_rate_audit', 'CREATE TRIGGER step_rate_audit AFTER INSERT OR DELETE OR UPDATE ON public.step_rate FOR EACH ROW EXECUTE FUNCTION audit_step_rate()'),
+    ('trigger', 'public.step_rate.step_rate_step_pay', 'CREATE TRIGGER step_rate_step_pay AFTER INSERT OR DELETE OR UPDATE ON public.step_rate FOR EACH ROW EXECUTE FUNCTION step_rate_step_pay()'),
     ('trigger', 'public.stock_item.guard_partner_visible_stock_text', 'CREATE TRIGGER guard_partner_visible_stock_text BEFORE INSERT OR UPDATE ON public.stock_item FOR EACH ROW EXECUTE FUNCTION guard_partner_visible_stock_text()'),
     ('trigger', 'public.stock_movement.stock_movement_append_only', 'CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.stock_movement FOR EACH ROW EXECUTE FUNCTION stock_movement_append_only()'),
     ('trigger', 'public.tooth_history.tooth_history_guard', 'CREATE TRIGGER tooth_history_guard BEFORE INSERT OR DELETE OR UPDATE ON public.tooth_history FOR EACH ROW EXECUTE FUNCTION tooth_history_guard()'),

@@ -3,7 +3,8 @@
  *
  * The worked examples of §4 (Dentiks' layered crown 13–11: 132 €; Milling
  * skipped: 117 €), the redo rule, the payee chain, the split, rush, the
- * snapshot (old stages never start paying), exceptions, per-job rates, the
+ * snapshot (a step done before the table never pays; since sql/208 one not
+ * done yet is decided again when a rate changes), exceptions, per-job rates, the
  * payroll manager's corrections and their freeze, who may read lines, and
  * Convert to step.
  */
@@ -106,8 +107,9 @@ describe('no table rates: nothing changes', () => {
 describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', () => {
   let before: string
   beforeAll(async () => {
-    // A job made BEFORE the table exists: its stages stay off forever.
+    // A job made BEFORE the table exists, its design already done then.
     before = await crownJob()
+    await move(before, 'freesimine')
     await rate('disain', 8)
     await rate('freesimine', 5)
     await rate('kihtimine', 25, { workType: CROWN })
@@ -134,9 +136,9 @@ describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', 
     expect(ls.find(l => l.stage_key === 'kihtimine')).toMatchObject({ unit: 'tooth', qty: 3, rate: 25 })
   })
 
-  it('a job made before the table pays nothing by step', async () => {
-    for (const s of STAGES.slice(1)) await move(before, s)
-    expect(await lines(before)).toEqual([])
+  it('a job made before the table: the steps not done then pay by step (sql/208), the done one does not', async () => {
+    for (const s of STAGES.slice(2)) await move(before, s)
+    expect((await lines(before)).map(l => [l.stage_key, l.amount])).toEqual([['freesimine', 15], ['kihtimine', 75], ['glasuur', 18]])
   })
 
   it('Milling skipped: nothing for it, 117 € in all', async () => {
