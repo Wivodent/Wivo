@@ -194,9 +194,9 @@ export function cleanForm(form: JobInput, job: Pick<Job, 'id'> & Partial<Job> | 
 /** The first item's answer for a field, as the flat column holds it. */
 const firstSaid = (kase: CaseState, read: (i: CaseItem) => string | null | undefined): string | null =>
   kase.items.map(read).find(v => !!v?.trim())?.trim() ?? null
-const firstMaterial = (kase: CaseState) => firstSaid(kase, i => i.materjal)
+export const firstMaterial = (kase: CaseState) => firstSaid(kase, i => i.materjal)
 const firstMachine = (kase: CaseState) => firstSaid(kase, i => i.masina)
-const firstShade = (kase: CaseState) => firstSaid(kase, i => (takesFinish(i.restoration ?? 'other') ? i.shade?.base : null))
+export const firstShade = (kase: CaseState) => firstSaid(kase, i => (takesFinish(i.restoration ?? 'other') ? i.shade?.base : null))
 
 /** Has the edit changed the case? */
 export const caseChanged = (kase: CaseState, start: CaseState): boolean => !jsonEqual(kase, start)

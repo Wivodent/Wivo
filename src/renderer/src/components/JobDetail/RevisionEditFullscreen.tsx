@@ -1,26 +1,25 @@
 /**
- * Full-screen revision editor — same layout as job edit but dark themed.
- * Uses the same components (MultiOdontogramPicker, ShadePicker, etc).
+ * Full-screen revision editor, dark themed. The work being remade is edited
+ * with Edit job's case editor (JobCaseEditor: Add Job's mouth map, Case
+ * details and item fields, 2.5.0); revisionCase reads and writes it.
  */
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { debugLog } from '../Workers/DebugConsole'
 import { Save, Loader2, Zap, Euro, Cpu, Banknote, Check } from 'lucide-react'
 import type { Revision, StageKey } from '../../types/job'
-import { MATERIAL_SHADES, REVISION_REASONS, revisionReasons, revisionReasonText } from '../../types/job'
-import { WorkItemsField } from './WorkItemsField'
+import { REVISION_REASONS, revisionReasons, revisionReasonText } from '../../types/job'
 import { WorkerSelect } from './WorkerSelect'
-import { ShadePicker } from './ShadePicker'
-import { DieShadePicker } from './DieShadePicker'
-import { SecondMaterialField } from './SecondMaterialField'
-import { splitMaterials, joinMaterials } from '@shared/pricing/materials'
+import { JobCaseEditor } from './JobCaseEditor'
+import { revisionStartCase, revisionWorkFromCase } from './revisionCase'
+import { keepDesignSplit, newJobStateFrom, type NewJobState } from '@shared/wizard'
+import { EMPTY_CASE } from '@shared/case'
 import { usePipeline } from '../../context/PipelineContext'
-import { useSettings, countSmallTeeth, countLargeTeeth } from '../../stores/useSettings'
+import { useSettings, useWorkTypes } from '../../stores/useSettings'
 import { stageChipStyle } from '../../config/pipeline'
-import { MACHINE_OPTIONS } from '../../types/job'
 import { jobMaterialCost, jobMaterialDetail } from '../../lib/finance'
 import { pickRateFor, type WorkerRate } from '../../lib/earnings'
 import { useWorkerRates } from '../../hooks/useWorkerPay'
-import { resolveWorkType, abutmentUnitPrice, abutmentUnitParts } from '../../config/workTypes'
+import { abutmentUnitPrice, abutmentUnitParts } from '../../config/workTypes'
 import { usesCapsules } from '@shared/pricing/priceBook'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
@@ -49,7 +48,25 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
   const { stages } = usePipeline()
   const { settings } = useSettings()
   const wt = settings.tooTuubid
+  const { types: caseTypes } = useWorkTypes()
   const { data: allRates = [] } = useWorkerRates()
+
+  // The work being remade, as Edit job's case editor edits it: the case it
+  // opened as (unchanged: the work is saved exactly as stored) and the one
+  // being edited, inside a wizard state (the editor's own shape).
+  const [caseStart] = useState(() => revisionStartCase(revision, caseTypes))
+  const [caseWiz, setCaseWiz] = useState<NewJobState>(() => newJobStateFrom({ case: caseStart }))
+  const patchCase = useCallback((p: Partial<NewJobState>) => setCaseWiz(s => {
+    const next = { ...s, ...p }
+    if (p.designByType && !p.case && s.case) next.case = keepDesignSplit(s.case, p.designByType, s.case)
+    return next
+  }), [])
+  const lockedTypes = useMemo(() => caseStart.items.map(i => i.id), [caseStart])
+  const work = useMemo(
+    () => revisionWorkFromCase(revision, caseWiz.case ?? EMPTY_CASE, caseStart),
+    [revision, caseWiz.case, caseStart],
+  )
+  const workItems = work.work_items ?? []
 
   const [form, setForm] = useState({
     note: revision.note,
@@ -62,11 +79,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
     // null = whoever is on the job. A remake is often picked up by someone else.
     assigned_to: revision.assigned_to ?? null as string | null,
     designed_by: revision.designed_by ?? null as string | null,
-    work_items: Array.isArray(revision.work_items) ? revision.work_items.map(i => ({ ...i })) : [],
-    hambad: revision.hambad ?? '',
-    varv: revision.varv ?? null as string | null,
     kondivarv: revision.kondivarv ?? null as string | null,
-    materjal: revision.materjal ?? '',
     deadline: revision.deadline ? revision.deadline.replace('Z', '').slice(0, 16) : '',
     kiirtoo: revision.kiirtoo ?? false,
     mudel: revision.mudel ?? false,
@@ -83,22 +96,18 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
 
   const [showBreakageOdonto, setShowBreakageOdonto] = useState(false)
 
-  const [activeWorkItemId, setActiveWorkItemId] = useState<string | null>(
-    form.work_items[0]?.id ?? null
-  )
-
   const set = useCallback(<K extends keyof typeof form>(key: K, val: (typeof form)[K]) => {
     debugLog('info', `RevisionEdit set: ${String(key)}`, val)
     setForm(f => ({ ...f, [key]: val }))
   }, [])
 
   // Auto-computed revision cost: material + consumables
-  const allHambad = form.work_items.length > 0
-    ? form.work_items.map(i => i.hambad).filter(Boolean).join(',')
-    : form.hambad
+  const allHambad = workItems.length > 0
+    ? workItems.map(i => i.hambad).filter(Boolean).join(',')
+    : (work.hambad ?? '')
   // Auto cost: material + actual worker rate + extra costs
-  // Material: check work_items' materials first, then form.materjal
-  const effectiveMaterjal = form.work_items.find(i => i.materjal)?.materjal ?? form.materjal
+  // Material: the items' first, then the remake's own
+  const effectiveMaterjal = workItems.find(i => i.materjal)?.materjal ?? work.materjal ?? ''
   const matArg = {
     materjal: effectiveMaterjal, hambad: allHambad,
     // The job's printer: a revision has none of its own, and the cost table is
@@ -127,7 +136,7 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
   // Resolve actual worker: form value, or fall back to job's worker
   const effectiveTechId = form.assigned_to ?? jobAssignedTo ?? null
   const effectiveDesignId = form.designed_by ?? jobDesignedBy ?? null
-  const primaryToo = form.work_items[0]?.too ?? null
+  const primaryToo = workItems[0]?.too ?? null
 
   // Technician labour from their actual pay rules
   const techRates = effectiveTechId ? allRates.filter(r => r.profile_id === effectiveTechId) : []
@@ -178,15 +187,8 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
       reasons: form.reasons.length > 0 ? form.reasons : undefined,
       assigned_to: form.assigned_to ?? undefined,
       designed_by: form.designed_by ?? undefined,
-      work_items: form.work_items.length > 0 ? form.work_items : undefined,
-      hambad: form.work_items.length > 0
-        ? [...new Set(form.work_items.flatMap(i => i.hambad.split(',').filter(tooth => tooth.trim())))].join(',') || undefined
-        : (form.hambad || undefined),
-      varv: form.varv || undefined,
+      ...work,
       kondivarv: form.kondivarv || undefined,
-      materjal: (form.work_items.length > 1
-        ? form.work_items[0]?.materjal ?? form.materjal
-        : form.materjal) || undefined,
       deadline: form.deadline || undefined,
       price: autoPrice > 0 ? autoPrice : undefined,
       extra_costs: form.extra_costs.filter(c => c.nimi.trim() && c.summa > 0).length > 0
@@ -209,8 +211,6 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
       status: form.status || 'disain',
     })
   }
-
-  const colorMap = Object.fromEntries(wt.map(type => [type.nimi, type.hex]))
 
   return (
     <div className="fixed inset-0 bg-slate-900 z-[60] flex flex-col overflow-hidden">
@@ -387,100 +387,6 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
               })()}
             </div>
 
-            {/* Materjal — per-work-item when multiple items exist */}
-            <div>
-              {(() => {
-                const activeItem = form.work_items.find(i => i.id === activeWorkItemId)
-                const hasItems = form.work_items.length > 1
-                // "Apex Base + Apex Teeth" is one string (shared/pricing/materials):
-                // the buttons edit the first, SecondMaterialField the second.
-                const [currentMat, secondMat] = splitMaterials(
-                  hasItems && activeItem ? activeItem.materjal : form.materjal)
-                const setFull = (val: string) => {
-                  if (hasItems && activeItem) {
-                    setForm(f => ({
-                      ...f,
-                      work_items: f.work_items.map(i => i.id === activeItem.id ? { ...i, materjal: val || undefined } : i),
-                      materjal: f.work_items[0]?.id === activeItem.id ? val : f.materjal,
-                    }))
-                  } else {
-                    // A lone item follows the field, as on the job page.
-                    setForm(f => ({
-                      ...f,
-                      materjal: val,
-                      work_items: f.work_items.length === 1
-                        ? [{ ...f.work_items[0], materjal: val || undefined }]
-                        : f.work_items,
-                    }))
-                  }
-                }
-                const setMat = (val: string) => setFull(joinMaterials(val, secondMat))
-                const sortedMats = [...settings.materjalid].sort((a, b) => b.length - a.length)
-                const baseMat = sortedMats.find(m => currentMat === m || currentMat.startsWith(m + ' ')) ?? null
-                const shades = baseMat ? MATERIAL_SHADES[baseMat] : undefined
-                const currentShade = baseMat && currentMat !== baseMat ? currentMat.slice(baseMat.length + 1) : null
-                return (
-                  <>
-                    <label className="label text-slate-400">
-                      {t('jobDetail.material2')}
-                      {hasItems && activeItem && (
-                        <span className="text-accent font-normal ml-1">— {activeItem.too}</span>
-                      )}
-                      {hasItems && !activeItem && (
-                        <span className="text-slate-500 font-normal ml-1">— {t('jobDetail.chooseAWorkItem')}</span>
-                      )}
-                    </label>
-                    <div className="flex gap-1.5 mb-2 flex-wrap">
-                      {settings.materjalid.map(m => {
-                        const active = baseMat === m
-                        return (
-                          <button key={m} type="button"
-                            disabled={hasItems && !activeItem}
-                            onClick={() => setMat(active ? '' : m)}
-                            className={`text-xs px-2.5 py-1.5 rounded-lg border transition-all font-medium ${
-                              active
-                                ? 'bg-accent/15 border-accent text-accent'
-                                : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400'
-                            } disabled:opacity-30 disabled:cursor-not-allowed`}
-                          >
-                            {m}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    {shades && shades.length > 0 && (
-                      <div className="flex gap-1.5 flex-wrap">
-                        {shades.map(s => {
-                          const full = `${baseMat} ${s}`
-                          const active = currentMat === full || currentShade === s
-                          return (
-                            <button key={s} type="button"
-                              onClick={() => setMat(active ? (baseMat ?? '') : full)}
-                              className={`text-[10px] px-2 py-1 rounded-md border font-medium transition-all ${
-                                active
-                                  ? 'bg-accent/15 border-accent text-accent'
-                                  : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-400'
-                              }`}
-                            >
-                              {s}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                    <SecondMaterialField
-                      too={hasItems ? activeItem?.too : form.work_items[0]?.too}
-                      first={currentMat}
-                      second={secondMat}
-                      onChange={val => setFull(joinMaterials(currentMat, val))}
-                      disabled={hasItems && !activeItem}
-                      tone="dark"
-                    />
-                  </>
-                )
-              })()}
-            </div>
-
             {/* Who redid it — what the rework pay is calculated from. Empty
                 means the people already on the job. */}
             <div className="grid grid-cols-2 gap-3">
@@ -500,17 +406,6 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
                 showNone
                 dark
               />
-            </div>
-
-            {/* Värv */}
-            <div>
-              <label className="label text-slate-400">{t('jobDetail.newShade2')}</label>
-              <ShadePicker value={form.varv} onChange={v => set('varv', v)} />
-            </div>
-
-            <div>
-              <label className="label text-slate-400">{t('jobDetail.stumpShadeVITAND')}</label>
-              <DieShadePicker value={form.kondivarv} onChange={v => set('kondivarv', v)} />
             </div>
 
             {/* Print ID + Disain ID */}
@@ -714,23 +609,23 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
             </div>
           </div>
 
-          {/* ── CENTER COLUMN — work types + odontogram ── */}
-          {/* The same field as the job page and the inline revision form. This
-              used to be its own copy, and it was the copy that could not add a
-              second item of one type — the chip strip here had no + and no ×. */}
-          <div className="space-y-3 sticky top-0">
+          {/* ── RIGHT COLUMN: the work being remade ── */}
+          {/* Edit job's case editor: Add Job's mouth map, Case details and item
+              fields (2.5.0). Material, shade and die shade are the items'. */}
+          <div className="space-y-3">
             <label className="label text-slate-400">{t('jobDetail.workTypeAndTeeth2')}</label>
-            <WorkItemsField
-              jobDesignedBy={form.designed_by ?? jobDesignedBy}
-              value={form.work_items}
-              onChange={items => set('work_items', items)}
-              activeId={activeWorkItemId}
-              onActiveChange={setActiveWorkItemId}
-              looseTeeth={form.hambad}
-              onLooseTeethChange={v => set('hambad', v)}
-              dark
-              typeColumns={6}
-            />
+            <div className="bg-white text-slate-800 rounded-xl p-3">
+              <JobCaseEditor
+                state={caseWiz}
+                patch={patchCase}
+                lockedTypes={lockedTypes}
+                jobFinish={{
+                  value: { dieShade: form.kondivarv || null, glaze: null, texture: null },
+                  onChange: p => { if ('dieShade' in p) set('kondivarv', p.dieShade ?? null) },
+                  only: ['dieShade'],
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
