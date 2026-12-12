@@ -7505,7 +7505,7 @@ Added 2026-12-12 (2.5.0): Add revision and Edit revision open one editor in thre
 | revisionEditor.summaryAfter | {step} and the {n} steps after it are done again. | {step} un nākamie posmi ({n}) tiek veikti no jauna. | {step} и следующие за ним этапы ({n}) делаются заново. |
 | revisionEditor.summaryOne | {step} is done again. | {step} tiek veikts no jauna. | {step} делается заново. |
 | revisionEditor.summaryKept | Kept, not done again: {steps}. | Saglabāts, netiek veikts no jauna: {steps}. | Сохраняется, не делается заново: {steps}. |
-| revisionEditor.summaryPay | Pay for the redo follows each step's "Pay again on redo" (Payroll → Step pay); the job's step doers do it. | Atkārtošanas samaksa seko katra posma iestatījumam “Maksāt vēlreiz atkārtojot” (Algas → Posmu samaksa); to veic darba posmu izpildītāji. | Оплата переделки следует настройке каждого этапа «Платить снова при переделке» (Зарплаты → Оплата этапов); делают исполнители этапов работы. |
+| revisionEditor.summaryPay | Pay for the redo follows each step's "Pay again on redo" (Payroll → Pay rates); the job's step doers do it. | Atkārtošanas samaksa seko katra posma iestatījumam „Maksāt par atkārtojumu” (Algas → Likmes); to veic darba posmu izpildītāji. | Оплата переделки следует настройке каждого этапа «Оплачивать повтор» (Зарплата → Ставки); делают исполнители этапов работы. |
 | revisionEditor.summaryNotPaid | Marked "Not paid" (on Review): nobody is paid for the redo. | Atzīmēts “Neapmaksāts” (Pārskatā): par atkārtošanu nemaksā nevienam. | Отмечено «Не оплачивается» (в Проверке): за переделку никому не платят. |
 | revisionEditor.noStartStep | This remake was made before start steps existed: it keeps its status. | Šis pārtaisījums izveidots pirms sākuma posmiem: tas saglabā savu statusu. | Эта переделка сделана до появления начальных этапов: её статус сохраняется. |
 | revisionEditor.whatWentWrong | What went wrong | Kas nogāja greizi | Что пошло не так |
@@ -7535,3 +7535,16 @@ Added 2026-12-12 (2.5.0): Add revision and Edit revision open one editor in thre
 | revisionEditor.continueReview | Continue · Review | Turpināt · Pārskats | Далее · Проверка |
 | revisionEditor.fillMarked | Fill in the marked fields first. | Vispirms aizpildiet atzīmētos laukus. | Сначала заполните отмеченные поля. |
 | revisionEditor.footerHelp | Step 2 opens with the job's teeth and work filled in: change only what the remake changes. Print ID, design ID and extra costs are on Review. | 2. solis atveras ar jau aizpildītiem darba zobiem un darbu: mainiet tikai to, ko maina pārtaisījums. Drukas ID, dizaina ID un papildu izmaksas ir Pārskatā. | Шаг 2 открывается с уже заполненными зубами и работой: меняйте только то, что меняет переделка. ID печати, ID дизайна и доп. расходы — в Проверке. |
+
+### 4.150. The job's pay card: what the chips mean (`jobPay.*`, 6)
+
+Added 2026-12-12 (2.5.0): the long note under the pay card (`jobPay.note`, removed) became the three chips with one short line each, the Undo done line and the remake line. In 4.149, `revisionEditor.summaryPay` now uses the app's own names for the setting and the tab (Pay rates).
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| jobPay.inPayoutPlain | in payout | izmaksā | в выплате |
+| jobPay.legendEarned | written when the step was marked done; stays on the job | ierakstīts, kad posms atzīmēts kā pabeigts; paliek pie darba | записывается, когда этап отмечен готовым; остаётся на работе |
+| jobPay.legendPayout | a payout took it; frozen | iekļauts izmaksā; vairs nemainās | вошло в выплату; больше не меняется |
+| jobPay.legendExpected | step not done yet: by today's rates | posms vēl nav pabeigts: pēc šodienas likmēm | этап ещё не готов: по сегодняшним ставкам |
+| jobPay.legendUndo | Undo done removes the earned line (unless it is in a payout). The completion-date line shows only on a done job. | Pabeigšanas atcelšana noņem nopelnīto rindu (ja tā nav izmaksā). Pabeigšanas datuma rinda redzama tikai pabeigtam darbam. | Отмена готовности убирает строку «заработано» (если она не в выплате). Строка даты готовности видна только у готовой работы. |
+| jobPay.legendRemake | A remake's lines carry its name; its redone steps pay by each step's "Pay again on redo". | Pārtaisījuma rindas ir apzīmētas ar to; atkārtoti veiktos posmus apmaksā pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Строки переделки помечены ею; повторно выполненные этапы оплачиваются по настройке этапа «Оплачивать повтор». |

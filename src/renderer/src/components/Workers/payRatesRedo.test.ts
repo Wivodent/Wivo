@@ -19,7 +19,8 @@ describe('Pay again on redo, said clearly', () => {
     for (const lang of ['en', 'et', 'ru', 'lv'] as const) {
       const name = translate(lang, 'payRates.redoPays')
       expect(translate(lang, 'payRates.redoHelp').startsWith(name)).toBe(true)
-      expect(translate(lang, 'jobPay.note')).toContain(name)
+      expect(translate(lang, 'jobPay.legendRemake')).toContain(name)
+      expect(translate(lang, 'revisionEditor.summaryPay')).toContain(name)
     }
     expect(translate('en', 'payRates.redoHelp')).toContain('remake')
   })
