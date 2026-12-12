@@ -7479,3 +7479,59 @@ Added 2026-12-12 (2.5.0): the orange hand chip in a job card's top-right corner,
 |---|---|---|---|
 | freeSteps.chipTitle | {n} free steps: take one | Brīvi posmi: {n}, uzņemieties vienu | Свободных этапов: {n}, возьмите один |
 | freeSteps.chipOne | 1 free step: take it | 1 brīvs posms: uzņemieties to | 1 свободный этап: возьмите его |
+
+### 4.149. The revision editor in three steps (`revisionEditor.*`, 49)
+
+Added 2026-12-12 (2.5.0): Add revision and Edit revision open one editor in three steps (Remake, Teeth & work, Review). Step 1 shows the job's steps as a row: kept, start here, done again, and whether each redo pays.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| revisionEditor.chip | Revision #{n} | Pārtaisījums Nr. {n} | Переделка №{n} |
+| revisionEditor.title | Remake of {code} | {code} pārtaisījums | Переделка {code} |
+| revisionEditor.titleNoCode | Remake | Pārtaisījums | Переделка |
+| revisionEditor.firstDone | first done {date} | pirmoreiz gatavs {date} | впервые готово {date} |
+| revisionEditor.steps | Steps of the remake | Pārtaisījuma soļi | Шаги переделки |
+| revisionEditor.stepRemake | Remake | Pārtaisījums | Переделка |
+| revisionEditor.stepWork | Teeth & work | Zobi un darbs | Зубы и работа |
+| revisionEditor.stepReview | Review | Pārskats | Проверка |
+| revisionEditor.startHelp | Click a step. It and every step after it are done again. | Noklikšķiniet uz posma. Tas un visi posmi pēc tā tiek veikti no jauna. | Нажмите на этап. Он и все этапы после него делаются заново. |
+| revisionEditor.startHere | Start here | Sākt šeit | Начать здесь |
+| revisionEditor.kept | Kept | Saglabāts | Сохраняется |
+| revisionEditor.notDoneAgain | not done again | netiek veikts no jauna | не делается заново |
+| revisionEditor.doneAgain | Done again | Tiek veikts no jauna | Делается заново |
+| revisionEditor.paysAgain | pays again | tiek apmaksāts vēlreiz | оплачивается снова |
+| revisionEditor.noRedoPay | no pay for the redo | par atkārtošanu nemaksā | переделка не оплачивается |
+| revisionEditor.paysNobody | pays nobody | nemaksā nevienam | никому не оплачивается |
+| revisionEditor.summaryAfter | {step} and the {n} steps after it are done again. | {step} un nākamie posmi ({n}) tiek veikti no jauna. | {step} и следующие за ним этапы ({n}) делаются заново. |
+| revisionEditor.summaryOne | {step} is done again. | {step} tiek veikts no jauna. | {step} делается заново. |
+| revisionEditor.summaryKept | Kept, not done again: {steps}. | Saglabāts, netiek veikts no jauna: {steps}. | Сохраняется, не делается заново: {steps}. |
+| revisionEditor.summaryPay | Pay for the redo follows each step's "Pay again on redo" (Payroll → Step pay); the job's step doers do it. | Atkārtošanas samaksa seko katra posma iestatījumam “Maksāt vēlreiz atkārtojot” (Algas → Posmu samaksa); to veic darba posmu izpildītāji. | Оплата переделки следует настройке каждого этапа «Платить снова при переделке» (Зарплаты → Оплата этапов); делают исполнители этапов работы. |
+| revisionEditor.summaryNotPaid | Marked "Not paid" (on Review): nobody is paid for the redo. | Atzīmēts “Neapmaksāts” (Pārskatā): par atkārtošanu nemaksā nevienam. | Отмечено «Не оплачивается» (в Проверке): за переделку никому не платят. |
+| revisionEditor.noStartStep | This remake was made before start steps existed: it keeps its status. | Šis pārtaisījums izveidots pirms sākuma posmiem: tas saglabā savu statusu. | Эта переделка сделана до появления начальных этапов: её статус сохраняется. |
+| revisionEditor.whatWentWrong | What went wrong | Kas nogāja greizi | Что пошло не так |
+| revisionEditor.needsNote | Describe what has to change. | Aprakstiet, kas jāmaina. | Опишите, что нужно изменить. |
+| revisionEditor.labCost | Lab's cost · not invoiced | Laboratorijas izmaksas · netiek rēķinātas | Расход лаборатории · без счёта |
+| revisionEditor.labCostHelp | The default. Cost to the lab: about {amount} € (the remake cost on Review). | Pēc noklusējuma. Izmaksas laboratorijai: ap {amount} € (pārtaisījuma izmaksas Pārskatā). | По умолчанию. Расход лаборатории: около {amount} € (стоимость переделки в Проверке). |
+| revisionEditor.labCostHelpNone | The default. The lab carries the cost. | Pēc noklusējuma. Izmaksas sedz laboratorija. | По умолчанию. Расходы несёт лаборатория. |
+| revisionEditor.chargeClientHelp | On the client's next invoice, at the price you set here. | Klienta nākamajā rēķinā, par šeit norādīto cenu. | В следующем счёте клиента, по цене, указанной здесь. |
+| revisionEditor.date | Due date | Termiņš | Срок |
+| revisionEditor.time | Time | Laiks | Время |
+| revisionEditor.noDue | no due date | bez termiņa | без срока |
+| revisionEditor.summary | Summary | Kopsavilkums | Сводка |
+| revisionEditor.startsFrom | Starts again from | Sākas no jauna no | Начинается снова с |
+| revisionEditor.startAndAfter | {step} and the {n} steps after it | {step} un nākamie posmi ({n}) | {step} и следующие этапы ({n}) |
+| revisionEditor.descriptionShort | Description | Apraksts | Описание |
+| revisionEditor.due | Due | Termiņš | Срок |
+| revisionEditor.change | Change | Mainīt | Изменить |
+| revisionEditor.whoAndIds | Who and references | Kas un atsauces | Кто и ссылки |
+| revisionEditor.paidHelp | Paid: the redo is paid by the pay rules. Not paid: the lab's fault, nobody is paid for the redo. | Apmaksāts: atkārtošanu apmaksā pēc samaksas noteikumiem. Neapmaksāts: laboratorijas kļūda, par atkārtošanu nemaksā nevienam. | Оплачивается: переделка оплачивается по правилам оплаты. Не оплачивается: ошибка лаборатории, за переделку никому не платят. |
+| revisionEditor.amount | Amount | Summa | Сумма |
+| revisionEditor.removeCost | Remove this cost | Noņemt šīs izmaksas | Удалить этот расход |
+| revisionEditor.workHelp | The work as it is now: change only what the remake changes. | Darbs, kāds tas ir tagad: mainiet tikai to, ko maina pārtaisījums. | Работа как сейчас: меняйте только то, что меняет переделка. |
+| revisionEditor.backToJob | Back to the job | Atpakaļ pie darba | Назад к работе |
+| revisionEditor.back | Back | Atpakaļ | Назад |
+| revisionEditor.sameWork | Same teeth & work → Review | Tie paši zobi un darbs → Pārskats | Те же зубы и работа → Проверка |
+| revisionEditor.continueWork | Continue · Teeth & work | Turpināt · Zobi un darbs | Далее · Зубы и работа |
+| revisionEditor.continueReview | Continue · Review | Turpināt · Pārskats | Далее · Проверка |
+| revisionEditor.fillMarked | Fill in the marked fields first. | Vispirms aizpildiet atzīmētos laukus. | Сначала заполните отмеченные поля. |
+| revisionEditor.footerHelp | Step 2 opens with the job's teeth and work filled in: change only what the remake changes. Print ID, design ID and extra costs are on Review. | 2. solis atveras ar jau aizpildītiem darba zobiem un darbu: mainiet tikai to, ko maina pārtaisījums. Drukas ID, dizaina ID un papildu izmaksas ir Pārskatā. | Шаг 2 открывается с уже заполненными зубами и работой: меняйте только то, что меняет переделка. ID печати, ID дизайна и доп. расходы — в Проверке. |

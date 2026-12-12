@@ -23,9 +23,11 @@ interface RevisionBlockProps {
   jobId?: string | null
   /** May see prices: who pays for a remake and its client price. */
   money?: boolean
+  /** The job being remade, for the editor's header (2.5.0). */
+  job?: React.ComponentProps<typeof RevisionEditFullscreen>['job']
 }
 
-export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, money = false }: RevisionBlockProps) {
+export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEditId, onAutoEditDone, jobAssignedTo, jobDesignedBy, jobMasina, jobId = null, money = false, job = null }: RevisionBlockProps) {
   const { stageMap } = usePipeline()
   const { settings } = useSettings()
   const [adding, setAdding] = useState(false)
@@ -109,10 +111,12 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
         )}
       </div>
 
-      {/* ── Add — fullscreen dark layout ── */}
+      {/* ── Add: the revision editor (three steps) ── */}
       {adding && (
         <RevisionEditFullscreen
           revision={{ id: crypto.randomUUID(), ts: new Date().toISOString(), note: '', status: 'disain' }}
+          job={job}
+          number={value.length + 1}
           jobAssignedTo={jobAssignedTo}
           jobDesignedBy={jobDesignedBy}
           jobMasina={jobMasina}
@@ -281,10 +285,12 @@ export function RevisionBlock({ value, onChange, disabled, autoExpandId, autoEdi
               </div>
             </div>
 
-            {/* ── Edit — fullscreen dark layout ── */}
+            {/* ── Edit: the same editor, filled ── */}
             {isEditing && (
               <RevisionEditFullscreen
                 revision={rev}
+                job={job}
+                number={value.findIndex(r => r.id === rev.id) + 1}
                 jobAssignedTo={jobAssignedTo}
                 jobDesignedBy={jobDesignedBy}
                 jobMasina={jobMasina}

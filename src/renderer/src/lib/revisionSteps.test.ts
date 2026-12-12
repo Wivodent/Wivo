@@ -50,6 +50,7 @@ describe('the remake editor uses it', () => {
     const src = readFileSync(join(__dirname, '../components/JobDetail/RevisionEditFullscreen.tsx'), 'utf8')
     expect(src).toContain('disabled={saving || missing.length > 0 || missingPrice}')
     expect(src).toContain('withStart(out, form.from_step, stepOptions)')
-    expect(src).toContain("t('jobDetail.revisionRedoSteps')")
+    // The steps it redoes are step 1's row (lib/revisionEditor startRow), from the same options.
+    expect(src).toContain('startRow(stepOptions, doneStageKey, shownStart,')
   })
 })

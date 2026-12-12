@@ -778,8 +778,9 @@
     outline-offset: 2px;
   }
 
-  /* Free steps' controls on a card (see the tokens at the top): filled,
-     outlined, quiet and a text link. Busy is never faded: the cursor says it. */
+  /* Controls on a card (see the tokens at the top): filled, outlined, quiet
+     and a text link. Free steps' and the revision editor's (2.5.0). Busy is
+     never faded: the cursor says it. */
   .take-fill {
     background-color: rgb(var(--c-take));
     border: 2px solid rgb(var(--c-take));

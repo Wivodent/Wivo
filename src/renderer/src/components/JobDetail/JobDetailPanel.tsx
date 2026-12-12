@@ -1648,6 +1648,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                   jobDesignedBy={form.designed_by}
                   jobMasina={liveForm.masina}
                   jobId={job?.id ?? null}
+                  job={job ?? null}
                   money={money}
                 />
               </div>
@@ -1689,6 +1690,8 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
         return (
           <RevisionEditFullscreen
             revision={revision}
+            job={job}
+            number={isNew ? (job.revisions ?? []).length + 1 : (job.revisions ?? []).findIndex(r => r.id === revision.id) + 1}
             jobAssignedTo={job.assigned_to}
             jobDesignedBy={job.designed_by}
             jobMasina={job.masina}
