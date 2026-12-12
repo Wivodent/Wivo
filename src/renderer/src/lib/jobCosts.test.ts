@@ -509,3 +509,31 @@ describe('jobCosts — a denture in two materials', () => {
     expect(m.lines).toEqual([{ label: 'Apex Teeth', amount: 3 }])
   })
 })
+
+describe('jobCosts — a shared framework (bar) is costed once (docs/PLAN-FRAMEWORK.md §6.3)', () => {
+  const TYPES = [
+    { nimi: 'Kroon', hex: '#000' },
+    { nimi: 'Titanium bar', hex: '#000', raam: true, hind: 650, kulud: [{ nimi: 'Ti blank', summa: 90, tyyp: 'too' as const }] },
+    { nimi: 'Metal bar', hex: '#000', raam: true, hind: 144, hinnaTyyp: 'hammas' as const, kulud: [{ nimi: 'Screws', summa: 5, tyyp: 'hammas' as const }] },
+  ] as unknown as JobCostsInput['workTypes']
+  const withBar = (too: string) => jobCosts(input({
+    job: {
+      ...input().job,
+      work_items: [
+        { id: 'a', too: 'Kroon', hambad: '13,12' },
+        { id: 'b', too: 'Kroon', hambad: '11' },
+        { id: 'bar', too, hambad: '13,12,11', restoration: 'framework', framework: { on: ['a', 'b'] } },
+      ],
+    },
+    workTypes: TYPES,
+    rates: [],
+  }))
+
+  it('its type\'s cost per job, once', () => {
+    expect(cat(withBar('Titanium bar'), 'tarvikud').amount).toBe(90)
+  })
+
+  it('its type\'s cost per tooth, for the units of its span', () => {
+    expect(cat(withBar('Metal bar'), 'tarvikud').amount).toBe(15)
+  })
+})

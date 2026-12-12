@@ -55,24 +55,55 @@ production, allergy note), and + Visit, Treatment plan, + New job.
    that the database enforces: the health fields in a table of their own
    with RLS, or a view that leaves them out, plus an RLS leak test. The
    "last checked by" line needs a column too.
+   **Written (sql/179, not applied; docs/BUILD-LOG.md step 6a,
+   docs/PERMISSIONS.md "sql/179"):** `patient_health` with `patients.health`,
+   "Last checked by … on …" and "Mark checked"; the old columns hold only a
+   "moved" text; old builds keep working.
 2. **Consents other than marketing.** Data processing (when signed),
    SMS reminders and recording consultations: new columns, or a `consents`
    table with the time and who, so a consent can be proven.
+   **Written (sql/180, not applied; docs/BUILD-LOG.md step 6b):**
+   `patient_consents`, one row per event (given / withdrawn), append-only,
+   the current state derived; marketing stays on `patients`, shown beside
+   them (OPEN-QUESTIONS 24).
 3. **Patient fields the boards show and Wivo lacks:** sex, language,
    preferred doctor (`arst` is the referring doctor), anticoagulants,
    smoker. New `patients` columns.
+   **Written (sql/181, not applied):** sex, language and
+   `preferred_doctor_id` on `patients`; anticoagulants (with which medicine)
+   and smoker are health data, so in `patient_health` behind
+   `patients.health`, not on `patients`.
 4. **Visits on a tooth.** A visit has no teeth, so a tooth's history cannot
    show its visits. This needs `visits.hambad`, or a `visit_teeth` table.
+   **Written (sql/182, not applied):** `visits.teeth` (smallint[], FDI), a
+   column so the visit's own row level security covers it; the visit form's
+   optional teeth picker, "Visits on 21" and "+ Visit on 21" on a tooth's
+   card.
 5. **Files of the patient, not of a job** (an OPG, a signed consent). This
    needs `patient_files` with storage, RLS, an audit entry on download, and
    the same retention as job files.
+   **Written (sql/183, not applied; docs/BUILD-LOG.md step 6c):**
+   `patient_files` (kind xray / opg / photo / consent / other, teeth, the
+   day taken) in the job files' private bucket under `patients/...`; uploads
+   to a registered slot only, downloads only through `file-link` with an
+   audit entry; delete marks, the patient's deletion keeps them
+   (OPEN-QUESTIONS 27, 28); the card's Files block beside "+ N from jobs";
+   in the access copy and its ZIP.
 6. **Treatment plans** (Plan A / B, price, chosen, deposit). This needs new
    tables. Payment plans are something else: how a price is paid off.
 7. **History from before Wivo** ("Crown, metal-ceramic · 2019 · imported")
    and "+ Note on 21" as a dated history entry. `patient_teeth.markus` is one
    note per tooth, tied to a hand mark. This needs a tooth history table.
+   **Written (sql/184, not applied):** `tooth_history`, dated entries per
+   tooth (a note, or imported with what the tooth had and the material),
+   append-only, a correction as a new entry naming the original; on the
+   tooth's timeline with its jobs and visits; in the access copy.
 8. **"Show plan" and the time slider** need 6, and the dates of the
    entries in 7.
+   **Built (step 6c, no migration of its own):** the time slider on Mouth &
+   history (`mouthOn` beside `mouthToday`): a stop on every day something
+   happened, Today, the tooth's timeline as it was then; "Show plan" works
+   over either (OPEN-QUESTIONS 29).
 
 Wivo is not a medical device: none of this recommends or ranks a treatment.
 The map only shows what was made and what was marked.
@@ -99,7 +130,7 @@ The map only shows what was made and what was marked.
   - "New job on 21", which opens Add Job with the patient and the tooth
     already picked.
 
-  Visits are not listed there, because they have no teeth (migration 4).
+  Visits are listed there since sql/182 (migration 4, step 6b).
 - **All jobs** below: the existing job history table (date, reference,
   work, teeth, step, price for `payments.read`), unchanged.
 - **Details & visits**:

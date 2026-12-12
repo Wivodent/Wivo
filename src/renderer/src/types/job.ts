@@ -22,6 +22,26 @@ export interface Revision {
   mudel?: boolean     // revision requires a model
   taspidev?: boolean  // billable? undefined/true = paid per rules, false = lab fault, skip earnings
   status?: StageKey   // pipeline stage for this revision (default: 'disain')
+  /**
+   * The step the remake starts again from (2.5.0), e.g. back to Scan: one of
+   * the job's steps. Its status starts there. Absent on a remake from before.
+   */
+  from_step?: StageKey
+  /**
+   * The steps the remake redoes, in order: the job's steps from `from_step`
+   * on, without the done stage and without a step switched off on the job
+   * (lib/revisionSteps). Stored when the remake is made, so what it redoes
+   * stays what was said, whatever happens to the job's flow later.
+   */
+  redo_steps?: StageKey[]
+  /**
+   * Who pays for the remake (2.5.0, sql/210): absent or 'lab' = the lab's
+   * cost, never invoiced (every remake from before); 'client' = on the
+   * client's invoice like a normal item, at `client_price` (lib/revisionBilling).
+   */
+  bill_to?: 'lab' | 'client'
+  /** What the client is charged (EUR), when `bill_to` is 'client'. `price` stays the lab's cost. */
+  client_price?: number
   // Millal muudatus tegelikult valmis sai. Nagu tööl: deadline on plaan, palka
   // makstakse selle järgi, mis juhtus. Pannakse valmis-etappi liikumisel.
   valmis_kuupaev?: string

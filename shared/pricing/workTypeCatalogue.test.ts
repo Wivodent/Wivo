@@ -96,3 +96,34 @@ describe('adding an entry', () => {
     expect(workTypeRules(type.nimi, [type]).toothMode).toBe('none')
   })
 })
+
+describe('frameworks (docs/PLAN-FRAMEWORK.md §6.1)', () => {
+  it('five framework entries, per job, not on implants', () => {
+    const fw = CATALOGUE.filter(e => e.kind === 'framework')
+    expect(fw.map(e => e.id)).toEqual(['titanium-bar', 'metal-bar', 'zirconia-framework', 'cocr-framework', 'peek-bar'])
+    expect(fw.every(e => e.unit === 'too' && !e.implantBased && !e.groups)).toBe(true)
+  })
+
+  it('added: a framework type; it stands for the library\'s option of its id, with that option\'s price, unit and cost', () => {
+    const library = [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 144, kulu: 40, yhik: 'hammas' as const }]
+    const { type } = workTypeFromCatalogue(catalogueEntry('metal-bar')!, 'en', DEFAULT_WORK_TYPES, library)
+    expect(type).toMatchObject({ nimi: 'Metal bar', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas', kulud: [{ nimi: 'Metal bar', summa: 40, tyyp: 'hammas' }] })
+  })
+
+  it('no such option in the library, or a type already stands for it: a framework type with no option and no price', () => {
+    const { type } = workTypeFromCatalogue(catalogueEntry('titanium-bar')!, 'en', DEFAULT_WORK_TYPES, [])
+    expect(type).toMatchObject({ raam: true })
+    expect(type.raamValik).toBeUndefined()
+    expect(type.hind).toBeUndefined()
+    const existing: WorkType[] = [...DEFAULT_WORK_TYPES, { nimi: 'Bar', hex: '#000', raam: true, raamValik: 'metal-bar', hind: 1 }]
+    const again = workTypeFromCatalogue(catalogueEntry('metal-bar')!, 'en', existing, [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 9 }]).type
+    expect(again.raamValik).toBeUndefined()
+    expect(again.hind).toBeUndefined()
+  })
+
+  it('an ordinary entry gets no framework keys', () => {
+    const { type } = workTypeFromCatalogue(catalogueEntry('all-on-4')!, 'en', DEFAULT_WORK_TYPES, [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 400 }])
+    expect(type.raam).toBeUndefined()
+    expect(type.raamValik).toBeUndefined()
+  })
+})

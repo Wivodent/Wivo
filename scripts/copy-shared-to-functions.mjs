@@ -19,6 +19,8 @@ export const COPIES = [
   // A clinic's signed request to the Network (its directory entry): network-directory signs, network-clinic checks.
   ['shared/network/clinicRequest.ts', 'supabase/functions/_shared/generated/clinicRequest.ts'],
   ['shared/network/clinicRequest.ts', 'network/functions/_shared/generated/clinicRequest.ts'],
+  // The owner claim code (onboarding 6.5): wivo-update hashes a typed code exactly as the provisioning side did.
+  ['shared/onboarding/claimCode.ts', 'supabase/functions/_shared/generated/claimCode.ts'],
 ]
 
 export const header = (source) => [

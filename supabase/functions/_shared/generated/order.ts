@@ -17,7 +17,7 @@ export const ORDER_FORMAT = 'wivo-order'
 /** Version 1, as every clinic before sql/141 accepts it. */
 export const ORDER_VERSION = 1
 /** The versions this code reads and writes. A clinic says the highest it takes in its catalogue (`order_version`). */
-export const ORDER_VERSIONS = [1, 2, 3] as const
+export const ORDER_VERSIONS = [1, 2, 3, 4] as const
 
 export interface WivoOrderV1 {
   format: typeof ORDER_FORMAT
@@ -97,14 +97,35 @@ export interface WivoOrderV3 {
   notes: string | null
 }
 
-export type WivoOrder = WivoOrderV1 | WivoOrderV2 | WivoOrderV3
+/**
+ * An item of version 4 (sql/191, docs/PLAN-FRAMEWORK.md §11): version 3's
+ * item, which may be a shared framework (a bar) under other items of the
+ * order, named by their place in it (0-based). The bar's work type is a
+ * catalogue entry marked `framework`, its teeth the union of its items',
+ * its restoration 'framework'.
+ */
+export interface OrderItemV4 extends OrderItemV3 {
+  framework?: { on: number[] }
+}
+
+/** Version 4 (sql/191): version 3, whose items may be a shared bar (`framework`). Still no patient record. */
+export interface WivoOrderV4 extends Omit<WivoOrderV3, 'version' | 'items'> {
+  version: 4
+  items: OrderItemV4[]
+}
+
+export type WivoOrder = WivoOrderV1 | WivoOrderV2 | WivoOrderV3 | WivoOrderV4
+
+/** A case order: version 3, or 4 with shared bars. */
+export const isCaseOrder = (o: Pick<WivoOrder, 'version'> | null | undefined): o is WivoOrderV3 | WivoOrderV4 =>
+  !!o && (o.version === 3 || o.version === 4)
 
 /**
  * Every order as items: a v3 order's own, a v1 / v2 order as its one item.
  * What the clinic's screens and the price read, so they read any version alike.
  */
-export function orderItems(o: WivoOrder): OrderItemV3[] {
-  if (o.version === 3) return o.items
+export function orderItems(o: WivoOrder): OrderItemV4[] {
+  if (o.version === 3 || o.version === 4) return o.items
   return [{
     work_type: o.work_type, teeth: o.teeth, options: o.options ?? {},
     implants: o.version === 2 ? o.implants ?? '' : '', abutment: o.version === 2 ? o.abutment ?? null : null,
@@ -113,7 +134,7 @@ export function orderItems(o: WivoOrder): OrderItemV3[] {
 
 /** The implants an order names (none in version 1). */
 export const orderImplants = (o: Pick<WivoOrder, 'version'> & { implants?: string; items?: OrderItemV3[] }): string =>
-  o.version === 2 ? o.implants ?? '' : o.version === 3 ? (o.items ?? []).map(i => i.implants).filter(Boolean).join(',') : ''
+  o.version === 2 ? o.implants ?? '' : o.version === 3 || o.version === 4 ? (o.items ?? []).map(i => i.implants).filter(Boolean).join(',') : ''
 
 /** A work type as the clinic shows it to a client (client_catalog). */
 export interface CatalogueItem {
@@ -135,8 +156,17 @@ export interface CatalogueItem {
   hambaviis?: 'tooth' | 'arch' | 'none' | null
   katalog?: string | null
   match?: string[] | null
-  /** The highest order version this clinic takes (sql/141: 2, sql/158: 3). Absent: 1. */
+  /** The highest order version this clinic takes (sql/141: 2, sql/158: 3, sql/191: 4). Absent: 1. */
   order_version?: number
+  /**
+   * sql/191: a framework type (a shared bar under other items, its work type
+   * marked `raam`): in a version-4 order it is an item with `framework`.
+   */
+  framework?: boolean
+  /** sql/191: the option the framework type stands for (`raamValik`): picking it on an item makes a bar of this type. */
+  framework_option?: string
+  /** sql/195: the bar is priced per implant that carries it (the distinct implants of its items); `unit` then says 'hammas'. */
+  framework_unit?: 'implant'
   /** The clinic's tooth chart (Settings → Case setup, sql/158): 28 or 32 teeth. Absent: 28. */
   tooth_chart?: 28 | 32
 }
@@ -156,8 +186,13 @@ const KEYS_V1 = ['format', 'version', 'work_type', 'teeth', 'options', 'shade', 
 const KEYS: Record<number, Set<string>> = {
   1: new Set(KEYS_V1), 2: new Set([...KEYS_V1, 'implants', 'abutment', 'custom']),
   3: new Set(['format', 'version', 'items', 'shade', 'due', 'patient_ref', 'notes']),
+  4: new Set(['format', 'version', 'items', 'shade', 'due', 'patient_ref', 'notes']),
 }
 const ITEM_KEYS = new Set(['work_type', 'teeth', 'options', 'implants', 'abutment', 'restoration', 'pontics', 'shade', 'material', 'note'])
+/** Version 4 (sql/191): version 3's item keys and `framework`. */
+const ITEM_KEYS_V4 = new Set([...ITEM_KEYS, 'framework'])
+/** A framework is under 1 to 19 other items (an order has at most 20). */
+const FRAMEWORK_MAX = 19
 
 export type OrderProblem =
   | 'format' | 'unknown_field' | 'work_type' | 'teeth' | 'options' | 'shade' | 'due' | 'patient_ref' | 'notes'
@@ -167,6 +202,8 @@ export type OrderProblem =
   | 'custom'
   /** sql/158: a case order's items (1 to 20), a pontic among an item's teeth, the kind of restoration. */
   | 'items' | 'pontics' | 'restoration'
+  /** sql/191: a shared bar: its items by place (others, not bars, each on one bar), its teeth their union on one jaw, a framework type. */
+  | 'framework'
 
 /** What is wrong with an order, or [] when it may be sent. With the catalogue, its choices are checked too. */
 export function orderProblems(o: unknown, catalogue?: readonly CatalogueItem[], today?: string): OrderProblem[] {
@@ -176,7 +213,7 @@ export function orderProblems(o: unknown, catalogue?: readonly CatalogueItem[], 
   const keys = KEYS[x.version as number]
   if (x.format !== ORDER_FORMAT || !keys) out.push('format')
   if (Object.keys(x).some(k => !(keys ?? KEYS[1]).has(k))) out.push('unknown_field')
-  if (x.version === 3) return [...new Set([...out, ...caseProblems(x, catalogue, today)])]
+  if (x.version === 3 || x.version === 4) return [...new Set([...out, ...caseProblems(x, catalogue, today)])]
   if (x.version === 2) {
     const teeth = typeof x.teeth === 'string' ? x.teeth.split(',') : []
     const implants = typeof x.implants === 'string' ? x.implants : null
@@ -254,12 +291,16 @@ function caseProblems(x: Record<string, unknown>, catalogue?: readonly Catalogue
   for (const it of items) {
     if (!it || typeof it !== 'object' || Array.isArray(it)) { out.push('items'); continue }
     const i = it as Record<string, unknown>
-    if (Object.keys(i).some(k => !ITEM_KEYS.has(k))) out.push('unknown_field')
+    if (Object.keys(i).some(k => !(x.version === 4 ? ITEM_KEYS_V4 : ITEM_KEYS).has(k))) out.push('unknown_field')
+    // 'framework' only on a bar of version 4 (the key and the kind go together).
+    if (i.restoration === 'framework' && (x.version !== 4 || i.framework === undefined)) out.push('restoration')
+    if (x.version === 4 && i.framework !== undefined && i.restoration !== 'framework') out.push('framework')
     const teeth = typeof i.teeth === 'string' ? i.teeth : ''
     const pontics = i.pontics
     if (pontics !== undefined && (typeof pontics !== 'string' || (pontics !== '' && !FDI.test(pontics))
       || pontics.split(',').filter(Boolean).some(t => !teeth.split(',').includes(t)))) out.push('pontics')
-    if (i.restoration !== undefined && i.restoration !== null && !(ORDER_RESTORATIONS as readonly unknown[]).includes(i.restoration)) out.push('restoration')
+    if (i.restoration !== undefined && i.restoration !== null && i.restoration !== 'framework'
+      && !(ORDER_RESTORATIONS as readonly unknown[]).includes(i.restoration)) out.push('restoration')
     if (i.shade !== undefined && i.shade !== null && (typeof i.shade !== 'string' || i.shade.length > LIMITS.shade)) out.push('shade')
     if (i.material !== undefined && i.material !== null && (typeof i.material !== 'string' || i.material.length > LIMITS.material)) out.push('items')
     if (i.note !== undefined && i.note !== null && (typeof i.note !== 'string' || i.note.length > LIMITS.itemNote)) out.push('items')
@@ -270,5 +311,36 @@ function caseProblems(x: Record<string, unknown>, catalogue?: readonly Catalogue
     }
     out.push(...orderProblems(asV2, catalogue).filter(p => p !== 'patient_ref'))
   }
+  if (x.version === 4) out.push(...frameworkProblems(items, catalogue))
   return [...new Set(out)]
+}
+
+const jawOf = (tooth: string): 'upper' | 'lower' => (Number(tooth) >= 31 ? 'lower' : 'upper')
+
+/**
+ * Version 4's bars (sql/191): each `framework.on` is 1 to 19 distinct places
+ * of other items that are not bars; an item is on at most one bar; the bar's
+ * teeth are, as a set, the union of its items' teeth, all on one jaw; with
+ * the catalogue, its work type is an entry marked `framework`.
+ */
+function frameworkProblems(items: readonly unknown[], catalogue?: readonly CatalogueItem[]): OrderProblem[] {
+  const list = items.map(it => (it && typeof it === 'object' && !Array.isArray(it) ? it as Record<string, unknown> : {}))
+  const isBar = (i: Record<string, unknown>) => i.framework !== undefined
+  const taken = new Set<number>()
+  for (const [n, i] of list.entries()) {
+    if (!isBar(i)) continue
+    const f = i.framework
+    const on = f && typeof f === 'object' && !Array.isArray(f) && Object.keys(f).every(k => k === 'on') ? (f as { on?: unknown }).on : undefined
+    if (!Array.isArray(on) || on.length < 1 || on.length > FRAMEWORK_MAX) return ['framework']
+    if (on.some(p => typeof p !== 'number' || !Number.isInteger(p) || p < 0 || p >= list.length || p === n || isBar(list[p]) || taken.has(p))) return ['framework']
+    if (new Set(on).size !== on.length) return ['framework']
+    for (const p of on as number[]) taken.add(p)
+    const teethOf = (x: Record<string, unknown>) => (typeof x.teeth === 'string' && x.teeth ? x.teeth.split(',') : [])
+    const union = new Set((on as number[]).flatMap(p => teethOf(list[p])))
+    const own = new Set(teethOf(i))
+    if (union.size === 0 || own.size !== union.size || [...own].some(t => !union.has(t))) return ['framework']
+    if (new Set([...own].map(jawOf)).size !== 1) return ['framework']
+    if (catalogue && typeof i.work_type === 'string' && catalogue.find(c => c.name === i.work_type)?.framework !== true) return ['framework']
+  }
+  return []
 }

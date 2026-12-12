@@ -4,7 +4,7 @@
  * with two clinics, orders in every state and a conversation, all made up.
  * `?signedOut=1` shows the sign-in screen. Never part of a build.
  */
-import type { WivoOrderV3, CatalogueItem } from '@shared/network/order'
+import type { WivoOrderV3, WivoOrderV4, CatalogueItem } from '@shared/network/order'
 import type {
   Account, Connection, DirectoryClinic, ClinicSession, ClientOrderSummary, ClientOrderDetail, ClientNotice, OrderFeedback,
 } from '../lib/network'
@@ -16,6 +16,8 @@ export type {
 } from '../lib/network'
 
 const signedOut = new URLSearchParams(location.search).get('signedOut') === '1'
+/** `?bars=1`: the clinic takes order version 4 (sql/191) and has a framework type; OZ-2043 is a case on a shared bar. */
+const bars = new URLSearchParams(location.search).get('bars') === '1'
 const day = (n: number) => new Date(Date.UTC(2026, 11, 1 + n, 9, 30)).toISOString()
 
 export const networkConfigured = true
@@ -74,7 +76,18 @@ const v3 = (items: WivoOrderV3['items'], ref: string): WivoOrderV3 =>
 const item = (work_type: string, teeth: string, over: Partial<WivoOrderV3['items'][number]> = {}) =>
   ({ work_type, teeth, options: {}, implants: '', abutment: null, ...over })
 
-const ORDERS: (ClientOrderSummary & { payload: WivoOrderV3 })[] = [
+// A case on a shared bar (order v4, docs/PLAN-FRAMEWORK.md §11): an implant bridge 15-13 and crowns 12, 11 on one titanium bar.
+const BAR_ORDER: ClientOrderSummary & { payload: WivoOrderV4 } = {
+  id: 'o8', created_at: day(0), work_type: 'Implant bridge', patient_ref: 'OZ-2043', due: day(9), status: 'received', reject_reason: null, messages: 0, price: 1360, price_state: 'estimated',
+  payload: { format: 'wivo-order', version: 4, shade: 'A2', due: day(9), patient_ref: 'OZ-2043', notes: null, items: [
+    item('Implant bridge', '15,14,13', { restoration: 'implant_bridge', implants: '15,13', pontics: '14', material: 'Zirconia' }),
+    item('Zirconia crown', '12,11', { restoration: 'crown', material: 'Zirconia' }),
+    { ...item('Titanium bar', '15,14,13,12,11', { restoration: 'framework', material: 'Titanium Grade 5' }), framework: { on: [0, 1] } },
+  ] },
+}
+
+const ORDERS: (ClientOrderSummary & { payload: WivoOrderV3 | WivoOrderV4 })[] = [
+  ...(bars ? [BAR_ORDER] : []),
   { id: 'o1', created_at: day(0), work_type: 'Zirconia crown', patient_ref: 'OZ-2041', due: day(6), status: 'in_progress', reject_reason: null, messages: 3, price: 640, price_state: 'confirmed',
     payload: v3([item('Zirconia crown', '13', { restoration: 'crown', shade: 'A2', material: 'Zirconia' }), item('Implant bridge', '12,11,21', { restoration: 'implant_bridge', implants: '12,21', pontics: '11', shade: 'A2', material: 'Zirconia' })], 'OZ-2041') },
   { id: 'o2', created_at: day(-2), work_type: 'Veneer', patient_ref: 'OZ-2038', due: day(3), status: 'ready', reject_reason: null, messages: 0, price: 420, price_state: 'confirmed',
@@ -97,13 +110,14 @@ const MESSAGES: NonNullable<ClientOrderDetail['messages']> = [
   { id: 'm3', from_client: true, body: 'Approved, thank you!', created_at: day(1), review_of: 'm2', review_state: 'approved' },
 ]
 
-const CATALOG: CatalogueItem[] = [
+const CATALOG: CatalogueItem[] = ([
   { name: 'Zirconia crown', teeth: 'tooth', groups: [], price: 160, unit: 'hammas', order_version: 3, tooth_chart: 28 },
   { name: 'Implant bridge', teeth: 'tooth', groups: [], price: 480, order_version: 3, tooth_chart: 28 },
   { name: 'Veneer', teeth: 'tooth', groups: [], price: 105, unit: 'hammas', order_version: 3, tooth_chart: 28 },
   { name: 'Night guard', teeth: 'arch', groups: [], price: 95, order_version: 3, tooth_chart: 28 },
   { name: 'Inlay', teeth: 'tooth', groups: [], price_form: 'request', order_version: 3, tooth_chart: 28 },
-]
+  ...(bars ? [{ name: 'Titanium bar', teeth: 'tooth' as const, groups: [], price: 144, unit: 'hammas' as const, framework: true, framework_option: 'metal-bar', tooth_chart: 28 as const }] : []),
+] as CatalogueItem[]).map(c => (bars ? { ...c, order_version: 4 } : c))
 
 const NOTICES: ClientNotice[] = [
   { id: 'n1', kind: 'ready', order_id: 'o2', ref: 'OZ-2038', reason: null, created_at: day(1), read_at: null },

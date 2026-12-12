@@ -183,7 +183,7 @@ what it depends on, and its main risk. The ID (J1, F2 …) is used in §2.
 | T1 | **The visit note by tooth:** FDI tooth, surface, procedure and text, plus a general text. Signed with a fresh code, then locked; changes only as an amendment with a reason. | missing | L | yes (new tables, RLS, leak test, second factor) | **Riga: does Wivo replace Dentas or work beside it; their fields. Kevin: Latvian medical record rules (retention, who may write).** | high: a medical record. Wivo never suggests a treatment (CLAUDE.md, MDR). |
 | T2 | A tooth's history: entries, jobs, files and X-rays on one timeline; search and filters | missing | M | no | T1, F4 | low |
 | T3 | A chart in two layers (crown, root), and components: implant system, size, lot, linked to the stock lot | missing | L | yes | T1, S3 | medium |
-| T4 | **The treatment plan builder** (docs/PLAN-TREATMENT-PLAN.md, the boards PlanBuilder, PlanOptions, PlanVisits): options A–D priced from the clinic's one patient price list (Settings → Patient price list, extended), side by side for the patient and as a PDF in en, et, ru and lv; visits and payment with the deposit; accepted with a fresh code; jobs made at the scan visit. A new paid licence module `treatment_plans`. **In 2.5, after self-serve steps 1–5, in four releases** (Kevin, 2026-12-02) | missing | L (4 releases) | yes (170–173) | self-serve steps 1–5 (docs/PLAN-SELF-SERVE-ONBOARDING.md §13). Not T1: the plan reads the mouth from jobs and hand marks | medium: wording ("builder", never "generator"); health data; money |
+| T4 | **The treatment plan builder** (docs/PLAN-TREATMENT-PLAN.md, the boards PlanBuilder, PlanOptions, PlanVisits): options A–D priced from the clinic's one patient price list (Settings → Patient price list, extended), side by side for the patient and as a PDF in en, et, ru and lv; visits and payment with the deposit; accepted with a fresh code; jobs made at the scan visit. A new paid licence module `treatment_plans`. **In 2.5, after self-serve steps 1–5, in four releases** (Kevin, 2026-12-02) | missing | L (4 releases) | yes (174–178) | self-serve steps 1–5 (docs/PLAN-SELF-SERVE-ONBOARDING.md §13). Not T1: the plan reads the mouth from jobs and hand marks | medium: wording ("builder", never "generator"); health data; money |
 
 ### 1.8 Statistics
 
@@ -400,9 +400,9 @@ process is done by 2.5.0.
 | **2.4.5** | The visit note by tooth | T1 | L | yes |
 | **2.4.6** | A tooth's history and its components | T2, T3 | L | yes |
 | *2.4.x* | *Self-serve steps 1–5: Settings → Devices; the connection from the licence; database updates and onboarding's additions; the shared channel; Dentiks's move* | *U3 and the self-serve plan* | *S + L + L + M + M* | *yes (169, and step 3's)* |
-| **2.4.7** | Treatment plans 1: the builder: the plan part of the patient price list, the `treatment_plans` module and permissions, the plan layer on the mouth map, drafts with options A–D and live totals | T4 | L | yes (170, 171) |
-| **2.4.8** | Treatment plans 2: the options for the patient and the PDF, in en, et, ru and lv; plans in the patient's access copy | T4 | M | no |
-| **2.4.9** | Treatment plans 3: visits and payment, the deposit, accepting with a fresh code, new versions | T4 | L | yes (172, 173) |
+| **2.4.7** | Treatment plans 1: the builder: the plan part of the patient price list, the `treatment_plans` module and permissions, the plan layer on the mouth map, drafts with options A–D and live totals | T4 | L | yes (174, 175) |
+| **2.4.8** | Treatment plans 2: the options for the patient and the PDF, in en, et, ru and lv; plans in the patient's access copy | T4 | M | yes (176: the PDF's export kind) |
+| **2.4.9** | Treatment plans 3: visits and payment, the deposit, accepting with a fresh code, new versions | T4 | L | yes (177, 178) |
 | **2.4.10** | Treatment plans 4: jobs made at the scan visit; "Show plan" on the patient card | T4 | M | no |
 | **2.4.11** | Visits and lab jobs together; reminders | C3, C1 (and C4 if Montonio and the lawyer are done) | M + M | yes |
 | **2.4.12** | The phone, complete | C2/PH1, PH2, PH3, PH4, ST3 | L | no |

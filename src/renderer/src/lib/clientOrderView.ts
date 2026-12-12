@@ -13,7 +13,7 @@
  * checks every key they use).
  */
 import type { ClientOrderStatus, OrderItemV3, WivoOrder, WivoOrderV1 } from '@shared/network/order'
-import { orderItems } from '@shared/network/order'
+import { isCaseOrder, orderItems } from '@shared/network/order'
 import type { CaseState } from '@shared/case'
 import { catalogueEstimate, orderCase } from './orderView'
 import type { CatalogueItem } from '@shared/network/order'
@@ -169,7 +169,7 @@ export function againDraft(o: WivoOrder): OrderDraft {
     if (!a) return item
     return { ...item, ...(a.all ? { kruvi: a.all } : {}), ...(Object.keys(a.teeth ?? {}).length ? { kruvid: { ...a.teeth } } : {}) }
   })
-  const single = o.version !== 3
+  const single = !isCaseOrder(o)
   return {
     order: {
       format: o.format, version: 1,

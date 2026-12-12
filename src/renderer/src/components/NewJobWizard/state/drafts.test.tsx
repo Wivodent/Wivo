@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createEmptyNewJobState, type NewJobState } from '@shared/wizard'
-import { DRAFTS_KEY, LEGACY_DRAFT_KEY, clearDraft, draftSummary, listDrafts, readDraft, writeDraft } from './draft'
+import { DRAFTS_KEY, LEGACY_DRAFT_KEY, clearDraft, draftOfSeed, draftSummary, listDrafts, readDraft, writeDraft } from './draft'
 import { DraftPicker } from '../DraftPicker'
 import { t } from '@/lib/i18n'
 
@@ -45,6 +45,13 @@ describe('drafts, one per case', () => {
     writeDraft('b', caseFor('Boris', 'p2', '36'))
     clearDraft('a')
     expect(listDrafts().map(d => d.id)).toEqual(['b'])
+  })
+
+  it('a treatment plan job finds its own draft by its seed key, never the draft of another case', () => {
+    writeDraft('a', caseFor('Anna', 'p1', '11'))
+    writeDraft('plan', { ...caseFor('Anna', 'p1', '21,22'), seedKey: 'plan:plan-1:v2:e21' })
+    expect(draftOfSeed('plan:plan-1:v2:e21')?.id).toBe('plan')
+    expect(draftOfSeed('plan:plan-1:v2:c17')).toBeNull()
   })
 
   it('the single draft of 2.4.1 is moved into the list, not lost', () => {

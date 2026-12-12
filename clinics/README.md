@@ -12,7 +12,7 @@ Names follow the clinic, never the country or the city.
 
 | Field | What it is | Dentiks |
 |---|---|---|
-| `id` | The file's name, and the build id the release statement carries. Lowercase letters, digits and `-`; never `main`. | `dentiks` |
+| `id` | The file's name, and the build id the release statement carries. Lowercase letters, digits and `-`; never `main`, and never `wivo` (the shared build, docs/UPDATES-CHANNEL.md). | `dentiks` |
 | `name` | How the tool and the release page name the clinic. | `Dentiks` |
 | `releasesRepo` | The public GitHub repository whose release `stable` holds the clinic's installer, `latest.yml` and `updates.json`. Never main's repository. | `Wivodent/wivo-dentiks-releases` |
 | `phoneUrl` | The address people open the clinic's phone app at: its own domain when it has one (VITE_PHONE_URL; "What's new" names it). | `https://wivo.dentiks.lv` (custom domain of `wivo-dentiks`) |

@@ -138,7 +138,8 @@ export interface StepPayLine {
   rate: number
   amount: number
   rush: number
-  detail: { items?: { too?: string; teeth?: number }[]; job_code?: string; people?: number } | null
+  /** `revision`: the remake whose redone step this pays (sql/211), with `redo: true`. */
+  detail: { items?: { too?: string; teeth?: number }[]; job_code?: string; people?: number; revision?: string; redo?: boolean } | null
   earned_on: string
   source: 'auto' | 'manual'
   reason: string | null
@@ -254,11 +255,18 @@ export interface DoublePay {
   stageKeys: string[]
 }
 
+/** A work type no rate names: what a step's default (work type null) pays. */
+const OTHER_TYPE = '\u0000other'
+
 /**
  * Item T: every person whose own per-tooth / per-job / % rule covers a work
- * type that also has a step rate (the clinic's or their own exception). On a
- * job of that type, if they do one of those steps, both pay. The admin decides
- * which to keep; nothing is suppressed (docs/WORK-STEPS-PLAN.md §1.1).
+ * type that a step also pays them for. On a job of that type, if they do one
+ * of those steps, both pay. The admin decides which to keep; nothing is
+ * suppressed (docs/WORK-STEPS-PLAN.md §1.1).
+ *
+ * What the step pays them is their own rate where they have one, else the
+ * clinic's (stepRateFor): an own rate of 0 means the step pays them nothing,
+ * so there is no "both pay"; another person's own rate is not theirs.
  *
  * `people`: who to check (the clinic's members). `stageOrder`: the step keys
  * in the clinic's order, to list steps the way the table shows them.
@@ -270,22 +278,31 @@ export function doublePayWarnings(
 ): DoublePay[] {
   const out: DoublePay[] = []
   const order = (k: string) => { const i = stageOrder.indexOf(k); return i < 0 ? 1e6 : i }
+  const stageKeys = [...new Set(rates.map(s => s.stageKey))]
   for (const r of rules) {
     if (!people.includes(r.profile_id) || !isJobRule(r, today)) continue
-    const ruleTypes = ruleWorkTypes(r).map(norm)
+    const pays = (stageKey: string, type: string): boolean =>
+      (stepRateFor(rates, stageKey, type, r.profile_id)?.amount ?? 0) > 0
+    const ruleTypes = ruleWorkTypes(r)
     const steps = new Set<string>()
     const types = new Set<string>()
     let all = false
-    for (const s of rates) {
-      if (s.amount <= 0) continue
-      if (s.profileId !== null && s.profileId !== r.profile_id) continue
-      if (!rulePaysSame(r, s.stageKey, kindOf(s.stageKey))) continue
-      const stepType = s.workType === null ? null : norm(s.workType)
-      if (ruleTypes.length === 0 && stepType === null) { all = true; steps.add(s.stageKey); continue }
-      if (ruleTypes.length === 0) { types.add(s.workType as string); steps.add(s.stageKey); continue }
-      if (stepType === null) { for (const t of ruleWorkTypes(r)) types.add(t); steps.add(s.stageKey); continue }
-      const hit = ruleWorkTypes(r).find(t => norm(t) === stepType)
-      if (hit) { types.add(hit); steps.add(s.stageKey) }
+    for (const stageKey of stageKeys) {
+      if (!rulePaysSame(r, stageKey, kindOf(stageKey))) continue
+      if (ruleTypes.length > 0) {
+        for (const t of ruleTypes) if (pays(stageKey, t)) { types.add(t); steps.add(stageKey) }
+        continue
+      }
+      // Every work type: each type a rate of this step names (the clinic's or
+      // theirs), and every other type through the step's default.
+      const named = new Map<string, string>()
+      for (const s of rates) {
+        if (s.stageKey !== stageKey || s.workType === null) continue
+        if (s.profileId !== null && s.profileId !== r.profile_id) continue
+        if (!named.has(norm(s.workType))) named.set(norm(s.workType), s.workType)
+      }
+      for (const t of named.values()) if (pays(stageKey, t)) { types.add(t); steps.add(stageKey) }
+      if (pays(stageKey, OTHER_TYPE)) { all = true; steps.add(stageKey) }
     }
     if (steps.size === 0) continue
     out.push({

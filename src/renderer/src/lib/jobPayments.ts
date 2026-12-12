@@ -9,6 +9,7 @@
 import type { Job } from '../types/job'
 import type { InvoiceFull, Payment } from '../types/invoice'
 import { lineTotal, paidAmount } from '../types/invoice'
+import { revisionChargesTotal } from './revisionBilling'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -18,7 +19,7 @@ export const jobExtrasTotal = (job: Pick<Job, 'extras'>): number => round2(
 )
 
 /**
- * Price + design fee + extra services.
+ * The job's own value: price + design fee + extra services (its remakes apart).
  *
  * Revision costs are internal (technician expense), not client-facing — they do
  * not increase what the client owes.
@@ -29,11 +30,18 @@ export const jobExtrasTotal = (job: Pick<Job, 'extras'>): number => round2(
  * everywhere at once: payment state, the invoice candidate list, and unbilled
  * revenue in the finance view all under-reported by the extras.
  */
-export const jobTotalValue = (job: Job): number => round2(
+export const jobOwnValue = (job: Job): number => round2(
   Number(job.hind ?? 0)
   + Number(job.disain_hind ?? 0)
   + jobExtrasTotal(job)
 )
+
+/**
+ * What the job is worth to the client: its own value (price + design fee +
+ * extra services) plus the remakes charged to the client (2.5.0,
+ * lib/revisionBilling). A remake that is the lab's cost adds nothing.
+ */
+export const jobTotalValue = (job: Job): number => round2(jobOwnValue(job) + revisionChargesTotal(job))
 
 /**
  * What has been received against ONE job.

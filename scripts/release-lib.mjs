@@ -4,6 +4,7 @@
  * reads a key or the network; the clinic comes from clinics/<id>.json
  * (scripts/clinic-config.mjs).
  */
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { transform } from 'esbuild'
@@ -80,7 +81,10 @@ export const HOTFIX_BRANCH = /^hotfix-(\d+\.\d+\.\d+)$/
  * Null when a clinic's release may be built from this branch and tree; else
  * why not (docs/RELEASE.md §1, "Which branch").
  *
- * `testing`, as always: a clean tree. A hotfix branch `hotfix-X.Y.Z` too, but
+ * `home`: the branch releases are built from: `testing` for a clinic's,
+ * `main` for the shared build's (docs/PLAN-SELF-SERVE-ONBOARDING.md §5.4).
+ *
+ * `home`, as always: a clean tree. A hotfix branch `hotfix-X.Y.Z` too, but
  * only when (1) X.Y.Z is package.json's version, (2) the branch contains the
  * commit the published release was built from, (3) the version is above the
  * published one, (4) the tree is clean. A hotfix exists to change a published
@@ -92,13 +96,17 @@ export const HOTFIX_BRANCH = /^hotfix-(\d+\.\d+\.\d+)$/
  * statement does not carry a commit. `containsPublished`: `git merge-base
  * --is-ancestor <publishedCommit> HEAD`.
  */
-export function releaseBranchProblem({ branch, version, clean, published, publishedCommit, containsPublished, compareVersions }) {
+export function releaseBranchProblem({ branch, version, clean, published, publishedCommit, containsPublished, compareVersions, home = 'testing' }) {
   if (!clean) return 'the working tree has changes; commit them first, so the release is a known commit'
-  if (branch === 'testing') return null
+  if (branch === home) return null
   const m = HOTFIX_BRANCH.exec(branch ?? '')
-  if (!m) return `the branch is "${branch}"; a clinic's releases are built from testing, or from a hotfix branch hotfix-X.Y.Z (docs/RELEASE.md §1)`
+  if (!m) {
+    return home === 'main'
+      ? `the branch is "${branch}"; the shared build's releases are built from main, or from a hotfix branch hotfix-X.Y.Z (docs/UPDATES-CHANNEL.md §5)`
+      : `the branch is "${branch}"; a clinic's releases are built from testing, or from a hotfix branch hotfix-X.Y.Z (docs/RELEASE.md §1)`
+  }
   if (m[1] !== version) return `the branch is ${branch} but package.json says ${version}; a hotfix branch is named after the version it releases (rename the branch or the version)`
-  if (!published) return `a hotfix builds on a published release, and nothing is published yet; build the first release from testing`
+  if (!published) return `a hotfix builds on a published release, and nothing is published yet; build the first release from ${home}`
   if (compareVersions(version, published) <= 0) return `${branch} releases ${version}, but ${published} is already published; a hotfix must be above it`
   if (!publishedCommit) return `cannot tell which commit ${published} was built from (its release.json is missing or names no commit); a hotfix must start from that commit, so it is refused`
   if (!containsPublished) return `${branch} does not contain ${publishedCommit.slice(0, 10)}, the commit ${published} was built from; start the hotfix from that commit (git switch -c ${branch} ${publishedCommit.slice(0, 10)})`
@@ -178,20 +186,121 @@ export function nextMinimum({ asked, previous, appVersion, compareVersions }) {
   return minimum
 }
 
+// ─── Database packages (docs/DB-UPDATES-PLAN.md, docs/RELEASE.md §5) ─────────
+
 /**
- * The next list. What the previous list carried (database packages,
- * withdrawals, revocations) is kept: a list only grows (§5a). The minimum
- * desktop version is `minVersion` (from nextMinimum): none when null.
+ * The read-only checks a database package carries. Each returns NO rows on a
+ * healthy database, so `wivo-update` adopts a hand-built database only when
+ * all of them find nothing, and an approver reads "0" after an install.
+ * Left out of sql/checks/: production_check.sql (Wivo's old production
+ * project only), scheduled_jobs.sql (a report: it always has rows) and
+ * sign_in_account.sql (a template for one address).
  */
-export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null }) {
+export const PACKAGE_CHECKS = ['schema_check.sql', 'trigger_check.sql', 'orphan_users.sql']
+
+/** How long after signing an automatic install may take a package. Automatic installs are not built: packages are manual_only. */
+export const AUTO_AFTER_DAYS = 7
+
+/**
+ * Whether this release ships a database package, and which migrations it
+ * brings (what the approvers see). Packages are cumulative (every migration
+ * is in every package; the clinic's ledger decides what runs), so a package
+ * is needed only when there are migrations no listed package has: after the
+ * newest listed package's last migration, or, before the first package,
+ * after the published release's `schema`. `force` (--database): a package
+ * even when nothing is new, as the baseline a hand-built database adopts.
+ * Null: no package.
+ */
+export function databasePlan({ previous, migrations, publishedSchema, force = false }) {
+  const latest = [...(previous?.versions ?? [])].sort((a, b) => compareXyz(b.version, a.version))[0]
+  const packaged = latest?.migrations?.at(-1)?.replace(/^migrations\//, '') ?? null
+  const brings = migrationsAfter(migrations, packaged ?? publishedSchema).map(f => `migrations/${f}`)
+  if (!brings.length && !force) return null
+  return { brings }
+}
+
+/**
+ * Every numbered migration in sql/, in order, and PACKAGE_CHECKS, as base64
+ * of their exact bytes. Throws, naming them, when a migration fails
+ * `transactionSafe` (shared/release): it would end the install's one
+ * transaction. Refused, never stripped: a migration is never edited.
+ */
+export function databaseFiles({ sqlDir, transactionSafe, read = p => readFileSync(p), list = d => readdirSync(d) }) {
+  const names = migrationFiles(list(sqlDir))
+  const unsafe = names.filter(f => !transactionSafe(Buffer.from(read(join(sqlDir, f))).toString('utf8')))
+  if (unsafe.length) {
+    throw new Error(`not transaction-safe: ${unsafe.join(', ')}. Every migration of a package runs inside one transaction (no COMMIT, BEGIN, VACUUM, CONCURRENTLY…). Nothing was built or signed`)
+  }
+  const files = {}
+  for (const f of names) files[`migrations/${f}`] = Buffer.from(read(join(sqlDir, f))).toString('base64')
+  for (const c of PACKAGE_CHECKS) files[`checks/${c}`] = Buffer.from(read(join(sqlDir, 'checks', c))).toString('base64')
+  return { migrations: names.map(f => `migrations/${f}`), files }
+}
+
+/** The migrations among a package's files (base64) that `transactionSafe` refuses. */
+export function unsafeMigrations(files, transactionSafe) {
+  return Object.entries(files)
+    .filter(([path, b64]) => path.startsWith('migrations/') && !transactionSafe(Buffer.from(b64, 'base64').toString('utf8')))
+    .map(([path]) => path)
+}
+
+/**
+ * The manifest the update key signs for a package: every file with its
+ * sha256 and exact size, in the order given (migrations first, in the order
+ * they run). `manual_only`: an approver installs it; automatic installs are
+ * not built yet (decided 2026-11-05).
+ */
+export function manifestPayload({ keyId, version, now, files, fromMin, channel = 'stable' }) {
   return {
     v: 1,
     key_id: keyId,
-    channel: 'stable',
+    channel,
+    version,
+    from_min: fromMin,
+    created_at: now.toISOString(),
+    manual_only: true,
+    auto_after: new Date(now.getTime() + AUTO_AFTER_DAYS * 86_400_000).toISOString(),
+    files: Object.entries(files).map(([path, b64]) => {
+      const bytes = Buffer.from(b64, 'base64')
+      return { path, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
+    }),
+  }
+}
+
+/** The list's entry for a signed package: its exact bytes, and what the approvers read before they press Install. */
+export function packageEntry({ manifest, file, bytes, note, brings }) {
+  return {
+    version: manifest.version,
+    package: file,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    size: bytes.length,
+    manual_only: manifest.manual_only,
+    auto_after: manifest.auto_after,
+    ...(note ? { note } : {}),
+    migrations: brings,
+  }
+}
+
+/**
+ * The next list. What the previous list carried (database packages,
+ * withdrawals, revocations) is kept: a list only grows (§5a). `database`: a
+ * new package's entry, added (never replacing one: a version is published
+ * once). The minimum desktop version is `minVersion` (from nextMinimum):
+ * none when null.
+ */
+export function indexPayload({ keyId, serial, now, days, app, previous, minVersion = null, database = null, channel = 'stable' }) {
+  const versions = previous?.versions ?? []
+  if (database && versions.some(e => e.version === database.version)) {
+    throw new Error(`the list already names a database package ${database.version}; a version is published once`)
+  }
+  return {
+    v: 1,
+    key_id: keyId,
+    channel,
     serial,
     generated_at: now.toISOString(),
     expires: new Date(now.getTime() + days * 86_400_000).toISOString(),
-    versions: previous?.versions ?? [],
+    versions: database ? [...versions, database] : versions,
     withdrawn: previous?.withdrawn ?? [],
     revocations: previous?.revocations ?? [],
     app,
@@ -207,7 +316,7 @@ export function minimumLine(minimum, previous) {
   return `Minimum version: ${minimum}${change}. A desktop below it shows "Please update Wivo" and saves nothing until it updates.`
 }
 
-/** The release statement the app key signs: this installer, for this clinic's build (its id). */
+/** The release statement the app key signs: this installer, for this clinic's build (its id), or the shared build's (`wivo`). */
 export function appPayload({ keyId, version, file, sha512, size, schema, now, build }) {
   if (!build || build === 'main') throw new Error('a clinic release names its clinic')
   return { v: 1, key_id: keyId, version, file, sha512, size, created_at: now.toISOString(), build, ...(schema ? { schema } : {}) }
@@ -218,10 +327,29 @@ export function appPayload({ keyId, version, file, sha512, size, schema, now, bu
  * the signed list, then latest.yml last, so no desktop is ever pointed at an
  * installer the list doesn't name yet.
  */
-export function uploadPlan({ installer, blockmap, list, feed, repo }) {
+export function uploadPlan({ installer, blockmap, pkg = null, list, feed, repo }) {
   if (!repo) throw new Error('uploadPlan needs the clinic\'s repository')
   const up = files => ['release', 'upload', RELEASE_TAG, ...files, '--repo', repo, '--clobber']
-  return [up(blockmap ? [installer, blockmap] : [installer]), up([list]), up([feed])]
+  // The database package before the list that names it, like the installer.
+  return [up(blockmap ? [installer, blockmap] : [installer]), ...(pkg ? [up([pkg])] : []), up([list]), up([feed])]
 }
 
 export const releaseUrl = (repo, file) => `https://github.com/${repo}/releases/download/${RELEASE_TAG}/${file}`
+
+// ─── The shared channel (docs/UPDATES-CHANNEL.md) ─────────────────────────────
+
+/**
+ * Null when `version` may be signed onto `stable` on the shared channel; else
+ * why not (docs/PLAN-SELF-SERVE-ONBOARDING.md §5.3): a release reaches stable
+ * only after it was signed onto beta on this machine
+ * (releases/wivo/<version>/beta/updates.json) and beta's published release is
+ * this version or a later one. So a database package never reaches stable
+ * before beta has had it. Beta itself needs nothing before it.
+ */
+export function promotionProblem({ channel, version, signedOnBeta, betaPublished, compareVersions }) {
+  if (channel !== 'stable') return null
+  if (!signedOnBeta) return `${version} was never signed onto beta here (releases/wivo/${version}/beta/). A release reaches stable only after beta: npm run release:sign -- --channel beta first`
+  if (!betaPublished) return `nothing is published on beta (or it can't be reached), so ${version} cannot be promoted from it`
+  if (compareVersions(betaPublished, version) < 0) return `beta has ${betaPublished}, not ${version} yet: publish ${version} on beta first (npm run release:publish -- --channel beta)`
+  return null
+}

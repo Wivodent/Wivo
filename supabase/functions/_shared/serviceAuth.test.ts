@@ -4,7 +4,7 @@
  * service key — legacy JWT or sb_secret — and nothing else.
  */
 import { describe, it, expect } from 'vitest'
-import { isServiceRequest, acceptedServiceKeys, serviceClientKey, isServiceRoleJwt, isSecretKey, type Env } from './serviceAuth'
+import { isServiceRequest, acceptedServiceKeys, serviceClientKey, isServiceRoleJwt, isSecretKey, isJobSecretRequest, type Env } from './serviceAuth'
 
 const b64url = (o: object) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const jwt = (payload: object) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.c2lnbmF0dXJlLWZvci10ZXN0cw`
@@ -84,4 +84,23 @@ it('key shapes', () => {
   expect(isServiceRoleJwt('a.!!!.c')).toBe(false)
   expect(isSecretKey(SECRET)).toBe(true)
   expect(isSecretKey(PUBLISHABLE)).toBe(false)
+})
+
+describe('the scheduled job with the Vault\'s job secret (sql/171)', () => {
+  const secret = 'a'.repeat(64)
+  const db = async (token: string) => token === secret
+
+  it('only that secret, as a bearer token, asked of the database', async () => {
+    expect(await isJobSecretRequest(`Bearer ${secret}`, db)).toBe(true)
+    expect(await isJobSecretRequest(`Bearer ${'b'.repeat(64)}`, db)).toBe(false)
+    expect(await isJobSecretRequest(secret, db)).toBe(false)
+    expect(await isJobSecretRequest(null, db)).toBe(false)
+  })
+
+  it('a short token is not even asked about; a failing database is a no', async () => {
+    let asked = false
+    expect(await isJobSecretRequest('Bearer short', async () => { asked = true; return true })).toBe(false)
+    expect(asked).toBe(false)
+    expect(await isJobSecretRequest(`Bearer ${secret}`, async () => { throw new Error('no such function') })).toBe(false)
+  })
 })

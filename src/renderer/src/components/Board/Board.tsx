@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FreeStepsBoard, FreeStepsModeButton, FreeStepsOpen } from '../flow/FreeSteps'
 import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { startOfWeek, endOfWeek, addWeeks, parseISO, isWithinInterval, format } from 'date-fns'
 import type { Job, StageKey, Revision } from '../../types/job'
@@ -9,7 +10,13 @@ import { BoardColumn } from './BoardColumn'
 import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivityLive } from '../../hooks/useJobActivity'
 import { closedStagesFor, useSkippedStages } from '../../lib/jobStages'
-import { useFlowRows } from '../../lib/jobFlow'
+import { useBoardFlows, movableOnBoard } from '../../lib/jobFlow'
+import { useOldJobDues, jobStepDue } from '../../lib/stepDues'
+import { useReadyEstimates } from '../../lib/stepTimes'
+import { lateDaysOf } from '@shared/schedule/readyEstimate'
+import { usePermissions } from '../../hooks/usePermissions'
+import { usePlanJobs } from '../../hooks/useTreatmentPlans'
+import { planJobNeedsSetup } from '@shared/plan'
 
 // ── Discriminated union for board entries ─────────────────────────────────────
 export type BoardEntry =
@@ -27,13 +34,22 @@ interface BoardProps {
 }
 
 export function Board({
-  jobs, loading, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
+  jobs: allJobs, loading, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
 }: BoardProps) {
   // The cards' "new activity" marks, refreshed from every computer (sql/136).
   useJobActivityLive()
   const [weekOffset, setWeekOffset] = useState(0)
   const { stages, doneStageKey } = usePipeline()
+  // T5 (sql/200): "From treatment plans · needs setup": a plan's open job with no person, due date or shade yet.
+  const planLinks = usePlanJobs()
+  const needSetup = allJobs.filter(j => j.status !== doneStageKey && planLinks.data?.has(j.id) && planJobNeedsSetup(j))
+  const [planOnly, setPlanOnly] = useState(false)
+  const jobs = planOnly ? needSetup : allJobs
   const [draggingId, setDraggingId] = useState<string | null>(null)
+  // Free steps mode (sql/213, 2.5.0): a column per kind of step, a card per free step; a job's chip opens it for that job.
+  const [freeMode, setFreeMode] = useState(false)
+  const [freeJob, setFreeJob] = useState<string | null>(null)
+  const openFree = (jobId: string | null) => { setFreeJob(jobId); setFreeMode(true) }
 
 
   const baseDate  = addWeeks(new Date(), weekOffset)
@@ -108,8 +124,25 @@ export function Board({
   // read for someone who moves nothing here.
   const cardJobIds = Object.values(byStage).flatMap(list => list.flatMap(e => e.type === 'job' ? [e.job.id] : []))
   const { data: skipped } = useSkippedStages(onStageChange ? cardJobIds : [])
-  // Flow jobs (sql/159): their card names its current steps and is not dragged (its nodes are marked done).
-  const { data: flows } = useFlowRows(cardJobIds)
+  // Flow jobs (sql/159): their card names its current steps and is not moved
+  // by hand (its nodes are marked done): no arrows, no drag, no drop. A card
+  // whose job is not known yet is not moved either (lib/jobFlow movableOnBoard).
+  const { data: boardFlows, isError: flowsFailed } = useBoardFlows(cardJobIds)
+  const flows = boardFlows?.rows
+  const movable = (jobId: string) => movableOnBoard(jobId, boardFlows, flowsFailed)
+  // The current step's due date on each open card (sql/190): a flow job's from its rows, an older job's from its dated rows.
+  const { data: oldDues } = useOldJobDues(cardJobIds)
+  const stepDues = new Map(jobs.filter(j => j.status !== doneStageKey).flatMap(j => {
+    const d = jobStepDue(j.status, flows?.get(j.id), oldDues?.get(j.id))
+    return d ? [[j.id, d] as const] : []
+  }))
+  // The ready-date estimate's warning (docs/PLAN-STATS.md part 2, sql/186): owners and admins only,
+  // the open jobs' cards (not the done column), in one call.
+  const { isOwner, isOrgAdmin } = usePermissions()
+  const openCardIds = Object.entries(byStage).filter(([key]) => key !== doneStageKey)
+    .flatMap(([, list]) => list.flatMap(e => e.type === 'job' ? [e.job.id] : []))
+  const { data: estimates } = useReadyEstimates(openCardIds, isOwner || isOrgAdmin)
+  const lateDays = new Map([...(estimates ?? new Map()).entries()].map(([id, e]) => [id, lateDaysOf(e)] as const).filter(([, n]) => n > 0))
   const draggingJob = draggingId ? jobs.find(j => j.id === draggingId) : undefined
   const closed = draggingJob ? closedStagesFor(skipped?.get(draggingJob.id), draggingJob.status) : new Set<string>()
 
@@ -127,6 +160,26 @@ export function Board({
     // background reaches the bottom of its cards (Contrast, 2026-11-30: it
     // stopped at the window's height while the cards went on below it).
     <div className="h-full overflow-auto pb-4 px-4 pt-2">
+      <div className="mb-2 flex items-center gap-2 empty:hidden" data-board-top>
+        {/* Open steps I may take (sql/213), with my pay for each: the board's Free steps mode. */}
+        <FreeStepsModeButton on={freeMode} onToggle={() => { setFreeJob(null); setFreeMode(m => !m) }} />
+        {!freeMode && (needSetup.length > 0 || planOnly) && (
+          <div className="flex items-center gap-2" data-board-plan-filter>
+            <button type="button" aria-pressed={planOnly} onClick={() => setPlanOnly(v => !v)}
+              className={planOnly ? 'btn-page-primary py-1.5' : 'btn-on-page py-1.5'} data-board-plan-jobs>
+              {t('board.planJobsFilter')} · {needSetup.length}
+            </button>
+            {planOnly && (
+              <button type="button" onClick={() => setPlanOnly(false)} className="btn-on-page py-1.5">{t('board.planJobsFilterOff')}</button>
+            )}
+          </div>
+        )}
+      </div>
+      {freeMode ? (
+        <FreeStepsBoard jobs={allJobs} jobId={freeJob} onClearJob={() => setFreeJob(null)}
+          onOpenJob={id => { const j = allJobs.find(x => x.id === id); if (j) onJobClick(j) }} />
+      ) : (
+      <FreeStepsOpen.Provider value={openFree}>
       <div className="flex gap-3 min-h-full w-max min-w-full" data-board-row>
       {stages.map((stage) => (
         <BoardColumn
@@ -140,6 +193,9 @@ export function Board({
           onJobDrag={onStageChange ? setDraggingId : undefined}
           skipped={skipped}
           flows={flows}
+          movable={movable}
+          lateDays={lateDays}
+          stepDues={stepDues}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}
@@ -151,6 +207,8 @@ export function Board({
         />
       ))}
       </div>
+      </FreeStepsOpen.Provider>
+      )}
     </div>
   )
 }

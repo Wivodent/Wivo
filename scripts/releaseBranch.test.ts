@@ -5,7 +5,7 @@
  * the published release's commit, the version is above the published one and
  * the tree is clean. Each refusal says why.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,14 @@ import { join } from 'node:path'
 // @ts-expect-error plain .mjs without types
 import { HOTFIX_BRANCH, releaseBranchProblem } from './release-lib.mjs'
 import { compareVersions } from '../shared/release/release'
+
+// These tests run the real tool as a child process (node, and git where it
+// makes repositories), several times in one test. Alone each test takes well
+// under a second, but in the full suite every worker is busy and starting a
+// process can take several seconds; the default 5 s then fails a test that is
+// correct (seen 2026-12-10: two timeouts, both passing alone). 30 s is the
+// realistic bound under load, and a real hang still fails.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const PUBLISHED_COMMIT = 'c5f07524fb8a82666189304361a070ed2de40a98'
 const ok = {

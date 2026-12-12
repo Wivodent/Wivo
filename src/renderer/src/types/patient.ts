@@ -10,7 +10,10 @@ export interface PatientNote {
   tekst: string
 }
 
-// Full Patient record matching the Supabase `patients` table (migrations 001 + 003)
+// The patient record: the Supabase `patients` table (migrations 001 + 003),
+// without the health notes. Those are in `patient_health` (sql/179), read only
+// with patients.health (lib/patientHealth): the old columns on `patients` no
+// longer hold them, and the app never reads them from there (PATIENT_COLUMNS).
 export interface Patient {
   id: string
   // --- Identity ---
@@ -22,13 +25,6 @@ export interface Patient {
   // --- Referrer ---
   arst: string | null          // Saatev arst
   kliinik: string | null       // Kliinik
-  // --- Ravikaart (health data — GDPR Art. 9 special category) ---
-  ravikaart: string | null     // Ravikaart — treatment notes
-  allergiad: string | null     // Allergiad
-  eelistused: string | null    // Materjali eelistused
-  varvi_eelistus: string | null // Värvi eelistused — VITA shade preferences
-  lougad: string | null        // Hambumus — occlusion notes
-  lougaliiges: string | null   // Lõualiiges — TMJ notes
   // --- Turundus (sql/053) ---
   /**
    * Whether this person may be sent marketing.
@@ -41,6 +37,15 @@ export interface Patient {
   turundusnousolek: 'jah' | 'ei' | 'kysimata'
   /** When it was given or withdrawn. Consent without a time is not provable. */
   nousoleku_aeg: string | null
+  // --- Personal (sql/181). Undefined on a database without 181 (never read there). ---
+  /** female | male | other; null: not recorded. */
+  sex?: PatientSex | null
+  /** The language to speak with the patient: a code (et, lv, ru, en ...). */
+  language?: string | null
+  /** The doctor the patient prefers: a member of the clinic. `arst` stays the referring doctor. */
+  preferred_doctor_id?: string | null
+  /** sql/201: the VITA shade of the patient's own teeth (the mouth record, for the smile illustration). Undefined before 201. */
+  natural_shade?: string | null
   // --- Free-form ---
   markmed: string | null       // Üldised märkmed (non-clinical)
   markused: PatientNote[]      // Märkused — timestamped notes (JSONB)
@@ -48,6 +53,11 @@ export interface Patient {
   created_at: string
   updated_at: string
 }
+
+export type PatientSex = 'female' | 'male' | 'other'
+export const PATIENT_SEXES: readonly PatientSex[] = ['female', 'male', 'other']
+/** The languages offered for a patient (any two- or three-letter code is stored). */
+export const PATIENT_LANGUAGES = ['et', 'lv', 'lt', 'ru', 'en', 'fi', 'de', 'uk'] as const
 
 // Partial type for create/edit forms (id and timestamps are server-generated)
 export type PatientInput = Omit<Patient, 'id' | 'created_at' | 'updated_at'>
@@ -59,12 +69,6 @@ export const EMPTY_PATIENT: PatientInput = {
   email: null,
   arst: null,
   kliinik: null,
-  ravikaart: null,
-  allergiad: null,
-  eelistused: null,
-  varvi_eelistus: null,
-  lougad: null,
-  lougaliiges: null,
   // Not 'jah'. A new patient has not been asked, and a default that says
   // otherwise is consent nobody gave.
   turundusnousolek: 'kysimata',
@@ -104,5 +108,43 @@ export const CONSENT_HEX: Record<Patient['turundusnousolek'], string> = {
 export const mayMarket = (p: Pick<Patient, 'turundusnousolek' | 'email'>): boolean =>
   p.turundusnousolek === 'jah' && !!p.email?.trim()
 
-// Fields that hold health data — used to badge the ravikaart section in the UI
+/**
+ * The columns the app reads from `patients`: never `*`, never a health note
+ * (sql/179). patientHealth.test.ts fails for code that reads them from there.
+ */
+export const PATIENT_COLUMNS =
+  'id, clinic_id, nimi, synniaeg, telefon, email, arst, kliinik, turundusnousolek, nousoleku_aeg, markmed, markused, created_at, updated_at'
+
+/** sql/181's columns, read with PATIENT_COLUMNS where the database has them (hooks/usePatients). */
+export const PATIENT_PROFILE_COLUMNS = 'sex, language, preferred_doctor_id'
+export const PATIENT_PROFILE_FIELDS = ['sex', 'language', 'preferred_doctor_id'] as const
+/** sql/201's column, read where the database has it (hooks/usePatients). */
+export const PATIENT_SMILE_COLUMNS = 'natural_shade'
+
+// The health notes (GDPR Art. 9): patient_health, with patients.health (sql/179).
+//   ravikaart       treatment notes        allergiad    allergies
+//   eelistused      material preferences   varvi_eelistus  shade preferences (VITA)
+//   lougad          occlusion (bite)       lougaliiges  jaw joint (TMJ)
 export const HEALTH_FIELDS = ['ravikaart', 'allergiad', 'eelistused', 'varvi_eelistus', 'lougad', 'lougaliiges'] as const
+// Two more health notes (sql/181), only ever in patient_health (never on patients):
+//   anticoagulants       'yes' | 'no' (null: not asked)
+//   anticoagulants_note  which medicine and dose
+//   smoker               'no' | 'yes' | 'former' (null: not asked)
+export const HEALTH_EXTRA_FIELDS = ['anticoagulants', 'anticoagulants_note', 'smoker'] as const
+export const ALL_HEALTH_FIELDS = [...HEALTH_FIELDS, ...HEALTH_EXTRA_FIELDS] as const
+export type HealthField = (typeof ALL_HEALTH_FIELDS)[number]
+export type HealthNotes = Record<HealthField, string | null>
+
+export const EMPTY_HEALTH: HealthNotes = {
+  ravikaart: null, allergiad: null, eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
+  anticoagulants: null, anticoagulants_note: null, smoker: null,
+}
+export const ANTICOAGULANT_VALUES = ['no', 'yes'] as const
+export const SMOKER_VALUES = ['no', 'yes', 'former'] as const
+
+/** A patient's health notes, and who last checked them and when (the database's clock). */
+export interface PatientHealth extends Omit<HealthNotes, (typeof HEALTH_EXTRA_FIELDS)[number]>, Partial<Pick<HealthNotes, (typeof HEALTH_EXTRA_FIELDS)[number]>> {
+  patient_id: string
+  checked_at: string | null
+  checked_by: string | null
+}

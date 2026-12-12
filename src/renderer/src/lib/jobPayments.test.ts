@@ -95,6 +95,11 @@ describe('jobTotalValue', () => {
     expect(jobTotalValue(j)).toBe(6800)
   })
 
+  it('INCLUDES a remake charged to the client, at its client price (2.5.0)', () => {
+    const j = job({ hind: 6800, revisions: [{ ...revision(200), bill_to: 'client', client_price: 150 }, { ...revision(48), bill_to: 'lab', client_price: 90 }] })
+    expect(jobTotalValue(j)).toBe(6950)
+  })
+
   it('does not fold the design fee into the price', () => {
     // The other half of the same confusion: one copy left `disain_hind` out on
     // the belief that `quoteJob` had already folded it into `hind`. It does not

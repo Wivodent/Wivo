@@ -19,6 +19,8 @@ interface ImportMetaEnv {
    * A clinic's build: its phoneUrl (clinics/<id>.json, Cloudflare), e.g. https://wivo.dentiks.lv. Without it, app.wivodent.com.
    */
   readonly VITE_PHONE_URL?: string
+  /** Test mode only (config/screenOrigin.ts): where a plan's QR code points, e.g. the phone app on this computer. */
+  readonly VITE_SCREEN_ORIGIN?: string
   /** Wivo's own address for "Request a feature" and "Ask Wivo" (config/contact.ts). Without it those buttons are hidden. */
   readonly VITE_WIVO_CONTACT_EMAIL?: string
   /**
@@ -56,6 +58,8 @@ interface Window {
       cb: (s: import('../../types/update').UpdateState) => void
     ) => () => void
     installNow: () => Promise<void>
+    /** The clinic's database has the migration a staged update waits for (lib/databaseWait.ts). Older preloads lack it. */
+    databaseReady?: (schema: string) => Promise<void>
     checkNow: () => Promise<void>
     /** Where this installer's updates come from (docs/RELEASE.md). Older preloads lack it. */
     updateInfo?: () => Promise<import('../../types/update').UpdateInfo>
@@ -78,6 +82,14 @@ interface Window {
      */
     licenseModules?: () => Promise<string[]>
     licensedApi?: () => string[]
+    /** The licence's connection, before the client exists (lib/licensedApi.ts). Older preloads lack it. */
+    licensedBoot?: () => unknown
+    /** "Connect Wivo to your clinic" (components/Connect/ConnectClinic.tsx). */
+    licencePreview?: (token: string) => Promise<unknown>
+    /** Settings -> Licence: a licence checked, not installed (SECURITY-REVIEW-2026-12 M4). */
+    licenceCheck?: (token: string) => Promise<unknown>
+    licenceFile?: () => Promise<string | null>
+    onLicenceFile?: (cb: (token: string) => void) => () => void
     /** A licence delivered with the updates, until the owner has seen it (main/licenceDelivery.ts). From 2.0.7. */
     licenceChange?: () => Promise<unknown>
     licenceChangeSeen?: () => Promise<void>
@@ -92,6 +104,13 @@ interface Window {
       read: (path: string) => Promise<Uint8Array>
       handled: (key: string, jobId: string | null) => Promise<void>
       onChanged: (cb: () => void) => () => void
+    }
+    /** Dev accounts (src/main/devAccounts.ts): a development build only; an installed Wivo has no handler. */
+    devAccounts?: {
+      list: () => Promise<import('./lib/devAccounts').DevAccountInfo[]>
+      session: (email: string, projectUrl: string) => Promise<{ access_token: string; refresh_token: string } | null>
+      save: (account: import('./lib/devAccounts').DevAccountSave) => Promise<void>
+      forget: (email: string, projectUrl: string) => Promise<void>
     }
   }
 }

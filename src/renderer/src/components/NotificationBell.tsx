@@ -39,6 +39,22 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
   if (n.kind === 'mention') {
     return n.detail.stage_key ? t('notifications.mentionOnStep', { code, stage: stageLabel(String(n.detail.stage_key)) }) : t('notifications.mention', { code })
   }
+  // sql/190: a step past its due date (its people and the owner, once).
+  if (n.kind === 'step_overdue') return t('notifications.stepOverdue', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  // sql/200: "New job from plan: Anna Aavik, Crown, due 25 Mar".
+  if (n.kind === 'plan_job') {
+    const due = typeof n.detail.due === 'string' ? n.detail.due.slice(0, 10) : ''
+    return due
+      ? t('notifications.planJob', { patient: String(n.detail.patient ?? ''), work: String(n.detail.work ?? code), due })
+      : t('notifications.planJobNoDue', { patient: String(n.detail.patient ?? ''), work: String(n.detail.work ?? code) })
+  }
+  // sql/213: an open step I may take; a request to take one (the owner); the owner's answer.
+  if (n.kind === 'step_free') return t('notifications.stepFree', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  if (n.kind === 'step_take_request') return t('notifications.stepTakeRequest', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
+  if (n.kind === 'step_take_answer') {
+    const stage = stageLabel(String(n.detail.stage_key ?? ''))
+    return n.detail.ok ? t('notifications.stepTakeOk', { code, stage }) : t('notifications.stepTakeDeclined', { code, stage })
+  }
   if (n.kind === 'step_message') return t('notifications.stepMessage', { code, stage: stageLabel(String(n.detail.stage_key ?? '')) })
   if (n.kind === 'step_handover') {
     return t('notifications.stepHandover', { code, from: stageLabel(String(n.detail.from_key ?? '')), to: stageLabel(String(n.detail.to_key ?? '')) })

@@ -51,9 +51,10 @@ const WORDS: [RegExp, Restoration][] = [
   [/kroon|crown|коронк|kron/, 'crown'],
 ]
 
-/** What this work type makes. */
-export function restorationOfType(type: Pick<WorkType, 'nimi' | 'katalog' | 'liik'> | null | undefined, onImplants = false): Restoration {
+/** What this work type makes. A framework type (WorkType.raam) makes bars under other items. */
+export function restorationOfType(type: (Pick<WorkType, 'nimi' | 'katalog' | 'liik'> & Partial<Pick<WorkType, 'raam'>>) | null | undefined, onImplants = false): Restoration {
   if (!type) return 'other'
+  if (type.raam === true) return 'framework'
   const fromCatalogue = type.katalog ? BY_CATALOGUE[type.katalog] : undefined
   if (fromCatalogue) return fromCatalogue
   const name = type.nimi.toLowerCase()

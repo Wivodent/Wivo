@@ -10,7 +10,7 @@ import { describe, it, expect } from 'vitest'
 import type { Job, Revision, WorkItem } from '../types/job'
 import type { WorkType } from '../config/workTypes'
 import {
-  calculateEarnings, diagnoseEarnings, jobPaysPerson, earningsTotal, unassignedFinishedJobs, backlogPeriods, owedAcrossPeriods, paidRevisionGroups, revaluationOf,
+  barChoice, calculateEarnings, diagnoseEarnings, jobPaysPerson, earningsTotal, unassignedFinishedJobs, backlogPeriods, owedAcrossPeriods, paidRevisionGroups, revaluationOf,
   grossFromNet, grossOf, payslipFromGross,
   type WorkerRate, type RateKind, type RateScope, type PayrollTaxRates,
 } from './earnings'
@@ -1647,6 +1647,43 @@ describe('a rule that applies only with an option', () => {
     const old = rate({ kind: 'too', amount: 200, work_type: 'All-on-X' })
     delete (old as Partial<WorkerRate>).option_key
     expect(earningsTotal(run([old], [metalBar]))).toBe(200)
+  })
+})
+
+// ── A shared framework (docs/PLAN-FRAMEWORK.md §7.5) ─────────────────────────
+describe('a shared framework (a bar): paid once', () => {
+  const BAR_TYPES: WorkType[] = [...TYPES, { nimi: 'Titanium bar', hex: '#64748B', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas' }]
+  const runBar = (rates: WorkerRate[], jobs: Job[]) => calculateEarnings({
+    profileId: TECH, rates, jobs, hours: [], types: BAR_TYPES, periodStart: '2026-08-01', periodEnd: '2026-08-31', doneStageKey: DONE,
+  })
+  /** An implant bridge 15–13 and crowns 12, 11 on one titanium bar (the items carry no option). */
+  const barJob = () => job({ work_items: [
+    { id: 'b', too: 'Sild', hambad: '15,14,13' },
+    { id: 'c', too: 'Kroon', hambad: '12,11' },
+    { id: 'x', too: 'Titanium bar', hambad: '15,14,13,12,11', restoration: 'framework', framework: { on: ['b', 'c'] } } as WorkItem,
+  ] })
+  /** The same work before bars: the option on each item. */
+  const optionJob = () => job({ work_items: [
+    { ...item('Sild', '15,14,13'), valikud: { framework: ['metal-bar'] } },
+    { ...item('Kroon', '12,11'), valikud: { framework: ['metal-bar'] } },
+  ] })
+
+  it('"Only with option Metal bar" (per job) matches the bar once, and no longer its items; the option on two items paid it twice', () => {
+    const rules = [rate({ kind: 'too', amount: 40, additive: true, label: 'Metal bar', option_key: 'metal-bar' })]
+    const bar = runBar(rules, [barJob()]).filter(l => l.description.startsWith('Metal bar'))
+    expect(bar.map(l => [l.amount, l.qty])).toEqual([[40, 1]])
+    expect(runBar(rules, [optionJob()]).filter(l => l.description.startsWith('Metal bar')).map(l => l.amount)).toEqual([80])
+  })
+
+  it("per tooth: the bar's teeth, once (the items' teeth are not counted again)", () => {
+    const rules = [rate({ kind: 'hammas', amount: 3, additive: true, label: 'Metal bar', option_key: 'metal-bar' })]
+    expect(runBar(rules, [barJob()]).filter(l => l.description.startsWith('Metal bar')).map(l => [l.amount, l.qty])).toEqual([[15, 5]])
+  })
+
+  it('a rule for the framework type pays the bar once as one item of its type; a type that stands for no option matches no option rule', () => {
+    expect(earningsTotal(runBar([rate({ kind: 'too', amount: 90, work_type: 'Titanium bar' })], [barJob()]))).toBe(90)
+    expect(barChoice('Titanium bar', BAR_TYPES)).toEqual({ framework: ['metal-bar'] })
+    expect(barChoice('Kroon', BAR_TYPES)).toBeNull()
   })
 })
 

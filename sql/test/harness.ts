@@ -280,6 +280,8 @@ const SAMPLE_OVERRIDE: Record<string, unknown> = {
   'wivo_update_install.to_version': '1.0.0',
   // sql/138: a file name with no folder in it.
   'client_order_file.file_name': 'scan.stl',
+  // sql/184: an entry says something (its check names '' as the empty text).
+  'tooth_history.body': 'A note',
   // sql/140: an orderer's letters, as its check accepts them.
   'reference_party.code': 'TF',
   // sql/144: values their checks accept.
@@ -292,6 +294,11 @@ const SAMPLE_OVERRIDE: Record<string, unknown> = {
   // sql/169: a version and a build id, as their patterns accept them.
   'app_device_seen.version': '2.4.0',
   'app_device_seen.build': 'dentiks',
+  // sql/175: a JSON object (its check names the word 'object', not a value).
+  'treatment_plan_snapshots.data': '{}',
+  // sql/192: a salt of 16 or more characters and a hex SHA-256.
+  'staff_pins.salt': 's'.repeat(32),
+  'staff_pins.pin_hash': 'c'.repeat(64),
 }
 
 /**

@@ -138,6 +138,16 @@ export function planCopy(source: readonly ExistingRate[], targets: readonly stri
 }
 
 /**
+ * The label one bulk add or copy sends with each of its rules (sql/187, the
+ * x-wivo-batch header): "bulk:<id>", or "copy:<id>:<from whom>". The audit
+ * log then shows the batch as one row: "Added 6 rules (bulk)", "Copied 4
+ * rules from Anna to Mari".
+ */
+export function payBatch(kind: 'bulk' | 'copy', from?: string | null, id: string = crypto.randomUUID()): string {
+  return kind === 'copy' && from ? `copy:${id}:${from}` : `${kind}:${id}`
+}
+
+/**
  * Save one rule after another through `save` (the single add's path, so each
  * is written, checked and logged exactly as one added by hand). Stops at the
  * first failure: what was saved before it stays, and the count says how many.

@@ -5,7 +5,7 @@
  * reached the pushes, so no phone ever rang.
  */
 import { describe, it, expect } from 'vitest'
-import { runSender, EMAIL_NOT_SET, PUSH_BATCH, type SenderDeps, type PushResult } from './notifySender'
+import { runSender, EMAIL_NOT_SET, PUSH_BATCH, DEFAULT_VAPID_SUBJECT, type SenderDeps, type PushResult } from './notifySender'
 
 const VAPID = { VAPID_PUBLIC_KEY: 'pub', VAPID_PRIVATE_KEY: 'priv', VAPID_SUBJECT: 'mailto:ops@test.invalid' }
 const EMAIL = { RESEND_API_KEY: 're_test', NOTIFY_FROM: 'Wivo <noreply@test.invalid>', APP_LINK: 'https://wivo-test.pages.dev/job/{id}' }
@@ -19,12 +19,17 @@ function harness(opts: {
   /** Resend's answer to the n-th send (0-based); default 200. */
   resend?: (n: number) => { status: number; body: string }
   bugs?: Record<string, unknown>[]
+  /** sql/171: the push pair the project made in its own Vault. */
+  vault?: { public: string; private: string }
 } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = []
   const pushed: string[] = []
   const messages: ({ keys: { p256dh: string; auth: string }; text: string } | null)[] = []
   const mailed: { to: string; subject: string }[] = []
+  /** Each e-mail's plain text, by the address it went to. */
+  const texts: { to: string; text?: string }[] = []
   const warnings: string[] = []
+  const signedWith: { publicKey: string; subject: string }[] = []
   const deps: SenderDeps = {
     env: name => opts.env?.[name],
     rpc: async (fn, args) => {
@@ -33,20 +38,22 @@ function harness(opts: {
       if (fn === 'pending_pushes') return { data: opts.pending ?? [], error: null }
       if (fn === 'pending_notification_emails') return { data: opts.emails ?? [], error: null }
       if (fn === 'pending_bug_reports') return { data: opts.bugs ?? [], error: null }
+      if (fn === 'wivo_push_keys') return { data: opts.vault ?? null, error: null }
       return { data: [], error: null }
     },
     fetch: async (_url, init) => {
-      const body = JSON.parse(init.body) as { to: string; subject: string }
+      const body = JSON.parse(init.body) as { to: string; subject: string; text?: string }
       const answer = opts.resend?.(mailed.length) ?? { status: 200, body: '' }
       mailed.push({ to: body.to, subject: body.subject })
+      texts.push({ to: body.to, text: body.text })
       return { ok: answer.status < 300, status: answer.status, text: async () => answer.body }
     },
     signingKey: async () => ({}) as CryptoKey,
-    push: async (endpoint, _s, _p, _sub, message) => { pushed.push(endpoint); messages.push(message); return opts.push?.(endpoint) ?? 'ok' },
+    push: async (endpoint, _s, publicKey, subject, message) => { pushed.push(endpoint); signedWith.push({ publicKey, subject }); messages.push(message); return opts.push?.(endpoint) ?? 'ok' },
     warn: m => warnings.push(m),
   }
   const called = (fn: string) => calls.filter(c => c.fn === fn)
-  return { deps, calls, called, pushed, messages, mailed, warnings }
+  return { deps, calls, called, pushed, messages, mailed, texts, warnings, signedWith }
 }
 
 const phone = (n: string, sub = 's1') => ({ notification_id: n, subscription_id: sub, endpoint: `https://web.push.apple.com/${sub}` })
@@ -290,5 +297,45 @@ describe('the Network clients’ e-mails (sql/142)', () => {
     const h = harness({ env: { ...EMAIL, ...VAPID }, emails: [{ id: 'n1', email: 'owner@fake.test', job_id: null, job_code: null, kind: 'client_message', language: 'en' }] })
     await runSender(h.deps, false)
     expect(h.mailed[0].subject).toBe('A client wrote on an order')
+  })
+})
+
+describe('the push keys made inside the project (sql/171)', () => {
+  it('the Vault\'s pair wins over the function secrets: the apps subscribe with the Vault\'s public key', async () => {
+    const h = harness({ env: VAPID, pending: [phone('n1')], vault: { public: 'vaultpub', private: 'vaultpriv' } })
+    await runSender(h.deps, false)
+    expect(h.signedWith).toEqual([{ publicKey: 'vaultpub', subject: 'mailto:ops@test.invalid' }])
+  })
+
+  it('a project with no function secrets at all pushes with the Vault\'s pair and Wivo\'s contact', async () => {
+    const h = harness({ pending: [phone('n1')], vault: { public: 'vaultpub', private: 'vaultpriv' } })
+    const r = await runSender(h.deps, false)
+    expect(r.pushes).toEqual({ sent: 1, gone: 0 })
+    expect(h.signedWith).toEqual([{ publicKey: 'vaultpub', subject: DEFAULT_VAPID_SUBJECT }])
+  })
+
+  it('a database without sql/171 (the call fails): the function secrets, as before', async () => {
+    const h = harness({ env: VAPID, pending: [phone('n1')], rpcError: 'wivo_push_keys' })
+    await runSender(h.deps, false)
+    expect(h.signedWith).toEqual([{ publicKey: 'pub', subject: 'mailto:ops@test.invalid' }])
+  })
+})
+
+describe('a bug report, mailed to Wivo (SECURITY-REVIEW-2026-12 M6)', () => {
+  it('the description and the errors are scrubbed again: an older desktop sent them as typed', async () => {
+    const h = harness({
+      env: { ...EMAIL, BUG_REPORT_TO: 'bugs@test.invalid' },
+      bugs: [{
+        id: 'b1', org_name: 'Dentiks', app_version: '2.4.2', screen: 'patients', has_screenshot: false, created_at: '2026-12-08T06:30:00Z',
+        message: 'The card of mari@example.com, +371 2612 3456, 010190-12345 will not open',
+        recent_errors: [{ at: '2026-12-08T06:29:00Z', message: 'duplicate for kati@example.com 49001010000', stack: 'at save (x.ts:1:2)' }],
+      }],
+    })
+    await runSender(h.deps, false)
+    const mail = h.texts.find(m => m.to === 'bugs@test.invalid')
+    expect(mail?.text).toContain('The card of [email], [number], [personal-code] will not open')
+    expect(mail?.text).toContain('duplicate for [email] [personal-code]')
+    expect(mail?.text).not.toMatch(/mari@|kati@|2612|010190|49001010000/)
+    expect(h.called('mark_bug_reports_emailed')).toHaveLength(1)
   })
 })

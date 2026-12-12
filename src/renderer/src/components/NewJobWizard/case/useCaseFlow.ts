@@ -17,14 +17,28 @@
  * every edit made by hand is carried over where its step still is. An edit
  * whose step the new workflow does not have is never dropped without asking:
  * the item keeps its steps, and the flow asks Keep my edits / Rebuild.
+ *
+ * Each step's due date (sql/190) is proposed backwards from the job's due
+ * date (step 3's date and time) as soon as there is one (useFlowDues); a date
+ * set by hand is kept on the item's step (ItemStep.due) and never replaced.
+ *
+ * A shared framework (docs/PLAN-FRAMEWORK.md §7): a bar's own steps are its
+ * type's template without the final step, or the job's up to its first
+ * making step (barOwnSteps); from the step after them it shares one node per
+ * step with its items (barSteps, applied after reconcileFlow).
  */
+import { itemTemplateId } from './itemTemplate'
 import { useEffect, useMemo } from 'react'
 import { materialiseTemplate, type JobFacts } from '@shared/workflow/workflow'
+import { withProposedDues, type StepPlanInputs } from '@shared/schedule/stepDue'
+import { wizardDue } from '@/lib/stepDues'
+import { useFlowDues } from '@/components/flow/useFlowDues'
 import {
   applyRebuild, buildFlow, flowDoers, flowPayload, reconcileFlow,
   type FlowNode, type FlowNodePayload, type FlowSteps, type ItemStep, type LostEdit,
 } from '@shared/workflow/flow'
-import type { CaseItem } from '@shared/case'
+import { isFramework, membersOf, type CaseItem } from '@shared/case'
+import { barOwnSteps, barSteps, type BarOf } from '@shared/workflow/frameworkFlow'
 import type { NewJobState } from '@shared/wizard'
 import type { WorkItem } from '@/types/job'
 import { useWorkflowTemplates, useStageDefaults } from '@/hooks/useWorkflowTemplates'
@@ -42,6 +56,17 @@ export function itemFacts(state: Parameters<typeof jobFactsOf>[0], item: CaseIte
   return { ...facts, productionMethod: method }
 }
 
+/** Each bar of the case and its items (frameworkFlow barSteps). */
+export const barsOfItems = (items: readonly CaseItem[]): BarOf[] =>
+  items.filter(isFramework).map(b => ({ barId: b.id, memberIds: membersOf({ items: [...items], missing: [] }, b).map(i => i.id) }))
+
+/** Does a step make the work (milling or printing)? A bar's own steps end at the first (barOwnSteps). */
+export const makingStage = (stages: readonly { key: string; label: string; icon?: string | null }[]) => (key: string): boolean => {
+  const st = stages.find(x => x.key === key)
+  const icon = stageIconOf({ key, label: st?.label ?? key, icon: st?.icon })
+  return icon === 'milling' || icon === 'printing'
+}
+
 /** "Keep my edits" or "Rebuild", asked when a rebuild of the flow would drop edits made by hand. */
 export interface FlowRebuildOffer {
   lost: LostEdit[]
@@ -51,6 +76,10 @@ export interface FlowRebuildOffer {
 
 export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>) => void, items: readonly CaseItem[]): {
   nodes: FlowNode[]
+  /** What the proposal gives each step (sql/190), for "Use the proposed date"; empty without a due date. */
+  proposed: ReadonlyMap<string, string | null>
+  /** The job's due date the steps' dates are proposed from. */
+  due: Date | null
   steps: FlowSteps
   setSteps: (steps: FlowSteps) => void
   /** The templates are loaded: the flow can be built. */
@@ -59,6 +88,8 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
   defaultPeople: (stageKey: string) => string[]
   /** A rebuild that would drop edits made by hand: what would go, and the two answers. */
   rebuild: FlowRebuildOffer | null
+  /** The clinic's workflows (archived ones too), for each item's choice in step 2 (case/ItemTemplates). */
+  templates: readonly { id: string; name: string; isDefault: boolean; archived: boolean }[]
 } {
   const { data: templates, isLoading } = useWorkflowTemplates()
   const { data: clinicDefaults = {} } = useStageDefaults()
@@ -66,10 +97,10 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
   const { user } = useAuth()
   const { types } = useWorkTypes()
   const list = templates ?? []
-  /** An item's template: its work type's own (Settings → Case setup), else the job's. */
+  /** An item's template: chosen for it in step 2, else its work type's own, else the job's (case/itemTemplate). */
   const templateOf = (item: CaseItem) => {
-    const own = types.find(w => w.nimi === item.too)?.workflowId
-    return (own ? list.find(x => x.id === own && !x.archived) : null) ?? active
+    const id = itemTemplateId(item, { chosen: state.itemTemplates, types, templates: list, jobTemplateId: active?.id ?? null })
+    return list.find(x => x.id === id) ?? active
   }
   const active = list.find(x => x.id === state.templateId) ?? list.find(x => x.isDefault) ?? list[0] ?? null
   const ready = !isLoading && templates !== undefined
@@ -85,19 +116,25 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     const it = items.find(i => i.id === item.id)
     const tpl = it ? templateOf(it) : null
     if (!tpl || !it) return []
-    return materialiseTemplate({
+    const steps = materialiseTemplate({
       stages: tpl.stages,
       facts: itemFacts(state, it),
       orderedBy: user?.id ?? null,
       switches: switchesToSend(tpl.stages, state.switches),
       clinicDefaults,
-    }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
+    }).map(p => ({ key: p.stageKey, people: state.stagePeople[p.stageKey] ?? p.people, candidates: p.candidates, ...(state.stageSkipped.includes(p.stageKey) ? { skipped: true } : {}) }))
+    if (!isFramework(it)) return steps
+    // A bar: only its own steps; the later ones it shares with its items (barSteps).
+    const ownId = state.itemTemplates?.[it.id] ?? types.find(w => w.nimi === it.too)?.workflowId
+    const ownTemplate = !!ownId && list.some(x => x.id === ownId && !x.archived)
+    return barOwnSteps(steps, ownTemplate, stageOrder[stageOrder.length - 1], makingStage(stages))
   }
 
   const current = state.flowSteps ?? {}
   const keyed = items.map(i => ({ id: i.id, type: madeFrom(i) }))
   const r = ready ? reconcileFlow(current, keyed, defaults) : { steps: current, lost: [], pending: {} }
-  const next = r.steps
+  // Each bar shares its later steps with its items (the same object when nothing changes).
+  const next = ready ? barSteps(r.steps, barsOfItems(items), stageOrder) : r.steps
 
   useEffect(() => {
     if (!ready || next === current) return
@@ -121,14 +158,19 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
     // `next` is new only when something changed (reconcileFlow keeps the same object otherwise).
   }, [ready, next, current, patch, r.lost, r.pending, state.flowRebuild])
 
-  const nodes = useMemo(() => buildFlow(next, items.map(i => i.id), stageOrder), [next, items, stageOrder])
+  const built = useMemo(() => buildFlow(next, items.map(i => i.id), stageOrder), [next, items, stageOrder])
+  const due = wizardDue(state.deadline, state.time)
+  const { nodes, proposed } = useFlowDues(built, items, due)
   const offer = state.flowRebuild && state.flowRebuild.lost.length > 0 ? state.flowRebuild : null
   return {
     nodes,
+    proposed,
+    due,
     steps: next,
     setSteps: steps => patch({ flowSteps: steps }),
     ready,
     defaultPeople: key => [...(clinicDefaults[key] ?? [])],
+    templates: list,
     rebuild: offer ? {
       lost: offer.lost,
       keep: () => patch({ flowRebuild: undefined }),
@@ -140,14 +182,20 @@ export function useCaseFlow(state: NewJobState, patch: (p: Partial<NewJobState>)
 /**
  * The flow a new job is made with (create_job's third argument): the nodes of
  * the case's items, in order. None when the case has no items, or every node
- * is skipped (the job then gets its template's steps, as before).
+ * is skipped (the job then gets its template's steps, as before). With `plan`
+ * and a due date, each step carries its due date (sql/190): the proposal, or
+ * the one set by hand.
  */
-export function flowForCreate(state: Pick<NewJobState, 'case' | 'flowSteps'>, stageOrder: readonly string[]): FlowNodePayload[] | undefined {
+export function flowForCreate(state: Pick<NewJobState, 'case' | 'flowSteps'> & Partial<Pick<NewJobState, 'deadline' | 'time'>>,
+  stageOrder: readonly string[], plan?: StepPlanInputs): FlowNodePayload[] | undefined {
   const items = state.case?.items ?? []
   if (items.length === 0 || !state.flowSteps) return undefined
   const ids = items.map(i => i.id).filter(id => state.flowSteps![id])
   if (ids.length !== items.length) return undefined
-  const nodes = flowPayload(buildFlow(state.flowSteps, ids, stageOrder))
+  // A bar's shared steps as the flow shows them (barSteps is the same object when they are already set).
+  const built = buildFlow(barSteps(state.flowSteps, barsOfItems(items), stageOrder), ids, stageOrder)
+  const due = wizardDue(state.deadline, state.time)
+  const nodes = flowPayload(plan && due ? withProposedDues(built, items, due, plan, new Date()) : built)
   return nodes.some(n => !n.skipped) ? nodes : undefined
 }
 

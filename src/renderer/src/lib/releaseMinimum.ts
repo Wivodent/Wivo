@@ -23,6 +23,8 @@ import type { ReleaseMinimum } from '../../../types/update'
 export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   'app_min_version_for_me', 'audit_people', 'audit_search', 'can_move_stage', 'clinic_settings_private',
   'customers_full', 'deleted_jobs', 'has_mfa', 'job_activity', 'job_files', 'job_skipped_stages', 'job_thread', 'may_edit_job_stages',
+  // sql/213: the open steps I may take, with my pay.
+  'free_job_steps',
   // sql/161: who can be mentioned on a job, and may I give someone access to it.
   'job_mention_people', 'may_grant_job_access',
   'client_feedback_summary', 'my_rating_summary',
@@ -35,6 +37,20 @@ export const READ_FUNCTIONS: ReadonlySet<string> = new Set([
   // sql/155: the step pay lines Payroll shows.
   'my_step_pay_lines',
   'open_questions', 'partner_orgs', 'partner_stock', 'pay_settings', 'preview_order_reference', 'team_accounts', 'update_status',
+  // sql/170: may the owner set up database updates; has the database the migration a desktop update waits for.
+  'adopt_approval', 'ledger_has',
+  // sql/171: the public push key the project made for itself.
+  'vapid_public_key',
+  // sql/174: the patient price list the treatment plan builder prices from.
+  'patient_price_list',
+  // sql/190: the lab's typical step times a step's proposed due date is worked out from.
+  'step_plan_hours',
+  // sql/185: step times, for a plan's usual lab wait (E2); sql/192: whether I have a kiosk PIN.
+  'step_durations', 'my_pin_set',
+  // sql/198: the online booking fee a plan's first payment is credited (D2).
+  'plan_booking_fee', 'plan_jobs',
+  // sql/205: the clinic's opening hours and chairs, for booking a plan's visits (S5).
+  'clinic_opening_hours',
 ])
 
 /**

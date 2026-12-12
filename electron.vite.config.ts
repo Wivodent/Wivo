@@ -11,7 +11,9 @@ import { loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { testCopyDefine } from './config/testCopyEnv'
 import { testFakeDefine } from './config/testFakeEnv'
+import { screenOriginDefine } from './config/screenOrigin'
 import { desktopCsp } from './config/csp'
+import { dataUrlPlugin } from './config/dataUrl'
 
 /**
  * The desktop window's Content-Security-Policy (config/csp.ts), as a meta tag
@@ -67,7 +69,9 @@ export default defineConfig({
       __APP_VERSION__: JSON.stringify(pkg.version),
       // `npm run dev:fake`: test mode against one's own project of fake data
       // (config/testFakeEnv.ts, docs/TEST-PROJECT.md) instead of the test copy.
-      ...(mode === 'test' ? (process.env['WIVO_TEST_TARGET'] === 'fake' ? testFakeDefine() : testCopyDefine()) : {})
+      ...(mode === 'test' ? (process.env['WIVO_TEST_TARGET'] === 'fake' ? testFakeDefine() : testCopyDefine()) : {}),
+      // Test mode only: where a plan's QR code points (config/screenOrigin.ts), e.g. the phone app on this computer.
+      ...(mode === 'test' ? screenOriginDefine() : {})
     },
     resolve: {
       alias: {
@@ -81,7 +85,7 @@ export default defineConfig({
         '@shared': resolve('shared')
       }
     },
-    plugins: [react(), desktopCspPlugin(mode)],
+    plugins: [react(), desktopCspPlugin(mode), dataUrlPlugin()],
     css: {
       postcss: resolve('postcss.config.cjs')
     }

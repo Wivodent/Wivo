@@ -124,7 +124,20 @@ export interface JobStagePlan {
   position: number
   task: string | null
   payRole: PayRole | null
+  /** Its doer: one person at most (sql/212). Empty: the step is open. */
   people: string[]
+  /** Who may do it: the template's people (with the orderer), else the clinic's defaults. */
+  candidates: string[]
+}
+
+/**
+ * A step's doer from its possible people (sql/212): the one person when there
+ * is exactly one, else nobody. Never several: step pay splits equally between
+ * a step's people, so one person's work would be paid half to someone else.
+ */
+export const oneDoer = (possible: readonly string[]): string[] => {
+  const list = [...new Set(possible)]
+  return list.length === 1 ? list : []
 }
 
 /**
@@ -132,8 +145,10 @@ export interface JobStagePlan {
  *
  * - A switch stage comes in when ticked, or by its default when not asked.
  * - A rule stage comes in when every rule holds for the job.
- * - People: the template's named people, plus the orderer on an orderer
- *   stage; a stage left with nobody takes the clinic's default people.
+ * - Possible people: the template's named people, plus the orderer on an
+ *   orderer stage; a stage left with nobody takes the clinic's default people.
+ *   The doer is the one possible person when there is exactly one, else
+ *   nobody (sql/212: a job's step has one doer).
  * - Positions are 0, 1, 2… in the template's order.
  */
 export function materialiseTemplate(input: MaterialiseInput): JobStagePlan[] {
@@ -151,7 +166,8 @@ export function materialiseTemplate(input: MaterialiseInput): JobStagePlan[] {
       position: i,
       task: s.task?.trim() ? s.task : null,
       payRole: s.payRole,
-      people: [...people],
+      people: oneDoer([...people]),
+      candidates: [...people],
     }
   })
 }

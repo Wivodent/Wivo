@@ -9,12 +9,12 @@
  * item keeps its own teeth (copyItemSettings). The row says what it copied.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Pencil, Trash2, Copy } from 'lucide-react'
+import { Pencil, Trash2, Copy, History } from 'lucide-react'
 import {
-  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf,
+  teethOf, ponticsOf, implantsOf, teethLabel, canCopySettings, restorationLabel, materialOf, isFramework, barIds,
   type CaseCatalog, type CaseItem,
 } from '@shared/case'
-import { quoteJob } from '@shared/pricing/quote'
+import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { WivoIcon } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
@@ -26,14 +26,22 @@ import type { PlanStep } from './usePlanSteps'
 
 const money = (n: number) => new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'EUR' }).format(n)
 
-/** One item's price from this book (no rush, no model: those are the job's). Null: the book has none. */
-export function itemPrice(item: CaseItem, book: PriceBook): number | null {
-  const q = quoteJob({ items: [{ too: item.too, hambad: item.hambad, materjal: item.materjal ?? null, valikud: item.valikud ?? null }] }, book)
+/** One item's price from this book (no rush, no model: those are the job's). Null: the book has none. `items`: the case's, for a bar priced per implant. */
+export function itemPrice(item: CaseItem, book: PriceBook, items?: readonly CaseItem[]): number | null {
+  const q = quoteJob({ items: [quoteItemOf(item, items)] }, book)
   return q.unpriced.length === 0 ? q.production : null
 }
 
+/** The earlier work an item replaces, on the teeth it still has (a tooth taken out of the item leaves its link). */
+export function replacedOf(item: CaseItem): NonNullable<CaseItem['replaces']> {
+  const own = new Set(teethOf(item))
+  return (Array.isArray(item.replaces) ? item.replaces : [])
+    .map(r => ({ ...r, teeth: (Array.isArray(r.teeth) ? r.teeth : []).filter(t => own.has(t)) }))
+    .filter(r => r.teeth.length > 0 && typeof r.jobId === 'string')
+}
+
 export function CaseDetails({
-  items, missing, colorOf, catalog, book, steps, stepsOf, activeId, readOnly, onEdit, onCopyFrom, onRemove,
+  items, missing, colorOf, catalog, book, steps, stepsOf, activeId, readOnly, onEdit, onCopyFrom, onRemove, onEditBar,
 }: {
   items: CaseItem[]
   missing: number[]
@@ -49,6 +57,8 @@ export function CaseDetails({
   /** "Copy from…": item `id` takes the settings of item `sourceId`, keeping its own teeth. One Undo step. */
   onCopyFrom?: (id: string, sourceId: string) => void
   onRemove?: (id: string) => void
+  /** "Edit bar" on a bar's row (docs/PLAN-FRAMEWORK.md §5.5). Absent: no such button. */
+  onEditBar?: (barId: string) => void
 }) {
   const [copyFor, setCopyFor] = useState<string | null>(null)
   /** What the last copy did, said on its row ("Copied from 21 · Crown") for a few seconds. */
@@ -69,7 +79,7 @@ export function CaseDetails({
   if (items.length === 0 && missing.length === 0) {
     return <p className="text-base text-ink-muted">{t('caseDetails.empty')}</p>
   }
-  const total = book ? items.reduce<number | null>((s, i) => { const p = itemPrice(i, book); return s == null || p == null ? null : s + p }, 0) : null
+  const total = book ? items.reduce<number | null>((s, i) => { const p = itemPrice(i, book, items); return s == null || p == null ? null : s + p }, 0) : null
 
   return (
     <div className="flex flex-col gap-2">
@@ -81,9 +91,13 @@ export function CaseDetails({
           const implants = implantsOf(item)
           const editing = item.id === activeId
           const color = colorOf(item.id)
-          const price = book ? itemPrice(item, book) : null
+          const price = book ? itemPrice(item, book, items) : null
           const material = catalog ? materialOf(catalog, item.materialId) : null
           const sources = items.filter(o => canCopySettings(item, o))
+          // A bar's items, and the bar an item is on (docs/PLAN-FRAMEWORK.md §5.5).
+          const bar = isFramework(item)
+          const under = bar ? items.filter(o => o.id !== item.id && !isFramework(o) && barIds(item).includes(o.id)) : []
+          const onBar = bar ? null : items.find(b => b.id !== item.id && isFramework(b) && barIds(b).includes(item.id)) ?? null
           return (
             <li key={item.id}
               className={`rounded-xl border bg-bg-card p-3 flex flex-col gap-2 ${editing ? 'border-2' : 'border-ink-faint/30'}`}
@@ -119,6 +133,26 @@ export function CaseDetails({
                       <WivoIcon name="missing" size={16} /> {t('caseDetails.itemMissing', { teeth: teethLabel(itemMissing(item, missing)) })}
                     </p>
                   )}
+                  {/* The earlier work this item replaces, as the person confirmed it (caseHistory). */}
+                  {replacedOf(item).map(r => (
+                    <p key={`${r.jobId}:${r.itemId}`} className="text-sm text-ink-soft flex items-center gap-1.5" data-replaces={r.jobId}>
+                      <History size={14} className="flex-shrink-0 text-ink-muted" aria-hidden="true" />
+                      {t('caseHistory.replaces', { what: restorationLabel(r.restoration).toLocaleLowerCase(), job: r.jobCode || t('caseHistory.anEarlierJob'), teeth: teethLabel(r.teeth) })}
+                    </p>
+                  ))}
+                  {bar && (
+                    <p className={`text-sm ${under.length ? 'text-ink-soft' : 'font-semibold text-amber-700'}`} data-bar-under={item.id}>
+                      {under.length
+                        ? t('framework.under', { items: under.map(o => `${restorationLabel(o.restoration ?? 'other')} ${teethLabel(teethOf(o))}`).join(', ') })
+                        : t('framework.onNoItem')}
+                    </p>
+                  )}
+                  {onBar && (
+                    <p className="text-sm text-ink-soft flex items-center gap-1.5" data-on-bar={onBar.id}>
+                      <span className="w-4 h-1.5 rounded-full flex-shrink-0" style={{ background: colorOf(onBar.id) }} aria-hidden="true" />
+                      {t('framework.onBar', { teeth: teethLabel(teethOf(onBar)) })}
+                    </p>
+                  )}
                   {item.note && <p className="text-sm text-ink-soft italic">{item.note}</p>}
                 </div>
                 {book && (
@@ -144,6 +178,12 @@ export function CaseDetails({
                     className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
                     <Pencil size={14} aria-hidden="true" /> {t('caseDetails.edit')}
                   </button>
+                  {bar && onEditBar && (
+                    <button type="button" onClick={() => onEditBar(item.id)} data-edit-bar={item.id}
+                      className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
+                      <WivoIcon name="bar" size={14} /> {t('framework.editBar')}
+                    </button>
+                  )}
                   {sources.length > 0 && (
                     <div className="relative" ref={copyFor === item.id ? menuRef : undefined}>
                       {/* "Copy", the whole "Copy from…" as its name and tooltip: "Kopeeri tööst…" read as cut off (Kevin, 2026-12-01). */}

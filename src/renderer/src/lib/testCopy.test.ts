@@ -3,10 +3,15 @@ import { supabaseTarget, PRODUCTION_REF } from './testCopy'
 
 const TEST_URL = 'https://jhqyvancrzykxhzwnost.supabase.co'
 const PROD_URL = `https://${PRODUCTION_REF}.supabase.co`
+/** A clinic's own project (Dentiks's, clinics/dentiks.json): what a clinic's build bakes in. */
+const CLINIC_URL = 'https://fwsrnsdrlrlmjfkkkhvp.supabase.co'
 
-describe('supabaseTarget: test mode never reaches production', () => {
-  it('a build, and only a build, reaches production', () => {
-    expect(supabaseTarget('production', PROD_URL, 'k')).toEqual({ url: PROD_URL, key: 'k', problem: null })
+describe('supabaseTarget: no mode reaches production', () => {
+  it('not even a build, since part B (RIGA-GO-LIVE.md B1.6): refused, nowhere, and not with the real key', () => {
+    const r = supabaseTarget('production', PROD_URL, 'k')
+    expect(r.problem).toBe('production-refused')
+    expect(r.url).not.toContain(PRODUCTION_REF)
+    expect(r.key).not.toBe('k')
   })
 
   it('development pointed at production: refused, nowhere', () => {
@@ -53,33 +58,33 @@ describe('the address the licence allows (docs/MODULES-AND-RATINGS.md §1.2)', (
   const OWN_SERVER = 'https://wivo.dentiks.lv'
 
   it('an empty list is no restriction: an unlicensed build, or a v1 key', () => {
-    expect(supabaseTarget('production', PROD_URL, 'k', [])).toEqual({ url: PROD_URL, key: 'k', problem: null })
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [])).toEqual({ url: CLINIC_URL, key: 'k', problem: null })
   })
 
   it('the address the licence names: connected', () => {
-    expect(supabaseTarget('production', PROD_URL, 'k', [PROD_URL]))
-      .toEqual({ url: PROD_URL, key: 'k', problem: null })
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [CLINIC_URL]))
+      .toEqual({ url: CLINIC_URL, key: 'k', problem: null })
   })
 
   it('an address it does not name: refused, nowhere, and NOT with the real key', () => {
-    const r = supabaseTarget('production', PROD_URL, 'k', [OWN_SERVER])
+    const r = supabaseTarget('production', CLINIC_URL, 'k', [OWN_SERVER])
     expect(r.problem).toBe('licence-api')
     expect(r.url).toBe('http://127.0.0.1:9')
     expect(r.key).not.toBe('k')
   })
 
   it('either address while a clinic is moving to its own server', () => {
-    for (const url of [PROD_URL, OWN_SERVER]) {
-      expect(supabaseTarget('production', url, 'k', [PROD_URL, OWN_SERVER]).problem, url).toBeNull()
+    for (const url of [CLINIC_URL, OWN_SERVER]) {
+      expect(supabaseTarget('production', url, 'k', [CLINIC_URL, OWN_SERVER]).problem, url).toBeNull()
     }
   })
 
   it('a trailing slash or a path in the licence is still the same server', () => {
-    expect(supabaseTarget('production', PROD_URL, 'k', [`${PROD_URL}/rest/v1`]).problem).toBeNull()
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [`${CLINIC_URL}/rest/v1`]).problem).toBeNull()
   })
 
   it('a look-alike host is not the licensed one', () => {
-    expect(supabaseTarget('production', `${PROD_URL}.evil.example`, 'k', [PROD_URL]).problem)
+    expect(supabaseTarget('production', `${CLINIC_URL}.evil.example`, 'k', [CLINIC_URL]).problem)
       .toBe('licence-api')
   })
 
@@ -92,6 +97,67 @@ describe('the address the licence allows (docs/MODULES-AND-RATINGS.md §1.2)', (
   it('it applies in test mode too: a licensed address is not a mode exemption', () => {
     expect(supabaseTarget('test', TEST_URL, 'k', [TEST_URL]).problem).toBeNull()
     expect(supabaseTarget('test', TEST_URL, 'k', [OWN_SERVER]).problem).toBe('licence-api')
+  })
+})
+
+// ── Part B (RIGA-GO-LIVE.md): the connection from the licence ──────────────
+
+describe('a build with its own address (a clinic installer, Dentiks today; .env for npm run dev)', () => {
+  const LICENSED = { url: CLINIC_URL, key: 'k' }
+
+  it("keeps connecting to its own address, with Dentiks's installed licence that has api and org but no conn", () => {
+    // That licence gives no connection (licensedBoot: conn null) and restricts by api, as in 2.4.0.
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [CLINIC_URL], null)).toEqual({ url: CLINIC_URL, key: 'k', problem: null })
+    // And with no licence at all, as today: the build's address.
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [], null)).toEqual({ url: CLINIC_URL, key: 'k', problem: null })
+  })
+
+  it('a licence whose conn is the same address changes nothing: the built-in key stays', () => {
+    expect(supabaseTarget('production', CLINIC_URL, 'k', [CLINIC_URL], { url: `${CLINIC_URL}/`, key: 'other-key' }))
+      .toEqual({ url: CLINIC_URL, key: 'k', problem: null })
+  })
+
+  it('a licence that connects elsewhere never moves it: refused, nowhere (the bridge rule, §5.6 M2)', () => {
+    const r = supabaseTarget('production', CLINIC_URL, 'k', [CLINIC_URL, 'https://own.example'], { url: 'https://own.example', key: 'x' })
+    expect(r.problem).toBe('licence-conn')
+    expect(r.url).toBe('http://127.0.0.1:9')
+    expect(r.key).not.toBe('k')
+  })
+
+  it('the api restriction still applies over it, as before part B', () => {
+    expect(supabaseTarget('production', CLINIC_URL, 'k', ['https://own.example'], null).problem).toBe('licence-api')
+  })
+})
+
+describe('the shared build: no address of its own, the licence connects it', () => {
+  const CONN = { url: CLINIC_URL, key: 'sb_publishable_x' }
+
+  it("connects to the licence's connection, with the licence's key", () => {
+    expect(supabaseTarget('production', undefined, undefined, [CLINIC_URL], CONN))
+      .toEqual({ url: CLINIC_URL, key: 'sb_publishable_x', problem: null })
+    expect(supabaseTarget('production', '', '', [CLINIC_URL], CONN).url).toBe(CLINIC_URL)
+  })
+
+  it('fail closed: without a licence that names a connection it connects nowhere, and says why (B1.5)', () => {
+    for (const mode of ['production', 'development']) {
+      const r = supabaseTarget(mode, undefined, undefined, [], null)
+      expect(r, mode).toEqual({ url: 'http://127.0.0.1:9', key: 'no-licence', problem: 'no-licence' })
+    }
+    // Only a URL, or only a key, is not an address of its own either.
+    expect(supabaseTarget('production', CLINIC_URL, '', [], null).problem).toBe('no-licence')
+    expect(supabaseTarget('production', '', 'k', [], null).problem).toBe('no-licence')
+  })
+
+  it('refuses production from a licence too, in every mode (B1.6)', () => {
+    const conn = { url: PROD_URL, key: 'k' }
+    expect(supabaseTarget('production', undefined, undefined, [PROD_URL], conn).problem).toBe('production-refused')
+    expect(supabaseTarget('development', undefined, undefined, [PROD_URL], conn).problem).toBe('dev-production')
+    expect(supabaseTarget('production', undefined, undefined, [PROD_URL], conn).url).not.toContain(PRODUCTION_REF)
+  })
+
+  it('test mode ignores the licence: config/test-copy.env and the test copy, exactly as before', () => {
+    expect(supabaseTarget('test', TEST_URL, 'k', [], CONN)).toEqual({ url: TEST_URL, key: 'k', problem: null })
+    expect(supabaseTarget('test', undefined, undefined, [], CONN).problem).toBe('missing')
   })
 })
 

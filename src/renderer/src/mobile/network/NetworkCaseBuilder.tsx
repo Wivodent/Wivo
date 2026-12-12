@@ -6,15 +6,25 @@
  * the chart becomes the clinic's crown type; each item can be given another
  * type, its options, a shade, a material, the screw / abutment and a note.
  *
+ * A shared bar (order version 4, docs/PLAN-FRAMEWORK.md §11, sql/191): with
+ * `bars` (the clinic's catalogue says 4), the same "Add bar", "Which items are
+ * on this bar?", "Same bar as …?" and "Edit bar" as the clinic's own form; an
+ * option a framework type stands for makes a bar. Without it (a clinic on
+ * version 3) no bar can be made, and a bar in the case (an order sent again)
+ * is said: the framework is chosen on each item.
+ *
  * Nothing about the patient: the order's own reference stays the only one.
  */
 import { useCallback, useMemo, useState } from 'react'
 import { Undo2, Redo2, Trash2 } from 'lucide-react'
 import {
   ITEM_COLORS, RESTORATIONS_OF, normaliseCatalog, materialLabel, teethOf, implantsOf, teethLabel, restorationLabel,
-  togglePontic, toggleImplant, removeItem, resetTeeth, markMissing, updateItem, shrinkItem,
+  togglePontic, toggleImplant, removeItem, resetTeeth, markMissing, updateItem, shrinkItem, isFramework,
   type CaseItem, type CaseState,
 } from '@shared/case'
+import { frameworkTypeFor } from '@shared/pricing/workTypes'
+import { FrameworkDialog } from '../../components/NewJobWizard/case/FrameworkDialog'
+import { barRead, barReadText } from '../../components/JobDetail/frameworkRead'
 import { createEmptyNewJobState, type NewJobState } from '@shared/wizard'
 import type { CatalogueItem } from '@shared/network/order'
 import { catalogueAsTypes } from '../../lib/orderView'
@@ -31,10 +41,12 @@ import { t } from '@/lib/i18n'
 
 const CHIP = (on: boolean) => `min-h-10 rounded-xl px-3 text-sm flex items-center gap-1.5 ${on ? 'border-2 border-accent bg-accent/10 font-semibold' : 'border border-ink-faint/40'}`
 
-export function NetworkCaseBuilder({ catalog, kase, onChange }: {
+export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
   catalog: readonly CatalogueItem[]
   kase: CaseState
   onChange: (kase: CaseState) => void
+  /** The clinic takes order version 4 (its catalogue says so, sql/191): a shared bar can be made. */
+  bars?: boolean
 }) {
   const types = useMemo(() => catalogueAsTypes(catalog), [catalog])
   // The generic material list (the client does not see the clinic's own catalogue): its label travels as the item's material.
@@ -46,7 +58,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
   }, [onChange])
   // The receiving clinic's tooth chart (its catalogue says it, sql/158); a clinic before that: 28.
   const toothChart = catalog.find(c => c.tooth_chart === 32) ? 32 : 28
-  const editor = useCaseEditor({ state, patch, catalog: materials, types, toothChart })
+  // A shared bar only to a clinic on order version 4 (docs/PLAN-FRAMEWORK.md §11); else options stay options.
+  const editor = useCaseEditor({ state, patch, catalog: materials, types, toothChart, bars })
+  const frameworks = catalog.filter(c => c.framework)
   const [menu, setMenu] = useState<{ tooth: number; x: number; y: number } | null>(null)
   const colors = useMemo(() => new Map(editor.kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [editor.kase.items])
   const k = editor.kase
@@ -65,6 +79,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
     select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
   const change = (id: string, p: Partial<CaseItem>) => editor.commit(updateItem(k, id, p))
+  const colorOf = (id: string) => colors.get(id) ?? ITEM_COLORS[0]
+  // The items on the selected teeth, ticked in "Which items are on this bar?".
+  const onSelection = k.items.filter(i => !isFramework(i) && teethOf(i).some(tooth => editor.selection.includes(tooth))).map(i => i.id)
 
   return (
     <div className="space-y-3">
@@ -90,7 +107,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
         <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
         <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
-          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect />
+          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect {...(bars ? { onBar: editor.editBar } : {})} />
         <p className="text-center text-sm text-ink-muted">{t('networkCase.holdHint')}</p>
         {editor.brush === 'select' && editor.selection.length > 0 && (
           <div className="space-y-1.5">
@@ -104,6 +121,13 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
             </div>
           </div>
         )}
+        {bars && frameworks.length > 0 && k.items.some(i => !isFramework(i)) && (
+          <button type="button" className="min-h-10 rounded-xl border border-ink-faint/40 px-3 text-sm font-semibold" data-add-bar=""
+            onClick={() => editor.addBar(onSelection)}>{t('framework.addBar')}</button>
+        )}
+        {!bars && k.items.some(isFramework) && (
+          <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.noBarYet')}</p>
+        )}
         {editor.brush === 'bar' && editor.selection.length > 1 && (
           <button type="button" className="btn-primary min-h-10 rounded-xl px-3 text-sm" onClick={() => editor.applyTo(editor.selection, 'bar')}>
             {t('caseEditor.makeBar')}</button>
@@ -115,6 +139,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
       ) : k.items.map(item => {
         const cat = catalog.find(c => c.name === item.too)
         const implants = implantsOf(item)
+        const bar = isFramework(item)
+        // "15–11 · 5 units · Under …" on the bar, "On the bar 15–11" on its items.
+        const read = barRead(k.items, item)
         return (
           <div key={item.id} className={`card space-y-2 rounded-2xl p-3 ${item.id === editor.activeId ? 'border-2' : ''}`}
             style={item.id === editor.activeId ? { borderColor: colors.get(item.id) } : undefined}>
@@ -125,37 +152,46 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
               <p className="min-w-0 flex-1 text-base font-bold">
                 {restorationLabel(item.restoration ?? 'other')} <span className="font-semibold text-ink-muted">· {teethLabel(teethOf(item))}</span>
               </p>
+              {bar && bars && (
+                <button type="button" className="min-h-10 rounded-xl border border-ink-faint/40 px-3 text-sm" onClick={() => editor.editBar(item.id)}>
+                  {t('framework.editBar')}</button>
+              )}
               <button type="button" aria-label={t('caseDetails.remove')} onClick={() => editor.commit(removeItem(k, item.id))}
                 className="flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:bg-bg-sidebar"><Trash2 size={16} aria-hidden="true" /></button>
             </div>
+            {read && <p className="text-sm text-ink-soft" data-bar-read="">{barReadText(read)}</p>}
             <label className="block"><span className="label">{t('wizardRules.workType')}</span>
               <select className="input h-12 text-base" value={item.too} aria-invalid={!item.too}
                 onChange={e => { editor.lockType(item.id, true); change(item.id, { too: e.target.value, valikud: undefined }) }}>
                 <option value="">{t('networkCase.chooseType')}</option>
-                {catalog.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                {/* A bar is of a framework type, and only a bar is (sql/191). */}
+                {catalog.filter(c => !!c.framework === bar).map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
               </select></label>
-            {cat?.groups.map(g => (
+            {!bar && cat?.groups.map(g => (
               <div key={g.key} className="space-y-1">
                 <p className="text-sm font-bold">{g.name}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {g.options.map(op => {
                     const now = item.valikud?.[g.key] ?? []
                     const on = now.includes(op.id)
+                    // An option a framework type stands for makes a shared bar (§5.1), when the clinic takes one.
+                    const makesBar = bars && !!frameworkTypeFor(types, op.id)
                     return (
                       <button key={op.id} type="button" aria-pressed={on} className={CHIP(on)}
                         onClick={() => {
                           const next = on ? now.filter(x => x !== op.id) : g.multi ? [...now, op.id] : [op.id]
-                          change(item.id, { valikud: { ...(item.valikud ?? {}), [g.key]: next } })
-                        }}>{op.name}</button>
+                          const valikud = Object.fromEntries(Object.entries({ ...(item.valikud ?? {}), [g.key]: next }).filter(([, ids]) => ids.length > 0))
+                          editor.setOptions(item.id, Object.keys(valikud).length ? valikud : undefined)
+                        }}>{makesBar ? t('framework.optionMakesBar', { option: op.name }) : op.name}</button>
                     )
                   })}
                 </div>
               </div>
             ))}
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block"><span className="label">{t('network.shade')}</span>
+            <div className={bar ? '' : 'grid grid-cols-2 gap-2'}>
+              {!bar && <label className="block"><span className="label">{t('network.shade')}</span>
                 <input className="input h-12 text-base" maxLength={20} placeholder="A2" value={item.shade?.base ?? ''}
-                  onChange={e => change(item.id, { shade: e.target.value ? { base: e.target.value } : undefined })} /></label>
+                  onChange={e => change(item.id, { shade: e.target.value ? { base: e.target.value } : undefined })} /></label>}
               <label className="block"><span className="label">{t('caseEditor.material')}</span>
                 <select className="input h-12 text-base" value={item.materjal ?? ''}
                   onChange={e => change(item.id, { materjal: e.target.value || undefined, materialId: null })}>
@@ -164,7 +200,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
                   {item.materjal && !materials.materials.some(m => materialLabel(m) === item.materjal) && <option value={item.materjal}>{item.materjal}</option>}
                 </select></label>
             </div>
-            {implants.length > 0 && (
+            {!bar && implants.length > 0 && (
               <label className="block"><span className="label">{t('network.abutment')}</span>
                 <input className="input h-12 text-base" maxLength={60} value={item.kruvi ?? ''}
                   onChange={e => change(item.id, { kruvi: e.target.value || undefined })} /></label>
@@ -177,6 +213,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange }: {
       })}
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
+      {/* The clinic's catalogue as work types: its framework entries are the bar's types (no prices here). */}
+      <FrameworkDialog ask={editor.barAsk} kase={k} types={types} colorOf={colorOf}
+        onWhich={editor.answerWhich} onSame={editor.answerSame} onExisting={editor.answerExisting} onLastItem={editor.answerLastItem} />
       {menu && (
         <ToothMenu kase={k} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
           teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)} onClose={() => setMenu(null)} />

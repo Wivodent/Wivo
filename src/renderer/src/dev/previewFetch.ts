@@ -6,6 +6,9 @@
  * filtered by `col=eq.x` and `col=in.(a,b)`; RPCs by name; anything else
  * answers empty.
  */
+import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } from './previewEditJobs'
+import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
+
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
 
@@ -30,8 +33,38 @@ const JOB = {
   ],
 }
 
+/** ?bar=damaged|unticked: the framework job as an older build left it, or saved with its items changed (dev/previewEditJobs). */
+const BAR = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bar')
+/**
+ * ?take=1: the flow job's free steps (sql/213) in its step boxes: the crown's
+ * printing free (my pay 40 EUR), the implant crown's printing mine and not
+ * started (Give back), the crown's polishing asked for by me, and Done mine
+ * too (never Give back).
+ */
+const TAKE = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('take') === '1'
+const TAKE_STAGES = [
+  { id: 'st-3', job_stage_person: [] },
+  { id: 'st-4', job_stage_person: [{ profile_id: 'preview-user' }] },
+  { id: 'st-5', job_stage_person: [{ profile_id: 'preview-user' }] },
+]
+const TAKE_POLISH = {
+  id: 'st-3b', job_id: 'job-flow', stage_key: 'poleeri', position: 3.5, task: null, skipped_at: null, started_at: null, started_by: null,
+  done_at: null, done_by: null, job_stage_person: [], work_item_ids: ['it-f1'],
+}
+const takeRows = (rows: Record<string, unknown>[]) => !TAKE ? rows : [
+  ...rows.map(r => ({ ...r, ...TAKE_STAGES.find(x => x.id === r.id) })).flatMap(r => (r.id === 'st-4' ? [r, { ...TAKE_POLISH, due_at: null, due_manual: false }] : [r])),
+]
+const FREE_STEPS = !TAKE ? [] : [
+  { stage_id: 'st-3', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', teeth: 1, ready: true, my_pay: '40.00', requested_by: null, to_answer: false, stage_position: 2, item_ids: ['it-f1'] },
+  { stage_id: 'st-3b', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: 'preview-user', to_answer: false, stage_position: 3, item_ids: ['it-f1'] },
+]
+
+/** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
+const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
+
 const ROWS: Record<string, Record<string, unknown>[]> = {
-  jobs: [JOB],
+  // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
+  jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) })] as unknown as Record<string, unknown>[],
   client_order: [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
   network_client: [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
@@ -55,10 +88,15 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
     { id: 'm6', order_id: ORDER_ID, from_client: true, body: 'Fits well, the patient is happy.', created_at: day(6, 16, 5), author_id: null, fit_state: 'fitted' },
   ],
   client_order_file: [],
-  job_stage: [],
+  // The flow job's steps with their due dates (sql/190): one overdue, one set by hand for tomorrow.
+  job_stage: takeRows([...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) }))),
   job_share: [],
   payments: [],
-  invoices: [],
+  invoices: INVOICED ? [{
+    id: 'inv-41', clinic_id: 'preview-clinic', number: '2026-041', patient_id: null, patsient: 'Ozola Dental', customer_id: 'cust-oz', bill_to_kind: 'customer',
+    period_start: null, period_end: null, status: 'saadetud', issue_date: '2026-12-01', due_date: '2026-12-15', payments: [],
+    lines: [{ id: 'il-1', invoice_id: 'inv-41', job_id: 'job-framework', revision_id: null, description: 'Titanium bar · teeth 15–11', unit_price: 720, qty: 1 }],
+  }] : [],
   patients: [],
   customers: [{ id: 'cust-oz', nimi: 'Ozola Dental' }],
   // Settings -> Devices (sql/169): made up, newest seen first; d-reception is "This device" (dev/jobPreview).
@@ -71,12 +109,59 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   ],
 }
 
+/** The flow job's estimate: Monday 7 Dec, at the latest Wednesday 9 Dec, its due date Friday 4 Dec. */
+const FLOW_ESTIMATE = {
+  job_id: 'job-flow', estimate_at: '2026-12-07T12:00:00.000Z', latest_at: '2026-12-09T09:00:00.000Z',
+  due_at: EDIT_JOBS.flow.valmis_aeg, open_steps: 3, from_work: 2, from_lead: 0, from_usual: 1, unknown_steps: 0, calendar_hours: false,
+  // sql/190: the crown's printing is past its due date.
+  from_due: 0, overdue_steps: 1,
+}
+
 const RPC: Record<string, unknown> = {
   job_thread: [
     { id: 't1', job_id: PREVIEW_JOB_ID, author_id: 'u-mari', author_name: 'Mari-Liis', mine: false, body: 'Design done; bridge 12–21 ready for milling.', created_at: day(2, 12, 0), kind: 'comment', job_stage_id: null, is_question: false, mentions: [] },
     { id: 't2', job_id: PREVIEW_JOB_ID, author_id: 'preview-user', author_name: 'Kevin', mine: true, body: 'Thanks, milling tonight.', created_at: day(2, 12, 20), kind: 'comment', job_stage_id: null, is_question: false, mentions: [] },
   ],
   job_files: [],
+  // Edit flow is offered on the flow job (sql/155).
+  may_edit_job_stages: true,
+  // Reports -> Step times and the ready-date estimate (sql/185, 186), made up.
+  step_durations: previewStepDurations(),
+  waiting_steps: [
+    { node_id: 'w1', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', kind: 'Crown', item_count: 1, people: ['p3'], became_now: day(-2, 9), waiting_hours: 14.5, started: false, due_at: day(3, 16), calendar_hours: false },
+    { node_id: 'w2', job_id: 'job-w2', job_code: 'TF-FO-261126-004', stage_key: 'disain', kind: 'Veneer', item_count: 4, people: ['p1'], became_now: day(-1, 13), waiting_hours: 6, started: true, due_at: day(4, 16), calendar_hours: false },
+    { node_id: 'w3', job_id: 'job-w3', job_code: 'TF-FO-261127-002', stage_key: 'valmis', kind: 'Implant bridge', item_count: 1, people: [], became_now: day(0, 10), waiting_hours: 2.5, started: false, due_at: day(2, 12), calendar_hours: false },
+  ],
+  // The flow job (?job=flow): estimated a weekend after its due date.
+  job_ready_estimate: [FLOW_ESTIMATE],
+  ready_estimates: [FLOW_ESTIMATE],
+  // The lab's typical step times for the proposal (sql/190).
+  step_plan_hours: PREVIEW_PLAN_HOURS,
+  // ?take=1: the flow job's free steps (sql/213).
+  free_job_steps: FREE_STEPS,
+}
+
+/** Step times: about sixty done steps over three months (Design, Printing, Polishing, Valmis), a few longer than usual. */
+function previewStepDurations(): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = []
+  const steps: [string, string, number, number][] = [['disain', 'Crown', 1.5, 0.6], ['disain', 'Veneer', 3, 1], ['printimine', 'Crown', 0.8, 2], ['poleeri', 'Crown', 0.5, 1.5], ['valmis', 'Crown', 0.2, 3]]
+  let n = 0
+  for (let i = 0; i < 60; i++) {
+    const [stage, kind, work, wait] = steps[i % steps.length]
+    const k = 1 + ((i * 7) % 5) / 4
+    const started = i % 6 !== 0
+    const long = i === 13 || i === 41
+    const w = Math.round(work * k * (long ? 9 : 1) * 10) / 10
+    const x = Math.round(wait * (2 - k / 2) * 10) / 10
+    out.push({
+      node_id: `sd${++n}`, job_id: `job-${i}`, job_code: `TF-FO-2611${String(10 + (i % 18)).padStart(2, '0')}-0${String(i % 30).padStart(2, '0')}`,
+      stage_key: stage, kind, item_count: kind === 'Veneer' && i % 2 ? 4 : 1, teeth: kind === 'Veneer' ? 4 : 1,
+      person: ['p1', 'p2', 'p3'][i % 3], done_at: day(-(i % 50), 10 + (i % 6)), started, redone: i === 22,
+      work_hours: started ? w : null, wait_hours: x, lead_hours: Math.round(((started ? w : work * k) + x) * 10) / 10,
+      work_outlier: long, wait_outlier: false, lead_outlier: long, calendar_hours: false,
+    })
+  }
+  return out
 }
 
 function rowsFor(table: string, params: URLSearchParams): Record<string, unknown>[] {

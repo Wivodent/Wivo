@@ -1,0 +1,330 @@
+{
+  "size": 512,
+  "tune": {
+    "all": {
+      "scale": 79,
+      "x": 0,
+      "y": 10.5,
+      "lip": 1.6
+    },
+    "groups": {
+      "male-40": {
+        "scale": 84,
+        "x": 0,
+        "y": 10,
+        "lip": 1.6
+      },
+      "female-65": {
+        "scale": 74,
+        "x": 0,
+        "y": 10.5,
+        "lip": 1.6
+      },
+      "male-65": {
+        "scale": 76,
+        "x": 0,
+        "y": 10.5,
+        "lip": 1.6
+      }
+    },
+    "faces": {}
+  },
+  "display": {
+    "lift": 40
+  },
+  "crop": {
+    "top": 75,
+    "bottom": 70,
+    "width": 190
+  },
+  "faces": {
+    "female-40-tone1": {
+      "mouth": {
+        "left": 151,
+        "right": 365,
+        "top": 279,
+        "bottom": 341
+      }
+    },
+    "female-40-tone2": {
+      "mouth": {
+        "left": 159,
+        "right": 371,
+        "top": 273,
+        "bottom": 334
+      }
+    },
+    "female-40-tone3": {
+      "mouth": {
+        "left": 137,
+        "right": 376,
+        "top": 289,
+        "bottom": 343
+      }
+    },
+    "female-40-tone4": {
+      "mouth": {
+        "left": 157,
+        "right": 369,
+        "top": 269,
+        "bottom": 333
+      }
+    },
+    "female-40-tone5": {
+      "mouth": {
+        "left": 143,
+        "right": 373,
+        "top": 271,
+        "bottom": 333
+      }
+    },
+    "female-40-tone6": {
+      "mouth": {
+        "left": 143,
+        "right": 376,
+        "top": 268,
+        "bottom": 336
+      }
+    },
+    "female-65-tone1": {
+      "mouth": {
+        "left": 156,
+        "right": 365,
+        "top": 270,
+        "bottom": 333
+      }
+    },
+    "female-65-tone2": {
+      "mouth": {
+        "left": 155,
+        "right": 376,
+        "top": 269,
+        "bottom": 333
+      }
+    },
+    "female-65-tone3": {
+      "mouth": {
+        "left": 154,
+        "right": 368,
+        "top": 269,
+        "bottom": 331
+      }
+    },
+    "female-65-tone4": {
+      "mouth": {
+        "left": 156,
+        "right": 376,
+        "top": 268,
+        "bottom": 332
+      }
+    },
+    "female-65-tone5": {
+      "mouth": {
+        "left": 145,
+        "right": 373,
+        "top": 267,
+        "bottom": 331
+      }
+    },
+    "female-65-tone6": {
+      "mouth": {
+        "left": 146,
+        "right": 375,
+        "top": 264,
+        "bottom": 331
+      }
+    },
+    "male-40-tone1": {
+      "mouth": {
+        "left": 154,
+        "right": 371,
+        "top": 276,
+        "bottom": 338
+      }
+    },
+    "male-40-tone1-beard": {
+      "mouth": {
+        "left": 148,
+        "right": 376,
+        "top": 276,
+        "bottom": 337
+      }
+    },
+    "male-40-tone2": {
+      "mouth": {
+        "left": 152,
+        "right": 369,
+        "top": 271,
+        "bottom": 338
+      }
+    },
+    "male-40-tone2-beard": {
+      "mouth": {
+        "left": 152,
+        "right": 370,
+        "top": 271,
+        "bottom": 338
+      }
+    },
+    "male-40-tone3": {
+      "mouth": {
+        "left": 146,
+        "right": 373,
+        "top": 285,
+        "bottom": 341
+      }
+    },
+    "male-40-tone3-beard": {
+      "mouth": {
+        "left": 146,
+        "right": 368,
+        "top": 286,
+        "bottom": 341
+      }
+    },
+    "male-40-tone4": {
+      "mouth": {
+        "left": 150,
+        "right": 372,
+        "top": 273,
+        "bottom": 337
+      }
+    },
+    "male-40-tone4-beard": {
+      "mouth": {
+        "left": 149,
+        "right": 370,
+        "top": 272,
+        "bottom": 337
+      }
+    },
+    "male-40-tone5": {
+      "mouth": {
+        "left": 146,
+        "right": 373,
+        "top": 272,
+        "bottom": 333
+      }
+    },
+    "male-40-tone5-beard": {
+      "mouth": {
+        "left": 151,
+        "right": 373,
+        "top": 271,
+        "bottom": 334
+      }
+    },
+    "male-40-tone6": {
+      "mouth": {
+        "left": 135,
+        "right": 376,
+        "top": 264,
+        "bottom": 328
+      }
+    },
+    "male-40-tone6-beard": {
+      "mouth": {
+        "left": 134,
+        "right": 376,
+        "top": 263,
+        "bottom": 328
+      }
+    },
+    "male-65-tone1": {
+      "mouth": {
+        "left": 148,
+        "right": 372,
+        "top": 268,
+        "bottom": 338
+      }
+    },
+    "male-65-tone1-beard": {
+      "mouth": {
+        "left": 148,
+        "right": 367,
+        "top": 267,
+        "bottom": 336
+      }
+    },
+    "male-65-tone2": {
+      "mouth": {
+        "left": 152,
+        "right": 367,
+        "top": 270,
+        "bottom": 335
+      }
+    },
+    "male-65-tone2-beard": {
+      "mouth": {
+        "left": 150,
+        "right": 366,
+        "top": 269,
+        "bottom": 334
+      }
+    },
+    "male-65-tone3": {
+      "mouth": {
+        "left": 142,
+        "right": 375,
+        "top": 280,
+        "bottom": 344
+      }
+    },
+    "male-65-tone3-beard": {
+      "mouth": {
+        "left": 146,
+        "right": 374,
+        "top": 279,
+        "bottom": 344
+      }
+    },
+    "male-65-tone4": {
+      "mouth": {
+        "left": 143,
+        "right": 374,
+        "top": 267,
+        "bottom": 334
+      }
+    },
+    "male-65-tone4-beard": {
+      "mouth": {
+        "left": 143,
+        "right": 373,
+        "top": 264,
+        "bottom": 333
+      }
+    },
+    "male-65-tone5": {
+      "mouth": {
+        "left": 139,
+        "right": 373,
+        "top": 268,
+        "bottom": 333
+      }
+    },
+    "male-65-tone5-beard": {
+      "mouth": {
+        "left": 138,
+        "right": 373,
+        "top": 267,
+        "bottom": 333
+      }
+    },
+    "male-65-tone6": {
+      "mouth": {
+        "left": 141,
+        "right": 376,
+        "top": 266,
+        "bottom": 333
+      }
+    },
+    "male-65-tone6-beard": {
+      "mouth": {
+        "left": 141,
+        "right": 375,
+        "top": 266,
+        "bottom": 333
+      }
+    }
+  }
+}

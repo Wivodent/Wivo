@@ -12,10 +12,11 @@ import { MousePointerClick, X } from 'lucide-react'
 import { teethLabel } from '@shared/case'
 import { t } from '@/lib/i18n'
 import { FOCUS_RING } from '../wizardTheme'
+import { WivoIcon } from '@/components/icons/WivoIcon'
 
 const BUTTON = 'flex min-h-[36px] items-center gap-1.5 rounded-lg border border-ink-faint/40 px-3 text-[15px] text-ink-soft hover:text-ink'
 
-export function SelectionBar({ selection, rangeFrom, onClear, onCancelRange }: {
+export function SelectionBar({ selection, rangeFrom, onClear, onCancelRange, onAddBar }: {
   selection: readonly number[]
   /** "Select from here to…" waiting for its last tooth. */
   rangeFrom: number | null
@@ -23,6 +24,8 @@ export function SelectionBar({ selection, rangeFrom, onClear, onCancelRange }: {
   onClear: () => void
   /** Cancel a waiting "Select from here to…": the teeth chosen so far stay. */
   onCancelRange: () => void
+  /** "Add bar" with the items on the selected teeth ticked (docs/PLAN-FRAMEWORK.md §5.1). Absent: not offered. */
+  onAddBar?: () => void
 }) {
   const has = selection.length > 0
   return (
@@ -46,9 +49,16 @@ export function SelectionBar({ selection, rangeFrom, onClear, onCancelRange }: {
           <X size={16} aria-hidden="true" /> {t('caseChart.cancelRange')}
         </button>
       ) : has && (
-        <button type="button" onClick={onClear} className={`${BUTTON} ${FOCUS_RING}`}>
-          <X size={16} aria-hidden="true" /> {t('caseEditor.clear')}
-        </button>
+        <>
+          {onAddBar && (
+            <button type="button" onClick={onAddBar} className={`${BUTTON} ${FOCUS_RING}`} data-add-bar="selection">
+              <WivoIcon name="bar" size={16} /> {t('framework.addBar')}
+            </button>
+          )}
+          <button type="button" onClick={onClear} className={`${BUTTON} ${FOCUS_RING}`}>
+            <X size={16} aria-hidden="true" /> {t('caseEditor.clear')}
+          </button>
+        </>
       )}
     </div>
   )

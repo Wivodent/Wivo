@@ -6,6 +6,8 @@ import {
 } from '../config/workTypes'
 import { DEFAULT_VISIT_TYPES, visitTypeHexIn, type VisitType } from '../config/visitTypes'
 import { customThemeCss, normaliseCustomTheme, type CustomTheme } from '../lib/customTheme'
+import { THEME_TOKENS } from '../lib/themeTokens'
+import { PLAN_SETTING_KEYS, planSettingsOf, type PlanSettingKey, type PlanSettings } from '@shared/plan'
 import { emptyPublicService, slugify, type PublicService } from '@shared/portal/publicService'
 import {
   CLINIC_COLUMNS, COLUMN_OF, toRow as toClinicRow,
@@ -32,8 +34,10 @@ import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTe
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
 import { setThemePref } from './useUiPrefs'
-import { normaliseCatalog, withClinicMaterials, type CaseCatalog } from '@shared/case/catalog'
+import { normaliseCatalog, materialLabel, type CaseCatalog } from '@shared/case/catalog'
+import { clinicLists, editorLists, forStorage, addToList, MACHINE_OPS, type ListKind } from '@shared/case/caseLists'
 import { isToothChartMode } from '@shared/case/teeth'
+import { normaliseLabHours, normaliseStepHours, type LabHours } from '@shared/schedule/labHours'
 import { t } from '@shared/i18n' // not @/lib/i18n: that touches `document` on load, and node tests import this
 
 // Bump key when structure changes so old storage is discarded cleanly
@@ -45,14 +49,57 @@ const STORAGE_KEY = 'wivo_settings_v2'
 // this next to the function puts it in the temporal dead zone at that call.
 const CUSTOM_STYLE_ID = 'wivo-oma-teema'
 
-export type ThemeKey = 'hele' | 'contrast' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+// Up here for the same reason as CUSTOM_STYLE_ID (no temporal dead zone).
+/**
+ * Whether the signed-in person chose a theme (H): 'unknown' until their
+ * profile is read; 'none' while they never chose, so the clinic's default
+ * applies, and follows it when the owner changes it.
+ */
+let personalTheme: 'unknown' | 'none' | 'set' = 'unknown'
+/**
+ * What someone who never chose sees when the clinic set no default (Kevin,
+ * 2026-12-04): a person who already used Wivo keeps exactly what this
+ * computer showed them (Light, unless they picked another here before 2.3.2);
+ * a new person gets Navy. Set when their profile is read.
+ */
+let ownFallback: ThemeKey | null = null
+
+/** 'contrast' is Navy (its key since 2.3.2, stored on profiles, so it stays). */
+export type ThemeKey = 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
 
 /** Every theme this build can draw. */
-export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'navy-cloud', 'cloudy-navy', 'oma']
+export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
 export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
 
-/** The two themes Settings → Appearance offers first (2.3.2). The rest stay under "More themes". */
-export const MAIN_THEMES: readonly ThemeKey[] = ['hele', 'contrast']
+/**
+ * The themes Settings → Appearance offers first (H, Kevin 2026-12-04): Navy,
+ * Foam, Lagoon and Light (Light stays a first choice: it is what most people
+ * have used so far). The older ones stay under "More themes".
+ */
+export const MAIN_THEMES: readonly ThemeKey[] = ['contrast', 'foam', 'lagoon', 'hele']
+
+/** A new person who never chose a theme, in a clinic with no default: Navy (H). */
+export const DEFAULT_THEME: ThemeKey = 'contrast'
+
+/**
+ * What Wivo showed before anyone chose (until H), and still shows before
+ * sign-in and to everyone who used Wivo before H and never chose: Light.
+ * Nobody who already uses Wivo sees a change they did not make (Kevin, 2026-12-04).
+ */
+export const LEGACY_THEME: ThemeKey = 'hele'
+
+/**
+ * Accounts made from this moment on are new people: Navy is their default.
+ * Everyone before it keeps their look. A date, not a database flag, so a
+ * clinic whose database is not updated yet sees no change either.
+ */
+export const NAVY_FOR_ACCOUNTS_FROM = '2026-12-05T00:00:00Z'
+
+/** Whether an account made at `createdAt` is a new person (H). Unknown: not new, so nothing changes. */
+export function isNewPerson(createdAt: string | null | undefined): boolean {
+  const t = createdAt ? Date.parse(createdAt) : NaN
+  return Number.isFinite(t) && t >= Date.parse(NAVY_FOR_ACCOUNTS_FROM)
+}
 
 export interface ThemeOption {
   key: ThemeKey
@@ -72,9 +119,21 @@ export const THEMES: ThemeOption[] = [
   },
   {
     key: 'contrast',
-    label: t('useSettings.contrast'),
+    label: 'Navy',
     hint: t('useSettings.contrastHint'),
-    preview: { bg: '#23285C', card: '#FFFFFF' }
+    preview: { bg: THEME_TOKENS.contrast.bg, card: '#FFFFFF' }
+  },
+  {
+    key: 'foam',
+    label: 'Foam',
+    hint: t('useSettings.foamHint'),
+    preview: { bg: THEME_TOKENS.foam.bg, card: '#FFFFFF' }
+  },
+  {
+    key: 'lagoon',
+    label: 'Lagoon',
+    hint: t('useSettings.lagoonHint'),
+    preview: { bg: THEME_TOKENS.lagoon.bg, card: '#FFFFFF' }
   },
   {
     key: 'navy-cloud',
@@ -162,6 +221,8 @@ export interface WivoSettings {
   defaultMachine: string
   kasutajaNimi: string    // Sinu nimi — stamped as the author on patient notes
   teema: ThemeKey         // Teema — see THEMES / styles/index.css
+  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Navy. */
+  kliinikuTeema?: ThemeKey
   /**
    * The user's own colours, when `teema` is 'oma'. Absent until they make
    * one, and KEPT when they switch back to a built-in theme — switching away
@@ -195,6 +256,26 @@ export interface WivoSettings {
   caseCatalog?: Partial<CaseCatalog>
   /** Settings → Case setup → Tooth chart: 28 teeth (no wisdom teeth) or 32. Undefined: 28. In `pricing`. */
   toothChart?: 28 | 32
+  /**
+   * Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.6): money and calendar
+   * arithmetic, in `pricing`. Undefined: the default (shared/plan
+   * PLAN_SETTINGS_DEFAULTS), read through usePlanSettings().
+   */
+  planDeposit?: number
+  planValidDays?: number
+  planDiscountPct?: number
+  planDiscountMaxPct?: number
+  planPayAllDiscountPct?: number
+  planInstalments?: number | null
+  planScanTogether?: boolean
+  planMaxVisitMin?: number
+  /** A booked plan visit's visit type, by its main kind (sql/178 reads it). */
+  planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
+  /** The languages the clinic's patients read (Q44, change 3). In `pricing`. */
+  planPatientLangs?: import('@shared/plan').PlanLang[]
+  planAcceptCode?: boolean
+  planIdlePinMin?: number
+  planLabBufferDays?: number
   materjalid: string[]    // Materjalid — material buttons + the price table rows
   // Töö tüübid — suggestions on the job form's Töö field AND the colour key for
   // every calendar fill, dashboard swatch and legend row.
@@ -250,6 +331,14 @@ export interface WivoSettings {
   nadalLopp: number       // …ja lõputund
   ajaSamm: number         // Lohistamise samm minutites
   visiidiKestus: number   // Uue visiidi vaikimisi kestus minutites
+  /**
+   * The lab's working hours (Settings -> Calendar & mode; docs/PLAN-STATS.md): step
+   * durations and the ready-date estimate count only these (sql/185). null or
+   * absent: calendar hours. In `calendar`, as `labHours`.
+   */
+  labHours?: LabHours | null
+  /** "Usually takes", working hours per step key: the estimate's fallback (sql/186). In `calendar`, as `stepHours`. */
+  stepHours?: Record<string, number>
   // ─── Hinnastamine ──────────────────────────────────────────────────────────
   // Per-job prices live on the work type itself (`tooTuubid[].hind`), not in a
   // map beside it — see the WorkType comment in config/workTypes.ts.
@@ -340,7 +429,7 @@ function defaultSettings(): WivoSettings {
     designFee: 0,
     defaultMachine: '',
     kasutajaNimi: '',
-    teema: 'hele',
+    teema: LEGACY_THEME,
     omaTeema: undefined,
     ribaLaiendatud: true,
     paneeliSuund: 'fullscreen' as const,
@@ -422,7 +511,7 @@ function seedHex(nimi: string): string {
 // Work types were a plain string[] in 1.7.12 and gained colours in 1.7.13.
 // Both shapes are read here rather than bumping STORAGE_KEY, which would also
 // discard every material price the user has entered.
-function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean): WorkType[] {
+export function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean): WorkType[] {
   if (!Array.isArray(v)) return fallback
   return v.flatMap((x): WorkType[] => {
     if (typeof x === 'string' && x.trim()) {
@@ -482,6 +571,9 @@ function workTypeList(v: unknown, fallback: WorkType[], repairColours: boolean):
         ...(Array.isArray(type.match) ? { match: type.match } : {}),
         valikuGrupid: normaliseGroups(type.valikuGrupid),
         valikuHinnad: normaliseOptionPrices(type.valikuHinnad),
+        // A framework type (docs/PLAN-FRAMEWORK.md §6.1) and the option it stands for.
+        raam: type.raam === true ? true : undefined,
+        raamValik: typeof type.raamValik === 'string' && type.raamValik.trim() ? type.raamValik.trim() : undefined,
       }]
     }
     return []
@@ -550,7 +642,8 @@ function loadSettings(): WivoSettings {
       designFee: stored.designFee ?? 0,
       defaultMachine: stored.defaultMachine ?? '',
       kasutajaNimi: stored.kasutajaNimi ?? '',
-      teema: isThemeKey(stored.teema) ? stored.teema : 'hele',
+      teema: isThemeKey(stored.teema) ? stored.teema : LEGACY_THEME,
+      kliinikuTeema: isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
       // Validated on the way IN, not only on the way out: this value is
       // injected into a live stylesheet, and localStorage is editable.
       omaTeema: normaliseCustomTheme(stored.omaTeema),
@@ -564,6 +657,8 @@ function loadSettings(): WivoSettings {
       tooValikud: normaliseOptions(stored.tooValikud),
       caseCatalog: stored.caseCatalog && typeof stored.caseCatalog === 'object' ? normaliseCatalog(stored.caseCatalog) : undefined,
       toothChart: isToothChartMode(stored.toothChart) ? stored.toothChart : undefined,
+      // Treatment plans (5.6): kept as stored; read through planSettingsOf, which checks each.
+      ...Object.fromEntries(PLAN_SETTING_KEYS.filter(k => stored[k] !== undefined).map(k => [k, stored[k]])),
       materjalid: strList(stored.materjalid, def.materjalid),
       tooTuubid: (() => {
         const base = mergeLegacyPrices(
@@ -595,6 +690,8 @@ function loadSettings(): WivoSettings {
       nadalLopp: stored.nadalLopp ?? 18,
       ajaSamm: stored.ajaSamm ?? 15,
       visiidiKestus: stored.visiidiKestus ?? 30,
+      labHours: normaliseLabHours(stored.labHours),
+      stepHours: normaliseStepHours(stored.stepHours),
       hambaHind: stored.hambaHind ?? 15,
       muudatusHambaHind: stored.muudatusHambaHind ?? 8,
       kiirtooKordaja: stored.kiirtooKordaja ?? 2,
@@ -769,6 +866,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
           automaatneViide: row.features.auto_reference ?? true,
           hinnangud: row.features.ratings ?? false,
           vastuvotuPaevad: row.features.received_reminder_days ?? 3,
+          kliinikuTeema: isThemeKey(row.features.default_theme) ? row.features.default_theme : undefined,
         }
       : {}),
     // Merged onto what is already loaded, never taken whole: a row written
@@ -776,7 +874,12 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     // undefined switch is only safe by accident.
     ...(row.email ? { epost: { ...prev.epost, ...row.email } } : {}),
     ...(row.calendar ?? {}),
+    // Cleaned (sql/185 reads the same keys); a row without them keeps what is here.
+    ...(row.calendar && 'labHours' in row.calendar ? { labHours: normaliseLabHours(row.calendar.labHours) } : {}),
+    ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
+  // H: someone who never chose a theme follows the clinic's default.
+  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? ownFallback ?? next.teema
   persistLocal(next)
 }
 
@@ -791,7 +894,18 @@ export function clinicSliceOf(s: WivoSettings = snapshot): Omit<ClinicSettingsRo
  * Never pushed back: it came from there. A theme this build cannot draw is
  * left alone, and so is the local one.
  */
-export function applyThemeFromProfile(theme: string | null): void {
+export function applyThemeFromProfile(theme: string | null, accountCreatedAt?: string | null): void {
+  if (theme === null) {
+    // Never chosen (H): the clinic's default; else a new person Navy, and
+    // someone who already used Wivo what this computer shows them now.
+    personalTheme = 'none'
+    ownFallback = isNewPerson(accountCreatedAt) ? DEFAULT_THEME : snapshot.teema
+    const fallback = snapshot.kliinikuTeema ?? ownFallback
+    if (fallback !== snapshot.teema) persistLocal({ ...snapshot, teema: fallback })
+    return
+  }
+  personalTheme = 'set'
+  ownFallback = null
   if (!isThemeKey(theme) || theme === snapshot.teema) return
   persistLocal({ ...snapshot, teema: theme })
 }
@@ -873,7 +987,13 @@ export function useSettings() {
     setSettings(prev => ({ ...prev, defaultMachine: machine }), ['pricing'])
   }, [setSettings])
 
+  /** The clinic's default theme (H): the owner's choice, for everyone who never chose one. */
+  const setKliinikuTeema = useCallback((teema: ThemeKey | undefined) => {
+    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? ownFallback ?? prev.teema } : {}) }), ['features'])
+  }, [setSettings])
+
   const setTeema = useCallback((teema: ThemeKey) => {
+    personalTheme = 'set'
     setSettings(prev => ({ ...prev, teema }))
     // On the person's profile too (2.3.2), so it follows them to other
     // computers and the phone. The local copy above is what paints now.
@@ -931,10 +1051,27 @@ export function useSettings() {
     setSettings(prev => ({ ...prev, toothChart: mode }), ['pricing'])
   }, [setSettings])
 
-  /** The case catalog, whole (Settings → Case setup). */
-  const setCaseCatalog = useCallback((catalog: CaseCatalog) => {
-    setSettings(prev => ({ ...prev, caseCatalog: catalog }), ['pricing'])
+  /** One treatment plan setting (Settings -> Patient price list), in `pricing`. */
+  const setPlanSetting = useCallback(<K extends PlanSettingKey>(key: K, value: WivoSettings[K]) => {
+    setSettings(prev => ({ ...prev, [key]: value }), ['pricing'])
   }, [setSettings])
+
+  /** The lab's working hours (Settings -> Calendar & mode); null: calendar hours. */
+  const setLabHours = useCallback((hours: LabHours | null) => {
+    setSettings(prev => ({ ...prev, labHours: hours }), ['calendar'])
+  }, [setSettings])
+
+  /** "Usually takes" per step, whole (Settings -> Calendar & mode). */
+  const setStepHours = useCallback((hours: Record<string, number>) => {
+    setSettings(prev => ({ ...prev, stepHours: hours }), ['calendar'])
+  }, [setSettings])
+
+  /**
+   * The clinic's case lists, whole (Settings -> Case setup, Settings ->
+   * Materials and Machines, 2.4.3): the catalog and the two columns older
+   * builds read, together (withCaseLists).
+   */
+  const setCaseCatalog = useCallback((catalog: CaseCatalog) => saveCaseLists(catalog), [])
 
   /**
    * A work type from the catalogue (shared/pricing/workTypeCatalogue), with
@@ -971,29 +1108,41 @@ export function useSettings() {
   // separate buttons would look like a bug, not a choice.
   type ListKey = 'masinad' | 'materjalid'
 
+  // Since 2.4.3 these are the clinic's one materials / machines list (shared/case/caseLists):
+  // a name added is an entry, a name taken off is hidden (old jobs keep it), a rename renames the entry.
+  const listKind = (key: ListKey): 'materials' | 'machines' => (key === 'materjalid' ? 'materials' : 'machines')
+
   const addOption = useCallback((key: ListKey, value: string) => {
-    const v = value.trim()
-    if (!v) return
-    setSettings(prev => {
-      const exists = prev[key].some(x => x.toLowerCase() === v.toLowerCase())
-      return exists ? prev : { ...prev, [key]: [...prev[key], v] }
-    }, [COLUMN_OF[key]])
-  }, [setSettings])
+    addToCaseList(listKind(key), value)
+  }, [])
 
   const removeOption = useCallback((key: ListKey, value: string) => {
-    setSettings(prev => ({ ...prev, [key]: prev[key].filter(x => x !== value) }), [COLUMN_OF[key]])
-  }, [setSettings])
+    const kind = listKind(key)
+    const lists = caseListsOf(snapshot)
+    const label = kind === 'materials' ? materialLabel : MACHINE_OPS.label
+    saveCaseLists({ ...lists, [kind]: (lists[kind] as { archived?: boolean }[]).map(e => (label(e as never) === value ? { ...e, archived: true } : e)) } as CaseCatalog)
+  }, [])
 
   const renameOption = useCallback((key: ListKey, from: string, to: string) => {
     const v = to.trim()
     if (!v || v === from) return
-    setSettings(prev => ({ ...prev, [key]: prev[key].map(x => (x === from ? v : x)) }), [COLUMN_OF[key]])
-  }, [setSettings])
+    const kind = listKind(key)
+    const lists = caseListsOf(snapshot)
+    saveCaseLists(kind === 'materials'
+      ? { ...lists, materials: lists.materials.map(m => (materialLabel(m) === from ? { ...m, manufacturer: '', product: v } : m)) }
+      : { ...lists, machines: lists.machines.map(m => (MACHINE_OPS.label(m) === from ? { ...m, label: v } : m)) })
+  }, [])
 
   const resetOptions = useCallback((key: ListKey) => {
-    const def = defaultSettings()
-    setSettings(prev => ({ ...prev, [key]: def[key] }), [COLUMN_OF[key]])
-  }, [setSettings])
+    // Wivo's starting names shown again; whatever else the clinic has is hidden, never removed.
+    const kind = listKind(key)
+    const def = defaultSettings()[key]
+    const lists = caseListsOf(snapshot)
+    const hiddenAll = { ...lists, [kind]: (lists[kind] as { archived?: boolean }[]).map(e => ({ ...e, archived: true })) } as CaseCatalog
+    let next = hiddenAll
+    for (const name of def) next = addToList(next, kind, name)?.lists ?? next
+    saveCaseLists(next)
+  }, [])
 
   // Generic numeric setter for the calendar/pricing fields — one function beats
   // ten near-identical ones, and every write still goes through persist().
@@ -1217,7 +1366,7 @@ export function useSettings() {
 
   return {
     settings, save, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setKasutajaNimi,
-    setTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, addCatalogueType, setPaneeliSuund,
+    setTeema, setKliinikuTeema, setOmaTeema, setOmaTeemaToken, toggleRiba, setNumber, setFlag, setText, setTekstiSuurus, setFixedCosts, setLisateenused, setYldkulud, setKapslimasinad, setTooValikud, setCaseCatalog, setToothChart, setLabHours, setStepHours, setPlanSetting, addCatalogueType, setPaneeliSuund,
     addOption, removeOption, renameOption, resetOptions,
     setEpost, setAutoArve,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
@@ -1261,42 +1410,117 @@ export function useToothChart(): 28 | 32 {
   return settings.toothChart ?? 28
 }
 
+/** The clinic's treatment plan settings, each missing one at its default (shared/plan). */
+export function usePlanSettings(): PlanSettings {
+  const settings = useSyncExternalStore(subscribe, getSnapshot)
+  return planSettingsOf(settings)
+}
+
 /** The clinic's case catalog, with the defaults for every section it has not saved. */
+/** The clinic's case lists, hidden entries included (Settings -> Case setup, 2.4.3; shared/case/caseLists). */
 export function useCaseCatalog(): CaseCatalog {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
-  return caseCatalogOf(settings)
+  return caseListsOf(settings)
 }
 
 /**
- * The catalog the case editor offers (2.4.2): the clinic's own materials
- * (Settings -> Materials) first, then the catalogue's to add. Add Job, the
- * phone's New job and the job page's case read this; Settings -> Case setup
- * edits the stored catalog and keeps useCaseCatalog.
+ * The lists the case editor offers (2.4.3): the clinic's own, in its order,
+ * hidden entries kept so an old job's choice shows as chosen (and Wivo's
+ * catalogue, hidden, for jobs that chose from it before). Add Job, the phone's
+ * New job and the job page's case read this.
  */
 export function useEditorCatalog(): CaseCatalog {
   const settings = useSyncExternalStore(subscribe, getSnapshot)
   return editorCatalogOf(settings)
 }
 
-const editorCache = new WeakMap<CaseCatalog, { names: readonly string[]; out: CaseCatalog }>()
-/** Pure, memoised per catalog and list, so a render loop gets the same object. */
-export function editorCatalogOf(s: Pick<WivoSettings, 'caseCatalog' | 'materjalid'>): CaseCatalog {
-  const base = caseCatalogOf(s)
-  const hit = editorCache.get(base)
-  if (hit && hit.names === s.materjalid) return hit.out
-  const out = withClinicMaterials(base, s.materjalid ?? [])
-  editorCache.set(base, { names: s.materjalid, out })
+type ListsSource = Pick<WivoSettings, 'caseCatalog' | 'materjalid' | 'masinad'>
+const NO_CATALOG = {}
+type ListsEntry = { materjalid: readonly string[]; masinad: readonly string[]; lists: CaseCatalog; editor?: CaseCatalog }
+const listsCache = new WeakMap<object, ListsEntry>()
+function cached(s: ListsSource): ListsEntry {
+  const key = s.caseCatalog ?? NO_CATALOG
+  const hit = listsCache.get(key)
+  if (hit && hit.materjalid === s.materjalid && hit.masinad === s.masinad) return hit
+  const entry = { materjalid: s.materjalid, masinad: s.masinad, lists: clinicLists(s.caseCatalog, s.materjalid ?? [], s.masinad ?? []) }
+  listsCache.set(key, entry)
+  return entry
+}
+
+/** Pure, memoised per saved catalog and columns, so a render loop gets the same object. */
+export function caseListsOf(s: ListsSource): CaseCatalog {
+  return cached(s).lists
+}
+
+/** The editor's lists (editorLists over caseListsOf), memoised the same way. */
+export function editorCatalogOf(s: ListsSource): CaseCatalog {
+  const c = cached(s)
+  return (c.editor ??= editorLists(c.lists))
+}
+
+/** @deprecated 2.4.3: the stored catalog read safely, without the clinic's columns. Use caseListsOf. */
+export function caseCatalogOf(s: Pick<WivoSettings, 'caseCatalog'>): CaseCatalog {
+  return normaliseCatalog(s.caseCatalog)
+}
+
+/**
+ * The settings with these case lists saved, and the columns to send: the
+ * catalog (pricing), the shown materials and machines (materials, machines),
+ * and where a material or machine was renamed, its prices and capsule mark
+ * under the new name (material_prices, material_costs, pricing).
+ */
+export function withCaseLists(prev: WivoSettings, lists: CaseCatalog): { next: WivoSettings; columns: ClinicColumn[] } {
+  const before = caseListsOf(prev)
+  const stored = forStorage(lists)
+  const columns: ClinicColumn[] = ['pricing', 'materials', 'machines']
+  const renamed = <T extends { id: string }>(a: readonly T[], b: readonly T[], label: (e: T) => string): [string, string][] =>
+    b.flatMap(e => {
+      const was = a.find(x => x.id === e.id)
+      return was && label(was) !== label(e) ? [[label(was), label(e)] as [string, string]] : []
+    })
+  const move = <V>(rec: Record<string, V>, pairs: [string, string][]): Record<string, V> | null => {
+    let out: Record<string, V> | null = null
+    for (const [from, to] of pairs) {
+      if (rec[from] === undefined || rec[to] !== undefined) continue
+      out ??= { ...rec }
+      out[to] = out[from]
+      delete out[from]
+    }
+    return out
+  }
+  const matPairs = renamed(before.materials, lists.materials, materialLabel)
+  const machPairs = renamed(before.machines, lists.machines, MACHINE_OPS.label)
+  let next: WivoSettings = { ...prev, caseCatalog: stored.caseCatalog, materjalid: stored.materials, masinad: stored.machines }
+  const prices = move(prev.materialPrices, matPairs)
+  if (prices) { next = { ...next, materialPrices: prices }; columns.push('material_prices') }
+  const costs = move(prev.materialCosts, matPairs)
+  if (costs) { next = { ...next, materialCosts: costs }; columns.push('material_costs') }
+  if (machPairs.length > 0 && prev.kapslimasinad.some(k => machPairs.some(([from]) => from === k))) {
+    next = { ...next, kapslimasinad: prev.kapslimasinad.map(k => machPairs.find(([from]) => from === k)?.[1] ?? k) }
+  }
+  if (machPairs.length > 0 && machPairs.some(([from]) => from === prev.defaultMachine)) {
+    next = { ...next, defaultMachine: machPairs.find(([from]) => from === prev.defaultMachine)![1] }
+  }
+  return { next, columns }
+}
+
+/**
+ * "Add to your list?" (a value typed under "Other..." in Add Job or Edit job,
+ * 2.4.3), and Settings -> Materials / Machines' add: the value on the clinic's
+ * list (shown again if it was hidden), saved. The entry's id and the lists
+ * as saved, or null.
+ */
+export function addToCaseList(kind: ListKind, value: string, systemId?: string | null): { id: string; lists: CaseCatalog } | null {
+  const out = addToList(caseListsOf(snapshot), kind, value, systemId)
+  if (!out) return null
+  saveCaseLists(out.lists)
   return out
 }
 
-const catalogCache = new WeakMap<object, CaseCatalog>()
-const NO_CATALOG = {}
-/** Pure, memoised per saved object so a render loop gets the same catalog. */
-export function caseCatalogOf(s: Pick<WivoSettings, 'caseCatalog'>): CaseCatalog {
-  const key = s.caseCatalog ?? NO_CATALOG
-  let c = catalogCache.get(key)
-  if (!c) { c = normaliseCatalog(s.caseCatalog); catalogCache.set(key, c) }
-  return c
+/** The clinic's case lists saved, whole: locally at once, and the changed columns to the clinic (withCaseLists). */
+export function saveCaseLists(lists: CaseCatalog): void {
+  const { next, columns } = withCaseLists(snapshot, lists)
+  persist(next, columns)
 }
 
 /**

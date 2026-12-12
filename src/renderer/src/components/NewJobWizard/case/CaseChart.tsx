@@ -5,9 +5,11 @@
  * that has them) is `chart` (shared/case/teeth chartTeeth); without it, all 32.
  * The 3D view is the existing one (StepCase switches to it).
  */
+import type { MapWords } from '@shared/plan'
 import { useEffect, useRef, useState } from 'react'
 import { chartTeeth, type CaseState, type ChartTeeth } from '@shared/case'
 import type { Mods } from './useCaseEditor'
+import type { HistoryLayer, PlanLayer } from './chartModel'
 import { MouthMap } from './MouthMap'
 import { SquareChart } from './SquareChart'
 
@@ -40,6 +42,21 @@ export interface CaseChartProps {
   holdToSelect?: boolean
   /** DEV ONLY (the chart preview): the mouth map draws each gum's ridge line, tooth centre and number's place. */
   debug?: boolean
+  /** A treatment plan drawn over the case (the plan builder). Absent: the map as always. */
+  plan?: PlanLayer | null
+  /** The patient's earlier work, faded under the case on the teeth it leaves free (case/caseHistory). Absent: none. */
+  history?: HistoryLayer | null
+  /** The words for the patient's right and left (the plan's options view speaks the plan's language). Absent: the app's. */
+  sides?: { right: string; left: string }
+  /**
+   * Every word the map says, in the plan's language (Present mode; Kevin
+   * 2026-12-04, (b)): the sides, the jaws, and each tooth as its number and
+   * whether it is planned or to be removed, with none of the clinical detail
+   * the app's own labels carry. Absent: the app's words.
+   */
+  words?: MapWords
+  /** A bar's line under its teeth pressed: "Edit bar" (docs/PLAN-FRAMEWORK.md §5.2). Absent: the line is only drawn. */
+  onBar?: (barId: string) => void
 }
 
 /** Below this width the mouth map's front teeth are too small to hit: the square chart instead. */

@@ -4,6 +4,8 @@
  *
  *   npm run job:shots            → docs/job-preview/*.png
  *   NET_DEBUG=1 npm run job:shots → the page's errors too
+ *   ONLY=edit- npm run job:shots  → only the shots whose name starts so (Edit job's)
+ *   PORT=5190 npm run job:shots   → another port, when another preview holds 5183
  */
 import { createServer } from 'vite'
 import { spawn } from 'child_process'
@@ -23,11 +25,28 @@ const BROWSERS = [
 const browser = BROWSERS.find(p => existsSync(p))
 if (!browser) { console.error('No Edge or Chrome found: set CHROME=/path/to/browser'); process.exit(1) }
 
-const PORT = 5183
-const CDP = 9343
+const PORT = Number(process.env.PORT ?? 5183)
+const CDP = Number(process.env.CDP ?? 9343)
 const base = `http://localhost:${PORT}/job-preview.html`
 /** English, so the clicks below find their words. */
 const LANG = 'lang=en'
+
+/** Page code: Edit bar, crowns 12, 11 (it-fw2) unticked, Save in the dialog. */
+const UNTICK_CROWNS = `
+      // The bar's line on the map (Edit bar), else its row's Edit bar in Case details.
+      const edit = document.querySelector('[data-bar-line][role=button], [data-bar-line] [role=button], [data-edit-bar]')
+        ?? [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit bar')
+      if (!edit) { console.error('no Edit bar', document.querySelectorAll('[data-bar-line]').length); return false }
+      edit.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      const box = document.querySelector('[data-framework-ask="which"] [data-bar-item="it-fw2"] input')
+      if (!box) { console.error('no box'); return false }
+      box.click()
+      await new Promise(r => setTimeout(r, 200))
+      const ok = [...document.querySelectorAll('[data-framework-ask="which"] button')].find(b => b.textContent.trim() === 'Save')
+      if (!ok) return false
+      ok.click()
+      await new Promise(r => setTimeout(r, 300))`
 
 /** Each screen: where it starts, the window, and the clicks that reach it (text or aria-label, in English). */
 const SHOTS = [
@@ -49,12 +68,98 @@ const SHOTS = [
   { name: 'mouthmap-desktop', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1920, 1080] },
   { name: 'mouthmap-laptop', query: '?theme=contrast', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
   { name: 'mouthmap-phone', query: '?theme=hele', steps: [/^Mouth map$/], dialog: true, size: [390, 844], mobile: true },
+  // Step times and the ready-date estimate (docs/PLAN-STATS.md, sql/185-186): Reports' tab,
+  // the job page line under the due date, a board card's warning, and Settings -> Clinic's working hours.
+  { name: 'steptimes-light', query: '?page=steptimes&theme=hele', steps: [], scroll: 'main' },
+  { name: 'steptimes-contrast', query: '?page=steptimes&theme=contrast', steps: [], scroll: 'main' },
+  { name: 'steptimes-person', query: '?page=steptimes&theme=hele', steps: ['By person', /took much longer than usual$/], scroll: 'main' },
+  { name: 'estimate-light', query: '?job=flow&theme=hele', steps: [] },
+  { name: 'estimate-contrast', query: '?job=flow&theme=contrast', steps: [] },
+  { name: 'estimate-card', query: '?page=card&job=flow&theme=hele', steps: [], size: [420, 420] },
+  // A due date per step (sql/190): the job page's flow (a step overdue, one set by hand), Edit flow with a node's date,
+  // the board card's current step date, the phone's list, and Add Job's flow with the dates proposed (step 3: the date alone).
+  ...[['light', 'hele'], ['contrast', 'contrast']].map(([tag, theme]) => ({ name: `stepdue-job-${tag}`, query: `?job=flow&theme=${theme}`, steps: [] })),
+  { name: 'stepdue-editflow', query: '?job=flow&theme=hele', steps: ['Edit flow', /^printimine, .*36: change this step$/], size: [1280, 1200] },
+  { name: 'stepdue-card', query: '?page=card&job=flow&theme=hele', steps: [], size: [420, 460] },
+  { name: 'stepdue-card-contrast', query: '?page=card&job=flow&theme=contrast', steps: [], size: [420, 460] },
+  { name: 'stepdue-phone', query: '?page=phoneflow&job=flow&theme=hele', steps: [], size: [390, 844], mobile: true },
+  { name: 'stepdue-addjob', query: '?page=addjobflow&job=flow&theme=hele', steps: [], size: [1280, 640] },
+  { name: 'stepdue-addjob-editor', query: '?page=addjobflow&job=flow&theme=hele&only=1', steps: [/^printimine, .*36: change this step$/], size: [1280, 760] },
+  // Free steps in the step boxes (sql/213, Kevin 12 Dec; ?take=1): a free step with my pay and Take, mine with Give back
+  // under Start and Mark done, one asked for (Withdraw), Done with neither; each row as tall as its tallest box.
+  ...[['light', 'hele'], ['contrast', 'contrast']].flatMap(([tag, theme]) => [1280, 1920].map(w => ({
+    name: `take-${tag}-${w}`, query: `?job=flow&take=1&theme=${theme}`, steps: [], size: [w, 1000],
+  }))),
+  { name: 'workinghours-light', query: '?page=settings&theme=hele', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
+  { name: 'workinghours-contrast', query: '?page=settings&theme=contrast', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
+  // Edit job on Add Job's case editor (2026-12-02): every kind of job, Light and Contrast,
+  // a desktop (What │ chart │ How) and a laptop (one column), the whole form.
+  ...['single', 'bridge', 'implantBridge', 'allOn4', 'flow', 'oldItems', 'preItems'].flatMap(kind => [
+    ['light', 'hele'], ['contrast', 'contrast'],
+  ].flatMap(([tag, theme]) => [[1920, 1080], [1366, 768]].map(size => ({
+    name: `edit-${kind}-${tag}-${size[0]}`, query: `?job=${kind}&theme=${theme}`, steps: [/^Edit$/], size, full: 'form[data-job-edit]',
+    // The first item open in the item editor, as after a click on it in the legend.
+    pick: '[data-case-column="chart"] ul li:first-child button',
+  })))),
+  // A shared framework on an existing job (docs/PLAN-FRAMEWORK.md §8, §9.3; ?job=framework, its steps done up to the bar's print):
+  // Edit job, crowns 12, 11 taken off the bar (Edit bar), the price line under the price; Save: "The bar's print is already done";
+  // on an invoice: Bill the difference; an older build's change: Fix the bar; saved with the crowns off: "update the steps".
+  ...[['framework-edit-price', ''], ['framework-edit-invoiced', '&invoiced=1']].map(([name, more]) => ({
+    name, query: `?job=framework&theme=hele${more}`, steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]', js: `${UNTICK_CROWNS};
+      return !document.querySelector('[data-framework-ask]')`,
+  })),
+  { name: 'framework-edit-done', query: '?job=framework&theme=hele', steps: [/^Edit$/], size: [1366, 900], js: `${UNTICK_CROWNS};
+      const save = [...document.querySelectorAll('button[type=submit]')].find(b => b.getAttribute('form') === 'job-form')
+      if (!save) return false
+      save.click()
+      for (let i = 0; i < 30; i++) { if (document.querySelector('[data-framework-ask="framework-done"]')) return true; await new Promise(r => setTimeout(r, 100)) }
+      return false` },
+  // "Make one bar" (docs/PLAN-FRAMEWORK.md §10; ?job=oneBar, Metal bar on two items): the offer on the job page, then Edit job
+  // with the bar proposed and the price before and after under the price (nothing saved).
+  { name: 'framework-make-one-bar-page', query: '?job=oneBar&theme=hele', steps: [] },
+  { name: 'framework-make-one-bar', query: '?job=oneBar&theme=hele', steps: [/^Make one bar$/], size: [1920, 1080], full: 'form[data-job-edit]' },
+  { name: 'framework-fix', query: '?job=framework&bar=damaged&theme=hele', steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]' },
+  { name: 'framework-steps-off', query: '?job=framework&bar=unticked&theme=hele', steps: [] },
+  { name: 'framework-steps-updated', query: '?job=framework&bar=unticked&theme=hele', steps: ['Update the steps'], size: [1280, 900] },
+  // The read side (step 6): the job page (and so its print: Print prints the Details tab), the Mouth map, the board card's chip.
+  { name: 'framework-job-page', query: '?job=framework&theme=hele', steps: [] },
+  { name: 'framework-mouthmap', query: '?job=framework&theme=hele', steps: [/^Mouth map$/], dialog: true, size: [1366, 768] },
+  { name: 'framework-card', query: '?page=card&job=framework&theme=hele', steps: [], size: [420, 420] },
+  // Every case list the clinic's own (2.4.3): Settings -> Case setup with a clinic's lists (?lists=demo,
+  // dev/previewCaseLists), Wivo's catalogue open, the hidden ones shown, + New, Settings -> Materials' and
+  // Machines' one lists, a phone's width, and Edit job's "Add to your list?" after a typed machine.
+  ...[['light', 'hele'], ['contrast', 'contrast']].map(([tag, theme]) => ({
+    name: `caselists-${tag}`, query: `?page=settings&lists=demo&theme=${theme}`, steps: [/^Case setup/], scroll: 'main .overflow-y-auto',
+  })),
+  { name: 'caselists-catalogue', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, 'Add from Wivo catalogue'], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-hidden', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, /^Show hidden \(/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-new', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/, 'New material'], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-materials', query: '?page=settings&lists=demo&theme=hele', steps: [/^Materials/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-machines', query: '?page=settings&lists=demo&theme=hele', steps: [/^Machines/], scroll: 'main .overflow-y-auto' },
+  { name: 'caselists-phone', query: '?page=settings&lists=demo&theme=hele', steps: [/^Case setup/], size: [390, 844], mobile: true },
+  ...[['light', 'hele'], ['contrast', 'contrast']].map(([tag, theme]) => ({
+    name: `caselists-offer-${tag}`, query: `?job=single&lists=demo&theme=${theme}`, steps: [/^Edit$/], size: [1920, 1080], full: 'form[data-job-edit]',
+    pick: '[data-case-column="chart"] ul li:first-child button',
+    // The machine's "Other...", a machine typed: the owner is offered "Add to your list?".
+    js: `const label = [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith('Machine'))
+      const sel = label && document.getElementById(label.htmlFor)
+      if (!sel) return false
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, '__other')
+      sel.dispatchEvent(new Event('change', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      const input = sel.parentElement.querySelector('input')
+      if (!input) return false
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Programat P710')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise(r => setTimeout(r, 300))
+      return !!document.querySelector('[data-add-to-list]')`,
+  })),
 ]
 
-const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error' })
+const server = await createServer({ configFile: resolve('vite.job-preview.config.ts'), logLevel: 'error', server: { port: PORT, strictPort: true } })
 await server.listen()
 mkdirSync(OUT, { recursive: true })
-const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-job-preview')}`,
+const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), `wivo-job-preview-${CDP}`)}`,
   '--disable-gpu', '--hide-scrollbars', '--lang=en-US', 'about:blank'])
 let ws = null
 try {
@@ -74,7 +179,11 @@ try {
     pending.get(m.id)?.(m); pending.delete(m.id)
   }
   const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
-  const run = async expr => (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result?.result?.value
+  const run = async expr => {
+    const r = (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result
+    if (process.env.NET_DEBUG && r?.exceptionDetails) console.error('[run]', JSON.stringify(r.exceptionDetails).slice(0, 600))
+    return r?.result?.value
+  }
   const settle = () => run('await new Promise(r => setTimeout(r, 400)); return true')
 
   /** Click the first button or link whose text or aria-label matches. */
@@ -96,7 +205,7 @@ try {
 
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
-  for (const shot of SHOTS) {
+  for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {
     const [w, h] = shot.size ?? [1280, 900]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })
     await send('Page.navigate', { url: `${base}${shot.query}` })
@@ -107,8 +216,32 @@ try {
     if (shot.type) await run(`const el = document.querySelector(${JSON.stringify(shot.type[0])}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(shot.type[1])}); el.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); return true`)
     if (shot.dialog) await run(`for (let i = 0; i < 60; i++) { if (document.querySelector('[role=dialog]')) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
+    // The whole of a scrolling form at the window's width: the window made as tall as it.
+    if (shot.full) {
+      if (shot.pick) await run(`for (let i = 0; i < 40; i++) { const el = document.querySelector(${JSON.stringify(shot.pick)}); if (el) { el.click(); return true } await new Promise(r => setTimeout(r, 100)) } return false`)
+      await settle()
+      // Page code a person's steps need beyond clicks (a list's "Other..." and typing into it).
+      if (shot.js && !(await run(shot.js))) throw new Error(`${shot.name}: its page code found nothing`)
+      await settle()
+      const sel = JSON.stringify(shot.full)
+      // Made as tall as the form until it stops growing (the mouth map takes the width it is given).
+      let height = h
+      for (let i = 0; i < 5; i++) {
+        const need = Math.max(h, Math.ceil(Number(await run(`const s = document.querySelector(${sel}); return s ? s.scrollHeight + s.getBoundingClientRect().top + 8 : 0`)) || h))
+        if (need === height) break
+        height = need
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false })
+        await settle()
+      }
+      const png = await send('Page.captureScreenshot', { format: 'png' })
+      const file = join(OUT, `${shot.name}.png`)
+      writeFileSync(file, Buffer.from(png.result.data, 'base64'))
+      console.log(file)
+      continue
+    }
     // A shot with its own size is the window as it is (a dialog as tall as the window).
     if (shot.size) {
+      if (shot.js && !(await run(shot.js))) throw new Error(`${shot.name}: its page code found nothing`)
       await settle()
       const png = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${shot.name}.png`)

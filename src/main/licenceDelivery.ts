@@ -1,5 +1,6 @@
 /**
- * Takes a clinic's licence from its releases, on the update checks' schedule
+ * Takes a clinic's licence from its releases (the shared build: from the
+ * shared channel, licences/<org>.json), on the update checks' schedule
  * (updater.ts: 30 seconds after start, then every 30 minutes). The rules are
  * in shared/license/published; this is only the wiring: the real licence
  * file, the network, the log, and the owner's notice.
@@ -10,15 +11,22 @@
  */
 import { limitedFetcher } from '../../shared/release/release'
 import { REFUSAL_TEXT, type LicenceChange } from '../../shared/license/published'
-import { BUILD, CLINIC_SOURCE } from './releaseCheck'
+import { BUILD, LICENCE_SOURCE } from './releaseCheck'
 import {
-  installLicence, installedLicence, licensingEnforced, recordLicenceChange, verifyLicenceToken,
+  installLicence, installedLicence, licensedBoot, licensingEnforced, recordLicenceChange, verifyLicenceToken,
 } from './license'
 import { checkPublishedLicence } from './licenceFeed'
 
 /** The clinic's organisation and database, built in by scripts/build-clinic.mjs (clinics/<id>.json). */
 const BUILD_ORG = import.meta.env.MAIN_VITE_WIVO_ORG || null
 const BUILD_API = import.meta.env.MAIN_VITE_WIVO_API || null
+
+/**
+ * The database this app talks to: the built-in one (a clinic's build), else
+ * the installed licence's connection (the shared build, RIGA-GO-LIVE.md part
+ * B). Either way, a delivered licence must name it and may not move it.
+ */
+const currentApi = (): string | null => BUILD_API || licensedBoot().conn?.url || null
 
 let lastLogged = ''
 
@@ -27,7 +35,7 @@ export async function checkDeliveredLicence(
   notify: (change: LicenceChange) => void,
 ): Promise<void> {
   const r = await checkPublishedLicence({
-    source: CLINIC_SOURCE, fetch: limitedFetcher(fetch), build: BUILD, buildOrg: BUILD_ORG, api: BUILD_API,
+    source: LICENCE_SOURCE, fetch: limitedFetcher(fetch), build: BUILD, buildOrg: BUILD_ORG, api: currentApi(),
     enforced: licensingEnforced(), installed: installedLicence, verify: verifyLicenceToken,
     install: token => {
       const s = installLicence(token)

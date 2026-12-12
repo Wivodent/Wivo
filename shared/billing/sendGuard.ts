@@ -202,9 +202,9 @@ export const HAND_SEND_MAX_RECIPIENTS = 10
  * May a person send this invoice now, to these addresses? A person's own
  * deliberate act, so neither the automatic sender's switches nor "already
  * sent" or "a draft" stop it (sending a draft makes it Sent). What still
- * does: no From address set up, a cancelled invoice, the daily cap (the same
- * count as the automatic sender's), and addresses that are missing or not
- * addresses. The test address, when set, takes every copy, as it does for the
+ * does: no From address set up, a cancelled invoice, the daily cap (every
+ * message out in 24 hours, re-sends and each address included: sql/206),
+ * and addresses that are missing or not addresses. The test address, when set, takes every copy, as it does for the
  * automatic sender: nothing reaches a client while it is set.
  */
 export function mayHandSendInvoice(
@@ -221,7 +221,10 @@ export function mayHandSendInvoice(
   if (to.length > HAND_SEND_MAX_RECIPIENTS) return { send: false, code: 'liiga-palju-saajaid' }
   if (to.some(r => !looksLikeEmail(r))) return { send: false, code: 'saaja-vigane' }
   if (!subject.trim()) return { send: false, code: 'teema-puudub' }
-  if (!Number.isFinite(policy.paevaLimiit) || sentToday >= policy.paevaLimiit) return { send: false, code: 'paevalimiit' }
+  // Each address is a message (sql/206 counts them so): the send must fit in
+  // what is left of the cap, the test address taking all of them as one.
+  const messages = policy.testAadress ? 1 : to.length
+  if (!Number.isFinite(policy.paevaLimiit) || sentToday + messages > policy.paevaLimiit) return { send: false, code: 'paevalimiit' }
   if (policy.testAadress) {
     return looksLikeEmail(policy.testAadress) ? { send: true, to: [policy.testAadress.trim()], redirected: true } : { send: false, code: 'testaadress-vigane' }
   }

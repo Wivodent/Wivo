@@ -15,11 +15,13 @@
  * finished job rather than back in another form.
  */
 import { flowForCreate, doersForCreate } from './case/useCaseFlow'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useStepPlan } from '@/lib/stepDues'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { quoteJob } from '@shared/pricing/quote'
 import { todayISO, type NewJobStateInit, type WizardPatient } from '@shared/wizard'
 import type { Job, StageKey } from '@/types/job'
+import type { CaseState } from '@shared/case'
 import { useSettings, useWorkTypes } from '@/stores/useSettings'
 import { useWizardPriceBook } from './case/useWizardPriceBook'
 import { usePipeline } from '@/context/PipelineContext'
@@ -37,7 +39,7 @@ import { WizardLinksContext } from './ui/ChangeTypeLink'
 import { shareJob, shareSpecProblem, type ShareSpec } from '@/hooks/usePartners'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
-import { clearDraft, listDrafts } from './state/draft'
+import { clearDraft, draftOfSeed, listDrafts } from './state/draft'
 import { DraftPicker } from './DraftPicker'
 
 export interface NewJobWizardProps {
@@ -55,19 +57,55 @@ export interface NewJobWizardProps {
    * type"). The job is kept as a draft first, and comes back on the next open.
    */
   onOpenWorkType?: (nimi: string) => void
+  /**
+   * Open one of the patient's jobs from the case step's history (a tooth's
+   * menu). The job is kept as a draft first and comes back on the next open
+   * ("Continue: …"), as with onOpenWorkType.
+   */
+  onOpenJob?: (jobId: string) => void
   /** The patient card's "New job" / "New job on 21": the patient, linked, and the teeth to select. */
   initialPatient?: WizardPatient
   initialTeeth?: number[]
+  /**
+   * A treatment plan's job at the scan visit (docs/PLAN-TREATMENT-PLAN.md
+   * 8.4): the case it starts with (Add Job's CaseState from the plan's
+   * items), the description (the doctor's notes for the lab), the case items
+   * whose shade must be chosen here, and the group's key. The drafts list is
+   * skipped: the draft of the same key resumes, otherwise a new draft starts
+   * (2.4.2: one draft per case; another job's draft is never opened instead).
+   */
+  initialCase?: CaseState
+  initialDescription?: string
+  requireShade?: string[]
+  seedKey?: string
+  /**
+   * The partner the work goes to (case type lab work), pre-filled in "Assign
+   * stages to a partner" when the job on screen is the seeded one. The
+   * stages and the partner's price are entered there, as always.
+   */
+  initialShare?: ShareSpec
+  /**
+   * Run right after the insert (and the share), before the success screen,
+   * with the seed key of the job that was made (undefined: not a seeded
+   * job). Returns a warning for the success screen, or null.
+   */
+  afterCreate?: (job: Job, seedKey: string | undefined) => Promise<string | null>
 }
 
 /**
  * Add Job opens on the drafts kept on this computer, when there are any
  * (2.4.2): continue one, or start a new job with a draft of its own. One draft
  * per case, never two cases in one.
+ *
+ * A treatment plan's job (seedKey) skips the list: the draft of the same plan
+ * job resumes when there is one, otherwise a new draft starts; another case's
+ * draft is never opened in its place.
  */
 export function NewJobWizard(props: NewJobWizardProps): JSX.Element | null {
   const [drafts, setDrafts] = useState(() => listDrafts())
-  const [choice, setChoice] = useState<{ id: string | null } | null>(() => (drafts.length > 0 ? null : { id: null }))
+  const [choice, setChoice] = useState<{ id: string | null } | null>(() =>
+    props.seedKey ? { id: draftOfSeed(props.seedKey)?.id ?? null }
+      : drafts.length > 0 ? null : { id: null })
   if (!props.open) return null
   if (!choice) {
     return (
@@ -85,11 +123,14 @@ export function NewJobWizard(props: NewJobWizardProps): JSX.Element | null {
 }
 
 function NewJobWizardBody({
-  open, initialDate, onClose, onCreated, onOpenWorkType, initialPatient, initialTeeth, draftId,
+  open, initialDate, onClose, onCreated, onOpenWorkType, onOpenJob, initialPatient, initialTeeth,
+  initialCase, initialDescription, requireShade, seedKey, initialShare, afterCreate, draftId,
 }: NewJobWizardProps & { draftId: string | null }): JSX.Element | null {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
   const { stages } = usePipeline()
+  // What each step's proposed due date is worked out from (sql/190).
+  const stepPlan = useStepPlan()
   const createJob = useCreateWorkflowJob()
   const { data: templates = [] } = useWorkflowTemplates()
 
@@ -111,11 +152,12 @@ function NewJobWizardBody({
       date: backdated ? deadline : undefined,
       machine: settings.defaultMachine || null,
       ...(initialPatient ? { patient: initialPatient, teeth: initialTeeth } : {}),
+      ...(initialCase ? { case: initialCase, description: initialDescription, requireShade, seedKey } : {}),
     }
     // Only the values the wizard is SEEDED with. Re-running this on a settings
     // change would reset a machine the user had already picked by hand.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialDate, initialPatient, initialTeeth])
+  }, [initialDate, initialPatient, initialTeeth, initialCase, initialDescription, requireShade, seedKey])
 
   const wizard = useNewJobWizard(init, draftId)
   /** A close whose draft could not be saved was refused once, with a word; the next one closes. */
@@ -125,12 +167,20 @@ function NewJobWizardBody({
 
   const [created, setCreated] = useState<Job | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [share, setShare] = useState<ShareSpec | null>(null)
+  // The plan's partner, only on the plan's own job (never on another draft that opened instead).
+  const seededHere = !!seedKey && wizard.state.seedKey === seedKey
+  const [share, setShare] = useState<ShareSpec | null>(() => (initialShare && seededHere ? initialShare : null))
+  useEffect(() => {
+    // "Start over" on another job's draft gives the plan's job: its partner comes with it.
+    if (initialShare && seededHere) setShare(s => s ?? initialShare)
+  }, [seededHere, initialShare])
   const [shareWarning, setShareWarning] = useState<string | null>(null)
   const shareContext = useMemo(() => ({ spec: share, setSpec: setShare }), [share])
   const links = useMemo(() => ({
     openWorkType: onOpenWorkType && ((nimi: string) => { wizard.saveDraft(); onOpenWorkType(nimi) }),
-  }), [onOpenWorkType, wizard])
+    // Only once the draft is kept: a job is never left behind for another one.
+    openJob: onOpenJob && ((jobId: string) => { if (wizard.saveDraft()) onOpenJob(jobId) }),
+  }), [onOpenWorkType, onOpenJob, wizard])
 
   // ONE quote, built by the same function step 3 uses, from the same book (the
   // client's price list). Two builders would eventually disagree, and the
@@ -162,6 +212,8 @@ function NewJobWizardBody({
       return
     }
     inFlight.current = true
+    // Which job this is (a plan's group, or none), as it was when Create was pressed.
+    const madeSeed = wizard.state.seedKey
     setCreateError(null)
     wizard.patch({ status: 'creating' })
     try {
@@ -177,7 +229,8 @@ function NewJobWizardBody({
         }), ...doersForCreate(wizard.state, stages) },
         switches: template ? switchesToSend(template.stages, wizard.state.switches) : {},
         // The case flow (sql/159): each item's steps as nodes. A database without it: the template and stageEdits.
-        flow: flowForCreate(wizard.state, stages.map(s => s.key)),
+        // Each step with its due date (sql/190), proposed from the job's or set by hand.
+        flow: flowForCreate(wizard.state, stages.map(s => s.key), stepPlan),
         stageEdits: { people: wizard.state.stagePeople, skipped: wizard.state.stageSkipped },
         onStageEditsFailed: e => setShareWarning(t('workflow.couldNotApplyStages', { e: describeError(e) })),
       })
@@ -194,6 +247,14 @@ function NewJobWizardBody({
           setShareWarning(t('partners.jobCreatedShareFailed', { e: describeError(e) }))
         }
       }
+      if (afterCreate) {
+        try {
+          const warning = await afterCreate(job, madeSeed)
+          if (warning) setShareWarning(w => (w ? `${w} ${warning}` : warning))
+        } catch (e) {
+          setShareWarning(w => [w, describeError(e)].filter(Boolean).join(' '))
+        }
+      }
       setCreated(job)
     } catch (e) {
       wizard.patch({ status: 'draft' })
@@ -204,7 +265,7 @@ function NewJobWizardBody({
     } finally {
       inFlight.current = false
     }
-  }, [wizard, createJob, stages, quote, types, share, templates])
+  }, [wizard, createJob, stages, quote, types, share, templates, afterCreate])
 
   const requestClose = useCallback(() => {
     // Refused while the insert is in flight. Closing here unmounts this

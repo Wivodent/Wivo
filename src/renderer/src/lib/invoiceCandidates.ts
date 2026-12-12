@@ -13,7 +13,8 @@
  * own price (it was set by hand, or the price list changed since), the job is
  * one line at its own price: an invoice never says a job cost something other
  * than what the job says. A client's reference (a Network order's TF-…) leads
- * every line of its job. A remake with a price is its own line, as before.
+ * every line of its job. A remake charged to the client is its own line, at
+ * its client price (2.5.0); one that is the lab's cost is never offered.
  * The words a line is written with ("teeth", "remake") are the invoice's
  * language (sql/148: Estonian, Latvian, English), Estonian unless told.
  *
@@ -22,8 +23,9 @@
  */
 import type { Job } from '../types/job'
 import { revisionReasonLabel, jobWorkItems } from '../types/job'
-import { jobTotalValue } from './jobPayments'
-import { quoteJob, ITEM_SOURCES, RIDER_SOURCES } from '@shared/pricing/quote'
+import { jobOwnValue } from './jobPayments'
+import { revisionCharged, revisionCharge } from './revisionBilling'
+import { quoteJob, quoteItemOf, ITEM_SOURCES, RIDER_SOURCES } from '@shared/pricing/quote'
 import { invoiceLabels, type InvoiceLabels } from '@shared/billing/invoiceDoc'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { workWithOptionsLabel, type WorkOption } from '@shared/pricing/workOptions'
@@ -72,9 +74,10 @@ const ESTONIAN: LineWords = invoiceLabels('et').line
 export function jobLines(job: Job, book: PriceBook, library: readonly WorkOption[] | undefined, prefix: string | null, words: LineWords = ESTONIAN): CandidateLine[] {
   const items = jobWorkItems(job)
   const lead = (s: string) => [prefix, s].filter(Boolean).join(' · ')
-  const total = jobTotalValue(job)
+  // The job's own lines: its remakes are their own candidates.
+  const total = jobOwnValue(job)
   const quote = quoteJob({
-    items: items.map(i => ({ too: i.too, hambad: i.hambad, materjal: i.materjal ?? null, valikud: i.valikud ?? null })),
+    items: items.map((i, _, all) => quoteItemOf(i, all)),
     materjal: job.materjal, kiirtoo: job.kiirtoo ?? false, mudel: job.mudel ?? false,
     disainHind: job.disain_hind, extras: job.extras ?? [],
   }, book)
@@ -150,9 +153,11 @@ export function unbilledCandidates(jobs: readonly Job[], who: { billTo: 'custome
     }
     for (const [i, r] of (j.revisions ?? []).entries()) {
       const key = `${j.id}:${r.id}`
-      if (billed.has(key) || !r.price) continue
+      // Only a remake charged to the client, at its client price (2.5.0, sql/210's
+      // revision_charged): one that is the lab's cost is never on an invoice.
+      if (billed.has(key) || !revisionCharged(r)) continue
       const description = [ref, `${j.too?.trim() || words.work} — ${words.remake(i + 1)}${revisionReasonLabel(r) ? ` (${revisionReasonLabel(r)})` : ''}`].filter(Boolean).join(' · ')
-      out.push({ key, job_id: j.id, revision_id: r.id, date, title: description, ref, lines: [{ description, unit_price: Number(r.price) }], total: Number(r.price) })
+      out.push({ key, job_id: j.id, revision_id: r.id, date, title: description, ref, lines: [{ description, unit_price: revisionCharge(r) }], total: revisionCharge(r) })
     }
   }
   return out

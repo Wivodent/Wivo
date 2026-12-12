@@ -12,12 +12,11 @@ import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
 import type { Visit } from '../../types/visit'
 import type { InvoiceFull, Payment } from '../../types/invoice'
-import { exportDocument, ownRecords, shadeCell, type ExportRecords } from './patientExportData'
+import { NO_PLANS, exportDocument, ownRecords, shadeCell, type ExportPlans, type ExportRecords } from './patientExportData'
 
 const ME = 'p-anna'
 const patient = {
   id: ME, nimi: 'Anna Aavik', synniaeg: '1984-04-12', telefon: '+372 5555 0001', email: 'anna@example.com', arst: 'Dr. Kask', kliinik: null,
-  ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
   turundusnousolek: 'jah', nousoleku_aeg: '2026-10-14T10:00:00Z', markmed: 'Prefers morning visits', markused: [{ id: 'n', ts: '2026-11-12T10:00:00Z', autor: 'NOTE-AUTHOR', tekst: 'Called about the crown, all fine' }],
   created_at: '', updated_at: '',
 } as Patient
@@ -49,6 +48,10 @@ const raw: ExportRecords = {
   payments: [payment('pay2', 'j2', null, 50), payment('pay3', 'o5', null, 777.77), payment('pay1', null, 'inv1', 100)],
   files: [{ file_id: 'f1', job_id: 'j1', file_name: 'mine_xray.jpg' }, { file_id: 'f2', job_id: 'o3', file_name: 'OTHER-FILE.stl' }],
   shares: [{ job_id: 'j2', partner_name: 'Dentiks Lab' }, { job_id: 'o4', partner_name: 'OTHER-PARTNER' }],
+  plans: NO_PLANS,
+  // sql/179: the notes come from patient_health, never from the patient row.
+  health: { patient_id: ME, ravikaart: 'Sensitive on 14', allergiad: 'Latex', eelistused: null, varvi_eelistus: null, lougad: null, lougaliiges: null,
+    checked_at: '2026-11-30T09:00:00Z', checked_by: 'CHECKER-ID' },
 }
 const opts = { lang: 'en' as const, clinicName: 'Wivo Clinic', money: true, stageLabel: (k: string) => (k === 'disain' ? 'Design' : k), now: new Date('2026-12-01') }
 
@@ -114,6 +117,70 @@ describe('what the copy holds', () => {
     expect(html).not.toContain('INTERNAL STEP NOTE')
   })
 
+  it('the health notes from patient_health, when they were checked, never who checked; without patients.health left out, and it says so', () => {
+    expect(html).toContain('Last checked on 30.11.2026')
+    expect(html).not.toContain('CHECKER-ID')
+    const without = exportDocument(patient, raw, { ...opts, health: false })
+    for (const s of ['Sensitive on 14', 'Latex', 'Last checked']) expect(without, s).not.toContain(s)
+    expect(without).toContain('Health notes are left out')
+    // Another patient's notes never reach the copy, and the old columns on the row are never read.
+    const theirs = exportDocument({ ...patient, allergiad: 'OLD-COLUMN' } as Patient, { ...raw, health: { ...raw.health!, patient_id: 'p-other-1', allergiad: 'OTHER-ALLERGY' } }, opts)
+    for (const s of ['OTHER-ALLERGY', 'OLD-COLUMN']) expect(theirs, s).not.toContain(s)
+    expect(ownRecords(ME, { ...raw, health: { ...raw.health!, patient_id: 'p-other-1' } }).health).toBeNull()
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    // By the patient's id, through lib/patientHealth (with sql/181's two notes where they exist).
+    expect(src).toContain('await readHealthRow(patientId)')
+    const lib = readFileSync(join(__dirname, '..', '..', 'lib', 'patientHealth.ts'), 'utf8')
+    expect(lib).toMatch(/from\('patient_health'\)\.select\(`\$\{HEALTH_COLUMNS\}, \$\{HEALTH_EXTRA_COLUMNS\}`\)\.eq\('patient_id', patientId\)/)
+    expect(lib).toMatch(/from\('patient_health'\)\.select\(HEALTH_COLUMNS\)\.eq\('patient_id', patientId\)/)
+    expect(src).toContain('health: health.allowed')
+  })
+
+  it('anticoagulants and smoker (sql/181) with the health notes, and left out with them', () => {
+    const withExtras: ExportRecords = { ...raw, health: { ...raw.health!, anticoagulants: 'yes', anticoagulants_note: 'Warfarin 5 mg', smoker: 'former' } }
+    const doc = exportDocument(patient, withExtras, opts)
+    expect(doc).toContain('Anticoagulants')
+    expect(doc).toContain('Yes · Warfarin 5 mg')
+    expect(doc).toContain('Former smoker')
+    const without = exportDocument(patient, withExtras, { ...opts, health: false })
+    for (const s of ['Warfarin', 'Former smoker']) expect(without, s).not.toContain(s)
+  })
+
+  it('sex, language and the preferred doctor (sql/181) in the details; none of the three on a database without them', () => {
+    const doc = exportDocument({ ...patient, sex: 'female', language: 'lv', preferred_doctor_id: 'doc-1' }, raw, { ...opts, preferredDoctorName: 'Dr. Meeme Luks' })
+    expect(doc).toContain('<th>Sex</th><td>Female</td>')
+    expect(doc).toContain('<th>Language</th><td>Latvian</td>')
+    expect(doc).toContain('<th>Preferred doctor</th><td>Dr. Meeme Luks</td>')
+    expect(doc).not.toContain('doc-1')
+    const before = exportDocument(patient, raw, opts)
+    for (const s of ['<th>Sex</th>', '<th>Language</th>', '<th>Preferred doctor</th>']) expect(before, s).not.toContain(s)
+  })
+
+  it('each visit\'s teeth (sql/182)', () => {
+    const doc = exportDocument(patient, { ...raw, visits: [{ ...raw.visits[0], teeth: [21, 22, 11] }] }, opts)
+    expect(doc).toContain('<td>11–22</td>')
+  })
+
+  it('the consent history (sql/180): hers only, newest first, the day, which, given or withdrawn, how, recorded; never who recorded it', () => {
+    const c = (id: string, patient_id: string, kind: 'data_processing' | 'sms_reminders' | 'recording', state: 'given' | 'withdrawn', signed_on: string) =>
+      ({ id, patient_id, kind, state, signed_on, method: 'paper' as const, recorded_at: `${signed_on}T12:00:00Z`, recorded_by: 'RECORDER-ID', recorded_by_name: 'RECORDER-NAME' })
+    const consents = [c('c1', ME, 'data_processing', 'given', '2026-10-01'), c('c2', ME, 'sms_reminders', 'withdrawn', '2026-11-15'),
+      c('c3', 'p-other-1', 'recording', 'given', '2026-11-20')]
+    const r = ownRecords(ME, { ...raw, consents })
+    expect(r.consents!.map(x => x.id)).toEqual(['c2', 'c1'])
+    expect(r.consents!.every(x => x.recorded_by === null && x.recorded_by_name === null)).toBe(true)
+    const doc = exportDocument(patient, { ...raw, consents }, opts)
+    expect(doc).toContain('Consent history')
+    expect(doc).toContain('SMS reminders')
+    expect(doc).toContain('Withdrawn')
+    expect(doc).toContain('Data processing')
+    expect(doc).toContain('On paper')
+    for (const s of ['RECORDER-ID', 'RECORDER-NAME', 'Recording consultations']) expect(doc, s).not.toContain(s)
+    expect(doc.indexOf('15.11.2026')).toBeLessThan(doc.indexOf('01.10.2026'))
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toContain(`from('patient_consents').select(CONSENT_COLUMNS).eq('patient_id', patientId)`)
+  })
+
   it('without payments.read: no prices, invoices or payments, and it says so', () => {
     const plain = exportDocument(patient, raw, { ...opts, money: false })
     for (const s of ['340.00', 'A-0001', '100.00', '€']) expect(plain, s).not.toContain(s)
@@ -124,5 +191,151 @@ describe('what the copy holds', () => {
     expect(shadeCell('en', mine[0])).toBe('A2')
     expect(shadeCell('en', { ...mine[0], kondivarv: 'ND3' })).toBe('A2 (tooth) · ND3 (stump)')
     expect(shadeCell('en', { ...mine[0], varv: null, work_items: [], kondivarv: 'ND3' })).toBe('ND3 (stump)')
+  })
+})
+
+/**
+ * Treatment plans in the copy (docs/PLAN-TREATMENT-PLAN.md 10): her plans,
+ * drafts marked, each option's lines and total, the chosen one, the visits
+ * and the schedule when there are any, every snapshot's date and hash.
+ * Never who makes the work, a lab price or a lab note, and never another
+ * patient's plan.
+ */
+describe('treatment plans in the copy', () => {
+  const PARTNER_ORG = 'org-PARTNER-ID'
+  const item = (id: string, plan_id: string, option_id: string, more: Record<string, unknown> = {}) => ({
+    id, plan_id, option_id, service_id: 'emax', names: { nimi: 'e.max crown', en: 'Crown' }, teeth: [21, 22], arch: null,
+    material_key: 'emax', material_names: { nimi: 'e.max layered', en: 'pressed ceramic' }, shade: 'A2', shade_later: false,
+    unit_price: 420, qty: 2, price_override: null, sort: 0,
+    // What the copy must never hold, passed in anyway (a caller that selected *).
+    made_by: 'partner', partner_org: PARTNER_ORG, lab_note: 'LAB-NOTE-CONTACT-LIGHT', lab_days: 5, extra_days: 4,
+    case_item: { restoration: 'crown', materjal: 'PARTNER-CASE' }, ...more,
+  })
+  const plans = {
+    plans: [
+      { id: 'pl1', patient_id: ME, version: 2, status: 'presented', title: 'Lower left and front', doctor_name: 'Dr. Kask', prices_valid_until: '2027-01-10',
+        chosen_option_id: 'opA', deposit: 500, accepted_at: null, note: 'Bring the X-ray', created_at: '2026-12-10T10:00:00Z' },
+      { id: 'pl0', patient_id: ME, version: 1, status: 'draft', title: 'First idea', doctor_name: 'Dr. Kask', prices_valid_until: null,
+        chosen_option_id: null, deposit: null, accepted_at: null, note: null, created_at: '2026-12-01T10:00:00Z' },
+      { id: 'plX', patient_id: 'p-other-1', version: 1, status: 'accepted', title: 'OTHER-PATIENT-PLAN', doctor_name: 'Dr. Other', prices_valid_until: null,
+        chosen_option_id: null, deposit: null, accepted_at: null, note: 'OTHER-NOTE', created_at: '2026-12-02T10:00:00Z' },
+    ],
+    options: [
+      { id: 'opA', plan_id: 'pl1', label: 'A', title: 'Bridge', subtitle: 'Fewer visits', doctor_recommends: true, discount_pct: 5, discount_amount: null, sort: 0 },
+      { id: 'opB', plan_id: 'pl1', label: 'B', title: null, subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 1 },
+      { id: 'op0', plan_id: 'pl0', label: 'A', title: null, subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 0 },
+      { id: 'opX', plan_id: 'plX', label: 'A', title: 'OTHER-OPTION', subtitle: null, doctor_recommends: false, discount_pct: null, discount_amount: null, sort: 0 },
+    ],
+    items: [
+      item('i1', 'pl1', 'opA'),
+      item('i2', 'pl1', 'opB', { service_id: 'ext', names: { nimi: 'Extraction' }, teeth: [47], material_key: null, material_names: null, unit_price: 90, qty: 1, price_override: 75 }),
+      item('i0', 'pl0', 'op0', { names: { nimi: 'Draft crown' }, unit_price: 300, qty: 1 }),
+      item('iX', 'plX', 'opX', { names: { nimi: 'OTHER-ITEM' } }),
+      // An item claiming her plan but sitting in another patient's option: dropped.
+      item('iY', 'pl1', 'opX', { names: { nimi: 'CROSSED-ITEM' } }),
+    ],
+    visits: [{ id: 'v1', plan_id: 'pl1', seq: 1, kind: 'surgery', day: '2026-12-15', start: '2026-12-15T09:00:00Z', chair_min: 90 },
+      { id: 'vX', plan_id: 'plX', seq: 1, kind: 'OTHER-VISIT-KIND', day: '2026-12-16', start: null, chair_min: 30 }],
+    payments: [{ id: 'pp1', plan_id: 'pl1', seq: 1, kind: 'deposit', due: '2026-12-10', amount: 500 },
+      { id: 'ppX', plan_id: 'plX', seq: 1, kind: 'deposit', due: '2026-12-10', amount: 4321.09 }],
+    snapshots: [{ id: 's1', plan_id: 'pl1', kind: 'presented', sha256: 'a'.repeat(64), created_at: '2026-12-10T10:05:00Z' },
+      { id: 'sX', plan_id: 'plX', kind: 'accepted', sha256: 'f'.repeat(64), created_at: '2026-12-02T10:05:00Z' }],
+  } as unknown as ExportPlans
+  const withPlans = { ...raw, plans }
+  const html = exportDocument(patient, withPlans, opts)
+
+  it('ownRecords keeps her two plans with their own rows only, and only the fields the copy may hold', () => {
+    const r = ownRecords(ME, withPlans).plans
+    expect(r.plans.map(p => p.id).sort()).toEqual(['pl0', 'pl1'])
+    expect(r.options.map(o => o.id).sort()).toEqual(['op0', 'opA', 'opB'])
+    expect(r.items.map(i => i.id).sort()).toEqual(['i0', 'i1', 'i2'])
+    expect(r.visits.map(v => v.id)).toEqual(['v1'])
+    expect(r.payments.map(v => v.id)).toEqual(['pp1'])
+    expect(r.snapshots.map(v => v.id)).toEqual(['s1'])
+    const text = JSON.stringify(r)
+    for (const s of [PARTNER_ORG, 'LAB-NOTE', 'PARTNER-CASE', 'made_by', 'lab_days', 'extra_days', 'partner']) expect(text, s).not.toContain(s)
+  })
+
+  it('her plans: version, status (the draft marked), lines in the copy\'s language, totals, the chosen option, visits, schedule and the snapshot\'s hash', () => {
+    for (const s of ['Lower left and front', 'version 2', 'Given to you', 'First idea', 'Draft', 'Dr. Kask', 'Bring the X-ray',
+      'Crown 21, 22, pressed ceramic', 'Extraction 47', 'Bridge', 'Fewer visits', 'Chosen', 'The doctor recommended this option',
+      '798.00 €', '−42.00 €', '75.00 €', '10.01.2027', '500.00 €', 'Payment schedule', 'Visits', `SHA-256 ${'a'.repeat(64)}`, '10.12.2026']) expect(html, s).toContain(s)
+  })
+
+  it('never who makes the work, a lab note, a changed-price marker, or another patient\'s plan', () => {
+    for (const s of [PARTNER_ORG, 'LAB-NOTE', 'PARTNER-CASE', 'Partner', 'partner', 'In-house', 'Price changed', 'e.max layered',
+      'OTHER-PATIENT-PLAN', 'OTHER-NOTE', 'OTHER-OPTION', 'OTHER-ITEM', 'CROSSED-ITEM', 'OTHER-VISIT-KIND', '4321.09', 'f'.repeat(64), 'Dr. Other']) {
+      expect(html, s).not.toContain(s)
+    }
+  })
+
+  it('no plans: "None."; without treatment_plans.read: left out, and it says so', () => {
+    expect(exportDocument(patient, raw, opts)).toMatch(/Treatment plans<\/h2>\s*<p class="muted">None\.<\/p>/)
+    const without = exportDocument(patient, withPlans, { ...opts, plans: false })
+    expect(without).toContain('Treatment plans are left out')
+    expect(without).not.toContain('Lower left and front')
+  })
+
+  it('the export reads the plans by the patient\'s id, and the items without who makes them or the lab\'s note', () => {
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toMatch(/from\('treatment_plans'\)\s*\.select\([^)]*\)\s*\.eq\('patient_id', patientId\)/)
+    const cols = src.match(/PLAN_ITEM_EXPORT_COLUMNS = '([^']+)'/)![1]
+    for (const c of ['partner_org', 'made_by', 'lab_note', 'lab_days', 'extra_days', 'case_item', 'lab_cost']) expect(cols, c).not.toContain(c)
+    expect(src).toContain("can('treatment_plans.read')")
+  })
+})
+
+describe('the patient\'s own files and the tooth history in the copy (step 6c, sql/183, 184)', () => {
+  const pf = (id: string, patient_id: string, kind: 'opg' | 'xray' | 'consent', file_name: string, teeth: number[] = []) =>
+    ({ id, patient_id, kind, teeth, taken_on: '2026-11-30', file_name, uploaded_at: '2026-12-01T09:00:00Z' })
+  const th = (id: string, patient_id: string, fields: Record<string, unknown>) => ({
+    id, patient_id, fdi: 21, happened_on: '2026-11-20', date_precision: 'day' as const, source: 'note' as const, state: null, material: null, body: '',
+    amends: null, struck: false, created_at: '2026-11-20T10:00:00Z', created_by: 'WRITER-ID', created_by_name: 'WRITER-NAME', ...fields,
+  })
+  const withMore: ExportRecords = {
+    ...raw,
+    patientFiles: [pf('pf1', ME, 'opg', 'opg_2026-11-30_aaaa1111.jpg'), pf('pf2', ME, 'xray', 'xray_2026-11-30_bbbb2222.jpg', [21, 22]),
+      pf('pf3', 'p-other-1', 'consent', 'OTHER-PATIENT-FILE.pdf')],
+    toothHistory: [
+      th('h1', ME, { happened_on: '2019-01-01', date_precision: 'year', source: 'imported', state: 'crown', material: 'metal-ceramic' }),
+      th('h2', ME, { body: 'Sensitive to cold' }),
+      th('h3', ME, { body: 'Sensitive to cold and heat', amends: 'h2', created_at: '2026-11-25T10:00:00Z' }),
+      th('h4', ME, { fdi: 36, body: 'WRONG ENTRY', happened_on: '2020-02-02' }),
+      th('h5', ME, { fdi: 36, amends: 'h4', struck: true, happened_on: '2020-02-02', created_at: '2026-11-26T10:00:00Z' }),
+      th('h9', 'p-other-2', { body: 'OTHER-PATIENT-HISTORY' }),
+    ],
+  }
+
+  it('ownRecords keeps only hers, by id; never who wrote an entry', () => {
+    const r = ownRecords(ME, withMore)
+    expect(r.patientFiles!.map(f => f.id)).toEqual(['pf1', 'pf2'])
+    expect(r.toothHistory!.map(h => h.id)).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'])
+    expect(r.toothHistory!.every(h => h.created_by === null && h.created_by_name === null)).toBe(true)
+    expect(ownRecords('', withMore).patientFiles).toEqual([])
+  })
+
+  it('the document lists her files (what, day, teeth) and every history entry: imported, corrected with the earlier version, struck', () => {
+    const html = exportDocument(patient, withMore, opts)
+    for (const s of ['patient/opg_2026-11-30_aaaa1111.jpg', 'patient/xray_2026-11-30_bbbb2222.jpg', 'OPG', 'X-ray', '21, 22',
+      'Tooth history', 'From before Wivo', 'Crown · metal-ceramic', '>2019<', 'Sensitive to cold and heat', 'Corrected 25.11.2026',
+      'Before the correction', 'Sensitive to cold', 'WRONG ENTRY', 'Marked as entered in error 26.11.2026', 'mine_xray.jpg']) expect(html, s).toContain(s)
+    for (const s of ['OTHER-PATIENT-FILE', 'OTHER-PATIENT-HISTORY', 'WRITER-NAME', 'WRITER-ID']) expect(html, s).not.toContain(s)
+  })
+
+  it('none: "None." for the history; the files section as before', () => {
+    const html = exportDocument(patient, raw, opts)
+    expect(html).toMatch(/Tooth history<\/h2>\s*<p class="muted">None\.<\/p>/)
+    expect(html).toContain('mine_xray.jpg')
+  })
+
+  it('the export reads both by the patient\'s id, and fetches each file of hers through file-link (an audit entry each)', () => {
+    const src = readFileSync(join(__dirname, 'PatientExport.tsx'), 'utf8')
+    expect(src).toMatch(/from\('patient_files'\)\.select\('id, patient_id, kind, teeth, taken_on, file_name, uploaded_at'\)\s*\.eq\('patient_id', patientId\)/)
+    expect(src).toMatch(/from\('tooth_history'\)\.select\(TOOTH_HISTORY_COLUMNS\)\.eq\('patient_id', patientId\)/)
+    expect(src).toContain('await fetch(await patientFileUrl(f.id))')
+    expect(src).toContain('`files/patient/${f.file_name}`')
+    expect(src).not.toMatch(/storage_path|storage\.from/)
+    // The audit row of the export itself comes first (patient_export), before any file is fetched.
+    expect(src.indexOf("supabase.rpc('patient_export'")).toBeLessThan(src.indexOf('fetchPatientFiles(patient.id)'))
   })
 })

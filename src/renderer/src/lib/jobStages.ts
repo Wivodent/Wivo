@@ -28,6 +28,11 @@ export interface JobStage {
   people: string[]
   /** The items this step covers (sql/155, the case flow sql/159); null: every item. */
   itemIds?: string[] | null
+  /** Paid by step when marked done (job_stage.step_pay, sql/155, 208); absent on a database without it. */
+  stepPay?: boolean
+  /** The step's due date (sql/190) and whether it was set by hand; absent on a database without them. */
+  dueAt?: string | null
+  dueManual?: boolean
 }
 
 interface RawJobStage {
@@ -42,12 +47,17 @@ interface RawJobStage {
   done_by: string | null
   job_stage_person: { profile_id: string }[] | null
   work_item_ids?: string[] | null
+  step_pay?: boolean
+  due_at?: string | null
+  due_manual?: boolean
 }
 
 const SELECT_OLD =
   'id, stage_key, position, task, skipped_at, started_at, started_by, done_at, done_by, job_stage_person(profile_id)'
-/** With the items each step covers (sql/155); a database without the column is read with SELECT_OLD. */
-const SELECT = `${SELECT_OLD}, work_item_ids`
+/** With the items each step covers and whether it pays by step (sql/155); a database without them is read with SELECT_OLD. */
+const SELECT = `${SELECT_OLD}, work_item_ids, step_pay`
+/** With each step's due date (sql/190); a database without it is read with SELECT. */
+const SELECT_DUE = `${SELECT}, due_at, due_manual`
 
 /** Rows as read → stages in their order. Pure. */
 export function jobStagesFromRows(rows: readonly RawJobStage[] | null | undefined): JobStage[] {
@@ -57,6 +67,8 @@ export function jobStagesFromRows(rows: readonly RawJobStage[] | null | undefine
     startedAt: r.started_at, startedBy: r.started_by, doneAt: r.done_at, doneBy: r.done_by,
     people: (r.job_stage_person ?? []).map(p => p.profile_id),
     itemIds: r.work_item_ids && r.work_item_ids.length > 0 ? r.work_item_ids : null,
+    ...(r.step_pay !== undefined ? { stepPay: !!r.step_pay } : {}),
+    ...(r.due_at !== undefined ? { dueAt: r.due_at, dueManual: !!r.due_manual } : {}),
   }))
 }
 
@@ -162,7 +174,10 @@ export const jobStagesKey = (jobId: string) => ['job_stages', jobId] as const
 /** A job's stages, with their people, read now. Empty for a database without them. */
 export async function fetchJobStages(jobId: string): Promise<JobStage[]> {
   let { data, error }: { data: unknown; error: { code?: string } | null } =
-    await supabase.from('job_stage').select(SELECT).eq('job_id', jobId).order('position')
+    await supabase.from('job_stage').select(SELECT_DUE).eq('job_id', jobId).order('position')
+  if (error?.code === '42703' || error?.code === 'PGRST204') {
+    ;({ data, error } = await supabase.from('job_stage').select(SELECT).eq('job_id', jobId).order('position'))
+  }
   if (error?.code === '42703' || error?.code === 'PGRST204') {
     ;({ data, error } = await supabase.from('job_stage').select(SELECT_OLD).eq('job_id', jobId).order('position'))
   }

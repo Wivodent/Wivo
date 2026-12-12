@@ -3,12 +3,24 @@
  * TF-FO-261201-001 with its Network order conversation, on made-up data and
  * with no database (dev/previewFetch). ?theme=hele|contrast; ?page=settings for
  * Settings' front page (the board SettingsHome), ?page=payexport for Payroll's
- * "Download pay" dialog (the board PayExport).
+ * "Download pay" dialog (the board PayExport). ?job=<kind> opens one of Edit
+ * job's jobs (dev/previewEditJobs: single, bridge, implantBridge, allOn4,
+ * flow, oldItems, preItems); its Edit button opens Edit job. ?page=steptimes
+ * for Reports -> Step times, ?page=card for a board card with the ready-date
+ * estimate's warning (with ?job=flow). ?lists=demo: a clinic's own case lists
+ * (dev/previewCaseLists, 2.4.3). A due date per step (sql/190, dev/stepDuePreview):
+ * ?page=phoneflow the phone's flow, ?page=addjobflow Add Job's flow with its
+ * proposed dates (&only=1: step 3, the dates alone); the card shows its
+ * current step's date. ?job=framework: a shared bar (docs/PLAN-FRAMEWORK.md) with
+ * its steps; &bar=damaged (an older build's change, Fix the bar), &bar=unticked
+ * (saved with crowns taken off, "update the steps"), &invoiced=1 (on an invoice).
+ * ?job=oneBar: a job made before bars, Metal bar on two items ("Make one bar", §10).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
  */
 import { installPreviewFetch, PREVIEW_JOB_ID, PREVIEW_DEVICE_ID } from './previewFetch'
+import { EDIT_JOBS, type EditJobKind } from './previewEditJobs'
 import '../styles/index.css'
 
 installPreviewFetch()
@@ -21,15 +33,28 @@ try {
   // Settings -> Devices: this browser is the made-up "Reception PC".
   localStorage.setItem('wivo.installation-id', PREVIEW_DEVICE_ID)
   const saved = JSON.parse(localStorage.getItem('wivo_settings_v2') ?? '{}') as Record<string, unknown>
-  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, teema: theme }))
+  // ?lists=demo: a clinic's own case lists (2.4.3), as Settings -> Case setup saves them.
+  // Imported only now: the case lists' words are read in the language just set.
+  const lists = q.get('lists') === 'demo' ? (await import('./previewCaseLists')).demoCaseLists() : {}
+  // ?job=framework / ?job=oneBar: the price list has the framework types (docs/PLAN-FRAMEWORK.md §6.1), Titanium bar at 144 € a
+  // unit, standing for the Metal bar option (450 € per item: "Make one bar", §10).
+  const bars = q.get('job') === 'framework' || q.get('job') === 'oneBar' ? {
+    tooTuubid: [...(await import('@shared/pricing/workTypes')).DEFAULT_WORK_TYPES,
+      { nimi: 'Titanium bar', hex: '#64748B', raam: true, raamValik: 'metal-bar', hind: 144, hinnaTyyp: 'hammas', katalog: 'titanium-bar' },
+      { nimi: 'PEEK bar', hex: '#94A3B8', raam: true, hind: 650, katalog: 'peek-bar' }],
+    tooValikud: [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 450, kulu: 0, yhik: 'too' }],
+  } : {}
+  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, teema: theme }))
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.
-const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }] = await Promise.all([
+const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }, { StepTimesView }, { JobCard }, { CaseListOfferProvider }] = await Promise.all([
   import('react'), import('react-dom/client'), import('@tanstack/react-query'), import('../context/PipelineContext'),
   import('../components/JobDetail/JobDetailPanel'), import('../lib/supabase'), import('../components/SettingsPage'),
-  import('../components/Workers/PayDownloadDialog'),
+  import('../components/Workers/PayDownloadDialog'), import('../components/Dashboard/StepTimesView'), import('../components/Board/JobCard'),
+  import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
+const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
 // "Download pay": October's payouts of three people (made up).
 const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
 const PAYOUTS = [
@@ -42,7 +67,9 @@ const PAYOUTS = [
 ]
 const PAY_NAMES: Record<string, string> = { p1: 'Mari-Liis', p2: 'Jaan', p3: 'Tehnik' }
 const page = q.get('page')
-const { data } = await supabase.from('jobs').select('*').eq('id', PREVIEW_JOB_ID)
+const editKind = q.get('job') as EditJobKind | null
+const jobId = editKind && EDIT_JOBS[editKind] ? EDIT_JOBS[editKind].id : PREVIEW_JOB_ID
+const { data } = await supabase.from('jobs').select('*').eq('id', jobId)
 const job = (data ?? [])[0]
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -50,7 +77,19 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <PipelineProvider>
-        {page === 'payexport'
+        <CaseListOfferProvider>
+        {page === 'steptimes'
+          // Reports -> Step times (sql/185), the owner's view of made-up rows.
+          ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>
+          : page === 'card'
+          // A board card whose estimate is two days after its due date (sql/186).
+          ? <main className="theme-page min-h-screen bg-bg p-6"><div className="w-72"><JobCard job={job as never} onClick={() => {}} lateDays={2}
+              stepDue={{ stageKey: 'printimine', at: PREVIEW_STEP_DUES['st-3'].due_at! }} /></div></main>
+          : page === 'phoneflow'
+          ? <PhoneFlowPreview job={job as never} />
+          : page === 'addjobflow'
+          ? <AddJobFlowPreview job={job as never} only={q.get('only') === '1'} />
+          : page === 'payexport'
           ? <main className="theme-page min-h-screen bg-bg">
               <PayDownloadDialog payouts={PAYOUTS} jobs={job ? [job as never] : []} nameOf={id => PAY_NAMES[id] ?? id} contractor={() => false}
                 clinicName="Wivo Clinic" onClose={() => {}} now={new Date('2026-10-20T12:00:00')} />
@@ -61,6 +100,7 @@ createRoot(document.getElementById('root')!).render(
               <div className="min-h-screen bg-bg" />
               <JobDetailPanel job={job as never} onClose={() => {}} onSave={async () => {}} position="side" />
             </>}
+        </CaseListOfferProvider>
       </PipelineProvider>
     </QueryClientProvider>
   </StrictMode>,

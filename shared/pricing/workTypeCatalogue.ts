@@ -22,8 +22,8 @@ export type CatalogueLang = 'en' | 'et' | 'ru' | 'lv'
 type Names = Readonly<Record<CatalogueLang, string>>
 
 /** How the catalogue groups its tiles. */
-export type CatalogueKind = 'crown' | 'bridge' | 'implant' | 'denture' | 'guard' | 'model' | 'digital' | 'other'
-export const CATALOGUE_KINDS: readonly CatalogueKind[] = ['crown', 'bridge', 'implant', 'denture', 'guard', 'model', 'digital', 'other']
+export type CatalogueKind = 'crown' | 'bridge' | 'implant' | 'framework' | 'denture' | 'guard' | 'model' | 'digital' | 'other'
+export const CATALOGUE_KINDS: readonly CatalogueKind[] = ['crown', 'bridge', 'implant', 'framework', 'denture', 'guard', 'model', 'digital', 'other']
 
 /** Which teeth the work is asked for on the new-job form (shared/wizard workTypeRules). */
 export type TeethMode = 'tooth' | 'arch' | 'none'
@@ -138,6 +138,18 @@ export const CATALOGUE: readonly CatalogueEntry[] = [
   { id: 'titanium-mesh', kind: 'implant', unit: 'too', implantBased: false,
     names: { en: 'Titanium mesh', et: 'Titaanvõrk', ru: 'Титановая сетка', lv: 'Titāna siets' } },
 
+  // Frameworks: one bar under several items (docs/PLAN-FRAMEWORK.md §6.1). Its pictures are the options'.
+  { id: 'titanium-bar', kind: 'framework', unit: 'too', implantBased: false,
+    names: { en: 'Titanium bar', et: 'Titaanraam', ru: 'Титановая балка', lv: 'Titāna sija' } },
+  { id: 'metal-bar', kind: 'framework', unit: 'too', implantBased: false,
+    names: { en: 'Metal bar', et: 'Metallraam', ru: 'Металлическая балка', lv: 'Metāla sija' } },
+  { id: 'zirconia-framework', kind: 'framework', unit: 'too', implantBased: false,
+    names: { en: 'Zirconia framework', et: 'Tsirkooniumraam', ru: 'Циркониевый каркас', lv: 'Cirkonija karkass' } },
+  { id: 'cocr-framework', kind: 'framework', unit: 'too', implantBased: false,
+    names: { en: 'CoCr framework', et: 'CoCr raam', ru: 'Каркас CoCr', lv: 'CoCr karkass' } },
+  { id: 'peek-bar', kind: 'framework', unit: 'too', implantBased: false,
+    names: { en: 'PEEK bar', et: 'PEEK raam', ru: 'Балка PEEK', lv: 'PEEK sija' } },
+
   // Dentures
   { id: 'denture-full', kind: 'denture', unit: 'too', implantBased: false,
     names: { en: 'Full denture', et: 'Täisprotees', ru: 'Полный съёмный протез', lv: 'Pilna protēze' } },
@@ -213,7 +225,7 @@ export const OPTIONS: readonly { id: string; names: Names }[] = [
 ]
 
 const KIND_HEX: Record<CatalogueKind, string> = {
-  crown: '#3B82F6', bridge: '#8B5CF6', implant: '#6366F1', denture: '#F43F5E',
+  crown: '#3B82F6', bridge: '#8B5CF6', implant: '#6366F1', framework: '#64748B', denture: '#F43F5E',
   guard: '#06B6D4', model: '#94A3B8', digital: '#0EA5E9', other: '#64748B',
 }
 
@@ -262,6 +274,8 @@ export function workTypeFromCatalogue(
   const valikuGrupid: WorkOptionGroup[] = (entry.groups ?? []).map(g => ({
     key: g.key, nimi: g.names[lang], mitu: g.mitu, valikud: [...g.options],
   }))
+  // A framework (§6.1): it stands for the library's option of the same id, unless another type already does.
+  const framework = entry.kind === 'framework' ? frameworkFields(entry, existing, library) : {}
 
   return {
     type: {
@@ -272,7 +286,29 @@ export function workTypeFromCatalogue(
       katalog: entry.id,
       ...(entry.teeth ? { hambaviis: entry.teeth } : {}),
       ...(valikuGrupid.length > 0 ? { valikuGrupid } : {}),
+      ...framework,
     },
     newOptions,
+  }
+}
+
+/**
+ * A framework entry's own keys: `raam`, and `raamValik` when the clinic's
+ * option library has the option of the entry's id and no type stands for it
+ * yet, with the option's own price, unit and cost as the type's starting
+ * price (the clinic's numbers, never the catalogue's: Settings → Prices
+ * shows them to be checked).
+ */
+function frameworkFields(entry: CatalogueEntry, existing: readonly WorkType[], library: readonly WorkOption[]): Partial<WorkType> {
+  const option = library.find(o => o.id === entry.id && !o.arhiivis)
+  const claimed = existing.some(t => t.raam && !t.arhiivis && t.raamValik === entry.id)
+  if (!option || claimed) return { raam: true }
+  const unit: PriceMode = option.yhik === 'hammas' ? 'hammas' : 'too'
+  return {
+    raam: true,
+    raamValik: option.id,
+    hinnaTyyp: unit,
+    ...(typeof option.lisahind === 'number' && option.lisahind > 0 ? { hind: option.lisahind } : {}),
+    ...(typeof option.kulu === 'number' && option.kulu > 0 ? { kulud: [{ nimi: option.nimi, summa: option.kulu, tyyp: unit }] } : {}),
   }
 }

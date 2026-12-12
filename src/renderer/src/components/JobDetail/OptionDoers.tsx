@@ -7,6 +7,10 @@
  *
  * Stored on the job's own work item (work_items[].valikuTegijad); a pay rule
  * "Only with option" pays this person (lib/earnings.ts).
+ *
+ * A shared framework (a bar, docs/PLAN-FRAMEWORK.md §7.5) is one chip of its
+ * own, "Titanium bar 15–11", with who makes it (its designer, else the
+ * technician), never a chip per item: it is paid once.
  */
 import { useEffect, useRef, useState } from 'react'
 import { User, UserPlus } from 'lucide-react'
@@ -18,7 +22,8 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useUpdateJob } from '../../hooks/useJobs'
 import { describeError } from '../Patients/errors'
 import { initials, stagePeopleOf, type StagePerson } from '@/lib/stageAssign'
-import { chosenOptions, withOptionDoer, type ChosenOption } from '../../lib/optionDoers'
+import { barChips, chosenOptions, withOptionDoer, type ChosenOption } from '../../lib/optionDoers'
+import { WivoIcon } from '../icons/WivoIcon'
 import { t } from '@/lib/i18n'
 
 export function OptionDoers({ job, size = 'md', compact = false, className = '' }: {
@@ -40,7 +45,8 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
   const items = jobWorkItems(job)
   const names = new Map(settings.tooValikud.map(o => [o.id, o.nimi]))
   const chosen = chosenOptions(items, names)
-  if (chosen.length === 0) return null
+  const bars = barChips(items)
+  if (chosen.length === 0 && bars.length === 0) return null
 
   const everyone = stagePeopleOf(profiles, t('wizard.unnamed'))
   const person = (id: string | null) => (id ? everyone.find(p => p.id === id) : undefined)
@@ -63,6 +69,23 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
     <div className={`${compact ? '' : 'flex flex-col gap-2'} ${className}`} onClick={e => compact && e.stopPropagation()}>
       {!compact && <p className={`font-semibold text-ink-muted ${lg ? 'text-sm' : 'text-xs'}`}>{t('optionDoers.title')}</p>}
       <ul className={`flex flex-wrap ${compact ? 'gap-1' : 'gap-2'}`}>
+        {bars.map(b => {
+          const who = person(b.doer)
+          const label = b.doer
+            ? t('optionDoers.madeBy', { name: who?.name ?? t('workflow.someone') })
+            : t('optionDoers.madeByTechnician', { name: techName })
+          return (
+            <li key={`bar:${b.itemId}`} data-bar-chip={b.itemId} title={label} aria-label={`${b.name}: ${label}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg bg-bg-sidebar ${
+                compact ? 'px-1.5 py-0.5 text-[10px]' : lg ? 'px-3 py-1 text-base' : 'px-2.5 py-1 text-sm'}`}>
+              <WivoIcon name="bar" size={compact ? 12 : 16} />
+              <span className="text-ink">{b.name}</span>
+              {b.doer && <span className={`${circle} flex items-center justify-center rounded-full bg-bg-card font-semibold text-ink ring-1 ring-ink-faint/30`}>
+                {who?.named !== false ? initials(who?.name) : <User size={lg ? 18 : 12} aria-hidden="true" />}
+              </span>}
+            </li>
+          )
+        })}
         {chosen.map(c => {
           const key = `${c.itemId}:${c.optionId}`
           const who = person(c.doer)

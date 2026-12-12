@@ -13,18 +13,26 @@
  * first is found by a clinic, the second by nobody until a key is copied to
  * the wrong server.
  */
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPrivateKey, createPublicKey, sign as nodeSign, verify as nodeVerify } from 'node:crypto'
 import {
-  GRACE_DAYS, MODULE_KEYS, b64urlDecode, licenceAllowsApi, licenceApiOrigins, licenceModules, licenceStatus,
+  GRACE_DAYS, MODULE_KEYS, b64urlDecode, licenceAllowsApi, licenceApiOrigins, licenceConnection, licenceModules, licenceStatus,
   parseToken, signingInput,
 } from '../shared/license/token'
 import { judgePublishedLicence, licenceFileText } from '../shared/license/published'
 import { spawnSync } from 'node:child_process'
+
+// These tests run the real tool as a child process (node, and git where it
+// makes repositories), several times in one test. Alone each test takes well
+// under a second, but in the full suite every worker is busy and starting a
+// process can take several seconds; the default 5 s then fails a test that is
+// correct (seen 2026-12-10: two timeouts, both passing alone). 30 s is the
+// realistic bound under load, and a real hang still fails.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const SCRIPT = 'scripts/make-license.mjs'
 const ORG = '8f14e45f-ceea-467a-9b71-1c4a9c0e8b2d'
@@ -73,6 +81,13 @@ function verifies(token: string, version: number): boolean {
     createPublicKey({ key: der, format: 'der', type: 'spki' }),
     Buffer.from(parsed.signature),
   )
+}
+
+/** A token signed with the test's file key, as the tool would sign it. */
+const signedWithKey = (payload: Record<string, unknown>, keyFile = KEY): string => {
+  const b64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+  const sig = nodeSign(null, Buffer.from(signingInput(b64, Number(payload.v))), createPrivateKey(readFileSync(keyFile)))
+  return `WIVO1.${b64}.${Buffer.from(sig).toString('base64url')}`
 }
 
 const sign = (...extra: string[]): string =>
@@ -203,11 +218,9 @@ describe('renew keeps what renewing must not quietly change', () => {
   })
 
   it('a v1 key renewed stays v1 — renewing cannot invent an organisation', () => {
-    // There is no way to issue v1 any more, so build one the way the script
-    // reads it: the payload alone decides the version.
-    const v1 = 'WIVO1.' + Buffer.from(JSON.stringify({
-      v: 1, name: 'Vana labor', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31',
-    }), 'utf8').toString('base64url') + '.AAAA'
+    // There is no way to issue v1 any more, so sign one the way it was: the
+    // payload alone decides the version.
+    const v1 = signedWithKey({ v: 1, name: 'Vana labor', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31' })
     const out = run('renew', v1, '--key', KEY, '--months', '12', '--quiet').trim()
     const after = parseToken(out)!.payload
     expect(after.v).toBe(1)
@@ -215,6 +228,41 @@ describe('renew keeps what renewing must not quietly change', () => {
     // And it still means everything, as it always did.
     expect([...licenceModules(after)].sort()).toEqual([...MODULE_KEYS].sort())
     expect(verifies(out, 1)).toBe(true)
+  })
+})
+
+describe('renew and terminate sign again only what a licence key signed (SECURITY-REVIEW-2026-12 H2)', () => {
+  const first = sign('--modules', 'jobs', '--months', '1')
+  const [, b64, sig] = first.split('.')
+  const payload = JSON.parse(Buffer.from(b64, 'base64url').toString('utf8'))
+  const edited = (over: Record<string, unknown>) =>
+    `WIVO1.${Buffer.from(JSON.stringify({ ...payload, ...over }), 'utf8').toString('base64url')}.${sig}`
+  const NOT_SIGNED = /not signed by a Wivo licence key/
+
+  it('an edited token is refused, whatever was changed: modules, address, organisation, or v1 for "everything"', () => {
+    for (const over of [{ modules: [...MODULE_KEYS] }, { api: ['https://evil.supabase.co'] },
+                        { org: '00000000-0000-4000-8000-000000000000' }, { v: 1 }]) {
+      expect(refusal('renew', edited(over), '--key', KEY, '--months', '12', '--quiet'), JSON.stringify(over)).toMatch(NOT_SIGNED)
+      expect(refusal('terminate', edited(over), '--key', KEY, '--quiet'), JSON.stringify(over)).toMatch(NOT_SIGNED)
+    }
+  })
+
+  it('an unsigned v1 token is refused: renewing it would sign an unrestricted licence', () => {
+    const v1 = 'WIVO1.' + Buffer.from(JSON.stringify({ v: 1, name: 'X', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31' })).toString('base64url') + '.AAAA'
+    expect(refusal('renew', v1, '--key', KEY, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+  })
+
+  it('a token signed by another key is refused', () => {
+    const otherKey = join(dir, 'foreign.pem')
+    run('keygen', '--out', otherKey)
+    const foreign = signedWithKey({ ...payload }, otherKey)
+    expect(refusal('renew', foreign, '--key', KEY, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+    // ...and with no --key at all only C and D count, so a file key's token is not one.
+    expect(refusal('renew', first, '--months', '12', '--quiet')).toMatch(NOT_SIGNED)
+  })
+
+  it('the token as it was signed still renews', () => {
+    expect(payloadOf(run('renew', first, '--key', KEY, '--months', '12', '--quiet').trim()).modules).toEqual(payload.modules)
   })
 })
 
@@ -260,7 +308,7 @@ describe('terminate: the end of a contract', () => {
     const ended = terminate(old)
     expect(verifies(ended, 2)).toBe(true)
     const before = payloadOf(old), after = payloadOf(ended)
-    expect(after).toEqual({ ...before, iat: fromToday(0), exp: fromToday(14) })
+    expect(after).toEqual({ ...before, iat: fromToday(0), exp: fromToday(14), seq: expect.any(Number) })
     expect(payloadOf(terminate(old, '--until', fromToday(3))).exp).toBe(fromToday(3))
   })
 
@@ -293,7 +341,7 @@ describe('terminate: the end of a contract', () => {
     expect(refusal('terminate', old, '--key', KEY, '--until', '2099-06-01')).toMatch(/that is a renewal/)
     expect(refusal('terminate', old, '--key', KEY, '--months', '1')).toMatch(/ends on a date/)
     expect(refusal('terminate', old, '--key', KEY, '--modules', 'jobs')).toMatch(/keeps the licence as it is: --modules/)
-    const gone = 'WIVO1.' + Buffer.from(JSON.stringify({ v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2020-01-01', exp: '2020-06-01', org: ORG, api: [API], modules: ['jobs'] })).toString('base64url') + '.AAAA'
+    const gone = signedWithKey({ v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2020-01-01', exp: '2020-06-01', org: ORG, api: [API], modules: ['jobs'] })
     expect(refusal('terminate', gone, '--key', KEY)).toMatch(/already ended on 2020-06-01/)
     expect(refusal('terminate', '--key', KEY)).toMatch(/terminate needs the old token/)
   })
@@ -423,7 +471,7 @@ writeFileSync(outFile, JSON.stringify({ signed: [{ id: s.id, signature_hex: sig.
 
   it('the serials and public keys in the tool are those pinned elsewhere', () => {
     const tool = readFileSync('scripts/make-license.mjs', 'utf8')
-    const app = readFileSync('src/main/license.ts', 'utf8')
+    const app = readFileSync('shared/license/keys.ts', 'utf8')
     const keys = readFileSync('scripts/yubikey/keys.mjs', 'utf8')
     for (const [letter, serial] of [['C', '38272295'], ['D', '38272284']]) {
       expect(keys).toContain(`${letter}: ${serial}`)
@@ -549,8 +597,14 @@ describe('publishing a licence to a clinic', () => {
     reset({ orgId: ORG })
     publish()
     const first = published()
-    // The same terms sign to the same token (Ed25519 is deterministic): already there.
-    expect(publish().trim()).toBe(first.token)
+    // The same terms in the same second sign to the same token (Ed25519 is
+    // deterministic): already there. A second later its seq differs, and a
+    // feed that desktops of 2.4.0 read keeps the day rule: refused.
+    try {
+      expect(publish().trim()).toBe(first.token)
+    } catch (e) {
+      expect(String((e as { stderr?: string }).stderr ?? '')).toMatch(/not_newer/)
+    }
     expect(refused(() => publish(['--seats', '9'])).said).toMatch(/not_newer/)
     expect(published()).toEqual(first)
 
@@ -569,11 +623,237 @@ describe('publishing a licence to a clinic', () => {
     expect(payloadOf(token)).toMatchObject({ iat: fromToday(0), exp: fromToday(14), org: ORG, api: [DENTIKS_API], modules: ['jobs'] })
   })
 
+  it("with the connection (Dentiks's M1 licence, §5.6): published, and it connects to the clinic's own database", () => {
+    reset({ orgId: ORG })
+    const token = publish(['--publishable', 'sb_publishable_dentiks', '--slug', 'dentiks', '--web', 'https://wivo.dentiks.lv', '--channel', 'stable']).trim()
+    expect(published().token).toBe(token)
+    expect(licenceConnection(payloadOf(token))).toEqual({ url: DENTIKS_API, key: 'sb_publishable_dentiks' })
+  })
+
   it('no stable release in the repository yet: not uploaded, and the token is still printed', () => {
     reset({ orgId: ORG })
     const r = refused(() => publish([], env({ FAKE_NO_RELEASE: '1' })))
     expect(r.said).toMatch(/has no release "stable" yet/)
     expect(r.stdout).toMatch(/^WIVO1\./)
     expect(existsSync(join(FEED, 'licence.json'))).toBe(false)
+  })
+})
+
+/**
+ * The connection in the licence (RIGA-GO-LIVE.md part B,
+ * docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1): --publishable and the other
+ * optional fields, signed by the tool and read by the app's own parser.
+ */
+describe('the connection, the web app and the channel in a licence', () => {
+  const PUBLISHABLE = 'sb_publishable_TestKey_123'
+  const jwt = (role: string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ role, ref: 'abc' })).toString('base64url'), 'sig'].join('.')
+  const full = () => sign('--modules', 'jobs', '--publishable', PUBLISHABLE, '--slug', 'riia', '--web', 'https://wivo.riia.example/',
+    '--channel', 'beta', '--locations', '2')
+
+  it('signs conn (the first --api address and its publishable key), slug, web, channel, locations and seq; the app reads them', () => {
+    const before = Math.floor(Date.now() / 1000)
+    const token = full()
+    expect(verifies(token, 2)).toBe(true)
+    const p = payloadOf(token)
+    expect(licenceConnection(p)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(p).toMatchObject({ slug: 'riia', web: 'https://wivo.riia.example', channel: 'beta', locations: 2 })
+    expect(p.seq).toBeGreaterThanOrEqual(before - 1)
+    expect(p.seq).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 1)
+  })
+
+  it('every licence gets seq, with or without a connection; the anon JWT is a public key too', () => {
+    expect(typeof payloadOf(sign('--modules', 'jobs')).seq).toBe('number')
+    expect(licenceConnection(payloadOf(sign('--modules', 'jobs', '--publishable', jwt('anon'))))?.key).toBe(jwt('anon'))
+  })
+
+  it('refuses a secret key, a service_role key, and fields the app would refuse, before anything is signed', () => {
+    for (const [args, said] of [
+      [['--publishable', 'sb_secret_abcdefgh123'], /SECRET key/],
+      [['--publishable', jwt('service_role')], /service_role, not anon/],
+      [['--publishable', 'hello'], /not a publishable key/],
+      [['--publishable'], /--publishable needs a value/],
+      [['--slug', 'Riia'], /--slug must be/],
+      [['--web', 'http://wivo.riia.example'], /--web must be https/],
+      [['--web', 'https://abc.supabase.co'], /Supabase address/],
+      [['--channel', 'nightly'], /--channel must be stable or beta/],
+      [['--locations', '0'], /--locations must be/],
+    ] as [string[], RegExp][]) {
+      expect(refusal('sign', '--org', ORG, '--name', 'Riia', '--api', API, '--modules', 'jobs', '--key', KEY, '--quiet', ...args), args.join(' ')).toMatch(said)
+    }
+  })
+
+  it('renew keeps them, and can add the connection to a licence that has none (Dentiks, M1)', () => {
+    const kept = payloadOf(run('renew', full(), '--key', KEY, '--months', '1', '--quiet').trim())
+    expect(kept).toMatchObject({ slug: 'riia', web: 'https://wivo.riia.example', channel: 'beta', locations: 2 })
+    expect(licenceConnection(kept)).toEqual({ url: API, key: PUBLISHABLE })
+
+    const plain = sign('--modules', 'jobs,stock')
+    const added = payloadOf(run('renew', plain, '--key', KEY, '--months', '1', '--quiet', '--publishable', PUBLISHABLE,
+      '--slug', 'riia', '--web', 'https://wivo.riia.example', '--channel', 'stable').trim())
+    expect(licenceConnection(added)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(added).toMatchObject({ org: ORG, api: [API], modules: ['jobs', 'stock'], channel: 'stable' })
+  })
+
+  it('a conn address not in api is refused by the tool too (renewing a licence made elsewhere)', () => {
+    // Signed (renew takes only a signed token), but made by something other than this tool.
+    const odd = signedWithKey({
+      v: 2, name: 'X', plan: 'labor', seats: 5, iat: '2026-01-01', exp: '2026-12-31', org: ORG, api: [API], modules: ['jobs'],
+      conn: [{ url: 'https://elsewhere.supabase.co', key: PUBLISHABLE }],
+    })
+    expect(parseToken(odd)).toBeNull() // the app's own parser refuses it
+    expect(refusal('renew', odd, '--key', KEY, '--months', '1', '--quiet')).toMatch(/is not in --api/)
+  })
+
+  it('terminate keeps them and changes none of them', () => {
+    const old = full()
+    const ended = payloadOf(run('terminate', old, '--key', KEY, '--quiet').trim().split('\n').pop()!)
+    expect(licenceConnection(ended)).toEqual({ url: API, key: PUBLISHABLE })
+    expect(ended).toMatchObject({ slug: 'riia', channel: 'beta' })
+    expect(refusal('terminate', old, '--key', KEY, '--publishable', PUBLISHABLE)).toMatch(/terminate keeps the licence as it is/)
+  })
+})
+
+describe("publish-licence.mjs: a licence's connection must be the clinic's (clinicLicenceProblem)", () => {
+  const DENTIKS = { id: 'dentiks', name: 'Dentiks', orgId: ORG, supabaseUrl: 'https://fwsrnsdrlrlmjfkkkhvp.supabase.co' }
+  const base = { v: 2, org: ORG, api: [DENTIKS.supabaseUrl] }
+
+  it('accepts the clinic\'s own connection, and a licence with none (as today)', async () => {
+    const { clinicLicenceProblem } = await import('./publish-licence.mjs')
+    expect(clinicLicenceProblem(base, DENTIKS)).toBeNull()
+    expect(clinicLicenceProblem({ ...base, conn: [{ url: DENTIKS.supabaseUrl, key: 'sb_publishable_x' }] }, DENTIKS)).toBeNull()
+  })
+
+  it('refuses a conn address not in api, and a first connection that is not the clinic\'s database', async () => {
+    const { clinicLicenceProblem } = await import('./publish-licence.mjs')
+    expect(clinicLicenceProblem({ ...base, conn: [{ url: 'https://elsewhere.supabase.co', key: 'k' }] }, DENTIKS)).toMatch(/is not in --api/)
+    expect(clinicLicenceProblem({ ...base, api: [DENTIKS.supabaseUrl, 'https://own.example'], conn: [{ url: 'https://own.example', key: 'k' }] }, DENTIKS))
+      .toMatch(/never moves an installed app/)
+    expect(clinicLicenceProblem({ ...base, conn: [] }, DENTIKS)).toMatch(/empty connection list/)
+  })
+})
+
+/**
+ * --publish-shared: the licence onto the shared channel as licences/<org>.json
+ * (docs/UPDATES-CHANNEL.md §6, PLAN-SELF-SERVE-ONBOARDING §8.5), where the
+ * shared build (`wivo`) reads it. A folder plays the bucket and the public
+ * address (WIVO_RELEASE_FEED_DIR); nothing is uploaded without the R2
+ * settings, and the network is never touched.
+ */
+describe('publishing a licence to the shared channel (--publish-shared)', () => {
+  const CLINIC_API = 'https://abcdefghijabcdefghij.supabase.co'
+  const PUB = 'sb_publishable_SharedTest_123'
+  const sDir = mkdtempSync(join(tmpdir(), 'wivo-licence-shared-'))
+  const FEED = join(sDir, 'feed')
+  const RELEASES = join(sDir, 'releases')
+  const FAKE_YK = join(sDir, 'fake-ykman.mjs')
+  const SEEN = join(sDir, 'seen')
+  const KEY_PATH = `licences/${ORG}.json`
+  afterAll(() => { rmSync(sDir, { recursive: true, force: true }) })
+  mkdirSync(FEED, { recursive: true })
+  writeFileSync(FAKE_YK, [
+    "import { readFileSync, writeFileSync } from 'node:fs'",
+    "import { createPrivateKey, sign } from 'node:crypto'",
+    'const [, , , , , , , inFile, outFile] = process.argv',
+    "const s = JSON.parse(readFileSync(inFile, 'utf8')).statements[0]",
+    "writeFileSync(process.env.FAKE_SEEN, 'signed')",
+    "writeFileSync(outFile, JSON.stringify({ signed: [{ id: s.id, signature_hex: sign(null, Buffer.from(s.hex, 'hex'), createPrivateKey(readFileSync(process.env.FAKE_KEY))).toString('hex') }] }))",
+  ].join('\n'))
+  const R2 = { WIVO_R2_ACCOUNT_ID: 'a'.repeat(32), WIVO_R2_BUCKET: 'wivo-updates', WIVO_R2_ACCESS_KEY_ID: 'A'.repeat(20), WIVO_R2_SECRET_ACCESS_KEY: 'b'.repeat(40) }
+  const env = (extra: Record<string, string> = {}) => {
+    const e: Record<string, string | undefined> = {
+      ...process.env, WIVO_YKMAN: FAKE_YK, FAKE_KEY: KEY, FAKE_SEEN: SEEN, WIVO_YUBIKEY_PUBLIC_FOR_TEST: PUBLIC_HEX,
+      WIVO_RELEASE_FEED_DIR: FEED, WIVO_RELEASE_ROOT: RELEASES, ...extra,
+    }
+    for (const k of Object.keys(R2)) if (!(k in extra)) delete e[k]
+    return e
+  }
+  const tool = (args: string[], e = env(R2)) => execFileSync('node', [SCRIPT, ...args], { encoding: 'utf8', env: e, stdio: ['ignore', 'pipe', 'pipe'] })
+  const signArgs = (extra: string[] = []) => ['sign', '--org', ORG, '--name', 'Fresh Clinic', '--api', CLINIC_API, '--publishable', PUB,
+    '--modules', 'jobs', '--quiet', '--publish-shared', ...extra]
+  const refused = (fn: () => unknown): { said: string; stdout: string } => {
+    try { fn() } catch (e) {
+      const err = e as { status?: number; stdout?: string; stderr?: string }
+      expect(err.status).not.toBe(0)
+      return { said: String(err.stdout ?? '') + String(err.stderr ?? ''), stdout: String(err.stdout ?? '') }
+    }
+    throw new Error('it was published')
+  }
+  const published = () => JSON.parse(readFileSync(join(FEED, KEY_PATH), 'utf8'))
+  const reset = () => { for (const f of [join(FEED, 'licences'), join(RELEASES, 'licences'), SEEN]) rmSync(f, { recursive: true, force: true }) }
+  const crafted = (p: object): string => {
+    const b64 = Buffer.from(JSON.stringify(p)).toString('base64url')
+    const sig = nodeSign(null, Buffer.from(signingInput(b64, 2)), createPrivateKey(readFileSync(KEY)))
+    return `WIVO1.${b64}.${Buffer.from(sig).toString('base64url')}`
+  }
+
+  it('no connection, no organisation UUID, a file key, or --publish with it: refused before the key is asked', () => {
+    reset()
+    expect(refused(() => tool(['sign', '--org', ORG, '--name', 'F', '--api', CLINIC_API, '--modules', 'jobs', '--publish-shared'])).said)
+      .toMatch(/no connection/)
+    expect(refused(() => tool([...signArgs(), '--key', KEY])).said).toMatch(/needs a YubiKey signature/)
+    expect(refused(() => tool([...signArgs(), '--publish', '--clinic', 'dentiks'])).said).toMatch(/not both/)
+    expect(existsSync(SEEN)).toBe(false)
+  })
+
+  it("production's database: refused before the key is asked", () => {
+    reset()
+    const prod = 'https://wrtucsfmpbwekugzzzxw.supabase.co'
+    expect(refused(() => tool(['sign', '--org', ORG, '--name', 'F', '--api', prod, '--publishable', PUB, '--modules', 'jobs', '--publish-shared'])).said)
+      .toMatch(/production's/)
+    expect(existsSync(SEEN)).toBe(false)
+  })
+
+  it('without the R2 settings: written for upload, not published, and the token is still printed', () => {
+    reset()
+    const r = execFileSync('node', [SCRIPT, ...signArgs()], { encoding: 'utf8', env: env(), stdio: ['ignore', 'pipe', 'pipe'] })
+    const token = r.trim()
+    expect(token).toMatch(/^WIVO1\./)
+    expect(existsSync(join(FEED, KEY_PATH))).toBe(false)
+    expect(JSON.parse(readFileSync(join(RELEASES, 'licences', `${ORG}.json`), 'utf8'))).toEqual({ v: 1, clinic: 'wivo', token })
+  })
+
+  it('with them: licences/<org>.json for the shared build, read back, and the app would take it', () => {
+    reset()
+    const token = tool(signArgs()).trim()
+    expect(published()).toEqual({ v: 1, clinic: 'wivo', token })
+    expect(licenceConnection(payloadOf(token))).toEqual({ url: CLINIC_API, key: PUB })
+    const verify = (t: string) => (verifies(t, 2) ? payloadOf(t) : null)
+    expect(judgePublishedLicence({ file: licenceFileText('wivo', token), build: 'wivo', org: ORG, api: CLINIC_API, current: null, verify })).toMatchObject({ ok: true })
+  })
+
+  it('ordered by seq: a second licence of the same day is published when its seq is higher; an older one is refused', () => {
+    reset()
+    const today = fromToday(0)
+    const base = { v: 2, name: 'Fresh Clinic', plan: 'labor', seats: 5, iat: today, exp: fromToday(30), org: ORG, api: [CLINIC_API], conn: [{ url: CLINIC_API, key: PUB }], modules: ['jobs'] }
+    // Published earlier today, with a lower seq: the new one (seq = now) replaces it.
+    mkdirSync(join(FEED, 'licences'), { recursive: true })
+    writeFileSync(join(FEED, KEY_PATH), licenceFileText('wivo', crafted({ ...base, seq: 1 })))
+    const token = tool(signArgs()).trim()
+    expect(published().token).toBe(token)
+    // Published with a seq from the future: this one is older, refused, the published one stays.
+    const ahead = crafted({ ...base, seq: 9_999_999_999 })
+    writeFileSync(join(FEED, KEY_PATH), licenceFileText('wivo', ahead))
+    expect(refused(() => tool(signArgs())).said).toMatch(/not_newer/)
+    expect(published().token).toBe(ahead)
+  })
+
+  it('a licence that would move installed apps to another database: refused', () => {
+    reset()
+    const other = 'https://zyxwvutsrqzyxwvutsrq.supabase.co'
+    mkdirSync(join(FEED, 'licences'), { recursive: true })
+    writeFileSync(join(FEED, KEY_PATH), licenceFileText('wivo', crafted({
+      v: 2, name: 'Fresh Clinic', plan: 'labor', seats: 5, iat: '2020-01-01', exp: '2099-01-01', org: ORG, api: [other], conn: [{ url: other, key: PUB }], modules: ['jobs'],
+    })))
+    expect(refused(() => tool(signArgs())).said).toMatch(/other_api|other_conn/)
+  })
+
+  it('sharedLicenceProblem: the rules, pure', async () => {
+    const { sharedLicenceProblem } = await import('./publish-licence.mjs')
+    const ok = { v: 2, org: ORG, api: [CLINIC_API], conn: [{ url: CLINIC_API, key: PUB }] }
+    expect(sharedLicenceProblem(ok)).toBeNull()
+    expect(sharedLicenceProblem({ ...ok, v: 1 })).toMatch(/v1/)
+    expect(sharedLicenceProblem({ ...ok, org: 'dentiks' })).toMatch(/UUID/)
+    expect(sharedLicenceProblem({ ...ok, conn: [] })).toMatch(/no connection/)
+    expect(sharedLicenceProblem({ ...ok, conn: [{ url: 'https://own.example', key: PUB }] })).toMatch(/not in --api/)
   })
 })

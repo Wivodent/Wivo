@@ -24,7 +24,7 @@ const { join } = require('node:path')
 const { build } = require('../package.json')
 
 const id = process.env.WIVO_CLINIC
-if (!id || !/^[a-z][a-z0-9-]{0,30}$/.test(id) || id === 'main') {
+if (!id || !/^[a-z][a-z0-9-]{0,30}$/.test(id) || id === 'main' || id === 'wivo') {
   throw new Error('WIVO_CLINIC must name a clinic (clinics/<id>.json): run npm run dist:clinic -- --clinic <id>')
 }
 const clinic = JSON.parse(readFileSync(join(__dirname, '..', 'clinics', `${id}.json`), 'utf8'))

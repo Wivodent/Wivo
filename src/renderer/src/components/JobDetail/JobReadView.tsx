@@ -14,6 +14,7 @@ import { supabase } from '../../lib/supabase'
 import type { Job, Revision, WorkItem } from '../../types/job'
 import { jobWorkItems, abutmentSummary, jobImplantTeeth, designTeeth, designIsPartial } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
+import { revisionCharge, revisionCharged, revisionChargesTotal } from '../../lib/revisionBilling'
 import { usePatients } from '../../hooks/usePatients'
 import { usePayments, useDeletePayment, useInvoices } from '../../hooks/useInvoices'
 import { jobPaymentState } from '../../lib/jobPayments'
@@ -30,11 +31,15 @@ import { ToothBadges } from '../ui/ToothBadges'
 import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
+import { useJobPayBreakdown } from '../../hooks/useJobPayBreakdown'
+import { completionDateState, payCostLines } from '../../lib/jobPayBreakdown'
 import { JobMouthMapButton } from './JobMouthMap'
+import { ReadyEstimateLine } from './ReadyEstimate'
 import { t } from '@/lib/i18n'
 import { itemsValue, mixedTitle, type ItemsValue } from '@/lib/itemsValue'
 import { caseOfJob, teethLabel, type CaseItem } from '@shared/case'
 import { itemSpecParts, itemMissing } from '../NewJobWizard/case/itemSpec'
+import { barRead, barReadText } from './frameworkRead'
 
 interface JobReadViewProps {
   job: Job
@@ -119,10 +124,14 @@ export function JobReadView({
   // Changing anything here is editing the job.
   const canEdit = can('jobs.write')
   const money = can('payments.read')
+  // What the job pays its people, by step and by the old rules: the pay card
+  // and the cost price below read the same lines.
+  const jobPay = useJobPayBreakdown(job)
   // The whole case, remakes included. `jobTotalCosts` runs `jobCosts` inside
   // itself, so the original's four categories and the case total come from one
   // call and cannot disagree about what the original cost.
   const total = jobTotalCosts({
+    pay: payCostLines(jobPay, id => (id ? staff.find(s => s.id === id)?.full_name || '?' : t('jobPay.notAssigned'))),
     job,
     rates,
     workTypes: settings.tooTuubid,
@@ -158,8 +167,10 @@ export function JobReadView({
   // questions and were only ever confusable because one label said "kulu".
   const revTotal = revisions.reduce((s, r) => s + (r.price ?? 0), 0)
   const extras = job.disain_hind ?? 0
-  // Revision costs are internal (technician cost), not client-facing
-  const jobGrandTotal = (job.hind ?? 0) + extras
+  // Revision costs are internal (technician cost), not client-facing; a remake
+  // charged to the client is on the bill (2.5.0, lib/revisionBilling).
+  const charged = revisionChargesTotal(job)
+  const jobGrandTotal = (job.hind ?? 0) + extras + charged
 
   // What this variant is: a revision falls back to nothing, not to the original.
   // Showing the parent's teeth on a revision row is exactly the confusion this
@@ -372,9 +383,15 @@ export function JobReadView({
                     ? <>{fmt(v.deadline, 'dd.MM.yyyy')}{' '}<span className="text-ink-muted">{fmt(v.deadline, 'HH:mm')}</span></>
                     : '—'}
                 </p>
+                {/* The ready-date estimate (sql/186): owners and admins, the job only (a revision has none). */}
+                {!rev && <ReadyEstimateLine jobId={job.id} />}
               </div>
               {rev && (
                 <Cell label={t('jobDetail.belongsToJob')} value={job.too || '—'} />
+              )}
+              {/* What the remake redoes (2.5.0): the job's steps from the one it went back to. */}
+              {rev && (rev.redo_steps?.length ?? 0) > 0 && (
+                <Cell label={t('jobDetail.revisionRedoes')} value={rev.redo_steps!.map(k => stageMap[k]?.label ?? k).join(' → ')} />
               )}
               {/* The date wages are paid on. It was editable only inside the
                   form, and only once the job had reached the done stage — so
@@ -383,7 +400,7 @@ export function JobReadView({
 
                   A revision has its own completion date and is not this one, so
                   the field belongs to the job view only. */}
-              {!rev && <CompletionDate job={job} editable={canEdit} />}
+              {!rev && <CompletionDate job={job} editable={canEdit} doneStageKey={doneStageKey} />}
             </div>
           </Card>
 
@@ -449,7 +466,7 @@ export function JobReadView({
           </Card>
 
           <div className="order-4 space-y-3">
-            <JobPayCard job={job} />
+            <JobPayCard pay={jobPay} />
             {/* The price and what has been paid: payments.read only (sql/102). The pay
                 card above stays: it shows only the viewer's own pay. */}
             {money && (
@@ -464,11 +481,16 @@ export function JobReadView({
                     {revisions.length > 1 && (
                       <Line label={t('jobDetail.allRevisions', { revisionsCount: revisions.length })} value={`${revTotal.toFixed(2)} €`} muted />
                     )}
+                    {/* Who pays for this remake (2.5.0). */}
+                    {revisionCharged(rev)
+                      ? <Line label={t('jobDetail.revisionChargedToClient')} value={`${revisionCharge(rev).toFixed(2)} €`} />
+                      : <Line label={t('jobDetail.revisionWhoPays')} value={t('jobDetail.revisionLabCost')} muted />}
                   </>
                 ) : (
                   <>
                     <Line label={t('jobDetail.jobPrice')} value={`${(job.hind ?? 0).toFixed(2)} €`} />
                     {extras > 0 && <Line label={t('jobDetail.extraCosts')} value={`${extras.toFixed(2)} €`} />}
+                    {charged > 0 && <Line label={t('jobDetail.revisionsChargedToClient')} value={`${charged.toFixed(2)} €`} />}
                   </>
                 )}
                 <div className="flex items-center justify-between pt-1.5 border-t border-ink-faint/15">
@@ -753,9 +775,15 @@ function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: re
                 </span>
               )
             })()}
-            <span className="text-xs text-ink-muted ml-auto">{t('jobDetail.toothTeeth3', { teethCount })}</span>
+            {/* A bar is one line with its span; it adds no teeth of its own (docs/PLAN-FRAMEWORK.md §5.5). */}
+            {!item.framework && <span className="text-xs text-ink-muted ml-auto">{t('jobDetail.toothTeeth3', { teethCount })}</span>}
+            {item.framework ? <span className="ml-auto" /> : null}
             <ToothBadges hambad={item.hambad} max={8} implantaadid={item.implantaadid} />
           </div>
+            {(() => {
+              const bar = barRead(items as CaseItem[], item as CaseItem)
+              return bar ? <p className="pl-4 mt-0.5 text-[11px] font-medium text-ink-soft" data-bar-read={bar.kind}>{barReadText(bar)}</p> : null
+            })()}
             {(() => {
               const spec = itemSpecParts(item as CaseItem)
               const gone = itemMissing(item, missing)
@@ -786,7 +814,7 @@ function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: re
  * Empty is stated plainly rather than hidden. That is the case that misfiles
  * wages, so it should look unfinished.
  */
-function CompletionDate({ job, editable }: { job: Job; editable: boolean }) {
+function CompletionDate({ job, editable, doneStageKey }: { job: Job; editable: boolean; doneStageKey: string }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(job.valmis_kuupaev ?? '')
   const updateJob = useUpdateJob()
@@ -836,11 +864,12 @@ function CompletionDate({ job, editable }: { job: Job; editable: boolean }) {
     <div className="min-w-0">
       <Label>{t('jobDetail.completionDate')}</Label>
       <p className="text-sm text-ink-soft flex items-center gap-1.5">
-        {job.valmis_kuupaev ? fmt(job.valmis_kuupaev, 'dd.MM.yyyy') : (
+        {/* "Missing" only on a done job: an open one has no completion date yet. */}
+        {job.valmis_kuupaev ? fmt(job.valmis_kuupaev, 'dd.MM.yyyy') : completionDateState(job, doneStageKey) === 'missing' ? (
           <span className="text-orange-600 text-xs">
             {t('jobDetail.missingPayWentByTheDate', { fallback })}
           </span>
-        )}
+        ) : <span className="text-ink-faint">—</span>}
         {editable && (
           <button
             type="button"

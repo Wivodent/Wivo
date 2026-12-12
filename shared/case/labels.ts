@@ -10,7 +10,7 @@ import type { MaterialCategory } from './catalog'
 export const RESTORATION_KEY: Record<Restoration, MessageKey> = {
   crown: 'case.r.crown', partial_crown: 'case.r.partial_crown', inlay: 'case.r.inlay', onlay: 'case.r.onlay',
   veneer: 'case.r.veneer', temporary: 'case.r.temporary', bridge: 'case.r.bridge', implant_crown: 'case.r.implant_crown',
-  implant_bridge: 'case.r.implant_bridge', bar: 'case.r.bar', night_guard: 'case.r.night_guard', splint: 'case.r.splint',
+  implant_bridge: 'case.r.implant_bridge', bar: 'case.r.bar', framework: 'case.r.framework', night_guard: 'case.r.night_guard', splint: 'case.r.splint',
   surgical_guide: 'case.r.surgical_guide', tray: 'case.r.tray', denture_full: 'case.r.denture_full',
   denture_partial: 'case.r.denture_partial', wax_up: 'case.r.wax_up', smile_design: 'case.r.smile_design', other: 'case.r.other',
 }

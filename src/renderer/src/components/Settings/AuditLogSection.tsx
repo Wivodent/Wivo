@@ -5,15 +5,16 @@
  * Reads `audit_search` and `audit_people` (sql/105), which refuse anyone who
  * is not an admin and show only what `audit_entries` always did.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { ScrollText, Download, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, X, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { toCsv, csvFileName } from '@shared/export/csv'
 import { downloadCsv } from '../../lib/exports'
 import { recordExport } from '../../lib/exportAudit'
+import { usePipeline } from '../../context/PipelineContext'
 import {
-  AUDIT_ACTIONS, CSV_MAX_ROWS, NO_FILTERS, actionLabel, auditCsvColumns, chartSummary, cursorAfter, describeEntry, entryPatient,
+  AUDIT_ACTIONS, CSV_MAX_ROWS, NO_FILTERS, actionLabel, auditCsvColumns, batchSummary, chartSummary, cursorAfter, describeEntry, entryPatient,
   entryWhat, entryWhen, entryWho, filterArgs, groupRows, type AuditEntry, type AuditFilters, type Cursor, type Names,
 } from '../../lib/auditSearch'
 import { describeError } from '../Patients/errors'
@@ -58,8 +59,14 @@ function WhatCell({ e, names, onOpenPatient }: { e: AuditEntry; names: Names; on
   )
 }
 
-/** Clicks on one patient's chart in a row: one line, each click below it on request. */
-function ChartRows({ entries, names, onOpenPatient }: { entries: AuditEntry[]; names: Names; onOpenPatient: OpenPatient }) {
+/**
+ * Clicks on one patient's chart in a row, or the rules of one bulk add or copy
+ * of pay rates (sql/187): one line, each entry below it on request. A batch
+ * names its people in the summary, and each rule's person on its own line.
+ */
+function GroupedRows({ entries, summary, names, onOpenPatient, batch = false }: {
+  entries: AuditEntry[]; summary: string; names: Names; onOpenPatient: OpenPatient; batch?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const first = entries[0]
   return (
@@ -68,19 +75,19 @@ function ChartRows({ entries, names, onOpenPatient }: { entries: AuditEntry[]; n
         <td className="py-1.5 pr-3 whitespace-nowrap">{entryWhen(first)}</td>
         <td className="pr-3">{entryWho(first)}</td>
         <td className="pr-3">{actionLabel(first.action)}</td>
-        <WhatCell e={first} names={names} onOpenPatient={onOpenPatient} />
+        {batch ? <td className="pr-3" /> : <WhatCell e={first} names={names} onOpenPatient={onOpenPatient} />}
         <td className="text-ink-muted">
           <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
             title={open ? t('audit.hideChanges') : t('audit.showChanges')}
             className="inline-flex items-center gap-1 hover:text-ink">
-            {chartSummary(entries)} {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+            {summary} {open ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
           </button>
         </td>
       </tr>
       {open && entries.map(e => (
         <tr key={e.id} className="text-ink-muted">
           <td className="py-1 pr-3 pl-4 whitespace-nowrap">{entryWhen(e)}</td>
-          <td colSpan={3} />
+          {batch ? <><td colSpan={2} /><td className="pr-3">{entryWhat(e, names)}</td></> : <td colSpan={3} />}
           <td>{describeEntry(e, names)}</td>
         </tr>
       ))}
@@ -110,7 +117,12 @@ export function AuditLogSection({ onOpenPatient }: { onOpenPatient?: (patientId:
     },
   })
 
-  const { data: names = new Map<string, string>() } = useQuery<Names>({ queryKey: ['audit_names'], queryFn: fetchNames })
+  const { data: people0 = new Map<string, string>() } = useQuery<Names>({ queryKey: ['audit_names'], queryFn: fetchNames })
+  // A pay rate's step by its name on this clinic's pipeline (sql/187: the entry keeps the step's key).
+  const { stages } = usePipeline()
+  const names = useMemo<Names>(
+    () => new Map([...people0, ...stages.map(st => [`stage:${st.key}`, st.label] as [string, string])]),
+    [people0, stages])
 
   // One row more than a page, to know whether there is an older page.
   const { data = [], error, isLoading, isFetching } = useQuery<AuditEntry[]>({
@@ -211,8 +223,10 @@ export function AuditLogSection({ onOpenPatient }: { onOpenPatient?: (patientId:
                 <tr><th className="py-1.5 pr-3">{t('audit.when')}</th><th className="pr-3">{t('audit.who')}</th><th className="pr-3">{t('audit.action')}</th><th className="pr-3">{t('audit.what')}</th><th /></tr>
               </thead>
               <tbody>
-                {groupRows(rows).map(r => r.kind === 'chart'
-                  ? <ChartRows key={r.entries[0].id} entries={r.entries} names={names} onOpenPatient={onOpenPatient} />
+                {groupRows(rows).map(r => r.kind !== 'entry'
+                  ? <GroupedRows key={r.entries[0].id} entries={r.entries} names={names} onOpenPatient={onOpenPatient}
+                      batch={r.kind === 'batch'}
+                      summary={r.kind === 'chart' ? chartSummary(r.entries) : batchSummary(r.entries, names)} />
                   : (
                     <tr key={r.entry.id} className="border-t border-ink-faint/15">
                       <td className="py-1.5 pr-3 whitespace-nowrap">{entryWhen(r.entry)}</td>

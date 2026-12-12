@@ -109,7 +109,7 @@ Lowering it, or deleting the row, switches it back off at once.
 `__APP_VERSION__` is already in both builds (`electron.vite.config.ts`, `vite.mobile.config.ts`).
 
 - The desktop and the phone share a version number, because a release bumps package.json once.
-- A push to `main` without a version bump updates the phone but not the desktop, with the same number on both. That's harmless here: the check compares numbers, not builds.
+- The phone app at app.wivodent.com builds from `testing` (Cloudflare `wivo`), not `main`: a push to `testing` updates it ahead of the desktop, with the same number on both. That's harmless here: the check compares numbers, not builds. **Never push `testing` until a Dentiks release is ready** (CLAUDE.md): app.wivodent.com serves Dentiks's users.
 - The minimum is only raised to a number that has been released on both.
 
 ## 4. Desktop: "Restart to update"
@@ -145,7 +145,7 @@ The phone app is a web page. A fresh start already loads the newest `index.html`
    - run sql/104 and `notify pgrst, 'reload config'; notify pgrst, 'reload schema';`;
    - the checks (§7);
    - deploy the three functions with the new CORS headers;
-   - push `testing`.
+   - push `testing` (only when a Dentiks release is ready: it also publishes app.wivodent.com).
 2. Release the build that sends the header, for example 2.0.4. **Every build before it sends no header:** set the minimum only once machines run 2.0.4. Until then the table stays empty and nothing changes.
 3. **Production, in a session Kevin starts:** sql/104, then the release. Later, when needed, the one-line minimum.
 

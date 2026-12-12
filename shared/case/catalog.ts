@@ -7,7 +7,7 @@
  * Until the clinic saves its own, the defaults below are offered. A saved
  * catalog is the clinic's whole list: it can remove a default as well as add.
  */
-import { isMethod, isRestoration, type Method, type Restoration } from './types'
+import { CONNECTIONS, METHODS, isMethod, isRestoration, type Method, type Restoration } from './types'
 
 export const MATERIAL_CATEGORIES = [
   'zirconia', 'lithium_disilicate', 'feldspathic', 'hybrid_ceramic', 'composite', 'pmma', 'resin', 'metal', 'wax', 'other',
@@ -56,12 +56,45 @@ export interface MappingRule {
   workType: string
 }
 
+/**
+ * One entry of a simple case list (2.4.3): connections, methods, design modes
+ * and machines. A built-in entry's id is its stored key ('screw_crown',
+ * 'milled', 'copy') and it has no label: the app's words name it. An entry the
+ * clinic made has its own id and its label, which is what an item stores (the
+ * typed "Other..." value: connectionOther, methodOther, designMode, masina).
+ */
+export interface ListOption {
+  id: string
+  label?: string
+  archived?: boolean
+}
+
+/** The design modes Wivo knows (Biogeneric individual / copy / copy & mirror); an item stores the key. */
+export const DESIGN_MODES = ['individual', 'copy', 'copy_mirror'] as const
+export type DesignMode = (typeof DESIGN_MODES)[number]
+
 export interface CaseCatalog {
   materials: MaterialEntry[]
   implantSystems: ImplantSystem[]
   tiBases: NamedPart[]
   scanBodies: NamedPart[]
   mapping: MappingRule[]
+  /** The clinic's connections, methods and design modes, in its order (2.4.3). Never saved: Wivo's, all shown. */
+  connections: ListOption[]
+  methods: ListOption[]
+  designModes: ListOption[]
+  /**
+   * The clinic's machines with the hidden ones (2.4.3). The shown ones are also
+   * `clinic_settings.machines`, which older builds read; empty here until this
+   * build saves the list (shared/case/caseLists).
+   */
+  machines: ListOption[]
+  /**
+   * The `materials` and `machines` columns as this build last wrote them, so a
+   * change an older build made to either since is recognised (caseLists
+   * mergeColumn). Never shown.
+   */
+  listed?: { materials?: string[]; machines?: string[] }
 }
 
 const m = (id: string, manufacturer: string, product: string, category: MaterialCategory, methods: Method[]): MaterialEntry =>
@@ -115,6 +148,10 @@ export const DEFAULT_CATALOG: CaseCatalog = {
     { id: 'sirona-scanpost', manufacturer: 'Dentsply Sirona', name: 'ScanPost' },
   ],
   mapping: [],
+  connections: CONNECTIONS.map(id => ({ id })),
+  methods: METHODS.map(id => ({ id })),
+  designModes: DESIGN_MODES.map(id => ({ id })),
+  machines: [],
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
@@ -169,7 +206,34 @@ export function normaliseCatalog(raw: unknown): CaseCatalog {
         method: isMethod(x.method) ? x.method : null,
       }
     }),
+    connections: has('connections') ? options(c.connections) : DEFAULT_CATALOG.connections,
+    methods: has('methods') ? options(c.methods) : DEFAULT_CATALOG.methods,
+    designModes: has('designModes') ? options(c.designModes) : DEFAULT_CATALOG.designModes,
+    machines: has('machines') ? options(c.machines) : [],
+    ...(listedOf(c.listed) ? { listed: listedOf(c.listed)! } : {}),
   }
+}
+
+/** A simple list read safely: an entry needs an id, a label is kept when there is one, ids are unique. */
+function options(v: unknown): ListOption[] {
+  const seen = new Set<string>()
+  return list(v, x => {
+    const id = str(x.id); const label = str(x.label)
+    if (!id || seen.has(id)) return null
+    seen.add(id)
+    return { id, ...(label ? { label } : {}), ...(x.archived === true ? { archived: true } : {}) }
+  })
+}
+
+function listedOf(v: unknown): CaseCatalog['listed'] | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const names = (x: unknown) => (Array.isArray(x) ? x.filter((n): n is string => typeof n === 'string') : undefined)
+  const out: NonNullable<CaseCatalog['listed']> = {}
+  const m = names(o.materials); const k = names(o.machines)
+  if (m) out.materials = m
+  if (k) out.machines = k
+  return Object.keys(out).length > 0 ? out : null
 }
 
 function part(x: Record<string, unknown>): NamedPart | null {

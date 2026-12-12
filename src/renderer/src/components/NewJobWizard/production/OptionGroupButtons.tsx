@@ -41,10 +41,12 @@ export function useItemOptions(): (item: { too: string; valikud?: Record<string,
 }
 
 /** The same buttons, controlled: a case item's `valikud` (Add Job's item editor). */
-export function OptionGroupsPicker({ typeName, value, onChange }: {
+export function OptionGroupsPicker({ typeName, value, onChange, barOptions }: {
   typeName: string
   value: Record<string, string[]> | null | undefined
   onChange: (next: Record<string, string[]>) => void
+  /** Options a framework type stands for (docs/PLAN-FRAMEWORK.md §5.1): shown as "Metal bar (one bar for several items)". */
+  barOptions?: ReadonlySet<string>
 }) {
   const { settings } = useSettings()
   const { types } = useWorkTypes()
@@ -71,7 +73,7 @@ export function OptionGroupsPicker({ typeName, value, onChange }: {
             <div role={g.mitu ? 'group' : 'radiogroup'} aria-label={g.nimi} className="flex flex-wrap gap-2">
               {offered.map(o => {
                 const on = chosen.includes(o.id)
-                return <OptionButton key={o.id} option={o} type={type} on={on} multi={g.mitu} onClick={() => onChange(pressOption(value, g, o.id))} />
+                return <OptionButton key={o.id} option={o} type={type} on={on} multi={g.mitu} bar={!!barOptions?.has(o.id)} onClick={() => onChange(pressOption(value, g, o.id))} />
               })}
               {!g.mitu && (
                 <button
@@ -97,8 +99,10 @@ const buttonClass = (on: boolean) => [
   on ? 'border-2 border-accent bg-accent/10 font-bold text-ink' : 'border border-ink-faint/40 bg-bg-card text-ink-soft hover:text-ink',
 ].join(' ')
 
-function OptionButton({ option, type, on, multi, onClick }: {
+function OptionButton({ option, type, on, multi, bar, onClick }: {
   option: WorkOption
+  /** It makes a shared bar instead of being stored on the item. */
+  bar?: boolean
   /** The item's type: its own price for the option counts over the default. */
   type: WorkType | undefined
   on: boolean
@@ -122,7 +126,7 @@ function OptionButton({ option, type, on, multi, onClick }: {
     >
       {img && <img src={img} alt="" className="w-12 h-12 rounded-lg bg-white object-contain flex-shrink-0" />}
       <span className="flex flex-col items-start text-left">
-        <span>{option.nimi}</span>
+        <span>{bar ? t('framework.optionMakesBar', { option: option.nimi }) : option.nimi}</span>
         {extra && <span className="text-sm font-normal text-ink-muted tabular-nums">{extra}</span>}
       </span>
       {on && <Check className="w-4 h-4 text-accent absolute top-1.5 right-1.5" aria-hidden="true" />}

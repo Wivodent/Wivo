@@ -16,8 +16,8 @@ export function initials(fullName: string | null | undefined): string {
 
 /** `people` with `person` added or taken away. Order kept, no duplicates. */
 export function withPerson(people: readonly string[], person: string, on: boolean): string[] {
-  const rest = people.filter(p => p !== person)
-  return on ? [...rest, person] : rest
+  // One doer per step (sql/212): choosing a person replaces whoever was on it.
+  return on ? [person] : people.filter(p => p !== person)
 }
 
 /** A person's name for the stage bar: the full name, else the username, else none (an icon, never letters). */

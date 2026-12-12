@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { StepTakingCard } from './Settings/StepTakingCard'
 import { MyFeedback } from './Feedback/Feedback'
 import { CalendarDays, Globe, Cpu, Pencil, Layers, ChevronUp, ChevronDown, ChevronLeft, Trash2, RotateCcw, Plus, X, ArrowRight, User, Palette, CalendarClock, Euro, Building2, Type, ListChecks, KeyRound, Mail, ShieldCheck, AlertTriangle, Boxes, Database, Languages, Handshake, ScrollText, Bell, FileText, MonitorSmartphone
 } from 'lucide-react'
-import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES } from '../stores/useSettings'
+import { useSettings, THEMES, MAIN_THEMES, TEXT_SIZES, isThemeKey } from '../stores/useSettings'
+import { THEME_TOKENS, isPageTheme, type ThemeTokens } from '../lib/themeTokens'
 import { NotificationChannels } from './Settings/NotificationChannels'
 import { ThemeEditor } from './Settings/ThemeEditor'
 import { overheadsMonthly } from '@shared/pricing/priceBook'
@@ -27,6 +29,7 @@ import { WorkTypePicturePicker } from './Settings/WorkTypePicturePicker'
 import { WorkTypeArt } from './ui/WorkTypeArt'
 import { OptionLibrarySection, TypeOptionGroups } from './Settings/WorkOptionsEditor'
 import { WorkTypeCatalogue } from './Settings/WorkTypeCatalogue'
+import { FrameworkTypeBlock } from './Settings/FrameworkTypeBlock'
 import { RepriceJobsSection } from './Settings/RepriceJobsSection'
 import { supabase, updateProfile, displayIdentity } from '../lib/supabase'
 import type { PipelineStage } from '../config/pipeline'
@@ -52,9 +55,10 @@ import { InvoiceMailTemplateSection } from './Settings/InvoiceMailTemplateSectio
 import { DraftNumberInput, DraftTextInput } from './ui/DraftInput'
 import { InfoButton } from './ui/InfoButton'
 import { SectionCard } from './ui/SectionCard'
-import { CaseSetupSection } from './Settings/CaseSetupSection'
+import { CaseSetupSection, MaterialsListCard, MachinesListCard, WorkflowsCard } from './Settings/CaseSetupSection'
 import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
 import { SettingsHome, countryName, COUNTRY_CHOICES, OTHER_COUNTRY } from './Settings/SettingsHome'
+import { WorkingHoursSection } from './Settings/WorkingHoursSection'
 import type { ViewMode } from '../types/view'
 import { wivoMailto } from '../config/contact'
 import { t, lang, setLang, intlLocale, LANGUAGES, type Lang } from '../lib/i18n'
@@ -148,17 +152,42 @@ function ThemeTile({ theme, preview, active, onPick, large }: {
         active ? 'border-accent shadow-card' : 'border-ink-faint/25 hover:border-accent/40'
       }`}
     >
-      <span className={`block relative ${large ? 'h-24' : 'h-16'}`} style={{ background: preview.bg }}>
-        <span
-          className="absolute left-3 top-3 right-8 bottom-6 rounded-md"
-          style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
-        />
-      </span>
+      {isPageTheme(theme.key)
+        ? <ThemeMiniPreview tokens={THEME_TOKENS[theme.key]} />
+        : (
+          <span className={`block relative ${large ? 'h-24' : 'h-16'}`} style={{ background: preview.bg }}>
+            <span
+              className="absolute left-3 top-3 right-8 bottom-6 rounded-md"
+              style={{ background: preview.card, boxShadow: '0 1px 4px rgba(0,0,0,.18)' }}
+            />
+          </span>
+        )}
       <span className="block px-3 py-2.5">
         <span className={`block font-semibold text-ink ${large ? 'text-sm' : 'text-xs'}`}>{theme.label}</span>
         <span className="block text-xs text-ink-muted leading-tight">{theme.hint}</span>
       </span>
     </button>
+  )
+}
+
+/**
+ * A page theme in small (H): its header on the page colour, a filled button
+ * and a chip on a card. Drawn from the tokens (lib/themeTokens), so it shows
+ * the theme even while another one is in use. Data colours, not the app's.
+ */
+function ThemeMiniPreview({ tokens }: { tokens: ThemeTokens }) {
+  return (
+    <span className="block p-2.5" style={{ background: tokens.bg }} aria-hidden="true" data-theme-preview>
+      <span className="flex items-center justify-between pb-2">
+        <span className="text-xs font-bold" style={{ color: '#ffffff' }}>{t('settingsPage.themePreviewTitle')}</span>
+        <span className="h-1.5 w-10 rounded-full" style={{ background: tokens.m1 }} />
+      </span>
+      <span className="flex items-center gap-2 rounded-md p-2" style={{ background: '#ffffff' }}>
+        <span className="rounded-md px-2 py-1 text-[11px] font-semibold" style={{ background: tokens.bg, color: '#ffffff' }}>{t('settingsPage.themePreviewButton')}</span>
+        <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: tokens.soft, color: tokens.bg }}>{t('settingsPage.themePreviewChip')}</span>
+        <span className="ml-auto h-2 w-2 rounded-full" style={{ background: tokens.hl }} />
+      </span>
+    </span>
   )
 }
 
@@ -196,117 +225,6 @@ function NumField({ label, hint, value, onChange, min, max, step = 1, suffix }: 
         )}
       </div>
       {hint && <p className="text-[10px] text-ink-faint mt-1 max-w-[280px] leading-relaxed">{hint}</p>}
-    </div>
-  )
-}
-
-// ─── Editable option list ─────────────────────────────────────────────────────
-// One component for machines, materials and work types: the three lists differ
-// only in their labels, and three near-identical editors would drift apart.
-function OptionListEditor({
-  items, placeholder, emptyHint, onAdd, onRemove, onRename, onReset,
-}: {
-  items: string[]
-  placeholder: string
-  emptyHint: string
-  onAdd: (value: string) => void
-  onRemove: (value: string) => void
-  onRename: (from: string, to: string) => void
-  onReset: () => void
-}) {
-  const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [editDraft, setEditDraft] = useState('')
-
-  const duplicate = items.some(x => x.toLowerCase() === draft.trim().toLowerCase())
-
-  const commitAdd = () => {
-    if (!draft.trim() || duplicate) return
-    onAdd(draft)
-    setDraft('')
-  }
-
-  const commitRename = () => {
-    if (editing) onRename(editing, editDraft)
-    setEditing(null)
-  }
-
-  return (
-    <div>
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {items.length === 0 && (
-          <p className="text-xs text-ink-faint">{emptyHint}</p>
-        )}
-        {items.map(item =>
-          editing === item ? (
-            <input
-              key={item}
-              autoFocus
-              value={editDraft}
-              onChange={e => setEditDraft(e.target.value)}
-              onBlur={commitRename}
-              onKeyDown={e => {
-                if (e.key === 'Enter') commitRename()
-                if (e.key === 'Escape') setEditing(null)
-              }}
-              className="input py-1 text-sm w-40"
-            />
-          ) : (
-            <span
-              key={item}
-              className="group inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-lg
-                bg-bg-sidebar border border-ink-faint/25 text-sm text-ink"
-            >
-              {/* Click to rename — a typo'd entry is far more common than a
-                  wrong one, and delete-and-retype loses the row's position. */}
-              <button
-                type="button"
-                onClick={() => { setEditing(item); setEditDraft(item) }}
-                className="hover:text-accent transition-colors"
-                title={t('settingsPage.clickToRename')}
-              >
-                {item}
-              </button>
-              <button
-                type="button"
-                onClick={() => onRemove(item)}
-                className="text-ink-faint hover:text-red-500 transition-colors p-0.5 rounded"
-                title={t('settingsPage.remove')}
-              >
-                <Trash2 size={11} />
-              </button>
-            </span>
-          )
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitAdd() } }}
-          placeholder={placeholder}
-          className="input py-1.5 text-sm w-52"
-        />
-        <button
-          type="button"
-          onClick={commitAdd}
-          disabled={!draft.trim() || duplicate}
-          className="btn-ghost border border-ink-faint/25 disabled:opacity-40"
-        >
-          <Plus size={13} /> {t('settingsPage.add')}
-        </button>
-        <button
-          type="button"
-          onClick={onReset}
-          className="flex items-center gap-1.5 text-xs text-ink-faint hover:text-red-500 transition-colors ml-auto"
-        >
-          <RotateCcw size={11} /> {t('settingsPage.reset')}
-        </button>
-      </div>
-      {duplicate && draft.trim() && (
-        <p className="text-[10px] text-orange-500 mt-1.5">{t('settingsPage.isAlreadyInTheList', { draft: draft.trim() })}</p>
-      )}
     </div>
   )
 }
@@ -903,6 +821,7 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
   const [picking, setPicking] = useState(false)
   const [converting, setConverting] = useState(false)
   const { isOwner, isOrgAdmin } = usePermissions()
+  const { settings: { tooTuubid: allTypes, tooValikud: optionLibrary } } = useSettings()
   const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focused) cardRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -1064,8 +983,9 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink-soft">
             {t('settingsPage.fullPrice')}
             <span className="relative">
+              {/* A framework type keeps its price (FrameworkTypeBlock): clearing it is refused. */}
               <DraftNumberInput allowEmpty value={type.hind} placeholder="0.00"
-                onCommit={v => onPatch({ hind: v })} className={bigField} />
+                onCommit={v => { if (type.raam && !(typeof v === 'number' && v > 0)) return; onPatch({ hind: v }) }} className={bigField} />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-faint pointer-events-none">{unit}</span>
             </span>
           </label>
@@ -1165,6 +1085,9 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
           <Plus size={15} /> {t('settingsPage.addCost')}
         </button>
       </div>
+
+      {/* A framework type (docs/PLAN-FRAMEWORK.md §6.1): bars under other items, priced once. */}
+      <FrameworkTypeBlock type={type} types={allTypes} library={optionLibrary} onPatch={onPatch} />
 
       {/* The choices this work comes with (Framework: Metal bar · Titanium
           mesh), from the option library below the cards. */}
@@ -1473,8 +1396,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
   onOpenView?: (v: ViewMode) => void
 } = {}) {
   const {
-    settings, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setTeema, setNumber, setFlag, setYldkulud, setKapslimasinad,
-    setTekstiSuurus, setFixedCosts, setLisateenused, setPaneeliSuund, addOption, removeOption, renameOption, resetOptions,
+    settings, setMaterialPrice, setMaterialCost, setDesignFee, setDefaultMachine, setTeema, setKliinikuTeema, setNumber, setFlag, setYldkulud, setKapslimasinad,
+    setTekstiSuurus, setFixedCosts, setLisateenused, setPaneeliSuund,
     addWorkType, removeWorkType, updateWorkType, moveWorkType, resetWorkTypes,
     addVisitType, removeVisitType, updateVisitType, moveVisitType, resetVisitTypes,
   } = useSettings()
@@ -1485,7 +1408,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
   const estonianTax = hasEstonianTax(clinicCountry(auth.clinic))
   const latviaTax = payrollTaxSystem(clinicCountry(auth.clinic)) === 'LV'
   const lvRules = latviaRulesFor(new Date().getFullYear())
-  const { can, moduleOn } = usePermissions()
+  const { can, moduleOn, isOwner, isOrgAdmin: orgAdmin } = usePermissions()
 
   const [group, setGroup] = useState<GroupKey>(initialGroup)
   // Prices page (docs/design prices.html): search, the add row, the folded rest.
@@ -1586,6 +1509,10 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               isClinicGroup && !canEditClinic ? 'pointer-events-none opacity-60 select-none' : ''
             }`}
           >
+
+        {/* The lab's working hours and "usually takes" per step (docs/PLAN-STATS.md, sql/185-186):
+            Settings -> Clinic -> Calendar & mode, whose tile already says "Working hours". */}
+        {activeGroup === 'kalender' && <WorkingHoursSection />}
 
         {/* Kalender */}
         {activeGroup === 'kalender' && (
@@ -1848,12 +1775,24 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            <div className="grid grid-cols-2 gap-3 max-w-xl">
+            {/* H: Navy, Foam, Lagoon and Light, each with a small preview; a pick applies at once. */}
+            <div className="grid grid-cols-2 gap-3 max-w-3xl sm:grid-cols-4" data-theme-main>
               {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
               ))}
             </div>
+            {(isOwner || orgAdmin) && (
+              <div className="mt-4 max-w-xl" data-clinic-theme>
+                <label className="text-sm font-semibold text-ink" htmlFor="clinic-theme">{t('settingsPage.clinicTheme')}</label>
+                <p className="settings-help">{t('settingsPage.clinicThemeHelp')}</p>
+                <select id="clinic-theme" className="input mt-1 w-auto" value={settings.kliinikuTeema ?? ''}
+                  onChange={e => setKliinikuTeema(isThemeKey(e.target.value) ? e.target.value : undefined)}>
+                  <option value="">{t('settingsPage.clinicThemeWivo')}</option>
+                  {THEMES.filter(theme => theme.key !== 'oma').map(theme => <option key={theme.key} value={theme.key}>{theme.label}</option>)}
+                </select>
+              </div>
+            )}
             <details className="mt-4 border-t border-ink-faint/15 pt-3" open={!MAIN_THEMES.includes(settings.teema)}>
               <summary className="cursor-pointer text-sm font-semibold text-ink min-h-[40px] flex items-center">
                 {t('settingsPage.moreThemes')}
@@ -2070,22 +2009,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Machine list */}
           {activeGroup === 'masinad' && (
           <section>
-            <div className="flex items-center gap-2 mb-1">
-              <Cpu size={14} className="text-accent" />
-              <h3 className="text-sm font-semibold text-ink">{t('settingsPage.machines')}</h3>
-            </div>
             <p className="text-xs text-ink-faint mb-3">
               {t('settingsPage.theseButtonsSitUnderTheMachine')}
             </p>
-            <OptionListEditor
-              items={settings.masinad}
-              placeholder={t('settingsPage.eGPro95S')}
-              emptyHint={t('settingsPage.noMachinesTheJobFormShows')}
-              onAdd={v => addOption('masinad', v)}
-              onRemove={v => removeOption('masinad', v)}
-              onRename={(a, b) => renameOption('masinad', a, b)}
-              onReset={() => resetOptions('masinad')}
-            />
+            {/* One list with Settings -> Case setup (2.4.3): the same card, the same entries. */}
+            <MachinesListCard canEdit={canEditClinic} note={t('caseLists.sameAsCaseSetup')} />
           </section>
           )}
 
@@ -2134,22 +2062,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           {/* Materials */}
           {activeGroup === 'valikud' && (
           <section>
-            <div className="flex items-center gap-2 mb-1">
-              <ListChecks size={14} className="text-accent" />
-              <h3 className="text-sm font-semibold text-ink">{t('settingsPage.materials')}</h3>
-            </div>
             <p className="text-xs text-ink-faint mb-3">
               {t('settingsPage.buttonsOnTheJobAndRevision')}
             </p>
-            <OptionListEditor
-              items={settings.materjalid}
-              placeholder={t('settingsPage.eGZirconiaA2')}
-              emptyHint={t('settingsPage.noMaterialsYouCanStillType')}
-              onAdd={v => addOption('materjalid', v)}
-              onRemove={v => removeOption('materjalid', v)}
-              onRename={(a, b) => renameOption('materjalid', a, b)}
-              onReset={() => resetOptions('materjalid')}
-            />
+            {/* One list with Settings -> Case setup (2.4.3): the same card, the same entries; the prices and stock read it. */}
+            <MaterialsListCard canEdit={canEditClinic} note={t('caseLists.sameAsCaseSetup')} />
           </section>
           )}
 
@@ -2776,6 +2693,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               <WorkflowTemplatesSection part="templates" />
             </SectionCard>
 
+            {/* Which workflow each work type follows, picked by itself in Add Job (2.5.0; was in Case setup). */}
+            <WorkflowsCard canEdit={canEditClinic} />
+
             <SectionCard
               step={3}
               title={t('workflow.defaultsTitle')}
@@ -2784,6 +2704,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             >
               <WorkflowTemplatesSection part="defaults" />
             </SectionCard>
+
+            {/* Free steps (sql/213): taken at once, or with the owner's OK. */}
+            <StepTakingCard canEdit={canEditClinic} />
 
             <SectionCard
               step={4}

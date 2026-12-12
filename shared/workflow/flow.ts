@@ -16,7 +16,10 @@
 /** One step of one item: who does it, whether it is skipped, and an optional group set by hand. */
 export interface ItemStep {
   key: string
+  /** Its doer: one person at most (sql/212). */
   people: string[]
+  /** Who may do it (the template's people): the doer is one of them, or nobody yet. */
+  candidates?: string[]
   skipped?: boolean
   /**
    * Items with the same step and the same group form one node ("Do
@@ -24,6 +27,14 @@ export interface ItemStep {
    * for the step: the flow is split by item until steps are put together.
    */
   group?: string | null
+  /**
+   * The step's due date (sql/190), ISO. Absent: none known (the job page
+   * keeps what is saved). Edit flow carries the saved one; Add Job only one
+   * set by hand.
+   */
+  due?: string | null
+  /** The due date was set by hand: a proposal never replaces it, and it stays when the job's due date moves. */
+  dueManual?: boolean
 }
 
 /** One item's steps, with what they were made from. */
@@ -50,6 +61,8 @@ export interface FlowNode {
   /** The items it covers, in the case's order. */
   itemIds: string[]
   people: string[]
+  /** Who may do it (sql/212), when known: Add Job, from the template. */
+  candidates?: string[]
   skipped: boolean
   position: number
   /** The `job_stage` row it is (the job page), or none yet (Add Job). */
@@ -60,6 +73,10 @@ export interface FlowNode {
   startedBy?: string | null
   /** Set by hand: kept on a rebuild. */
   group?: string | null
+  /** The step's due date (sql/190), ISO; null: none; absent: not known here. */
+  dueAt?: string | null
+  /** Set by hand (not proposed from the job's due date). */
+  dueManual?: boolean
 }
 
 export type NodeState = 'done' | 'now' | 'waiting' | 'skipped'
@@ -122,22 +139,25 @@ export function buildFlow(steps: FlowSteps, itemOrder: readonly string[], stageO
   const keys = orderKeys(ids.map(id => steps[id].steps.map(s => s.key)), stageOrder)
   const nodes: FlowNode[] = []
   for (const key of keys) {
-    const groups = new Map<string, { itemIds: string[]; step: ItemStep }>()
+    const groups = new Map<string, { itemIds: string[]; step: ItemStep; candidates: Set<string> }>()
     for (const id of ids) {
       const s = steps[id].steps.find(x => x.key === key)
       if (!s) continue
       const g = groupOf(s, id)
       const at = groups.get(g)
-      if (at) at.itemIds.push(id)
-      else groups.set(g, { itemIds: [id], step: s })
+      if (at) { at.itemIds.push(id); for (const c of s.candidates ?? []) at.candidates.add(c) }
+      else groups.set(g, { itemIds: [id], step: s, candidates: new Set(s.candidates ?? []) })
     }
-    for (const { itemIds, step } of groups.values()) {
+    for (const { itemIds, step, candidates } of groups.values()) {
       // A saved node keeps its row's id; a new one is named by its step and items.
       const rowId = step.group && !step.group.startsWith('~') ? step.group : null
       nodes.push({
         id: rowId ?? `${key}@${itemIds.join('+')}`,
         stageKey: key, itemIds, people: [...step.people], skipped: !!step.skipped,
+        ...(candidates.size ? { candidates: [...candidates] } : {}),
         position: nodes.length, rowId, group: step.group ?? null,
+        ...('due' in step ? { dueAt: step.due ?? null } : {}),
+        ...(step.dueManual ? { dueManual: true } : {}),
       })
     }
   }
@@ -173,6 +193,8 @@ export function rebaseItem(itemId: string, old: ItemFlow, type: string, defaults
       steps.splice(pos, 0, { ...s, people: [...s.people] })
       return
     }
+    // A due date set by hand stays with its step (sql/190); it is never an edit a rebuild could lose.
+    if (s.dueManual && at) { at.due = s.due ?? null; at.dueManual = true }
     const people = !sameSet(s.people, b.people)
     const skip = !!s.skipped !== !!b.skipped
     const group = (s.group ?? null) !== (b.group ?? null) && !!s.group
@@ -256,22 +278,35 @@ function onItems(steps: FlowSteps, node: Pick<FlowNode, 'stageKey' | 'itemIds'>,
   return out
 }
 
-/** Who does this node. Nodes are put together only by hand (mergeNodes): the same people alone do not join them. */
+/**
+ * Who does this node: one person at most (sql/212), the last one given; none
+ * leaves it open. Nodes are put together only by hand (mergeNodes): the same
+ * people alone do not join them.
+ */
 export const setNodePeople = (steps: FlowSteps, node: FlowNode, people: readonly string[]): FlowSteps =>
-  onItems(steps, node, s => ({ ...s, people: [...new Set(people)] }))
+  onItems(steps, node, s => ({ ...s, people: people.length ? [people[people.length - 1]] : [] }))
 
 export const setNodeSkipped = (steps: FlowSteps, node: FlowNode, skipped: boolean): FlowSteps =>
   onItems(steps, node, s => ({ ...s, skipped }))
 
-/** A step after this node, on each of its items that does not have it yet, with these people. */
+/**
+ * A node's due date set by hand (`manual`), or given back to the proposal
+ * (`manual` false: the date is the proposal's until the next proposal).
+ */
+export const setNodeDue = (steps: FlowSteps, node: FlowNode, due: string | null, manual: boolean): FlowSteps =>
+  onItems(steps, node, s => ({ ...s, due, dueManual: manual && !!due }))
+
+/** A step after this node, on each of its items that does not have it yet: these people may do it, its doer only when there is one (sql/212). */
 export function addStepAfter(steps: FlowSteps, node: FlowNode, key: string, people: readonly string[]): FlowSteps {
+  const possible = [...new Set(people)]
+  const doer = possible.length === 1 ? possible : []
   const out: FlowSteps = { ...steps }
   for (const id of node.itemIds) {
     const f = out[id]
     if (!f || f.steps.some(s => s.key === key)) continue
     const at = f.steps.findIndex(s => s.key === node.stageKey)
     const list = [...f.steps]
-    list.splice(at + 1, 0, { key, people: [...people] })
+    list.splice(at + 1, 0, { key, people: [...doer], ...(possible.length > 1 ? { candidates: [...possible] } : {}) })
     out[id] = { ...f, steps: list }
   }
   return out
@@ -286,7 +321,10 @@ export function mergeNodes(steps: FlowSteps, node: FlowNode, other: FlowNode): F
   if (node.stageKey !== other.stageKey || node.id === other.id) return steps
   const g = node.rowId ?? newGroup()
   const both = { stageKey: node.stageKey, itemIds: [...node.itemIds, ...other.itemIds] }
-  return onItems(steps, both, s => ({ ...s, group: g, people: [...node.people], skipped: node.skipped }))
+  return onItems(steps, both, s => ({
+    ...s, group: g, people: [...node.people], skipped: node.skipped,
+    ...('dueAt' in node ? { due: node.dueAt ?? null, dueManual: !!node.dueManual } : {}),
+  }))
 }
 
 /** "Split": one node per item, as a step is by default. The first item keeps a saved node's row. */
@@ -323,6 +361,9 @@ export interface FlowRow {
   doneBy?: string | null
   startedAt?: string | null
   startedBy?: string | null
+  /** sql/190; absent on a database without it. */
+  dueAt?: string | null
+  dueManual?: boolean
 }
 
 /** Does any row say which items it covers? Then the job runs as a flow (sql/159). */
@@ -335,6 +376,8 @@ export function nodesFromRows(rows: readonly FlowRow[], itemOrder: readonly stri
     itemIds: r.itemIds ? itemOrder.filter(id => r.itemIds!.includes(id)).concat(r.itemIds.filter(id => !itemOrder.includes(id))) : [...itemOrder],
     people: [...r.people], skipped: r.skipped, doneAt: r.doneAt, doneBy: r.doneBy ?? null,
     startedAt: r.startedAt ?? null, startedBy: r.startedBy ?? null, group: r.id,
+    ...(r.dueAt !== undefined ? { dueAt: r.dueAt } : {}),
+    ...(r.dueManual ? { dueManual: true } : {}),
   }))
 }
 
@@ -349,7 +392,11 @@ export function stepsFromNodes(nodes: readonly FlowNode[], items: readonly { id:
     for (const id of n.itemIds) {
       const f = out[id]
       if (!f || f.steps.some(s => s.key === n.stageKey)) continue
-      f.steps.push({ key: n.stageKey, people: [...n.people], skipped: n.skipped, group: n.rowId ?? n.group ?? null })
+      f.steps.push({
+        key: n.stageKey, people: [...n.people], skipped: n.skipped, group: n.rowId ?? n.group ?? null,
+        ...(n.dueAt !== undefined ? { due: n.dueAt } : {}),
+        ...(n.dueManual ? { dueManual: true } : {}),
+      })
     }
   }
   return out
@@ -367,19 +414,30 @@ export function withProgress(built: readonly FlowNode[], saved: readonly FlowNod
   })
 }
 
-/** What `create_job` (third argument) and `save_job_flow` take: the nodes in order. */
+/**
+ * What `create_job` (third argument) and `save_job_flow` take: the nodes in
+ * order. `due_at` / `due_manual` (sql/190) only for a node whose date is
+ * known here: a node sent without them keeps its saved date (a database
+ * before sql/190 reads neither).
+ */
 export interface FlowNodePayload {
   id?: string
   stage_key: string
   items: string[]
   people: string[]
+  /** Who may do it (sql/212): kept as the step's possible people. */
+  candidates?: string[]
   skipped: boolean
+  due_at?: string | null
+  due_manual?: boolean
 }
 
 export const flowPayload = (nodes: readonly FlowNode[]): FlowNodePayload[] =>
   [...nodes].sort((a, b) => a.position - b.position).map(n => ({
     ...(n.rowId ? { id: n.rowId } : {}),
     stage_key: n.stageKey, items: [...n.itemIds], people: [...n.people], skipped: n.skipped,
+    ...(n.candidates?.length ? { candidates: [...n.candidates] } : {}),
+    ...(n.dueAt !== undefined ? { due_at: n.dueAt, due_manual: !!n.dueManual && !!n.dueAt } : {}),
   }))
 
 // ─── Progress ───────────────────────────────────────────────────────────────

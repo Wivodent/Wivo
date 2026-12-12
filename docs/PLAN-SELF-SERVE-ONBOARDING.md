@@ -1,6 +1,11 @@
 # Self-serve onboarding: from wivodent.com to a working Wivo, without Kevin
 
-**Status: plan, with Kevin's decisions of 2026-12-02 (§17). Nothing is built.**
+**Status: plan, with Kevin's decisions of 2026-12-02 (§17). Built on
+`testing`, not yet released (docs/BUILD-LOG.md): build steps 1 and 2 (§13);
+step 3's database packages, first install and project-made secrets; step 4's
+code side; and the owner claim with the organisation row of §6.3 step 6
+(§6.5, sql/173). Not built: Settings → E-mail (§9), Dentiks's move (step 5),
+`provision-clinic` (step 7) and the platform (steps 9 on).**
 What is still open is listed at the end of §17. Where this plan changes an
 earlier rule or decision, §2 says how it was resolved.
 
@@ -651,6 +656,30 @@ passes through any e-mail, and Wivo never sets a password.
 **Why the code is safe enough:** the worker could in theory use it first. The
 buyer's claim would then fail with "This clinic already has an owner", and
 their own audit log would show when. One use, 14 days.
+
+**Built (2026-12-02, docs/BUILD-LOG.md step 4; sql/173, written, not
+applied):**
+- `wivo-update` `setup_clinic` (the setup secret only): the organisation row
+  with the id the provisioning side chose and no owner, the instance claimed
+  for it, the code's SHA-256, and the setup in the clinic's audit log. A
+  separate action after `first_install`, not inside its transaction; a retry
+  for the same organisation changes nothing.
+- `claim_status` and `claim` (before sign-in, through the Edge Function only:
+  **no database function is anon-callable**, docs/OPEN-QUESTIONS.md 8). The
+  database decides (state, lock, 14 days, the hash compared as digests of
+  digests); the account is made with Auth's admin API inside the transaction
+  that holds the claim's lock, and removed again if the owner cannot be
+  recorded. Every attempt is in the audit log, with no password, code, hash
+  or address.
+- The tool for Step 0 until `provision-clinic` exists:
+  `npm run setup-clinic` (scripts/setup-clinic.mjs), which makes the code with
+  a crypto RNG, sends only its hash and prints the code once.
+- The desktop: after "Connect Wivo to your clinic", "Create the owner
+  account" while the clinic can be claimed; then the sign-in and the
+  authenticator at once (MfaGate). Not on the web app.
+- Step 5 above (the lost code) stays documentation, and the first-clinic flow
+  makes a new organisation rather than attaching to this one
+  (docs/OPEN-QUESTIONS.md 9).
 
 ---
 

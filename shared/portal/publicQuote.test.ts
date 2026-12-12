@@ -82,6 +82,39 @@ describe('the public DTO never carries margin', () => {
 
 // ─── Price ───────────────────────────────────────────────────────────────────
 
+// The treatment plan part (docs/PLAN-TREATMENT-PLAN.md 5.1, sql/174) is the
+// clinic's own working data: prices per material, partners and their days, the
+// steps' kinds. None of it may reach the website, so the website's catalogue
+// with a fully filled plan part is EXACTLY what it was without one.
+describe('the treatment plan part never reaches the website', () => {
+  const SENTINEL = 'PLAN_SENTINEL_d41d8c'
+  const withPlan = (s: PublicService): PublicService => ({
+    ...s,
+    samm: s.samm.map((x, i) => ({ ...x, liik: 'surgery', ootabLaborit: true, arveldab: i === 0 })),
+    raviplaan: {
+      pakutav: true, kind: 'tooth', marks: 'implant', restoration: 'implant_crown', workType: SENTINEL, hind: 987654,
+      nimed: { en: SENTINEL, et: SENTINEL, ru: SENTINEL, lv: SENTINEL },
+      materjalid: [{ key: SENTINEL, nimi: SENTINEL, nimed: { lv: SENTINEL }, hind: 876543, teeb: 'partner', partnerOrg: SENTINEL, laboriPaevad: 77, lisaPaevad: 44, toon: true, arhiivis: false }],
+    },
+  })
+
+  // The service editor's ONE price (Kevin, 2026-12-04): the website's "from X" is worked out from it, so
+  // the price is the one thing that crosses; everything else in the plan part stays inside.
+  it('returns the same catalogue with and without it, but for the price worked out from the one price', () => {
+    const plain = [service(), service({ id: 'kroon', nimi: 'Kroon', jarjekord: 2 })]
+    const strip = (c: ReturnType<typeof toPublicCatalogue>) => ({ ...c, services: c.services.map(({ hind: _h, ...x }) => x) })
+    expect(strip(toPublicCatalogue(plain.map(withPlan), CLINIC))).toEqual(strip(toPublicCatalogue(plain, CLINIC)))
+    expect(toPublicCatalogue(plain.map(withPlan), CLINIC).services[0].hind.tekst).toBe('alates 876 543 € / hammas')
+  })
+
+  it('carries none of its values or names', () => {
+    const json = JSON.stringify(toPublicCatalogue([withPlan(service())], CLINIC))
+    for (const bad of [SENTINEL, 'raviplaan', 'materjalid', 'partnerOrg', 'laboriPaevad', 'lisaPaevad', '"77"', '"44"', 'liik', 'ootabLaborit', 'arveldab', 'surgery', 'tasuProtsent', 'partnerilt', 'tyyp']) {
+      expect(json).not.toContain(bad)
+    }
+  })
+})
+
 describe('publicPriceRange', () => {
   it('formats a range once, so no caller formats money itself', () => {
     expect(publicPriceRange(service()).tekst).toBe('1200–1900 €')

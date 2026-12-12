@@ -37,10 +37,12 @@ import { autoUpdater } from 'electron-updater'
 import { appendFileSync, readFileSync, writeFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import type { UpdateInfo, UpdateState, UpdaterSplashState } from '../types/update'
-import { BUILD, CLINIC_SOURCE, SOURCES, feedUrlFor, releaseCheckDeps, verifyDownloadedApp } from './releaseCheck'
-import { PINNED_ROOTS, limitedFetcher } from '../../shared/release/release'
+import { BUILD, CLINIC_SOURCE, SOURCES, feedUrlFor, floorFileFor, releaseCheckDeps, verifyDownloadedApp } from './releaseCheck'
+import { PINNED_ROOTS, desktopChannel, limitedFetcher, type Channel } from '../../shared/release/release'
 import { checkDeliveredLicence } from './licenceDelivery'
+import { licensedBoot } from './license'
 import { checkReleaseMinimum, isBelow, storedMinimum, type MinimumStatus } from './releaseMinimum'
+import { confirmDatabase, isSchemaName, mustWait, stagedMarker, stagedState, type StagedUpdate } from './databaseWait'
 
 /**
  * Test mode (`npm run dev:test`) never checks, downloads or installs a
@@ -86,13 +88,10 @@ function log(level: string, ...args: unknown[]): void {
  * That one is marked `@private`, carries no version (only a filename and a
  * hash), and survives a completed install — so it cannot tell "staged" from
  * "already applied". This one can, and it carries the attempt counter that
- * stops a broken release relaunching forever.
+ * stops a broken release relaunching forever. Its `schema` and `databaseReady`
+ * keep an update that needs a newer database staged until the database has
+ * it (databaseWait.ts).
  */
-interface StagedUpdate {
-  version: string
-  stagedAt: string
-  attempts: number
-}
 
 const markerPath = (): string => join(app.getPath('userData'), 'update-state.json')
 
@@ -104,6 +103,7 @@ function readMarker(): StagedUpdate | null {
       version: raw.version,
       stagedAt: typeof raw.stagedAt === 'string' ? raw.stagedAt : '',
       attempts: Number.isFinite(raw.attempts) ? Number(raw.attempts) : 0,
+      ...(isSchemaName(raw.schema) ? { schema: raw.schema, databaseReady: raw.databaseReady === true } : {}),
     }
   } catch {
     return null
@@ -216,7 +216,45 @@ function closeSplash(): void {
 }
 
 // ── Shared wiring ────────────────────────────────────────────────────────────
-let configuredOnce = false
+/**
+ * This desktop's channel: the licence's (stable or beta) for the shared build,
+ * read at every check so a new licence moves it; `stable` for every other
+ * build (shared/release desktopChannel).
+ */
+function channel(): Channel {
+  try {
+    return desktopChannel(BUILD, licensedBoot().channel)
+  } catch {
+    return 'stable'
+  }
+}
+
+const floorPath = (c: Channel): string => join(app.getPath('userData'), floorFileFor(c))
+
+/** The feed electron-updater was last pointed at (null: package.json's own). */
+let pointedAt: string | null = null
+
+/**
+ * Point electron-updater at this build's feed for the current channel. A
+ * clinic's own installer reads its own release, never main's GitHub
+ * releases (docs/RELEASE.md); the shared build reads updates.wivodent.com on
+ * its licence's channel. Set here as well as in its app-update.yml, so the
+ * build id alone decides.
+ */
+function pointFeed(): void {
+  const feed = feedUrlFor(BUILD, CLINIC_SOURCE, channel())
+  if (!feed || feed === pointedAt) return
+  autoUpdater.setFeedURL({ provider: 'generic', url: feed })
+  log('INFO', `build ${BUILD}: updates from ${feed}`)
+  pointedAt = feed
+}
+
+/** Every check goes through here, so the feed follows the licence's channel. */
+function checkNow(): ReturnType<typeof autoUpdater.checkForUpdates> {
+  pointFeed()
+  return autoUpdater.checkForUpdates()
+}
+
 /** When the feed last answered, for Settings (null: not yet this session). */
 let lastCheckedAt: string | null = null
 
@@ -234,15 +272,7 @@ function configure(): void {
     error: (...a: unknown[]) => log('ERROR', ...a),
     debug: (...a: unknown[]) => log('DEBUG', ...a),
   } as never
-  // A clinic's own installer reads its own release, never main's
-  // GitHub releases (docs/RELEASE.md). Set here as well as in its
-  // app-update.yml, so the build id alone decides.
-  const feed = feedUrlFor(BUILD, CLINIC_SOURCE)
-  if (feed) {
-    autoUpdater.setFeedURL({ provider: 'generic', url: feed })
-    if (!configuredOnce) log('INFO', `build ${BUILD}: updates from ${feed}`)
-  }
-  configuredOnce = true
+  pointFeed()
   // Lets a non-packaged run talk to a feed, for testing. Off unless asked.
   if (process.env['WIVO_UPDATER_DEV'] === '1') {
     autoUpdater.forceDevUpdateConfig = true
@@ -256,23 +286,24 @@ function configure(): void {
  * on the version it has, and the log says why. Before the root keys are
  * pinned there is nothing to check against, and it installs as before.
  */
-async function signedByWivo(file: string | undefined, version: string): Promise<boolean> {
+async function signedByWivo(file: string | undefined, version: string): Promise<{ ok: true; schema?: string } | { ok: false }> {
   if (!file) {
     log('ERROR', `${version}: no downloaded file to check`)
-    return false
+    return { ok: false }
   }
   try {
-    const r = await verifyDownloadedApp(file, version, releaseCheckDeps(join(app.getPath('userData'), 'release-floor.json'), app.getVersion()))
+    const c = channel()
+    const r = await verifyDownloadedApp(file, version, releaseCheckDeps(floorPath(c), app.getVersion(), c))
     if (r.ok) {
       log('INFO', r.checked ? `${version}: Wivo's signature checks out (build ${BUILD})` : `${version}: not checked, no root keys pinned yet`)
-      if (r.ok && r.schema) log('INFO', `${version} expects the database at ${r.schema}`)
-      return true
+      if (r.schema) log('INFO', `${version} expects the database at ${r.schema}`)
+      return { ok: true, ...(r.schema ? { schema: r.schema } : {}) }
     }
     log('ERROR', `${version}: refused, not Wivo's signed release (${r.reason})`)
-    return false
+    return { ok: false }
   } catch (err) {
     log('ERROR', `${version}: the signature check failed`, err)
-    return false
+    return { ok: false }
   }
 }
 
@@ -311,6 +342,14 @@ export async function installPendingAtLaunch(): Promise<boolean> {
     return false
   }
 
+  // Its database first (databaseWait.ts): not installed, not counted as an
+  // attempt, and the app opens on the version it has.
+  if (mustWait(marker)) {
+    log('INFO', `${marker.version} waits for the database update (${marker.schema})`)
+    lastState = stagedState(marker)
+    return false
+  }
+
   // Written BEFORE the attempt, which is what makes a crash-looping release
   // limit itself: three launches and the marker is abandoned.
   if (marker.attempts >= 3) {
@@ -346,9 +385,18 @@ function runInstall(from: string, to: string): Promise<boolean> {
     const onDownloaded = async (info: { downloadedFile?: string }): Promise<void> => {
       // Checked again here, not only when it was staged: the file sat on disk
       // between two sessions.
-      if (!(await signedByWivo(info.downloadedFile, to))) {
+      const signed = await signedByWivo(info.downloadedFile, to)
+      if (!signed.ok) {
         clearMarker()
         lastState = UNSIGNED
+        finish(false)
+        return
+      }
+      // The statement may name a newer database than the one confirmed for the marker.
+      const staged = readMarker()
+      if (signed.schema && isSchemaName(signed.schema) && !(staged?.schema === signed.schema && staged.databaseReady === true)) {
+        log('INFO', `${to} waits for the database update (${signed.schema})`)
+        lastState = { stage: 'waitingDatabase', version: to, schema: signed.schema }
         finish(false)
         return
       }
@@ -410,7 +458,7 @@ function runInstall(from: string, to: string): Promise<boolean> {
     // autoDownload off for THIS path: we want to drive the download ourselves
     // so the progress guard above can abandon it.
     autoUpdater.autoDownload = false
-    withTimeout(autoUpdater.checkForUpdates(), CHECK_MS, 'check')
+    withTimeout(checkNow(), CHECK_MS, 'check')
       .then(result => {
         if (!result || !result.isUpdateAvailable) {
           log('INFO', 'nothing to install at launch')
@@ -465,8 +513,8 @@ function checkMinimum(): void {
   if (TEST_MODE) return
   const before = minimumStatus()
   void checkReleaseMinimum({
-    pinned: PINNED_ROOTS, sources: SOURCES, fetch: limitedFetcher(fetch), channel: 'stable', build: BUILD,
-    statePath: minimumPath(), floorPath: join(app.getPath('userData'), 'release-floor.json'), now: () => new Date(),
+    pinned: PINNED_ROOTS, sources: SOURCES, fetch: limitedFetcher(fetch), channel: channel(), build: BUILD,
+    statePath: minimumPath(), floorPath: floorPath(channel()), now: () => new Date(),
   }).then(r => {
     if ('refused' in r) {
       if (r.refused !== 'not_pinned' && r.refused !== 'no_source' && r.refused !== minimumLogged) {
@@ -483,7 +531,7 @@ function checkMinimum(): void {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('wivo:release-minimum', now)
     }
     if (now.below && !before.below && autoUpdater.isUpdaterActive() && lastState.stage !== 'ready') {
-      void autoUpdater.checkForUpdates().catch(() => {})
+      void checkNow().catch(() => {})
     }
   }).catch(err => log('ERROR', 'minimum version check failed', err))
 }
@@ -523,7 +571,8 @@ export function wireUpdater(): void {
   )
   autoUpdater.on('update-downloaded', info => void (async () => {
     // Staged only once Wivo's signature checks out (releaseCheck.ts).
-    if (!(await signedByWivo(info.downloadedFile, info.version))) {
+    const signed = await signedByWivo(info.downloadedFile, info.version)
+    if (!signed.ok) {
       clearMarker()
       pushState(UNSIGNED)
       return
@@ -531,8 +580,11 @@ export function wireUpdater(): void {
     log('INFO', `staged ${info.version}`)
     // attempts resets to 0: a NEWER update replacing an older staged one gets
     // its own three tries, and electron-updater has already wiped the old file.
-    writeMarker({ version: info.version, stagedAt: new Date().toISOString(), attempts: 0 })
-    pushState({ stage: 'ready', version: info.version })
+    // A release that needs a newer database waits for it (databaseWait.ts).
+    const marker = stagedMarker(readMarker(), info.version, signed.schema, new Date())
+    writeMarker(marker)
+    if (mustWait(marker)) log('INFO', `${info.version} waits for the database update (${marker.schema})`)
+    pushState(stagedState(marker))
   })())
   autoUpdater.on('error', err => {
     log('ERROR', 'updater error', err)
@@ -542,8 +594,8 @@ export function wireUpdater(): void {
       : { stage: 'failed', code: 'downloadFailed', message: 'The update could not be downloaded.' })
   })
 
-  setTimeout(() => void autoUpdater.checkForUpdates().catch(() => {}), FIRST_CHECK_MS)
-  setInterval(() => void autoUpdater.checkForUpdates().catch(() => {}), EVERY_MS)
+  setTimeout(() => void checkNow().catch(() => {}), FIRST_CHECK_MS)
+  setInterval(() => void checkNow().catch(() => {}), EVERY_MS)
 }
 
 // ── IPC ──────────────────────────────────────────────────────────────────────
@@ -559,7 +611,7 @@ export function registerUpdaterIpc(): void {
   // Settings → Updates: where this installer's updates come from, and whether
   // they must be Wivo's signed releases. Public facts only.
   ipcMain.handle('wivo:update-info', (): UpdateInfo => {
-    const feed = feedUrlFor(BUILD, CLINIC_SOURCE)
+    const feed = feedUrlFor(BUILD, CLINIC_SOURCE, channel())
     return {
       build: BUILD,
       source: feed ? new URL(feed).host + new URL(feed).pathname.replace(/\/releases\/download\/stable$/, '') : null,
@@ -569,7 +621,18 @@ export function registerUpdaterIpc(): void {
     }
   })
 
-  // 'ready' is reached only after Wivo's signature checked out when it was staged.
+  // The renderer asked the clinic's database (ledger_has, sql/170): it has the
+  // migration the staged update waits for, or it is not set up for database updates.
+  ipcMain.handle('wivo:database-ready', (_e, schema: unknown) => {
+    const next = confirmDatabase(readMarker(), schema)
+    if (!next) return
+    writeMarker(next)
+    log('INFO', `the database has ${next.schema}: ${next.version} may install`)
+    if (lastState.stage === 'waitingDatabase' && lastState.version === next.version) pushState(stagedState(next))
+  })
+
+  // 'ready' is reached only after Wivo's signature checked out when it was staged,
+  // and, for a release that needs a newer database, once the database has it.
   ipcMain.handle('wivo:install-now', () => {
     if (TEST_MODE || !autoUpdater.isUpdaterActive() || lastState.stage !== 'ready') return
     installing = true
@@ -593,7 +656,7 @@ export function registerUpdaterIpc(): void {
       return
     }
     try {
-      await autoUpdater.checkForUpdates()
+      await checkNow()
     } catch (err) {
       log('WARN', 'manual check failed', err)
       pushState({ stage: 'failed', code: 'checkFailed', message: 'The update check failed.' })

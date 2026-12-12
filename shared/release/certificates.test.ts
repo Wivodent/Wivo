@@ -81,8 +81,8 @@ describe("root A's certificates", () => {
 })
 
 describe('the licence keys', () => {
-  it('src/main/license.ts trusts the licence keys on C and D, and each is named by its SHA-256', () => {
-    const source = readFileSync(join(__dirname, '../../src/main/license.ts'), 'utf8')
+  it('shared/license/keys.ts (the desktop and the web app) trusts the licence keys on C and D, and each is named by its SHA-256', () => {
+    const source = readFileSync(join(__dirname, '../license/keys.ts'), 'utf8')
     const keys = [...source.matchAll(/'([0-9a-f]{64})', \/\/ (licence-[CD]-[0-9a-f]{8})/g)]
     expect(keys.map(k => k[2])).toEqual(['licence-C-217c4193', 'licence-D-b61d3095'])
     for (const [, hex, id] of keys) {

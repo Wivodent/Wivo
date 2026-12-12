@@ -14,6 +14,8 @@ interface JobTimelineProps {
   finishedAt?: string | null
   /** A revision is on screen: it has no stages of its own, so the plain pipeline is shown. */
   isRevision?: boolean
+  /** Edit job's "Edit flow": each new number opens Edit flow on the steps (JobSteps). */
+  openEditFlow?: number
 }
 
 /**
@@ -24,7 +26,7 @@ interface JobTimelineProps {
  * Stage order comes from the user's own pipeline (Seaded → Töövoog), so a custom
  * or reordered pipeline is reflected here without changes.
  */
-export function JobTimeline({ job, status, finishedAt: finishedAtProp, isRevision = false }: JobTimelineProps) {
+export function JobTimeline({ job, status, finishedAt: finishedAtProp, isRevision = false, openEditFlow = 0 }: JobTimelineProps) {
   const { stages, doneStageKey } = usePipeline()
   const { data: jobStages = [] } = useJobStages(job.id)
 
@@ -43,7 +45,7 @@ export function JobTimeline({ job, status, finishedAt: finishedAtProp, isRevisio
   if (jobStages.length > 0 && !isRevision) {
     return (
       <div className="mx-5 mt-4 px-5 py-4 bg-bg-card rounded-xl flex-shrink-0">
-        <JobSteps job={job} />
+        <JobSteps job={job} openEdit={openEditFlow} />
       </div>
     )
   }

@@ -22,12 +22,15 @@ In the database, `has_perm_or_admin(perm)` means `has_perm(perm)` (an owner has 
 | `payroll.manage` | everyone's pay: rates, hours, payouts and pay and tax settings; the costs on a job; material costs | yes; pay and tax settings **since 117**. Owners always; admins only with this permission (Kevin, 2026-11-04: one rule for all pay data) |
 | `stock.read` / `stock.write` | stock | yes |
 | `patients.*`, `visits.*` | patients and calendar | patients: writing |
+| `patients.health` **(new, 179)** | the patient's health notes (GDPR Art. 9): treatment notes, allergies, material and shade preferences, occlusion, TMJ, and "Last checked by … on …" with "Mark checked". Writing them also needs `patients.write`. Without it the card shows "Health notes are shown only to people with the permission Health notes", and the access copy says they are left out | **yes, since 179** (`patient_health`); owners and admins always; the doctor preset. sql/179 gave it to every doctor (by `org_role`, or grants exactly the doctor preset); a technician, assistant or secretary with `patients.read` **loses** the notes. sql/maintenance/check-patient-health-access.sql lists who keeps and who loses them, before 179 |
 | `visits.write` | booking requests: reading, adding, changing, deleting; Requests in the menu | **yes, since 116**; owners and admins always |
-| `stats.read` | Statistics in the menu | app only |
+| `stats.read` | Statistics in the menu; Reports -> Step times (sql/185 `step_durations`, `waiting_steps`): the lab's step durations. Who did a step, which job, and the ready-date estimate (sql/186) only for owners and admins | **database since 185** (`has_perm_or_admin`); owners and admins always (before 185: app only, owners only) |
 | `settings.read`, `pipeline.write` | (barely used) | – |
 | `files.write` **(new, 123)** | adds files to a job the person is on a stage of (plan 3, §7.3: IT on intake), without `jobs.write`. Not a new version of a file, not deleting, not editing the job | **yes, since 123**; owners always; nobody else by default |
 | `updates.install` **(new, 119)** | approves this clinic's Wivo updates, each time with a fresh authenticator code; the update status, and the warning when the list of updates can't be refreshed (docs/ARCHITECTURE-INSTANCES.md 5b, 5g). Shown in Team only in a clinic's own project | **yes, since 119**; owners always; **admins only with this permission**; not taken away by an expired licence, so a security fix still installs |
 | `network.orders` **(new, 163)** | sees, accepts, quotes, prices, rejects and answers Wivo Network orders (the Orders page, the order's conversation on a job). Mark as sent stays on `jobs.write` | **yes, since 163**; owners and admins always; the secretary preset; technicians and doctors only when granted. sql/163 gave it to everyone whose grants were exactly the secretary preset; sql/maintenance/check-network-case-orders.sql lists who lost access |
+| `treatment_plans.read` **(new, 174)** | a patient's treatment plans: their items, teeth, prices, versions and snapshots; the patient price list through `patient_price_list()` (without the internal notes, which only owners and admins read). Health data. In the licence module `treatment_plans` (docs/PLAN-TREATMENT-PLAN.md 5.8) | **yes, since 174/175**; owners and admins always; the doctor and secretary presets. sql/174 gave it to every doctor (by `org_role`, or grants exactly the doctor preset) and to every member whose grants are exactly the secretary preset; sql/maintenance/check-patient-price-list.sql lists who has it |
+| `treatment_plans.write` **(new, 174)** | make and change draft plans, options and items; present a plan (release 2); accept with a fresh code (release 3). A draft can be deleted, a presented plan can't; an accepted plan never changes | **yes, since 174/175**; owners and admins always; the doctor preset. sql/174 gave it to every doctor as above. Technicians and secretaries only when granted |
 
 Own jobs and own pay need no permission: the database returns a person's own jobs and their own rates, hours and payouts.
 
@@ -57,7 +60,7 @@ What each default role sees in the menu:
 |---|---|
 | Owner | everything |
 | Technician with the defaults (`jobs.write`, `stock.read`, `stock.write`) | Overview, Jobs, Table, Payroll, Stock (own jobs only) |
-| Organisation admin with the technician defaults | the technician's, plus Invoices |
+| Organisation admin with the technician defaults | the technician's, plus Invoices and Statistics (since 185) |
 | Member with nothing granted | Overview, Jobs, Table, Payroll (own jobs, read only) |
 
 Tests: `shared/permissions.test.ts` (the menu for each role) and `sql/test/technicianJobs.test.ts` (what the database returns and lets them edit).
@@ -225,9 +228,101 @@ Every member can read these, on purpose:
 
 - **Patient names on jobs.** Anyone who sees a job sees its patient's name (`jobs.patsient`) and patient link, without `patients.read`. For a technician that means their own jobs; with `jobs.read`, every job.
   - The board and the job need the name to tell the work apart.
-  - `patients.read` covers the patient record itself: contacts, medical card, history, tooth chart.
+  - `patients.read` covers the patient record itself: contacts, history, tooth chart. **Since sql/179 not the health notes** (the medical card's treatment notes, allergies, material and shade preferences, occlusion, TMJ): those need `patients.health` (below).
 - **Price lists in the clinic's settings** (`clinic_settings`: `work_types`, `materials`, `material_prices`, `pricing`). The job form needs them to price a job (sql/102).
 - **Partnerships** (`partnership`): who the clinic works with, the status, the data-processing agreement reference. A shared job shows its partner.
+
+## sql/179: health notes for doctors only
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 1. Before 179, anyone
+with `patients.read` read the six health columns of `patients` through the
+API, whatever the card showed.
+
+**Since sql/179:**
+- **`patient_health`**, one row per patient: the six notes, `checked_at`,
+  `checked_by` (the database's clock and the signed-in person, whatever the
+  app sends; a check is never taken back), `updated_at`, `updated_by`.
+  `org_id` is always the patient's clinic (a trigger sets it), so nobody
+  attaches a note to another clinic's patient.
+  - Read: `patients.health` (has_perm_or_admin: owners and admins always).
+  - Insert and update: `patients.health` and `patients.write` (as on
+    `patients`).
+  - Delete: nobody through the API; the patient's deletion takes it.
+  - A patient-role login, another clinic, anon and a password-only session:
+    nothing. In the realtime publication (RLS applies).
+  - Audited under the patient: which note changed ("changed"), never what
+    it says; "Mark checked" as the time.
+- **The old columns stay on `patients`** (nothing is dropped) but hold only
+  "Health notes moved: update Wivo to see them." for every patient of a
+  clinic. So `select *` (old builds, realtime) shows nobody a note.
+  - Why not column privileges, as 102/117/118: a column privilege is the
+    same for every signed-in user, and `select *` with one column not
+    granted is refused whole. Every build up to 2.4.0 reads patients with
+    `*`: the patient list, the card, Add Job's patient picker and creating
+    a patient would fail for everyone, doctors included, until they update.
+- **Old builds** (`patients_health_route`, before every insert and update of
+  patients): the moved text sent back is no change; a note typed in an old
+  build goes into `patient_health` for someone with `patients.health` when
+  the note there is empty or the same; anything else (overwriting a note the
+  old build cannot see, or no `patients.health`) is refused with "Update
+  Wivo" (HTTP 426), so nothing is overwritten unseen and nothing is lost.
+- **The app** reads patients by named columns (`PATIENT_COLUMNS`), never the
+  old ones; the notes through `lib/patientHealth.ts`. On a database without
+  179 (no table yet) it reads and writes them on `patients`, for
+  `patients.read` / `patients.write`, as before.
+- **The access copy** holds the notes when made by someone with
+  `patients.health`; otherwise it says "Health notes are left out: the
+  person who made this copy may not see them" (as the plans).
+
+Tests: `sql/test/patientHealth.test.ts` (the move, the grants, the checks,
+every read path, the old build), `src/renderer/src/components/Patients/healthNotes.test.tsx`
+(the panel, the gate, and a scan that fails for code reading patients with
+`*` or a note), `patientExport.test.ts`, `shared/permissions.test.ts`.
+
+**Before applying (Kevin, test copy first):** run
+`sql/maintenance/check-patient-health-access.sql`. Every row with
+`change = LOSES` is a member who reads the notes today and will not after
+179. For each one who needs them: make them a doctor (`org_role`) before
+179, or grant "Health notes" in Team after it. After 179:
+`sql/maintenance/check-patient-health.sql`.
+
+## sql/180-182: consents, patient fields, visits on teeth (step 6b)
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 2-4. No new permission.
+
+- **`patient_consents` (sql/180):** read with `patients.read`, recorded
+  with `patients.write`, as the patient. Append-only: no update or delete
+  grant, and a trigger refuses both for everyone (owner, service key, SQL
+  Editor) except the patient's or clinic's deletion. Who recorded an entry
+  and when are the database's. Another clinic, a patient-role login, anon
+  and a password-only session get nothing.
+- **Sex, language, preferred doctor (sql/181):** columns of `patients`, so
+  `patients.read` / `patients.write` as every other column. The preferred
+  doctor must be someone of the patient's clinic (checked by the database).
+- **Anticoagulants and smoker (sql/181):** health data, in `patient_health`,
+  so `patients.health` to read and `patients.health` with `patients.write`
+  to write (OPEN-QUESTIONS 26).
+- **Visit teeth (sql/182):** a column of `visits`, so exactly the visit's
+  rules: `visits.read` / `visits.write`, no patient-role login. A tooth's card
+  lists visits only for `visits.read`.
+
+## sql/183-184: patient files, tooth history (step 6c)
+
+docs/PLAN-PATIENT-CARD.md, "What needs a migration" 5 and 7. No new permission.
+
+- **`patient_files` (sql/183):** listed and downloaded with `patients.read`,
+  added and deleted with `patients.write`, in the patient's clinic, never by
+  a patient-role login, another clinic, anon or a password-only session. The
+  app only selects the table; every write goes through
+  `register_patient_file` / `confirm_patient_file` / `delete_patient_file`.
+  A download only through the `file-link` Edge Function
+  (`request_patient_file_download`, as the user: the rights and an audit
+  entry under the patient), never a storage read policy. Delete marks the
+  file; it is kept, as a job's (OPEN-QUESTIONS 27, 28).
+- **`tooth_history` (sql/184):** read with `patients.read`, written with
+  `patients.write`. Append-only like `patient_consents`: no update or delete
+  grant, a trigger refusing both for everyone except the patient's or the
+  clinic's deletion; a correction is a new entry naming the original.
 
 ## The lawyer's answers that touch permissions (2026-11-05)
 

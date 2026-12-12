@@ -10,7 +10,11 @@
  *   - the token is signed by a licence key the app pins (YubiKey C or D);
  *   - it is a v2 token, and its organisation is this clinic's;
  *   - its API addresses include the one this app talks to;
- *   - it was issued later than the licence installed now.
+ *   - its connection, when it names one, is the one this app talks to: a
+ *     delivered licence never moves an installed app
+ *     (docs/PLAN-SELF-SERVE-ONBOARDING.md §8.3);
+ *   - it was issued later than the licence installed now: on a later day,
+ *     or (for an app that asks, §8.4) on the same day with a higher `seq`.
  *
  * Anything else is refused, the reason goes to the log, and the licence the
  * machine has stays. Pasting a key in Settings → Licence keeps working as
@@ -24,7 +28,7 @@
  * releases are public.
  */
 import {
-  MODULE_KEYS, licenceApiOrigins, licenceModules, normaliseOrigin, parseToken,
+  MODULE_KEYS, licenceApiOrigins, licenceConnection, licenceModules, normaliseOrigin, parseToken,
   type LicenceModule, type LicencePayload, type LicencePlan,
 } from './token'
 
@@ -78,6 +82,8 @@ export type LicenceRefusal =
   | 'other_org'
   /** The token does not name the address this app talks to. */
   | 'other_api'
+  /** Its connection is another address than the one this app talks to: a delivered licence never moves an app. */
+  | 'other_conn'
   /** Issued on the same day as, or before, the licence installed now. */
   | 'not_newer'
 
@@ -98,6 +104,13 @@ export interface LicenceOffer {
   current: { token: string; payload: LicencePayload } | null
   /** The app's own signature check: the payload, or null. */
   verify: (token: string) => LicencePayload | null
+  /**
+   * Whether a licence of the same day with a higher `seq` counts as newer
+   * (§8.4). The app says yes. The signing tool, publishing to a feed that
+   * desktops of 2.4.0 and older read, says no: they keep the day rule and
+   * would never take it.
+   */
+  sameDayBySeq?: boolean
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -122,13 +135,26 @@ export function judgePublishedLicence(o: LicenceOffer): LicenceJudgement {
   // a delivered one has to say it is for this clinic's database.
   const asked = normaliseOrigin(o.api)
   if (!asked || !licenceApiOrigins(payload).includes(asked)) return { ok: false, reason: 'other_api' }
+  const conn = licenceConnection(payload)
+  if (conn && conn.url !== asked) return { ok: false, reason: 'other_conn' }
 
   // A later issue date, not a later expiry: a renewal moves both, and an
   // older token re-published by mistake must not undo a newer one.
-  const before = o.current?.payload.iat
-  if (before && !(payload.iat > before)) return { ok: false, reason: 'not_newer' }
+  if (o.current && !issuedLater(payload, o.current.payload, o.sameDayBySeq === true)) return { ok: false, reason: 'not_newer' }
 
   return { ok: true, token: file.token, payload }
+}
+
+/**
+ * Whether `next` was issued after `prev`: a later day; or, when asked, the
+ * same day and a higher `seq` (the issue time in seconds, §8.4). A licence
+ * without `seq` is never ordered within its day.
+ */
+export function issuedLater(next: LicencePayload, prev: LicencePayload, sameDayBySeq: boolean): boolean {
+  if (!prev.iat) return true
+  if (next.iat > prev.iat) return true
+  if (!sameDayBySeq || next.iat !== prev.iat) return false
+  return typeof next.seq === 'number' && typeof prev.seq === 'number' && next.seq > prev.seq
 }
 
 /** What a refusal means, for the log and the tool. English: neither is shown in the app. */
@@ -142,6 +168,7 @@ export const REFUSAL_TEXT: Record<LicenceRefusal, string> = {
   no_org: 'this app knows no organisation to compare the licence with',
   other_org: "the published licence is for another organisation",
   other_api: 'the published licence does not name the address this app uses',
+  other_conn: 'the published licence connects to another address than the one this app uses',
   not_newer: 'the published licence was not issued later than the one installed',
 }
 

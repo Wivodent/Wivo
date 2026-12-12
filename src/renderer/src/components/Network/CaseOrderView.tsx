@@ -1,5 +1,5 @@
 /**
- * A case order (Wivo order v3) as it was sent: the mouth map, read only, in
+ * A case order (Wivo order v3, or v4 with a shared bar) as it was sent: the mouth map, read only, in
  * the items' colours, and each item with its kind, teeth, work type, options,
  * pontics, implants, shade, material and note, and its price where one is
  * known. The same view on both sides (the canvas boards NetworkClient and
@@ -12,13 +12,14 @@
  */
 import { useMemo } from 'react'
 import { implantsOf, ponticsOf, teethLabel } from '@shared/case'
-import type { OrderItemV3, WivoOrderV3 } from '@shared/network/order'
+import type { OrderItemV3, WivoOrderV3, WivoOrderV4 } from '@shared/network/order'
 import { orderCase } from '../../lib/orderView'
+import { barRead, barReadText } from '../JobDetail/frameworkRead'
 import { CaseMapView } from './CaseMapView'
 import { t } from '@/lib/i18n'
 
 export function CaseOrderView({ order, toothChart, optionNames, prices, title, footer }: {
-  order: WivoOrderV3
+  order: WivoOrderV3 | WivoOrderV4
   toothChart: 28 | 32
   /** The names of an item's chosen options, in whoever's words reads it. */
   optionNames: (item: OrderItemV3) => string[]
@@ -36,6 +37,8 @@ export function CaseOrderView({ order, toothChart, optionNames, prices, title, f
         return {
           type: item.too,
           details: [
+            // A shared bar (v4, sql/191): its span and what it is under; an item on one: "On the bar 15–11".
+            (() => { const r = barRead(kase.items, item); return r ? barReadText(r) : '' })(),
             ponticsOf(item).length > 0 ? t('caseDetails.pontics', { teeth: teethLabel(ponticsOf(item)) }) : '',
             implantsOf(item).length > 0 ? t('caseDetails.implants', { teeth: teethLabel(implantsOf(item)) }) : '',
             src?.shade ? t('caseDetails.shade', { shade: src.shade }) : '',

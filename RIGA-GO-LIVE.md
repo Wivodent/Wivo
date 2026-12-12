@@ -14,7 +14,10 @@ This file is the order of the release. docs/ARCHITECTURE-INSTANCES.md §9
 (phase 1) is what has to be built before it. docs/ROADMAP.md is what Riga gets
 after it.
 
-**Status: plan, approved (Kevin, 2026-11-19). Nothing in part B is built yet.**
+**Status: plan, approved (Kevin, 2026-11-19). Part B (B1, B2) is built on
+`testing`, not yet released (docs/BUILD-LOG.md, step 1). Where it differs from
+B1.1 and B1.2 (a clinic's own build keeps its address; the licence keeps `api`
+and gains `conn`), docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1 and §5.6 decided it.**
 
 ---
 
@@ -132,8 +135,9 @@ build, and that refusal stays.
   Actions, **before** pushing the release. If the step was missed somewhere,
   it then writes empty values rather than Tallinn's.
 - **Kevin deletes the same two variables** in the Cloudflare dashboard for
-  the `wivo` project, also before the push. A push to `main` builds the phone
-  app straight away.
+  the `wivo` project, also before the push. A push to `testing` builds the
+  phone app at app.wivodent.com straight away (`wivo`'s production branch is
+  `testing`), so `testing` is never pushed until a Dentiks release is ready.
 - `wivo-test` keeps the test copy's values until the test copy is deleted
   (D4).
 - **The old installers stay on GitHub Releases** (v2.0.4 and earlier). They

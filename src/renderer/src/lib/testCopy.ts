@@ -5,10 +5,10 @@
  * never holds a service_role key, an access token or any other secret
  * (config/testCopyEnv.ts, and its test).
  *
- * Production is for a release, not for work. Only a build (Vite mode
- * `production`) may connect to the production project; `npm run dev`,
- * `npm run mobile:dev` and the tests are refused it and say so on screen —
- * see supabaseTarget.
+ * Production is refused everywhere: `npm run dev`, `npm run mobile:dev` and
+ * the tests say so on screen, and since part B of RIGA-GO-LIVE.md a release
+ * refuses it too, from its build or from a licence (B1.6) — see
+ * supabaseTarget.
  *
  * Fail closed. Test mode loads no .env file, so production's `.env` cannot
  * fill a gap. In test mode a missing URL or key, or the production project's
@@ -34,13 +34,15 @@
  * connection.)
  */
 
-import { normaliseOrigin } from '@shared/license/token'
+import { normaliseOrigin, type LicenceConnection } from '@shared/license/token'
 
 /** The production project (docs/night-run/RUN-3.md). Test mode refuses it. */
 export const PRODUCTION_REF = 'wrtucsfmpbwekugzzzxw'
 
 /** The test copy (CLAUDE.md). The ONLY project test mode talks to. If it ever changes, change it here. */
 export const TEST_REF = 'jhqyvancrzykxhzwnost'
+/** The test site (Cloudflare Pages `wivo-test`, the `testing` branch): test mode's web app, e.g. for a plan's QR code (sql/202). */
+export const TEST_SITE_URL = 'https://wivo-test.pages.dev'
 /**
  * `npm run dev:fake`: one's own project of FAKE data (docs/TEST-PROJECT.md).
  * Its id comes from config/test-fake.env, checked at build time
@@ -62,7 +64,14 @@ export const TEST_STORAGE_KEY = 'wivo-test-copy-auth'
 const NOWHERE = 'http://127.0.0.1:9'
 
 export type TestCopyProblem =
-  'missing' | 'production' | 'not-test-copy' | 'dev-production' | 'licence-api' | null
+  'missing' | 'production' | 'not-test-copy' | 'dev-production' | 'licence-api'
+  /** No address in the build and no licence naming one: "Connect Wivo to your clinic" (B1.4). */
+  | 'no-licence'
+  /** A build with its own address whose licence connects elsewhere (the bridge rule, PLAN-SELF-SERVE-ONBOARDING §5.6 M2). */
+  | 'licence-conn'
+  /** A build or a licence pointed at production, in a release (B1.6). */
+  | 'production-refused'
+  | null
 
 function originOf(url: string): string | null {
   try { return new URL(url).origin } catch { return null }
@@ -75,11 +84,12 @@ export interface SupabaseTarget {
 }
 
 /**
- * What the client connects to, given the mode and the env values. Pure.
+ * What the client connects to, given the mode, the env values and the
+ * licence. Pure.
  *
- * Only a real build (`electron-vite build`, mode `production`) may reach the
- * production project. Every other mode — `npm run dev` above all, which reads
- * the same `.env` a release is built from — is refused it. "Everyday work
+ * No mode reaches the production project any more (B1.6): a release refuses
+ * it too. Development was refused it first: `npm run dev` reads the same
+ * `.env` a release used to be built from. "Everyday work
  * never connects to the production Supabase project" (CLAUDE.md) was a rule
  * nothing enforced: `npm run dev` signed into production and, with a build
  * from `testing`, read no profile at all, because production has no
@@ -103,8 +113,13 @@ export function supabaseTarget(
    * what an unlicensed build, a v1 key and a key without the field all mean.
    */
   allowedApi: readonly string[] = [],
+  /**
+   * Where the licence connects (its `conn`, main/license.ts licensedBoot):
+   * null when it names none, or this build checks no licence (fail closed).
+   */
+  licensed: LicenceConnection | null = null,
 ): SupabaseTarget {
-  const target = modeTarget(mode, url, key)
+  const target = modeTarget(mode, url, key, licensed)
   // The licence check comes last, over the address the mode actually settled
   // on: a target already refused has nothing to connect to anyway, and the
   // message a person reads should name the first reason, not the second.
@@ -117,12 +132,39 @@ export function supabaseTarget(
   return target
 }
 
-function modeTarget(mode: string, url: string | undefined, key: string | undefined): SupabaseTarget {
+/**
+ * Outside test mode, two kinds of build (RIGA-GO-LIVE.md part B,
+ * docs/PLAN-SELF-SERVE-ONBOARDING.md §3.2):
+ *
+ *  - **a build with its own address** (`.env` for `npm run dev`; a clinic's
+ *    installer from scripts/build-clinic.mjs, Dentiks's today): it keeps
+ *    connecting to it, and its licence keeps restricting through `api` as
+ *    before. A licence that names a connection must name the same address
+ *    (the bridge rule, §5.6 M2): it never moves a build that has its own;
+ *  - **a build without one** (the shared build, main's once CI writes no
+ *    address, B2): it connects where its licence's `conn` says, and nowhere
+ *    without one. No request leaves for any Supabase host until a licence is
+ *    installed ("Connect Wivo to your clinic", B1.4-B1.5).
+ *
+ * Production (`PRODUCTION_REF`) is refused in every mode, from the build or
+ * from a licence (B1.6), and stays refused after the project is deleted.
+ */
+function modeTarget(
+  mode: string, url: string | undefined, key: string | undefined, licensed: LicenceConnection | null,
+): SupabaseTarget {
   if (mode !== 'test') {
-    if (mode !== 'production' && (url ?? '').includes(PRODUCTION_REF)) {
-      return { url: NOWHERE, key: 'production-refused', problem: 'dev-production' }
+    const refused = mode === 'production' ? 'production-refused' : 'dev-production'
+    const baked = (url ?? '').trim() !== '' && (key ?? '').trim() !== ''
+    if (baked) {
+      if ((url ?? '').includes(PRODUCTION_REF)) return { url: NOWHERE, key: 'production-refused', problem: refused }
+      if (licensed && normaliseOrigin(licensed.url) !== normaliseOrigin(url ?? '')) {
+        return { url: NOWHERE, key: 'licence-refused', problem: 'licence-conn' }
+      }
+      return { url: url ?? '', key: key ?? '', problem: null }
     }
-    return { url: url ?? '', key: key ?? '', problem: null }
+    if (!licensed) return { url: NOWHERE, key: 'no-licence', problem: 'no-licence' }
+    if (licensed.url.includes(PRODUCTION_REF)) return { url: NOWHERE, key: 'production-refused', problem: refused }
+    return { url: licensed.url, key: licensed.key, problem: null }
   }
   if (!url?.trim() || !key?.trim()) return { url: NOWHERE, key: 'test-copy-not-configured', problem: 'missing' }
   if (url.includes(PRODUCTION_REF)) return { url: NOWHERE, key: 'test-copy-not-configured', problem: 'production' }

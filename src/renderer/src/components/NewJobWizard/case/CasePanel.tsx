@@ -24,11 +24,12 @@ import {
   ownerOf, shrinkItem, togglePontic, toggleImplant, type CaseState,
   restorationLabel, resolveItem, quickJobSteps, workTypeFor, materialOf, workTypesForKind,
   ownsField, sharingItems, setSharedField, setFieldOwn, type SharedField, takesFinish, ownFinish, shareFinish, cleanFinish,
+  isFramework, barOf, barIds, membersOf, setBarItems,
   type CaseCatalog, type CaseItem, type Restoration, type Category, type Arch, type Finish,
 } from '@shared/case'
 import { DIE_SHADES, dieShadeOf } from '@/config/dieShades'
 import { GLAZE_OPTIONS, TEXTURE_OPTIONS, finishLabel } from '../steps/StepMaterial'
-import type { WorkType } from '@shared/pricing/workTypes'
+import { frameworkTypeFor, type WorkType } from '@shared/pricing/workTypes'
 import { useSettings } from '@/stores/useSettings'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { OptionGroupsPicker } from '../production/OptionGroupButtons'
@@ -74,6 +75,13 @@ const takesShade = takesFinish
 export interface JobFinish {
   value: Finish
   onChange: (patch: Finish) => void
+  /**
+   * The job-level values there are a place for. Edit job: the stump shade
+   * only (`kondivarv`); a job's own glaze and texture were written into its
+   * description when it was made, so there they are an item's own. Absent:
+   * all three (Add Job).
+   */
+  only?: (keyof Finish)[]
 }
 
 /** Which half of the panel: what is made (left of the chart) or how it is made (right of it). */
@@ -235,7 +243,7 @@ function BrushPanel({ editor, catalog, types, category, part }: {
         <>
           <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
           <MethodField catalog={catalog} materialId={b.materialId} value={b.method} other={b.methodOther} onChange={(method, other) => set({ method, methodOther: method ? undefined : other })} />
-          <MachineField machines={settings.masinad} value={b.masina} onChange={masina => set({ masina })} />
+          <MachineField machines={settings.masinad} catalog={catalog} value={b.masina} onChange={masina => set({ masina })} />
         </>
       ) : (
         <MaterialField catalog={catalog} restoration={r} value={b.materialId} label={b.materjal} onChange={(materialId, method, label) => set({ materialId, materjal: materialId ? undefined : label || undefined, ...(method ? { method, methodOther: undefined } : {}) })} />
@@ -245,7 +253,7 @@ function BrushPanel({ editor, catalog, types, category, part }: {
         <BridgeFields connector={b.connector} cantilever={b.cantilever} showCantilever={r === 'bridge'}
           onChange={p => set(p)} />
       )}
-      {!OVERLAY.has(r) && <DesignModeField value={b.designMode} onChange={designMode => set({ designMode })} />}
+      {!OVERLAY.has(r) && <DesignModeField catalog={catalog} value={b.designMode} onChange={designMode => set({ designMode })} />}
       </>}
     </div>
   )
@@ -280,7 +288,13 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
     editor.commit(next)
   }
 
-  const kindChoices = RESTORATIONS_OF[CATEGORY_OF[r]]
+  const kindChoices = isFramework(item) ? [] : RESTORATIONS_OF[CATEGORY_OF[r]]
+  // A shared framework (docs/PLAN-FRAMEWORK.md §5.5): a bar's items, or the bar this item is on.
+  const bar = isFramework(item)
+  const members = bar ? membersOf(editor.kase, item) : []
+  const onBar = bar ? null : barOf(editor.kase, item.id)
+  const library = (settings.tooValikud ?? []) as { id: string }[]
+  const barOptions = editor.barsAllowed ? new Set(library.map(o => o.id).filter(id => frameworkTypeFor(types, id))) : undefined
 
   /**
    * Shade, material, method and machine are "Same for all items" by default
@@ -363,6 +377,37 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         </div>
       )}
 
+      {bar && (
+        <div className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3" data-bar-panel={item.id}>
+          <span className={`text-base ${members.length ? 'text-ink' : 'font-semibold text-amber-700'}`}>
+            {members.length
+              ? t('framework.under', { items: members.map(o => `${restorationLabel(o.restoration ?? 'other')} ${teethLabel(teethOf(o))}`).join(', ') })
+              : t('framework.onNoItem')}
+          </span>
+          {editor.barsAllowed && (
+            <button type="button" className={`${CHIP(false)} self-start`} onClick={() => editor.editBar(item.id)}>
+              <WivoIcon name="bar" size={18} /> {t('framework.editBar')}
+            </button>
+          )}
+        </div>
+      )}
+      {onBar && (
+        <div className="flex flex-col gap-2 rounded-xl border border-ink-faint/30 p-3" data-on-bar={onBar.id}>
+          <span className="text-base text-ink">{t('framework.onBar', { teeth: teethLabel(teethOf(onBar)) })}</span>
+          {editor.barsAllowed && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={CHIP(false)} onClick={() => editor.editBar(onBar.id)}>
+                <WivoIcon name="bar" size={18} /> {t('framework.editBar')}
+              </button>
+              <button type="button" className={CHIP(false)}
+                onClick={() => editor.commit(setBarItems(editor.kase, onBar.id, barIds(onBar).filter(x => x !== item.id)))}>
+                {t('framework.takeOff')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {kindChoices.length > 1 && (
         <div role="radiogroup" aria-label={t('caseEditor.kind')} className="flex flex-wrap gap-2">
           {kindChoices.map(v => (
@@ -414,7 +459,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         {sameToggle('method')}
       </div>
       <div className="flex flex-col gap-1">
-        <MachineField machines={settings.masinad} value={item.masina} onChange={masina => changeShared('machine', { masina: masina ?? undefined })} />
+        <MachineField machines={settings.masinad} catalog={catalog} value={item.masina} onChange={masina => changeShared('machine', { masina: masina ?? undefined })} />
         {sameToggle('machine')}
       </div>
       {takesShade(r) && (
@@ -449,9 +494,10 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
         </div>
       )}
 
-      {!OVERLAY.has(r) && <DesignModeField value={item.designMode} onChange={designMode => change({ designMode })} />}
+      {!OVERLAY.has(r) && <DesignModeField catalog={catalog} value={item.designMode} onChange={designMode => change({ designMode })} />}
 
-      {item.too && <OptionGroupsPicker typeName={item.too} value={item.valikud} onChange={valikud => change({ valikud: Object.keys(valikud).length ? valikud : undefined })} />}
+      {item.too && <OptionGroupsPicker typeName={item.too} value={item.valikud} barOptions={barOptions}
+        onChange={valikud => editor.setOptions(item.id, Object.keys(valikud).length ? valikud : undefined)} />}
 
       <div>
         <label htmlFor={noteId} className={WIZARD_LABEL}>{t('caseEditor.note')}</label>
@@ -461,7 +507,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
       </div>
 
       {jobFinish && takesFinish(r) && (
-        <ItemMore key={item.id} item={item} job={jobFinish.value}
+        <ItemMore key={item.id} item={item} job={jobFinish.value} jobOnly={jobFinish.only}
           many={editor.kase.items.filter(i => takesFinish(i.restoration ?? 'other')).length > 1}
           onJob={jobFinish.onChange}
           onItem={finish => change({ finish })}
@@ -493,10 +539,12 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
  * With one item there is nothing to share with and no checkbox (an item that
  * still has its own values keeps it, so they can be given back to the job).
  */
-export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen = false }: {
+export function ItemMore({ item, job, jobOnly, many, onJob, onItem, onShare, initialOpen = false }: {
   item: CaseItem
   /** The job's values. */
   job: Finish
+  /** The job-level values there are (JobFinish.only); absent: all three. */
+  jobOnly?: (keyof Finish)[]
   /** Does the case have more than one item that takes these? */
   many: boolean
   onJob: (patch: Finish) => void
@@ -512,6 +560,9 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
   const set = (p: Finish) => (same ? onJob(p) : onItem(cleanFinish({ ...item.finish, ...p })))
   const summary = [value.dieShade, value.glaze ? finishLabel(value.glaze) : null, value.texture ? finishLabel(value.texture) : null]
     .filter(Boolean).join(' · ')
+  // While it follows the job, only what the job has a place for.
+  const shows = (k: keyof Finish) => !same || !jobOnly || jobOnly.includes(k)
+  const hidden = (['dieShade', 'glaze', 'texture'] as const).some(k => !shows(k))
 
   return (
     <div className="rounded-xl border border-ink-faint/30">
@@ -523,7 +574,7 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
       </button>
       {open && (
         <div id={panelId} className="flex flex-col gap-4 px-3 pb-3">
-          {(many || !same) && (
+          {(many || !same || !!jobOnly) && (
             <div>
               <label htmlFor={sameId} className="flex items-center gap-2.5 min-h-[44px] text-base text-ink cursor-pointer">
                 <input id={sameId} type="checkbox" className="h-5 w-5 accent-accent" checked={same} onChange={e => onShare(e.target.checked)} />
@@ -532,9 +583,10 @@ export function ItemMore({ item, job, many, onJob, onItem, onShare, initialOpen 
               <p className="text-sm text-ink-muted">{t('caseEditor.sameForAllItemsHelp')}</p>
             </div>
           )}
-          <StumpShadeRow value={value.dieShade ?? null} onChange={dieShade => set({ dieShade })} />
-          <FinishChips label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={value.glaze ?? null} onChange={glaze => set({ glaze })} />
-          <FinishChips label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={value.texture ?? null} onChange={texture => set({ texture })} />
+          {shows('dieShade') && <StumpShadeRow value={value.dieShade ?? null} onChange={dieShade => set({ dieShade })} />}
+          {shows('glaze') && <FinishChips label={t('wizard.glaze')} options={GLAZE_OPTIONS} value={value.glaze ?? null} onChange={glaze => set({ glaze })} />}
+          {shows('texture') && <FinishChips label={t('wizard.texture')} options={TEXTURE_OPTIONS} value={value.texture ?? null} onChange={texture => set({ texture })} />}
+          {hidden && <p className="text-sm text-ink-muted">{t('caseEditor.jobFinishInDescription')}</p>}
         </div>
       )}
     </div>

@@ -18,16 +18,26 @@
  * It fits the width it has: compact nodes, and scaled down when still too
  * wide (to 60 %; below that it scrolls sideways).
  *
+ * Heights (Kevin, 12 Dec): each node is measured as tall as what it holds,
+ * and every node of a row is stretched to the row's tallest, so nothing is
+ * cut off; the rows follow one another with the gap between them and the
+ * first one at the top, never below an empty row (a node shared by every item
+ * stood in the middle lane, leaving a node's height empty above it: FUL-26-0140,
+ * 12 Dec). Before the first measure, and in the tests, a node is NODE_H tall.
+ * `extra` puts a node's own actions at its foot (the job page: take a free
+ * step, give one back).
+ *
  * Presentational: what a step and a person are called comes in as functions
  * (useFlowLabels), so the preview page and the tests draw it without a
  * database.
  */
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Link2, MessageCircle, Unlink } from 'lucide-react'
 import { layoutFlow, offerTogether, type FlowNode, type NodeState } from '@shared/workflow/flow'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { initials } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
+import { StepDueLine } from './StepDue'
 
 export interface FlowItemInfo { id: string; color: string; label: string }
 export interface FlowStageInfo { label: string; icon: IconKey | null; /** The step's own colour (its icon). */ hex?: string }
@@ -40,10 +50,8 @@ export interface FlowLabels {
 
 // Room for a step's name and a person's name on two lines each: nothing is cut (2026-11-30).
 export const NODE_W = 176
+/** A node's height before it is measured (the first frame, the tests): the lines and pills start from it. */
 export const NODE_H = 112
-/** Extra height for the buttons under the doer: Mark done alone, or Start above Mark done. */
-export const BUTTON_ROWS_1 = 36
-export const BUTTON_ROWS_2 = 68
 const GAP_X = 30
 const GAP_Y = 30
 const PAD = 14
@@ -125,14 +133,52 @@ function DoneTick() {
   )
 }
 
+/** Where a node stands in the drawing, unscaled. */
+export interface FlowBox { x: number; y: number; w: number; h: number }
+
+/**
+ * Each node's place from its column and row (layoutFlow) and its own height
+ * (`tall`, as measured). Pure. A row is as tall as its tallest node, every
+ * node of it stretched to that. The first row starts at the top. A row
+ * follows the rows a whole lane or more above it (one may stand over another
+ * in a column) after the gap; a row less than a lane away (a node shared by
+ * two items, between their lanes) only by its part of the row above, so it
+ * stands between them as before.
+ */
+export function placeFlow(at: ReadonlyMap<string, { col: number; row: number }>, tall: (id: string) => number): { boxes: Map<string, FlowBox>; height: number } {
+  const band = new Map<number, number>()
+  for (const [id, a] of at) band.set(a.row, Math.max(band.get(a.row) ?? 0, tall(id)))
+  const rows = [...band.keys()].sort((a, b) => a - b)
+  const top = new Map<number, number>()
+  rows.forEach((r, i) => {
+    const above = rows.slice(0, i)
+    // Never above an earlier row; under every row a lane or more above it (it may share a column with it).
+    let y = Math.max(PAD, ...above.map(q => top.get(q)!))
+    const lanesAbove = above.filter(q => r - q >= 1)
+    for (const q of lanesAbove) y = Math.max(y, top.get(q)! + band.get(q)! + GAP_Y)
+    // Only rows less than a lane above (a shared node between its lanes): its part of the way down.
+    if (lanesAbove.length === 0) for (const q of above) y = Math.max(y, top.get(q)! + (r - q) * (band.get(q)! + GAP_Y))
+    top.set(r, y)
+  })
+  const boxes = new Map<string, FlowBox>()
+  for (const [id, a] of at) boxes.set(id, { x: PAD + a.col * (NODE_W + GAP_X), y: top.get(a.row)!, w: NODE_W, h: band.get(a.row)! })
+  const height = rows.length ? Math.max(...rows.map(r => top.get(r)! + band.get(r)!)) + PAD : NODE_H + PAD * 2
+  return { boxes, height }
+}
+
+const sameHeights = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean =>
+  a.size === b.size && [...b].every(([k, v]) => a.get(k) === v)
+
 const PILL = 'flex items-center gap-1 h-6 px-2 rounded-full border border-ink-faint/50 bg-bg-card text-[11px] font-semibold text-ink shadow-card hover:border-accent hover:text-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 export function FlowGraph({
-  nodes, items, labels, states, onNode, onDone, canDone, onStart, canStart, onUndo, canUndo, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel,
+  nodes, items, labels, states, onNode, onDone, canDone, onStart, canStart, onUndo, canUndo, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel, now: nowProp, extra,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
   labels: FlowLabels
+  /** The job page: a node's own actions at its foot, under Start / Mark done (take a free step, give one back). */
+  extra?: (node: FlowNode) => ReactNode
   /** The job page: each node's state. Absent: a plan (Add Job, the review). */
   states?: ReadonlyMap<string, NodeState>
   /** Edit: a node is a button that opens its editor. */
@@ -157,7 +203,10 @@ export function FlowGraph({
   busyId?: string | null
   selectedId?: string | null
   ariaLabel?: string
+  /** What "overdue" is measured against (the tests and the preview fix it); now when absent. */
+  now?: Date
 }) {
+  const now = nowProp ?? new Date()
   const outer = useRef<HTMLDivElement>(null)
   const [avail, setAvail] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -168,21 +217,38 @@ export function FlowGraph({
     return () => ro.disconnect()
   }, [])
 
+  // Each node's own height, as tall as what it holds: measured after every render (its height let go for
+  // the moment), and again once the fonts are in. Changed only when a height changed.
+  const drawing = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState<ReadonlyMap<string, number>>(() => new Map())
+  const measure = useRef(() => {})
+  measure.current = () => {
+    const el = drawing.current
+    if (!el) return
+    const next = new Map<string, number>()
+    el.querySelectorAll<HTMLElement>('[data-node-id]').forEach(b => {
+      const set = b.style.height
+      b.style.height = 'auto'
+      next.set(b.dataset.nodeId!, b.offsetHeight)
+      b.style.height = set
+    })
+    setTall(prev => (sameHeights(prev, next) ? prev : next))
+  }
+  useLayoutEffect(() => measure.current())
+  useEffect(() => {
+    let live = true
+    void document.fonts?.ready.then(() => { if (live) measure.current() })
+    return () => { live = false }
+  }, [])
+
   const order = items.map(i => i.id)
   const layout = layoutFlow(nodes, order)
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
-  // With "Mark done" on the current nodes, every node is a little taller: the button runs full width under the doer.
-  // Start and Mark done together stack, each full width and never cut ("Mark d…", test copy 2026-12-01): taller again.
-  const both = !!onDone && !!states && !!onStart
-    && nodes.some(n => states.get(n.id) === 'now' && !n.startedAt && !!canStart?.(n) && !!canDone?.(n))
-  const nodeH = onDone && states ? NODE_H + (both ? BUTTON_ROWS_2 : BUTTON_ROWS_1) : NODE_H
-  const height = Math.max(1, layout.rows) * (nodeH + GAP_Y) - GAP_Y + PAD * 2
+  const placed = placeFlow(layout.at, id => tall.get(id) || NODE_H)
   const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
+  const height = placed.height
   const scale = avail ? Math.max(MIN_SCALE, Math.min(1, avail / width)) : 1
-  const pos = (n: FlowNode) => {
-    const { col, row } = layout.at.get(n.id)!
-    return { x: PAD + col * (NODE_W + GAP_X), y: PAD + row * (nodeH + GAP_Y) }
-  }
+  const pos = (n: FlowNode): FlowBox => placed.boxes.get(n.id)!
   const byId = new Map(nodes.map(n => [n.id, n]))
   const reached = (n: FlowNode) => !states || states.get(n.id) === 'done' || states.get(n.id) === 'skipped'
 
@@ -200,12 +266,12 @@ export function FlowGraph({
   return (
     <div ref={outer} className={avail && width * MIN_SCALE > avail ? 'overflow-x-auto' : ''} role="group" aria-label={ariaLabel ?? t('flow.title')}>
       <div style={{ width: width * scale, height: height * scale }}>
-        <div className="relative" style={{ width, height, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}>
-          <svg aria-hidden="true" width={width} height={height} className="absolute inset-0">
+        <div ref={drawing} className="relative" style={{ width, height, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: '0 0' }}>
+          <svg aria-hidden="true" width={width} height={height} className="pointer-events-none absolute inset-0">
             {layout.edges.map(e => {
               const a = byId.get(e.from)!, b = byId.get(e.to)!
               const pa = pos(a), pb = pos(b)
-              const sx = pa.x + NODE_W, sy = pa.y + nodeH / 2, tx = pb.x - 4, ty = pb.y + nodeH / 2
+              const sx = pa.x + pa.w, sy = pa.y + pa.h / 2, tx = pb.x - 4, ty = pb.y + pb.h / 2
               const mx = (sx + tx) / 2
               const color = e.itemIds.length > 1 ? SHARED : colorOf(e.itemIds[0])
               return (
@@ -227,12 +293,13 @@ export function FlowGraph({
             const single = colors.length === 1 ? colors[0] : null
             const look = nodeLook(state, single)
             const done = state === 'done'
-            const now = state === 'now'
+            const current = state === 'now'
             // "Start" and "Mark done" sit under the doer, in place of the state.
-            const mayStart = !onNode && now && !n.startedAt && !!onStart && !!canStart?.(n)
-            const mayDone = !onNode && now && !!onDone && !!canDone?.(n)
+            const mayStart = !onNode && current && !n.startedAt && !!onStart && !!canStart?.(n)
+            const mayDone = !onNode && current && !!onDone && !!canDone?.(n)
             const mayUndo = !onNode && done && !!onUndo && !!canUndo?.(n)
             const started = startedLine(n, labels)
+            const own = !onNode && extra ? extra(n) : null
             const doneBtn = mayStart || mayDone ? (
               <span className="flex flex-col gap-1">
                 {mayStart && (
@@ -266,9 +333,11 @@ export function FlowGraph({
                   </span>
                   <span className="line-clamp-2 break-words text-[12px] leading-tight text-ink" title={doer.text}>{doer.text}</span>
                 </span>
+                <StepDueLine node={n} now={now} />
+                <span className="mt-auto flex flex-col gap-1">
                 {state && !doneBtn && (
-                  <span className="mt-auto flex items-center justify-between gap-1">
-                    <span className={`text-[11px] font-bold ${look.label}`} title={now ? started ?? undefined : undefined}>{t(STATE_KEY[state])}</span>
+                  <span className="flex items-center justify-between gap-1">
+                    <span className={`text-[11px] font-bold ${look.label}`} title={current ? started ?? undefined : undefined}>{t(STATE_KEY[state])}</span>
                     {mayUndo && (
                       <button type="button" disabled={busyId === n.id} onClick={() => onUndo!(n)}
                         aria-label={t('flow.undoOn', { step: stage.label, items: itemsLine(n, items) })}
@@ -278,22 +347,26 @@ export function FlowGraph({
                     )}
                   </span>
                 )}
-                {doneBtn && <span className="mt-auto">{doneBtn}</span>}
+                {doneBtn}
+                {own && <span className="relative z-[2] pointer-events-auto flex flex-col gap-1" data-node-own={n.stageKey}>{own}</span>}
+                </span>
                 {done && <DoneTick />}
                 {counts && <Bubble n={counts.get(n.rowId ?? n.id) ?? 0} />}
               </>
             )
-            const box = { left: p.x, top: p.y, width: NODE_W, height: nodeH, background: look.background }
+            // The tint over the card's own colour: a line passing behind a node never shows through its words.
+            const fill = look.background ? `linear-gradient(${look.background}, ${look.background}), rgb(var(--c-bg-card))` : undefined
+            const box = { left: p.x, top: p.y, width: p.w, height: p.h, background: fill }
             const cls = `absolute rounded-xl px-2.5 pt-2 pb-1.5 flex flex-col gap-1 text-left ${look.border} ${!single && state !== 'skipped' ? 'bg-bg-card' : ''} ${selectedId === n.id ? 'ring-2 ring-accent ring-offset-2' : ''}`
             const node = onNode ? (
-              <button key={n.id} type="button" data-node={n.stageKey} style={box} aria-haspopup="dialog" aria-expanded={selectedId === n.id}
+              <button key={n.id} type="button" data-node={n.stageKey} data-node-id={n.id} style={box} aria-haspopup="dialog" aria-expanded={selectedId === n.id}
                 aria-label={t('flow.editNode', { step: stage.label, items: itemsLine(n, items) })}
                 className={`${cls} hover:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent`}
                 onClick={e => onNode(n, e.currentTarget.getBoundingClientRect())}>
                 {body}
               </button>
             ) : (
-              <div key={n.id} data-node={n.stageKey} style={box} className={cls}>
+              <div key={n.id} data-node={n.stageKey} data-node-id={n.id} style={box} className={cls}>
                 {/* The whole node opens its step thread; Mark done sits above it. */}
                 {onOpenThread && (
                   <button type="button" className="absolute inset-0 z-[1] rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -303,22 +376,25 @@ export function FlowGraph({
                 <span className={onOpenThread ? 'contents pointer-events-none' : 'contents'}>{body}</span>
               </div>
             )
-            if (!(onSplit && n.itemIds.length > 1 && !n.doneAt)) return node
-            return [
-              node,
-              <button key={`${n.id}-split`} type="button" className={`absolute ${PILL}`} style={{ left: p.x + NODE_W - 62, top: p.y - 12 }}
+            return node
+          })}
+          {onSplit && nodes.filter(n => n.itemIds.length > 1 && !n.doneAt).map(n => {
+            const p = pos(n)
+            const stage = labels.stage(n.stageKey)
+            return (
+              <button key={`${n.id}-split`} type="button" className={`absolute ${PILL}`} style={{ left: p.x + p.w - 62, top: p.y - 12 }}
                 title={t('flow.splitNode', { step: stage.label })} aria-label={t('flow.splitNode', { step: stage.label })}
                 onClick={() => onSplit(n)}>
                 <Unlink size={12} aria-hidden="true" /> {t('flow.splitShort')}
-              </button>,
-            ]
+              </button>
+            )
           })}
           {pairs.map(([a, b]) => {
             const pa = pos(a), pb = pos(b)
             const label = t('flow.doTogether', { step: labels.stage(a.stageKey).label })
             return (
               <button key={`${a.id}+${b.id}`} type="button" data-together={a.stageKey} className={`absolute ${PILL}`}
-                style={{ left: pa.x + NODE_W / 2 - 22, top: (pa.y + nodeH + pb.y) / 2 - 12 }}
+                style={{ left: pa.x + pa.w / 2 - 22, top: (pa.y + pa.h + pb.y) / 2 - 12 }}
                 title={label} aria-label={label} onClick={() => onMerge?.(a, b)}>
                 <Link2 size={12} aria-hidden="true" />+
               </button>
@@ -332,11 +408,13 @@ export function FlowGraph({
 
 /** The flow as a list, top to bottom: the phone. Nodes of one column stand side by side, in lane order. */
 export function FlowList({
-  nodes, items, labels, states, onDone, canDone, onStart, canStart, onUndo, canUndo, busyId, onNode, onMerge, onSplit, onOpenThread, counts,
+  nodes, items, labels, states, onDone, canDone, onStart, canStart, onUndo, canUndo, busyId, onNode, onMerge, onSplit, onOpenThread, counts, now: nowProp, extra,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
   labels: FlowLabels
+  /** A node's own actions at its foot (as on the computer). */
+  extra?: (node: FlowNode) => ReactNode
   states?: ReadonlyMap<string, NodeState>
   onDone?: (node: FlowNode) => void
   canDone?: (node: FlowNode) => boolean
@@ -350,7 +428,9 @@ export function FlowList({
   onSplit?: (node: FlowNode) => void
   onOpenThread?: (node: FlowNode) => void
   counts?: ReadonlyMap<string, number>
+  now?: Date
 }) {
+  const now = nowProp ?? new Date()
   const layout = layoutFlow(nodes, items.map(i => i.id))
   const cols: FlowNode[][] = []
   for (const n of nodes) {
@@ -367,10 +447,11 @@ export function FlowList({
             {col.map(n => {
               const state = states?.get(n.id) ?? (n.skipped ? 'skipped' : null)
               const stage = labels.stage(n.stageKey)
-              const now = state === 'now'
+              const current = state === 'now'
               const colors = items.filter(i => n.itemIds.includes(i.id)).map(i => i.color)
               const single = colors.length === 1 ? colors[0] : null
               const look = nodeLook(state, single)
+              const own = !onNode && extra ? extra(n) : null
               const inner = (
                 <>
                   {!single && colors.length > 1 && <Strip colors={colors} />}
@@ -386,7 +467,8 @@ export function FlowList({
                   </span>
                   <span className="truncate text-sm text-ink-soft">{itemsLine(n, items)}</span>
                   <span className="text-sm text-ink">{doerLine(n, labels).text}</span>
-                  {now && startedLine(n, labels) && <span className="text-xs text-ink-soft">{startedLine(n, labels)}</span>}
+                  <StepDueLine node={n} now={now} size="md" />
+                  {current && startedLine(n, labels) && <span className="text-xs text-ink-soft">{startedLine(n, labels)}</span>}
                   {state === 'done' && <DoneTick />}
                 </>
               )
@@ -404,7 +486,7 @@ export function FlowList({
                           onClick={() => onOpenThread(n)} />
                       )}
                       <span className={onOpenThread ? 'contents pointer-events-none' : 'contents'}>{inner}</span>
-                      {now && ((onStart && canStart?.(n) && !n.startedAt) || (onDone && canDone?.(n))) && (
+                      {current && ((onStart && canStart?.(n) && !n.startedAt) || (onDone && canDone?.(n))) && (
                         <span className="relative z-[2] mt-1 flex gap-2">
                           {onStart && canStart?.(n) && !n.startedAt && (
                             <button type="button" disabled={busyId === n.id} onClick={() => onStart(n)}
@@ -429,6 +511,7 @@ export function FlowList({
                           {t('flow.undo')}
                         </button>
                       )}
+                      {own && <span className="relative z-[2] mt-1 flex flex-col gap-1.5" data-node-own={n.stageKey}>{own}</span>}
                     </div>
                   )}
                   {onSplit && n.itemIds.length > 1 && !n.doneAt && (

@@ -59,8 +59,8 @@ describe('the menu, desktop and phone alike (menuAllows)', () => {
     expect(menu(worker([...TECHNICIAN_PRESET, 'jobs.read']))).toEqual(['overview', 'board', 'table', 'kliendid', 'tootasud', 'stock'])
   })
 
-  it('an organisation admin with the technician defaults: also Invoices (money, sql/102), nothing else extra', () => {
-    expect(menu(worker([...TECHNICIAN_PRESET], { isOrgAdmin: true }))).toEqual(['overview', 'board', 'table', 'arved', 'tootasud', 'stock'])
+  it('an organisation admin with the technician defaults: also Invoices (money, sql/102) and Statistics (sql/185), nothing else extra', () => {
+    expect(menu(worker([...TECHNICIAN_PRESET], { isOrgAdmin: true }))).toEqual(['overview', 'board', 'table', 'arved', 'tootasud', 'stats', 'stock'])
   })
 
   it('a member with nothing granted still has their own jobs and pay', () => {
@@ -233,14 +233,57 @@ describe('the role presets of Riga (docs/WORKFLOW-STAGES.md §7)', () => {
   })
 
   it('doctor: orders and the patient card; secretary: jobs, no calendar; IT: files only', () => {
-    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.read', 'patients.write'])
-    // sql/163: the secretary handles Network orders.
-    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders'])
+    expect([...ROLE_PRESETS.doctor].sort()).toEqual(['jobs.read', 'jobs.write', 'patients.health', 'patients.read', 'patients.write', 'treatment_plans.read', 'treatment_plans.write'])
+    // sql/163: the secretary handles Network orders; sql/174: reads treatment plans.
+    expect(ROLE_PRESETS.secretary).toEqual(['jobs.read', 'network.orders', 'treatment_plans.read'])
     expect(ROLE_PRESETS.secretary).not.toContain('visits.read')
     expect(ROLE_PRESETS.it).toEqual(['files.write'])
   })
 
+  it('treatment plans (sql/174, decision 2): owner, admin and doctor read and write, the secretary reads, a technician nothing', () => {
+    for (const p of ['treatment_plans.read', 'treatment_plans.write'] as const) {
+      expect(ADMIN_PERMISSIONS).toContain(p)
+      expect(decidePermission(p, worker([], { isOrgAdmin: true }))).toBe(true)
+      expect(decidePermission(p, { ...worker([]), role: 'owner' })).toBe(true)
+      expect(ROLE_PRESETS.doctor).toContain(p)
+      expect(ROLE_PRESETS.technician).not.toContain(p)
+      expect(PERMISSION_MODULE[p]).toBe('treatment_plans')
+      // A patient login: nothing (has_perm, sql/165).
+      expect(decidePermission(p, { ...worker([p]), role: 'patient' })).toBe(false)
+    }
+    expect(ROLE_PRESETS.secretary).toContain('treatment_plans.read')
+    expect(ROLE_PRESETS.secretary).not.toContain('treatment_plans.write')
+    // A switched-off module refuses the write, never the read.
+    const off = worker(['treatment_plans.read', 'treatment_plans.write'], { moduleOn: m => m !== 'treatment_plans' })
+    expect(decidePermission('treatment_plans.write', off)).toBe(false)
+    expect(decidePermission('treatment_plans.read', off)).toBe(true)
+  })
+
+  it('health notes (sql/179): owner, admin and the doctor preset; nobody else by default; a read, not a write', () => {
+    expect(ADMIN_PERMISSIONS).toContain('patients.health')
+    expect(decidePermission('patients.health', worker([], { isOrgAdmin: true }))).toBe(true)
+    expect(decidePermission('patients.health', { ...worker([]), role: 'owner' })).toBe(true)
+    expect(decidePermission('patients.health', worker(['patients.read', 'patients.write']))).toBe(false)
+    expect(decidePermission('patients.health', worker(['patients.health']))).toBe(true)
+    expect(decidePermission('patients.health', { ...worker(['patients.health']), role: 'patient' })).toBe(false)
+    expect(ROLE_PRESETS.doctor).toContain('patients.health')
+    for (const k of ROLE_PRESET_KEYS.filter(k => k !== 'doctor')) expect(ROLE_PRESETS[k]).not.toContain('patients.health')
+    expect(PERMISSION_MODULE['patients.health']).toBe('patients')
+    // Reading stays after the licence ends; writing a note also needs patients.write, which does not.
+    expect(isWritePermission('patients.health')).toBe(false)
+    expect(decidePermission('patients.health', worker(['patients.health'], { licenceCanWrite: false }))).toBe(true)
+  })
+
   it('no preset hands out the update approval or the money pages', () => {
     for (const k of ROLE_PRESET_KEYS) for (const p of ['updates.install', 'payments.write', 'payments.read'] as const) expect(ROLE_PRESETS[k]).not.toContain(p)
+  })
+})
+
+describe('Statistics and Reports -> Step times (sql/185)', () => {
+  it('an organisation admin sees Statistics without a grant, as the database lets them read step times; a technician does not', () => {
+    const who = (isOrgAdmin: boolean): Who => ({ role: 'worker', isOrgAdmin, licenceCanWrite: true, granted: () => false })
+    expect(ADMIN_PERMISSIONS).toContain('stats.read')
+    expect(menuAllows('stats', who(true))).toBe(true)
+    expect(menuAllows('stats', who(false))).toBe(false)
   })
 })

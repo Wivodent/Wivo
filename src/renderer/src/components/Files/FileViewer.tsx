@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Download, Loader2, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { fileDownloadUrl, filePdfObjectUrl } from '../../lib/fileLink'
+import { fileDownloadUrl, filePdfObjectUrl, patientFilePdfObjectUrl, patientFileUrl } from '../../lib/fileLink'
 import { clampPan, clampZoom, stepIndex, swipeDirection, viewKind, zoomStep, MIN_ZOOM } from '../../lib/fileViewer'
 import { describeError } from '../Patients/errors'
 import { t } from '@/lib/i18n'
@@ -25,9 +25,11 @@ interface Props {
   start: number
   onClose: () => void
   onDownload: (f: ViewerFile) => void
+  /** Files of the patient, not of a job (sql/183): fetched through file-link's patient branch. */
+  patientFiles?: boolean
 }
 
-export function FileViewer({ files, start, onClose, onDownload }: Props) {
+export function FileViewer({ files, start, onClose, onDownload, patientFiles = false }: Props) {
   const [index, setIndex] = useState(() => Math.min(Math.max(0, start), Math.max(0, files.length - 1)))
   const file = files[index]
   const kind = file ? viewKind(file.file_name) : null
@@ -50,13 +52,15 @@ export function FileViewer({ files, start, onClose, onDownload }: Props) {
     setError(null)
     setZoom(MIN_ZOOM)
     setPan({ x: 0, y: 0 })
-    const load = kind === 'pdf' ? filePdfObjectUrl(file.id, file.file_name) : fileDownloadUrl(file.id, file.file_name)
+    const load = patientFiles
+      ? (kind === 'pdf' ? patientFilePdfObjectUrl(file.id) : patientFileUrl(file.id))
+      : (kind === 'pdf' ? filePdfObjectUrl(file.id, file.file_name) : fileDownloadUrl(file.id, file.file_name))
     load.then(
       u => { if (kind === 'pdf') objectUrl = u; if (cancelled) { if (objectUrl) URL.revokeObjectURL(objectUrl) } else setUrl(u) },
       e => { if (!cancelled) setError(describeError(e)) },
     )
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl) }
-  }, [file, kind])
+  }, [file, kind, patientFiles])
 
   const frame = () => ({ w: stage.current?.clientWidth ?? 0, h: stage.current?.clientHeight ?? 0 })
   const setZoomKeepingPan = useCallback((z: number) => {

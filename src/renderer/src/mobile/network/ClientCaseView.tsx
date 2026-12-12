@@ -6,11 +6,11 @@
  * (lib/clientOrderView itemEstimates). Never the clinic's steps, who does them
  * or what is paid (client_order_detail gives none of it).
  */
-import type { CatalogueItem, WivoOrderV3 } from '@shared/network/order'
+import type { CatalogueItem, WivoOrderV3, WivoOrderV4 } from '@shared/network/order'
 import { CaseOrderView } from '../../components/Network/CaseOrderView'
 import { chosenOptionLabels } from '../../lib/orderView'
 
-export function ClientCaseView({ order, catalog, prices }: { order: WivoOrderV3; catalog: readonly CatalogueItem[]; prices?: readonly number[] | null }) {
+export function ClientCaseView({ order, catalog, prices }: { order: WivoOrderV3 | WivoOrderV4; catalog: readonly CatalogueItem[]; prices?: readonly number[] | null }) {
   return (
     <CaseOrderView order={order} toothChart={catalog.some(c => c.tooth_chart === 32) ? 32 : 28} prices={prices}
       optionNames={src => {

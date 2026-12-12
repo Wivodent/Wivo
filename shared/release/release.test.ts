@@ -8,7 +8,8 @@ import {
   encode, prepare, assemble, trustFrom, checkCertificate, checkSigned, checkPackage, checkIndex, checkListed, isStale, planInstall, compareVersions, isPackagePath, canonicalJson,
   b64urlEncode, b64urlDecode, sha256Hex, signedText, statement, PREFIX, MAX_PACKAGE_BYTES, MAX_INDEX_BYTES,
   PINNED_ROOTS, UPDATE_SOURCES, MAIN_RELEASE_REPO, clinicReleaseSource, updateSourcesFor, listAddress, packageAddress, parsePublishedList, listedRevocations,
-  limitedFetcher, checkAppUpdate, type IndexEntry, type AppRelease, type PublishedList,
+  limitedFetcher, checkAppUpdate, SHARED_BUILD, SHARED_SOURCE, desktopChannel, sharedLicencePath, sharedLicenceAddress, isChannel,
+  type IndexEntry, type AppRelease, type PublishedList,
   type Certificate, type Manifest, type Index, type RootKey, type Signer, type Revocation,
 } from './release'
 
@@ -564,5 +565,79 @@ describe('a desktop release, before it installs (5e)', () => {
   it('the statement carries the database it expects, signed with it', async () => {
     expect(await check(await published({ release: { build: 'dentiks', schema: '125_mail_quota.sql' } }), { build: 'dentiks' }))
       .toMatchObject({ ok: true, release: { schema: '125_mail_quota.sql' } })
+  })
+})
+
+// The shared channel (docs/UPDATES-CHANNEL.md, PLAN-SELF-SERVE-ONBOARDING §5): build `wivo` only.
+describe('the shared channel, for build wivo only', () => {
+  const SHA = 'c2hhNTEy'
+  const statement = (over: Partial<AppRelease> = {}): AppRelease => ({
+    v: 1, key_id: 'app-1', version: '2.5.0', file: 'Wivo-Setup-2.5.0.exe', sha512: SHA, size: 2000, created_at: '2026-11-05T10:00:00Z', build: 'wivo', ...over,
+  })
+  const shared = async (channel: 'stable' | 'beta', over: Partial<AppRelease> = {}): Promise<PublishedList> => ({
+    index: await encode('index', {
+      v: 1, key_id: 'signing-1', channel, serial: 3, generated_at: '2026-11-05T10:00:00Z', expires: '2026-11-19T10:00:00Z',
+      versions: [], withdrawn: [], revocations: [], app: { version: '2.5.0', file: 'Wivo-Setup-2.5.0.exe', sha512: SHA, size: 2000 },
+    }, signing.sign),
+    certificates: [signingCert, appCert],
+    app: await encode('app', statement(over), appKey.sign),
+  })
+  const check = (list: PublishedList, channel: 'stable' | 'beta', build = 'wivo') => checkAppUpdate({
+    list, version: '2.5.0', sha512: SHA, size: 2000, pinned, now: NOW, channel, floor: {}, build,
+  })
+
+  it('build wivo reads updates.wivodent.com; main and a clinic read what they read before', () => {
+    expect(SHARED_BUILD).toBe('wivo')
+    expect(updateSourcesFor('wivo')).toEqual([SHARED_SOURCE])
+    expect(updateSourcesFor('wivo', clinicReleaseSource('Wivodent/wivo-dentiks-releases'))).toEqual([SHARED_SOURCE])
+    expect(listAddress(SHARED_SOURCE, 'beta')).toBe('https://updates.wivodent.com/beta/updates.json')
+    expect(packageAddress(SHARED_SOURCE, 'stable', 'wivo-update-2.5.0.json')).toBe('https://updates.wivodent.com/stable/wivo-update-2.5.0.json')
+    expect(updateSourcesFor('main')).toEqual([])
+    expect(updateSourcesFor('dentiks', clinicReleaseSource('Wivodent/wivo-dentiks-releases')))
+      .toEqual(['https://github.com/Wivodent/wivo-dentiks-releases/releases/download'])
+  })
+
+  it("only the shared build follows its licence's channel; every other build stays on stable", () => {
+    expect(desktopChannel('wivo', 'beta')).toBe('beta')
+    expect(desktopChannel('wivo', 'stable')).toBe('stable')
+    expect(desktopChannel('wivo', undefined)).toBe('stable')
+    expect(desktopChannel('wivo', 'test')).toBe('stable')
+    expect(desktopChannel('dentiks', 'beta')).toBe('stable')
+    expect(desktopChannel('main', 'beta')).toBe('stable')
+    expect(isChannel('beta')).toBe(true)
+    expect(isChannel('nightly')).toBe(false)
+  })
+
+  it("a clinic's licence is at licences/<org>.json, and nothing but a UUID names a path", () => {
+    expect(sharedLicencePath('3F1C2A9E-5B7D-4E2A-9C1F-0A1B2C3D4E5F')).toBe('licences/3f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f.json')
+    expect(sharedLicenceAddress(`${SHARED_SOURCE}/`, '3f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f'))
+      .toBe('https://updates.wivodent.com/licences/3f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f.json')
+    for (const bad of [null, '', 'dentiks', '../stable/updates', '3f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f/../x']) {
+      expect(sharedLicencePath(bad)).toBeNull()
+    }
+  })
+
+  it('a desktop on stable refuses a beta list, and one on beta a stable list (§16)', async () => {
+    expect(await check(await shared('beta'), 'beta')).toMatchObject({ ok: true, release: { build: 'wivo' } })
+    expect(await check(await shared('stable'), 'stable')).toMatchObject({ ok: true })
+    expect(await check(await shared('beta'), 'stable')).toEqual({ ok: false, reason: 'wrong_channel' })
+    expect(await check(await shared('stable'), 'beta')).toEqual({ ok: false, reason: 'wrong_channel' })
+  })
+
+  it("the shared build installs only a release for build wivo; Dentiks's build never takes one", async () => {
+    expect(await check(await shared('stable', { build: 'dentiks' }), 'stable')).toEqual({ ok: false, reason: 'wrong_build' })
+    expect(await check(await shared('stable'), 'stable', 'dentiks')).toEqual({ ok: false, reason: 'wrong_build' })
+    expect(await check(await shared('stable'), 'stable', 'main')).toEqual({ ok: false, reason: 'wrong_build' })
+  })
+
+  it('a beta database package installs only on a beta database, and the reverse', async () => {
+    const files = { 'migrations/172_x.sql': btoa('select 1;') }
+    const m = manifest({ channel: 'beta', files: [{ path: 'migrations/172_x.sql', sha256: await sha256Hex(new TextEncoder().encode('select 1;')), size: 9 }] })
+    const pkg = { manifest: await encode('manifest', m, signing.sign), certificates: [signingCert], files }
+    const trust = await trustFrom(pinned, [])
+    expect(await checkPackage(pkg, trust, NOW, 'beta')).toMatchObject({ ok: true })
+    expect(await checkPackage(pkg, trust, NOW, 'stable')).toEqual({ ok: false, reason: 'wrong_channel' })
+    const stable = { ...pkg, manifest: await encode('manifest', { ...m, channel: 'stable' }, signing.sign) }
+    expect(await checkPackage(stable, trust, NOW, 'beta')).toEqual({ ok: false, reason: 'wrong_channel' })
   })
 })

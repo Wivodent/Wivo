@@ -3,7 +3,8 @@
  *
  * The worked examples of §4 (Dentiks' layered crown 13–11: 132 €; Milling
  * skipped: 117 €), the redo rule, the payee chain, the split, rush, the
- * snapshot (old stages never start paying), exceptions, per-job rates, the
+ * snapshot (a step done before the table never pays; since sql/208 one not
+ * done yet is decided again when a rate changes), exceptions, per-job rates, the
  * payroll manager's corrections and their freeze, who may read lines, and
  * Convert to step.
  */
@@ -106,8 +107,9 @@ describe('no table rates: nothing changes', () => {
 describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', () => {
   let before: string
   beforeAll(async () => {
-    // A job made BEFORE the table exists: its stages stay off forever.
+    // A job made BEFORE the table exists, its design already done then.
     before = await crownJob()
+    await move(before, 'freesimine')
     await rate('disain', 8)
     await rate('freesimine', 5)
     await rate('kihtimine', 25, { workType: CROWN })
@@ -134,9 +136,9 @@ describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', 
     expect(ls.find(l => l.stage_key === 'kihtimine')).toMatchObject({ unit: 'tooth', qty: 3, rate: 25 })
   })
 
-  it('a job made before the table pays nothing by step', async () => {
-    for (const s of STAGES.slice(1)) await move(before, s)
-    expect(await lines(before)).toEqual([])
+  it('a job made before the table: the steps not done then pay by step (sql/208), the done one does not', async () => {
+    for (const s of STAGES.slice(2)) await move(before, s)
+    expect((await lines(before)).map(l => [l.stage_key, l.amount])).toEqual([['freesimine', 15], ['kihtimine', 75], ['glasuur', 18]])
   })
 
   it('Milling skipped: nothing for it, 117 € in all', async () => {
@@ -186,10 +188,13 @@ describe('Dentiks: crown 13–11, Design → Milling → Layering → Glazing', 
     await db.query(`update public.profiles set kiirtoo_kordaja = null where id = $1`, [anna])
   })
 
-  it('two people on a step split it equally in cents', async () => {
+  it('two people on a step (one from before sql/212, which keeps them) split it equally in cents', async () => {
     const j = await crownJob({ work_items: [{ id: 'a', too: CROWN, hambad: '13' }] })
     const st = (await db.query<{ id: string }>(`select id from public.job_stage where job_id = $1 and stage_key = 'disain'`, [j])).rows[0].id
+    // Since 212 a second person is refused; a step that had two before keeps them.
+    await db.exec(`alter table public.job_stage_person disable trigger job_stage_person_one_doer`)
     await db.query(`insert into public.job_stage_person (job_stage_id, profile_id, org_id) values ($1, $2, $3)`, [st, janis, A.clinicId])
+    await db.exec(`alter table public.job_stage_person enable trigger job_stage_person_one_doer`)
     await rate('disain', 8.01)
     await move(j, 'freesimine')
     const ls = (await lines(j)).filter(l => l.stage_key === 'disain')

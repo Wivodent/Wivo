@@ -25,6 +25,7 @@
 import { mayMail } from './mailAllow.ts'
 import { quotaLimit, QUOTA_WARNING, type QuotaKind } from './mailQuota.ts'
 import { pushText, pushLang } from './pushText.ts'
+import { scrubPersonalData } from './generated/scrub.ts'
 import { clientMailSubject, clientMailText, type ClientMailKind } from './generated/clientMail.ts'
 
 export type PushResult = 'ok' | 'gone' | 'failed'
@@ -65,11 +66,13 @@ type Kind = 'job_shared' | 'stage_handover' | 'question' | 'files_added' | 'stag
   | 'client_price'
   // sql/160: talk per step. Never the text in the subject.
   | 'mention' | 'step_message' | 'step_handover'
+  // sql/190: a step past its due date. The step's name is not in the subject (only its key is known here).
+  | 'step_overdue'
 
 const SUBJECT: Record<Lang, Record<Kind, string>> = {
-  en: { job_shared: 'Job {code} was shared with you', stage_handover: 'Job {code} was handed over to you', question: 'New question on job {code}', files_added: 'New files on job {code}', stage_reached: 'Job {code} moved to a new stage', assigned: 'You were put on job {code}', mfa_removed: 'An authenticator was removed from your Wivo account', mfa_reset: 'Your Wivo two-factor sign-in was reset', update_installed: 'Wivo was updated', update_failed: 'A Wivo update failed; nothing was changed', update_stale: 'Wivo can\'t confirm that your clinic has the latest updates', stage_progress: 'Job {code} changed stage', client_order: 'A new order from outside', client_request: 'Someone asks to connect through Wivo Network', client_message: 'A client wrote on an order', client_review: 'A client answered a review', job_adjust: 'Job {code} needs adjustment', client_fit: 'A client said how the work fitted', delivery_problem: 'A problem with a delivery', problem_resolved: 'The delivery problem on job {code} was resolved', received_reminder: 'Did job {code} arrive?', invoice_ready: 'An invoice is ready to check', client_price: 'A client answered your price', mention: 'You were mentioned on job {code}', step_message: 'New message on a step of job {code}', step_handover: 'Job {code} was handed over to your step' },
-  et: { job_shared: 'Töö {code} jagati teiega', stage_handover: 'Töö {code} anti teile üle', question: 'Uus küsimus tööl {code}', files_added: 'Tööle {code} lisati faile', stage_reached: 'Töö {code} liikus uude etappi', assigned: 'Sind määrati tööle {code}', mfa_removed: 'Sinu Wivo kontolt eemaldati autentimisrakendus', mfa_reset: 'Sinu Wivo kaheastmeline sisselogimine lähtestati', update_installed: 'Wivo uuendati', update_failed: 'Wivo uuendus ebaõnnestus, midagi ei muutunud', update_stale: 'Wivo ei saa kinnitada, et sinu kliinikul on viimased uuendused', stage_progress: 'Töö {code} vahetas etappi', client_order: 'Uus tellimus väljast', client_request: 'Keegi soovib Wivo Networki kaudu ühendust', client_message: 'Klient kirjutas tellimuse juures', client_review: 'Klient vastas ülevaatusele', job_adjust: 'Töö {code} vajab parandamist', client_fit: 'Klient andis teada, kuidas töö sobis', delivery_problem: 'Probleem tarnega', problem_resolved: 'Töö {code} tarneprobleem on lahendatud', received_reminder: 'Kas töö {code} jõudis kohale?', invoice_ready: 'Arve ootab kontrolli', client_price: 'Klient vastas hinnapakkumisele', mention: 'Sind mainiti tööl {code}', step_message: 'Uus sõnum töö {code} etapil', step_handover: 'Töö {code} anti üle sinu etapile' },
-  ru: { job_shared: 'Работа {code} передана вам', stage_handover: 'Этап работы {code} передан вам', question: 'Новый вопрос по работе {code}', files_added: 'Новые файлы в работе {code}', stage_reached: 'Работа {code} перешла на новый этап', assigned: 'Вас назначили на работу {code}', mfa_removed: 'Из вашей учётной записи Wivo удалён аутентификатор', mfa_reset: 'Двухфакторный вход в Wivo для вас сброшен', update_installed: 'Wivo обновлён', update_failed: 'Обновление Wivo не удалось, ничего не изменено', update_stale: 'Wivo не может подтвердить, что у вашей клиники последние обновления', stage_progress: 'Работа {code} сменила этап', client_order: 'Новый заказ извне', client_request: 'Кто-то просит подключения через Wivo Network', client_message: 'Клиент написал по заказу', client_review: 'Клиент ответил на проверку', job_adjust: 'Работа {code} требует доработки', client_fit: 'Клиент сообщил, как подошла работа', delivery_problem: 'Проблема с доставкой', problem_resolved: 'Проблема с доставкой работы {code} решена', received_reminder: 'Работа {code} доставлена?', invoice_ready: 'Счёт ждёт проверки', client_price: 'Клиент ответил на предложенную цену', mention: 'Вас упомянули в работе {code}', step_message: 'Новое сообщение на этапе работы {code}', step_handover: 'Работа {code} передана на ваш этап' },
+  en: { job_shared: 'Job {code} was shared with you', stage_handover: 'Job {code} was handed over to you', question: 'New question on job {code}', files_added: 'New files on job {code}', stage_reached: 'Job {code} moved to a new stage', assigned: 'You were put on job {code}', mfa_removed: 'An authenticator was removed from your Wivo account', mfa_reset: 'Your Wivo two-factor sign-in was reset', update_installed: 'Wivo was updated', update_failed: 'A Wivo update failed; nothing was changed', update_stale: 'Wivo can\'t confirm that your clinic has the latest updates', stage_progress: 'Job {code} changed stage', client_order: 'A new order from outside', client_request: 'Someone asks to connect through Wivo Network', client_message: 'A client wrote on an order', client_review: 'A client answered a review', job_adjust: 'Job {code} needs adjustment', client_fit: 'A client said how the work fitted', delivery_problem: 'A problem with a delivery', problem_resolved: 'The delivery problem on job {code} was resolved', received_reminder: 'Did job {code} arrive?', invoice_ready: 'An invoice is ready to check', client_price: 'A client answered your price', mention: 'You were mentioned on job {code}', step_message: 'New message on a step of job {code}', step_handover: 'Job {code} was handed over to your step', step_overdue: 'A step of job {code} is past its due date' },
+  et: { job_shared: 'Töö {code} jagati teiega', stage_handover: 'Töö {code} anti teile üle', question: 'Uus küsimus tööl {code}', files_added: 'Tööle {code} lisati faile', stage_reached: 'Töö {code} liikus uude etappi', assigned: 'Sind määrati tööle {code}', mfa_removed: 'Sinu Wivo kontolt eemaldati autentimisrakendus', mfa_reset: 'Sinu Wivo kaheastmeline sisselogimine lähtestati', update_installed: 'Wivo uuendati', update_failed: 'Wivo uuendus ebaõnnestus, midagi ei muutunud', update_stale: 'Wivo ei saa kinnitada, et sinu kliinikul on viimased uuendused', stage_progress: 'Töö {code} vahetas etappi', client_order: 'Uus tellimus väljast', client_request: 'Keegi soovib Wivo Networki kaudu ühendust', client_message: 'Klient kirjutas tellimuse juures', client_review: 'Klient vastas ülevaatusele', job_adjust: 'Töö {code} vajab parandamist', client_fit: 'Klient andis teada, kuidas töö sobis', delivery_problem: 'Probleem tarnega', problem_resolved: 'Töö {code} tarneprobleem on lahendatud', received_reminder: 'Kas töö {code} jõudis kohale?', invoice_ready: 'Arve ootab kontrolli', client_price: 'Klient vastas hinnapakkumisele', mention: 'Sind mainiti tööl {code}', step_message: 'Uus sõnum töö {code} etapil', step_handover: 'Töö {code} anti üle sinu etapile', step_overdue: 'Töö {code} üks etapp on tähtajast üle' },
+  ru: { job_shared: 'Работа {code} передана вам', stage_handover: 'Этап работы {code} передан вам', question: 'Новый вопрос по работе {code}', files_added: 'Новые файлы в работе {code}', stage_reached: 'Работа {code} перешла на новый этап', assigned: 'Вас назначили на работу {code}', mfa_removed: 'Из вашей учётной записи Wivo удалён аутентификатор', mfa_reset: 'Двухфакторный вход в Wivo для вас сброшен', update_installed: 'Wivo обновлён', update_failed: 'Обновление Wivo не удалось, ничего не изменено', update_stale: 'Wivo не может подтвердить, что у вашей клиники последние обновления', stage_progress: 'Работа {code} сменила этап', client_order: 'Новый заказ извне', client_request: 'Кто-то просит подключения через Wivo Network', client_message: 'Клиент написал по заказу', client_review: 'Клиент ответил на проверку', job_adjust: 'Работа {code} требует доработки', client_fit: 'Клиент сообщил, как подошла работа', delivery_problem: 'Проблема с доставкой', problem_resolved: 'Проблема с доставкой работы {code} решена', received_reminder: 'Работа {code} доставлена?', invoice_ready: 'Счёт ждёт проверки', client_price: 'Клиент ответил на предложенную цену', mention: 'Вас упомянули в работе {code}', step_message: 'Новое сообщение на этапе работы {code}', step_handover: 'Работа {code} передана на ваш этап', step_overdue: 'Этап работы {code} просрочен' },
 }
 const OPEN: Record<Lang, string> = { en: 'Open in Wivo', et: 'Ava Wivos', ru: 'Открыть в Wivo' }
 
@@ -205,12 +208,15 @@ async function sendBugReports(deps: SenderDeps, dry: boolean, key: string | unde
   let limit: QuotaKind | null = null
   for (const b of (data ?? []) as BugReport[]) {
     const subject = `Wivo bug: ${b.org_name ?? '—'} · ${b.screen ?? '—'} · v${b.app_version ?? '?'}`
-    const errors = (b.recent_errors ?? []).map(e => `- ${e.at ?? ''} ${e.message ?? ''}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`).join('\n')
+    // Scrubbed again before it leaves the clinic's project (SECURITY-REVIEW-2026-12
+    // M6): a desktop older than 2.5 sends the description as typed. A name cannot
+    // be recognised; the app asks for none and shows the text before it is sent.
+    const errors = (b.recent_errors ?? []).map(e => scrubPersonalData(`- ${e.at ?? ''} ${e.message ?? ''}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`)).join('\n')
     const text = [
       `Organisation: ${b.org_name ?? '—'}`, `Screen: ${b.screen ?? '—'}`, `Version: ${b.app_version ?? '—'}`,
       `Reported: ${b.created_at}`, `Report id: ${b.id}`,
       `Screenshot: ${b.has_screenshot ? 'yes, in the bug-reports bucket' : 'none'}`,
-      '', b.message, '', 'Recent errors:', errors || '(none)',
+      '', scrubPersonalData(b.message ?? ''), '', 'Recent errors:', errors || '(none)',
     ].join('\n')
     if (dry) { done.push(b.id); continue }
     const res = await deps.fetch('https://api.resend.com/emails', {
@@ -241,11 +247,31 @@ interface PendingPush {
  * an hour (pending_pushes). Twenty phones at a time, ten seconds each at most.
  */
 export const PUSH_BATCH = 500
-async function sendPushes(deps: SenderDeps, dry: boolean): Promise<SenderResult['pushes']> {
+
+/** The contact the push services see when no VAPID_SUBJECT is set (a project set up without function secrets). */
+export const DEFAULT_VAPID_SUBJECT = 'https://wivodent.com'
+
+/**
+ * The push key pair: the one the project made in its own Vault at its first
+ * install (sql/171 wivo_push_keys, onboarding 6.3), else the function
+ * secrets, as every project set up by hand has them. The apps read the
+ * public key the same way round (vapid_public_key, else the built-in one),
+ * so the pair that signs is the pair the phones subscribed with.
+ */
+async function pushKeys(deps: SenderDeps): Promise<{ pub: string; priv: string; subject: string } | null> {
+  const subject = deps.env('VAPID_SUBJECT') || DEFAULT_VAPID_SUBJECT
+  const { data, error } = await deps.rpc('wivo_push_keys', {})
+  const vault = !error && data && typeof data === 'object' && !Array.isArray(data) ? data as { public?: unknown; private?: unknown } : null
+  if (typeof vault?.public === 'string' && typeof vault.private === 'string') return { pub: vault.public, priv: vault.private, subject }
   const pub = deps.env('VAPID_PUBLIC_KEY')
   const priv = deps.env('VAPID_PRIVATE_KEY')
-  const subject = deps.env('VAPID_SUBJECT')
-  if (!pub || !priv || !subject) return { sent: 0, gone: 0, error: 'VAPID keys not set' }
+  return pub && priv && deps.env('VAPID_SUBJECT') ? { pub, priv, subject } : null
+}
+
+async function sendPushes(deps: SenderDeps, dry: boolean): Promise<SenderResult['pushes']> {
+  const keys = await pushKeys(deps)
+  if (!keys) return { sent: 0, gone: 0, error: 'VAPID keys not set' }
+  const { pub, priv, subject } = keys
   const { data, error } = await deps.rpc('pending_pushes', { p_limit: PUSH_BATCH })
   if (error) return { sent: 0, gone: 0, error: error.message }
   const rows = (data ?? []) as PendingPush[]

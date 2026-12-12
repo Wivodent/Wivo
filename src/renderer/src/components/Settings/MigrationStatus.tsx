@@ -46,6 +46,18 @@ interface Probe {
  * absent rather than guessed at.
  */
 const PROBES: Probe[] = [
+  // Step 6c of the patient card (sql/183-184).
+  { table: 'tooth_history', column: 'id',
+    mis: t('settings.toothHistory') },
+  { table: 'patient_files', column: 'id',
+    mis: t('settings.patientFiles') },
+  // Step 6b of the patient card (sql/180-182).
+  { table: 'visits', column: 'teeth',
+    mis: t('settings.visitTeeth') },
+  { table: 'patients', column: 'preferred_doctor_id',
+    mis: t('settings.patientSexLanguageDoctor') },
+  { table: 'patient_consents', column: 'id',
+    mis: t('settings.patientConsentHistory') },
   { table: 'rpc', column: 'has_perm',
     rpc: { fn: 'has_perm', args: { perm: 'jobs.read' } },
     mis: t('settings.permissionTicksApplyOnTheServer') },

@@ -19,7 +19,7 @@ import { Loader2, Undo2, Redo2, X } from 'lucide-react'
 import { quoteJob } from '@shared/pricing/quote'
 import { canCreate, createEmptyNewJobState, validateAll, type NewJobState } from '@shared/wizard'
 import {
-  ITEM_COLORS, togglePontic, toggleImplant, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem, updateItem,
+  ITEM_COLORS, togglePontic, toggleImplant, copyItemSettings, removeItem, resetTeeth, markMissing, shrinkItem,
 } from '@shared/case'
 import { useSettings, useWorkTypes, useEditorCatalog, useToothChart } from '../stores/useSettings'
 import { usePipeline } from '../context/PipelineContext'
@@ -36,10 +36,12 @@ import { CaseRail } from '../components/NewJobWizard/case/CaseRail'
 import { CasePanel, type JobFinish } from '../components/NewJobWizard/case/CasePanel'
 import { CaseDetails } from '../components/NewJobWizard/case/CaseDetails'
 import { flowForCreate, doersForCreate } from '../components/NewJobWizard/case/useCaseFlow'
+import { useStepPlan } from '../lib/stepDues'
 import { QuickJobsButton } from '../components/NewJobWizard/case/QuickJobs'
 import { SelectionBar } from '../components/NewJobWizard/case/SelectionBar'
 import { ToothMenu, type ToothMenuActions } from '../components/NewJobWizard/case/ToothMenu'
 import { MissingToothDialog } from '../components/NewJobWizard/case/MissingToothDialog'
+import { FrameworkDialog } from '../components/NewJobWizard/case/FrameworkDialog'
 import { useItemOptions } from '../components/NewJobWizard/production/OptionGroupButtons'
 import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPriceBook'
 import { describeError } from '../components/Patients/errors'
@@ -55,6 +57,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const { types } = useWorkTypes()
   const catalog = useEditorCatalog()
   const { stages } = usePipeline()
+  // What each step's proposed due date is worked out from (sql/190).
+  const stepPlan = useStepPlan()
   const { data: templates = [] } = useWorkflowTemplates()
   const { data: customers = [] } = useCustomers()
   const createJob = useCreateWorkflowJob()
@@ -94,7 +98,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
     removeItem: id => editor.commit(removeItem(kase, id)),
     clear: teeth => { editor.commit(resetTeeth(kase, teeth)); editor.clearSelection() },
     removeFromItem: (id, teeth) => { editor.commit(shrinkItem(kase, id, teeth)); editor.clearSelection() },
-    options: { of: itemOptions, set: (id, valikud) => editor.commit(updateItem(kase, id, { valikud })) },
+    options: { of: itemOptions, set: editor.setOptions },
     ...(editor.chart.layout === 28 ? { showWisdom: () => editor.setShowWisdom(true) } : {}),
     select: { add: editor.addToSelection, from: editor.selectFrom, arch: editor.selectArch },
   }
@@ -109,7 +113,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       const job = await createJob.mutateAsync({
         input: { ...toJobInput(state, { defaultStatus: (stages[0]?.key ?? 'disain') as StageKey, quote, types }), ...doersForCreate(state, stages) },
         switches: template ? switchesToSend(template.stages, state.switches) : {},
-        flow: flowForCreate(state, stages.map(s => s.key)),
+        flow: flowForCreate(state, stages.map(s => s.key), stepPlan),
         stageEdits: { people: state.stagePeople, skipped: state.stageSkipped },
         onStageEditsFailed: e => window.alert(t('workflow.couldNotApplyStages', { e: describeError(e) })),
       })
@@ -165,7 +169,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
         <CaseChart kase={kase} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
-          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} />
+          onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} onBar={editor.editBar} />
       </div>
 
       {/* The Case list. */}
@@ -173,6 +177,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
         <h2 className="text-base font-bold text-ink">{t('caseDetails.title')}</h2>
         <CaseDetails items={kase.items} missing={kase.missing} colorOf={colorOf} catalog={catalog} book={book}
           activeId={editor.activeId} onEdit={id => editor.setActiveId(id)} onRemove={id => editor.commit(removeItem(kase, id))}
+          onEditBar={editor.editBar}
           onCopyFrom={(id, sourceId) => {
             const next = copyItemSettings(kase, id, sourceId)
             if (next === kase) return
@@ -239,6 +244,8 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       )}
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
+      <FrameworkDialog ask={editor.barAsk} kase={kase} types={types} colorOf={colorOf} book={book}
+        onWhich={editor.answerWhich} onSame={editor.answerSame} onExisting={editor.answerExisting} onLastItem={editor.answerLastItem} />
       {menu && (
         <ToothMenu kase={kase} tooth={menu.tooth} x={menu.x} y={menu.y} actions={actions}
           teeth={editor.selection.includes(menu.tooth) ? editor.selection : [menu.tooth]} selected={editor.selection.includes(menu.tooth)}

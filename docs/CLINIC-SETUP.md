@@ -364,6 +364,12 @@ supabase functions deploy account-security --project-ref <REF> --no-verify-jwt -
 supabase functions deploy file-link --project-ref <REF> --use-api
 ```
 
+Raviplaan teisel ekraanil QR-koodiga (sql/202; patsiendi tahvel või telefon, ilma sisselogimiseta):
+
+```sh
+supabase functions deploy plan-screen --project-ref <REF> --no-verify-jwt --use-api
+```
+
 Igaüks lõpeb `Deployed Functions on project <REF>`. (`file-link` jääb
 gateway JWT-kontrolliga, nagu testkoopias.) `public-booking` ja `wivo-update`
 Riiale ei lähe: veebibroneeringut Riia ei kasuta, uuendused tulevad
@@ -400,7 +406,7 @@ ilma Turnstile'i saladuseta ei võta funktsioon ühtegi taotlust vastu
 supabase secrets set --project-ref <REF> \
   TURNSTILE_SECRET_KEY=<salavõti> TURNSTILE_SITE_KEY=<saidivõti> \
   PUBLIC_BOOKING_ORIGINS=https://<kliiniku-koduleht> IP_HASH_PEPPER=<juhuslik pikk tekst>
-supabase functions deploy public-booking --project-ref <REF> --use-api
+supabase functions deploy public-booking --project-ref <REF> --no-verify-jwt --use-api
 ```
 
 Kodulehe vidin peab Turnstile'i näitama (`/services` annab `turnstileSiteKey`)
@@ -549,6 +555,39 @@ select id, name from public.clinics;
 ```
 
 Üks rida. `id` on litsentsi `--org`.
+
+**11.4. Uus kliinik, mille projekt on paigaldatud `wivo-update`'i esimese
+paigaldusega (self-serve §6.3, §6.5; ehitatud `testing`-ul, sql/173).** Siis
+ei tee sina ega Wivo omaniku kontot ega parooli. 11.1–11.3 asemel:
+
+1. Kohe pärast esimest paigaldust, **kui `WIVO_SETUP_SECRET` on veel
+   seadistatud**, sinu arvutis:
+
+   ```sh
+   npm run setup-clinic -- --url https://<REF>.supabase.co --name "<kliiniku nimi>" --country LV --language en
+   ```
+
+   (`--prefix ABC` töökoodi eesliide, muidu tehakse nimest; `--org <uuid>` kui
+   id on juba valitud; `--dry-run` näitab, mida saadetaks, ja ei saada
+   midagi.) Saladust küsitakse varjatult (või `WIVO_SETUP_SECRET` keskkonnas),
+   mitte käsureal. Tööriist keeldub tootmisest, testkoopiast ja igast
+   `clinics/*.json` projektist.
+2. Ta trükib **organisatsiooni id** (litsentsi `--org`) ja **omaniku koodi**
+   (`XXXX-XXXX-XXXX-XXXX`) **ainult ühe korra**. Projekti läheb ainult koodi
+   räsi; koodi ei hoita kuskil. Anna kood ostjale koos litsentsiga. Kood kehtib
+   **14 päeva, üks kord**; kolm valet koodi lukustavad tunniks.
+3. Kustuta `WIVO_SETUP_SECRET` (§6.3 samm 10).
+4. Ostja: paigaldab Wivo, „Connect Wivo to your clinic" litsentsiga, siis
+   **„Create the owner account"**: e-post, parool kaks korda, kood. Wivo logib
+   sisse ja nõuab kohe autentimisrakendust.
+5. **Kadunud või aegunud kood:** Wivo ei saa uut teha (pärast seadistust pole
+   Wivol ligipääsu). Ostja enda dashboard: Authentication → Users → Add user
+   (nagu 11.1), siis rakenduse esimese kliiniku voog. **NB:** see voog teeb
+   praegu **uue** organisatsiooni, mitte ei seo omanikku seadistatuga, nii et
+   litsents tuleb siis allkirjastada uue id-ga (docs/OPEN-QUESTIONS.md 9).
+
+Kõik katsed (õnnestunud, vale kood, lukus, aegunud, omanik juba olemas) on
+kliiniku enda auditilogis, ilma parooli ja koodita.
 
 ---
 

@@ -1,5 +1,5 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { readFileSync } from 'fs'
+import { app, shell, BrowserWindow, ipcMain, safeStorage } from 'electron'
+import { readFileSync, statSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { execSync } from 'child_process'
@@ -9,15 +9,17 @@ import {
   setMainWindow, closeSplash, isInstalling,
 } from './updater'
 import {
-  clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedModules, licensingEnforced,
-  pendingLicenceChange,
+  clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedBoot, licensedModules, licensingEnforced,
+  pendingLicenceChange, previewLicence, verifyLicenceToken,
 } from './license'
+import { licenceFileArg, licenceTokenFromFile } from './licenceFile'
 import { registerWatchFolder } from './watchFolder'
 import { trackDownloads, mainBusy } from './busy'
 import { initSentryMain } from './sentry'
 import { chromiumLocaleFor, rememberedLanguage, rememberLanguage } from './uiLanguage'
 import { externalAllowed, isAppUrl } from './navigation'
 import { installationId } from './installationId'
+import { registerDevAccounts } from './devAccounts'
 
 // Force 24-hour clock in all Chromium form controls (datetime-local, time)
 // Test mode (`npm run dev:test`) keeps everything in its own folder: the
@@ -178,7 +180,35 @@ app.on('web-contents-created', (_event, contents) => {
   contents.on('will-attach-webview', event => event.preventDefault())
 })
 
-app.on('second-instance', () => {
+/**
+ * A `.wivolicence` file Wivo was opened with (licenceFile.ts), until the
+ * window has taken it. Only the token; nothing is installed until a person
+ * confirms the clinic's name.
+ */
+let openedLicence: string | null = null
+
+function takeLicenceFile(path: string | null): void {
+  if (!path) return
+  const token = licenceTokenFromFile(path, { size: p => statSync(p).size, read: p => readFileSync(p, 'utf-8') })
+  if (!token) return
+  openedLicence = token
+  // Before the app is ready there is no window yet: the page asks for it (wivo:licence-file).
+  if (!app.isReady()) return
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send('wivo:licence-file', token)
+  }
+}
+
+// Windows and Linux: the file's path is an argument of this process, or of
+// the second one Windows starts (below). macOS sends 'open-file'.
+takeLicenceFile(licenceFileArg(process.argv))
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  takeLicenceFile(path)
+})
+
+app.on('second-instance', (_event, argv) => {
+  takeLicenceFile(licenceFileArg(argv))
   const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed())
   if (win) {
     if (win.isMinimized()) win.restore()
@@ -197,6 +227,19 @@ app.whenReady().then(async () => {
   // Settings -> Devices (sql/169): this installation's random id, and the platform.
   ipcMain.handle('wivo:installation', () => ({ id: installationId(app.getPath('userData')), platform: process.platform }))
   registerWatchFolder()
+  // Dev accounts (main/devAccounts.ts): a development build only, never an installed Wivo.
+  registerDevAccounts(ipcMain, {
+    isPackaged: app.isPackaged,
+    crypto: {
+      available: () => safeStorage.isEncryptionAvailable(),
+      encrypt: plain => safeStorage.encryptString(plain),
+      decrypt: data => safeStorage.decryptString(data),
+    },
+    file: {
+      read: () => { try { return readFileSync(join(app.getPath('userData'), 'dev-accounts.bin')) } catch { return null } },
+      write: data => writeFileSync(join(app.getPath('userData'), 'dev-accounts.bin'), data, { mode: 0o600 }),
+    },
+  })
 
   /**
    * A sound file's bytes, for the installed app (file://, where the renderer
@@ -251,6 +294,27 @@ app.whenReady().then(async () => {
    * It costs one local file read. Nothing here touches the network.
    */
   ipcMain.on('wivo:licensed-api', (e) => { e.returnValue = licensedApiOrigins() })
+  /**
+   * SYNCHRONOUS too, for the same reason: the connection the licence names
+   * (its `conn`), read before the client exists (RIGA-GO-LIVE.md part B).
+   * One local file read; nothing reaches the network.
+   */
+  ipcMain.on('wivo:licensed-boot', (e) => { e.returnValue = licensedBoot() })
+  // "Connect Wivo to your clinic": a licence checked but not installed, so the
+  // clinic's name can be confirmed first (B1.4).
+  ipcMain.handle('wivo:licence-preview', (_e, token: string) => previewLicence(typeof token === 'string' ? token : ''))
+  // Settings -> Licence: the payload a pasted licence would install, checked
+  // but not written, so another clinic's licence is asked about first
+  // (SECURITY-REVIEW-2026-12 M4; lib/connectClinic licenceInstallPlan).
+  ipcMain.handle('wivo:licence-check', (_e, token: string) => {
+    try { return verifyLicenceToken(typeof token === 'string' ? token : '') } catch { return null }
+  })
+  // A .wivolicence file Wivo was opened with, once.
+  ipcMain.handle('wivo:licence-file', () => {
+    const token = openedLicence
+    openedLicence = null
+    return token
+  })
   ipcMain.handle('wivo:relaunch', () => {
     app.relaunch()
     app.exit(0)

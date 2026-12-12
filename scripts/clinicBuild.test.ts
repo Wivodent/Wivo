@@ -4,6 +4,7 @@
  * refuses before a build, and what it will not let into the app.
  */
 import { createRequire } from 'node:module'
+import { supabaseTarget } from '../src/renderer/src/lib/testCopy'
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
@@ -227,15 +228,41 @@ describe('the packaging configuration', () => {
     delete createRequire(import.meta.url).cache[path]
     try { expect(() => createRequire(import.meta.url)('./electron-builder.clinic.cjs')).toThrow(/WIVO_CLINIC/) } finally { process.env.WIVO_CLINIC = before }
   })
-  it("leaves package.json (main's releases' configuration) as it is", () => {
-    expect(pkg.build.extraResources.map(r => r.from)).toContain('.env')
+  it("main's build (package.json) ships no .env either: it carries no address (RIGA-GO-LIVE.md B2)", () => {
+    expect(pkg.build.extraResources.map(r => r.from)).toEqual(['resources/teeth.glb'])
     expect(pkg.build.directories.output).toBe('dist')
+  })
+  it("both register .wivolicence, so the welcome e-mail's licence file opens Wivo (§4.2)", () => {
+    const assoc = (c: { fileAssociations?: { ext: string; name: string }[] }) => c.fileAssociations ?? []
+    for (const c of [pkg.build, config] as { fileAssociations?: { ext: string; name: string }[] }[]) {
+      expect(assoc(c).map(a => a.ext)).toEqual(['wivolicence'])
+      expect(assoc(c)[0].name).toBe('Wivo licence')
+    }
   })
   it('is run by a script that refuses to start without the checks', () => {
     const src = readFileSync('scripts/build-clinic.mjs', 'utf8')
     for (const needle of ["'testing'", 'loadClinic', 'parseClinicEnv', 'forbiddenIn', "'never'", "MAIN_VITE_SENTRY_DSN: ''",
       'phoneBranchCommand(fullCommit, clinic.phoneBranch)', 'MAIN_VITE_WIVO_BUILD: clinic.id', 'MAIN_VITE_WIVO_RELEASES_REPO: clinic.releasesRepo',
       'VITE_PHONE_URL: clinic.phoneUrl', 'VITE_SUPABASE_URL: clinic.supabaseUrl', 'appUpdateYmlProblem', 'WIVO_CLINIC: clinic.id']) expect(src).toContain(needle)
+  })
+})
+
+describe("Dentiks's build after part B (RIGA-GO-LIVE.md): its built-in address still decides", () => {
+  const { clinic } = loadClinic('.', 'dentiks')
+  const url = clinic!.supabaseUrl as string
+  it('build-clinic.mjs still builds the address in, from clinics/dentiks.json and its env file', () => {
+    const src = readFileSync('scripts/build-clinic.mjs', 'utf8')
+    for (const needle of ['VITE_SUPABASE_URL: clinic.supabaseUrl', 'VITE_SUPABASE_ANON_KEY: clinicEnv.key', 'MAIN_VITE_WIVO_API: clinic.supabaseUrl']) expect(src).toContain(needle)
+  })
+  it("with the licence Dentiks has installed (api and org, no conn): connected to its project, as in 2.4.0", () => {
+    expect(supabaseTarget('production', url, 'anon', [url], null)).toEqual({ url, key: 'anon', problem: null })
+  })
+  it('with the new licence of M1 (conn = its own project): the same', () => {
+    expect(supabaseTarget('production', url, 'anon', [url], { url, key: 'sb_publishable_x' })).toEqual({ url, key: 'anon', problem: null })
+  })
+  it('a licence that would move it elsewhere, or an address the licence does not allow: refused, not connected', () => {
+    expect(supabaseTarget('production', url, 'anon', [url, 'https://own.example'], { url: 'https://own.example', key: 'k' }).problem).toBe('licence-conn')
+    expect(supabaseTarget('production', url, 'anon', ['https://own.example'], null).problem).toBe('licence-api')
   })
 })
 

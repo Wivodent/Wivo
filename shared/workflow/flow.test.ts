@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, addStepAfter, mergeNodes, splitNode,
+  orderKeys, buildFlow, reconcileFlow, rebaseItem, applyRebuild, setNodePeople, setNodeSkipped, setNodeDue, addStepAfter, mergeNodes, splitNode,
   mergeCandidates, offerTogether, nodesFromRows, stepsFromNodes, withProgress, flowPayload, nodeStates, flowProgress, flowStatus,
   layoutFlow, isFlowJob, sameFlow, flowDoers, flowFinished, readyToSend, type FlowSteps, type FlowNode, type FlowRow, type ItemStep,
 } from './flow'
@@ -395,5 +395,74 @@ describe('a step done together keeps every item\'s later steps', () => {
     const nodes = buildFlow(together({ IB: implantBridge(), B: bridge(['disain', 'freesimine', 'puhastamine']) }), ['IB', 'B'], KEYS)
     expect(after(nodes, 'IB', 'puhastamine')).toEqual(['poleerimine', 'valmis'])
     expect(after(nodes, 'B', 'puhastamine')).toEqual([])
+  })
+})
+
+describe('a due date per step (sql/190)', () => {
+  const rows: FlowRow[] = [
+    { id: 'r1', stageKey: 'disain', position: 0, itemIds: ['V'], people: [MARI], skipped: false, doneAt: null, dueAt: '2030-01-07T10:00:00.000Z', dueManual: true },
+    { id: 'r2', stageKey: 'valmis', position: 1, itemIds: ['V'], people: [], skipped: false, doneAt: null, dueAt: null },
+  ]
+
+  it('a row\'s date goes through Edit flow and comes back in the payload, set by hand or not', () => {
+    const saved = nodesFromRows(rows, ['V'])
+    const again = buildFlow(stepsFromNodes(saved, [{ id: 'V', type: 'x' }]), ['V'], ORDER)
+    expect(flowPayload(again).map(n => [n.id, n.due_at, n.due_manual])).toEqual([
+      ['r1', '2030-01-07T10:00:00.000Z', true], ['r2', null, false],
+    ])
+  })
+
+  it('a node whose date is not known here is sent without one, so the database keeps it (as from an older build)', () => {
+    const old = nodesFromRows(rows.map(({ dueAt: _d, dueManual: _m, ...r }) => r), ['V'])
+    expect(flowPayload(old).every(n => !('due_at' in n) && !('due_manual' in n))).toBe(true)
+  })
+
+  it('set by hand on a node; taken back, it is the proposal\'s again (no date until one is proposed)', () => {
+    const s = board()
+    const node = buildFlow(s, ['V', 'C'], ORDER).find(n => n.stageKey === 'kihtimine')!
+    const set = setNodeDue(s, node, '2030-01-08T15:00:00.000Z', true)
+    const after = buildFlow(set, ['V', 'C'], ORDER).find(n => n.stageKey === 'kihtimine')!
+    expect([after.dueAt, after.dueManual]).toEqual(['2030-01-08T15:00:00.000Z', true])
+    const back = buildFlow(setNodeDue(set, after, null, false), ['V', 'C'], ORDER).find(n => n.stageKey === 'kihtimine')!
+    expect([back.dueAt, !!back.dueManual]).toEqual([null, false])
+  })
+
+  it('a rebuild keeps a date set by hand on its step', () => {
+    const steps = board().V.steps.map(x => (x.key === 'glasuur' ? { ...x, due: '2030-01-09T12:00:00.000Z', dueManual: true } : x))
+    const r = rebaseItem('V', { type: 'a', steps, base: board().V.steps }, 'b', board().V.steps)
+    expect(r.rebuilt.steps.find(x => x.key === 'glasuur')).toMatchObject({ due: '2030-01-09T12:00:00.000Z', dueManual: true })
+    expect(r.lost).toEqual([])
+  })
+})
+
+describe('one doer per step (sql/212)', () => {
+  const two = (): FlowSteps => ({
+    A: { type: 't', steps: [{ key: 'disain', people: [], candidates: ['ann', 'ben'] }, { key: 'valmis', people: [] }] },
+    B: { type: 't', steps: [{ key: 'disain', people: [], candidates: ['cid'] }, { key: 'valmis', people: [] }] },
+  })
+  it('a node carries its possible people, and the payload sends them for create_job', () => {
+    const s = two()
+    s.B.steps[0].group = '~g'; s.A.steps[0].group = '~g'
+    const nodes = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])
+    expect(nodes[0].candidates).toEqual(['ann', 'ben', 'cid'])
+    expect(flowPayload(nodes)[0]).toMatchObject({ stage_key: 'disain', people: [], candidates: ['ann', 'ben', 'cid'] })
+    expect('candidates' in flowPayload(nodes)[1]).toBe(false)
+  })
+  it('choosing a doer keeps one person, the last chosen; none leaves the step open', () => {
+    let s = two()
+    const node = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])[0]
+    s = setNodePeople(s, node, ['ann', 'ben'])
+    expect(s.A.steps[0].people).toEqual(['ben'])
+    expect(s.A.steps[0].candidates).toEqual(['ann', 'ben'])
+    s = setNodePeople(s, node, [])
+    expect(s.A.steps[0].people).toEqual([])
+  })
+  it('a step added by hand with several default people gets them as possible people, no doer', () => {
+    const s = two()
+    const node = buildFlow(s, ['A', 'B'], ['disain', 'valmis'])[0]
+    const many = addStepAfter(s, node, 'qc', ['p', 'q'])
+    expect(many.A.steps[1]).toEqual({ key: 'qc', people: [], candidates: ['p', 'q'] })
+    const one = addStepAfter(s, node, 'qc', ['p'])
+    expect(one.A.steps[1]).toEqual({ key: 'qc', people: ['p'] })
   })
 })

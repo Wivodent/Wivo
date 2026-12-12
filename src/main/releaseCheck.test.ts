@@ -9,7 +9,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { createHash } from 'crypto'
 import { b64urlEncode, encode, listAddress, type Fetcher, type RootKey, type Signer } from '../../shared/release/release'
-import { buildOf, feedUrlFor, verifyDownloadedApp, type ReleaseCheckDeps } from './releaseCheck'
+import { buildOf, feedUrlFor, floorFileFor, verifyDownloadedApp, type ReleaseCheckDeps } from './releaseCheck'
 
 async function key(): Promise<{ publicKey: string; sign: Signer }> {
   const pair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']) as CryptoKeyPair
@@ -120,5 +120,20 @@ describe('which build, and where it reads its updates (docs/RELEASE.md)', () => 
     expect(feedUrlFor('dentiks', own)).toBe(`${own}/stable`)
     expect(feedUrlFor('main', own)).toBeNull()
     expect(feedUrlFor('dentiks', null)).toBeNull()
+  })
+
+  it("the shared build (wivo) reads updates.wivodent.com on its licence's channel; a clinic's stays on its stable release", () => {
+    const own = 'https://github.com/Wivodent/wivo-dentiks-releases/releases/download'
+    expect(feedUrlFor('wivo', null)).toBe('https://updates.wivodent.com/stable')
+    expect(feedUrlFor('wivo', null, 'beta')).toBe('https://updates.wivodent.com/beta')
+    expect(feedUrlFor('wivo', own, 'stable')).toBe('https://updates.wivodent.com/stable')
+    // Dentiks's installer is unchanged: its own stable release, the channel being stable for every clinic build.
+    expect(feedUrlFor('dentiks', own, 'stable')).toBe(`${own}/stable`)
+    expect(feedUrlFor('main', null, 'beta')).toBeNull()
+  })
+
+  it('each channel keeps its own serial floor; stable keeps the file it always had', () => {
+    expect(floorFileFor('stable')).toBe('release-floor.json')
+    expect(floorFileFor('beta')).toBe('release-floor-beta.json')
   })
 })

@@ -19,17 +19,17 @@
  * the updates come from and which release statements count: a clinic's
  * installer (clinics/<id>.json) reads only its own releases
  * (`MAIN_VITE_WIVO_RELEASES_REPO`) and installs only a release signed for its id.
+ * The shared build (`wivo`, docs/UPDATES-CHANNEL.md) reads the shared channel,
+ * `updates.wivodent.com/<channel>/`, on the channel its licence names (stable
+ * or beta); every other build is on `stable`.
  */
 import { createHash } from 'crypto'
 import { createReadStream, readFileSync, statSync, writeFileSync } from 'fs'
 import {
-  MAIN_BUILD, PINNED_ROOTS, MAX_INDEX_BYTES, checkAppUpdate, clinicReleaseSource, compareVersions, isBuildId, isVersion,
+  MAIN_BUILD, PINNED_ROOTS, MAX_INDEX_BYTES, SHARED_BUILD, checkAppUpdate, clinicReleaseSource, compareVersions, isBuildId, isVersion,
   limitedFetcher, listAddress, parsePublishedList, updateSourcesFor,
   type Channel, type Fetcher, type RootKey, type SerialFloor,
 } from '../../shared/release/release'
-
-/** The desktop's channel. Every clinic's desktop is stable; test-channel desktops come with the test projects. */
-const CHANNEL: Channel = 'stable'
 
 /**
  * This installer's build: the clinic's id from scripts/build-clinic.mjs, else main's.
@@ -49,14 +49,21 @@ export const CLINIC_SOURCE = BUILD === MAIN_BUILD ? null : clinicReleaseSource(i
 export const SOURCES = updateSourcesFor(BUILD, CLINIC_SOURCE)
 
 /**
- * Where electron-updater reads `latest.yml` for this build: the `stable`
- * release next to the signed list, or null to keep package.json's feed
+ * Where this desktop reads its licence (licenceDelivery.ts): a clinic's own
+ * releases, or the shared channel for the shared build. Null for main's.
+ */
+export const LICENCE_SOURCE = BUILD === SHARED_BUILD ? SOURCES[0] ?? null : CLINIC_SOURCE
+
+/**
+ * Where electron-updater reads `latest.yml` for this build: the channel's
+ * folder next to the signed list (a clinic's `stable` release, or the shared
+ * channel's `stable/` or `beta/`), or null to keep package.json's feed
  * (main's GitHub releases).
  */
-export function feedUrlFor(build: string, clinicSource: string | null): string | null {
+export function feedUrlFor(build: string, clinicSource: string | null, channel: Channel = 'stable'): string | null {
   if (build === MAIN_BUILD) return null
   const source = updateSourcesFor(build, clinicSource)[0]
-  return source ? listAddress(source, CHANNEL).replace(/\/updates\.json$/, '') : null
+  return source ? listAddress(source, channel).replace(/\/updates\.json$/, '') : null
 }
 
 export type AppCheck =
@@ -77,9 +84,17 @@ export interface ReleaseCheckDeps {
   running: string
 }
 
-export const releaseCheckDeps = (floorPath: string, running: string): ReleaseCheckDeps => ({
+/**
+ * The file in userData that keeps the serial floor for a channel. Each list
+ * has its own serials, so a desktop moved from beta to stable (its licence)
+ * is not held to beta's higher numbers. `stable` keeps the file it always had.
+ */
+export const floorFileFor = (channel: Channel): string => (channel === 'stable' ? 'release-floor.json' : `release-floor-${channel}.json`)
+
+/** `channel`: desktopChannel(BUILD, the licence's channel), read at each check (updater.ts). */
+export const releaseCheckDeps = (floorPath: string, running: string, channel: Channel = 'stable'): ReleaseCheckDeps => ({
   pinned: PINNED_ROOTS, sources: SOURCES, fetch: limitedFetcher(fetch), floorPath, now: () => new Date(),
-  channel: CHANNEL, build: BUILD, running,
+  channel, build: BUILD, running,
 })
 
 /** electron-updater's form of a file's hash: base64 of the raw sha512. */

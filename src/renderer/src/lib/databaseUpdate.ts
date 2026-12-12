@@ -41,6 +41,11 @@ export function updateReasonText(reason: string): string {
     ledger_missing: 'dbUpdate.reasonHistory',
     out_of_order: 'dbUpdate.reasonHistory',
     not_set_up: 'dbUpdate.reasonHistory',
+    not_owner: 'dbUpdate.reasonNotOwner',
+    // The owner of another clinic in the same project: not this clinic's owner.
+    not_this_clinic: 'dbUpdate.reasonNotOwner',
+    already_set_up: 'dbUpdate.reasonAlreadySetUp',
+    checks_found_rows: 'dbUpdate.reasonDatabaseDiffers',
   }
   return known[reason] ? t(known[reason]) : t('dbUpdate.reasonOther', { code: reason })
 }
@@ -64,3 +69,49 @@ export const installDatabaseUpdate = (version: string) => call({ action: 'instal
 
 /** Fetches and checks the list now, instead of at the night's check. */
 export const checkDatabaseUpdates = () => call({ action: 'check' })
+
+/**
+ * Sets up database updates for a database that was built before them
+ * (docs/DB-UPDATES-PLAN.md 2.2): once, by the owner, right after a fresh
+ * code. The clinic's own `wivo-update` checks that the database is exactly
+ * what Wivo's newest signed package builds, then records it, changing
+ * nothing else in it.
+ */
+export const setUpDatabaseUpdates = () => call({ action: 'adopt' })
+
+/**
+ * Whether to offer that: the owner, in a project that isn't set up for
+ * database updates yet, whose own `wivo-update` can do it (`supported`,
+ * fetchSetupSupported). Hidden in 2.5.0 on Dentiks for that last reason: its
+ * deployed function predates the setup and would only fail
+ * (docs/RELEASE-2.5-DENTIKS.md part 8). It shows by itself once a
+ * `wivo-update` that answers 'adopt' is deployed there.
+ */
+export function offersSetup(a: { owner?: unknown; instance?: unknown } | null, supported: boolean): boolean {
+  return supported === true && !!a && a.owner === true && a.instance === false
+}
+
+/** Whether the clinic's own `wivo-update` can set up database updates: it lists 'adopt' among its capabilities. An older one, or none, can't. */
+export async function fetchSetupSupported(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.functions.invoke('wivo-update', { body: { action: 'capabilities' }, timeout: 15_000 })
+    if (error) return false
+    return supportsSetup(data)
+  } catch {
+    return false
+  }
+}
+
+/** The capabilities answer, read strictly: only an explicit 'adopt' counts. */
+export function supportsSetup(answer: unknown): boolean {
+  const a = answer as { ok?: unknown; actions?: unknown } | null
+  return !!a && a.ok === true && Array.isArray(a.actions) && a.actions.includes('adopt')
+}
+
+/** sql/170 adopt_approval, as the person: null in a database before it, and without the second factor. */
+export async function fetchSetupApproval(): Promise<{ owner?: unknown; instance?: unknown } | null> {
+  const { data, error } = await supabase.rpc('adopt_approval')
+  if (error?.code === 'PGRST202') return null
+  if (error) throw error
+  return (data as { owner?: unknown; instance?: unknown } | null) ?? null
+}

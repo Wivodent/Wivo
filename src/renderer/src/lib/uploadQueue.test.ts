@@ -77,3 +77,20 @@ describe('a file sent on a step (sql/161)', () => {
     expect(c[1]).not.toHaveProperty('p_stage')
   })
 })
+
+describe('a file of the patient, not of a job (sql/183)', () => {
+  it('registers through register_patient_file with its kind, teeth and day; never as a job file; listed under the patient only', async () => {
+    const rpc = supabase.rpc as unknown as ReturnType<typeof vi.fn>
+    rpc.mockClear()
+    const { enqueuePatientUpload } = await import('./uploadQueue')
+    const id = enqueuePatientUpload(file(), { patientId: 'patient-1', kind: 'opg', teeth: [21, 22], takenOn: '2026-11-30' })
+    await settle()
+    const calls = (rpc.mock.calls as [string, Record<string, unknown>][])
+    expect(calls.map(c => c[0])).toEqual(['register_patient_file'])
+    expect(calls[0][1]).toMatchObject({ p_patient: 'patient-1', p_kind: 'opg', p_teeth: [21, 22], p_taken_on: '2026-11-30', p_extension: 'txt' })
+    expect(calls[0][1]).not.toHaveProperty('p_job')
+    // Refused in the test: it waits for a retry, with the patient, never among a job's uploads.
+    expect(uploadTask(id)).toMatchObject({ status: 'failed', jobId: '', patient: { patientId: 'patient-1', kind: 'opg' } })
+    dismissUpload(id)
+  })
+})

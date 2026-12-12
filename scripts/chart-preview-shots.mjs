@@ -6,6 +6,7 @@
  *   npm run chart:shots [-- out-folder]   (also three at a 1440 x 900 window: *-laptop.png)
  *   CHROME=/path/to/browser npm run chart:shots   (when Edge / Chrome is elsewhere)
  *   STATES=flow-plan,flow-progress npm run chart:shots   (only these states, no laptop shots)
+ *   PORT=5191 npm run chart:shots   (another port, when another preview holds 5180)
  */
 import { createServer } from 'vite'
 import { execFile } from 'child_process'
@@ -36,7 +37,7 @@ const states = [...src.slice(src.indexOf('export const PREVIEWS')).matchAll(/^  
 function windowFor(state) {
   if (state === 'addjob-narrow') return '1100,1900'
   if (state === 'addjob-full-hd') return '1920,1200'
-  if (state.startsWith('addjob-')) return '1440,1250'
+  if (state.startsWith('addjob-') || state.startsWith('case-') || state.startsWith('framework-')) return '1440,1250'
   if (state.startsWith('patient-')) return '1440,1500'
   if (state === 'flow-phone') return '440,1500'
   if (state === 'flow-fit') return '980,620'
@@ -46,9 +47,10 @@ function windowFor(state) {
 // Async: the Vite server runs in this same process and must keep answering the browser.
 const run = (args) => promisify(execFile)(browser, args, { timeout: 120000 })
 
-const server = await createServer({ configFile: resolve('vite.chart-preview.config.ts') })
+const PORT = Number(process.env.PORT ?? 5180)
+const server = await createServer({ configFile: resolve('vite.chart-preview.config.ts'), server: { port: PORT, strictPort: true } })
 await server.listen()
-const base = 'http://localhost:5180/chart-preview.html'
+const base = `http://localhost:${PORT}/chart-preview.html`
 mkdirSync(OUT, { recursive: true })
 const profile = join(tmpdir(), 'wivo-chart-preview-profile')
 // The first load compiles the page and fills the browser's cache: once, unused.

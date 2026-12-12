@@ -106,6 +106,33 @@ describe('double pay (T)', () => {
     expect(doublePayWarnings([rule({ work_type: 'Crown' })], [R('disain', 9, { profileId: 'anna' })], ['anna'], order, '2026-11-29'))
       .toHaveLength(1)
   })
+
+  it('their own rate of 0 overrides the clinic\'s: the step pays them nothing, so no warning', () => {
+    const rates = [R('disain', 8), R('disain', 0, { profileId: 'anna' })]
+    expect(doublePayWarnings([rule({})], rates, ['anna'], order, '2026-11-29')).toEqual([])
+    expect(doublePayWarnings([rule({ work_type: 'Crown' })], rates, ['anna'], order, '2026-11-29')).toEqual([])
+  })
+
+  it('their own 0 for one type: only the other types both pay', () => {
+    const rates = [R('disain', 8), R('disain', 0, { profileId: 'anna', workType: 'Crown' })]
+    expect(doublePayWarnings([rule({ work_type: 'Crown|Veneer' })], rates, ['anna'], order, '2026-11-29'))
+      .toEqual([{ profileId: 'anna', ruleId: 'r', workTypes: ['Veneer'], stageKeys: ['disain'] }])
+    // A rule for every type still meets the default on the other types.
+    expect(doublePayWarnings([rule({})], rates, ['anna'], order, '2026-11-29'))
+      .toEqual([{ profileId: 'anna', ruleId: 'r', workTypes: ['*'], stageKeys: ['disain'] }])
+  })
+
+  it('a clinic price of 0 for a type, with their own rate for it: their own rate pays', () => {
+    const rates = [R('disain', 0, { workType: 'Crown' }), R('disain', 6, { profileId: 'anna', workType: 'Crown' })]
+    expect(doublePayWarnings([rule({})], rates, ['anna'], order, '2026-11-29'))
+      .toEqual([{ profileId: 'anna', ruleId: 'r', workTypes: ['Crown'], stageKeys: ['disain'] }])
+  })
+
+  it('a clinic price for one type, 0 as the default: the other types do not both pay', () => {
+    const rates = [R('disain', 0), R('disain', 8, { workType: 'Crown' })]
+    expect(doublePayWarnings([rule({})], rates, ['anna'], order, '2026-11-29'))
+      .toEqual([{ profileId: 'anna', ruleId: 'r', workTypes: ['Crown'], stageKeys: ['disain'] }])
+  })
 })
 
 describe('shared rules (Q)', () => {

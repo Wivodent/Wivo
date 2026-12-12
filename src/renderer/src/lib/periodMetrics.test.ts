@@ -154,7 +154,8 @@ describe('cause 4 — money concepts are distinct and labelled', () => {
   const j = job({
     hind: 100,
     makstud: true,                                            // the legacy flag
-    revisions: [rev({ valmis_kuupaev: '2026-08-14', price: 40 })],
+    // Charged to the client (2.5.0): its client price is turnover; its price (the lab's cost) never.
+    revisions: [rev({ valmis_kuupaev: '2026-08-14', price: 25, bill_to: 'client', client_price: 40 }), rev({ valmis_kuupaev: '2026-08-15', price: 30 })],
   })
   const invoices = [
     { id: 'i1', status: 'saadetud', issue_date: '2026-08-15', net_total: 90, lines: [] },

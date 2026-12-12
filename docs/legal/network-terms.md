@@ -10,7 +10,25 @@ These terms are an agreement between you and Treial OÜ, registry code 16401540,
 
 Wivo Network lets dental technicians, doctors, clinics and labs ("users") find dental clinics and labs that use Wivo ("clinics"), ask to connect to them, and send them orders for dental work.
 
-Wivo Network itself holds only your account, the directory of clinics and the state of your connections. **Your orders, files, messages, prices and ratings go directly to the clinic you send them to and are stored in that clinic's own database.** Wivo does not keep them in Wivo Network.
+**What Wivo Network holds:**
+
+- your account;
+- the directory of clinics;
+- the state of your connections.
+
+**What Wivo never holds:**
+
+- **Your orders, files, messages, prices and ratings go directly from your browser to the clinic you send them to.** They are stored in that clinic's own database, which runs in the clinic's own account.
+- **Wivo's servers never receive or store the content of your orders, messages, files or file names.** They travel from your browser straight to the clinic's own database. Wivo's software runs on your device and in the clinic's own systems, and Wivo has access to a clinic's database only during its setup and during support the clinic asks for.
+
+### Who stores what
+
+- **Your account, profile, sign-in data and accepted terms:** in Wivo Network. Responsible: Wivo.
+- **The clinic directory:** in Wivo Network. Responsible: Wivo.
+- **Your connections (requested, confirmed, ended):** in Wivo Network, and the clinic keeps its own copy. Responsible: Wivo for the Network's copy, the clinic for its own.
+- **Orders, patient references, teeth, notes, prices, messages, notices, ratings with comments, invoices:** in the clinic's database. Responsible: the clinic, for what it receives.
+- **Files (scans, photos, X-rays, documents) and their names:** in the clinic's own storage. Responsible: the clinic, for what it receives.
+- **Patient data you decide to send:** you are responsible for the decision to send it; then the clinic for what it keeps.
 
 Wivo Network is a tool for professionals. It is not for patients, and it is not a medical device: it does not recommend or rank any treatment.
 
@@ -25,7 +43,10 @@ Wivo Network is a tool for professionals. It is not for patients, and it is not 
 
 - You can find a clinic in the directory or through its invite link and ask to connect. The clinic decides whether to accept you.
 - The clinic decides what you may see: the status of your orders, messages, files and its prices. It can change this or end the connection at any time.
-- You can end a connection at any time. When a connection ends, your sessions at that clinic end, but **the clinic keeps the orders, files and messages you already sent**, as its own records.
+- **Ending a connection.** You can end a connection at any time.
+  - Nothing is deleted. The connection is marked ended.
+  - Your sessions at that clinic end, and you can no longer send it orders, messages or files.
+  - **The clinic keeps the orders, files and messages you already sent**, as its own records.
 
 ## 4. Orders are between you and the clinic
 
@@ -37,7 +58,10 @@ Wivo Network is a tool for professionals. It is not for patients, and it is not 
 
 - An order has a field for **your own patient reference only** (a case number or a code). Never put a patient's name, personal code, birth date or contact details in the reference, the notes, the messages or a file name.
 - Files you upload (scans, photos, X-rays, documents) may be health data. **You are responsible for having a lawful basis to send them to the clinic, including informing the patient or getting consent where the law requires it.**
-- Wivo removes some hidden information from photos and 3D scans before they are uploaded (for example location and camera data). It does not remove what is visible in a file, text in a PDF, or the information inside X-ray (DICOM) files. Check your files before you send them.
+- **What Wivo removes before upload:** some hidden information in photos and 3D scans (for example location and camera data).
+- **What it does not remove:** what is visible in a file, text in a PDF, or the information inside X-ray (DICOM) files, which can include the patient's name.
+- **File names:** a file keeps the name it had on your device, so never put a patient's name in a file name.
+- **Check your files before you send them.**
 - You keep your rights to what you upload. You give the clinic you send it to the right to use it for your order.
 - You must not upload anything you have no right to share, anything unlawful, or malware.
 
@@ -70,7 +94,7 @@ Wivo Network is provided "as is", to the extent the law allows.
 
 ## 10. Suspension and ending
 
-- You may stop using Wivo Network at any time. To delete your account, write to [CONTACT EMAIL].
+- You may stop using Wivo Network at any time. To delete your account, write to privacy@wivodent.com.
 - We may suspend or close an account that breaks these terms, puts the service or other users at risk, or that the law requires us to stop. Where we can, we tell you first and give the reason.
 - When your account is deleted, the clinics you sent orders to keep their own records, as their own business records.
 
@@ -84,6 +108,6 @@ These terms are governed by the law of the Republic of Estonia. Disputes are set
 
 ## 13. Contact
 
-Treial OÜ, Laada tn 8-1, 44310 Rakvere, Estonia, [CONTACT EMAIL].
+Treial OÜ, Laada tn 8-1, 44310 Rakvere, Estonia, privacy@wivodent.com.
 
 How we handle personal data is described in the Wivo Network Privacy Notice.

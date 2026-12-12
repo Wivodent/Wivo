@@ -226,7 +226,9 @@ describe('what each clinic takes (order v3 only where it is taken)', async () =>
     expect(orderVersionFor([entry(2), entry(2)])).toBe(2)          // Dentiks before sql/158
     expect(orderVersionFor([entry(3), entry(3)])).toBe(3)
     expect(orderVersionFor([entry(3), entry(2)])).toBe(2)          // half-way through an update: the older
-    expect(orderVersionFor([entry(9)])).toBe(3)                    // a newer clinic: what we know
+    expect(orderVersionFor([entry(4), entry(4)])).toBe(4)          // sql/191: a shared bar
+    expect(orderVersionFor([entry(4), entry(3)])).toBe(3)
+    expect(orderVersionFor([entry(9)])).toBe(4)                    // a newer clinic: what we know
   })
 
   const one = caseOrder({ missing: [], items: [{ id: 'a', too: 'Zirconia crown', hambad: '36', implantaadid: '36', kruvi: 'MIS C1',

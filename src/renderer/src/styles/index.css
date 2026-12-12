@@ -62,6 +62,29 @@
 
   --app-bg: rgb(247 249 250);
   --card-blur: none;
+
+  /* Lines on the page, the warm surface and the patient's headings (H): in a
+     light theme, the plain ones. */
+  --c-page-line: 168 180 190;
+  --c-warm: 255 255 255;
+  --c-heading: 14 17 22;
+}
+
+/* Free steps (2.5.0, Kevin's look at the test copy, 12 Dec): the controls on
+   the board, its cards and the job page read these, never a colour of their
+   own. In every theme: text 4.5:1 on its background, a control's edge 3:1 on
+   what is around it (styles/freeStepsContrast.test.ts computes each pair).
+     page-ink-on: text on a fill of the page's ink (.btn-page-primary): the
+                  page's own colour, so a pressed control is the page inverted.
+     take / take-ink: the take button, the logo's navy plate with the card's
+                  colour on it (Cloudy Navy's cards are navy: its own below).
+     ok-ink / late-ink: "Ready now", "Yours" and "Overdue" on a card. */
+:root {
+  --c-page-ink-on: var(--c-bg);
+  --c-take: var(--c-chip-plate);
+  --c-take-ink: var(--c-bg-card);
+  --c-ok-ink: 4 120 87;          /* emerald-700: 5.4:1 on white */
+  --c-late-ink: 190 18 60;       /* rose-700: 6.3:1 on white */
 }
 
 /* Navy Cloud — navy gradient deepening toward the bottom-right, cloudy light
@@ -131,6 +154,10 @@
   /* The cards are already navy here, so the logo plate would vanish into them.
      Sink the chip below the card instead — the cyan text does the rest. */
   --c-chip-plate: 6 14 30;
+  /* Free steps on a navy card: the take button light cyan, status words light. */
+  --c-take: var(--c-accent-dark);
+  --c-ok-ink: 110 231 183;       /* emerald-300 */
+  --c-late-ink: 253 164 175;     /* rose-300 */
 
   /* Chrome — bg is light in this theme, so chrome text stays dark */
   --c-chrome: 233 239 246;
@@ -171,13 +198,13 @@
 :root[data-theme='contrast'] {
   --c-accent: 35 40 92;          /* navy: 13.7:1 on white */
   --c-accent-hover: 24 28 68;
-  --c-accent-light: 232 234 245; /* navy on it: 11:1 */
+  --c-accent-light: 238 240 251; /* soft: navy on it 12:1 */
   --c-accent-dark: 23 26 64;
   --c-on-accent: 255 255 255;
 
   --c-bg: 35 40 92;
   --c-bg-card: 255 255 255;
-  --c-bg-sidebar: 244 245 250;
+  --c-bg-sidebar: 243 244 251;
 
   --c-ink: 17 20 38;             /* 17:1 on white */
   --c-ink-soft: 31 36 60;
@@ -191,22 +218,144 @@
 
   --c-chrome: 35 40 92;
   --c-chrome-text: 255 255 255;  /* 13.7:1 on navy */
-  --c-chrome-muted: 201 205 234; /* 8.8:1 on navy */
-  --c-chrome-faint: 201 205 234;
+  --c-chrome-muted: 201 205 230; /* m1: 8.7:1 on navy */
+  --c-chrome-faint: 158 164 204; /* m2: 5.7:1 */
 
   --c-chip-plate: 35 40 92;
 
   --c-page-ink: 255 255 255;
-  --c-page-ink-muted: 201 205 234;
+  --c-page-ink-muted: 201 205 230;
+  --c-page-line: 91 97 143;
+  --c-warm: 251 248 245;
 
   --app-bg: rgb(35 40 92);
   --card-blur: none;
+
+  /* The theme's tokens (H, Kevin 2026-12-04), the same names in Navy, Foam and
+     Lagoon; every rule the three share reads these, never a colour of its own.
+     bg: the page and filled primary buttons; soft / soft2: selected and soft
+     surfaces; m1 / m2: muted text on bg; line: lines and connectors on bg;
+     warm: the mouth map and what the patient sees; hl: highlights only, never
+     body text. raised / bg-hover / bg-dark: bg lightened or darkened. */
+  --t-bg: 35 40 92;              /* #23285c */
+  --t-soft: 238 240 251;         /* #eef0fb */
+  --t-soft2: 243 244 251;        /* #f3f4fb */
+  --t-m1: 201 205 230;           /* #c9cde6: 8.7:1 on bg */
+  --t-m2: 158 164 204;           /* #9ea4cc: 5.7:1 on bg */
+  --t-line: 91 97 143;           /* #5b618f */
+  --t-warm: 251 248 245;         /* #fbf8f5 */
+  --t-hl: 22 194 218;            /* the logo's cyan (.chip-active) */
+  --t-raised: 66 72 130;
+  --t-bg-hover: 24 28 68;
+  --t-bg-dark: 23 26 64;
+}
+
+/* Foam (H, Kevin 2026-12-04): Navy's layout and rules in other colours.
+   The shared rules below read the --t-* tokens; contrast is checked in
+   styles/themes.test.ts (white on bg, bg on soft, m1 and m2 on bg: 4.5:1 or more). */
+:root[data-theme='foam'] {
+  --c-accent: 44 70 54;
+  --c-accent-hover: 32 50 39;
+  --c-accent-light: 238 243 231;
+  --c-accent-dark: 29 46 36;
+  --c-on-accent: 255 255 255;
+
+  --c-bg: 44 70 54;
+  --c-bg-card: 255 255 255;
+  --c-bg-sidebar: 241 245 236;
+
+  --c-ink: 17 20 38;
+  --c-ink-soft: 31 36 60;
+  --c-ink-muted: 75 82 105;
+  --c-ink-faint: 98 105 128;
+
+  --c-nav: 14 17 22;
+  --c-nav-muted: 75 82 105;
+  --c-nav-bg: 240 244 246;
+
+  --c-chrome: 44 70 54;
+  --c-chrome-text: 255 255 255;
+  --c-chrome-muted: 207 218 199;
+  --c-chrome-faint: 163 181 154;
+
+  --c-chip-plate: 44 70 54;
+
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 207 218 199;
+  --c-page-line: 179 198 155;
+  --c-warm: 246 241 231;
+
+  --app-bg: rgb(44 70 54);
+  --card-blur: none;
+
+  --t-bg: 44 70 54;      /* #2c4636 */
+  --t-soft: 238 243 231;
+  --t-soft2: 241 245 236;
+  --t-m1: 207 218 199;
+  --t-m2: 163 181 154;
+  --t-line: 179 198 155;
+  --t-warm: 246 241 231;
+  --t-hl: 179 198 155;
+  --t-raised: 65 88 74;
+  --t-bg-hover: 32 50 39;
+  --t-bg-dark: 29 46 36;
+}
+
+/* Lagoon (H, Kevin 2026-12-04): Navy's layout and rules in other colours.
+   The shared rules below read the --t-* tokens; contrast is checked in
+   styles/themes.test.ts (white on bg, bg on soft, m1 and m2 on bg: 4.5:1 or more). */
+:root[data-theme='lagoon'] {
+  --c-accent: 36 80 106;
+  --c-accent-hover: 26 58 76;
+  --c-accent-light: 230 245 245;
+  --c-accent-dark: 24 53 70;
+  --c-on-accent: 255 255 255;
+
+  --c-bg: 36 80 106;
+  --c-bg-card: 255 255 255;
+  --c-bg-sidebar: 238 248 248;
+
+  --c-ink: 17 20 38;
+  --c-ink-soft: 31 36 60;
+  --c-ink-muted: 75 82 105;
+  --c-ink-faint: 98 105 128;
+
+  --c-nav: 14 17 22;
+  --c-nav-muted: 75 82 105;
+  --c-nav-bg: 240 244 246;
+
+  --c-chrome: 36 80 106;
+  --c-chrome-text: 255 255 255;
+  --c-chrome-muted: 203 224 234;
+  --c-chrome-faint: 169 198 213;
+
+  --c-chip-plate: 36 80 106;
+
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: 203 224 234;
+  --c-page-line: 131 206 208;
+  --c-warm: 246 241 231;
+
+  --app-bg: rgb(36 80 106);
+  --card-blur: none;
+
+  --t-bg: 36 80 106;     /* #24506a */
+  --t-soft: 230 245 245;
+  --t-soft2: 238 248 248;
+  --t-m1: 203 224 234;
+  --t-m2: 169 198 213;
+  --t-line: 131 206 208;
+  --t-warm: 246 241 231;
+  --t-hl: 131 206 208;
+  --t-raised: 58 98 121;
+  --t-bg-hover: 26 58 76;
+  --t-bg-dark: 24 53 70;
 }
 
 /* The page shell (desktop <main>, the phone's root) is navy. Nothing else
    changes here: the text tokens stay dark. */
-:root[data-theme='contrast'] .theme-page {
-  background-color: rgb(35 40 92);
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .theme-page {
+  background-color: rgb(var(--t-bg));
 }
 
 /* The Add Job wizard's page (WizardShell's scroll area, also .theme-page):
@@ -220,10 +369,11 @@
   background-color: rgb(var(--c-bg-sidebar));
   --c-page-ink: var(--c-ink);
   --c-page-ink-muted: var(--c-ink-muted);
+  --c-page-ink-on: var(--c-bg-card);
 }
-:root[data-theme='contrast'] .wizard-page {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .wizard-page {
   --c-page-ink: 255 255 255;
-  --c-page-ink-muted: 201 205 234;
+  --c-page-ink-muted: var(--t-m1);
 }
 
 /* The job page's scroll area (JobDetailPanel, also .theme-page), the same
@@ -233,16 +383,25 @@
   background-color: rgb(var(--c-nav-bg));
   --c-page-ink: var(--c-ink);
   --c-page-ink-muted: var(--c-ink-muted);
+  --c-page-ink-on: var(--c-bg-card);
 }
-:root[data-theme='contrast'] .job-page {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .job-page {
   --c-page-ink: 255 255 255;
-  --c-page-ink-muted: 201 205 234;
+  --c-page-ink-muted: var(--t-m1);
+}
+
+/* The treatment plan builder (TreatmentPlan/PlanBuilder): a whole-window
+   view with role=dialog, which the surface rule below would make dark. In
+   Contrast it is navy outside its cards, like every page. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .plan-page[role='dialog'] {
+  --c-page-ink: 255 255 255;
+  --c-page-ink-muted: var(--t-m1);
 }
 
 /* Every surface states the dark set itself, so nothing inside a card,
    dialog, dropdown, popover, toast or field can inherit an on-background
    colour from above, whatever a future rule sets on the page. */
-:root[data-theme='contrast'] :is(
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is(
   .card, .settings-cards > section, [class*='bg-bg-card'], [class*='bg-white'],
   .input, select, textarea, input,
   [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], [role='tooltip'],
@@ -252,24 +411,24 @@
   --c-ink-soft: 31 36 60;
   --c-ink-muted: 75 82 105;
   --c-ink-faint: 98 105 128;
-  --c-accent: 35 40 92;
-  --c-accent-hover: 24 28 68;
-  --c-accent-light: 232 234 245;
-  --c-accent-dark: 23 26 64;
+  --c-accent: var(--t-bg);
+  --c-accent-hover: var(--t-bg-hover);
+  --c-accent-light: var(--t-soft);
+  --c-accent-dark: var(--t-bg-dark);
   --c-on-accent: 255 255 255;
-  --c-bg-sidebar: 244 245 250;
+  --c-bg-sidebar: var(--t-soft2);
   --c-page-ink: 17 20 38;
   --c-page-ink-muted: 75 82 105;
 }
 
 /* Cards float on navy with a soft shadow instead of a hairline. */
-:root[data-theme='contrast'] :is(.card, .settings-cards > section) {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is(.card, .settings-cards > section) {
   box-shadow: 0 2px 10px rgba(10, 15, 40, 0.18);
 }
 
 /* Text on an accent fill: white on navy (covers .btn-primary and every
    hand-made `bg-accent text-white`). */
-:root[data-theme='contrast'] :is(.bg-accent, .btn-primary) {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is(.bg-accent, .btn-primary) {
   color: rgb(var(--c-on-accent));
 }
 
@@ -277,22 +436,31 @@
    In Contrast each becomes its solid pale colour, so a banner, a selected row
    or a recessed area looks the same on the page as in a card. Only the plain
    class counts (" bg-amber-500/10"), never a hover variant. */
-:root[data-theme='contrast'] :is([class^='bg-amber-500/'], [class*=' bg-amber-500/'], [class^='bg-yellow-500/'], [class*=' bg-yellow-500/']) { background-color: #fffbeb; }
-:root[data-theme='contrast'] :is([class^='bg-red-500/'], [class*=' bg-red-500/'], [class^='bg-rose-500/'], [class*=' bg-rose-500/']) { background-color: #fff1f2; }
-:root[data-theme='contrast'] :is([class^='bg-emerald-500/'], [class*=' bg-emerald-500/'], [class^='bg-green-500/'], [class*=' bg-green-500/']) { background-color: #ecfdf5; }
-:root[data-theme='contrast'] :is([class^='bg-orange-500/'], [class*=' bg-orange-500/']) { background-color: #fff7ed; }
-:root[data-theme='contrast'] :is([class^='bg-sky-500/'], [class*=' bg-sky-500/'], [class^='bg-blue-500/'], [class*=' bg-blue-500/']) { background-color: #eff6ff; }
-:root[data-theme='contrast'] :is([class^='bg-accent/'], [class*=' bg-accent/']) { background-color: rgb(232 234 245); }
-:root[data-theme='contrast'] :is([class^='bg-bg-sidebar/'], [class*=' bg-bg-sidebar/']) { background-color: rgb(244 245 250); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-amber-500/'], [class*=' bg-amber-500/'], [class^='bg-yellow-500/'], [class*=' bg-yellow-500/']) { background-color: #fffbeb; }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-red-500/'], [class*=' bg-red-500/'], [class^='bg-rose-500/'], [class*=' bg-rose-500/']) { background-color: #fff1f2; }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-emerald-500/'], [class*=' bg-emerald-500/'], [class^='bg-green-500/'], [class*=' bg-green-500/']) { background-color: #ecfdf5; }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-orange-500/'], [class*=' bg-orange-500/']) { background-color: #fff7ed; }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-sky-500/'], [class*=' bg-sky-500/'], [class^='bg-blue-500/'], [class*=' bg-blue-500/']) { background-color: #eff6ff; }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-accent/'], [class*=' bg-accent/']) { background-color: rgb(var(--t-soft)); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) :is([class^='bg-bg-sidebar/'], [class*=' bg-bg-sidebar/']) { background-color: rgb(var(--t-soft2)); }
 /* A navy fill straight on the navy page keeps its shape with a light ring
    (inside a white card the ring does not show). */
-:root[data-theme='contrast'] .theme-page :is(.btn-primary, [class^='bg-accent '], [class*=' bg-accent ']) {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .theme-page :is(.btn-primary, [class^='bg-accent '], [class*=' bg-accent ']) {
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75);
+}
+/* T4: a page's primary action is white on navy, so it is the first thing seen. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .btn-page-primary {
+  background-color: rgb(255 255 255);
+  color: rgb(var(--t-bg));
+  box-shadow: none;
+}
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .btn-page-primary:hover {
+  background-color: rgb(var(--t-soft));
 }
 
 /* A panel that is dark on purpose (the remake editor, bg-slate-900): the navy
    accent would vanish on it, so a light one there. */
-:root[data-theme='contrast'] .bg-slate-900 {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .bg-slate-900 {
   --c-accent: 199 210 254;       /* indigo-200: 12:1 on slate-900 */
   --c-accent-dark: 199 210 254;
 }
@@ -301,24 +469,24 @@
    not tall white panels; only the job cards are white. Each rule out-ranks the
    surface reset and the tint rule above (the header carries bg-bg-card, the
    drop zone bg-bg-sidebar/60). White on navy + 6 % white: 12:1; #c9cdea: 7.8:1. */
-:root[data-theme='contrast'] .board-col > .board-col-head {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-head {
   background-color: rgb(255 255 255 / 0.08);
   --c-ink: 255 255 255;
   --c-ink-soft: 255 255 255;
-  --c-ink-muted: 201 205 234;
-  --c-ink-faint: 201 205 234;
+  --c-ink-muted: var(--t-m1);
+  --c-ink-faint: var(--t-m1);
   --c-accent: 255 255 255;
-  --c-accent-light: 66 72 130;
-  --c-bg-sidebar: 66 72 130;     /* the count chip and hover: #c9cdea on it 6.1:1 */
+  --c-accent-light: var(--t-raised);
+  --c-bg-sidebar: var(--t-raised);     /* the count chip and hover: #c9cdea on it 6.1:1 */
 }
-:root[data-theme='contrast'] .board-col > .board-col-zone { background-color: rgb(255 255 255 / 0.06); }
-:root[data-theme='contrast'] .board-col > .board-col-zone.cursor-not-allowed { background-color: rgb(255 255 255 / 0.03); }
-:root[data-theme='contrast'] .board-col > .board-col-zone.bg-accent-light { background-color: rgb(255 255 255 / 0.14); }
-:root[data-theme='contrast'] .board-col .board-col-empty { color: rgb(201 205 234); border-color: rgb(201 205 234 / 0.4); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone { background-color: rgb(255 255 255 / 0.06); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone.cursor-not-allowed { background-color: rgb(255 255 255 / 0.03); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone.bg-accent-light { background-color: rgb(255 255 255 / 0.14); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col .board-col-empty { color: rgb(var(--t-m1)); border-color: rgb(var(--t-m1) / 0.4); }
 /* The phone's list tabs: the same faint layer, the chosen tab a white card. */
-:root[data-theme='contrast'] .theme-page .board-tabs {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .theme-page .board-tabs {
   background-color: rgb(255 255 255 / 0.08);
-  --c-ink-muted: 201 205 234;
+  --c-ink-muted: var(--t-m1);
 }
 
 /* The mouth map (case/MouthMap.tsx) has no card of its own (2026-11-30): its
@@ -336,15 +504,15 @@
   --c-map-halo: 255 255 255;
   --c-map-text: 71 85 105;       /* #475569: 6.9:1 on #f4f5fa */
 }
-:root[data-theme='contrast'] .theme-page {
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .theme-page {
   --c-map-incisor: 147 197 253;  /* blue-300: 7.6:1 on navy */
   --c-map-canine: 252 211 77;    /* amber-300: 9.5:1 */
   --c-map-premolar: 110 231 183; /* emerald-300: 9.0:1 */
   --c-map-molar: 196 181 253;    /* violet-300: 7.4:1 */
-  --c-map-halo: 35 40 92;        /* the navy itself: the number stays clear of the gum */
-  --c-map-text: 201 205 234;     /* #c9cdea: 8.8:1 */
+  --c-map-halo: var(--t-bg);        /* the navy itself: the number stays clear of the gum */
+  --c-map-text: var(--t-m1);     /* #c9cdea: 8.8:1 */
 }
-:root[data-theme='contrast'] .theme-page :is(
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .theme-page :is(
   .card, .settings-cards > section, [class*='bg-bg-card'], [class*='bg-bg-sidebar'], [class*='bg-white'],
   [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .wivo-surface
 ) {
@@ -361,24 +529,43 @@
    pale backgrounds (orange-600 on orange-50 is 3.4:1). In Light and Contrast
    they take the darker shade: same hue, readable. Not in the two navy themes,
    whose dark cards need the light shades. */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
+:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
 /* The accent on its own pale tint (badges "bg-accent/10 text-accent", info
    banners): Light's teal is 2.4:1 there, so the dark accent (5.3:1). */
 :root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
 :root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
   color: rgb(var(--c-accent-dark));
 }
+
+/* Foam and Lagoon (H): the selected chip's text is the theme's highlight on
+   its plate (Navy keeps the logo's cyan gradient). Highlights only: never body text. */
+:root:is([data-theme='foam'], [data-theme='lagoon']) .chip-active {
+  background-image:
+    linear-gradient(rgb(var(--t-hl)), rgb(var(--t-hl))),
+    linear-gradient(rgb(var(--c-chip-plate)), rgb(var(--c-chip-plate)));
+}
+:root:is([data-theme='foam'], [data-theme='lagoon']) .chip-active svg { color: rgb(var(--t-hl)); }
+
+/* The warm surface (H): the mouth map and what the patient sees (the option
+   cards in Present mode). White in the light themes; the theme's warm in
+   Navy, Foam and Lagoon. Treatment and status colours never change with it. */
+:root .surface-warm { background-color: rgb(var(--c-warm)); }
+/* Present mode's rules: as before H in Light and the older themes; the theme's line in Navy, Foam and Lagoon. */
+:root .border-page-rule { border-color: rgb(var(--c-page-ink-muted) / 0.3); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .border-page-rule { border-color: rgb(var(--c-page-line) / 0.6); }
+/* What the patient reads in a card (option headings): the theme's bg in Navy, Foam and Lagoon. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) { --c-heading: var(--t-bg); }  /* :root: above the bg-bg-card utility */
 
 @tailwind base;
 @tailwind components;
@@ -550,8 +737,97 @@
   /* A quiet button placed straight on the page (toolbars beside a page
      title): on-background colours, so it reads on navy in Contrast. Inside a
      card use .btn-ghost. */
+  /* Test finding T4 (2026-12-04): a secondary button on the page was
+     transparent with muted text and a faint border, and could not be found on
+     navy. It now has the page's full ink (white on navy: 13:1; ink on a light
+     page: above 12:1), a border at 70 %, and a faint fill, so it reads as a
+     button; a primary action on the page is .btn-primary (filled). */
   .btn-on-page {
-    @apply text-page-muted hover:text-page-ink border border-page-muted/40 hover:border-page-ink/60 font-medium px-3 py-2 rounded-lg
+    @apply text-page-ink bg-page-ink/[0.06] hover:bg-page-ink/[0.14] border border-page-ink/70 font-semibold px-3 py-2 rounded-lg
+           transition-colors duration-150 flex items-center gap-2 text-sm;
+  }
+
+  /* A secondary button inside a card or a dialog (T4): the card's ink on the
+     card's colour, with a visible border, never transparent. Primary actions
+     are .btn-primary. */
+  .btn-secondary {
+    @apply text-ink bg-bg-card hover:bg-bg-sidebar border border-ink-soft/60 font-semibold px-3 py-2 rounded-lg
+           transition-colors duration-150 flex items-center gap-2 text-sm;
+  }
+
+  /* The primary action placed straight on the page (a screen's header bar,
+     T4), and a pressed toggle or filter chip on the page: filled with the
+     page's ink, the page's own colour as its text (the page inverted), so it
+     reads in every theme: in Navy, Foam and Lagoon white with the theme's bg
+     (13.7:1, their rule above); in Light near-black with the page colour.
+     Never `@apply bg-accent`: Tailwind copies every rule written for
+     .bg-accent into this class, and the themes' "white text on an accent
+     fill" rule (above) then came after their white fill, with the same
+     weight: white on white (Kevin, Free steps, 12 Dec). */
+  .btn-page-primary {
+    @apply font-semibold px-4 py-2 rounded-lg transition-colors duration-150 flex items-center gap-2 text-sm;
+    background-color: rgb(var(--c-page-ink));
+    color: rgb(var(--c-page-ink-on));
+  }
+  .btn-page-primary:hover { background-color: rgb(var(--c-page-ink) / 0.88); }
+  /* The keyboard's focus on a page control: a ring of the page's ink, apart from the control. */
+  .btn-on-page:focus-visible,
+  .btn-page-primary:focus-visible,
+  .btn-on-page-danger:focus-visible {
+    outline: 2px solid rgb(var(--c-page-ink));
+    outline-offset: 2px;
+  }
+
+  /* Controls on a card (see the tokens at the top): filled, outlined, quiet
+     and a text link. Free steps' and the revision editor's (2.5.0). Busy is
+     never faded: the cursor says it. */
+  .take-fill {
+    background-color: rgb(var(--c-take));
+    border: 2px solid rgb(var(--c-take));
+    color: rgb(var(--c-take-ink));
+  }
+  .take-fill:hover { box-shadow: 0 0 0 3px rgb(var(--c-take) / 0.25); }
+  .take-outline {
+    background-color: transparent;
+    border: 2px solid rgb(var(--c-take));
+    color: rgb(var(--c-take));
+  }
+  .take-outline:hover { background-color: rgb(var(--c-take) / 0.1); }
+  .take-quiet {
+    background-color: rgb(var(--c-bg-card));
+    border: 1.5px solid rgb(var(--c-ink-soft) / 0.6);
+    color: rgb(var(--c-ink));
+  }
+  .take-quiet:hover { background-color: rgb(var(--c-bg-sidebar)); }
+  .take-link {
+    color: rgb(var(--c-ink-soft));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .take-link:hover { color: rgb(var(--c-ink)); }
+  :is(.take-fill, .take-outline, .take-quiet, .take-link, .take-ring):focus-visible {
+    outline: 2px solid rgb(var(--c-take));
+    outline-offset: 2px;
+  }
+  :is(.take-fill, .take-outline, .take-quiet, .take-link):disabled { cursor: wait; }
+
+  /* S4 (Kevin 2026-12-04): a disabled button on the page stays readable. Never
+     faded: the page's full ink on no fill, with a dashed border and a not-allowed
+     cursor, in every theme. Why it is disabled is written beside it (never only a
+     tooltip: a disabled button shows none in Chromium). After the themes' filled
+     .btn-page-primary, with the same weight, so this wins. */
+  :root .btn-on-page:disabled,
+  :root .btn-page-primary:disabled {
+    @apply cursor-not-allowed border-2 border-dashed border-page-ink/70 bg-transparent text-page-ink shadow-none;
+    opacity: 1;
+  }
+  :root .btn-on-page:disabled:hover,
+  :root .btn-page-primary:disabled:hover { @apply bg-transparent; }
+
+  /* A destructive action on the page (cancel a plan): the page's ink with a
+     red border, readable on navy and on a light page alike. */
+  .btn-on-page-danger {
+    @apply text-page-ink bg-page-ink/[0.06] hover:bg-red-500/20 border border-red-400 font-semibold px-3 py-2 rounded-lg
            transition-colors duration-150 flex items-center gap-2 text-sm;
   }
 

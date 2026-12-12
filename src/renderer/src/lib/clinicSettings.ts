@@ -60,6 +60,20 @@ export interface ClinicSettingsRow {
     caseCatalog?: Partial<import('@shared/case/catalog').CaseCatalog>
     /** Settings → Case setup → Tooth chart: 28 (no wisdom teeth) or 32. Absent: 28. */
     toothChart?: 28 | 32
+    /** Treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.6). Each absent: its default (shared/plan). */
+    planDeposit?: number
+    planValidDays?: number
+    planDiscountPct?: number
+    planDiscountMaxPct?: number
+    planPayAllDiscountPct?: number
+    planInstalments?: number | null
+    planScanTogether?: boolean
+    planMaxVisitMin?: number
+    planVisitTypes?: Partial<Record<import('@shared/plan').PlanStepKind, string>>
+    planPatientLangs?: import('@shared/plan').PlanLang[]
+    planAcceptCode?: boolean
+    planIdlePinMin?: number
+    planLabBufferDays?: number
   }
   payroll: {
     tooandjaMaksudProtsent: number
@@ -107,6 +121,8 @@ export interface ClinicSettingsRow {
     ratings?: boolean
     /** Days after Sent before "Did your order arrive?" (sql/145); the database reads it (received_reminder_days). Absent: 3. */
     received_reminder_days?: number
+    /** The clinic's default theme (H): for those who never chose one. Absent: Navy. */
+    default_theme?: string
   }
   calendar: {
     ajajoonAlgus: number
@@ -115,6 +131,10 @@ export interface ClinicSettingsRow {
     nadalLopp: number
     ajaSamm: number
     visiidiKestus: number
+    /** The lab's working hours (sql/185 reads them); absent or null: calendar hours. */
+    labHours?: import('@shared/schedule/labHours').LabHours | null
+    /** "Usually takes" per step, working hours (sql/186 reads them). */
+    stepHours?: Record<string, number>
   }
   updated_at?: string
 }
@@ -164,6 +184,20 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       // defaults stay the defaults rather than being frozen on first save.
       caseCatalog: s.caseCatalog,
       toothChart: s.toothChart,
+      // Treatment plans (5.6): undefined drops out of the JSON, so a default stays a default.
+      planDeposit: s.planDeposit,
+      planValidDays: s.planValidDays,
+      planDiscountPct: s.planDiscountPct,
+      planDiscountMaxPct: s.planDiscountMaxPct,
+      planPayAllDiscountPct: s.planPayAllDiscountPct,
+      planInstalments: s.planInstalments,
+      planScanTogether: s.planScanTogether,
+      planMaxVisitMin: s.planMaxVisitMin,
+      planVisitTypes: s.planVisitTypes,
+      planPatientLangs: s.planPatientLangs,
+      planAcceptCode: s.planAcceptCode,
+      planIdlePinMin: s.planIdlePinMin,
+      planLabBufferDays: s.planLabBufferDays,
     },
     payroll: {
       tooandjaMaksudProtsent: s.tooandjaMaksudProtsent,
@@ -178,6 +212,7 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       auto_reference: s.automaatneViide,
       ratings: s.hinnangud,
       received_reminder_days: s.vastuvotuPaevad,
+      default_theme: s.kliinikuTeema,
     },
     // Spread, so a field added to the settings shape is carried here without
     // this mapper having to be remembered — the omission that silently dropped
@@ -190,6 +225,10 @@ export function toRow(s: WivoSettings, stages: PipelineStage[]): Omit<ClinicSett
       nadalLopp: s.nadalLopp,
       ajaSamm: s.ajaSamm,
       visiidiKestus: s.visiidiKestus,
+      // Undefined drops out of the JSON: the database keeps what it has (sql/185's
+      // trigger); null is sent as "not set".
+      labHours: s.labHours,
+      stepHours: s.stepHours,
     },
   }
 }
@@ -225,6 +264,7 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   automaatneViide: 'features',
   hinnangud: 'features',
   vastuvotuPaevad: 'features',
+  kliinikuTeema: 'features',
   epost: 'email',
   fixedCostsPerJob: 'pricing',
   lisateenused: 'pricing',
@@ -233,6 +273,19 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   kapslimasinad: 'pricing',
   tooValikud: 'pricing',
   caseCatalog: 'pricing',
+  planDeposit: 'pricing',
+  planValidDays: 'pricing',
+  planDiscountPct: 'pricing',
+  planDiscountMaxPct: 'pricing',
+  planPayAllDiscountPct: 'pricing',
+  planInstalments: 'pricing',
+  planScanTogether: 'pricing',
+  planMaxVisitMin: 'pricing',
+  planVisitTypes: 'pricing',
+  planPatientLangs: 'pricing',
+  planAcceptCode: 'pricing',
+  planIdlePinMin: 'pricing',
+  planLabBufferDays: 'pricing',
   toothChart: 'pricing',
   ajajoonAlgus: 'calendar',
   ajajoonLopp: 'calendar',
@@ -240,6 +293,8 @@ export const COLUMN_OF: Record<string, ClinicColumn> = {
   nadalLopp: 'calendar',
   ajaSamm: 'calendar',
   visiidiKestus: 'calendar',
+  labHours: 'calendar',
+  stepHours: 'calendar',
 }
 
 /**

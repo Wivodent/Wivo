@@ -258,6 +258,23 @@ describe('the request', () => {
     expect(await handleUpdateRequest('Bearer k', { action: 'install', version: '2.8.0' }, deps(approval(null), true))).toEqual({ status: 403, body: { ok: false, error: 'not_approver' } })
   })
 
+  it('capabilities: the actions it answers, to anyone, without touching the database; adopt only with WIVO_ADOPT_ORG', async () => {
+    const noDb = { ...updater(), db: { query: () => { throw new Error('no') }, exec: () => { throw new Error('no') }, transaction: () => { throw new Error('no') } } }
+    const ask = async (adoptOrg?: string | null) => {
+      const r = await handleUpdateRequest(null, { action: 'capabilities' }, { updater: noDb, isService: () => false, asUser: approval(null), adoptOrg })
+      expect(r).toMatchObject({ status: 200, body: { ok: true } })
+      return (r.body as { actions: string[] }).actions
+    }
+    const set = await ask('0641ae3d-5bdb-4e67-b147-6cc45ba59bb4')
+    expect(set).toEqual(expect.arrayContaining(['adopt', 'install', 'check']))
+    expect(set).not.toContain('capabilities')
+    for (const missing of [undefined, null, '', 'dentiks']) {
+      const without = await ask(missing)
+      expect(without).not.toContain('adopt')
+      expect(without).toEqual(expect.arrayContaining(['install', 'check']))
+    }
+  })
+
   it('a check: the scheduled job with the service key, or an approver', async () => {
     await publishList([pkg1])
     expect(await handleUpdateRequest('Bearer k', { action: 'check' }, deps(approval(null), true))).toMatchObject({ status: 200, body: { ok: true, serial } })
@@ -269,9 +286,14 @@ describe('the function itself (wivo-update/index.ts)', () => {
   const source = readFileSync(join(__dirname, '..', 'wivo-update', 'index.ts'), 'utf8')
   const config = readFileSync(join(__dirname, '..', '..', 'config.toml'), 'utf8')
 
-  it('pins the roots and the addresses from shared/release, in its own code', () => {
-    expect(source).toContain("import { PINNED_ROOTS, UPDATE_SOURCES } from '../_shared/generated/release.ts'")
-    expect(source).toContain('pinned: PINNED_ROOTS, sources: UPDATE_SOURCES')
+  it('pins the roots from shared/release, in its own code; reads the addresses from its secrets as the desktop does', () => {
+    expect(source).toContain("import { PINNED_ROOTS } from '../_shared/generated/release.ts'")
+    expect(source).toContain('pinned: PINNED_ROOTS, sources: sourcesFromEnv(env)')
+    expect(source).toContain("setupSecret: env('WIVO_SETUP_SECRET') ?? null")
+  })
+
+  it('adopts only for the organisation in its WIVO_ADOPT_ORG secret (SECURITY-REVIEW-2026-12 H1)', () => {
+    expect(source).toContain("adoptOrg: env('WIVO_ADOPT_ORG') ?? null")
   })
 
   it('has the gateway\'s JWT check off, checks the token through the database, and passes the version on', () => {

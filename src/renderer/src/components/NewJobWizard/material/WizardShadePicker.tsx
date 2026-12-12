@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Eraser } from 'lucide-react'
-import { VITA_GROUPS, VITA_SHADES } from '@/config/vita'
+import { VITA_GROUPS, VITA_SHADES, shadeGroupLabel } from '@/config/vita'
 import { SelectableCard } from '../ui/SelectableCard'
 import { WizardField } from '../ui/WizardField'
 import { ToothSwatch } from '../jobtype/ToothGlyph'
@@ -14,6 +14,7 @@ export interface WizardShadePickerProps {
 }
 
 const GROUP_HELP: Record<(typeof VITA_GROUPS)[number], string> = {
+  '0M': t('wizard.bleachedShades'),
   A: t('wizard.reddishBrownShades'),
   B: t('wizard.yellowishShades'),
   C: t('wizard.greyishShades'),
@@ -63,7 +64,7 @@ export function WizardShadePicker({ value, onChange }: WizardShadePickerProps) {
                   : 'border-ink-faint/40 bg-bg-card text-ink-muted font-medium hover:border-ink-faint'
               }`}
             >
-              {t('wizard.group')} {g}
+              {shadeGroupLabel(g)}
               {selected?.group === g && <span className="sr-only">{t('wizard.containsTheSelectedShade')}</span>}
             </button>
           )

@@ -59,6 +59,8 @@ const wivoAPI = {
     subscribe<UpdateState>('wivo:update-state', cb),
   /** Install the staged update now instead of at the next launch. */
   installNow: (): Promise<void> => ipcRenderer.invoke('wivo:install-now'),
+  /** The clinic's database has the migration the staged update waits for (lib/databaseWait.ts). */
+  databaseReady: (schema: string): Promise<void> => ipcRenderer.invoke('wivo:database-ready', schema),
   /** Force a check. For Seaded, and for "press this and tell me what it says". */
   checkNow: (): Promise<void> => ipcRenderer.invoke('wivo:check-now'),
   /** Which installer this is and where its updates come from (docs/RELEASE.md). */
@@ -104,6 +106,28 @@ const wivoAPI = {
     }
   },
 
+  /**
+   * What the licence says before the database client exists: the addresses
+   * it allows and where it connects (its `conn`), SYNCHRONOUSLY, as
+   * licensedApi. Null from a main process without the handler: the renderer
+   * then reads licensedApi as before and connects to what its build names.
+   */
+  licensedBoot: (): unknown => {
+    try {
+      return ipcRenderer.sendSync('wivo:licensed-boot') as unknown
+    } catch {
+      return null
+    }
+  },
+  /** "Connect Wivo to your clinic": a licence checked, not installed (main/license.ts previewLicence). */
+  licencePreview: (token: string): Promise<unknown> => ipcRenderer.invoke('wivo:licence-preview', token),
+  /** Settings -> Licence: the licence's payload when Wivo signed it, else null; nothing is written (main/license.ts verifyLicenceToken). */
+  licenceCheck: (token: string): Promise<unknown> => ipcRenderer.invoke('wivo:licence-check', token),
+  /** The token of a .wivolicence file Wivo was opened with, once; null when none. */
+  licenceFile: (): Promise<string | null> => ipcRenderer.invoke('wivo:licence-file'),
+  /** A .wivolicence file opened while Wivo is running. */
+  onLicenceFile: (cb: (token: string) => void): (() => void) => subscribe<string>('wivo:licence-file', cb),
+
   /** A sound file's bytes (src/renderer/public/sounds), or null. Sliced for the same reason as getTeethModel. */
   readSound: async (file: string): Promise<ArrayBuffer | null> => {
     const bytes = (await ipcRenderer.invoke('wivo:read-sound', file)) as Uint8Array | null
@@ -112,6 +136,18 @@ const wivoAPI = {
   },
   /** A PDF of an HTML document, rendered by Chromium in a sandboxed window. */
   htmlToPdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('wivo:html-to-pdf', html),
+
+  /**
+   * Dev accounts (src/main/devAccounts.ts): a development build only. In an
+   * installed Wivo the main process has no handler, and each call fails.
+   */
+  devAccounts: {
+    list: (): Promise<DevAccountInfo[]> => ipcRenderer.invoke('wivo:dev-accounts-list'),
+    session: (email: string, projectUrl: string): Promise<{ access_token: string; refresh_token: string } | null> =>
+      ipcRenderer.invoke('wivo:dev-accounts-session', email, projectUrl),
+    save: (account: DevAccountSave): Promise<void> => ipcRenderer.invoke('wivo:dev-accounts-save', account),
+    forget: (email: string, projectUrl: string): Promise<void> => ipcRenderer.invoke('wivo:dev-accounts-forget', email, projectUrl),
+  },
 
   // ── Scanner export folder (src/main/watchFolder.ts) ──────────────────────
   watchFolder: {
@@ -126,6 +162,11 @@ const wivoAPI = {
 }
 
 interface WatchedFile { path: string; name: string; size: number; modifiedAt: number; key: string }
+interface DevAccountInfo { email: string; name: string | null; clinic: string | null; projectUrl: string; hasSession: boolean; savedAt: string }
+interface DevAccountSave {
+  email: string; projectUrl: string; name?: string | null; clinic?: string | null
+  session?: { access_token: string; refresh_token: string } | null
+}
 
 export type WivoAPI = typeof wivoAPI
 

@@ -17,33 +17,21 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'fs'
 import { join, dirname } from 'path'
 import { verify as nodeVerify, createPublicKey } from 'crypto'
 import {
-  licenceApiOrigins, licenceModules, licenceStatus, parseToken, signingInput,
-  type LicenceModule, type LicencePayload, type LicenceStatus,
+  NO_LICENSED_BOOT, licenceApiOrigins, licenceModules, licenceStatus, licensedBootOf, parseToken, signingInput,
+  type LicensedBoot, type LicenceModule, type LicencePayload, type LicenceStatus,
 } from '../../shared/license/token'
+import { licencePreviewOf, type LicencePreview } from '../../shared/license/connect'
 import { parseLicenceChange, type LicenceChange } from '../../shared/license/published'
+import { LICENCE_PUBLIC_KEYS } from '../../shared/license/keys'
 
-/**
- * The raw 32-byte Ed25519 public keys, hex, that may sign a licence.
- *
- * TWO of them, not one, and on purpose: YubiKey C signs licences, D is its
- * spare (docs/YUBIKEYS.md). If C is lost, every clinic still has to be able to
- * get a NEW licence — a lost signing key must not be the reason a lab cannot
- * renew. Either key verifies; neither can sign an update, because an update's
- * signature covers different bytes (LICENCE_SIGNING_DOMAIN in shared/license).
- *
- * Empty = licensing is NOT enforced. With these set, every install needs a
- * licence signed by C or D; in development, `WIVO_LICENCE_TEST_KEY` adds a
- * test key (below).
- *
- * Only `testing` carries these. They do not go into `main` until the keys are
- * set up and a clinic has a licence in hand.
- */
-// From the YubiKey setup of 2026-11-19 (docs/YUBIKEYS.md): PIV slot 83 on each.
-// The file key this replaces (`license-private.pem`) is no longer trusted.
-const LICENCE_PUBLIC_KEYS: readonly string[] = [
-  '2238a030d6895e917a01e56228a2dc65e2e5a3e9b4a12fc16b66784edf48f5ca', // licence-C-217c4193 (YubiKey C, 38272295)
-  'a9cf05454e01cbea598901624c7f8ad2770c8cc54c09ec131facf659ec1539f0', // licence-D-b61d3095 (YubiKey D, 38272284)
-]
+// The keys that may sign a licence: YubiKey C, and D its spare
+// (shared/license/keys.ts, which the web app verifies against too).
+//
+// Empty = licensing is NOT enforced. With these set, every install needs a
+// licence signed by C or D; in development, `WIVO_LICENCE_TEST_KEY` adds a
+// test key (below). An unenforced build never takes its connection from a
+// licence (licensedBoot): an unchecked token must not decide where the app
+// connects (RIGA-GO-LIVE.md B1.5).
 
 /**
  * A public key from a file, for development and for `testing` while the
@@ -230,4 +218,35 @@ export function licensedModules(): LicenceModule[] {
 export function licensedApiOrigins(): string[] {
   if (!licensingEnforced()) return []
   return licenceApiOrigins(currentLicence().payload)
+}
+
+/**
+ * What the renderer needs before it builds its database client: the
+ * addresses the licence allows, and where it connects (the licence's `conn`,
+ * docs/PLAN-SELF-SERVE-ONBOARDING.md §3.2). Read SYNCHRONOUSLY, for the same
+ * reason as licensedApiOrigins.
+ *
+ * Fail closed (RIGA-GO-LIVE.md B1.5): a build that enforces no licence, or a
+ * machine without a valid one, gets no connection. Expired still connects:
+ * after the grace the app only reads, and reading (and exporting) must keep
+ * working.
+ */
+export function licensedBoot(): LicensedBoot {
+  if (!licensingEnforced()) return NO_LICENSED_BOOT
+  return licensedBootOf(currentLicence().payload)
+}
+
+/**
+ * A pasted or opened licence, checked as installing it would check it, but
+ * not installed: the first-start screen shows the clinic's name and asks
+ * before anything is saved (B1.4).
+ */
+export function previewLicence(token: string): LicencePreview {
+  const trimmed = (token ?? '').trim()
+  const parsed = parseToken(trimmed)
+  return licencePreviewOf({
+    parsed: parsed !== null,
+    enforced: licensingEnforced(),
+    payload: parsed ? verifiedPayload(trimmed) : null,
+  })
 }

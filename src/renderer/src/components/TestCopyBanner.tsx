@@ -9,20 +9,22 @@
  * (lib/testCopy), and a refusal nobody can see is how "nothing works" becomes
  * a day of looking in the wrong database.
  *
- * In a release it shows for ONE reason: the licence does not allow the address
- * the app is configured for (docs/MODULES-AND-RATINGS.md §1.2). That refusal
+ * In a release it shows when the connection is refused: the licence does not
+ * allow the address the app is configured for (docs/MODULES-AND-RATINGS.md
+ * §1.2), the licence connects elsewhere than the build's own address
+ * (RIGA-GO-LIVE.md part B), or the address is production's (B1.6). That refusal
  * happens before the client is built, so without a banner the app would simply
  * sit there loading nothing, and a clinic would be told "Wivo is broken"
- * instead of "this key is not for this server". Otherwise a built app runs in
- * Vite mode `production`, where production is the one address allowed and
- * `testCopyProblem` is null.
+ * instead of "this key is not for this server". No licence at all is not a
+ * fault: the app shows "Connect Wivo to your clinic" instead (main.tsx).
  */
 import { IS_TEST_COPY, IS_FAKE_PROJECT } from '../lib/testCopy'
 import { testCopyProblem } from '../lib/supabase'
 import { t } from '@/lib/i18n'
 
 export function TestCopyBanner() {
-  if (!IS_TEST_COPY && testCopyProblem === null) return null
+  // No licence yet is not a fault: "Connect Wivo to your clinic" is on screen (main.tsx).
+  if (!IS_TEST_COPY && (testCopyProblem === null || testCopyProblem === 'no-licence')) return null
   const bad = testCopyProblem !== null
   const colour = bad ? '#dc2626' : '#f59e0b'
   return (
@@ -31,13 +33,16 @@ export function TestCopyBanner() {
       <div className="absolute left-1/2 top-1 -translate-x-1/2 rounded-b-lg px-4 py-1 text-xs font-bold tracking-wider text-white shadow-card"
         style={{ backgroundColor: colour }}>
         {IS_TEST_COPY ? (IS_FAKE_PROJECT ? t('testCopy.fakeLabel') : t('testCopy.label'))
-          : testCopyProblem === 'licence-api' ? t('testCopy.licenceLabel')
+          : testCopyProblem === 'licence-api' || testCopyProblem === 'licence-conn' ? t('testCopy.licenceLabel')
+          : testCopyProblem === 'production-refused' ? t('testCopy.connectionLabel')
           : t('testCopy.devLabel')}
         {testCopyProblem === 'missing' && <span className="ml-2 font-semibold">· {t('testCopy.missing')}</span>}
         {testCopyProblem === 'production' && <span className="ml-2 font-semibold">· {t('testCopy.production')}</span>}
         {testCopyProblem === 'not-test-copy' && <span className="ml-2 font-semibold">· {t('testCopy.notTestCopy')}</span>}
         {testCopyProblem === 'dev-production' && <span className="ml-2 font-semibold">· {t('testCopy.devProduction')}</span>}
         {testCopyProblem === 'licence-api' && <span className="ml-2 font-semibold">· {t('testCopy.licenceApi')}</span>}
+        {testCopyProblem === 'licence-conn' && <span className="ml-2 font-semibold">· {t('testCopy.licenceConn')}</span>}
+        {testCopyProblem === 'production-refused' && <span className="ml-2 font-semibold">· {t('testCopy.productionRefused')}</span>}
       </div>
     </div>
   )

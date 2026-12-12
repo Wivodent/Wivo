@@ -78,7 +78,7 @@ describe('the Network speaks four languages', () => {
     expect(wrong).toEqual([])
   })
 
-  it('Latvian holds only keys that exist in English, and is for the Network only', () => {
+  it('Latvian holds only keys that exist in English, and the app does not offer it yet (ROADMAP-2.5 L2)', () => {
     expect(Object.keys(lv).filter(k => !(k in en))).toEqual([])
     expect(LANGS).toEqual(['en', 'et', 'ru'])
     expect(NETWORK_LANGS).toEqual(['en', 'lv', 'ru', 'et'])
@@ -94,9 +94,11 @@ describe('the Network speaks four languages', () => {
     expect(translate('ru', 'wizard.toothTeeth2', { sorted: [11, 12, 13, 14, 15] })).toBe('5 зубов')
   })
 
-  it('a key the Network does not use falls back to English in Latvian', () => {
-    expect(lv['testCopy.fakeLabel']).toBeUndefined()
-    expect(translate('lv', 'testCopy.fakeLabel')).toBe(en['testCopy.fakeLabel'])
+  it('a key without Latvian falls back to English', () => {
+    const missing = (Object.keys(en) as MessageKey[]).find(k => lv[k] === undefined && typeof en[k] === 'string')
+    if (missing) expect(translate('lv', missing)).toBe(translate('en', missing))
+    expect(lv['testCopy.fakeLabel']).toBeDefined()
+    expect(translate('lv', 'testCopy.fakeLabel')).not.toBe(en['testCopy.fakeLabel'])
   })
 })
 

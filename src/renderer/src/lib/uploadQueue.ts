@@ -5,7 +5,9 @@
  * Each file: read → clean (fileClean: metadata off photos
  * and 3D scans; a file that cannot be cleaned is not uploaded) → SHA-256 of
  * what will actually be stored → `register_job_file` (rights, version, job-code
- * name, path) → resumable upload to that path → `confirm_job_file`. A failure
+ * name, path) → resumable upload to that path → `confirm_job_file`. A file of
+ * the patient, not of a job (sql/183), goes the same way through
+ * `register_patient_file` / `confirm_patient_file` (enqueuePatientUpload). A failure
  * keeps the task with its file so "Retry" continues the same upload
  * (tusUpload resumes by the file's hash).
  *
@@ -22,8 +24,17 @@ import { ZipLimitError } from './zipStream'
 import { makePreview } from './previews'
 import { playSound } from './sound'
 import { t } from './i18n'
+import type { PatientFileKind } from './patientFiles'
 
 export type UploadStatus = 'queued' | 'preparing' | 'uploading' | 'done' | 'failed'
+
+/** A file of the patient (sql/183): what it is, the teeth it shows, the day it was taken. */
+export interface PatientUploadTarget {
+  patientId: string
+  kind: PatientFileKind
+  teeth: number[]
+  takenOn: string | null
+}
 
 export interface UploadTask {
   id: string
@@ -51,6 +62,8 @@ export interface UploadTask {
    * file carries the step.
    */
   stageId?: string | null
+  /** A file of the patient, not of a job (sql/183); `jobId` is then ''. */
+  patient?: PatientUploadTarget
 }
 
 /**
@@ -133,7 +146,32 @@ function upload(task: UploadTask, body: Uint8Array | Blob, file: { id: string; s
   })
 }
 
+/** The job's id, or the patient's for a patient's file: what the done listeners are told. */
+const ownerOf = (task: UploadTask): string => task.patient?.patientId ?? task.jobId
+
+/** A file of the patient (sql/183): cleaned like a job's, registered and confirmed by its own functions. No preview. */
+async function runPatientFile(task: UploadTask, target: PatientUploadTarget): Promise<void> {
+  patch(task.id, { status: 'preparing', error: undefined })
+  const bytes = cleanForUpload(new Uint8Array(await task.file.arrayBuffer()), task.file.name)
+  const sha = await sha256Hex(bytes)
+  const { data: row, error } = await supabase.rpc('register_patient_file', {
+    p_patient: target.patientId, p_kind: target.kind, p_sha256: sha, p_size: bytes.length,
+    p_mime: task.file.type || null, p_extension: extensionOf(task.file.name), p_teeth: target.teeth, p_taken_on: target.takenOn,
+  })
+  if (error) throw error
+  const file = row as { id: string; storage_path: string }
+  patch(task.id, { status: 'uploading', size: bytes.length })
+  await upload(task, bytes, file, sha, task.file.type || 'application/octet-stream')
+  const { error: confirmError } = await supabase.rpc('confirm_patient_file', { p_file: file.id })
+  if (confirmError) throw confirmError
+  patch(task.id, { status: 'done', sent: bytes.length })
+  doneListeners.forEach(l => l(ownerOf(task)))
+  task.onStored?.(file.id)
+  playSound('notify-upload-done')
+}
+
 async function runOne(task: UploadTask): Promise<void> {
+  if (task.patient) return runPatientFile(task, task.patient)
   if (task.folder || task.built) return runFolder(task)
   patch(task.id, { status: 'preparing', error: undefined })
   const bytes = cleanForUpload(new Uint8Array(await task.file.arrayBuffer()), task.file.name)
@@ -213,6 +251,23 @@ export function enqueueUpload(
   return id
 }
 
+/**
+ * Queues one file of the patient (sql/183): an OPG, an X-ray, a photo, a
+ * signed consent. Cleaned like a job's file (fileClean), its name made by the
+ * database. Returns the task's id.
+ */
+export function enqueuePatientUpload(file: File, target: PatientUploadTarget): string {
+  const id = crypto.randomUUID()
+  tasks.push({
+    id, jobId: '', type: target.kind === 'other' || target.kind === 'consent' ? 'other' : target.kind === 'photo' ? 'photo' : 'xray',
+    name: file.name, size: file.size, sent: 0, status: 'queued', supersedes: null, file,
+    patient: { ...target, teeth: [...target.teeth] },
+  })
+  emit()
+  void pump()
+  return id
+}
+
 /** A folder becomes one ZIP (built in a worker), then goes the usual way. */
 export function enqueueFolderUpload(
   jobId: string, files: File[], type: JobFileType, onStored?: (fileId: string) => void,
@@ -261,5 +316,11 @@ export function pendingAttachment(task: UploadTask | null): 'uploading' | 'faile
 /** This job's uploads that are still in progress or need attention. */
 export function useJobUploads(jobId: string): UploadTask[] {
   const all = useSyncExternalStore(subscribe, snapshot, snapshot)
-  return all.filter(t => t.jobId === jobId && t.status !== 'done')
+  return all.filter(t => !t.patient && t.jobId === jobId && t.status !== 'done')
+}
+
+/** This patient's own files on their way (sql/183), or needing attention. */
+export function usePatientUploads(patientId: string): UploadTask[] {
+  const all = useSyncExternalStore(subscribe, snapshot, snapshot)
+  return all.filter(t => t.patient?.patientId === patientId && t.status !== 'done')
 }

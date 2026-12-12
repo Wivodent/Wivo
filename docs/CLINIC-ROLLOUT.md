@@ -371,3 +371,165 @@ avalehelt töö: all on **Delete job**, kui sul on Delete jobs õigus. „What's
 (Settings) link näitab `wivo.dentiks.lv`. Kui see näitab veel
 `app.wivodent.com`, on samm 1.5 tegemata või tehti deploy enne seda: Cloudflare
 → Deployments → **Retry deployment**.
+
+---
+
+## 6. Andmebaasi uuendused `wivo-update`'iga (allkirjastatud paketid)
+
+Ehitatud `testing`-us (docs/BUILD-LOG.md, samm 2). Mis see on: docs/RELEASE.md
+§5 ja docs/DB-UPDATES-PLAN.md. Lühidalt: sinu release teeb lisaks installerile
+**andmebaasi paketi**, YubiKey allkirjastab selle, ja kliiniku omanik paigaldab
+selle **Seaded → Uuendused** alt värske koodiga. SQL-i kleepimist enam pole.
+Dentiksi arvutid ootavad, kuni baas on uuendatud, ja paigaldavad uue versiooni
+alles siis.
+
+**Järjekord on kindel: 6.0 → 6.1 → … → 6.7.** Iga samm testkoopias enne
+Dentiksit. Kui midagi läheb teisiti, peatu.
+
+**6.0. Värav: turvaülevaatus (DB-UPDATES-PLAN.md §5). Enne seda ei lähe
+Dentiksi midagi.**
+- Eraldi ülevaatus: `/code-review` kõrgeimal tasemel üle uuendustee
+  (`supabase/functions/_shared/wivoUpdate.ts`, `wivo-update/index.ts`,
+  `sql/170`, `sql/171`, `shared/release/release.ts`, `scripts/release.mjs`,
+  `scripts/release-lib.mjs`, `src/main/databaseWait.ts`, `src/main/updater.ts`,
+  `send-notifications`). Sina käivitad selle.
+- Vastaspoolne proov **värskes tühjas projektis väljamõeldud andmetega**
+  (projekt C; mitte testkoopia, mitte Dentiks). Seal ka esimene paigaldus
+  (6.8) ja selle ajamõõtmine.
+- Leiud parandatakse ja testitakse uuesti enne 6.5-t.
+
+**6.1. Testkoopias migratsioonid 170 ja 171.** SQL Editoris, kumbki **eraldi
+päringuna**, järjekorras; pärast kumbagi eraldi `notify pgrst, 'reload schema';`.
+Siis loe (ainult lugemine):
+- `sql/maintenance/check-db-packages.sql` → kõik `ok = true`;
+- `sql/maintenance/check-project-secrets.sql` → kõik `ok = true`;
+- `sql/checks/schema_check.sql` → **null rida**.
+
+**6.2. `wivo-update` testkoopiasse.** (Uus `send-notifications` võtab ka
+projekti oma tööde saladuse; sama deploy ei muuda testkoopias midagi muud.)
+
+```powershell
+supabase functions deploy wivo-update --project-ref jhqyvancrzykxhzwnost --no-verify-jwt --use-api
+supabase functions deploy send-notifications --project-ref jhqyvancrzykxhzwnost --no-verify-jwt --use-api
+```
+
+Saladused: Dashboard → **Edge Functions → Secrets → Add new secret**:
+
+| Nimi | Väärtus |
+|---|---|
+| `WIVO_BUILD` | `dentiks` |
+| `WIVO_RELEASES_REPO` | `Wivodent/wivo-dentiks-releases` |
+| `WIVO_ADOPT_ORG` | selle kliiniku organisatsiooni id, kelle omanik seadistab (testkoopias selle kliiniku oma, kellega 6.4 tehakse; Dentiksis `0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`, clinics/dentiks.json `orgId`) |
+
+`WIVO_ADOPT_ORG` (docs/SECURITY-REVIEW-2026-12.md H1): „Seadista andmebaasi
+uuendused" seob projekti uuendused alatiseks vajutaja kliinikuga, ja iga
+kliinikuta konto (nt eemaldatud töötaja) võib endale kliiniku teha. Seepärast
+teeb `wivo-update` seda ainult selle organisatsiooni omanikule; ilma
+saladuseta üldse mitte, ja rakendus nuppu siis ei näita.
+
+**Ära pane** `WIVO_SETUP_SECRET`-i (ainult tühja projekti esimesele
+paigaldusele, 6.8) ega `WIVO_CHANNEL`-it. Need kaks saladust ütlevad ainult,
+kust allkirjastatud nimekirja loetakse; mida usaldatakse, otsustavad
+allkirjad.
+
+**6.3. Esimene andmebaasi pakett: release nagu ikka** (2.–5. osa), `testing`
+puhtalt:
+
+```powershell
+npm run release -- --clinic dentiks
+```
+
+Väljund ütleb lisaks: `Database package wivo-update-<v>.json: … migrations
+(cumulative) and 3 checks; it brings migrations/170_db_packages.sql,
+migrations/171_project_secrets.sql`. Kui mõni migratsioon ei sobi ühte
+tehingusse, keeldub tööriist juba siin (`not transaction-safe`): siis peatu.
+
+**Enne allkirjastamist: 170 ja 171 Dentiksi baasi käsitsi, viimast korda**
+(sama nagu 6.1, Dentiksi projektis `fwsrnsdrlrlmjfkkkhvp`, ja samad
+kontrollid). Siis:
+
+```powershell
+npm run release:sign -- --clinic dentiks
+```
+
+YubiKey C küsib **PIN-i kaks korda**: esimene ring allkirjastab paketi
+manifesti (üks puudutus), teine nimekirja ja releasi (kaks puudutust). Nii
+peab, sest nimekiri nimetab allkirjastatud paketi täpsed baidid. Küsimusele
+„Is Dentiks's database ready for them" vasta `yes`, kui 170 ja 171 on Dentiksis.
+
+```powershell
+npm run release:publish -- --clinic dentiks
+```
+
+Üles läheb installer, siis `wivo-update-<v>.json`, siis `updates.json`, siis
+`latest.yml`, ja kõik loetakse tagasi.
+
+**6.4. Testkoopia võtab baasi omaks** (adopt). `npm run dev:test`, logi sisse
+testkoopia **omanikuna** → **Seaded → Litsents** (uuenduste plokk) → **Seadista
+andmebaasi uuendused** → autentimisrakenduse kood. Oodatud: „Andmebaasi
+uuendused on seadistatud (versioon <v>)". Siis sama koht näitab: paigaldatud
+`<v>`, kanal Stable, nimekiri kehtib, ajaloos „seadistatud".
+- Keeldumine „See andmebaas ei ole täpselt selline…" = `schema_check.sql`
+  leidis ridu: jooksuta see testkoopias, vaata read üle, **ära paranda
+  käsitsi**, anna teada.
+- SQL Editoris (ainult lugemine): `sql/maintenance/check-db-packages.sql` →
+  kõik `ok`; `select count(*) from public.wivo_schema_migration;` = migratsioonide
+  arv paketis; `select jobname, schedule from cron.job where jobname = 'wivo-update-check';`
+  → üks rida, `23 3 * * *`.
+- Töötaja kontoga sisse logides seda nuppu ei ole.
+
+**6.5. Dentiks** (alles pärast 6.0 ja 6.4). `wivo-update` ja
+`send-notifications` Dentiksisse ning samad saladused (6.2), `WIVO_ADOPT_ORG` =
+`0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`:
+
+```powershell
+supabase functions deploy wivo-update --project-ref fwsrnsdrlrlmjfkkkhvp --no-verify-jwt --use-api
+supabase functions deploy send-notifications --project-ref fwsrnsdrlrlmjfkkkhvp --no-verify-jwt --use-api
+```
+
+Siis Dentiksi **omanik** oma arvutis (Dentiks <v>): **Seaded → Litsents →
+Seadista andmebaasi uuendused** → kood. Sama kontroll nagu 6.4, Dentiksi
+SQL Editoris ainult lugemiseks.
+
+**6.6. Järgmine release, uute migratsioonidega (nt 172): enam mitte käsitsi.**
+- `npm run release` ütleb `it brings migrations/172_…sql`. **Ära jooksuta
+  172-t kummaski baasis käsitsi.**
+- `release:sign` küsib „Is Dentiks's database ready for them": vasta `yes`
+  (baas on uuenduste jaoks seadistatud; omanik paigaldab paketi).
+- Pärast `publish`-i: **testkoopia esimesena.** Omanikuna (või kellel on
+  „Install updates") ilmub riba **„Andmebaasi uuendus <v> on valmis"** (kui ei,
+  **Seaded → … → Kontrolli kohe**). **Paigalda** → kood → „Andmebaas uuendatud
+  versioonile <v>". Ajaloos „paigaldatud".
+- Siis Dentiksi omanik sama moodi.
+- **Arvutid ootavad.** Dentiksi arvuti, mis laadis `<v>` alla enne baasi
+  uuendust, näitab Seaded → Uuendused all: „<v> on alla laaditud ja ootab
+  selle kliiniku andmebaasi uuendust". Kuni 5 minutit pärast omaniku
+  paigaldust muutub see „valmis" olekuks ja järgmisel käivitamisel uueneb.
+  Vana versioon töötab seni edasi.
+
+**6.7. Kui paigaldus ebaõnnestub.** Kõik paketi migratsioonid ja pearaamatu
+read on **ühes tehingus**: ebaõnnestumine ei muuda midagi. Riba ütleb „Midagi
+ei muutunud… kood: migrations/172_x.sql 42P01". Anna see kood edasi; paranda
+uue migratsiooniga uues versioonis, halb versioon läheb nimekirja `withdrawn`
+alla. Allapoole minekut ei ole (DB-UPDATES-PLAN.md §4).
+
+**6.8. Tühja projekti esimene paigaldus (proov projektis C, 6.0 osa).** Uue
+kliiniku seadistus teeb selle hiljem ise (onboarding'u samm 7); siin ainult
+proov ja ajamõõtmine.
+1. Tühi projekt (ilma ühegi tabelita `public`-us). `wivo-update` sinna (sama
+   käsk, selle projekti ref) ja saladused `WIVO_BUILD`, `WIVO_RELEASES_REPO`.
+2. Ühekordne saladus, ainult sinu arvutis:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+   → `WIVO_SETUP_SECRET` (Dashboard → Secrets).
+3. ```powershell
+   curl.exe -X POST https://<REF>.supabase.co/functions/v1/wivo-update -H "Authorization: Bearer <saladus>" -H "Content-Type: application/json" -d "{\"action\":\"first_install\"}"
+   ```
+   Oodatud: `{"ok":true,"to":"<v>","applied":<arv>,"checks":{… kõik 0},"publishable_key":…}`.
+   **Pane kirja, kui kaua see võttis** (Edge Functioni ajapiir; kui see ei
+   mahu, tuleb baseline, docs/MIGRATIONS.md §1).
+4. **Kustuta `WIVO_SETUP_SECRET` kohe.** Sama päring uuesti → `not_setup`
+   (saladust pole) või `not_empty`.
+5. Vault (ainult nimed): `select name from vault.secrets order by name;` →
+   `wivo_functions_url`, `wivo_job_secret`, `wivo_vapid_private_key`,
+   `wivo_vapid_public_key`; `select jobname from cron.job;` → ei ole
+   `wivo-send-invoices`-it.

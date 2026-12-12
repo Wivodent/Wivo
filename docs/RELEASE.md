@@ -9,6 +9,12 @@ Kevin's step-by-step guide is docs/CLINIC-ROLLOUT.md (in Estonian). This file
 says how an update travels, what the signature covers and why that is safe.
 Background: docs/ARCHITECTURE-INSTANCES.md §5a, 5e, 5g (phase 1, slices 1 and 9).
 
+**The shared channel** (one installer, build `wivo`, for every clinic, at
+`https://updates.wivodent.com/<channel>/`, stable and beta): the same signing
+and checks, with `--channel stable|beta` instead of `--clinic <id>`. How it
+works, what Kevin sets up on Cloudflare R2 and how to test it:
+docs/UPDATES-CHANNEL.md. Nothing in this file changes for Dentiks.
+
 ## 1. The path of one update
 
 ```
@@ -18,6 +24,7 @@ Kevin's Windows machine (clean `testing`, or a hotfix branch: "Which branch" bel
                                   address and feed (clinics/dentiks.json), write
                                   releases/dentiks/<version>/ (nothing signed yet)
   npm run release:sign -- --clinic dentiks
+                                  (with a database package, first its manifest: §5)
                                   YubiKey C (PIN once, two touches) signs
                                     - the list (updates.json, update key, slot 9c)
                                     - the release statement (app key, slot 82)
@@ -165,22 +172,94 @@ A refusal never stops anyone working. The app stays on its version, the log
 - A Mac or Windows machine with malware could ask the key to sign something else
   while Kevin touches it for a release. The tool shows what is signed.
 
-## 5. Database migrations: by hand, before signing
+## 5. Database migrations: signed database packages
 
-`wivo-update` (signed database packages) is not switched on for any clinic yet
-(docs/DB-UPDATES-PLAN.md). Until it is:
+Built on `testing` (docs/BUILD-LOG.md, step 2; docs/DB-UPDATES-PLAN.md). **Not
+switched on for any clinic until the security review of DB-UPDATES-PLAN §5 is
+done** and the steps of docs/CLINIC-ROLLOUT.md §6 are through on the test copy.
+Until a clinic's database is set up for them, migrations are applied by hand
+as before (5c).
+
+### 5a. What the release tool makes
+
+```
+npm run release -- --clinic dentiks [--database] [--note "…"]
+    when sql/ has a migration that no listed package has yet (or --database):
+    releases/dentiks/<v>/database.json   every migration sql/NNN_*.sql, in order, and the
+                                         read-only checks schema_check.sql, trigger_check.sql,
+                                         orphan_users.sql (each finds NO rows on a healthy
+                                         database); a migration that would end the install's
+                                         transaction (COMMIT, BEGIN, VACUUM, CONCURRENTLY…) is
+                                         refused here, never stripped (shared/release transactionSafe)
+npm run release:sign -- --clinic dentiks
+    YubiKey C, update key (slot 9c): the package's MANIFEST (one touch, its own PIN round:
+                                     the list names the signed package's exact bytes, so the
+                                     manifest is signed first), checked with wivo-update's own
+                                     checkPackage, then
+    YubiKey C: the list and the release statement, as before (two touches)
+    releases/dentiks/<v>/wivo-update-<v>.json   the package: the signed manifest, root A's
+                                                certificates, every file as base64
+    updates.json's list gets a `versions` entry: the package's sha256 and exact size,
+                                                the migrations it brings, the note
+npm run release:publish -- --clinic dentiks
+    uploads the installer, then the package, then updates.json, then latest.yml,
+    and reads them back
+```
+
+- **Packages are cumulative.** Every package has every migration; the clinic's
+  ledger (`wivo_schema_migration`, sql/119) decides what runs, and refuses a
+  package whose history differs from what it installed (planInstall).
+- **`manual_only`.** An approver installs each package (owner, or a member
+  with Install updates, with a fresh code). Automatic installs are not built.
+- **Edge Functions are not in packages yet** (DB-UPDATES-PLAN decision 3):
+  function changes stay a deploy by Kevin, and the release notes say which.
+- A release with no new migration ships no package; the list keeps the
+  earlier ones.
+
+### 5b. In the clinic, once its database is set up for database updates
+
+1. The project's own `wivo-update` checks Wivo's signed list every night
+   (pg_cron, 03:23 UTC, sql/170), and when an approver presses **Check now**.
+2. Approvers see **"Database update <v> is ready"** with the migrations it
+   brings. **Install** asks for a fresh authenticator code; `wivo-update`
+   fetches the package itself, checks it against the list and Wivo's
+   signature, runs the new migrations and their ledger rows in **one
+   transaction** (a failure changes nothing), then the read-only checks.
+3. **Desktops wait for their database.** A desktop update whose release names
+   a migration (`schema`) the clinic's database has not installed stays staged:
+   Settings → Updates says "<v> is downloaded and waits for this clinic's
+   database update". It installs at the first start after the database has it
+   (`ledger_has`, sql/170; src/main/databaseWait.ts). The version that runs
+   keeps working meanwhile.
+
+Setting a database up is one of two things, each allowed once:
+- **Adopt** (a database built by hand, as Dentiks's): the owner, in Settings →
+  Updates, **Set up database updates**, with a fresh code. `wivo-update` runs
+  the newest package's read-only checks first and goes on only if they find
+  nothing (the database is exactly what the package's migrations build); then
+  it records every migration of the package in the ledger with the signed
+  sha256, runs none of them, makes the scheduled jobs' secret in the project's
+  Vault and schedules the nightly check.
+- **The first install** (an empty project, docs/PLAN-SELF-SERVE-ONBOARDING.md
+  §6.3): only with the one-time setup secret (`WIVO_SETUP_SECRET`); every
+  migration, the ledger, the project's own secrets (job secret, push key
+  pair) and jobs, in one transaction. Used by the provisioning of later steps.
+
+### 5c. By hand, for a database that is not set up yet
 
 1. `npm run release -- --clinic <id>` prints the newest migration this version
    needs (`schema`) and the migrations added since the last published release.
 2. **Run them in the clinic's database before signing.** Kevin runs them after
    the test copy, in the SQL Editor, then `notify pgrst, 'reload schema';` and the
    read-only checks (`sql/checks/schema_check.sql`, `trigger_check.sql`).
-3. `release:sign` lists them again and asks you to confirm that they are
-   applied.
+3. `release:sign` lists them again and asks you to confirm that the database is
+   ready for them (set up for database updates, or applied by hand).
 
-If a desktop updates before its database does, it keeps working. Screens that
-need a new column fall back (the existing "database is behind" handling), and
-Settings → Database shows what is missing. It never tells anyone to run SQL.
+A desktop whose database is not set up for database updates does not wait
+(`ledger_has` answers "not set up"). If it updates before its database does, it
+keeps working: screens that need a new column fall back (the existing
+"database is behind" handling), and Settings → Database shows what is missing.
+It never tells anyone to run SQL.
 
 ## 6. The list's expiry
 
@@ -198,6 +277,9 @@ npm run release:publish -- --clinic dentiks --refresh
 ```
 
 `--days N` signs a shorter list.
+
+The build (`npm run release`) takes no `--refresh`: it refuses and names these
+two commands.
 
 ## 6a. The minimum version (from 2.2.1)
 
@@ -289,6 +371,10 @@ node scripts/make-license.mjs terminate WIVO1.… --publish --clinic dentiks    
 ```
 
 The tool checks before the key is asked to sign:
+- for `renew` and `terminate`: the old token is signed by licence key C or D
+  (docs/SECURITY-REVIEW-2026-12.md H2). Everything in it is signed again, so
+  take it as Wivo issued it (the clinic's releases, `licences/<org>.json`),
+  never as a clinic sent it;
 - `clinics/<id>.json` has the clinic's `orgId`;
 - `--org` is that organisation;
 - `--api` names the clinic's database.
@@ -319,6 +405,22 @@ is in `licence.json`.
 
 A licence's end is `--months N` from today (12 by default) or a date:
 `--until YYYY-MM-DD`, with `sign` and with `renew`. Not both.
+
+**The connection in the licence** (RIGA-GO-LIVE.md part B, built on `testing`
+after 2.4.0; docs/PLAN-SELF-SERVE-ONBOARDING.md §4.1). `--publishable
+<key>` adds `conn`: the first `--api` address with the project's publishable
+key, where a build without an address of its own connects. `--slug`, `--web`,
+`--channel stable|beta` and `--locations N` add the other optional fields;
+every licence gets `seq`, its issue time in seconds. `renew` keeps them and
+can add them (Dentiks's M1: `renew WIVO1.… --months 12 --publishable … --slug
+dentiks --web https://wivo.dentiks.lv --channel stable --publish --clinic
+dentiks`). Apps of 2.4.0 and older ignore the new fields. Refused by the tool,
+before the key is asked: a secret key, a `conn` address that is not in
+`--api`, and (with `--publish`) a first connection that is not the clinic's
+database: a delivered licence never moves an installed app. Desktops with the
+new code also refuse such a licence from the feed (`other_conn`), and order
+two licences of one day by `seq`; the tool still publishes only a licence of a
+later day, because desktops of 2.4.0 keep the day rule.
 
 ## 7a. Lepingu lõpetamine (ending a contract)
 
@@ -389,7 +491,8 @@ stop them on a given day D, use `--until` with D minus 15 days.
 | `clinics/<id>.json` | the clinic's public settings (tracked) |
 | `clinics/<id>.env` | its public key, on Kevin's machine only (not tracked) |
 | `dist-<id>/` | the installer the build made (not tracked) |
-| `releases/<id>/<version>/` | the installer, `latest.yml`, `release.json`, then the signed `updates.json` (not tracked) |
+| `releases/<id>/<version>/` | the installer, `latest.yml`, `release.json`, `database.json` (when there is a package), then the signed `updates.json` and `wivo-update-<version>.json` (not tracked) |
 | `releases/<id>/refresh/` | a re-signed list |
 | `releases/<id>/licence/licence.json` | the last licence published with `--publish` (not tracked) |
 | userData `release-minimum.json` | on each desktop: the last minimum version accepted (§6a) |
+| `releases/wivo/…`, `dist-wivo/` | the shared build's releases (docs/UPDATES-CHANNEL.md §6) |

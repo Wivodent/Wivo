@@ -13,7 +13,8 @@
  */
 import { materialiseTemplate } from '@shared/workflow/workflow'
 import { buildFlow, flowPayload, type FlowNodePayload, type FlowSteps } from '@shared/workflow/flow'
-import { orderItems, type WivoOrder } from '@shared/network/order'
+import { isCaseOrder, orderItems, type WivoOrder } from '@shared/network/order'
+import { barOwnSteps, barSteps } from '@shared/workflow/frameworkFlow'
 import { parseTeeth, type CaseItem } from '@shared/case'
 import { orderCase } from './orderView'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -27,13 +28,19 @@ export interface OrderFlowContext {
   stageOrder: readonly string[]
   /** The template chosen in the Accept dialog; null: the clinic's default. */
   templateId: string | null
+  /**
+   * Does a step make the work (milling, printing)? A shared bar's own steps
+   * end at the first when its type has no template (barOwnSteps). Absent:
+   * no step is (the bar's own steps are its first).
+   */
+  isMaking?: (key: string) => boolean
 }
 
 /** The order's items as the job will have them: a v1 / v2 order is one, of the order's work type. */
 export function orderJobItems(order: { work_type: string; payload: WivoOrder | null }) {
   const p = order.payload
   if (!p) return [{ work_type: order.work_type, teeth: '', options: {}, implants: '', abutment: null }]
-  return p.version === 3 ? orderItems(p) : [{ ...orderItems(p)[0], work_type: order.work_type }]
+  return isCaseOrder(p) ? orderItems(p) : [{ ...orderItems(p)[0], work_type: order.work_type }]
 }
 
 export function orderFlow(order: { work_type: string; payload: WivoOrder | null }, ctx: OrderFlowContext): FlowNodePayload[] | null {
@@ -62,11 +69,20 @@ export function orderFlowSteps(order: { work_type: string; payload: WivoOrder | 
       switches: switchesToSend(tpl.stages, {}),
       clinicDefaults: ctx.clinicDefaults,
     })
-    steps[String(i)] = { type: it.work_type, steps: plan.map(p => ({ key: p.stageKey, people: p.people })) }
+    const all = plan.map(p => ({ key: p.stageKey, people: p.people, candidates: p.candidates }))
+    // A shared bar (order v4, sql/191): only its own steps; the later ones it shares with its items (as Add Job builds it).
+    const mine = 'framework' in it && it.framework
+      ? barOwnSteps(all, !!own && tpl.id === own, ctx.stageOrder[ctx.stageOrder.length - 1], ctx.isMaking ?? (() => false))
+      : all
+    steps[String(i)] = { type: it.work_type, steps: mine }
   }
   const ids = items.map((_, i) => String(i))
   if (ids.some(id => steps[id].steps.length === 0)) return null
-  return { steps, ids }
+  // Each bar and its items (by their place) share one node per later step.
+  const bars = items.flatMap((it, i) => ('framework' in it && it.framework && Array.isArray(it.framework.on)
+    ? [{ barId: String(i), memberIds: it.framework.on.filter(p => Number.isInteger(p) && p >= 0 && p < items.length && p !== i).map(String) }]
+    : []))
+  return { steps: bars.length ? barSteps(steps, bars, ctx.stageOrder) : steps, ids }
 }
 
 /**
@@ -85,6 +101,11 @@ export function flowToSend(steps: FlowSteps, ids: readonly string[], stageOrder:
  */
 export function orderFlowItems(order: { work_type: string; payload: WivoOrder | null }): CaseItem[] {
   const p = order.payload
-  if (p?.version === 3) return orderCase(p).items.map((it, n) => ({ ...it, id: String(n) }))
+  // The case's ids are the items' places ("i0", "i1" …), a bar's `on` too: here they are the flow's ("0", "1" …).
+  if (isCaseOrder(p)) {
+    return orderCase(p).items.map((it, n) => ({
+      ...it, id: String(n), ...(it.framework ? { framework: { on: it.framework.on.map(id => id.slice(1)) } } : {}),
+    }))
+  }
   return orderJobItems(order).map((it, n) => ({ id: String(n), too: it.work_type, hambad: it.teeth ?? '' }))
 }

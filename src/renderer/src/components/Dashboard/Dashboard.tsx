@@ -7,8 +7,9 @@ import {
 import { TrendingUp, Users, Clock, AlertCircle, Euro, CheckCircle, Package, Layers, Zap, Cpu, Timer, CalendarClock, UserX, UserPlus, Stethoscope, Repeat } from 'lucide-react'
 import type { Job } from '../../types/job'
 import {
-  type Period, type DateRange, useDashboardStats, customIsUsable, filterByPeriod,
+  type Period, type DateRange, useDashboardStats, customIsUsable, filterByPeriod, periodDays,
 } from './useDashboardStats'
+import { StepTimesView } from './StepTimesView'
 import { useVisits } from '../../hooks/useVisits'
 import { usePatients } from '../../hooks/usePatients'
 import { VISIT_STATUS_HEX, VISIT_STATUS_LABEL } from '../../types/visit'
@@ -63,7 +64,7 @@ export function Dashboard({ jobs }: DashboardProps) {
   // Both ends empty until the user types them. An incomplete range is not a
   // filter, so the stats fall back to "all" rather than showing nothing.
   const [custom, setCustom] = useState<DateRange>({ start: '', end: '' })
-  const [tab, setTab] = useState<'minu' | 'tootmine' | 'rahandus'>('minu')
+  const [tab, setTab] = useState<'minu' | 'tootmine' | 'rahandus' | 'sammud'>('minu')
   const { role } = useAuth()
   // Money only with payments.read (sql/102): the Finance tab, the payments and
   // revenue sections. Without it the database returns no invoices or payments,
@@ -97,6 +98,8 @@ export function Dashboard({ jobs }: DashboardProps) {
           { key: 'minu', label: t('dashboard.myView') },
           { key: 'tootmine', label: t('dashboard.production') },
           { key: 'rahandus', label: t('dashboard.finance') },
+          // Step times (docs/PLAN-STATS.md part 1, sql/185): Statistics' own permission, owners and admins always.
+          { key: 'sammud', label: t('stepTimes.tab') },
         ] as const).filter(opt => opt.key !== 'rahandus' || money).map(opt => (
           <button
             key={opt.key}
@@ -196,6 +199,8 @@ export function Dashboard({ jobs }: DashboardProps) {
       )}
 
       {shownTab === 'rahandus' && <FinanceView jobs={jobs} period={period} custom={window} />}
+
+      {shownTab === 'sammud' && <StepTimesView window={periodDays(period, window)} />}
 
       {shownTab === 'tootmine' && (<>
       {/* sql/144: remakes and ratings per person, for the owner (module ratings). */}

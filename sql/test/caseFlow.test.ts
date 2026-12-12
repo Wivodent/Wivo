@@ -398,9 +398,9 @@ describe('Edit flow (save_job_flow)', () => {
     expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'glasuur', $2)`, [job, [janis]])).toMatch(/more than once/)
     expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_skipped($1, 'disain', true)`, [job])).toMatch(/more than once/)
     expect(await errorAs(db, { id: doctor }, `select public.add_job_stage($1, 'freesimine', 'glasuur')`, [job])).toMatch(/more than once/)
-    // A step it holds once still works by name: Layering's people.
-    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'kihtimine', $2)`, [job, [marta, anna]])).toBeNull()
-    expect((await nodes(job))[2].people).toEqual([marta, anna].sort())
+    // A step it holds once still works by name: Layering's doer (one, sql/212).
+    expect(await errorAs(db, { id: doctor }, `select public.set_job_stage_people($1, 'kihtimine', $2)`, [job, [anna]])).toBeNull()
+    expect((await nodes(job))[2].people).toEqual([anna])
   })
 
   it('a node that is now may be skipped; the next ones become now and hear it', async () => {
@@ -550,5 +550,40 @@ describe('step writes are idempotent (FUL-26-0135, 2026-11-30)', () => {
     expect(found.map(r => [r.kept, r.extra])).toEqual([[first.id, extra]])
     await db.query(`delete from public.job_stage where id = $1`, [extra])
     expect((await db.query(check)).rows).toEqual([])
+  })
+})
+
+describe('a shared framework (bar, docs/PLAN-FRAMEWORK.md §7.4): pay per step counts it once, with no change to sql/155', () => {
+  const BAR = 'Titanium bar'
+  const BAR_ITEMS = [
+    { id: 'b', too: CROWN, hambad: '15,14,13' },
+    { id: 'c', too: VENEER, hambad: '12,11' },
+    { id: 'x', too: BAR, hambad: '15,14,13,12,11', restoration: 'framework', framework: { on: ['b', 'c'] } },
+  ]
+  /** The bar's own Design and Milling; then Layering and Ready one node for the bar and its items. */
+  const BAR_FLOW = (): FlowNode[] => [
+    { stage_key: 'disain', items: ['b'], people: [mari] },
+    { stage_key: 'disain', items: ['c'], people: [jaan] },
+    { stage_key: 'disain', items: ['x'], people: [anna] },
+    { stage_key: 'freesimine', items: ['c'], people: [janis] },
+    { stage_key: 'freesimine', items: ['x'], people: [janis] },
+    { stage_key: 'kihtimine', items: ['b', 'c', 'x'], people: [marta] },
+    { stage_key: 'valmis', items: ['b', 'c', 'x'] },
+  ]
+
+  it('the bar\'s own Milling pays the bar\'s rate for its span; the merged Layering of bar + 2 items pays once', async () => {
+    await rate('freesimine', 12, { workType: BAR })
+    const job = (await createFlowJob(BAR_FLOW(), { work_items: BAR_ITEMS })).id
+    const made = await nodes(job)
+    expect(made.map(n => [n.stage_key, n.items])).toEqual(BAR_FLOW().map(n => [n.stage_key, n.items]))
+    for (const n of made) expect(await done(A.ownerId, n.id)).toBeNull()
+    const ls = await lines(job)
+    const milling = ls.filter(l => l.stage_key === 'freesimine').map(l => [l.amount, l.qty, l.rate]).sort((a, b) => a[0] - b[0])
+    // The crowns 12, 11 at the clinic's 5 €/tooth; the bar at its own 12 €/tooth for its 5 units.
+    expect(milling).toEqual([[10, 2, 5], [60, 5, 12]])
+    // One line for the one Layering node: the bridge 3 × 25 + the veneers 2 × 20; the bar has no Layering rate.
+    const layering = ls.filter(l => l.stage_key === 'kihtimine')
+    expect(layering).toHaveLength(1)
+    expect(layering[0]).toMatchObject({ profile_id: marta, amount: 115 })
   })
 })

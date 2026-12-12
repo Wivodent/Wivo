@@ -88,3 +88,22 @@ export function isServiceRequest(authorization: string | null, env: Env): boolea
   for (const key of acceptedServiceKeys(env)) ok = safeEqual(key, token) || ok  // check them all, whatever matches
   return ok
 }
+
+/**
+ * The project's own scheduled job with the job secret its Vault holds
+ * (sql/171 wivo_is_job_secret): what a project set up by `wivo-update`'s
+ * first install sends instead of a Supabase key, so no key is ever copied
+ * into its Vault (docs/PLAN-SELF-SERVE-ONBOARDING.md 6.3). `matches` asks the
+ * database; any failure there (a database without sql/171) is a no.
+ */
+export async function isJobSecretRequest(
+  authorization: string | null, matches: (token: string) => Promise<boolean>,
+): Promise<boolean> {
+  const m = /^Bearer ([^\s]+)$/.exec(authorization ?? '')
+  if (!m || m[1].length < 32 || m[1].length > 200) return false
+  try {
+    return (await matches(m[1])) === true
+  } catch {
+    return false
+  }
+}

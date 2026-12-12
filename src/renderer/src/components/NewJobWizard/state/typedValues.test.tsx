@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createEmptyNewJobState, wizardFieldsFromCase } from '@shared/wizard'
-import { normaliseCatalog, withClinicMaterials, type CaseItem, type CaseState } from '@shared/case'
+import { normaliseCatalog, withClinicMaterials, clinicLists, editorLists, type CaseItem, type CaseState } from '@shared/case'
 import { toJobInput } from './toJobInput'
 import { itemSpecParts, itemMissing } from '../case/itemSpec'
 import { MaterialField, MethodField, OtherSelect } from '../case/ItemFields'
@@ -53,12 +53,14 @@ describe('how an item is made, as words', () => {
 describe('the fields offer "Other..."', () => {
   const catalog = withClinicMaterials(normaliseCatalog(undefined), ['Zirkoon'])
 
-  it('materials: the clinic\'s first, the catalogue after, "Other..." last', () => {
-    const html = renderToStaticMarkup(<MaterialField catalog={catalog} restoration="crown" value={null} onChange={() => {}} />)
+  it('materials: the clinic\'s one list in its order, "Other..." last; Wivo\'s catalogue is not offered (Case setup adds from it, 2.4.3)', () => {
+    const lists = editorLists(clinicLists(undefined, ['Zirkoon', 'E.max'], []))
+    const html = renderToStaticMarkup(<MaterialField catalog={lists} restoration="crown" value={null} onChange={() => {}} />)
     const at = (s: string) => html.indexOf(s)
-    expect(at(t('caseEditor.clinicMaterials'))).toBeGreaterThan(-1)
-    expect(at('Zirkoon')).toBeLessThan(at('IPS e.max CAD'))
-    expect(at('IPS e.max CAD')).toBeLessThan(at(t('caseEditor.other')))
+    expect(at('Zirkoon')).toBeGreaterThan(-1)
+    expect(at('Zirkoon')).toBeLessThan(at('E.max'))
+    expect(at('E.max')).toBeLessThan(at(t('caseEditor.other')))
+    expect(html).not.toContain('IPS e.max CAD')
   })
 
   it('a typed material shows "Other..." chosen and its name in the field', () => {

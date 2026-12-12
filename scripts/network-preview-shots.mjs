@@ -26,8 +26,8 @@ const BROWSERS = [
 const browser = BROWSERS.find(p => existsSync(p))
 if (!browser) { console.error('No Edge or Chrome found: set CHROME=/path/to/browser'); process.exit(1) }
 
-const PORT = 5182
-const CDP = 9342
+const PORT = Number(process.env.PORT ?? 5182)
+const CDP = Number(process.env.CDP ?? 9342)
 const base = `http://localhost:${PORT}/network-preview.html`
 /** English, so the clicks below find their words. */
 const LANG = 'lang=en'
@@ -44,9 +44,12 @@ const SHOTS = [
   { name: 'clinics', steps: [/^Clinics$/] },
   { name: 'profile', steps: [/^Profile$/] },
   { name: 'order-wide', wide: true, steps: ['OZ-2041'] },
+  // A shared bar (order v4, sql/191; ?bars=1): the case as sent, and Order again into the form with bars on.
+  { name: 'framework-network-order', query: '?bars=1', steps: ['OZ-2043'] },
+  { name: 'framework-network-builder', query: '?bars=1', steps: ['OZ-2043', 'Order again', /^Next · teeth/] },
 ]
 
-const server = await createServer({ configFile: resolve('vite.network-preview.config.ts'), logLevel: 'error' })
+const server = await createServer({ configFile: resolve('vite.network-preview.config.ts'), logLevel: 'error', server: { port: PORT, strictPort: true } })
 await server.listen()
 mkdirSync(OUT, { recursive: true })
 const proc = spawn(browser, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-network-preview')}`,
@@ -91,7 +94,8 @@ try {
 
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
-  for (const shot of SHOTS) {
+  // ONLY=framework- npm run network:shots: only the shots whose name starts so.
+  for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {
     const [w, h] = shot.wide ? [1280, 900] : [390, 844]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.wide ? 1 : 2, mobile: !shot.wide })
     await send('Page.navigate', { url: `${base}?${LANG}${shot.query ? `&${shot.query.slice(1)}` : ''}` })

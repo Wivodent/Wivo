@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { generateKeyPairSync, sign as nodeSign, verify as nodeVerify } from 'node:crypto'
 import { encodePayload, parseToken, signingInput, type LicencePayload } from '../../shared/license/token'
 import { licenceFileText } from '../../shared/license/published'
-import { checkPublishedLicence, licenceAddress, type LicenceFeedDeps } from './licenceFeed'
+import { checkPublishedLicence, licenceAddress, licenceAddressFor, type LicenceFeedDeps } from './licenceFeed'
 
 const SOURCE = 'https://github.com/Wivodent/wivo-dentiks-releases/releases/download'
 const ORG = '3f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f'
@@ -116,5 +116,41 @@ describe('the licence published with the updates', () => {
   it('a file the app cannot save: reported, not claimed as installed', async () => {
     const m = machine(licenceFileText('dentiks', tokenOf(renewed)), { install: () => false })
     expect(await checkPublishedLicence(m.deps)).toEqual({ refused: 'not_saved' })
+  })
+})
+
+// The shared build (docs/PLAN-SELF-SERVE-ONBOARDING.md §8.5): no organisation or address built in.
+describe('the shared build: licences/<org>.json on the shared channel', () => {
+  const SHARED = 'https://updates.wivodent.com'
+  const conn = { ...old, conn: [{ url: API, key: 'sb_publishable_abcdefgh' }] }
+  const next = { ...conn, iat: '2026-11-24', exp: '2027-11-24', seq: 1_795_000_000 }
+  const shared = (published: string | null, o: Partial<LicenceFeedDeps> = {}) =>
+    machine(published, { source: SHARED, build: 'wivo', buildOrg: null, installed: () => ({ token: tokenOf(conn), payload: conn }), ...o })
+
+  it("reads its organisation's file, the organisation being the installed licence's", async () => {
+    const m = shared(licenceFileText('wivo', tokenOf(next)))
+    expect(await checkPublishedLicence(m.deps)).toMatchObject({ installed: { to: next } })
+    expect(m.asked).toEqual([`${SHARED}/licences/${ORG}.json 16384`])
+    expect(licenceAddressFor('wivo', SHARED, ORG.toUpperCase())).toBe(`${SHARED}/licences/${ORG}.json`)
+    expect(licenceAddressFor('dentiks', SHARED, ORG)).toBe(`${SHARED}/stable/licence.json`)
+  })
+
+  it('without an installed licence it asks for nothing: it does not know whose file to read', async () => {
+    const m = shared(licenceFileText('wivo', tokenOf(next)), { installed: () => null })
+    expect(await checkPublishedLicence(m.deps)).toEqual({ refused: 'no_source' })
+    expect(m.asked).toEqual([])
+  })
+
+  it("a file for a clinic's own build, or a licence for another database, is refused", async () => {
+    expect(await checkPublishedLicence(shared(licenceFileText('dentiks', tokenOf(next))).deps)).toEqual({ refused: 'other_clinic' })
+    const elsewhere = { ...next, api: ['https://abcdefghijabcdefghij.supabase.co'], conn: [{ url: 'https://abcdefghijabcdefghij.supabase.co', key: 'sb_publishable_abcdefgh' }] }
+    expect(await checkPublishedLicence(shared(licenceFileText('wivo', tokenOf(elsewhere))).deps)).toEqual({ refused: 'other_api' })
+  })
+
+  it('a second licence of the same day is taken when its seq is higher', async () => {
+    const today = { ...conn, iat: '2026-11-24', seq: 1_795_000_000 }
+    const later = { ...today, seats: 20, seq: 1_795_000_600 }
+    const m = shared(licenceFileText('wivo', tokenOf(later)), { installed: () => ({ token: tokenOf(today), payload: today }) })
+    expect(await checkPublishedLicence(m.deps)).toMatchObject({ installed: { to: later } })
   })
 })

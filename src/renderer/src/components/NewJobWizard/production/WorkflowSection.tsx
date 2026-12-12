@@ -166,8 +166,9 @@ export function WorkflowSection({ state, patch, isPhone = false, asCard = false 
               : t('flow.noDue')}
           </p>
           {/* The phone has no step 2 of its own: the flow is edited here. */}
+          {/* Each step's due date is proposed from the job's (sql/190); here a node opens its date alone. */}
           <CaseFlow items={caseItems} nodes={caseFlow.nodes} steps={caseFlow.steps} list={isPhone} readOnly={!isPhone}
-            onSteps={isPhone ? caseFlow.setSteps : undefined} defaultPeople={caseFlow.defaultPeople}
+            onSteps={caseFlow.setSteps} dueOnly={!isPhone} proposed={caseFlow.proposed} defaultPeople={caseFlow.defaultPeople}
             rebuild={caseFlow.rebuild} />
           {!isPhone && <p className={WIZARD_HELP}>{t('flow.changeOnStep2')}</p>}
         </div>

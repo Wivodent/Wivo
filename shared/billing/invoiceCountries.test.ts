@@ -105,6 +105,15 @@ describe('sending one invoice by hand', () => {
     expect(mayHandSendInvoice({ status: 'saadetud' }, policy, [], 'x', 0)).toEqual({ send: false, code: 'saajad-puuduvad' })
     expect(mayHandSendInvoice({ status: 'saadetud' }, policy, ['a@b.lv'], '  ', 0)).toEqual({ send: false, code: 'teema-puudub' })
   })
+  it('the cap counts each address: a send must fit in what is left (SECURITY-REVIEW-2026-12 M3, sql/206)', () => {
+    const three = ['a@b.lv', 'c@b.lv', 'd@b.lv']
+    expect(mayHandSendInvoice({ status: 'saadetud' }, policy, three, 'x', 17)).toMatchObject({ send: true })
+    expect(mayHandSendInvoice({ status: 'saadetud' }, policy, three, 'x', 18)).toEqual({ send: false, code: 'paevalimiit' })
+    expect(mayHandSendInvoice({ status: 'saadetud' }, policy, ['a@b.lv'], 'x', 19)).toMatchObject({ send: true })
+    // The test address takes them all as one message.
+    expect(mayHandSendInvoice({ status: 'saadetud' }, { ...policy, testAadress: 'test@dentiks.lv' }, three, 'x', 19))
+      .toEqual({ send: true, to: ['test@dentiks.lv'], redirected: true })
+  })
   it('the test address takes every copy while it is set', () => {
     expect(mayHandSendInvoice({ status: 'saadetud' }, { ...policy, testAadress: 'test@dentiks.lv' }, ['buh@zobi.lv'], 'x', 0))
       .toEqual({ send: true, to: ['test@dentiks.lv'], redirected: true })

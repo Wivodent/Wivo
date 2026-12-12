@@ -10,6 +10,7 @@ import { LicenseBanner } from './components/LicenseBanner'
 import { LicenceUpdatedBanner } from './components/LicenceUpdatedBanner'
 import { UpdateStaleBanner } from './components/UpdateStaleBanner'
 import { DatabaseUpdateBanner } from './components/DatabaseUpdateBanner'
+import { DatabaseWait } from './components/DatabaseWait'
 import { ProfileProblemBanner } from './components/ProfileProblemBanner'
 import { Board } from './components/Board/Board'
 import { TableView } from './components/TableView/TableView'
@@ -60,6 +61,7 @@ import { describeError } from './components/Patients/errors'
 import { explainStageMove } from './lib/stageMoveError'
 import { setJobStageSkipped } from './lib/jobStages'
 import { t } from '@/lib/i18n'
+import { CaseListOfferProvider } from './components/NewJobWizard/case/CaseListOfferProvider'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -93,7 +95,7 @@ function AppContent() {
   // A stage move on the board that was refused or failed: said at the top.
   // Why the last move on the board did not happen. `turnOn`: the target is
   // switched off on that job and this person may switch it back on.
-  const [moveError, setMoveError] = useState<{ message: string; turnOn?: { jobId: string; stage: StageKey } } | null>(null)
+  const [moveError, setMoveError] = useState<{ message: string; turnOn?: { jobId: string; stage: StageKey }; openJobId?: string } | null>(null)
   const [turningOn, setTurningOn] = useState(false)
   const [settingsAt, setSettingsAt] = useState<{ group?: GroupKey; workType?: string; n: number }>({ n: 0 })
   // Only for that one opening: Settings from the sidebar opens where it always does.
@@ -122,6 +124,8 @@ function AppContent() {
   const [search, setSearch] = useState('')
   // Set when another view asks to open a patient profile (from a job or a visit).
   const [focusPatientId, setFocusPatientId] = useState<string | null>(null)
+  /** With focusPatientId: open this treatment plan on the patient's page ("Paid by the patient through plan v2" on a job). */
+  const [focusPlanId, setFocusPlanId] = useState<string | null>(null)
   // Calendar controls live in the TopBar, so their state is lifted here.
   const [calendarMode, setCalendarMode] = useState<CalendarMode>('kombineeritud')
   const [calendarScale, setCalendarScale] = useState<CalendarScale>('kuu')
@@ -221,6 +225,15 @@ function AppContent() {
     setWizardOpen(false); setWizardDate(undefined); setWizardSeed(undefined)
   }, [])
 
+  // A job from Add Job's case history (a tooth's menu): the wizard has kept its
+  // draft; it closes and the job opens in the panel, as from the board.
+  const openJobFromWizard = useCallback((jobId: string) => {
+    const job = jobs.find(j => j.id === jobId)
+    if (!job) return
+    setWizardOpen(false); setWizardDate(undefined); setWizardSeed(undefined)
+    openEdit(job)
+  }, [jobs, openEdit])
+
   // "Not a bridge? Change type": the wizard has kept the job as a draft; open
   // the work type's card in Settings → Prices.
   const openWorkTypeSettings = useCallback((nimi: string) => {
@@ -245,10 +258,11 @@ function AppContent() {
   // Jump to a patient's profile from anywhere. Closes the open panels first —
   // they are viewport-fixed overlays and would otherwise cover the page we just
   // navigated to.
-  const openPatient = useCallback((patientId: string) => {
+  const openPatient = useCallback((patientId: string, planId?: string) => {
     setPanelJob(null); setPanelRevisionId(undefined); setPanelNoteId(undefined)
     setBottomJob(null); setBottomRevisionId(undefined)
     setFocusPatientId(patientId)
+    setFocusPlanId(planId ?? null)
     setView('patients')
   }, [])
 
@@ -270,8 +284,14 @@ function AppContent() {
         // The card goes back to where it was; the reason is said, not swallowed,
         // and for the move tried: a stage switched off on the job is not "no
         // permission" (lib/stageMoveError).
+        // A step-by-step job is marked done on its page, and a stage switched
+        // off or missing is put right there with Edit flow: "Open job".
         const why = await explainStageMove(e, jobId, stage)
-        setMoveError({ message: why.message, ...(why.mayTurnOn ? { turnOn: { jobId, stage } } : {}) })
+        setMoveError({
+          message: why.message,
+          ...(why.mayTurnOn ? { turnOn: { jobId, stage } } : {}),
+          ...(why.openJob ? { openJobId: jobId } : {}),
+        })
       }
     },
     [updateJob, jobs, doneStageKey]
@@ -388,7 +408,10 @@ function AppContent() {
       const failed = results.flatMap((r, i) => r.status === 'rejected' ? [{ id: ids[i], reason: r.reason as unknown }] : [])
       if (failed.length > 0) {
         const why = await explainStageMove(failed[0].reason, failed[0].id, status)
-        setMoveError({ message: ids.length === 1 ? why.message : t('app.someNotMoved', { n: failed.length, total: ids.length, e: why.message }) })
+        setMoveError({
+          message: ids.length === 1 ? why.message : t('app.someNotMoved', { n: failed.length, total: ids.length, e: why.message }),
+          ...(ids.length === 1 && why.openJob ? { openJobId: failed[0].id } : {}),
+        })
       }
     },
     [updateJob, jobs, doneStageKey]
@@ -530,11 +553,23 @@ function AppContent() {
                 {t('workflow.turnOnAndMove')}
               </button>
             )}
+            {moveError.openJobId && (
+              <button type="button" data-move-open-job
+                onClick={() => {
+                  const job = jobs.find(j => j.id === moveError.openJobId)
+                  setMoveError(null)
+                  if (job) openEdit(job)
+                }}
+                className="btn-primary min-h-[40px] px-4 text-sm font-semibold">
+                {t('workflow.openJob')}
+              </button>
+            )}
             <button type="button" onClick={() => setMoveError(null)} className="text-sm font-semibold text-ink-soft hover:text-ink">{t('app.dismiss')}</button>
           </div>
         )}
         <UpdateStaleBanner />
         <DatabaseUpdateBanner />
+        <DatabaseWait />
         <ProfileProblemBanner />
         <main className="theme-page flex-1 overflow-hidden flex flex-col">
           {view === 'overview' && (
@@ -599,7 +634,8 @@ function AppContent() {
               search={search}
               onSearchChange={setSearch}
               focusPatientId={focusPatientId}
-              onFocusHandled={() => setFocusPatientId(null)}
+              focusPlanId={focusPlanId}
+              onFocusHandled={() => { setFocusPatientId(null); setFocusPlanId(null) }}
             />
           )}
           {view === 'kliendid' && <CustomersView focus={customersFocus} />}
@@ -650,6 +686,7 @@ function AppContent() {
             onClose={closeWizard}
             onCreated={handleWizardCreated}
             onOpenWorkType={openWorkTypeSettings}
+            onOpenJob={openJobFromWizard}
           />
         )}
       </AnimatePresence>
@@ -691,7 +728,8 @@ export default function App() {
                 used to mean two sets of polls and two IPC listeners that could
                 never be removed. */}
             <UpdateProvider>
-              <AppContent />
+              {/* Add Job / Edit job: "Add to your list?" after a typed value, for the owner (2.4.3). */}
+              <CaseListOfferProvider><AppContent /></CaseListOfferProvider>
               <UpdateBanner />
               <UpdateRequired />
               {/* Below the signed minimum version: full screen, saves refused (docs/RELEASE.md §6a). */}

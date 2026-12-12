@@ -7,7 +7,7 @@
  * buildings, that call will happen.
  */
 import { useEffect, useState } from 'react'
-import { RefreshCw, ArrowUpCircle, Check, AlertTriangle, ShieldCheck } from 'lucide-react'
+import { RefreshCw, ArrowUpCircle, Check, AlertTriangle, ShieldCheck, Clock } from 'lucide-react'
 import type { UpdateInfo } from '../../../../types/update'
 import { updateFailureText } from '../../lib/updateMessage'
 import { useUpdate } from '../../providers/UpdateProvider'
@@ -39,6 +39,11 @@ export function UpdateSection() {
         return {
           icon: <Check size={12} className="text-emerald-600" />,
           text: t('settings.isReadyAndWillBeApplied', { version: state.version }),
+        }
+      case 'waitingDatabase':
+        return {
+          icon: <Clock size={12} className="text-amber-500" />,
+          text: t('settings.waitingForDatabase', { version: state.version }),
         }
       case 'installing':
         return { icon: <RefreshCw size={12} className="animate-spin text-accent" />, text: t('settings.installing') }

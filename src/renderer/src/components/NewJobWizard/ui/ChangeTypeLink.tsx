@@ -12,7 +12,11 @@ import type { ValidationError } from '@shared/wizard'
 import { useAuth } from '@/context/AuthContext'
 import { t } from '@/lib/i18n'
 
-export const WizardLinksContext = createContext<{ openWorkType?: (nimi: string) => void }>({})
+export const WizardLinksContext = createContext<{
+  openWorkType?: (nimi: string) => void
+  /** Opens one of the patient's jobs from the case step's history: the job is kept as a draft first. */
+  openJob?: (jobId: string) => void
+}>({})
 
 export function ChangeTypeLink({ error }: { error: ValidationError }): JSX.Element | null {
   const { openWorkType } = useContext(WizardLinksContext)

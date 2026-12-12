@@ -8,24 +8,33 @@
  * written, and the app's own check of what was published
  * (src/main/releaseCheck.ts verifyDownloadedApp).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, sign as nodeSign } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  clinicReleaseSource, encode, listAddress, sha256Hex, signedText, statement, type Fetcher, type RootKey,
+  checkListed, checkPackage, clinicReleaseSource, encode, listAddress, sha256Hex, signedText, statement, transactionSafe, trustFrom,
+  type Fetcher, type RootKey,
 } from '../shared/release/release'
 import { ROOT_A_CERTIFICATES } from '../shared/release/certificates'
 import { verifyDownloadedApp, type ReleaseCheckDeps } from '../src/main/releaseCheck'
 import { checkReleaseMinimum } from '../src/main/releaseMinimum'
 import {
-  appPayload, certificatePayload, indexPayload, keysFor, latestYml, listDays, migrationFiles, migrationsAfter, minVersionOption, minimumLine,
+  PACKAGE_CHECKS, appPayload, certificatePayload, databaseFiles, databasePlan, indexPayload, keysFor, latestYml, listDays, migrationFiles, migrationsAfter, minVersionOption, minimumLine,
   nextMinimum, uploadPlan, versionProblem,
 // @ts-expect-error plain .mjs without types
 } from './release-lib.mjs'
 import { compareVersions, isVersion } from '../shared/release/release'
+
+// These tests run the real tool as a child process (node, and git where it
+// makes repositories), several times in one test. Alone each test takes well
+// under a second, but in the full suite every worker is busy and starting a
+// process can take several seconds; the default 5 s then fails a test that is
+// correct (seen 2026-12-10: two timeouts, both passing alone). 30 s is the
+// realistic bound under load, and a real hang still fails.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
 const SCRIPT = 'scripts/release.mjs'
 const CLINIC = 'dentiks'
@@ -244,6 +253,10 @@ describe('publishing it (npm run release:publish -- --clinic dentiks)', () => {
 })
 
 describe('a new list for the published release (--refresh)', () => {
+  /** The release's own list (serial 1), as published before any refresh. */
+  let original: Buffer
+  beforeAll(() => { original = readFileSync(join(FEED, 'updates.json')) })
+
   it('one touch on the update key, the next serial, and the app still accepts it after the old one', async () => {
     rmSync(join(dir, 'floor.json'), { force: true })
     makeRelease() // the same bytes as published: the app checks them against the list
@@ -257,8 +270,32 @@ describe('a new list for the published release (--refresh)', () => {
     expect((await appCheck()).ok).toBe(true)
   })
 
+  it('--check after a refresh compares the published list with the refreshed one, and uploads nothing', () => {
+    writeFileSync(join(RELEASES, VERSION, 'updates.json'), original) // the release's own list, still here
+    const calls = () => readFileSync(GH_LOG, 'utf8').trim().split('\n').length
+    const before = calls()
+    const out = run(['publish', '--check', '--release-version', VERSION])
+    expect(out).toContain(`releases/${CLINIC}/refresh/updates.json`)
+    expect(out).toMatch(/Published, and the same as here\./)
+    expect(run(['publish', '--refresh', '--check'])).toMatch(/Published, and the same as here\./)
+    expect(calls()).toBe(before) // a check never uploads
+    // A public list that is still the release's own is not the refreshed one.
+    const refreshed = readFileSync(join(FEED, 'updates.json'))
+    writeFileSync(join(FEED, 'updates.json'), original)
+    expect(run(['publish', '--refresh', '--check'])).toMatch(/Not the same yet\./)
+    writeFileSync(join(FEED, 'updates.json'), refreshed)
+  })
+
   it('refuses a list valid for more than 30 days', () => {
     expect(refusal(['sign', '--refresh', '--days', '31'])).toMatch(/1 to 30/)
+  })
+
+  it('the build refuses --refresh and names the sign and publish commands, before it reads anything', () => {
+    const out = refusal(['build', '--refresh'])
+    expect(out).toMatch(/the build has no --refresh/)
+    expect(out).toContain(`npm run release:sign -- --clinic ${CLINIC} --refresh`)
+    expect(out).toContain(`npm run release:publish -- --clinic ${CLINIC} --refresh`)
+    expect(out).toMatch(/RELEASE\.md §6 and §6a/)
   })
 })
 
@@ -359,5 +396,132 @@ describe('the parts', () => {
     expect(appPayload({ ...base, build: CLINIC }).build).toBe(CLINIC)
     expect(() => appPayload(base)).toThrow()
     expect(() => appPayload({ ...base, build: 'main' })).toThrow()
+  })
+})
+
+describe('a database package (docs/RELEASE.md §5, docs/DB-UPDATES-PLAN.md)', () => {
+  const V = '2.0.6'
+  const FILE6 = `Wivo-${CLINIC}-Setup-${V}.exe`
+  const DIR6 = join(RELEASES, V)
+  const PKG = `wivo-update-${V}.json`
+  const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64')
+  const seenAll = () => readFileSync(SEEN, 'utf8').trim().split('\n').map(l => JSON.parse(l))
+
+  function makeRelease6(migrations: Record<string, string>) {
+    rmSync(DIR6, { recursive: true, force: true })
+    mkdirSync(DIR6, { recursive: true })
+    const bytes = Buffer.from('pretend this is the installer of Dentiks, 2.0.6')
+    writeFileSync(join(DIR6, FILE6), bytes)
+    const sha512 = createHash('sha512').update(bytes).digest('base64')
+    writeFileSync(join(DIR6, 'latest.yml'), latestYml({ version: V, file: FILE6, sha512, size: bytes.length, releaseDate: '2026-12-02T06:00:00Z' }))
+    writeFileSync(join(DIR6, 'release.json'), JSON.stringify({
+      build: CLINIC, version: V, file: FILE6, blockmap: null, size: bytes.length, sha512,
+      sha256: createHash('sha256').update(bytes).digest('hex'), commit: 'b'.repeat(40), schema: '171_project_secrets.sql',
+      new_migrations: [], first: false, previous: null, built_at: '2026-12-02T06:00:00Z',
+      database: { package: PKG, brings: ['migrations/171_project_secrets.sql'] },
+    }))
+    const files = { ...Object.fromEntries(Object.entries(migrations).map(([p, t]) => [p, b64(t)])), 'checks/schema_check.sql': b64('select 1 where false;') }
+    writeFileSync(join(DIR6, 'database.json'), JSON.stringify({
+      version: V, brings: ['migrations/171_project_secrets.sql'], note: 'Signed database updates.', migrations: Object.keys(migrations), files,
+    }))
+  }
+
+  it('a migration that would end the transaction is refused before anything is signed', () => {
+    makeRelease6({ 'migrations/170_db_packages.sql': 'select 1;', 'migrations/171_project_secrets.sql': 'create table t (x int);\ncommit;' })
+    const before = seenAll().length
+    expect(refusal(['sign', '--release-version', V])).toMatch(/not transaction-safe: migrations\/171_project_secrets\.sql/)
+    expect(seenAll().length).toBe(before) // the key was never asked
+    expect(existsSync(join(DIR6, 'updates.json'))).toBe(false)
+    expect(existsSync(join(DIR6, PKG))).toBe(false)
+  })
+
+  it('the update key signs the manifest first, then the list names the signed package\'s exact bytes', async () => {
+    makeRelease6({ 'migrations/170_db_packages.sql': 'select 1;', 'migrations/171_project_secrets.sql': 'create table t (x int);' })
+    run(['sign', '--release-version', V])
+    const [manifestCall, listCall] = seenAll().slice(-2)
+    expect(manifestCall.job.statements.map((x: { id: string; slot: string }) => [x.id, x.slot])).toEqual([['manifest', '9c']])
+    expect(listCall.job.statements.map((x: { id: string; slot: string }) => [x.id, x.slot])).toEqual([['index', '9c'], ['app', '82']])
+
+    const bytes = readFileSync(join(DIR6, PKG))
+    const pkg = JSON.parse(bytes.toString('utf8'))
+    // The bytes the key signed are the bytes wivo-update verifies.
+    const payloadB64 = pkg.manifest.split('.')[1]
+    expect(manifestCall.job.statements[0].hex).toBe(Buffer.from(statement('manifest', await sha256Hex(signedText('manifest', payloadB64)))).toString('hex'))
+    const checked = await checkPackage(pkg, await trustFrom(roots, []), new Date(), 'stable', bytes.length)
+    expect(checked.ok).toBe(true)
+    if (!checked.ok) return
+    expect(checked.manifest).toMatchObject({ version: V, channel: 'stable', key_id: 'update-C-test', from_min: '0.0.0', manual_only: true })
+    expect(checked.manifest.files.map(f => f.path)).toEqual(['migrations/170_db_packages.sql', 'migrations/171_project_secrets.sql', 'checks/schema_check.sql'])
+
+    const list = JSON.parse(readFileSync(join(DIR6, 'updates.json'), 'utf8'))
+    const index = JSON.parse(Buffer.from(list.index.split('.')[1], 'base64url').toString('utf8'))
+    const sha = createHash('sha256').update(bytes).digest('hex')
+    expect(index.versions).toEqual([{
+      version: V, package: PKG, sha256: sha, size: bytes.length, manual_only: true, auto_after: checked.manifest.auto_after,
+      note: 'Signed database updates.', migrations: ['migrations/171_project_secrets.sql'],
+    }])
+    expect(checkListed(index, V, sha, bytes.length)).toMatchObject({ ok: true })
+  })
+
+  it('publishes the package before the list that names it, and reads both back', () => {
+    writeFileSync(GH_LOG, '')
+    run(['publish', '--release-version', V])
+    const uploads = readFileSync(GH_LOG, 'utf8').trim().split('\n').map(l => JSON.parse(l) as string[])
+      .filter(c => c[1] === 'upload').map(c => c.slice(3, c.indexOf('--repo')).map(p => p.split(/[\\/]/).pop()))
+    expect(uploads).toEqual([[FILE6], [PKG], ['updates.json'], ['latest.yml']])
+    expect(readFileSync(join(FEED, PKG)).equals(readFileSync(join(DIR6, PKG)))).toBe(true)
+  })
+
+  it('a refreshed list keeps the package, and a second package of the same version is refused', () => {
+    run(['sign', '--refresh'])
+    run(['publish', '--refresh'])
+    const index = JSON.parse(Buffer.from(JSON.parse(readFileSync(join(FEED, 'updates.json'), 'utf8')).index.split('.')[1], 'base64url').toString('utf8'))
+    expect(index.versions.map((e: { version: string }) => e.version)).toEqual([V])
+    expect(() => indexPayload({ keyId: 'k', serial: 9, now: new Date(), days: 30, app: {}, previous: index, database: { version: V } })).toThrow(/published once/)
+  })
+})
+
+describe('database packages: the parts', () => {
+  it('a package only when a migration is not in any listed package yet, or when asked for', () => {
+    const migrations = ['168_a.sql', '169_b.sql', '170_c.sql', '171_d.sql']
+    // The first package: what came after the published release's schema.
+    expect(databasePlan({ previous: { versions: [] }, migrations, publishedSchema: '169_b.sql' })).toEqual({ brings: ['migrations/170_c.sql', 'migrations/171_d.sql'] })
+    expect(databasePlan({ previous: { versions: [] }, migrations, publishedSchema: '171_d.sql' })).toBeNull()
+    expect(databasePlan({ previous: { versions: [] }, migrations, publishedSchema: '171_d.sql', force: true })).toEqual({ brings: [] })
+    // Later: after the newest listed package's last migration.
+    const previous = { versions: [
+      { version: '2.4.2', migrations: ['migrations/170_c.sql'] },
+      { version: '2.4.10', migrations: ['migrations/171_d.sql'] },
+    ] }
+    expect(databasePlan({ previous, migrations, publishedSchema: '169_b.sql' })).toBeNull()
+    expect(databasePlan({ previous, migrations: [...migrations, '172_e.sql'], publishedSchema: '169_b.sql' })).toEqual({ brings: ['migrations/172_e.sql'] })
+    expect(databasePlan({ previous: undefined, migrations, publishedSchema: null })).toBeNull()
+  })
+
+  it('every migration in order and the three checks; a transaction-ending one refused, by name', () => {
+    const disk: Record<string, string> = {
+      'sql/002_b.sql': 'select 2;', 'sql/001_a.sql': 'select 1;', 'sql/README.md': '#',
+      'sql/checks/schema_check.sql': 's', 'sql/checks/trigger_check.sql': 't', 'sql/checks/orphan_users.sql': 'o',
+    }
+    const io = { sqlDir: 'sql', transactionSafe, read: (p: string) => Buffer.from(disk[p.replace(/\\/g, '/')]), list: () => ['002_b.sql', '001_a.sql', 'README.md'] }
+    const packed = databaseFiles(io)
+    expect(packed.migrations).toEqual(['migrations/001_a.sql', 'migrations/002_b.sql'])
+    expect(Object.keys(packed.files)).toEqual(['migrations/001_a.sql', 'migrations/002_b.sql', ...PACKAGE_CHECKS.map((c: string) => `checks/${c}`)])
+    disk['sql/002_b.sql'] = 'vacuum;'
+    expect(() => databaseFiles(io)).toThrow(/not transaction-safe: 002_b\.sql/)
+  })
+
+  it('the checks it carries exist (production_check and the reports are left out)', () => {
+    expect(PACKAGE_CHECKS).toEqual(['schema_check.sql', 'trigger_check.sql', 'orphan_users.sql'])
+    for (const c of PACKAGE_CHECKS) expect(existsSync(join('sql', 'checks', c)), c).toBe(true)
+  })
+
+  it('the package goes up after the installer and before the list', () => {
+    const plan = uploadPlan({ installer: 'a.exe', blockmap: null, pkg: 'wivo-update-2.0.6.json', list: 'updates.json', feed: 'latest.yml', repo: REPO }) as string[][]
+    expect(plan.map(c => c.slice(3, c.indexOf('--repo')))).toEqual([['a.exe'], ['wivo-update-2.0.6.json'], ['updates.json'], ['latest.yml']])
+  })
+
+  it('every migration in sql/ today goes into a package', () => {
+    expect(() => databaseFiles({ sqlDir: 'sql', transactionSafe })).not.toThrow()
   })
 })

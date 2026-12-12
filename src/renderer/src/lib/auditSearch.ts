@@ -29,7 +29,7 @@ export interface AuditEntry {
 export type Names = ReadonlyMap<string, string>
 const NO_NAMES: Names = new Map()
 
-/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/155). */
+/** Every kind of entry the log holds (audit_log_action_valid, last set in sql/196). */
 export const AUDIT_ACTIONS = [
   'create', 'edit', 'view', 'download', 'upload', 'file_deleted', 'share', 'unshare', 'stage_move', 'partnership',
   'export', 'question', 'delete', 'restore', 'permission', 'stock_override', 'mfa_added', 'mfa_removed', 'mfa_reset',
@@ -37,6 +37,20 @@ export const AUDIT_ACTIONS = [
   'stage_done', 'step_pay_edit', 'convert_step',
   // sql/166: old jobs a person linked to a patient.
   'link_jobs',
+  // sql/173: the clinic set up by provisioning, and its owner claim.
+  'setup', 'claim',
+  // sql/175: treatment plans (presenting now; a new version, cancelling and accepting later).
+  'plan_present', 'plan_version', 'plan_cancel', 'plan_accept',
+  // sql/187: a pay rate added, changed or removed (one person's own, or the clinic's table).
+  'pay_rate',
+  // sql/194: an accepted plan's schedule changed (what is not invoiced yet).
+  'plan_schedule',
+  // sql/196: kiosk mode or an idle Accept screen unlocked, with whose PIN (or password).
+  'pin_unlock',
+  // sql/199: an owner or admin gave a package discount above the clinic's cap, with a reason.
+  'plan_discount_over',
+  // sql/202: a plan shown on a second screen by QR code: made, opened on a device, an option chosen there, ended.
+  'plan_screen',
 ] as const
 
 export function actionLabel(a: string): string {
@@ -55,6 +69,14 @@ export function actionLabel(a: string): string {
     update: t('audit.update'), stage_start: t('audit.stageStart'), stage_edit: t('audit.stageEdit'),
     stage_done: t('audit.stageDone'), step_pay_edit: t('audit.stepPayEdit'), convert_step: t('audit.convertStep'),
     link_jobs: t('audit.linkJobs'),
+    setup: t('audit.setup'), claim: t('audit.claim'),
+    plan_present: t('audit.planPresent'), plan_version: t('audit.planVersion'),
+    plan_cancel: t('audit.planCancel'), plan_accept: t('audit.planAccept'),
+    pay_rate: t('audit.payRate'),
+    plan_schedule: t('audit.planSchedule'),
+    pin_unlock: t('audit.pinUnlock'),
+    plan_discount_over: t('audit.discountOver'),
+    plan_screen: t('audit.planScreen'),
   } as Record<string, string>)[a] ?? a
 }
 
@@ -64,6 +86,7 @@ export function exportKindLabel(kind: string): string {
     audit_log: t('audit.csvAuditLog'), jobs: t('audit.csvJobs'), customers: t('audit.csvCustomers'),
     invoices: t('audit.csvInvoices'), patient_contacts: t('audit.csvPatientContacts'), payouts: t('audit.csvPayouts'),
     payout_lines: t('audit.csvPayoutLines'), revision_repricing: t('audit.csvRevisionRepricing'),
+    treatment_plan_pdf: t('audit.pdfTreatmentPlan'), step_durations: t('audit.csvStepDurations'),
   } as Record<string, string>)[kind] ?? kind
 }
 
@@ -102,6 +125,8 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   // a work item
   bridge: 'auditField.bridge', implantaadid: 'auditField.implants', kruvi: 'auditField.abutment',
   kruvid: 'auditField.abutmentsPerTooth', disain_hambad: 'auditField.designedTeeth', note: 'auditField.note',
+  // a shared framework (docs/PLAN-FRAMEWORK.md §8.6): its `framework.on` changed
+  framework: 'auditField.framework',
   // a remake
   reasons: 'auditField.reasons', reason: 'auditField.reasons', purunenud_hambad: 'auditField.brokenTeeth',
   deadline: 'auditField.deadline', price: 'auditField.price', taspidev: 'auditField.billable',
@@ -112,13 +137,19 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   allergiad: 'auditField.allergies', eelistused: 'auditField.preferences', lougad: 'auditField.jaws',
   markmed: 'auditField.notes', varvi_eelistus: 'auditField.shadePreference', lougaliiges: 'auditField.jawJoint',
   turundusnousolek: 'auditField.marketingConsent', nousoleku_aeg: 'auditField.consentTime',
+  // the health notes (sql/179)
+  checked_at: 'auditField.healthChecked',
+  // the patient's sex, language and preferred doctor; anticoagulants and smoker (sql/181)
+  sex: 'auditField.sex', language: 'auditField.language', preferred_doctor_id: 'auditField.preferredDoctor',
+  natural_shade: 'auditField.naturalShade',
+  anticoagulants: 'auditField.anticoagulants', anticoagulants_note: 'auditField.anticoagulantsNote', smoker: 'auditField.smoker',
   // the tooth chart
   staatus: 'auditField.toothStatus', markus: 'auditField.note',
 }
 
 const fieldLabel = (k: string): string => (FIELD_LABELS[k] ? t(FIELD_LABELS[k]) : k)
 
-const MEMBER_FIELDS = new Set(['assigned_to', 'designed_by'])
+const MEMBER_FIELDS = new Set(['assigned_to', 'designed_by', 'preferred_doctor_id'])
 const BOOLEAN_FIELDS = new Set(['kiirtoo', 'mudel', 'makstud', 'bridge', 'taspidev'])
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/
 
@@ -139,6 +170,7 @@ const PERMISSION_LABELS: Record<string, MessageKey> = {
   // sql/161: "Give access" to one job (a mention of someone who could not see it).
   job_access: 'audit.jobAccess',
   'network.orders': 'usePermissions.networkOrders',
+  'patients.health': 'usePermissions.healthNotes',
 }
 
 const ROLE_LABELS: Record<string, MessageKey> = {
@@ -152,6 +184,12 @@ const FILE_TYPE_LABELS: Record<string, MessageKey> = {
 }
 
 const label = (labels: Record<string, MessageKey>, v: string): string => (labels[v] ? t(labels[v]) : v)
+
+/** A file of the patient, not of a job (sql/183): its kind, never its name. */
+const PATIENT_FILE_LABELS: Record<string, MessageKey> = {
+  xray: 'patients.fileKindXray', opg: 'patients.fileKindOpg', photo: 'patients.fileKindPhoto',
+  consent: 'patients.fileKindConsent', other: 'patients.fileKindOther',
+}
 
 /** The names an entry stored when it was written (sql/115) win over today's lists. */
 function namesFor(e: AuditEntry, names: Names): Names {
@@ -239,6 +277,28 @@ function updateText(d: Record<string, unknown>): string {
   }
 }
 
+/** The clinic set up by provisioning (sql/173): its name, and until when its owner claim code works. */
+function setupText(d: Record<string, unknown>): string {
+  if (d.step !== 'clinic') return ''
+  const until = typeof d.claim_expires === 'string' ? format(new Date(d.claim_expires), 'd MMM yyyy', { locale: dateLocale }) : ''
+  return t('audit.setupDetail', { name: String(d.name ?? ''), date: until })
+}
+
+/** One attempt at the owner claim (sql/173): only its result, never a code or an address. */
+function claimText(d: Record<string, unknown>): string {
+  switch (d.result) {
+    case 'claimed': return t('audit.claimClaimed')
+    case 'wrong_code': return typeof d.locked_until === 'string'
+      ? t('audit.claimWrongLocked', { time: format(new Date(d.locked_until), 'd MMM yyyy HH:mm', { locale: dateLocale }) })
+      : t('audit.claimWrong')
+    case 'locked': return t('audit.claimLocked')
+    case 'expired': return t('audit.claimExpired')
+    case 'owned': return t('audit.claimOwned')
+    case 'failed': return d.reason === 'email_taken' ? t('audit.claimFailedEmail') : t('audit.claimFailed')
+    default: return ''
+  }
+}
+
 /** A change to a job's own stages (sql/123): which stage, and what. */
 function stageEditText(d: Record<string, unknown>): string {
   const stage = String(d.stage ?? '')
@@ -251,7 +311,59 @@ function stageEditText(d: Record<string, unknown>): string {
     case 'undone': return t('audit.stageEditUndone', { stage })
     // sql/159: Edit flow saved the job's whole flow at once.
     case 'flow': return t('audit.stageEditFlow', { n: Number(d.nodes ?? 0) })
+    // sql/190: the steps' due dates.
+    case 'due': return t('audit.stageEditDue', { n: Number(d.nodes ?? 0) })
     default: return stage
+  }
+}
+
+// ── Pay rates (sql/187) ─────────────────────────────────────────────────────
+
+/** A step by its name on this clinic's pipeline (`stage:<key>` in Names), else its key. */
+const stageText = (key: unknown, names: Names): string => {
+  const k = String(key ?? '')
+  return names.get(`stage:${k}`) ?? k
+}
+
+const money = (n: number): string => n.toFixed(2).replace(/\.00$/, '')
+
+/** "8 €/tooth": as the pay rates table says it. */
+function rateAmountText(amount: unknown, unit: unknown): string {
+  const a = money(Number(amount ?? 0))
+  switch (unit) {
+    case 'tooth': return t('payWords.cellTooth', { amount: a })
+    case 'implant': return t('payWords.cellImplant', { amount: a })
+    case 'item': return t('payWords.cellItem', { amount: a })
+    default: return t('payWords.cellJob', { amount: a })
+  }
+}
+
+/**
+ * One pay rate added, changed or removed: "Added: Design · Crown · 10 €/tooth",
+ * "Changed: Milling · all work types · 8 €/tooth → 9.5 €/job". The amounts are
+ * left out by the database for someone who does not manage payroll
+ * (amount_hidden): then only the step and work type.
+ */
+function payRateText(d: Record<string, unknown>, names: Names): string {
+  const type = d.work_type === null || d.work_type === undefined || d.work_type === '' ? t('audit.payRateAllTypes') : String(d.work_type)
+  const parts = [stageText(d.stage, names), type]
+  const changes = (d.changes && typeof d.changes === 'object' ? d.changes : {}) as Record<string, { old?: unknown; new?: unknown }>
+  if (!d.amount_hidden) {
+    if (d.change === 'edit' && (changes.amount || changes.unit)) {
+      const oldAmount = changes.amount ? changes.amount.old : d.amount
+      const oldUnit = changes.unit ? changes.unit.old : d.unit
+      parts.push(`${rateAmountText(oldAmount, oldUnit)} → ${rateAmountText(d.amount, d.unit)}`)
+    } else {
+      parts.push(rateAmountText(d.amount, d.unit))
+    }
+  }
+  if (changes.stage) parts.push(`${t('audit.payRateStep')} ${stageText(changes.stage.old, names)} → ${stageText(changes.stage.new, names)}`)
+  if (changes.work_type) parts.push(`${t('auditField.workType')} ${String(changes.work_type.old ?? t('audit.payRateAllTypes'))} → ${String(changes.work_type.new ?? t('audit.payRateAllTypes'))}`)
+  const line = parts.join(' · ')
+  switch (d.change) {
+    case 'add': return t('audit.payRateAdded', { rule: line })
+    case 'remove': return t('audit.payRateRemoved', { rule: line })
+    default: return t('audit.payRateChanged', { rule: line })
   }
 }
 
@@ -285,8 +397,30 @@ export function describeEntry(e: AuditEntry, names: Names = NO_NAMES): string {
   // sql/114: edits, permissions, a deleted file.
   if (e.action === 'edit') return editText(d, namesFor(e, names))
   if (e.action === 'permission') return permissionText(d)
+  // sql/183: a file of the patient added, downloaded or deleted (under the patient): what it is.
+  if (['upload', 'download', 'file_deleted'].includes(e.action) && typeof d.patient_file === 'string') return label(PATIENT_FILE_LABELS, String(d.kind ?? ''))
   if (e.action === 'file_deleted') return t('audit.fileDeletedDetail', { type: label(FILE_TYPE_LABELS, String(d.type ?? '')), version: Number(d.version ?? 0) })
   if (e.action === 'update') return updateText(d)
+  if (e.action === 'setup') return setupText(d)
+  if (e.action === 'claim') return claimText(d)
+  if (e.action === 'pay_rate') return payRateText(d, names)
+  // sql/196: kiosk mode or an idle Accept screen opened again: whose PIN (or password) it was.
+  if (e.action === 'pin_unlock') {
+    return t('audit.pinUnlockDetail', {
+      why: d.why === 'accept' ? t('audit.pinUnlockAccept') : t('audit.pinUnlockKiosk'),
+      name: String(d.person_name ?? ''),
+      how: d.method === 'password' ? t('audit.byPassword') : t('audit.byPin'),
+    })
+  }
+  if (e.action === 'plan_screen') {
+    if (d.event === 'open') return t('audit.planScreenOpen', { device: String(d.agent ?? '') || '?' })
+    if (d.event === 'choose') return t('audit.planScreenChoose')
+    if (d.event === 'stop') return t('audit.planScreenStop', { n: Number(d.opens ?? 0) })
+    return t('audit.planScreenStart')
+  }
+  if (e.action === 'plan_discount_over') {
+    return t('audit.discountOverDetail', { label: String(d.label ?? ''), pct: Number(d.pct ?? 0), max: Number(d.max ?? 0), reason: String(d.reason ?? '') })
+  }
   return ''
 }
 
@@ -301,13 +435,18 @@ export const entryPatient = (e: AuditEntry): string | null => (e.object.startsWi
 /** What the entry is about: a job's code, a patient's short id, a member's name, an export. Never a raw id. */
 export function entryWhat(e: AuditEntry, names: Names = NO_NAMES): string {
   if (e.job_code) return e.job_code
-  if (e.object.startsWith('csv:')) return `CSV: ${exportKindLabel(e.object.slice(4))}`
+  // The treatment plan's PDF is recorded the same way (sql/176), as a PDF.
+  if (e.object.startsWith('csv:')) return `${e.object.endsWith('_pdf') ? 'PDF' : 'CSV'}: ${exportKindLabel(e.object.slice(4))}`
   const patient = entryPatient(e)
   if (patient) return patientShort(patient)
   if (e.object.startsWith('user:')) return namesFor(e, names).get(e.object.slice(5)) ?? t('audit.formerMember')
   if (e.object === 'update:list') return t('audit.updateListObject')
   if (e.object === 'update:key') return t('audit.updateKeyObject')
   if (e.object.startsWith('update:')) return t('audit.updateObject', { version: e.object.slice(7) })
+  if (e.object === 'setup') return t('audit.setupObject')
+  if (e.object === 'claim') return t('audit.claimObject')
+  // sql/187: a cell of the clinic's own pay table (one person's own rate is under 'user:').
+  if (e.object === 'pay_rates') return t('audit.clinicPayRates')
   return e.object
 }
 
@@ -319,16 +458,39 @@ export const isChartEntry = (e: AuditEntry): boolean =>
 export type AuditRow =
   | { kind: 'entry'; entry: AuditEntry }
   | { kind: 'chart'; entries: AuditEntry[] }
+  | { kind: 'batch'; entries: AuditEntry[] }
+
+/** A pay rate's bulk add or copy (sql/187): { kind, id, from, from_name }, or null. */
+export function payBatchOf(e: AuditEntry): { kind: string; id: string; from?: string; from_name?: string } | null {
+  if (e.action !== 'pay_rate') return null
+  const b = e.detail?.batch as { kind?: unknown; id?: unknown; from?: unknown; from_name?: unknown } | undefined
+  if (!b || typeof b !== 'object' || typeof b.id !== 'string' || typeof b.kind !== 'string') return null
+  return {
+    kind: b.kind, id: b.id,
+    ...(typeof b.from === 'string' ? { from: b.from } : {}),
+    ...(typeof b.from_name === 'string' ? { from_name: b.from_name } : {}),
+  }
+}
 
 /**
  * Consecutive chart clicks by the same person on the same patient become one
- * row that expands. Only how they are shown: every entry stays as stored.
+ * row that expands; so do the rules of one bulk add or copy of pay rates
+ * (the same batch). Only how they are shown: every entry stays as stored.
  */
 export function groupRows(rows: AuditEntry[]): AuditRow[] {
   const out: AuditRow[] = []
   for (const e of rows) {
     const last = out[out.length - 1]
-    if (isChartEntry(e) && last && (last.kind === 'chart' || isChartEntry(last.entry))) {
+    const batch = payBatchOf(e)
+    if (batch && last) {
+      const first = last.kind === 'entry' ? last.entry : last.entries[0]
+      if (last.kind !== 'chart' && payBatchOf(first)?.id === batch.id) {
+        if (last.kind === 'batch') last.entries.push(e)
+        else out[out.length - 1] = { kind: 'batch', entries: [last.entry, e] }
+        continue
+      }
+    }
+    if (isChartEntry(e) && last && (last.kind === 'chart' || (last.kind === 'entry' && isChartEntry(last.entry)))) {
       const first = last.kind === 'chart' ? last.entries[0] : last.entry
       if (first.object === e.object && first.user_name === e.user_name) {
         if (last.kind === 'chart') last.entries.push(e)
@@ -345,6 +507,26 @@ export function groupRows(rows: AuditEntry[]): AuditRow[] {
 export function chartSummary(entries: AuditEntry[]): string {
   const teeth = [...new Set(entries.map(e => Number(e.detail.tooth)))].sort((a, b) => a - b)
   return t('audit.chartChanges', { n: entries.length, teeth: teeth.join(', ') })
+}
+
+/**
+ * A grouped batch's line: "Added 6 rules (bulk)", "Copied 4 rules from Anna to
+ * Mari, Jaan". The people copied to are the entries' own (their names as
+ * stored), in the order first seen.
+ */
+export function batchSummary(entries: AuditEntry[], names: Names = NO_NAMES): string {
+  const b = payBatchOf(entries[0])
+  const n = entries.length
+  if (b?.kind !== 'copy') return t('audit.payBatchBulk', { n })
+  const to: string[] = []
+  for (const e of entries) {
+    const who = entryWhat(e, names)
+    if (!to.includes(who)) to.push(who)
+  }
+  const from = b.from_name ?? (b.from ? names.get(b.from) : undefined)
+  return from
+    ? t('audit.payBatchCopyFrom', { n, from, to: to.join(', ') })
+    : t('audit.payBatchCopy', { n, to: to.join(', ') })
 }
 
 export interface AuditFilters {

@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { toCsv } from '@shared/export/csv'
 import {
-  AUDIT_ACTIONS, NO_FILTERS, actionLabel, auditCsvColumns, chartSummary, cursorAfter, describeEntry, entryPatient, entryWhat,
+  AUDIT_ACTIONS, NO_FILTERS, actionLabel, auditCsvColumns, batchSummary, chartSummary, cursorAfter, describeEntry, entryPatient, entryWhat,
   entryWho, filterArgs, filtersText, groupRows, type AuditEntry,
 } from './auditSearch'
 import { t } from '@/lib/i18n'
+import { translate } from '@shared/i18n'
 
 const entry = (p: Partial<AuditEntry> = {}): AuditEntry => ({
   id: 1, at: '2026-03-05T10:00:00Z', user_name: 'Mari', action: 'stage_move', object: 'job:x', job_code: 'TAL-26-0042',
@@ -110,6 +111,18 @@ describe('an edit (sql/114), as the log shows it', () => {
     expect(d).not.toContain(JAAN)
   })
 
+  it('a shared framework (docs/PLAN-FRAMEWORK.md §8.6): its items changed as "Items on the bar changed", its teeth old → new', () => {
+    const d = describeEntry(edit({ work_items: [
+      { item: 'Titanium bar 12,13,14,15', changes: { hambad: { old: '13,14,15', new: '12,13,14,15' }, framework: 'changed' } },
+      { item: 'Titanium bar 24,25', change: 'removed' },
+    ] }))
+    expect(translate('en', 'auditField.framework')).toBe('Items on the bar')
+    expect(d).toBe([
+      `Titanium bar 12,13,14,15: ${t('auditField.teeth')} 13,14,15 → 12,13,14,15, ${t('audit.fieldChanged', { field: t('auditField.framework') })}`,
+      t('audit.removed', { item: 'Titanium bar 24,25' }),
+    ].join(' · '))
+  })
+
   it('a remake by its number, with its own work items', () => {
     const d = describeEntry(edit({ remakes: [{ remake: 2, changes: { hambad: { old: '11', new: '11,12' }, note: 'changed',
       work_items: [{ item: 'Kroon 12', change: 'added' }] } }, { remake: 3, change: 'added' }] }))
@@ -124,6 +137,25 @@ describe('an edit (sql/114), as the log shows it', () => {
     expect(entryWhat(e)).toBe(t('audit.patientShort', { id: MARI.slice(0, 8) }))
     expect(entryPatient(e)).toBe(MARI)
     expect(describeEntry(e)).toBe(`${t('audit.fieldChanged', { field: t('auditField.name') })} · ${t('auditField.marketingConsent')} ${t('patient.notAsked')} → ${t('patient.allowed')}`)
+  })
+
+  it('sql/181: sex and language as changed, the preferred doctor by name, anticoagulants and smoker as changed', () => {
+    const e = edit({ changes: { sex: 'changed', language: 'changed', preferred_doctor_id: { old: null, new: MARI }, anticoagulants: 'changed', smoker: 'changed' } },
+      { object: `patient:${MARI}`, job_code: null })
+    const d = describeEntry(e, new Map([[MARI, 'Dr. Mari Tamm']]))
+    for (const f of ['auditField.sex', 'auditField.language', 'auditField.anticoagulants', 'auditField.smoker'] as const) {
+      expect(d).toContain(t('audit.fieldChanged', { field: t(f) }))
+    }
+    expect(d).toContain(`${t('auditField.preferredDoctor')} ${t('audit.nobody')} → Dr. Mari Tamm`)
+    expect(d).not.toContain('preferred_doctor_id')
+  })
+
+  it('sql/183: a file of the patient added, downloaded or deleted: what it is, under the patient, never its name', () => {
+    for (const action of ['upload', 'download', 'file_deleted']) {
+      const e = edit({ patient_file: 'f-1', kind: 'opg', size: 10 }, { action, object: `patient:${MARI}`, job_code: null })
+      expect(describeEntry(e)).toBe(t('patients.fileKindOpg'))
+      expect(entryPatient(e)).toBe(MARI)
+    }
   })
 
   it('the tooth chart: the tooth, its status in words', () => {
@@ -227,5 +259,123 @@ describe('who made it, after their account is gone (sql/115)', () => {
   it('the stored names never show as a field of their own', () => {
     const e = entry({ action: 'edit', detail: { changes: { varv: { old: 'A1', new: 'A2' } }, names: { [LIIS]: 'Liis' } } })
     expect(describeEntry(e)).toBe(`${t('auditField.shade')} A1 → A2`)
+  })
+})
+
+describe('the clinic set up by provisioning, and its owner claim (sql/173)', () => {
+  it('the setup names the clinic and until when its claim code works', () => {
+    const e = entry({ action: 'setup', object: 'setup', job_code: null, user_name: null,
+      detail: { step: 'clinic', name: 'Hammaslabor OY', country: 'EE', language: 'et', claim_expires: '2026-12-16T10:00:00Z' } })
+    expect(describeEntry(e)).toContain('Hammaslabor OY')
+    expect(entryWhat(e)).toBe(t('audit.setupObject'))
+    expect(actionLabel('setup')).toBe(t('audit.setup'))
+  })
+
+  it('each claim attempt in words of its own: only its result', () => {
+    const results = [{ result: 'claimed' }, { result: 'wrong_code', tries_left: 2 }, { result: 'wrong_code', locked_until: '2026-12-02T15:00:00Z' },
+      { result: 'locked' }, { result: 'expired' }, { result: 'owned' }, { result: 'failed', reason: 'email_taken' }, { result: 'failed', reason: 'auth' }]
+    const texts = results.map(detail => describeEntry(entry({ action: 'claim', object: 'claim', job_code: null, detail })))
+    expect(new Set(texts).size).toBe(results.length)
+    for (const text of texts) expect(text.length).toBeGreaterThan(5)
+    expect(entryWhat(entry({ action: 'claim', object: 'claim', job_code: null }))).toBe(t('audit.claimObject'))
+    expect(actionLabel('claim')).toBe(t('audit.claim'))
+  })
+})
+
+describe('pay rates (sql/187)', () => {
+  const ANNA = 'aaaaaaaa-0000-4000-8000-000000000001'
+  const MARI = 'aaaaaaaa-0000-4000-8000-000000000002'
+  const JAAN = 'aaaaaaaa-0000-4000-8000-000000000003'
+  const names = new Map([[`stage:disain`, 'Design'], [`stage:freesimine`, 'Milling']])
+  const rate = (p: Partial<AuditEntry> & { detail: Record<string, unknown> }, person = MARI): AuditEntry =>
+    entry({ action: 'pay_rate', object: `user:${person}`, job_code: null, ...p,
+      detail: { stage: 'disain', work_type: 'Crown', unit: 'tooth', amount: 10, names: { [person]: person === MARI ? 'Mari' : 'Jaan' }, ...p.detail } })
+
+  it('has a name in the action list, and the clinic table is named as such', () => {
+    expect(AUDIT_ACTIONS).toContain('pay_rate')
+    expect(actionLabel('pay_rate')).toBe(t('audit.payRate'))
+    expect(entryWhat(rate({ object: 'pay_rates', detail: {} }))).toBe(t('audit.clinicPayRates'))
+    expect(entryWhat(rate({ detail: {} }))).toBe('Mari')
+  })
+
+  it('an add, a change and a removal, the step by its name and the amount as the pay table says it', () => {
+    const cell = t('payWords.cellTooth', { amount: '10' })
+    expect(describeEntry(rate({ detail: { change: 'add' } }), names))
+      .toBe(t('audit.payRateAdded', { rule: `Design · Crown · ${cell}` }))
+    expect(describeEntry(rate({ detail: { change: 'remove', work_type: null } }), names))
+      .toBe(t('audit.payRateRemoved', { rule: `Design · ${t('audit.payRateAllTypes')} · ${cell}` }))
+    expect(describeEntry(rate({ detail: { change: 'edit', stage: 'freesimine', amount: 9.5, unit: 'job',
+      changes: { amount: { old: 8, new: 9.5 }, unit: { old: 'tooth', new: 'job' } } } }), names))
+      .toBe(t('audit.payRateChanged', { rule: `Milling · Crown · ${t('payWords.cellTooth', { amount: '8' })} → ${t('payWords.cellJob', { amount: '9.50' })}` }))
+    // A step this clinic no longer has: its key.
+    expect(describeEntry(rate({ detail: { change: 'add', stage: 'vana' } }))).toContain('vana · Crown')
+  })
+
+  it('without the amounts for someone who does not manage payroll: only the step and work type', () => {
+    const text = describeEntry(rate({ detail: { change: 'edit', amount: undefined, unit: undefined, amount_hidden: true, changes: {} } }), names)
+    expect(text).toBe(t('audit.payRateChanged', { rule: 'Design · Crown' }))
+    expect(text).not.toMatch(/€/)
+  })
+
+  it('the rules of one bulk add are one row: "Added 3 rules (bulk)"; an older build\'s rules (no batch) stay one row each', () => {
+    const bulk = { kind: 'bulk', id: 'b1' }
+    const rows = [
+      rate({ id: 5, detail: { change: 'add', batch: bulk } }, ANNA),
+      rate({ id: 4, detail: { change: 'add', batch: bulk } }, MARI),
+      rate({ id: 3, detail: { change: 'add', batch: bulk } }, JAAN),
+      rate({ id: 2, detail: { change: 'add' } }),
+      rate({ id: 1, detail: { change: 'add' } }),
+    ]
+    const grouped = groupRows(rows)
+    expect(grouped.map(r => r.kind)).toEqual(['batch', 'entry', 'entry'])
+    const first = grouped[0]
+    expect(first.kind === 'batch' && batchSummary(first.entries)).toBe(t('audit.payBatchBulk', { n: 3 }))
+    expect(translate('en', 'audit.payBatchBulk', { n: 6 })).toBe('Added 6 rules (bulk)')
+  })
+
+  it('a copy says from whom and to whom: "Copied 4 rules from Anna to Mari, Jaan"', () => {
+    const copy = { kind: 'copy', id: 'c1', from: ANNA, from_name: 'Anna' }
+    const rows = [
+      rate({ id: 4, detail: { change: 'add', batch: copy } }, MARI), rate({ id: 3, detail: { change: 'add', batch: copy } }, MARI),
+      rate({ id: 2, detail: { change: 'add', batch: copy } }, JAAN), rate({ id: 1, detail: { change: 'add', batch: copy } }, JAAN),
+    ]
+    const [g] = groupRows(rows)
+    expect(g.kind).toBe('batch')
+    if (g.kind !== 'batch') return
+    expect(batchSummary(g.entries)).toBe(t('audit.payBatchCopyFrom', { n: 4, from: 'Anna', to: 'Mari, Jaan' }))
+    expect(translate('en', 'audit.payBatchCopyFrom', { n: 4, from: 'Anna', to: 'Mari, Jaan' })).toBe('Copied 4 rules from Anna to Mari, Jaan')
+    // No source the database could name: only to whom.
+    const anon = rows.map(e => ({ ...e, detail: { ...e.detail, batch: { kind: 'copy', id: 'c1' } } }))
+    expect(batchSummary(anon)).toBe(t('audit.payBatchCopy', { n: 4, to: 'Mari, Jaan' }))
+  })
+
+  it('two batches side by side are two rows; a batch never swallows a chart click', () => {
+    const rows = [
+      rate({ id: 3, detail: { change: 'add', batch: { kind: 'bulk', id: 'x' } } }),
+      rate({ id: 2, detail: { change: 'add', batch: { kind: 'bulk', id: 'y' } } }),
+      entry({ id: 1, action: 'edit', object: 'patient:p', job_code: null, detail: { tooth: 11, changes: {} } }),
+    ]
+    expect(groupRows(rows).map(r => r.kind)).toEqual(['entry', 'entry', 'entry'])
+  })
+
+  it('every new text is there in Estonian and Russian', () => {
+    for (const k of ['audit.payRate', 'audit.payRateAdded', 'audit.payRateChanged', 'audit.payRateRemoved', 'audit.payRateAllTypes',
+      'audit.payRateStep', 'audit.clinicPayRates', 'audit.payBatchBulk', 'audit.payBatchCopyFrom', 'audit.payBatchCopy'] as const) {
+      const en = translate('en', k, { n: 2, from: 'A', to: 'B', rule: 'R' })
+      expect(translate('et', k, { n: 2, from: 'A', to: 'B', rule: 'R' })).not.toBe(en)
+      expect(translate('ru', k, { n: 2, from: 'A', to: 'B', rule: 'R' })).not.toBe(en)
+    }
+  })
+})
+
+describe('a PIN unlock (sql/196)', () => {
+  it('names why, whose PIN and how', () => {
+    expect(AUDIT_ACTIONS).toContain('pin_unlock')
+    expect(actionLabel('pin_unlock')).toBe(t('audit.pinUnlock'))
+    const e = entry({ action: 'pin_unlock', object: 'treatment_plan:p1', job_code: null,
+      detail: { why: 'kiosk', method: 'pin', person: 'u2', person_name: 'Mari Nurse' } })
+    expect(describeEntry(e)).toBe(`${t('audit.pinUnlockKiosk')} · Mari Nurse · ${t('audit.byPin')}`)
+    expect(describeEntry({ ...e, detail: { why: 'accept', method: 'password', person_name: 'Dr Kask' } }))
+      .toBe(`${t('audit.pinUnlockAccept')} · Dr Kask · ${t('audit.byPassword')}`)
   })
 })

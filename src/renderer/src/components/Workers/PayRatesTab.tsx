@@ -91,9 +91,9 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
     } catch (e) { setError(describeError(e)) }
   }
 
-  /** One own rate, through the single add's path: written over the same cell if it exists. */
-  const saveOwn = async (r: NewOwnRule & { id?: string }) => {
-    await save.mutateAsync({ id: r.id, stageKey: r.stageKey, workType: r.workType, profileId: r.profileId, unit: r.unit, amount: r.amount })
+  /** One own rate, through the single add's path: written over the same cell if it exists. `batch`: one of a bulk add or copy. */
+  const saveOwn = async (r: NewOwnRule & { id?: string }, batch?: string) => {
+    await save.mutateAsync({ id: r.id, stageKey: r.stageKey, workType: r.workType, profileId: r.profileId, unit: r.unit, amount: r.amount, batch })
   }
 
   const ruleCount = (id: string) => rates.filter(r => r.profile_id === id).length + stepRates.filter(r => r.profileId === id).length
@@ -222,11 +222,17 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
                                 onSave={v => saveCell(s.key, n, v)} />
                             </td>
                           ))}
-                          <td className={`${LINE} py-1 pl-2 text-center`}>
-                            <input type="checkbox" checked={redo.has(s.key)} disabled={!canEdit}
-                              aria-label={t('payRates.redoFor', { step: s.label })}
-                              onChange={e => setRedo.mutate({ stageKey: s.key, on: e.target.checked })}
-                              className="accent-accent w-5 h-5" />
+                          <td className={`${LINE} py-1 pl-2`}>
+                            {/* Said in words beside the box (2.5.0): a remake's redone steps follow it too. */}
+                            <label className="inline-flex items-center gap-2 whitespace-nowrap cursor-pointer" title={t('payRates.redoFor', { step: s.label })}>
+                              <input type="checkbox" checked={redo.has(s.key)} disabled={!canEdit}
+                                aria-label={t('payRates.redoFor', { step: s.label })}
+                                onChange={e => setRedo.mutate({ stageKey: s.key, on: e.target.checked })}
+                                className="accent-accent w-5 h-5" />
+                              <span className={`text-sm ${redo.has(s.key) ? 'text-ink font-semibold' : 'text-ink-muted'}`}>
+                                {redo.has(s.key) ? t('payRates.redoOn') : t('payRates.redoOff')}
+                              </span>
+                            </label>
                           </td>
                         </tr>
                       )
@@ -236,6 +242,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
               </div>
             )}
             <p className="mt-3 text-sm text-ink-muted">{t('payRates.tableHint')}</p>
+            <p className="mt-1 text-sm text-ink-muted">{t('payRates.redoHelp')}</p>
             {hidden.length > 0 && <p className="mt-1 text-sm text-ink-muted">{t('payTable.hiddenNote')}</p>}
           </section>
         )}

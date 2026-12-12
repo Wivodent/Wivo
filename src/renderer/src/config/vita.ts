@@ -1,32 +1,29 @@
-// VITA Classical shade system with approximate display colors
+/**
+ * The shades a picker offers (Kevin, 2026-12-04): VITA classical's families,
+ * the bleached 0M1-0M3 first and apart from B, so a lab order never mixes
+ * them up. One table for the pickers and the smile illustration
+ * (shared/smile/shade.ts): the swatch is the illustration's colour, through
+ * the same display brightness (faces.json `display`).
+ *
+ * A2.5 is not a VITA classical tab and is no longer offered; an order that
+ * has it still shows it, as typed (a custom shade).
+ */
+import { SHADE_FAMILIES, shadeHex, type ShadeFamily } from '@shared/smile'
+import { t } from '@/lib/i18n'
+import { SHADE_DISPLAY } from '@/components/TreatmentPlan/smile/faceData'
+
 export interface VitaShade {
   code: string
-  group: 'A' | 'B' | 'C' | 'D'
-  hex: string  // approximate tooth color for the swatch chip
+  group: ShadeFamily
+  /** Approximate tooth colour for the swatch chip. */
+  hex: string
 }
 
-export const VITA_SHADES: VitaShade[] = [
-  // A group — reddish-brown
-  { code: 'A1', group: 'A', hex: '#F5E6C8' },
-  { code: 'A2', group: 'A', hex: '#F0DDB5' },
-  { code: 'A2.5', group: 'A', hex: '#ECD4AB' },
-  { code: 'A3', group: 'A', hex: '#E8CFA0' },
-  { code: 'A3.5', group: 'A', hex: '#E0C090' },
-  { code: 'A4', group: 'A', hex: '#D4AE78' },
-  // B group — yellowish
-  { code: 'B1', group: 'B', hex: '#F6EDD0' },
-  { code: 'B2', group: 'B', hex: '#F0E3BE' },
-  { code: 'B3', group: 'B', hex: '#E8D4A8' },
-  { code: 'B4', group: 'B', hex: '#DEC490' },
-  // C group — grayish
-  { code: 'C1', group: 'C', hex: '#EDDFCA' },
-  { code: 'C2', group: 'C', hex: '#E4D3B8' },
-  { code: 'C3', group: 'C', hex: '#D8C4A4' },
-  { code: 'C4', group: 'C', hex: '#CABB96' },
-  // D group — reddish-gray
-  { code: 'D2', group: 'D', hex: '#EAD8C0' },
-  { code: 'D3', group: 'D', hex: '#DFCDB0' },
-  { code: 'D4', group: 'D', hex: '#D4BEA0' }
-]
+export const VITA_GROUPS: readonly ShadeFamily[] = SHADE_FAMILIES.map(f => f.family)
 
-export const VITA_GROUPS = ['A', 'B', 'C', 'D'] as const
+export const VITA_SHADES: VitaShade[] = SHADE_FAMILIES.flatMap(f => f.shades.map(code => ({ code, group: f.family, hex: shadeHex(code, SHADE_DISPLAY) })))
+
+/** A group's name on a tab or a list: "Bleached 0M", "Group A". */
+export function shadeGroupLabel(g: ShadeFamily): string {
+  return g === '0M' ? t('wizard.bleachedGroup') : `${t('wizard.group')} ${g}`
+}

@@ -112,6 +112,12 @@ function validateCase(state: NewJobState): ValidationError[] {
       case 'tooth_twice': out.push(err('case', t('wizardRules.caseToothTwice', { item, tooth: p.tooth }))); break
     }
   }
+  // A treatment plan's "Decide later" shade is decided here, before the job
+  // is made (docs/PLAN-TREATMENT-PLAN.md 8.4).
+  const mustShade = new Set(state.requireShade ?? [])
+  for (const i of c.items) {
+    if (mustShade.has(i.id) && !i.shade?.base?.trim()) out.push(err('case', t('wizardRules.caseShadeFromPlan', { item: label(i.id) })))
+  }
   // Never blocking: a model or a guard can be entered without one, and the
   // price falls back to the work type's own.
   for (const i of c.items) {

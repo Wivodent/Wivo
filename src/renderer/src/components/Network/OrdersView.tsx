@@ -46,7 +46,8 @@ import { describeError } from '../Patients/errors'
 import { InfoButton } from '../ui/InfoButton'
 import { WorkTypeArt } from '../ui/WorkTypeArt'
 import { UNKNOWN_WORK_TYPE } from '@shared/pricing/workTypes'
-import { orderImplants, orderItems } from '@shared/network/order'
+import { isCaseOrder, orderImplants, orderItems } from '@shared/network/order'
+import { makingStage } from '../NewJobWizard/case/useCaseFlow'
 import { t, dateLocale } from '@/lib/i18n'
 
 const SEE_KEYS: (keyof CanSee)[] = ['status', 'messages', 'files', 'prices']
@@ -621,7 +622,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
         </dl>
 
         {/* A case order (v3, sql/158): the case on the mouth map, each item as the job will get it, with its price (the board NetworkInbox). */}
-        {p?.version === 3 && (
+        {isCaseOrder(p) && (
           <div className="mt-4">
             <CaseOrderView order={p} toothChart={toothChart} optionNames={it => optionLabelsOf(it.options)} prices={itemPrices} title={t('orders.caseItems')}
               footer={order.status === 'received' && (discount || (priceOk && typedPrice != null)) ? (
@@ -632,7 +633,7 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
               ) : undefined} />
           </div>
         )}
-        {p && p.version !== 3 && discount && order.status === 'received' && (
+        {p && !isCaseOrder(p) && discount && order.status === 'received' && (
           <p className="mt-3 flex justify-between rounded-xl bg-bg-sidebar px-3 py-2 text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>
         )}
 
@@ -770,6 +771,8 @@ function useOrderFlowContext(): Omit<OrderFlowContext, 'templateId'> {
   const { stages } = usePipeline()
   return useMemo(() => ({
     templates: templates ?? [], types, clinicDefaults: clinicDefaults ?? {}, stageOrder: stages.map(s => s.key),
+    // A shared bar's own steps end at its first making step (order v4, sql/191).
+    isMaking: makingStage(stages),
   }), [templates, types, clinicDefaults, stages])
 }
 

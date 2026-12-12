@@ -6,6 +6,8 @@
 export const PERMISSION_KEYS = [
   'jobs.read', 'jobs.write', 'jobs.delete',
   'patients.read', 'patients.write',
+  // sql/179: the patient's health notes (GDPR Art. 9), read and (with patients.write) written.
+  'patients.health',
   'visits.read', 'visits.write',
   'stats.read',
   'payments.read', 'payments.write',
@@ -19,6 +21,8 @@ export const PERMISSION_KEYS = [
   'updates.install',
   // sql/163: sees, accepts, quotes, prices, rejects and answers Network orders.
   'network.orders',
+  // sql/174, 175: a patient's treatment plans (docs/PLAN-TREATMENT-PLAN.md 5.8).
+  'treatment_plans.read', 'treatment_plans.write',
 ] as const
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number]
@@ -47,11 +51,14 @@ export type RolePreset = (typeof ROLE_PRESET_KEYS)[number]
 export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
   technician: TECHNICIAN_PRESET,
   // Creates orders; the patient card and adding patients (§8, answer 6).
-  doctor: ['jobs.read', 'jobs.write', 'patients.read', 'patients.write'],
+  // Treatment plans: reads and writes them (sql/174, Kevin 2026-12-02).
+  // The health notes: doctors only (sql/179, docs/PLAN-PATIENT-CARD.md).
+  doctor: ['jobs.read', 'jobs.write', 'patients.read', 'patients.write', 'patients.health', 'treatment_plans.read', 'treatment_plans.write'],
   // Payroll and the accountant's export; no jobs page (§8, answer 4).
   accountant: ['payroll.manage'],
   // Sees jobs with their patient; no calendar (§8, answer 5). Handles Network orders (sql/163).
-  secretary: ['jobs.read', 'network.orders'],
+  // Reads treatment plans, to book the visits and take the deposit (sql/174).
+  secretary: ['jobs.read', 'network.orders', 'treatment_plans.read'],
   // Sees stock.
   manager: ['stock.read'],
   it: ['files.write'],
@@ -61,7 +68,9 @@ export const ROLE_PRESETS: Record<RolePreset, readonly PermissionKey[]> = {
  * Permissions an organisation admin has without a grant: the database checks
  * these with has_perm_or_admin() (sql/102). An owner has every permission.
  */
-export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders']
+export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'payments.read', 'payments.write', 'network.orders', 'treatment_plans.read', 'treatment_plans.write', 'patients.health',
+  // sql/185: Statistics, Reports -> Step times (docs/PLAN-STATS.md: seen by the owner and admins).
+  'stats.read']
 
 /**
  * Which licence module each permission belongs to, or null for the core, which
@@ -72,7 +81,7 @@ export const ADMIN_PERMISSIONS: readonly PermissionKey[] = ['jobs.delete', 'paym
 export const PERMISSION_MODULE: Record<PermissionKey, string | null> = {
   'jobs.read': 'jobs', 'jobs.write': 'jobs', 'jobs.delete': 'jobs',
   'pipeline.write': 'jobs', 'files.write': 'jobs',
-  'patients.read': 'patients', 'patients.write': 'patients',
+  'patients.read': 'patients', 'patients.write': 'patients', 'patients.health': 'patients',
   'visits.read': 'patients', 'visits.write': 'patients',
   'stats.read': 'stats',
   'payments.read': 'invoices', 'payments.write': 'invoices',
@@ -82,6 +91,8 @@ export const PERMISSION_MODULE: Record<PermissionKey, string | null> = {
   // nothing at all still has to be able to install the build that fixes that.
   'settings.read': null, 'updates.install': null,
   'network.orders': 'portal',
+  // A paid module of its own (docs/PLAN-TREATMENT-PLAN.md 5.8, decision 2).
+  'treatment_plans.read': 'treatment_plans', 'treatment_plans.write': 'treatment_plans',
 }
 
 /**

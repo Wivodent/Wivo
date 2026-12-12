@@ -81,6 +81,11 @@ export function readDraft(id: string): NewJobDraft | null {
   return listDrafts().find(d => d.id === id) ?? null
 }
 
+/** A treatment plan job's own draft (its seed key), to resume it: never another case's. */
+export function draftOfSeed(seedKey: string): NewJobDraft | null {
+  return listDrafts().find(d => d.state.seedKey === seedKey) ?? null
+}
+
 /** Save this case's draft (its own entry only). true when it reached localStorage. */
 export function writeDraft(id: string, state: NewJobState): boolean {
   try {

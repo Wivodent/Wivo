@@ -4,7 +4,7 @@
  * which tab an order belongs to, teeth as a short label, initials, the
  * greeting. Nothing here invents a number: every count is counted from rows.
  */
-import { ORDER_VERSIONS, type CatalogueItem, type ClientOrderStatus, type OrderItemV3, type WivoOrder, type WivoOrderV1, type WivoOrderV2, type WivoOrderV3 } from '@shared/network/order'
+import { ORDER_VERSIONS, type CatalogueItem, type ClientOrderStatus, type OrderItemV3, type OrderItemV4, type WivoOrder, type WivoOrderV1, type WivoOrderV2, type WivoOrderV3, type WivoOrderV4 } from '@shared/network/order'
 import { isRestoration, type CaseItem, type CaseState } from '@shared/case/types'
 import { chartOrder, parseTeeth as caseTeeth } from '@shared/case/teeth'
 import type { WorkType } from '@shared/pricing/workTypes'
@@ -224,7 +224,7 @@ export function wireOrder(form: WivoOrderV1, extra: { implants: readonly number[
 /** An amount as the order shows it: two decimals only when it has cents. */
 export const priceAmount = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 
-export interface CataloguePriceWords { perTooth: string; from: (price: string) => string; onRequest: string }
+export interface CataloguePriceWords { perTooth: string; perImplant?: string; from: (price: string) => string; onRequest: string }
 
 /**
  * A work type's price as the catalogue shows it to this client (sql/153):
@@ -234,10 +234,11 @@ export interface CataloguePriceWords { perTooth: string; from: (price: string) =
  * connection's "Prices" right on every call), never a copy kept with the
  * session, which can be hours old.
  */
-export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'price_form'>, words: CataloguePriceWords): string {
+export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'price_form' | 'framework_unit'>, words: CataloguePriceWords): string {
   if (c.price_form === 'request') return words.onRequest
   if (c.price == null) return ''
-  const text = `${priceAmount(c.price)} €${c.unit === 'hammas' ? ` / ${words.perTooth}` : ''}`
+  const per = c.unit !== 'hammas' ? null : c.framework_unit === 'implant' && words.perImplant ? words.perImplant : words.perTooth
+  const text = `${priceAmount(c.price)} €${per ? ` / ${per}` : ''}`
   return c.price_form === 'from' ? words.from(text) : text
 }
 
@@ -249,11 +250,13 @@ export function cataloguePriceText(c: Pick<CatalogueItem, 'price' | 'unit' | 'pr
  * teeth yet for a per-tooth type).
  */
 export function catalogueEstimate(item: Pick<CatalogueItem, 'price' | 'unit' | 'price_form' | 'groups'> | undefined, teeth: string,
-  options: Record<string, string[]>): { amount: number; from: boolean } | null {
+  options: Record<string, string[]>, units?: number): { amount: number; from: boolean } | null {
   if (!item || item.price == null || item.price_form === 'request') return null
   const count = parseTeeth(teeth).length
-  if (item.unit === 'hammas' && count === 0) return null
-  let total = item.price * (item.unit === 'hammas' ? count : 1)
+  // `units`: a bar priced per implant (sql/195) counts the implants that carry it; options stay per tooth of its span.
+  const qty = units ?? count
+  if (item.unit === 'hammas' && qty === 0) return null
+  let total = item.price * (item.unit === 'hammas' ? qty : 1)
   for (const [key, ids] of Object.entries(options)) {
     const g = item.groups.find(x => x.key === key)
     for (const id of ids) {
@@ -332,19 +335,31 @@ export function catalogueAsTypes(catalog: readonly CatalogueItem[]): WorkType[] 
     ...(c.hambaviis ? { hambaviis: c.hambaviis } : {}),
     ...(c.katalog ? { katalog: c.katalog } : {}),
     ...(c.match ? { match: c.match } : {}),
+    // sql/191: a framework type (a shared bar), and the option it stands for (an item picking it makes a bar).
+    ...(c.framework ? { raam: true, ...(c.framework_option ? { raamValik: c.framework_option } : {}) } : {}),
   }) as WorkType)
 }
 
 /**
- * A Wivo order v3 → the case it was made from, for showing it (the client's
- * order screen, read only): each item with its work type, teeth, kind,
- * pontics, implants, options, shade, material and note. Ids are the items'
- * places ("i0", "i1" …): nothing is saved from it. Pure.
+ * A Wivo order v3 / v4 → the case it was made from, for showing it (the
+ * client's order screen, read only): each item with its work type, teeth,
+ * kind, pontics, implants, options, shade, material and note; a bar (v4,
+ * sql/191) with `framework.on` the ids of the items at its places. Ids are
+ * the items' places ("i0", "i1" …): nothing is saved from it. Pure.
  */
-export function orderCase(order: Pick<WivoOrderV3, 'items'>): CaseState {
+export function orderCase(order: { items: readonly OrderItemV4[] }): CaseState {
+  const n = order.items.length
+  // A bar's places, read defensively: only other items of the order that are not bars.
+  const placesOf = (it: OrderItemV4, self: number): number[] => (Array.isArray(it.framework?.on) ? it.framework!.on : [])
+    .filter((p): p is number => Number.isInteger(p) && p >= 0 && p < n && p !== self && !order.items[p]?.framework)
   return {
-    items: order.items.map((it, n): CaseItem => ({
-      id: `i${n}`, too: it.work_type, hambad: it.teeth ?? '',
+    items: order.items.map((it, k): CaseItem => it.framework ? {
+      id: `i${k}`, too: it.work_type, hambad: it.teeth ?? '', restoration: 'framework',
+      framework: { on: [...new Set(placesOf(it, k))].map(p => `i${p}`) },
+      ...(it.material ? { materjal: it.material } : {}),
+      ...(it.note ? { note: it.note } : {}),
+    } : {
+      id: `i${k}`, too: it.work_type, hambad: it.teeth ?? '',
       ...(it.restoration && isRestoration(it.restoration) ? { restoration: it.restoration } : {}),
       ...(it.restoration === 'bridge' || it.restoration === 'implant_bridge' || it.restoration === 'bar' ? { bridge: true } : {}),
       ...(it.pontics ? { pontics: it.pontics } : {}),
@@ -353,20 +368,36 @@ export function orderCase(order: Pick<WivoOrderV3, 'items'>): CaseState {
       ...(it.shade ? { shade: { base: it.shade } } : {}),
       ...(it.material ? { materjal: it.material } : {}),
       ...(it.note ? { note: it.note } : {}),
-    })),
+    }),
     missing: [],
   }
 }
 
 /**
- * A case → a Wivo order v3: one item per case item that names a catalogue
- * work type, with its teeth, options, implants, the screw / abutment, kind,
- * pontics, shade, material and note. No patient record: the order's own
- * patient_ref is the only reference.
+ * A case → a Wivo order: one item per case item that names a catalogue work
+ * type, with its teeth, options, implants, the screw / abutment, kind,
+ * pontics, shade, material and note. Version 3; version 4 (sql/191) only
+ * when the case has a shared bar: the bar is an item with `framework.on` its
+ * items' places in the order (a bar on no item says so, `on: []`, and is
+ * refused by orderProblems, so it is never sent by mistake). No patient
+ * record: the order's own patient_ref is the only reference; a bar carries
+ * only its type, teeth, material and note.
  */
-export function caseOrder(kase: CaseState, fields: Pick<WivoOrderV3, 'shade' | 'due' | 'patient_ref' | 'notes'>): WivoOrderV3 {
+export function caseOrder(kase: CaseState, fields: Pick<WivoOrderV3, 'shade' | 'due' | 'patient_ref' | 'notes'>): WivoOrderV3 | WivoOrderV4 {
   const csvOf = (s: string | undefined) => chartOrder(caseTeeth(s)).join(',')
-  const items: OrderItemV3[] = kase.items.filter(i => i.too?.trim()).map(i => {
+  const sent = kase.items.filter(i => i.too?.trim())
+  const placeOf = new Map(sent.map((i, n) => [i.id, n]))
+  const items: OrderItemV4[] = sent.map((i): OrderItemV4 => {
+    if (i.framework) {
+      const on = (Array.isArray(i.framework.on) ? i.framework.on : []).map(id => placeOf.get(id))
+        .filter((p): p is number => p !== undefined && !sent[p].framework)
+      return {
+        work_type: i.too.trim(), teeth: csvOf(i.hambad), options: {}, implants: '', abutment: null,
+        restoration: 'framework', framework: { on: [...new Set(on)] },
+        ...(i.materjal?.trim() ? { material: i.materjal.trim().slice(0, 80) } : {}),
+        ...(i.note?.trim() ? { note: i.note.trim().slice(0, 500) } : {}),
+      }
+    }
     const implants = csvOf(i.implantaadid)
     const codes = Object.fromEntries(Object.entries(i.kruvid ?? {}).filter(([tooth, code]) => implants.split(',').includes(tooth) && code?.trim()))
     const all = i.kruvi?.trim() || null
@@ -383,15 +414,23 @@ export function caseOrder(kase: CaseState, fields: Pick<WivoOrderV3, 'shade' | '
       ...(i.note?.trim() ? { note: i.note.trim().slice(0, 500) } : {}),
     }
   })
-  return { format: 'wivo-order', version: 3, items, ...fields }
+  return items.some(i => i.framework)
+    ? { format: 'wivo-order', version: 4, items, ...fields }
+    : { format: 'wivo-order', version: 3, items: items as OrderItemV3[], ...fields }
 }
 
 /** What a case order comes to at the catalogue's prices (each item as its own order), or null when one item has none. */
-export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrderV3): { amount: number; from: boolean } | null {
+export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrderV3 | WivoOrderV4): { amount: number; from: boolean } | null {
   let amount = 0
   let from = false
   for (const it of order.items) {
-    const e = catalogueEstimate(catalog.find(c => c.name === it.work_type), it.teeth, it.options)
+    const entry = catalog.find(c => c.name === it.work_type)
+    // sql/195: a bar priced per implant counts the distinct implants of the items at its places.
+    const on = 'framework' in it && it.framework ? it.framework.on : null
+    const units = on && entry?.framework_unit === 'implant'
+      ? new Set(on.flatMap(p => (order.items[p]?.implants ?? '').split(',').map(t => t.trim()).filter(Boolean))).size
+      : undefined
+    const e = catalogueEstimate(entry, it.teeth, it.options, units)
     if (!e) return null
     amount += e.amount
     from = from || e.from
@@ -402,16 +441,16 @@ export function caseEstimate(catalog: readonly CatalogueItem[], order: WivoOrder
 /**
  * The order version to send this clinic: the highest both sides know. The
  * clinic says it on every catalogue entry (`order_version`, from its own
- * database: 2 after sql/141, 3 after sql/158; absent: 1). The lowest entry
+ * database: 2 after sql/141, 3 after sql/158, 4 after sql/191; absent: 1). The lowest entry
  * counts, so a catalogue half-way through an update is read as the older one.
  * A clinic that has not had sql/158 (Dentiks until its next release) gets
  * version 2 orders, from the form it has always had.
  */
-export function orderVersionFor(catalog: readonly Pick<CatalogueItem, 'order_version'>[]): 1 | 2 | 3 {
+export function orderVersionFor(catalog: readonly Pick<CatalogueItem, 'order_version'>[]): 1 | 2 | 3 | 4 {
   if (catalog.length === 0) return 1
   const theirs = Math.min(...catalog.map(c => c.order_version ?? 1))
   const ours = Math.max(...ORDER_VERSIONS)
-  return Math.max(1, Math.min(theirs, ours)) as 1 | 2 | 3
+  return Math.max(1, Math.min(theirs, ours)) as 1 | 2 | 3 | 4
 }
 
 /**
@@ -422,8 +461,8 @@ export function orderVersionFor(catalog: readonly Pick<CatalogueItem, 'order_ver
  * the notes, with the caller's words for it, so nothing the client said is
  * lost. Version 1 has no implants either.
  */
-export function downgradeCaseOrder(o: WivoOrderV3, version: 1 | 2, labels: { material: string }): WivoOrderV1 | WivoOrderV2 | null {
-  if (o.items.length !== 1) return null
+export function downgradeCaseOrder(o: WivoOrderV3 | WivoOrderV4, version: 1 | 2, labels: { material: string }): WivoOrderV1 | WivoOrderV2 | null {
+  if (o.items.length !== 1 || ('framework' in o.items[0] && o.items[0].framework)) return null
   const it = o.items[0]
   const notes = [o.notes, it.material ? `${labels.material}: ${it.material}` : null, it.note].filter(Boolean).join('\n').slice(0, 2000) || null
   const base = {

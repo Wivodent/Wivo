@@ -29,13 +29,15 @@
  * Env: RESEND_API_KEY, NOTIFY_FROM (e.g. "Wivo <noreply@wivo.ee>"),
  *      APP_LINK (e.g. "https://app.wivo.ee/job/{id}"), BUG_REPORT_TO,
  *      VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. "mailto:ops@wivo.ee";
+ *      a project set up by wivo-update has none of these: its push pair is in its
+ *      own Vault (sql/171 wivo_push_keys), which wins when it is there;
  *      scripts/vapid-keys.mjs makes the pair).
  */
 import { logWarn } from '../_shared/logSafe.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0'
 import { vapidSigningKey, pushToPhone } from '../_shared/vapid.ts'
 import { runSender } from '../_shared/notifySender.ts'
-import { isServiceRequest, serviceClientKey } from '../_shared/serviceAuth.ts'
+import { isJobSecretRequest, isServiceRequest, serviceClientKey } from '../_shared/serviceAuth.ts'
 
 const env = (name: string) => Deno.env.get(name)
 
@@ -45,13 +47,20 @@ const db = createClient(
   { auth: { persistSession: false, autoRefreshToken: false } },
 )
 
+/** The project's own job secret (sql/171), asked of the database with the service key. */
+const jobSecretMatches = async (token: string): Promise<boolean> => {
+  const { data, error } = await db.rpc('wivo_is_job_secret', { p_token: token })
+  return !error && data === true
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   // Only the cron job (or Kevin with the service key) may run the sender.
   // The gateway's JWT check is OFF for this function (verify_jwt = false in
   // supabase/config.toml): it refused the legacy service_role JWT, and it
   // would accept the public anon key anyway. This is the whole check — this
-  // project's service key, legacy or sb_secret, nothing else (serviceAuth.ts).
-  if (!isServiceRequest(req.headers.get('Authorization'), env)) {
+  // project's service key, legacy or sb_secret, or the job secret its own
+  // Vault holds (a project set up by wivo-update), nothing else (serviceAuth.ts).
+  if (!isServiceRequest(req.headers.get('Authorization'), env) && !(await isJobSecretRequest(req.headers.get('Authorization'), jobSecretMatches))) {
     return json(401, { ok: false, error: 'service key required' })
   }
   const dry = new URL(req.url).searchParams.get('dry') === '1'

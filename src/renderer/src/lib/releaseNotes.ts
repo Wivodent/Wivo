@@ -11,6 +11,7 @@
  */
 import type { Lang } from '@shared/i18n'
 import { parseInline, type Inline } from './richText'
+import { licensedBoot } from './licensedApi'
 
 export type Block =
   | { kind: 'heading'; text: Inline[] }
@@ -117,11 +118,12 @@ export function parseNotes(md: string): { title: string; blocks: Block[] } {
 export const DEFAULT_PHONE_URL = 'https://app.wivodent.com'
 
 /**
- * The phone app this build belongs to: the build's VITE_PHONE_URL (Riga's
- * installer and Riga's Cloudflare project set it), else main's. Only an
- * https address with no path counts; anything else is main's.
+ * The phone app this build belongs to: the build's VITE_PHONE_URL (Dentiks's
+ * installer and its Cloudflare project set it), else the licence's `web`
+ * (the shared build, docs/PLAN-SELF-SERVE-ONBOARDING.md §3.2), else main's.
+ * Only an https address with no path counts; anything else is main's.
  */
-export function phoneUrl(configured: string | undefined = import.meta.env.VITE_PHONE_URL): string {
+export function phoneUrl(configured: string | undefined = import.meta.env.VITE_PHONE_URL || licensedBoot().web || undefined): string {
   const v = (configured ?? '').trim().replace(/\/+$/, '')
   return /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) ? v : DEFAULT_PHONE_URL
 }

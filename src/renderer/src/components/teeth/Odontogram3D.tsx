@@ -48,7 +48,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { deriveOdontogramState } from './odontogramState'
@@ -66,6 +65,7 @@ import {
 } from './odontogram3dCore'
 import type { ToothPickerProps } from './toothPickerProps'
 import { t } from '@/lib/i18n'
+import { sharedModel } from './teethModel'
 
 const FOV = 38
 
@@ -75,28 +75,6 @@ const TINT_MIX = 0.42
 /** Emissive hints for the two marks. Hover adds intensity, never colour. */
 const MARK_IMPLANT = 0x60a5fa
 const MARK_DESIGN = 0xfbbf24
-
-// ── Shared model ─────────────────────────────────────────────────────────────
-
-let cached: Promise<THREE.Group | null> | null = null
-
-/**
- * Parses the model once per session.
- *
- * Resolves to null for every failure — missing file, missing bridge, corrupt
- * bytes — because the caller's answer is the same in all of them: show the 2D
- * chart. A rejected promise would also poison the cache for the rest of the
- * session.
- */
-function sharedModel(): Promise<THREE.Group | null> {
-  cached ??= (async () => {
-    const bytes = await window.wivo?.getTeethModel?.()
-    if (!bytes) return null
-    const gltf = await new GLTFLoader().parseAsync(bytes, '')
-    return gltf.scene
-  })().catch(() => null)
-  return cached
-}
 
 // ── Painting ─────────────────────────────────────────────────────────────────
 

@@ -16,6 +16,10 @@ import { t, dateLocale } from '@/lib/i18n'
 import { useJobActivity, useJobActivityLive } from '../hooks/useJobActivity'
 import { JobActivityBadge } from '../components/ui/JobActivityBadge'
 import type { JobActivity } from '../lib/jobActivity'
+import { useFlowRows } from '../lib/jobFlow'
+import { useOldJobDues, jobStepDue } from '../lib/stepDues'
+import { StepDueChip } from '../components/flow/StepDue'
+import { FreeStepsChip, FreeStepsList } from '../components/flow/FreeSteps'
 
 type Tab = 'mine' | 'active' | 'shared'
 
@@ -61,6 +65,12 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
     ...(shared.length > 0 ? [{ key: 'shared' as const, label: t('mobile.sharedWithUs'), n: lists.shared.length }] : []),
   ]
   const items = lists[current]
+  // Each own job's current step date (sql/190), as on the board's card.
+  const ownIds = useMemo(() => items.filter(i => i.kind === 'own').map(i => i.id), [items])
+  const { data: flows } = useFlowRows(ownIds)
+  const { data: oldDues } = useOldJobDues(ownIds)
+  const stepDueOf = (i: PhoneJobItem) => (i.kind === 'own' && i.stage !== doneStageKey
+    ? jobStepDue(i.stage, flows?.get(i.id), oldDues?.get(i.id)) : null)
 
   return (
     <main className="space-y-3 p-3">
@@ -77,6 +87,8 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
         </button>
       )}
       {notFound && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{t('mobile.noJobFound', { q: query.trim() })}</p>}
+      {/* Open steps I may take (sql/213), with my pay for each. */}
+      <FreeStepsList jobs={jobs} onOpenJob={onOpen} />
 
       <div role="tablist" className="board-tabs flex gap-1 rounded-xl bg-bg-sidebar p-1">
         {tabs.map(tb => (
@@ -93,14 +105,17 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
         <p className="py-10 text-center text-sm text-page-muted">{query ? t('mobile.nothingFound') : t('mobile.noJobs')}</p>
       ) : (
         <ul className="space-y-2">
-          {items.map(i => <JobRow key={`${i.kind}:${i.id}`} item={i} activity={i.kind === 'own' ? activity.get(i.id) : undefined} onOpen={() => onOpen(i.id)} />)}
+          {items.map(i => <JobRow key={`${i.kind}:${i.id}`} item={i} activity={i.kind === 'own' ? activity.get(i.id) : undefined}
+            stepDue={stepDueOf(i)} onOpen={() => onOpen(i.id)} />)}
         </ul>
       )}
     </main>
   )
 }
 
-function JobRow({ item, activity, onOpen }: { item: PhoneJobItem; activity?: JobActivity; onOpen: () => void }) {
+function JobRow({ item, activity, stepDue, onOpen }: {
+  item: PhoneJobItem; activity?: JobActivity; stepDue?: { stageKey: string; at: string } | null; onOpen: () => void
+}) {
   const { stageMap } = usePipeline()
   const due = item.due ? new Date(item.due) : null
   return (
@@ -108,6 +123,8 @@ function JobRow({ item, activity, onOpen }: { item: PhoneJobItem; activity?: Job
       <button type="button" onClick={onOpen} className="w-full rounded-xl border border-ink-faint/20 bg-bg-card px-3 py-2.5 text-left active:bg-bg-sidebar">
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-ink-muted">{item.code ?? '—'}</span>
+          {/* As on the board's card: the orange hand chip just left of the "new" count. */}
+          {item.kind === 'own' && <FreeStepsChip jobId={item.id} size="lg" />}
           <JobActivityBadge activity={activity} size="lg" />
           <span className="ml-auto">
             {/* A shared job can sit in a stage only its owner has. */}
@@ -123,6 +140,11 @@ function JobRow({ item, activity, onOpen }: { item: PhoneJobItem; activity?: Job
             </span>
           )}
         </div>
+        {stepDue && (
+          <div className="mt-1">
+            <StepDueChip step={stageMap[stepDue.stageKey]?.label ?? stepDue.stageKey} at={stepDue.at} now={new Date()} />
+          </div>
+        )}
       </button>
     </li>
   )

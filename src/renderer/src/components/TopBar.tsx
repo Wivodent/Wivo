@@ -7,6 +7,7 @@ import { JobSearchBox } from './JobSearchBox'
 import type { Job } from '../types/job'
 import type { AppNotification } from '../hooks/useNotifications'
 import { t } from '@/lib/i18n'
+import { DevAccountSwitch } from './Auth/AccountLists'
 
 interface TopBarProps {
   search: string
@@ -70,6 +71,8 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
               {initials}
             </span>
             <span className="text-xs font-medium text-nav truncate max-w-[130px]">{nimi}</span>
+            {/* A development build only: switch account without signing out (lib/devAccounts). */}
+            <DevAccountSwitch />
             <button
               onClick={signOut}
               title={t('topBar.signOut')}

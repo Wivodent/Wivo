@@ -1,6 +1,6 @@
 {
   "name": "wivo",
-  "version": "2.4.2",
+  "version": "2.5.0",
   "description": "Wivo — dental clinic and lab management",
   "author": "Wivo",
   "main": "out/main/index.js",
@@ -16,18 +16,28 @@
     "test:watch": "vitest --mode unit",
     "dist": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& set WIN_CSC_LINK=&& electron-builder --config.forceCodeSigning=false",
     "dist:clinic": "node scripts/build-clinic.mjs",
+    "dist:shared": "node scripts/build-shared.mjs",
     "release": "node scripts/release.mjs build",
     "release:sign": "node scripts/release.mjs sign",
     "release:publish": "node scripts/release.mjs publish",
     "network:connect": "node scripts/network-connect.mjs",
+    "setup-clinic": "node scripts/setup-clinic.mjs",
     "dist-portable": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir --config.forceCodeSigning=false",
     "mobile:dev": "vite --config vite.mobile.config.ts",
+    "mobile:test": "vite --config vite.mobile.config.ts --mode test --host",
     "chart:preview": "vite --config vite.chart-preview.config.ts",
     "chart:shots": "node scripts/chart-preview-shots.mjs",
     "network:preview": "vite --config vite.network-preview.config.ts",
     "network:shots": "node scripts/network-preview-shots.mjs",
     "job:preview": "vite --config vite.job-preview.config.ts",
     "job:shots": "node scripts/job-preview-shots.mjs",
+    "connect:preview": "vite --config vite.connect-preview.config.ts",
+    "connect:shots": "node scripts/connect-preview-shots.mjs",
+    "updates:preview": "vite --config vite.updates-preview.config.ts",
+    "updates:shots": "node scripts/updates-preview-shots.mjs",
+    "plan:preview": "vite --config vite.plan-preview.config.ts",
+    "plan:shots": "node scripts/plan-preview-shots.mjs",
+    "smile:calibrate": "vite --config vite.smile-calibrate.config.ts",
     "mobile:build": "vite build --config vite.mobile.config.ts"
   },
   "dependencies": {
@@ -39,6 +49,7 @@
     "electron-updater": "^6.8.9",
     "framer-motion": "^11.5.4",
     "lucide-react": "^0.441.0",
+    "qrcode-generator": "2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.12.7",
@@ -75,12 +86,16 @@
     ],
     "extraResources": [
       {
-        "from": ".env",
-        "to": ".env"
-      },
-      {
         "from": "resources/teeth.glb",
         "to": "teeth.glb"
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "wivolicence",
+        "name": "Wivo licence",
+        "description": "Wivo licence",
+        "role": "Viewer"
       }
     ],
     "publish": {
