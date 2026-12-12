@@ -10,7 +10,9 @@ import type { WorkType } from '../config/workTypes'
 import type { WorkerRate } from './earnings'
 import type { JobStage } from './jobStages'
 import type { StepPayLine, StepRate, StageKind } from '@shared/workflow/stepPay'
-import { jobPayBreakdown, payCostLines, expectedStepKey, type JobPayInput } from './jobPayBreakdown'
+import {
+  jobPayBreakdown, payCostLines, expectedStepKey, stepLinesBehind, withTotals, completionDateState, type JobPayInput,
+} from './jobPayBreakdown'
 import { jobCosts, jobTotalCosts } from './jobCosts'
 
 const TYPES: WorkType[] = [{ nimi: 'Kroon', hex: '#3B82F6' }, { nimi: 'Sild', hex: '#10B981' }]
@@ -97,27 +99,27 @@ describe('jobPayBreakdown: FUL-26-0140', () => {
         ['step', 'poleerimine', 'expected', 10, false],
       ],
     })
-    expect(b.people.map(p => [p.profileId, p.total, p.paid, p.expected])).toEqual([
+    expect(b.people.map(p => [p.profileId, p.total, p.earned, p.expected])).toEqual([
       [TECH, 156, 0, 156], [TESTER, 35, 0, 35],
     ])
     expect(b.total).toBe(191)
     expect(b.bothPay).toBe(true)
   })
 
-  it('a done step shows its line as paid (the database\'s amount), and is not expected again; a voided line is not there', () => {
+  it('a done step shows its line as earned (the database\'s amount), and is not expected again; a voided line is not there', () => {
     const b = jobPayBreakdown(input({
       stages: STAGES.map(s => (s.id === 's-design' ? { ...s, doneAt: '2026-12-05T10:00:00Z', doneBy: TECH } : s)),
       stepLines: [line({}), line({ id: 'l0', amount: 99, voided_at: '2026-12-05T11:00:00Z' }), line({ id: 'x', job_id: 'other' })],
     }))
     const tech = b.people.find(p => p.profileId === TECH)!
-    expect(tech.lines.filter(l => l.stageKey === 'disain').map(l => [l.key, l.status, l.amount])).toEqual([['step:l1', 'paid', 16]])
-    expect([tech.paid, tech.expected, tech.total]).toEqual([16, 140, 156])
+    expect(tech.lines.filter(l => l.stageKey === 'disain').map(l => [l.key, l.status, l.amount])).toEqual([['step:l1', 'earned', 16]])
+    expect([tech.earned, tech.expected, tech.total]).toEqual([16, 140, 156])
   })
 
-  it('a done job: its rule lines are paid', () => {
+  it('a done job: its rule lines are earned', () => {
     const b = jobPayBreakdown(input({ job: job({ status: 'valmis', valmis_kuupaev: '2026-12-09' }) }))
     const tech = b.people.find(p => p.profileId === TECH)!
-    expect(tech.lines.filter(l => l.source === 'rule').map(l => l.status)).toEqual(['paid', 'paid'])
+    expect(tech.lines.filter(l => l.source === 'rule').map(l => l.status)).toEqual(['earned', 'earned'])
   })
 
   it('a step nobody is on yet: the clinic\'s rate, for nobody in particular; who started it is paid', () => {
@@ -216,7 +218,7 @@ describe('a remake\'s pay on the job (2.5.0, sql/211)', () => {
     const b = jobPayBreakdown(input({ job: job({ revisions: [REV] as Job['revisions'] }), stepLines: [redo] }))
     const tester = b.people.find(p => p.profileId === TESTER)!
     const l = tester.lines.find(x => x.key === 'step:l-redo')!
-    expect(l).toMatchObject({ source: 'step', status: 'paid', revisionId: 'rv1', amount: 10, stageKey: 'printimine', bothPay: false })
+    expect(l).toMatchObject({ source: 'step', status: 'earned', revisionId: 'rv1', amount: 10, stageKey: 'printimine', bothPay: false })
     expect(l.description).toMatch(/#1$/)
     expect(tester.lines.some(x => x.stageKey === 'printimine' && x.status === 'expected' && x.revisionId === null)).toBe(true)
   })
@@ -229,5 +231,92 @@ describe('a remake\'s pay on the job (2.5.0, sql/211)', () => {
     expect(pay.work.some(w => w.label.includes('#1'))).toBe(false)
     const total = jobTotalCosts({ ...costInput, job: j, doneStageKey: 'valmis', pay })
     expect(total.revisions[0].labour).toBe(10)
+  })
+})
+
+describe('test copy, 12 Dec, FUL-26-0140: a done step keeps its line on the card', () => {
+  // Disain to Poleerimine done by Testkasutaja, 40 EUR each; Varvimine done and
+  // pays nothing (another person's own rate only); Glazing open for Tehnik.
+  const done = (id: string, key: string, o: Partial<JobStage> = {}) =>
+    stage(id, key, { people: [TESTER], doneAt: '2026-12-12T09:00:00Z', doneBy: TESTER, ...o })
+  const STAGES_0140 = [
+    done('s1', 'disain'), done('s2', 'printimine'), done('s3', 'puhastus'), done('s4', 'poleerimine'),
+    done('s5', 'varvimine', { stepPay: false }),
+    stage('s6', 'glasuur', { people: [TECH] }),
+    stage('s7', 'valmis', { stepPay: false }),
+  ]
+  const RATES_0140 = [R('glasuur', 8, { profileId: TECH }), R('varvimine', 10, { profileId: TECH })]
+  const earned = (id: string, stageId: string, key: string) =>
+    line({ id, job_stage_id: stageId, stage_key: key, profile_id: TESTER, unit: 'job', qty: 1, rate: 40, amount: 40, earned_on: '2026-12-12' })
+  const LINES = [earned('a', 's1', 'disain'), earned('b', 's2', 'printimine'), earned('c', 's3', 'puhastus'), earned('d', 's4', 'poleerimine')]
+
+  it('the lines read before Mark done lack the done steps\' lines: the list is behind, so it is read again', () => {
+    // Today's card had no way to know: it showed only Tehnik's glazing.
+    expect(stepLinesBehind(STAGES_0140, [], 'valmis')).toBe(
+      ['s1', 's2', 's3', 's4'].map(id => `${id}@2026-12-12T09:00:00Z`).join(','))
+    // Up to date: nothing to wait for. Varvimine pays no step and is not waited for.
+    expect(stepLinesBehind(STAGES_0140, LINES, 'valmis')).toBe('')
+    // A line the payroll manager removed is still the step's line.
+    expect(stepLinesBehind(STAGES_0140, LINES.map(l => ({ ...l, voided_at: '2026-12-12T10:00:00Z' })), 'valmis')).toBe('')
+    // Someone who reads only their own lines waits only for their own steps.
+    expect(stepLinesBehind(STAGES_0140, [], 'valmis', TECH)).toBe('')
+    // Done again after Undo done: a new key, read again.
+    const again = STAGES_0140.map(s => (s.id === 's1' ? { ...s, doneAt: '2026-12-12T11:00:00Z' } : s))
+    expect(stepLinesBehind(again, LINES.slice(1), 'valmis')).toBe('s1@2026-12-12T11:00:00Z')
+  })
+
+  it('with the lines read: every done step earned on its day, glazing expected, the footer sums both', () => {
+    const b = jobPayBreakdown(input({ job: job({ status: 'glasuur' }), rates: [], stages: STAGES_0140, stepRates: RATES_0140, stepLines: LINES }))
+    const tester = b.people.find(p => p.profileId === TESTER)!
+    expect(tester.lines.map(l => [l.stageKey, l.status, l.earnedOn, l.amount])).toEqual([
+      ['disain', 'earned', '2026-12-12', 40], ['printimine', 'earned', '2026-12-12', 40],
+      ['puhastus', 'earned', '2026-12-12', 40], ['poleerimine', 'earned', '2026-12-12', 40],
+    ])
+    const tech = b.people.find(p => p.profileId === TECH)!
+    expect(tech.lines.map(l => [l.stageKey, l.status, l.teeth, l.amount])).toEqual([['glasuur', 'expected', 5, 40]])
+    expect([b.earned, b.expected, b.total]).toEqual([160, 40, 200])
+    expect(tester.total).toBe(160)
+  })
+
+  it('a line a confirmed payout holds: "in payout" with its period, still counted as earned', () => {
+    const b = jobPayBreakdown(input({
+      job: job({ status: 'glasuur' }), rates: [], stages: STAGES_0140, stepRates: RATES_0140, stepLines: LINES,
+      payouts: [{ profile_id: TESTER, period_start: '2026-12-01', period_end: '2026-12-31', lines: [{ line_key: 'step:a' }, { line_key: null }] }],
+    }))
+    const tester = b.people.find(p => p.profileId === TESTER)!
+    expect(tester.lines.map(l => [l.stageKey, l.status, l.payoutPeriod?.start ?? null])).toEqual([
+      ['disain', 'payout', '2026-12-01'], ['printimine', 'earned', null], ['puhastus', 'earned', null], ['poleerimine', 'earned', null],
+    ])
+    expect(b.earned).toBe(160)
+    // Someone else's payout does not hold this person's line.
+    const other = jobPayBreakdown(input({
+      job: job({ status: 'glasuur' }), rates: [], stages: STAGES_0140, stepRates: RATES_0140, stepLines: LINES,
+      payouts: [{ profile_id: TECH, period_start: '2026-12-01', period_end: '2026-12-31', lines: [{ line_key: 'step:a' }] }],
+    }))
+    expect(other.people.find(p => p.profileId === TESTER)!.lines[0].status).toBe('earned')
+  })
+
+  it('Undo done: the removed line goes, the step is expected again', () => {
+    const undone = STAGES_0140.map(s => (s.id === 's4' ? { ...s, doneAt: null, doneBy: null } : s))
+    const lines = LINES.map(l => (l.id === 'd' ? { ...l, voided_at: '2026-12-12T12:00:00Z', void_reason: 'Undo done' } : l))
+    const b = jobPayBreakdown(input({
+      job: job({ status: 'poleerimine' }), rates: [], stages: undone, stepRates: [...RATES_0140, R('poleerimine', 40, { unit: 'job', profileId: TESTER })], stepLines: lines,
+    }))
+    const tester = b.people.find(p => p.profileId === TESTER)!
+    expect(tester.lines.filter(l => l.stageKey === 'poleerimine').map(l => [l.status, l.amount])).toEqual([['expected', 40]])
+  })
+
+  it('only the viewer: their totals', () => {
+    const b = jobPayBreakdown(input({ job: job({ status: 'glasuur' }), rates: [], stages: STAGES_0140, stepRates: RATES_0140, stepLines: LINES }))
+    const mine = withTotals(b.people.filter(p => p.profileId === TECH))
+    expect([mine.earned, mine.expected, mine.total]).toEqual([0, 40, 40])
+  })
+})
+
+describe('completion date on the job page', () => {
+  it('"missing, pay went by the due date" only for a done job', () => {
+    expect(completionDateState({ status: 'glasuur', valmis_kuupaev: null }, 'valmis')).toBe('none')
+    expect(completionDateState({ status: 'valmis', valmis_kuupaev: null }, 'valmis')).toBe('missing')
+    expect(completionDateState({ status: 'valmis', valmis_kuupaev: '2026-12-12' }, 'valmis')).toBe('date')
   })
 })

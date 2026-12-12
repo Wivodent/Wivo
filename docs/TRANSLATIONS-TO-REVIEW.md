@@ -7416,3 +7416,16 @@ Added 2026-12-11 (2.5.0): a step with nobody on it is free. Everyone who may do 
 | notifications.stepTakeRequest | Someone asks to take {stage} on job {code} | Kāds lūdz uzņemties darba {code} posmu {stage} | Кто-то просит взять этап {stage} работы {code} |
 | notifications.stepTakeOk | {stage} on job {code} is yours | Darba {code} posms {stage} ir jūsu | Этап {stage} работы {code} ваш |
 | notifications.stepTakeDeclined | Your request to take {stage} on job {code} was declined | Jūsu lūgums uzņemties darba {code} posmu {stage} tika noraidīts | Ваш запрос взять этап {stage} работы {code} отклонён |
+
+### 4.145. A job's pay card: every line keeps its place (`jobPay.*`, 5 new, `jobPay.note` changed, `jobPay.paid` removed)
+
+Added 2026-12-12 (2.5.0, Kevin's hand test): each line of the pay card has a chip saying where it stands: earned (with the date), in a payout (with its period), or expected. The footer adds "Earned" and "Expected" above the job's total.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| jobPay.earned | earned | nopelnīts | заработано |
+| jobPay.earnedOn | earned {date} | nopelnīts {date} | заработано {date} |
+| jobPay.inPayout | in payout · {period} | izmaksā · {period} | в выплате · {period} |
+| jobPay.earnedTotal | Earned | Nopelnīts | Заработано |
+| jobPay.expectedTotal | Expected | Gaidāms | Ожидается |
+| jobPay.note | Earned: the step or the job is done, on that day. In payout: a confirmed payout holds the line. Expected: by today's rates, once the step or the job is done. A remake's lines are named with it: its pay by the rules once it is finished, its redone steps by each step's "Pay again on redo". | Nopelnīts: posms vai darbs ir pabeigts, tajā dienā. Izmaksā: rinda ir apstiprinātā izmaksā. Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Pārtaisījuma rindas ir apzīmētas ar to: tā samaksa pēc noteikumiem, kad tas ir pabeigts, un atkārtoti veiktie posmi pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Заработано: этап или работа готовы, в тот день. В выплате: строка входит в подтверждённую выплату. Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Строки переделки помечены ею: её оплата по правилам, когда она готова, и повторно выполненные этапы по настройке этапа «Оплачивать повтор». |

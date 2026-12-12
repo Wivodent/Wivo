@@ -32,7 +32,7 @@ import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
 import { JobPayCard } from './JobPayCard'
 import { useJobPayBreakdown } from '../../hooks/useJobPayBreakdown'
-import { payCostLines } from '../../lib/jobPayBreakdown'
+import { completionDateState, payCostLines } from '../../lib/jobPayBreakdown'
 import { JobMouthMapButton } from './JobMouthMap'
 import { ReadyEstimateLine } from './ReadyEstimate'
 import { t } from '@/lib/i18n'
@@ -400,7 +400,7 @@ export function JobReadView({
 
                   A revision has its own completion date and is not this one, so
                   the field belongs to the job view only. */}
-              {!rev && <CompletionDate job={job} editable={canEdit} />}
+              {!rev && <CompletionDate job={job} editable={canEdit} doneStageKey={doneStageKey} />}
             </div>
           </Card>
 
@@ -814,7 +814,7 @@ function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: re
  * Empty is stated plainly rather than hidden. That is the case that misfiles
  * wages, so it should look unfinished.
  */
-function CompletionDate({ job, editable }: { job: Job; editable: boolean }) {
+function CompletionDate({ job, editable, doneStageKey }: { job: Job; editable: boolean; doneStageKey: string }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(job.valmis_kuupaev ?? '')
   const updateJob = useUpdateJob()
@@ -864,11 +864,12 @@ function CompletionDate({ job, editable }: { job: Job; editable: boolean }) {
     <div className="min-w-0">
       <Label>{t('jobDetail.completionDate')}</Label>
       <p className="text-sm text-ink-soft flex items-center gap-1.5">
-        {job.valmis_kuupaev ? fmt(job.valmis_kuupaev, 'dd.MM.yyyy') : (
+        {/* "Missing" only on a done job: an open one has no completion date yet. */}
+        {job.valmis_kuupaev ? fmt(job.valmis_kuupaev, 'dd.MM.yyyy') : completionDateState(job, doneStageKey) === 'missing' ? (
           <span className="text-orange-600 text-xs">
             {t('jobDetail.missingPayWentByTheDate', { fallback })}
           </span>
-        )}
+        ) : <span className="text-ink-faint">—</span>}
         {editable && (
           <button
             type="button"

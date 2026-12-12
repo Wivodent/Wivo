@@ -10,7 +10,8 @@
  *   the remake (`revisionId`). The cost price counts them as the remake's
  *   (lib/jobCosts jobTotalCosts), never as the job's own work.
  * - Step lines of done steps are the database's own (job_step_pay, read by
- *   my_step_pay_lines): "paid".
+ *   my_step_pay_lines): "earned" on the day the step was done, or "in
+ *   payout" once a confirmed payout holds the line (its period said).
  * - Steps not done yet that pay by step (job_stage.step_pay, sql/208): what
  *   they would pay by today's rates, the way make_step_pay will (sql/155):
  *   the step's people, else who started it; each priced by their own rate or
@@ -34,7 +35,11 @@ import {
 import { calculateEarnings, linesPaidTwice, type EarningLine, type WorkerRate } from './earnings'
 import type { JobStage } from './jobStages'
 
-export type JobPayStatus = 'paid' | 'expected'
+/**
+ * earned: the line exists (a done step's line, a done job's rule line);
+ * payout: a confirmed payout holds it; expected: not done yet, by today's rates.
+ */
+export type JobPayStatus = 'earned' | 'payout' | 'expected'
 export type JobPayKind = StageKind
 
 export interface JobPayLine {
@@ -51,6 +56,12 @@ export interface JobPayLine {
   stageKey: string | null
   /** The remake the line pays for; null: the job itself. */
   revisionId: string | null
+  /** yyyy-MM-dd the line was earned on; null when expected. */
+  earnedOn: string | null
+  /** The payout that holds the line. */
+  payoutPeriod: { start: string; end: string } | null
+  /** Teeth the line pays for, when it pays by tooth. */
+  teeth: number | null
 }
 
 export interface JobPayPerson {
@@ -58,14 +69,25 @@ export interface JobPayPerson {
   profileId: string | null
   lines: JobPayLine[]
   total: number
-  paid: number
+  /** Earned, in a payout or not. */
+  earned: number
   expected: number
 }
 
 export interface JobPayBreakdown {
   people: JobPayPerson[]
   total: number
+  earned: number
+  expected: number
   bothPay: boolean
+}
+
+/** A confirmed payout, as far as the card needs it (worker_payouts with its lines' keys). */
+export interface JobPayPayout {
+  profile_id: string
+  period_start: string
+  period_end: string
+  lines: readonly { line_key: string | null }[]
 }
 
 export interface JobPayInput {
@@ -85,6 +107,8 @@ export interface JobPayInput {
   stageKind: (stageKey: string) => StageKind
   stageLabel?: (stageKey: string) => string
   lang?: Lang
+  /** Payouts the viewer may read: a line one of them holds is "in payout". */
+  payouts?: readonly JobPayPayout[]
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100
@@ -115,6 +139,10 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
   const asDone: Job = done ? job : { ...job, status: doneStageKey, valmis_kuupaev: today }
   const rushOf = (id: string): number => (job.kiirtoo ? (workers.find(w => w.id === id)?.kiirtoo_kordaja ?? 1) : 1)
   const jobLines = input.stepLines.filter(l => l.job_id === job.id && !l.voided_at)
+  const payoutOf = new Map<string, { start: string; end: string }>()
+  for (const p of input.payouts ?? []) {
+    for (const l of p.lines) if (l.line_key) payoutOf.set(`${p.profile_id}|${l.line_key}`, { start: p.period_start, end: p.period_end })
+  }
 
   // Everyone a rule or a step line of this job may pay.
   const candidates = [...new Set([...rates.map(r => r.profile_id), ...jobLines.map(l => l.profile_id)])]
@@ -135,17 +163,22 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
     for (const l of lines) {
       const step = jobLines.find(s => stepLineKey(s) === l.key)
       if (step) stageOfKey.set(l.key, step.stage_key)
+      // A remake's line exists only once it is paid: finished, or its step redone.
+      const earned = !!step || done || !!l.revision_id
+      const payoutPeriod = payoutOf.get(`${profileId}|${l.key}`) ?? null
       add(profileId, l, {
         key: l.key,
         source: step ? 'step' : 'rule',
-        // A remake's line exists only once it is paid: finished, or its step redone.
-        status: step || done || l.revision_id ? 'paid' : 'expected',
+        status: payoutPeriod ? 'payout' : earned ? 'earned' : 'expected',
         kind: step ? stageKind(step.stage_key) : ruleKind(l.key, rates),
         description: l.description,
         amount: l.amount,
         bothPay: false,
         stageKey: step?.stage_key ?? null,
         revisionId: l.revision_id,
+        earnedOn: earned ? l.earned_on : null,
+        payoutPeriod,
+        teeth: step ? (step.unit === 'tooth' ? Number(step.qty) : null) : l.kind === 'hammas' ? Number(l.qty) : null,
       })
     }
   }
@@ -179,6 +212,7 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
       add(who, line, {
         key, source: 'step', status: 'expected', kind: stageKind(s.stageKey),
         description: line.description, amount, bothPay: false, stageKey: s.stageKey, revisionId: null,
+        earnedOn: null, payoutPeriod: null, teeth: a.unit === 'tooth' ? a.qty : null,
       })
     })
   }
@@ -196,14 +230,53 @@ export function jobPayBreakdown(input: JobPayInput): JobPayBreakdown {
     const sum = (f: (l: JobPayLine) => boolean) => round2(lines.filter(f).reduce((t, l) => t + l.amount, 0))
     people.push({
       profileId, lines,
-      total: sum(() => true), paid: sum(l => l.status === 'paid'), expected: sum(l => l.status === 'expected'),
+      total: sum(() => true), earned: sum(l => l.status !== 'expected'), expected: sum(l => l.status === 'expected'),
     })
   }
+  return withTotals(people)
+}
+
+/** The job's totals over these people (all of them, or only the viewer). */
+export function withTotals(people: JobPayPerson[]): JobPayBreakdown {
+  const sum = (f: (p: JobPayPerson) => number) => round2(people.reduce((t, p) => t + f(p), 0))
   return {
     people,
-    total: round2(people.reduce((t, p) => t + p.total, 0)),
+    total: sum(p => p.total),
+    earned: sum(p => p.earned),
+    expected: sum(p => p.expected),
     bothPay: people.some(p => p.lines.some(l => l.bothPay)),
   }
+}
+
+/**
+ * Who a done step pays (stage_pay_people, sql/208): its people, else who
+ * started it, else who marked it done.
+ */
+const payeesOf = (s: JobStage): string[] =>
+  s.people.length > 0 ? s.people : s.startedBy ? [s.startedBy] : s.doneBy ? [s.doneBy] : []
+
+/**
+ * The done steps of this job that pay by step and whose line the list does
+ * not hold yet (test copy, 12 Dec, FUL-26-0140: the step lines were read when
+ * the page opened; each Mark done took a step's "expected" line away, and its
+ * earned line, made by the database at that moment, was never read again, so
+ * the person's pay vanished from the card). A key for the set, empty when the
+ * list is up to date: read the lines again whenever it changes.
+ *
+ * Any line of the step counts, removed or not: a removed line is the payroll
+ * manager's decision, not a list behind. `me`: someone who reads only their
+ * own lines waits only for steps that pay them.
+ */
+export function stepLinesBehind(
+  stages: readonly JobStage[], stepLines: readonly StepPayLine[], doneStageKey: string, me: string | null = null,
+): string {
+  const have = new Set(stepLines.map(l => l.job_stage_id))
+  return stages
+    .filter(s => s.stepPay && !s.skipped && s.doneAt && s.stageKey !== doneStageKey && !have.has(s.id))
+    .filter(s => me === null || payeesOf(s).includes(me))
+    .map(s => `${s.id}@${s.doneAt}`)
+    .sort()
+    .join(',')
 }
 
 /**
@@ -229,4 +302,15 @@ export function payCostLines(
     }
   }
   return { work, design, revisions }
+}
+
+/**
+ * What the job page says for the completion date: the date; "missing, pay
+ * went by the due (or arrival) date" only for a done job, the one case where
+ * a fallback date decided the pay month; nothing for a job not done yet
+ * (test copy, 12 Dec: an open job said its pay had gone by the due date).
+ */
+export function completionDateState(job: Pick<Job, 'status' | 'valmis_kuupaev'>, doneStageKey: string): 'date' | 'missing' | 'none' {
+  if (job.valmis_kuupaev) return 'date'
+  return job.status === doneStageKey ? 'missing' : 'none'
 }
