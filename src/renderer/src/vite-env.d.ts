@@ -105,5 +105,12 @@ interface Window {
       handled: (key: string, jobId: string | null) => Promise<void>
       onChanged: (cb: () => void) => () => void
     }
+    /** Dev accounts (src/main/devAccounts.ts): a development build only; an installed Wivo has no handler. */
+    devAccounts?: {
+      list: () => Promise<import('./lib/devAccounts').DevAccountInfo[]>
+      session: (email: string, projectUrl: string) => Promise<{ access_token: string; refresh_token: string } | null>
+      save: (account: import('./lib/devAccounts').DevAccountSave) => Promise<void>
+      forget: (email: string, projectUrl: string) => Promise<void>
+    }
   }
 }

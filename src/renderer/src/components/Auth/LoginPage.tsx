@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Loader2, Lock, Eye, EyeOff, Mail, ArrowLeft } from 'lucide-react'
 import { signIn, sendPasswordReset, rememberedClinicCode } from '../../lib/supabase'
 import { resetTarget, resetOutcome } from '../../lib/passwordReset'
 import wivoLogo from '../../assets/Wivo Logo.png'
 import { t, lang, setLang, LANGUAGES } from '@/lib/i18n'
+import { DevAccountsList, RememberedAccountsList } from './AccountLists'
 
 /**
  * Sign in, or "Forgot password?" as a screen of its own: only the address
@@ -28,6 +29,10 @@ export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
   const [screen, setScreen] = useState<Screen>('signIn')
   const [sentTo, setSentTo] = useState('')
   const [code] = useState(rememberedClinicCode)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  // A remembered account, or a dev account whose session no longer works: its e-mail in, the password next.
+  const [devNote, setDevNote] = useState<string | null>(null)
+  const fillLogin = (login: string) => { setEmail(login); setPassword(''); setError(null); passwordRef.current?.focus() }
 
   const show = (next: Screen) => { setError(null); setScreen(next) }
 
@@ -87,6 +92,11 @@ export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
           <ResetLinkSent email={sentTo} onBack={() => show('signIn')} />
         ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* A development build only: one click switches account (lib/devAccounts). */}
+          <DevAccountsList onSwitched={() => setDevNote(null)}
+            onNeedsPassword={login => { fillLogin(login); setDevNote(t('auth.devSignInAgain', { email: login })) }} />
+          {/* Signed in on this device before: e-mail and name only; the password is typed. */}
+          <RememberedAccountsList onPick={login => { setDevNote(null); fillLogin(login) }} />
           <div>
             <label className="label">{t('auth.usernameOrEmail')}</label>
             <div className="relative">
@@ -111,6 +121,7 @@ export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
             <div className="relative">
               <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
               <input
+                ref={passwordRef}
                 type={showPw ? 'text' : 'password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
@@ -130,6 +141,7 @@ export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
             </div>
           </div>
 
+          {devNote && !error && <p role="status" className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">{devNote}</p>}
           {notice && !error && <p role="status" className="text-sm text-ink-soft bg-bg-sidebar rounded-lg px-3 py-2">{notice}</p>}
           {error && (
             <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">

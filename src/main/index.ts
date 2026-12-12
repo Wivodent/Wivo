@@ -1,5 +1,5 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
-import { readFileSync, statSync } from 'fs'
+import { app, shell, BrowserWindow, ipcMain, safeStorage } from 'electron'
+import { readFileSync, statSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { execSync } from 'child_process'
@@ -19,6 +19,7 @@ import { initSentryMain } from './sentry'
 import { chromiumLocaleFor, rememberedLanguage, rememberLanguage } from './uiLanguage'
 import { externalAllowed, isAppUrl } from './navigation'
 import { installationId } from './installationId'
+import { registerDevAccounts } from './devAccounts'
 
 // Force 24-hour clock in all Chromium form controls (datetime-local, time)
 // Test mode (`npm run dev:test`) keeps everything in its own folder: the
@@ -226,6 +227,19 @@ app.whenReady().then(async () => {
   // Settings -> Devices (sql/169): this installation's random id, and the platform.
   ipcMain.handle('wivo:installation', () => ({ id: installationId(app.getPath('userData')), platform: process.platform }))
   registerWatchFolder()
+  // Dev accounts (main/devAccounts.ts): a development build only, never an installed Wivo.
+  registerDevAccounts(ipcMain, {
+    isPackaged: app.isPackaged,
+    crypto: {
+      available: () => safeStorage.isEncryptionAvailable(),
+      encrypt: plain => safeStorage.encryptString(plain),
+      decrypt: data => safeStorage.decryptString(data),
+    },
+    file: {
+      read: () => { try { return readFileSync(join(app.getPath('userData'), 'dev-accounts.bin')) } catch { return null } },
+      write: data => writeFileSync(join(app.getPath('userData'), 'dev-accounts.bin'), data, { mode: 0o600 }),
+    },
+  })
 
   /**
    * A sound file's bytes, for the installed app (file://, where the renderer

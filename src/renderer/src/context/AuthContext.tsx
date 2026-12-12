@@ -8,6 +8,8 @@ import {
 import { isMfaRefusal } from '../lib/mfa'
 import { meansAppIsBehind, worthShowing, type ProfileFailure } from '../lib/profileLoad'
 import { reportUpdateRequired } from '../lib/appVersion'
+import { rememberAccount } from '../lib/rememberedAccounts'
+import { devAccountsOn, keepDevSessions, saveDevSession } from '../lib/devAccounts'
 
 export interface Clinic {
   id: string
@@ -110,6 +112,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     rememberClinicCode(clinic?.code_prefix)
     setActiveClinicId(profile?.clinic_id ?? null)
     setState({ status: 'authenticated', user, profile, clinic, profileFailure: failure })
+    // The login screen's "signed in on this device": e-mail and name only (lib/rememberedAccounts).
+    rememberAccount({ email: user.email, name: profile?.full_name })
+    // A development build: this account's session, with its name and clinic (lib/devAccounts).
+    if (devAccountsOn()) void getSession().then(s => saveDevSession(s, { name: profile?.full_name, clinic: clinic?.name }))
   }, [])
 
   const refreshProfile = useCallback(async () => {
@@ -148,7 +154,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    return () => subscription.unsubscribe()
+    // A development build keeps every new token of its dev accounts (lib/devAccounts); nothing elsewhere.
+    const stopDev = keepDevSessions()
+
+    return () => { subscription.unsubscribe(); stopDev() }
   }, [loadProfile])
 
   const handleSignOut = useCallback(async () => {

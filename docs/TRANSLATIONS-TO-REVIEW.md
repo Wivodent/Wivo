@@ -7457,3 +7457,16 @@ Added 2026-12-12 (2.5.0, Kevin's hand test): the board's Free steps mode has a c
 | freeSteps.ask | Ask to take this step | Lūgt šo posmu | Попросить этот этап |
 | freeSteps.takeWithPay | Take this step · {amount} | Uzņemties šo posmu · {amount} | Взять этот этап · {amount} |
 | freeSteps.assignInstead | Assign instead | Piešķirt citam | Назначить вместо этого |
+
+### 4.147. The login screen: accounts on this device, dev accounts (`auth.*`, 6)
+
+Added 2026-12-12 (2.5.0): the login screen lists the accounts signed in on this device (name and login only; a click fills it in, the password is still typed). "Dev accounts" appear only in a developer's build, never in an installed Wivo, so those four keys are seen by developers only.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| auth.onThisDevice | Signed in on this device | Pieslēgušies šajā ierīcē | Входили на этом устройстве |
+| auth.forgetAccount | Forget {name} on this device | Aizmirst {name} šajā ierīcē | Забыть {name} на этом устройстве |
+| auth.devAccounts | Dev accounts | Izstrādātāja konti | Аккаунты разработчика |
+| auth.devOtherProject | Another Supabase project ({url}): not this build's | Cits Supabase projekts ({url}): nav šīs versijas | Другой проект Supabase ({url}): не этой сборки |
+| auth.devNoSession | password needed | vajadzīga parole | нужен пароль |
+| auth.devSignInAgain | The saved session of {email} no longer works: sign in once with the password, and it is saved again. | Saglabātā {email} sesija vairs nedarbojas: piesakieties vienreiz ar paroli, un tā tiks saglabāta no jauna. | Сохранённый сеанс {email} больше не действует: войдите один раз с паролем, и он сохранится снова. |

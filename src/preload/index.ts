@@ -137,6 +137,18 @@ const wivoAPI = {
   /** A PDF of an HTML document, rendered by Chromium in a sandboxed window. */
   htmlToPdf: (html: string): Promise<Uint8Array> => ipcRenderer.invoke('wivo:html-to-pdf', html),
 
+  /**
+   * Dev accounts (src/main/devAccounts.ts): a development build only. In an
+   * installed Wivo the main process has no handler, and each call fails.
+   */
+  devAccounts: {
+    list: (): Promise<DevAccountInfo[]> => ipcRenderer.invoke('wivo:dev-accounts-list'),
+    session: (email: string, projectUrl: string): Promise<{ access_token: string; refresh_token: string } | null> =>
+      ipcRenderer.invoke('wivo:dev-accounts-session', email, projectUrl),
+    save: (account: DevAccountSave): Promise<void> => ipcRenderer.invoke('wivo:dev-accounts-save', account),
+    forget: (email: string, projectUrl: string): Promise<void> => ipcRenderer.invoke('wivo:dev-accounts-forget', email, projectUrl),
+  },
+
   // ── Scanner export folder (src/main/watchFolder.ts) ──────────────────────
   watchFolder: {
     get: (): Promise<string | null> => ipcRenderer.invoke('wivo:watch-folder-get'),
@@ -150,6 +162,11 @@ const wivoAPI = {
 }
 
 interface WatchedFile { path: string; name: string; size: number; modifiedAt: number; key: string }
+interface DevAccountInfo { email: string; name: string | null; clinic: string | null; projectUrl: string; hasSession: boolean; savedAt: string }
+interface DevAccountSave {
+  email: string; projectUrl: string; name?: string | null; clinic?: string | null
+  session?: { access_token: string; refresh_token: string } | null
+}
 
 export type WivoAPI = typeof wivoAPI
 
