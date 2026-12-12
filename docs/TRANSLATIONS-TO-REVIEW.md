@@ -7429,3 +7429,31 @@ Added 2026-12-12 (2.5.0, Kevin's hand test): each line of the pay card has a chi
 | jobPay.earnedTotal | Earned | Nopelnīts | Заработано |
 | jobPay.expectedTotal | Expected | Gaidāms | Ожидается |
 | jobPay.note | Earned: the step or the job is done, on that day. In payout: a confirmed payout holds the line. Expected: by today's rates, once the step or the job is done. A remake's lines are named with it: its pay by the rules once it is finished, its redone steps by each step's "Pay again on redo". | Nopelnīts: posms vai darbs ir pabeigts, tajā dienā. Izmaksā: rinda ir apstiprinātā izmaksā. Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Pārtaisījuma rindas ir apzīmētas ar to: tā samaksa pēc noteikumiem, kad tas ir pabeigts, un atkārtoti veiktie posmi pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Заработано: этап или работа готовы, в тот день. В выплате: строка входит в подтверждённую выплату. Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Строки переделки помечены ею: её оплата по правилам, когда она готова, и повторно выполненные этапы по настройке этапа «Оплачивать повтор». |
+
+### 4.146. Free steps: one card per step, a hand button (`freeSteps.*`, 21 new, `freeSteps.yours` removed)
+
+Added 2026-12-12 (2.5.0, Kevin's hand test): the board's Free steps mode has a column per kind of step and one small card per free step, with a round hand button that takes it. A job card on the normal board shows only a small chip with the number of its free steps. "Ready now" is a step whose turn has come; "After {step}" names the step that comes before it.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| freeSteps.someoneElse | Someone else took it | To uzņēmās kāds cits | Его взял кто-то другой |
+| freeSteps.noRate | no rate | nav likmes | нет ставки |
+| freeSteps.revision | Revision #{n} | Pārtaisījums Nr. {n} | Переделка №{n} |
+| freeSteps.readyNow | Ready now | Var sākt tagad | Можно начинать |
+| freeSteps.after | After {step} | Pēc posma {step} | После этапа {step} |
+| freeSteps.overdue | Overdue | Nokavēts | Просрочено |
+| freeSteps.yoursShort | Yours | Jūsu | Ваш |
+| freeSteps.asked | Asked · waiting | Pajautāts · gaida | Запрошено · ждёт |
+| freeSteps.filterAll | All · {n} | Visi · {n} | Все · {n} |
+| freeSteps.filterReady | Ready now · {n} | Tagad · {n} | Сейчас · {n} |
+| freeSteps.filterLater | Later · {n} | Vēlāk · {n} | Позже · {n} |
+| freeSteps.onlyMyRate | Only steps with my rate | Tikai posmi ar manu likmi | Только этапы с моей ставкой |
+| freeSteps.allJobs | All jobs | Visi darbi | Все работы |
+| freeSteps.payHelp | Pay = what you get for it: your rate, else the clinic's, × teeth. | Samaksa = ko jūs par to saņemsiet: jūsu likme, citādi klīnikas, × zobi. | Оплата = что вы за это получите: ваша ставка, иначе ставка клиники, × зубы. |
+| freeSteps.none | No free steps right now. | Pašlaik brīvu posmu nav. | Сейчас свободных этапов нет. |
+| freeSteps.chipTitle | Free steps on this job: {n} | Brīvi posmi šajā darbā: {n} | Свободных этапов в этой работе: {n} |
+| freeSteps.takeOn | Take this step: {step}, {code} | Uzņemties šo posmu: {step}, {code} | Взять этот этап: {step}, {code} |
+| freeSteps.askOn | Ask to take this step: {step}, {code} | Lūgt šo posmu: {step}, {code} | Попросить этот этап: {step}, {code} |
+| freeSteps.ask | Ask to take this step | Lūgt šo posmu | Попросить этот этап |
+| freeSteps.takeWithPay | Take this step · {amount} | Uzņemties šo posmu · {amount} | Взять этот этап · {amount} |
+| freeSteps.assignInstead | Assign instead | Piešķirt citam | Назначить вместо этого |

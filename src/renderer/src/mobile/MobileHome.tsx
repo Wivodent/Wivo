@@ -88,7 +88,7 @@ export function MobileHome({ onOpen, onNew }: { onOpen: (jobId: string) => void;
       )}
       {notFound && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{t('mobile.noJobFound', { q: query.trim() })}</p>}
       {/* Open steps I may take (sql/213), with my pay for each. */}
-      <FreeStepsList onOpenJob={onOpen} />
+      <FreeStepsList jobs={jobs} onOpenJob={onOpen} />
 
       <div role="tablist" className="board-tabs flex gap-1 rounded-xl bg-bg-sidebar p-1">
         {tabs.map(tb => (
