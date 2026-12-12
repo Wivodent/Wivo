@@ -7556,3 +7556,11 @@ Added 2026-12-12 (2.5.0): the job page takes a free step inside its step box, wi
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | freeSteps.forYou | {amount} for you | {amount} jums | {amount} вам |
+
+### 4.152. Dev accounts: "Forget on this computer" (`auth.devForget`, 1)
+
+Added 2026-12-12 (2.5.0): a development build only. Sign out keeps a dev account's saved session; the "x" beside the account ends it and removes the account.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| auth.devForget | Forget {name} on this computer (ends its saved session) | Aizmirst {name} šajā datorā (beidz saglabāto sesiju) | Забыть {name} на этом компьютере (завершает сохранённый сеанс) |

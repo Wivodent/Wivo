@@ -115,6 +115,7 @@ export const en = {
   'auth.devOtherProject': "Another Supabase project ({url}): not this build's",
   'auth.devNoSession': "password needed",
   'auth.devSignInAgain': "The saved session of {email} no longer works: sign in once with the password, and it is saved again.",
+  'auth.devForget': "Forget {name} on this computer (ends its saved session)",
   'auth.accountsAreCreatedByTheClinic': "Accounts are created by the clinic administrator",
   'auth.forgotPassword': "Forgot password?",
   'auth.resetTitle': "Set a new password",

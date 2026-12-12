@@ -12,11 +12,20 @@
  * Switching saves the current session and sets the other one; it never signs
  * out, which would revoke the stored token on the server. A session that no
  * longer works (expired, revoked): the e-mail is filled and the password asked
- * once; the sign-in that follows is saved again. Every new token (a refresh)
- * is saved too: an old refresh token used again would end the session.
+ * once (then the authenticator code, as always); the sign-in that follows is
+ * saved again. Every new token (a refresh) is saved too: an old refresh token
+ * used again would end the session.
+ *
+ * Sign out (Kevin, 12 Dec): Supabase's sign-out, even "this device only",
+ * tells the server, which ends the session, and the saved one with it; the
+ * next click on the account asked for the password. In a development build
+ * Sign out saves the session and drops it on this computer only
+ * (devSignOut); "Forget on this computer" is what ends it on the server and
+ * removes the account (forgetDevAccount).
  */
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
-import { supabase, apiUrl } from './supabase'
+import { createClient, type AuthChangeEvent, type Session } from '@supabase/supabase-js'
+import { supabase, apiUrl, anonKey } from './supabase'
+import { supabaseOptions } from './supabaseOptions'
 
 export interface DevAccountInfo {
   email: string
@@ -52,23 +61,72 @@ export async function listDevAccounts(): Promise<DevAccountInfo[]> {
   try { return await b.list() } catch { return [] }
 }
 
-/** Save this session for its account (with its name and clinic when known). */
-export async function saveDevSession(session: Session | null, extra: { name?: string | null; clinic?: string | null } = {}): Promise<void> {
+/** Save this session for its account (with its name and clinic when known). Whether it was saved. */
+export async function saveDevSession(session: Session | null, extra: { name?: string | null; clinic?: string | null } = {}): Promise<boolean> {
   const b = bridge()
   const email = session?.user?.email
-  if (!b || !session || !email) return
+  if (!b || !session || !email) return false
   try {
     await b.save({
       email, projectUrl: apiUrl, ...extra,
       session: { access_token: session.access_token, refresh_token: session.refresh_token },
     })
-  } catch { /* no encryption on this computer: nothing is kept */ }
+    return true
+  } catch { return false /* no encryption on this computer: nothing is kept */ }
 }
 
+const sameEmail = (a: string | null | undefined, b: string): boolean => !!a && a.toLowerCase() === b.toLowerCase()
+
+/**
+ * Sign out in a development build: the session saved for its account, then
+ * dropped on this computer only, the server not told, so the account's next
+ * click goes straight in. False outside a development build, or when the
+ * session could not be saved: then sign out as usual.
+ */
+export async function devSignOut(): Promise<boolean> {
+  if (!bridge()) return false
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) return false
+  // supabase-js has no public "forget here only": its own local removal, the one its sign-out ends with.
+  const auth = supabase.auth as unknown as { _removeSession?: () => Promise<void> }
+  if (typeof auth._removeSession !== 'function') return false
+  if (!(await saveDevSession(session))) return false
+  await auth._removeSession()
+  return true
+}
+
+/** A saved session ended on the server by a client of its own (in memory only); the app's session untouched. */
+async function endOnServer(stored: { access_token: string; refresh_token: string }): Promise<void> {
+  const probe = createClient(apiUrl, anonKey(), {
+    ...supabaseOptions(import.meta.env.MODE === 'test'),
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'wivo.devForget' },
+  })
+  const { error } = await probe.auth.setSession(stored)
+  if (!error) await probe.auth.signOut({ scope: 'local' })
+}
+
+/**
+ * "Forget on this computer": the account's saved session ended on the server
+ * and the account removed. The account signed in now: it is signed out too.
+ */
 export async function forgetDevAccount(a: Pick<DevAccountInfo, 'email' | 'projectUrl'>): Promise<void> {
   const b = bridge()
-  if (b) await b.forget(a.email, a.projectUrl).catch(() => undefined)
+  if (!b) return
+  const here = a.projectUrl === apiUrl
+  const { data: { session: current } } = await supabase.auth.getSession()
+  if (here && sameEmail(current?.user?.email, a.email)) {
+    await b.forget(a.email, a.projectUrl).catch(() => undefined)
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined)
+    return
+  }
+  // Another project's session: this build may not talk to it (lib/testCopy); it is only removed.
+  const stored = here ? await b.session(a.email, a.projectUrl).catch(() => null) : null
+  if (stored) await endOnServer(stored).catch(() => undefined)
+  await b.forget(a.email, a.projectUrl).catch(() => undefined)
 }
+
+/** The server's "this session is gone" (expired, revoked, signed out), not a network failure. */
+const sessionGone = (e: unknown): boolean => [400, 401, 403, 404].includes((e as { status?: number } | null)?.status ?? 0)
 
 export type SwitchResult = 'switched' | 'needsPassword' | 'otherProject'
 
@@ -82,13 +140,14 @@ export async function switchDevAccount(a: Pick<DevAccountInfo, 'email' | 'projec
   if (!b) return 'needsPassword'
   if (a.projectUrl !== apiUrl) return 'otherProject'
   const { data: { session: current } } = await supabase.auth.getSession()
-  if (current?.user?.email?.toLowerCase() === a.email.toLowerCase()) return 'switched'
+  if (sameEmail(current?.user?.email, a.email)) return 'switched'
   if (current) await saveDevSession(current)
   const stored = await b.session(a.email, a.projectUrl).catch(() => null)
   if (!stored) return 'needsPassword'
   const { error } = await supabase.auth.setSession(stored)
   if (error) {
-    await b.save({ email: a.email, projectUrl: a.projectUrl, session: null }).catch(() => undefined)
+    // Only a session the server says is gone is dropped; a network failure keeps it for the next try.
+    if (sessionGone(error)) await b.save({ email: a.email, projectUrl: a.projectUrl, session: null }).catch(() => undefined)
     return 'needsPassword'
   }
   return 'switched'

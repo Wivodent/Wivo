@@ -6,8 +6,9 @@
  *   forgets one. Nothing secret is kept (lib/rememberedAccounts).
  * - Dev accounts (a development build only, lib/devAccounts): one click
  *   switches to the account's saved session; a session that no longer works
- *   asks the password once. Also in the top bar, to switch without signing
- *   out (signing out would revoke the saved session).
+ *   asks the password once. Also in the top bar. Sign out keeps the saved
+ *   session (lib/devAccounts devSignOut); "x", "Forget on this computer",
+ *   ends it on the server and removes the account.
  */
 import { useEffect, useState } from 'react'
 import { Loader2, User, Users, X } from 'lucide-react'
@@ -89,8 +90,9 @@ export function DevAccountsList({ onSwitched, onNeedsPassword }: {
                   </span>
                 </span>
               </button>
-              <button type="button" className="p-2 text-ink-faint hover:text-ink" aria-label={t('auth.forgetAccount', { name: a.name ?? a.email })}
-                onClick={async () => { await forgetDevAccount(a); setList(await listDevAccounts()) }}>
+              <button type="button" disabled={busy !== null} className="p-2 text-ink-faint hover:text-ink" data-dev-forget
+                aria-label={t('auth.devForget', { name: a.name ?? displayIdentity(a.email) })} title={t('auth.devForget', { name: a.name ?? displayIdentity(a.email) })}
+                onClick={async () => { setBusy(a.email); try { await forgetDevAccount(a) } finally { setBusy(null) } setList(await listDevAccounts()) }}>
                 <X size={13} aria-hidden="true" />
               </button>
             </li>

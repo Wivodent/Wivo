@@ -1206,6 +1206,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'auth.devOtherProject': "Другой проект Supabase ({url}): не этой сборки",
   'auth.devNoSession': "нужен пароль",
   'auth.devSignInAgain': "Сохранённый сеанс {email} больше не действует: войдите один раз с паролем, и он сохранится снова.",
+  'auth.devForget': "Забыть {name} на этом компьютере (завершает сохранённый сеанс)",
   'auth.accountsAreCreatedByTheClinic': "Учётные записи создаёт администратор клиники",
   'auth.forgotPassword': "Забыли пароль?",
   'auth.resetTitle': "Задайте новый пароль",

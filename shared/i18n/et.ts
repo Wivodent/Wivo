@@ -102,6 +102,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'auth.devOtherProject': "Teine Supabase'i projekt ({url}): mitte selle versiooni oma",
   'auth.devNoSession': "vaja parooli",
   'auth.devSignInAgain': "Konto {email} salvestatud seanss ei kehti enam: logi korra parooliga sisse ja see salvestatakse uuesti.",
+  'auth.devForget': "Unusta {name} selles arvutis (lõpetab salvestatud seansi)",
   'auth.accountsAreCreatedByTheClinic': "Kontod loob kliiniku administraator",
   'auth.forgotPassword': "Unustasid parooli?",
   'auth.resetTitle': "Uue parooli määramine",

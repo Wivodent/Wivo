@@ -1471,6 +1471,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'auth.devOtherProject': "Cits Supabase projekts ({url}): nav šīs versijas",
   'auth.devNoSession': "vajadzīga parole",
   'auth.devSignInAgain': "Saglabātā {email} sesija vairs nedarbojas: piesakieties vienreiz ar paroli, un tā tiks saglabāta no jauna.",
+  'auth.devForget': "Aizmirst {name} šajā datorā (beidz saglabāto sesiju)",
   'auth.accountsAreCreatedByTheClinic': "Kontus izveido klīnikas administrators",
   'auth.forgotPassword': "Aizmirsāt paroli?",
   'auth.resetTitle': "Iestatiet jaunu paroli",

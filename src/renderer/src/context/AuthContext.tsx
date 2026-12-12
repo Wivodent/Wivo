@@ -9,7 +9,7 @@ import { isMfaRefusal } from '../lib/mfa'
 import { meansAppIsBehind, worthShowing, type ProfileFailure } from '../lib/profileLoad'
 import { reportUpdateRequired } from '../lib/appVersion'
 import { rememberAccount } from '../lib/rememberedAccounts'
-import { devAccountsOn, keepDevSessions, saveDevSession } from '../lib/devAccounts'
+import { devAccountsOn, devSignOut, keepDevSessions, saveDevSession } from '../lib/devAccounts'
 
 export interface Clinic {
   id: string
@@ -161,7 +161,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadProfile])
 
   const handleSignOut = useCallback(async () => {
-    await doSignOut()
+    // A development build keeps the session for Dev accounts, dropped on this computer only (lib/devAccounts);
+    // everywhere else, and when it cannot be kept, the usual sign-out.
+    if (!(await devSignOut())) await doSignOut()
     setState({ status: 'none', user: null, profile: null, clinic: null, profileFailure: null })
   }, [])
 

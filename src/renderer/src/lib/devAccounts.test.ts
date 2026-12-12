@@ -22,10 +22,17 @@ describe('dev accounts: the page\'s guard', () => {
     expect(devAccountsEnabled({ PROD: false, DEV: true, MODE: 'test' })).toBe(true)
   })
 
-  it('every way in asks the guard; switching never signs out', () => {
-    const lib = readFileSync(join(__dirname, 'devAccounts.ts'), 'utf8')
+  it('every way in asks the guard; switching and Sign out never tell the server (only "Forget on this computer" does)', () => {
+    const lib = readFileSync(join(__dirname, 'devAccounts.ts'), 'utf8').replace(/\r\n/g, '\n')
     expect(lib).toContain("devAccountsEnabled(import.meta.env) && typeof window !== 'undefined' ? window.wivo?.devAccounts ?? null : null")
-    expect(lib).not.toMatch(/signOut\(/)
+    const body = (name: string) => lib.slice(lib.indexOf(`export async function ${name}`), lib.indexOf('\n}\n', lib.indexOf(`export async function ${name}`)))
+    expect(body('switchDevAccount')).not.toMatch(/signOut\(/)
+    expect(body('devSignOut')).not.toMatch(/signOut\(/)
+    expect(lib.match(/signOut\(/g)).toHaveLength(2)
+    expect(body('forgetDevAccount')).toContain("supabase.auth.signOut({ scope: 'local' })")
+    // The app's Sign out: the development build's first, the usual one otherwise.
+    const auth = readFileSync(join(__dirname, '..', 'context', 'AuthContext.tsx'), 'utf8')
+    expect(auth).toContain('if (!(await devSignOut())) await doSignOut()')
     const lists = readFileSync(join(__dirname, '..', 'components', 'Auth', 'AccountLists.tsx'), 'utf8')
     expect(lists.match(/devAccountsOn\(\)/g)?.length).toBeGreaterThanOrEqual(2)
   })
