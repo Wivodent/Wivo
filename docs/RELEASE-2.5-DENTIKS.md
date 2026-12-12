@@ -2,21 +2,23 @@
 
 For Kevin. Dentiks's project is `fwsrnsdrlrlmjfkkkhvp` (clinics/dentiks.json);
 its phone app is https://wivo.dentiks.lv, built from `riga`. Everything here
-has been done on the test copy (at 206; 207 to 214 go there first, part 12), and
-is rehearsed first on a fresh 169 database (docs/REHEARSAL-2.5-DENTIKS.md). Nothing in this document has
-been run on Dentiks. The upgrade runs on **Saturday 12 December 2026**, a day
-nobody at Dentiks works (part 3); Friday 11 December is "the day before". No
-copy of Dentiks's data leaves Supabase.
+has been done on the test copy (206 to 214 too, 12 December, part 12), and
+is rehearsed first on a fresh 169 database (docs/REHEARSAL-2.5-DENTIKS.md).
+Nothing in this document has been run on Dentiks, apart from the read-only
+checks of 2b and 2f. The upgrade runs on **Sunday 13 December 2026** (moved
+from Saturday 12 on 12 December), a day nobody at Dentiks works (part 3);
+Saturday 12 December is "the day before". No copy of Dentiks's data leaves
+Supabase.
 
 **Where the safety comes from** (Dentiks has no point-in-time recovery):
 
 1. **170–214 run as one transaction** (part 4): a failure anywhere leaves
    Dentiks at 169, exactly as before, with nothing to restore.
-2. **The day-before checks at 169** (2f), on Friday: drift is found before
-   Saturday, not in the middle of the upgrade.
+2. **The day-before checks at 169** (2f), on Saturday: drift is found before
+   Sunday, not in the middle of the upgrade.
 3. **The rehearsal on a restored copy of Dentiks's own data** (2g, Gary has
    agreed): the whole upgrade done once on the real data, timed.
-4. **Saturday's daily backup is a complete restore point** (2d): it runs at
+4. **Sunday's daily backup is a complete restore point** (2d): it runs at
    04:20 UTC (06:20 in Riga), and nobody works after it, so restoring it
    loses nothing. The upgrade starts any time after it is listed.
 
@@ -26,14 +28,15 @@ copy of Dentiks's data leaves Supabase.
 
 **Agreed with Gary (2026-12-10)**
 
-- [x] **The upgrade runs on Saturday 12 December**, when nobody at Dentiks
-      works: nobody uses Wivo (desktop or phone) from Saturday's 04:20 UTC
+- [x] **The upgrade runs on Sunday 13 December**, when nobody at Dentiks
+      works: nobody uses Wivo (desktop or phone) from Sunday's 04:20 UTC
       backup until Kevin says it is done. With no point-in-time recovery,
-      that makes Saturday's backup a complete restore point (2d). Friday 11
-      December is the day before (3a).
+      that makes Sunday's backup a complete restore point (2d). Saturday 12
+      December is the day before (3a). (Moved from Saturday 12 December
+      on 12 December 2026.)
 - [x] **The rehearsal on a restored copy of Dentiks's own data** (2g): a
       copy of his patients inside his own Supabase organisation, deleted the
-      same day. Still to be done (below), at the latest on Friday.
+      same day. Still to be done (below), at the latest on Saturday.
 - [x] **A native speaker reviews the Russian texts**
       (docs/TRANSLATIONS-TO-REVIEW.md: What's new 2.5.0 first, then the
       "words to decide first"). The review itself is still to be done
@@ -42,36 +45,38 @@ copy of Dentiks's data leaves Supabase.
       Team → each of them → **Network orders** (`network.orders`, a
       permission of its own since 163 in 2.4.0; docs/RELEASE-2.4.0-DENTIKS.md).
       It exists at 169, so the owner can grant it any day, at the latest on
-      Saturday (3b step 9); `sql/maintenance/check-network-case-orders.sql`
+      Sunday (3b step 9); `sql/maintenance/check-network-case-orders.sql`
       then lists nobody of the four as missing it.
 
-**Before Friday**
+**Before Saturday**
 
-- [ ] **206 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **206 is on the test copy** (part 12: pasted, its check all ok,
       schema check empty) and a hand-sent invoice tried there.
-- [ ] **207 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **207 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty) and a job done there through Mark
       done on its last step shows today's completion date.
-- [ ] **208 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **208 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty) and FUL-26-0140 tried there: an own
       step rate on a step with no clinic price pays when the step is done.
-- [ ] **209 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **209 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty) and a job done before 1 December there keeps its steps off when a step rate is added.
-- [ ] **210 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **210 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty)
-- [ ] **211 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **211 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty)
-- [ ] **212 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **212 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty)
-- [ ] **213 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **213 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty)
-- [ ] **214 is on the test copy** (part 12: pasted, its check all ok,
+- [x] **214 is on the test copy** (part 12: pasted, its check all ok,
       schema and trigger checks empty)
+      (Done 12 December: 206–214 on the test copy, every check ok, and
+      hand-tested by Kevin.)
 - [ ] **The rehearsal is done** (docs/REHEARSAL-2.5-DENTIKS.md): 170–214 in
       one transaction on a fresh 169 project, every check ok, schema /
       trigger / orphan checks empty, the four functions deployed, the app
       tried against it. **Its times are written down**, 179 above all, and
-      Saturday is planned from them (part 3).
+      Sunday is planned from them (part 3).
 - [ ] `sql/test/upgradeFrom169.test.ts` and the whole `npm test` pass on the
       commit to be released.
       (Flakiness, 2026-12-08, at `4df5622`: the whole suite three times in a
@@ -93,19 +98,23 @@ copy of Dentiks's data leaves Supabase.
       `releaseShared`), each with a comment why. Then the whole suite three
       times in a row: 479 files and 5 655 tests each time, **no test failed**,
       about 140 s a run.)
-- [ ] **The health-notes check (2b) has been run on Dentiks and gone through
+- [x] **The health-notes check (2b) has been run on Dentiks and gone through
       with Gary:** every `LOSES` row either made a doctor before 179 or
       noted for a Health notes grant after it.
+      (12 December: four `LOSES`: Dr. Blat, Manager Tatjana, Mark and
+      Vitalij. All four are noted for a grant after the update: Gary grants
+      "Health notes" to them himself in Team once Dentiks is at 214. He also
+      grants Network orders to his four people himself.)
 - [ ] **Gary knows** that the reception no longer sees health notes (2b),
       and that treatment plans come later, after a demo (2e).
-- [ ] **Gary has confirmed Saturday:** nobody works, nobody uses Wivo
-      (desktop or phone) from Saturday's backup until Kevin says it is done,
+- [ ] **Gary has confirmed Sunday:** nobody works, nobody uses Wivo
+      (desktop or phone) from Sunday's backup until Kevin says it is done,
       and Gary is reachable that day.
 - [ ] **The rehearsal on Dentiks's own data is done** (2g): restored to a
       new project, 170–214 and every check ok there, **each step timed**,
       the restore's own time noted, the copy deleted the same day. At the
-      latest on Friday (3a step 5).
-- [ ] **The restore is understood** (2d): Saturday's 04:20 UTC (06:20
+      latest on Saturday (3a step 5).
+- [ ] **The restore is understood** (2d): Sunday's 04:20 UTC (06:20
       Riga) backup, with nobody working after it, loses nothing if
       restored; the upgrade starts only once it is listed.
 - [ ] **Public sign-up is off on Dentiks** (2h): "Allow new users to sign
@@ -121,16 +130,18 @@ copy of Dentiks's data leaves Supabase.
       its review follows later; the rest of the Russian interface may follow
       in 2.5.x.
 
-**Friday 11 December, the day before** (part 3a)
+**Saturday 12 December, the day before** (part 3a)
 
-- [ ] The version bump to 2.5.0 committed on `testing`, the **last commit**.
+- [x] The version bump to 2.5.0 committed on `testing`, the **last commit**
+      (12 December: the commit "2.5.0").
 - [ ] The release built and signed (YubiKey); not published.
-- [ ] The day-before checks on Dentiks (2f): the three 169 checks empty.
+- [x] The day-before checks on Dentiks (2f): the three 169 checks empty
+      (12 December 23:12: no rows, all three).
 - [ ] The rehearsal on Dentiks's own data (2g), if not done yet.
 
-**Saturday 12 December, in this order** (part 3b)
+**Sunday 13 December, in this order** (part 3b)
 
-- [ ] Saturday's backup listed in Database → Backups (2d); nobody working.
+- [ ] Sunday's backup listed in Database → Backups (2d); nobody working.
 - [ ] The health-notes check, read only.
 - [ ] 170–214 as one transaction (part 4); every check ok; schema, trigger
       and orphan checks empty; `wivo-step-due-reminders` in `cron.job`.
@@ -139,7 +150,8 @@ copy of Dentiks's data leaves Supabase.
       build from them).
 - [ ] The release published, **without** `--min-version`. No licence.
 - [ ] One Dentiks desktop updated and the test list's first items passed.
-- [ ] Network orders granted to the four people (agreed above), if not yet.
+- [ ] Network orders granted to the four people (agreed above), if not yet:
+      Gary does it himself in Team, with "Health notes" for the four of 2b.
 
 **After**
 
@@ -184,14 +196,14 @@ So 2.5.0 needs **migrations 170 to 214**, 45 files, and four Edge Functions.
 (206 came with the security review's follow-up, 207 with the completion date
 of a job done through its steps, 208 and 209 with step pay: part 12.)
 
-## 2. Before Saturday
+## 2. Before Sunday
 
 ### 2a. The rehearsal
 
 docs/REHEARSAL-2.5-DENTIKS.md, all steps, with the times written down. The
 PGlite part (`sql/test/upgradeFrom169.test.ts`) passes on every `npm test`.
 
-### 2b. Who loses the health notes at 179 (a day or more before, with Gary; again on Saturday)
+### 2b. Who loses the health notes at 179 (a day or more before, with Gary; again on Sunday)
 
 179 moves the patients' health notes (treatment notes, allergies, material and
 shade preferences, occlusion, TMJ) out of `patients` into `patient_health`,
@@ -231,21 +243,21 @@ Owners and admins have both without a grant. Technicians get nothing. The
 owner changes it in Team. `check-patient-price-list.sql` (after 174) lists
 who got what.
 
-### 2d. The backup: Saturday's, a complete restore point
+### 2d. The backup: Sunday's, a complete restore point
 
 No copy of Dentiks's data leaves Supabase: no dump, nothing on Kevin's
 machine ("Wivo never sees a clinic's data", CLAUDE.md).
 
 - Dentiks's project is on Pro: a **daily backup at 04:20 UTC (06:20 in
   Riga in winter, EET)**, kept 7 days. **No point-in-time recovery.**
-- The upgrade runs on **Saturday 12 December**, when nobody at Dentiks
-  works. Nobody uses Wivo after Saturday's backup, so it holds everything
+- The upgrade runs on **Sunday 13 December**, when nobody at Dentiks
+  works. Nobody uses Wivo after Sunday's backup, so it holds everything
   the clinic has: **restoring it loses nothing**; it undoes only the
   upgrade's own changes. That is why the upgrade starts **only once
-  Saturday's backup is listed** in Database → Backups, any time after
+  Sunday's backup is listed** in Database → Backups, any time after
   06:20 Riga.
 - It stays a complete restore point only while nobody works: if someone
-  did use Wivo on Saturday (a phone, the website), say so before deciding
+  did use Wivo on Sunday (a phone, the website), say so before deciding
   to restore, as that would be lost.
 - The migrations and the rest of the upgrade run inside Supabase (the SQL
   Editor, psql over Supabase's pooler, the CLI's deploys); no table is read
@@ -255,8 +267,8 @@ machine ("Wivo never sees a clinic's data", CLAUDE.md).
 
 1. Supabase Dashboard → Dentiks's project (`fwsrnsdrlrlmjfkkkhvp`) →
    **Database → Backups** → **Scheduled backups**.
-2. Find **Saturday's** backup (12 December, 04:20 UTC, i.e. 06:20 in Riga)
-   and press **Restore** on it. Not Friday's: that one lacks Friday's work.
+2. Find **Sunday's** backup (13 December, 04:20 UTC, i.e. 06:20 in Riga)
+   and press **Restore** on it. Not Saturday's: that one lacks Saturday's work.
 3. Read the confirmation: it names the backup's time and says the project
    is unavailable while it restores. Confirm.
 4. Wait. The project shows that it is restoring; it can take from minutes to
@@ -267,10 +279,10 @@ machine ("Wivo never sees a clinic's data", CLAUDE.md).
    schemaname = 'public' and tablename = 'patient_health';` is `0` (169).
 6. Part 6's remaining steps (the old Edge Functions).
 
-**What is lost:** whatever was written to the database after Saturday's
-04:20 UTC backup. Nobody works on Saturday, so that is **nothing** but the
+**What is lost:** whatever was written to the database after Sunday's
+04:20 UTC backup. Nobody works on Sunday, so that is **nothing** but the
 upgrade itself. Restoring after the clinic's next work day has begun would
-also undo that work, so the decision to restore is made **on Saturday**
+also undo that work, so the decision to restore is made **on Sunday**
 (part 3b step 4).
 
 ### 2e. The licence: no treatment plans in 2.5.0
@@ -278,7 +290,7 @@ also undo that work, so the decision to restore is made **on Saturday**
 Decided: **the `treatment_plans` licence module stays OFF in 2.5.0.** Dentiks
 keeps its current licence (jobs, payroll, stock, invoices, patients, stats,
 partners, ratings, portal; plan labor, 10 seats, until 2027-11-27). Nothing
-is signed or published for it on Saturday. Without the module nobody sees a
+is signed or published for it on Sunday. Without the module nobody sees a
 treatment plan (src/renderer/src/components/TreatmentPlan/planAccess.ts):
 no plans panel, no Present mode, no tablet screen. 174–214 still run (the
 tables are there, empty); the patient price list in Settings works without
@@ -305,9 +317,9 @@ the module, so the owner may fill it in.
 `riga` must be at 2.5's commit by then (part 3), or the QR code opens 2.4's
 phone app, which has no plan screen.
 
-### 2f. Friday: the 169 checks on Dentiks
+### 2f. Saturday: the 169 checks on Dentiks
 
-To find drift early, not on Saturday itself: the read-only checks **as they were
+To find drift early, not on Sunday itself: the read-only checks **as they were
 at 169**, in Dentiks's SQL Editor. Today's `sql/checks/` describe 214, so at
 169 they list everything 170–214 adds; the 169 ones are in git, at the
 published 2.4.2 commit `3127eb2`. In **Git Bash** (it keeps the bytes as they
@@ -328,7 +340,7 @@ paste, Run, in Dentiks's SQL Editor. **No rows each.**
 - A row: drift (something on Dentiks that the migrations do not describe,
   or the other way round). Do not fix it by hand. Bring the output (it names
   no patient) to the test copy and the rehearsal; a fix is a new migration.
-  Saturday waits until it is understood.
+  Sunday waits until it is understood.
 - The same three files are used again after a restore (2d step 5), and on
   the rehearsal project at 169 (they must be empty there too).
 
@@ -337,7 +349,7 @@ paste, Run, in Dentiks's SQL Editor. **No rows each.**
 Gary has agreed (it is a copy of his patients, inside his own Supabase
 organisation; it never leaves Supabase, and it is deleted the same day). It
 is one of the things the upgrade's safety rests on, so it is done **at the
-latest on Friday** (3a step 5), after the fresh-169 rehearsal (2a).
+latest on Saturday** (3a step 5), after the fresh-169 rehearsal (2a).
 Its times replace the rough minutes of 3b.
 
 1. Dentiks's Dashboard → Database → Backups → the latest backup →
@@ -360,7 +372,7 @@ Its times replace the rough minutes of 3b.
    project), and tell Gary it is gone.
 
 Anything not ok there (a check, an error, a step much slower than planned):
-Saturday on Dentiks does not go ahead until it is understood; a fix is a
+Sunday on Dentiks does not go ahead until it is understood; a fix is a
 new migration, tried on the test copy and rehearsed again.
 
 ### 2h. Public sign-up off on Dentiks (any day before; independent of 2.5)
@@ -404,25 +416,25 @@ cannot reach the "create a clinic" step either (security review M5).
 **Turn it back on** only if a future Wivo feature on the clinic's project
 needs public sign-up; none does today.
 
-## 3. Friday, and Saturday
+## 3. Saturday, and Sunday
 
-**When:** **Saturday 12 December 2026**, a day nobody at Dentiks works;
-Friday 11 December is the day before. Riga time (EET in winter, UTC+2).
-Gary is reachable on Saturday; nobody uses Wivo from Saturday's backup until
+**When:** **Sunday 13 December 2026**, a day nobody at Dentiks works;
+Saturday 12 December is the day before. Riga time (EET in winter, UTC+2).
+Gary is reachable on Sunday; nobody uses Wivo from Sunday's backup until
 Kevin says it is done. Dentiks's team tries 2.5 on its next work day (part 9).
 
-### 3a. Friday 11 December, the day before (about 1 hour, plus the rehearsal if still to do; nothing changes for Dentiks)
+### 3a. Saturday 12 December, the day before (about 1 hour, plus the rehearsal if still to do; nothing changes for Dentiks)
 
 | # | Step | Rough minutes |
 |---|---|---|
 | 1 | `testing` clean, at the commit to be released, `npm test` passing. **The version bump to 2.5.0** in package.json committed: the **last commit** on `testing`, nothing after it. Not pushed. | 10 |
-| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `214_start_takes_step.sql` and new migrations 170–214, and print the `riga` command for Saturday (write it down). | 20 |
-| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–214: answer `yes`. The signed files stay on this machine; they are published only on Saturday, after the database is at 214 (3b step 7). | 10 |
-| 4 | **The day-before checks** on Dentiks (2f): the three 169 checks, no rows each. A row: stop, Saturday waits. | 15 |
-| 5 | **The rehearsal on Dentiks's own data** (2g), if not done yet: restore to a new project, unschedule, Saturday's steps 2–5 timed, delete it. Anything not ok: stop, Saturday waits. | about 90–120, most of it waiting for the restore |
-| 6 | Confirm with Gary: Saturday stands, nobody works, he is reachable; the four people for Network orders (blockers, "Agreed"). | 5 |
+| 2 | **Build:** `npm run release -- --clinic dentiks`. It must report schema `214_start_takes_step.sql` and new migrations 170–214, and print the `riga` command for Sunday (write it down). | 20 |
+| 3 | **Sign** (YubiKey): `npm run release:sign -- --clinic dentiks`, **no `--min-version`** (part 7). It asks whether Dentiks's database is ready for 170–214: answer `yes`. The signed files stay on this machine; they are published only on Sunday, after the database is at 214 (3b step 7). | 10 |
+| 4 | **The day-before checks** on Dentiks (2f): the three 169 checks, no rows each. A row: stop, Sunday waits. | 15 |
+| 5 | **The rehearsal on Dentiks's own data** (2g), if not done yet: restore to a new project, unschedule, Sunday's steps 2–5 timed, delete it. Anything not ok: stop, Sunday waits. | about 90–120, most of it waiting for the restore |
+| 6 | Confirm with Gary: Sunday stands, nobody works, he is reachable; the four people for Network orders (blockers, "Agreed"). | 5 |
 
-### 3b. Saturday 12 December (about 1 h 30 min, any time after the backup is listed)
+### 3b. Sunday 13 December (about 1 h 30 min, any time after the backup is listed)
 
 Dentiks's backup runs at 04:20 UTC, 06:20 Riga time; start any time once it
 is listed. Times are rough until the rehearsal on Dentiks's data (2g)
@@ -431,10 +443,10 @@ the time since step 1 began.
 
 | # | Step | Rough minutes | From start |
 |---|---|---|---|
-| 1 | **Saturday's backup is listed** in Database → Backups, 12 December 04:20 UTC (2d). Not listed: wait; nothing starts without it. Nobody signed in and working (ask Gary). | 5 | 0:05 |
+| 1 | **Sunday's backup is listed** in Database → Backups, 13 December 04:20 UTC (2d). Not listed: wait; nothing starts without it. Nobody signed in and working (ask Gary). | 5 | 0:05 |
 | 2 | **The health-notes check** (2b), read only: the same rows as gone through with Gary. A new `LOSES`: decide with Gary now, or stop. | 5 | 0:10 |
 | 3 | **170–214 as one transaction** (part 4). Fails: nothing changed, Dentiks is at 169; stop, no restore needed (part 6). | 10 | 0:20 |
-| 4 | **The checks** (part 4): `notify pgrst`, every file's check `ok`, schema / trigger / orphan checks empty, `cron.job` as in part 4. **The decision point:** anything wrong here, restore Saturday's backup now (2d, part 6); it loses nothing. Nothing is pushed or published before this is all ok. | 20 | 0:40 |
+| 4 | **The checks** (part 4): `notify pgrst`, every file's check `ok`, schema / trigger / orphan checks empty, `cron.job` as in part 4. **The decision point:** anything wrong here, restore Sunday's backup now (2d, part 6); it loses nothing. Nothing is pushed or published before this is all ok. | 20 | 0:40 |
 | 5 | **The four Edge Functions** (part 5). | 10 | 0:50 |
 | 6 | **Push `testing`** (Kevin; app.wivodent.com builds from it, and needs 206 from now) and **`riga`** with the command from 3a step 2 (`git push origin <commit>:refs/heads/riga`, never forced; wivo.dentiks.lv builds from it). Cloudflare builds both in a few minutes. | 5 | 0:55 |
 | 7 | **Publish:** `npm run release:publish -- --clinic dentiks`. No licence (2e). | 5 | 1:00 |
@@ -443,7 +455,7 @@ the time since step 1 began.
 | 10 | Tell Gary it is done. | – | 1:25 |
 
 If a restore is needed (part 6), add its time (2g measures it) after step 4.
-It is done on Saturday, before the clinic's next work day, and loses nothing.
+It is done on Sunday, before the clinic's next work day, and loses nothing.
 
 After the first work day at the earliest: the minimum version (part 7).
 
@@ -473,7 +485,7 @@ in the SQL Editor, read only (3b step 2).
 **How** (psql 18 as in the rehearsal, Supabase's session pooler, port 5432;
 from the repository folder on `testing`, at the release's commit). psql asks
 for Dentiks's database password (`-W`): typed, not stored; Gary or whoever
-holds it gives it for Saturday and may reset it after. Nothing is read
+holds it gives it for Sunday and may reset it after. Nothing is read
 out of the database: psql prints only notices and errors.
 
 ```powershell
@@ -553,7 +565,7 @@ and `sql/checks/orphan_users.sql`: no rows each.
 builds keep working against 214. After 179 the old health columns hold a
 "moved" text; an old build that tries to save a health note gets "Update
 Wivo" (PT426) instead of overwriting. So the release does not have to follow
-within minutes, but it follows the same Saturday.
+within minutes, but it follows the same Sunday.
 
 ### pg_cron
 
@@ -618,8 +630,8 @@ nobody works. 2.4.2 desktops keep working; the signed release stays
 unpublished.
 
 **A check is not all ok, or the data is wrong** (3b step 4, e.g. 179's check
-says a field did not copy): **restore Saturday's backup** (2d, the Dashboard
-steps), on Saturday. Nobody worked after it, so it loses nothing. Then:
+says a field did not copy): **restore Sunday's backup** (2d, the Dashboard
+steps), on Sunday. Nobody worked after it, so it loses nothing. Then:
 
 - If the four Edge Functions were already deployed (3b step 5), put back
   ones that fit 169, from 2.4.2's commit `3127eb2` (the 2.5 ones expect
@@ -640,7 +652,7 @@ steps), on Saturday. Nobody worked after it, so it loses nothing. Then:
   before any push (step 6). That order is why: a pushed `testing` cannot be
   taken back, and app.wivodent.com would run 2.5 against 169.
 - After the restore Dentiks is at 169 with 2.4.2 desktops: as before
-  Saturday. The signed release stays unpublished; it can be published on the
+  Sunday. The signed release stays unpublished; it can be published on the
   next attempt only if nothing on `testing` changed (else build and sign
   again). The fix is a **new** migration, tried on the test copy and a
   rehearsal first.
@@ -655,7 +667,7 @@ so a desktop that has not updated yet keeps working.
 
 Today the signed list says `min_version` 2.4.0.
 
-- **On Saturday:** leave it. Publish 2.5.0 without `--min-version`.
+- **On Sunday:** leave it. Publish 2.5.0 without `--min-version`.
 - **After one Dentiks machine has installed 2.5.0** and passed the test list
   (after the clinic's first work day on 2.5 at the earliest), raise it:
 
@@ -694,7 +706,7 @@ function secret **`WIVO_ADOPT_ORG` = `0641ae3d-5bdb-4e67-b147-6cc45ba59bb4`**
 and does not offer it (docs/SECURITY-REVIEW-2026-12.md H1): the setup binds
 the project's updates for good to the clinic of whoever presses it, so it is
 done only for Dentiks's own organisation. Nothing of this is part of 2.5.0's
-Saturday.
+Sunday.
 
 ## 9. Test list for Gary's team
 
@@ -728,7 +740,9 @@ English.
 
 **It leads with what Dentiks gets in 2.5.0:** the patient card (health notes
 for doctors first, with "ask the owner" for whoever no longer sees them),
-then the lab, then themes and Russian. Treatment plans are one line, "come
+then the lab, then "Your work and pay" (free steps, one person per step,
+remakes from a step with who pays, pay on each job, saved accounts on the
+login screen; added 12 December), then themes and Russian. Treatment plans are one line, "come
 later … after a short demo" (2e). Its Latvian and Russian are listed first
 in docs/TRANSLATIONS-TO-REVIEW.md (4.0), for the native speaker.
 
@@ -795,8 +809,8 @@ include it), and the next free number is 215.
 its one-transaction run by itself. M4 (licence install) is an app change
 only. M6 (bug reports) is the app, plus `send-notifications`, which now
 scrubs a bug report again before mailing it to Wivo (for desktops older than
-2.5); it is one of the four functions deployed on Saturday anyway
-(part 5), so nothing is added to Saturday.
+2.5); it is one of the four functions deployed on Sunday anyway
+(part 5), so nothing is added to Sunday.
 
 **206 on the test copy (Kevin, before the rehearsal).** Done: the test copy
 is at 206. It was at 205. In its SQL Editor (`jhqyvancrzykxhzwnost`), from the repository on
@@ -814,7 +828,7 @@ is at 206. It was at 205. In its SQL Editor (`jhqyvancrzykxhzwnost`), from the r
    daily cap (Settings → Email) reaches it after that many sends, re-sends
    included, and is told "daily limit".
 
-Dentiks gets 206 on Saturday with the rest (part 4); nothing is run on
+Dentiks gets 206 on Sunday with the rest (part 4); nothing is run on
 Dentiks for it beforehand.
 
 **207: the completion date of a job done through its steps** (Dentiks 2.4.2,
@@ -850,7 +864,7 @@ per job: its number, the stage, the due date, the day it arrived, the last
 change, whether it is step-by-step and its last step event. No patient, client
 or price. It changes nothing. Each date is put right by hand on the job (Edit
 → Completion date), with Gary; a job already in a payout goes to the payroll
-manager first. On Dentiks it is run on Saturday after the upgrade, or before,
+manager first. On Dentiks it is run on Sunday after the upgrade, or before,
 by whoever holds the password; nothing in 2.5.0 changes these jobs.
 
 **208: own step rates pay** (test copy, job FUL-26-0140, steps split between
@@ -888,8 +902,8 @@ the repository on `testing`:
    line.
 
 **The step pay cutover** (sql/maintenance/dentiks-step-pay-cutover, at 169,
-before Saturday) decides its switched steps by the same rule: a clinic price
-or an own rate of the step's people, from its mapping. Saturday's 208 then
+before Sunday) decides its switched steps by the same rule: a clinic price
+or an own rate of the step's people, from its mapping. Sunday's 208 then
 finds nothing to change on those steps.
 
 **209: a job paid by the old rules never switches to step pay** (Kevin,
@@ -1051,7 +1065,7 @@ The step pay cutover (above, `sql/maintenance/dentiks-step-pay-cutover`)
 needs no change for 212 to 214: it only reads who a step's people are (its
 README).
 
-**Edge Functions on Saturday: no change.** The four of part 5 are as
+**Edge Functions on Sunday: no change.** The four of part 5 are as
 listed; `wivo-update` is still not deployed on Dentiks.
 
 **What changed, for later steps:**

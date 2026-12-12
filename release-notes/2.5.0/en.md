@@ -28,6 +28,20 @@
   with the fields you tick), and search them by patient, client, job number
   or work type.
 
+## Your work and pay
+
+- **Free steps:** a step with nobody on it can be yours. Take it yourself
+  with **Take this step**, and see your pay for it before you do.
+- **One person per step:** each step of a job has one person, and that
+  person is paid for it.
+- **Remakes:** start again from the step that went wrong (**Start again
+  from**); the steps before it are kept. Choose who pays: **Lab's cost** or
+  **Charge the client**. The remake editor has three steps: Remake, Teeth &
+  work, Review.
+- **Pay on each job**, step by step: what is earned and what is expected.
+- **Saved accounts on the login screen:** the accounts used on this computer
+  are listed. Click yours and type your password.
+
 ## Also
 
 - **Themes:** Navy, Foam and Lagoon in Settings → Theme. Nothing

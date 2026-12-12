@@ -30,6 +30,20 @@
   Kompakts vai Pielāgots, ar jūsu atzīmētajiem laukiem), un meklējiet tos pēc
   pacienta, klienta, darba numura vai darba veida.
 
+## Jūsu darbs un atalgojums
+
+- **Brīvie posmi:** posmu, kuram neviena nav, varat uzņemties paši ar pogu
+  **Uzņemties šo posmu**; savu atalgojumu par to redzat jau iepriekš.
+- **Viens cilvēks uz posmu:** katram darba posmam ir viens izpildītājs, un
+  atalgojumu par to saņem viņš.
+- **Pārtaisījumi:** sāciet no jauna no posma, kurā kaut kas nogāja greizi
+  (**Sākt no jauna no**); posmi pirms tā paliek. Izvēlieties, kas maksā:
+  **Laboratorijas izmaksas** vai **Iekļaut klienta rēķinā**. Pārtaisījuma
+  redaktoram ir trīs soļi: Pārtaisījums, Zobi un darbs, Pārskats.
+- **Atalgojums par katru darbu**, pa posmiem: kas nopelnīts un kas gaidāms.
+- **Saglabātie konti pieteikšanās ekrānā:** redzami konti, kas pieslēgušies
+  šajā datorā. Noklikšķiniet uz sava un ievadiet paroli.
+
 ## Vēl
 
 - **Tēmas:** Navy, Foam un Lagoon sadaļā Iestatījumi → Tēma. Jums nekas

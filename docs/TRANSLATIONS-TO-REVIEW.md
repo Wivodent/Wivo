@@ -388,6 +388,8 @@ what Dentiks gets in 2.5.0: treatment plans are only "coming later" (the
 licence module stays off). One row per heading or list item; corrections as
 for any key, naming the row.
 
+Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In the lab" and "Also" (free steps, one person per step, remakes, pay on each job, saved accounts). Its words in bold are the app's own labels (`freeSteps.take`, `jobDetail.revisionStartFrom`, `revisionEditor.labCost`, `jobDetail.revisionChargeClient`, the remake editor's three steps): a correction there changes the app's label too.
+
 | # | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | 1 | What's new in Wivo 2.5 | Kas jauns Wivo 2.5 | Что нового в Wivo 2.5 |
@@ -408,6 +410,12 @@ for any key, naming the row.
 | 16 | **Russian** now covers the whole app. Tell us any word that reads wrong. | **Krievu valoda** tagad aptver visu lietotni. Pastāstiet mums, ja kāds vārds izklausās nepareizi. | **Русский язык** теперь охватывает всё приложение. Сообщите нам, если какое-то слово звучит неправильно. |
 | 17 | **Treatment plans** come later: your clinic gets them after a short demo. | **Ārstēšanas plāni** būs vēlāk: klīnika tos saņems pēc īsas demonstrācijas. | **Планы лечения** появятся позже: клиника получит их после короткой демонстрации. |
 | 18 | **Done column:** choose how finished jobs look (Full, Compact or Custom, with the fields you tick), and search them by patient, client, job number or work type. | **Gatavo darbu kolonna:** izvēlieties, kā izskatās pabeigtie darbi (Pilns, Kompakts vai Pielāgots, ar jūsu atzīmētajiem laukiem), un meklējiet tos pēc pacienta, klienta, darba numura vai darba veida. | **Колонка готовых работ:** выберите, как выглядят готовые работы (Полный, Компактный или Свой, с отмеченными вами полями), и ищите их по пациенту, клиенту, номеру работы или виду работы. |
+| 19 | Your work and pay | Jūsu darbs un atalgojums | Ваша работа и оплата |
+| 20 | **Free steps:** a step with nobody on it can be yours. Take it yourself with **Take this step**, and see your pay for it before you do. | **Brīvie posmi:** posmu, kuram neviena nav, varat uzņemties paši ar pogu **Uzņemties šo posmu**; savu atalgojumu par to redzat jau iepriekš. | **Свободные этапы:** этап, на котором никого нет, может стать вашим. Возьмите его сами кнопкой **Взять этот этап**; свою оплату за него вы видите заранее. |
+| 21 | **One person per step:** each step of a job has one person, and that person is paid for it. | **Viens cilvēks uz posmu:** katram darba posmam ir viens izpildītājs, un atalgojumu par to saņem viņš. | **Один человек на этап:** у каждого этапа работы один исполнитель, и оплату за него получает он. |
+| 22 | **Remakes:** start again from the step that went wrong (**Start again from**); the steps before it are kept. Choose who pays: **Lab's cost** or **Charge the client**. The remake editor has three steps: Remake, Teeth & work, Review. | **Pārtaisījumi:** sāciet no jauna no posma, kurā kaut kas nogāja greizi (**Sākt no jauna no**); posmi pirms tā paliek. Izvēlieties, kas maksā: **Laboratorijas izmaksas** vai **Iekļaut klienta rēķinā**. Pārtaisījuma redaktoram ir trīs soļi: Pārtaisījums, Zobi un darbs, Pārskats. | **Переделки:** начните заново с того этапа, где что-то пошло не так (**Начать заново с**); этапы до него сохраняются. Выберите, кто платит: **Расход лаборатории** или **Выставить клиенту**. Редактор переделки состоит из трёх шагов: Переделка, Зубы и работа, Проверка. |
+| 23 | **Pay on each job**, step by step: what is earned and what is expected. | **Atalgojums par katru darbu**, pa posmiem: kas nopelnīts un kas gaidāms. | **Оплата по каждой работе**, по этапам: что заработано и что ожидается. |
+| 24 | **Saved accounts on the login screen:** the accounts used on this computer are listed. Click yours and type your password. | **Saglabātie konti pieteikšanās ekrānā:** redzami konti, kas pieslēgušies šajā datorā. Noklikšķiniet uz sava un ievadiet paroli. | **Сохранённые учётные записи на экране входа:** показаны учётные записи, которые входили на этом компьютере. Нажмите на свою и введите пароль. |
 
 ### 4.1. Treatment plan: builder, Present mode, visits, accept, jobs (`plan.*`, 338)
 

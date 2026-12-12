@@ -29,6 +29,20 @@
   Kompaktne või Oma valik, sinu märgitud väljadega), ja otsi neid patsiendi,
   kliendi, töö numbri või töö liigi järgi.
 
+## Sinu töö ja tasu
+
+- **Vabad etapid:** etapi, millel pole kedagi, võid võtta endale. Võta see
+  ise nupuga **Võta see etapp** ja näed enne oma tasu selle eest.
+- **Üks inimene etapi kohta:** igal töö etapil on üks tegija ja tema saab
+  selle eest tasu.
+- **Ümbertegemised:** alusta uuesti etapist, kus asi valesti läks (**Alusta
+  uuesti alates**); sellele eelnevad etapid jäävad tehtuks. Vali, kes
+  maksab: **Labori kulu** või **Esita kliendile arve**. Ümbertegemise aknas
+  on kolm sammu: Ümbertegemine, Hambad ja töö, Ülevaade.
+- **Tasu igal tööl** etappide kaupa: mis on teenitud ja mis oodatav.
+- **Salvestatud kontod sisselogimisel:** selles arvutis kasutatud kontod on
+  loetletud. Klõpsa enda omal ja sisesta parool.
+
 ## Veel
 
 - **Teemad:** Navy, Foam ja Lagoon jaotises Seaded → Teema. Sinu jaoks ei
