@@ -70,6 +70,23 @@
   --c-heading: 14 17 22;
 }
 
+/* Free steps (2.5.0, Kevin's look at the test copy, 12 Dec): the controls on
+   the board, its cards and the job page read these, never a colour of their
+   own. In every theme: text 4.5:1 on its background, a control's edge 3:1 on
+   what is around it (styles/freeStepsContrast.test.ts computes each pair).
+     page-ink-on: text on a fill of the page's ink (.btn-page-primary): the
+                  page's own colour, so a pressed control is the page inverted.
+     take / take-ink: the take button, the logo's navy plate with the card's
+                  colour on it (Cloudy Navy's cards are navy: its own below).
+     ok-ink / late-ink: "Ready now", "Yours" and "Overdue" on a card. */
+:root {
+  --c-page-ink-on: var(--c-bg);
+  --c-take: var(--c-chip-plate);
+  --c-take-ink: var(--c-bg-card);
+  --c-ok-ink: 4 120 87;          /* emerald-700: 5.4:1 on white */
+  --c-late-ink: 190 18 60;       /* rose-700: 6.3:1 on white */
+}
+
 /* Navy Cloud — navy gradient deepening toward the bottom-right, cloudy light
    boxes floating on it. Card interiors stay light, so ink stays dark. */
 :root[data-theme='navy-cloud'] {
@@ -137,6 +154,10 @@
   /* The cards are already navy here, so the logo plate would vanish into them.
      Sink the chip below the card instead — the cyan text does the rest. */
   --c-chip-plate: 6 14 30;
+  /* Free steps on a navy card: the take button light cyan, status words light. */
+  --c-take: var(--c-accent-dark);
+  --c-ok-ink: 110 231 183;       /* emerald-300 */
+  --c-late-ink: 253 164 175;     /* rose-300 */
 
   /* Chrome — bg is light in this theme, so chrome text stays dark */
   --c-chrome: 233 239 246;
@@ -348,6 +369,7 @@
   background-color: rgb(var(--c-bg-sidebar));
   --c-page-ink: var(--c-ink);
   --c-page-ink-muted: var(--c-ink-muted);
+  --c-page-ink-on: var(--c-bg-card);
 }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .wizard-page {
   --c-page-ink: 255 255 255;
@@ -361,6 +383,7 @@
   background-color: rgb(var(--c-nav-bg));
   --c-page-ink: var(--c-ink);
   --c-page-ink-muted: var(--c-ink-muted);
+  --c-page-ink-on: var(--c-bg-card);
 }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .job-page {
   --c-page-ink: 255 255 255;
@@ -733,12 +756,59 @@
   }
 
   /* The primary action placed straight on the page (a screen's header bar,
-     T4): filled. In Light it is .btn-primary; in Contrast, where the page is
-     navy and a navy fill would vanish, it is white with navy text (13.7:1). */
+     T4), and a pressed toggle or filter chip on the page: filled with the
+     page's ink, the page's own colour as its text (the page inverted), so it
+     reads in every theme: in Navy, Foam and Lagoon white with the theme's bg
+     (13.7:1, their rule above); in Light near-black with the page colour.
+     Never `@apply bg-accent`: Tailwind copies every rule written for
+     .bg-accent into this class, and the themes' "white text on an accent
+     fill" rule (above) then came after their white fill, with the same
+     weight: white on white (Kevin, Free steps, 12 Dec). */
   .btn-page-primary {
-    @apply bg-accent hover:bg-accent-hover text-white font-semibold px-4 py-2 rounded-lg
-           transition-colors duration-150 flex items-center gap-2 text-sm;
+    @apply font-semibold px-4 py-2 rounded-lg transition-colors duration-150 flex items-center gap-2 text-sm;
+    background-color: rgb(var(--c-page-ink));
+    color: rgb(var(--c-page-ink-on));
   }
+  .btn-page-primary:hover { background-color: rgb(var(--c-page-ink) / 0.88); }
+  /* The keyboard's focus on a page control: a ring of the page's ink, apart from the control. */
+  .btn-on-page:focus-visible,
+  .btn-page-primary:focus-visible,
+  .btn-on-page-danger:focus-visible {
+    outline: 2px solid rgb(var(--c-page-ink));
+    outline-offset: 2px;
+  }
+
+  /* Free steps' controls on a card (see the tokens at the top): filled,
+     outlined, quiet and a text link. Busy is never faded: the cursor says it. */
+  .take-fill {
+    background-color: rgb(var(--c-take));
+    border: 2px solid rgb(var(--c-take));
+    color: rgb(var(--c-take-ink));
+  }
+  .take-fill:hover { box-shadow: 0 0 0 3px rgb(var(--c-take) / 0.25); }
+  .take-outline {
+    background-color: transparent;
+    border: 2px solid rgb(var(--c-take));
+    color: rgb(var(--c-take));
+  }
+  .take-outline:hover { background-color: rgb(var(--c-take) / 0.1); }
+  .take-quiet {
+    background-color: rgb(var(--c-bg-card));
+    border: 1.5px solid rgb(var(--c-ink-soft) / 0.6);
+    color: rgb(var(--c-ink));
+  }
+  .take-quiet:hover { background-color: rgb(var(--c-bg-sidebar)); }
+  .take-link {
+    color: rgb(var(--c-ink-soft));
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .take-link:hover { color: rgb(var(--c-ink)); }
+  :is(.take-fill, .take-outline, .take-quiet, .take-link, .take-ring):focus-visible {
+    outline: 2px solid rgb(var(--c-take));
+    outline-offset: 2px;
+  }
+  :is(.take-fill, .take-outline, .take-quiet, .take-link):disabled { cursor: wait; }
 
   /* S4 (Kevin 2026-12-04): a disabled button on the page stays readable. Never
      faded: the page's full ink on no fill, with a dashed border and a not-allowed

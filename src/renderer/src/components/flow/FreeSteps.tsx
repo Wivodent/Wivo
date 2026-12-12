@@ -36,8 +36,15 @@ import type { FlowNode, FlowRow } from '@shared/workflow/flow'
 import type { Job } from '@/types/job'
 import { t, dateLocale } from '@/lib/i18n'
 
-/** The navy of the logo's plate: the take button when the step is ready now. */
-const NAVY = 'rgb(var(--c-chip-plate))'
+/*
+ * Colours (Kevin, 12 Dec): every control here reads the theme's tokens
+ * (styles/index.css, "Free steps"), never a colour of its own: text 4.5:1 on
+ * its background and a control's edge 3:1 on what is around it, in every
+ * theme. take-fill / take-outline / take-quiet / take-link are the card's
+ * controls; on the page, btn-page-primary (pressed) and btn-on-page. Busy is
+ * never faded. The hand chip on a job card is orange (free work to take),
+ * never green: green is done or earned.
+ */
 
 const today = (): string => new Date().toISOString().slice(0, 10)
 const shortDay = (d: string): string => {
@@ -61,7 +68,7 @@ function useFlash(): [string | null, (m: string) => void] {
 function Flash({ msg }: { msg: string | null }) {
   if (!msg) return null
   return (
-    <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white shadow-panel">
+    <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-bg-card shadow-panel">
       {msg}
     </div>
   )
@@ -113,7 +120,7 @@ function useCardActions(step: Pick<FreeStep, 'stageId' | 'jobId'>, flash: (m: st
   }
 }
 
-/** The round hand button: filled navy when the step is ready, outlined when its turn comes later. Long-press shows its label on touch. */
+/** The round hand button: filled (the logo's navy) when the step is ready, outlined when its turn comes later. Long-press shows its label on touch. */
 function HandButton({ label, ready, busy, onTake }: { label: string; ready: boolean; busy: boolean; onTake: () => void }) {
   const [tip, setTip] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -123,7 +130,7 @@ function HandButton({ label, ready, busy, onTake }: { label: string; ready: bool
   return (
     <span className="relative flex-shrink-0">
       {tip && (
-        <span role="tooltip" className="absolute bottom-full right-0 mb-1.5 w-max max-w-[14rem] rounded-lg bg-ink px-2 py-1 text-[11px] font-medium text-white shadow-panel">
+        <span role="tooltip" className="absolute bottom-full right-0 mb-1.5 w-max max-w-[14rem] rounded-lg bg-ink px-2 py-1 text-[11px] font-medium text-bg-card shadow-panel">
           {label}
         </span>
       )}
@@ -136,8 +143,7 @@ function HandButton({ label, ready, busy, onTake }: { label: string; ready: bool
         }}
         onPointerUp={clear} onPointerLeave={clear} onContextMenu={e => e.preventDefault()}
         onClick={() => { if (pressed.current) { pressed.current = false; return } onTake() }}
-        className="flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform active:scale-95 disabled:opacity-50"
-        style={ready ? { background: NAVY, borderColor: NAVY, color: 'white' } : { borderColor: NAVY, color: NAVY, background: 'transparent' }}>
+        className={`${ready ? 'take-fill' : 'take-outline'} flex h-9 w-9 items-center justify-center rounded-full transition-transform active:scale-95`}>
         <Hand size={17} aria-hidden="true" />
       </button>
     </span>
@@ -171,29 +177,29 @@ export function FreeStepCard({ step, job, rows, onOpenJob, taken = false, onTake
   const asked = step.requestedBy !== null && step.requestedBy === user?.id
   const askerName = nameOf(step.requestedBy ? profiles.find(p => p.id === step.requestedBy) : undefined)
   const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  // Later: a dashed edge and the outlined hand, never faded (a faded card took its chips under 4.5:1).
   const later = !view.ready && !taken
   const teeth = step.teeth === 1 ? t('freeSteps.oneTooth') : step.teeth > 1 ? t('freeSteps.teeth', { n: step.teeth }) : ''
 
   const code = onOpenJob
-    ? <button type="button" className="font-mono font-semibold text-accent-dark hover:underline" onClick={() => onOpenJob(step.jobId)}>{view.code}</button>
+    ? <button type="button" className="take-ring font-mono font-semibold text-accent-dark hover:underline" onClick={() => onOpenJob(step.jobId)}>{view.code}</button>
     : <span className="font-mono font-semibold text-ink-soft">{view.code}</span>
 
   return (
     <article data-free-step={step.stageId} onClick={stop} onPointerDown={stop}
-      className={`relative flex flex-col gap-1 rounded-xl border bg-bg-card p-2.5 shadow-card ${taken ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-ink-faint/25'}`}
-      style={later ? { opacity: 0.78 } : undefined}>
+      className={`relative flex flex-col gap-1 rounded-xl bg-bg-card p-2.5 shadow-card ${taken ? 'border-2 border-ok' : later ? 'border border-dashed border-ink-muted' : 'border border-ink-faint/25'}`}>
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 truncate text-sm font-bold text-ink" title={view.patient ?? view.code}>
           {view.patient ?? code}
         </p>
-        <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${view.pay ? 'bg-emerald-100 text-emerald-800' : 'bg-ink-faint/20 text-ink-muted'}`}>
+        <span className={`flex-shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${view.pay ? 'border-ok bg-emerald-100 text-emerald-800' : 'border-ink-muted bg-bg-sidebar text-ink-soft'}`}>
           {view.pay ?? t('freeSteps.noRate')}
         </span>
       </div>
       <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-soft">
         {view.patient && code}
         {view.revision !== null && (
-          <span className="inline-flex items-center gap-0.5 rounded bg-orange-100 px-1 font-semibold text-orange-800">
+          <span className="inline-flex items-center gap-0.5 rounded border border-orange-600 bg-orange-100 px-1 font-semibold text-orange-800">
             <RotateCcw size={10} aria-hidden="true" />{t('freeSteps.revision', { n: view.revision })}
           </span>
         )}
@@ -202,51 +208,51 @@ export function FreeStepCard({ step, job, rows, onOpenJob, taken = false, onTake
       {view.teeth.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {view.teeth.slice(0, 10).map(x => (
-            <span key={x} className="rounded bg-bg-sidebar px-1 text-[10px] font-semibold tabular-nums text-ink-soft">{x}</span>
+            <span key={x} className="rounded border border-ink-muted bg-bg-sidebar px-1 text-[10px] font-semibold tabular-nums text-ink-soft">{x}</span>
           ))}
-          {view.teeth.length > 10 && <span className="text-[10px] text-ink-muted">+{view.teeth.length - 10}</span>}
+          {view.teeth.length > 10 && <span className="text-[10px] text-ink-soft">+{view.teeth.length - 10}</span>}
         </span>
       )}
       {step.toAnswer && <p className="text-xs text-ink-soft">{t('freeSteps.asks', { name: askerName })}</p>}
       <div className="mt-1 flex items-end justify-between gap-2">
         <p className="min-w-0 text-[11px] leading-tight">
           {view.ready
-            ? <span className="font-semibold text-emerald-700">● {t('freeSteps.readyNow')}</span>
+            ? <span className="font-semibold text-ok">● {t('freeSteps.readyNow')}</span>
             : <span className="text-ink-muted">{view.after ? t('freeSteps.after', { step: view.after }) : t('freeSteps.later')}</span>}
           {view.due && (
-            <span className={view.overdue ? 'font-semibold text-rose-600' : 'text-ink-muted'}>
+            <span className={view.overdue ? 'font-semibold text-late' : 'text-ink-muted'}>
               {' · '}{view.overdue ? t('freeSteps.overdue') : shortDay(view.due)}
             </span>
           )}
         </p>
         {taken ? (
           <span className="flex flex-shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-emerald-700"><Check size={13} aria-hidden="true" />{t('freeSteps.yoursShort')}</span>
-            <button type="button" disabled={act.busy} className="text-xs text-ink-soft underline hover:text-ink"
+            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-ok"><Check size={13} aria-hidden="true" />{t('freeSteps.yoursShort')}</span>
+            <button type="button" disabled={act.busy} className="take-link text-xs"
               onClick={async () => { if (await act.giveBack()) onLeft?.(step) }}>{t('freeSteps.giveBack')}</button>
             {view.ready && (
-              <button type="button" disabled={act.busy} className="min-h-[30px] rounded-lg bg-accent px-2.5 text-xs font-bold text-white disabled:opacity-50"
+              <button type="button" disabled={act.busy} className="take-fill min-h-[30px] rounded-lg px-2.5 text-xs font-bold"
                 onClick={async () => { if (await act.start()) onLeft?.(step) }}>{t('flow.start')}</button>
             )}
           </span>
         ) : step.toAnswer ? (
           <span className="flex flex-shrink-0 gap-1.5">
-            <button type="button" disabled={act.busy} className="min-h-[30px] rounded-lg bg-accent px-2.5 text-xs font-bold text-white disabled:opacity-50"
+            <button type="button" disabled={act.busy} className="take-fill min-h-[30px] rounded-lg px-2.5 text-xs font-bold"
               onClick={() => act.answer(true)}>{t('freeSteps.approve')}</button>
-            <button type="button" disabled={act.busy} className="min-h-[30px] rounded-lg border border-ink-faint/40 px-2.5 text-xs text-ink disabled:opacity-50"
+            <button type="button" disabled={act.busy} className="take-quiet min-h-[30px] rounded-lg px-2.5 text-xs"
               onClick={() => act.answer(false)}>{t('freeSteps.decline')}</button>
           </span>
         ) : asked ? (
           <span className="flex flex-shrink-0 items-center gap-2 text-xs">
             <span className="font-semibold text-ink-soft">{t('freeSteps.asked')}</span>
-            <button type="button" disabled={act.busy} className="text-ink-soft underline hover:text-ink" onClick={() => act.giveBack()}>{t('freeSteps.withdraw')}</button>
+            <button type="button" disabled={act.busy} className="take-link" onClick={() => act.giveBack()}>{t('freeSteps.withdraw')}</button>
           </span>
         ) : (
           <HandButton label={label} ready={view.ready} busy={act.busy}
             onTake={async () => { if (await act.take() === 'taken') onTaken?.(step) }} />
         )}
       </div>
-      {act.error && <p role="alert" className="text-xs font-medium text-rose-600">{act.error}</p>}
+      {act.error && <p role="alert" className="text-xs font-medium text-late">{act.error}</p>}
     </article>
   )
 }
@@ -297,26 +303,27 @@ export function FreeStepsBoard({ jobs, onOpenJob, jobId, onClearJob }: {
         {chip('ready', t('freeSteps.filterReady', { n: counts.ready }))}
         {chip('later', t('freeSteps.filterLater', { n: counts.later }))}
         <label className="btn-on-page flex cursor-pointer items-center gap-1.5 py-1">
-          <input type="checkbox" className="h-4 w-4 accent-accent" checked={onlyMyRate} onChange={e => setOnlyMyRate(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-page-ink" checked={onlyMyRate} onChange={e => setOnlyMyRate(e.target.checked)} />
           {t('freeSteps.onlyMyRate')}
         </label>
         {filtered !== null && (
           <span className="btn-page-primary flex items-center gap-1 py-1" data-free-steps-job>
             <span className="font-mono">{filtered}</span>
-            <button type="button" aria-label={t('freeSteps.allJobs')} title={t('freeSteps.allJobs')} onClick={onClearJob}><X size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label={t('freeSteps.allJobs')} title={t('freeSteps.allJobs')} onClick={onClearJob}
+              className="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-current"><X size={14} aria-hidden="true" /></button>
           </span>
         )}
       </div>
       <p className="text-xs text-page-ink/80">{t('freeSteps.payHelp')}</p>
       {columns.length === 0 ? (
-        <p className="rounded-xl bg-bg-card/70 px-4 py-6 text-center text-sm text-ink-muted">{t('freeSteps.none')}</p>
+        <p className="rounded-xl bg-bg-card px-4 py-6 text-center text-sm text-ink-muted">{t('freeSteps.none')}</p>
       ) : (
         <div className="flex w-max min-w-full gap-3" data-board-row>
           {columns.map(c => {
             const stage = stages.find(s => s.key === c.stageKey)
             return (
               <section key={c.stageKey} aria-label={stage?.label ?? c.stageKey} data-free-column={c.stageKey}
-                className="flex w-[264px] flex-shrink-0 flex-col gap-2 rounded-panel bg-bg-sidebar/60 p-2">
+                className="flex w-[264px] flex-shrink-0 flex-col gap-2 rounded-panel bg-bg-sidebar p-2">
                 <h3 className="flex items-center justify-between px-1 text-xs font-bold uppercase tracking-wide text-ink-soft">
                   <span className="truncate">{stage?.label ?? c.stageKey}</span>
                   <span className="font-normal text-ink-muted">{c.steps.length}</span>
@@ -345,10 +352,10 @@ export function FreeStepsList({ jobs, onOpenJob }: { jobs?: readonly Job[]; onOp
   if (all.length === 0) return null
   return (
     <section aria-label={t('freeSteps.title')} data-free-steps="all" className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+      <h3 className="text-xs font-bold uppercase tracking-wide text-page-muted">
         {t('freeSteps.title')} <span className="font-normal">{steps.length}</span>
       </h3>
-      <p className="text-xs text-ink-muted">{t('freeSteps.payHelp')}</p>
+      <p className="text-xs text-page-muted">{t('freeSteps.payHelp')}</p>
       <div className="flex flex-col gap-2">
         {all.map(s => (
           <FreeStepCard key={s.stageId} step={s} job={jobs?.find(j => j.id === s.jobId)} rows={rows?.get(s.jobId)} onOpenJob={onOpenJob}
@@ -375,17 +382,36 @@ export function FreeStepsModeButton({ on, onToggle }: { on: boolean; onToggle: (
   )
 }
 
-/** On a job's board card: "hand 3", which opens Free steps for this job. No take button on the card. */
-export function FreeStepsChip({ jobId }: { jobId: string }) {
+/** "3 free steps: take one" (the chip's tooltip and name). */
+export const freeStepsChipLabel = (n: number): string => n === 1 ? t('freeSteps.chipOne') : t('freeSteps.chipTitle', { n })
+
+/**
+ * The orange edge, fill and ink of the chip: orange-800 on orange-50 6.8:1,
+ * orange-600's edge 3.4:1 or more on every theme's card. Status colours, the
+ * same in every theme.
+ */
+const CHIP = 'inline-flex flex-shrink-0 items-center justify-center gap-0.5 rounded-full border-[1.5px] border-orange-600 bg-orange-50 font-bold tabular-nums text-orange-800'
+
+/**
+ * On a job's card, in its top-right corner just left of the "new" count:
+ * "hand 3", the same height as that count ('lg': the phone's). On the board it
+ * opens Free steps for this job; on the phone, where the whole row is one
+ * button that opens the job, it is a mark. Nothing when the job has none.
+ */
+export function FreeStepsChip({ jobId, size = 'sm' }: { jobId: string; size?: 'sm' | 'lg' }) {
   const open = useContext(FreeStepsOpen)
   const n = useFreeSteps({ live: false }).filter(s => s.jobId === jobId).length
-  if (!open || n === 0) return null
-  const label = t('freeSteps.chipTitle', { n })
+  if (n === 0) return null
+  const label = freeStepsChipLabel(n)
+  const big = size === 'lg'
+  const cls = `${CHIP} ${big ? 'h-7 min-w-7 px-2 text-sm' : 'h-5 min-w-5 px-1.5 text-[11px]'}`
+  const body = <><Hand size={big ? 15 : 12} aria-hidden="true" />{n}</>
+  if (!open) return <span role="img" title={label} aria-label={label} data-free-steps-chip className={cls}>{body}</span>
   return (
     <button type="button" title={label} aria-label={label} data-free-steps-chip
       onClick={e => { e.stopPropagation(); open(jobId) }} onPointerDown={e => e.stopPropagation()}
-      className="mb-2 inline-flex items-center gap-1 rounded-full border border-ink-faint/40 bg-bg-card px-2 py-0.5 text-[11px] font-bold text-ink-soft hover:border-accent">
-      <Hand size={12} aria-hidden="true" />{n}
+      className={`${cls} hover:bg-orange-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-orange-800`}>
+      {body}
     </button>
   )
 }
@@ -456,21 +482,20 @@ function JobFreeStepCard({ step, title, items, mayAssign, flash, onChanged }: {
         <>
           <p className="text-xs text-ink-soft">{t('freeSteps.asks', { name: askerName })}</p>
           <span className="flex gap-1.5">
-            <button type="button" disabled={act.busy} className="min-h-[36px] flex-1 rounded-lg bg-accent px-3 text-sm font-bold text-white disabled:opacity-50"
+            <button type="button" disabled={act.busy} className="take-fill min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
               onClick={async () => after(await act.answer(true))}>{t('freeSteps.approve')}</button>
-            <button type="button" disabled={act.busy} className="min-h-[36px] flex-1 rounded-lg border border-ink-faint/40 px-3 text-sm text-ink disabled:opacity-50"
+            <button type="button" disabled={act.busy} className="take-quiet min-h-[36px] flex-1 rounded-lg px-3 text-sm"
               onClick={async () => after(await act.answer(false))}>{t('freeSteps.decline')}</button>
           </span>
         </>
       ) : asked ? (
         <span className="flex items-center gap-3 text-sm">
           <span className="font-semibold text-ink-soft">{t('freeSteps.asked')}</span>
-          <button type="button" disabled={act.busy} className="text-ink-soft underline hover:text-ink" onClick={() => act.giveBack()}>{t('freeSteps.withdraw')}</button>
+          <button type="button" disabled={act.busy} className="take-link" onClick={() => act.giveBack()}>{t('freeSteps.withdraw')}</button>
         </span>
       ) : (
         <button type="button" disabled={act.busy} data-take-step aria-label={takeLabel(title, step.jobCode ?? '', asks)}
-          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold text-white disabled:opacity-50"
-          style={{ background: NAVY }}
+          className="take-fill flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold"
           onClick={async () => after(await act.take())}>
           <Hand size={16} aria-hidden="true" />
           {asks ? t('freeSteps.ask') : pay ? t('freeSteps.takeWithPay', { amount: pay }) : t('freeSteps.take')}
@@ -490,12 +515,12 @@ function JobFreeStepCard({ step, title, items, mayAssign, flash, onChanged }: {
             {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         ) : (
-          <button type="button" data-assign-instead className="flex items-center justify-center gap-0.5 text-xs text-ink-soft underline hover:text-ink" onClick={() => setAssigning(true)}>
+          <button type="button" data-assign-instead className="take-link flex items-center justify-center gap-0.5 text-xs" onClick={() => setAssigning(true)}>
             {t('freeSteps.assignInstead')}<ChevronDown size={12} aria-hidden="true" />
           </button>
         )
       )}
-      {act.error && <p role="alert" className="text-xs font-medium text-rose-600">{act.error}</p>}
+      {act.error && <p role="alert" className="text-xs font-medium text-late">{act.error}</p>}
     </div>
   )
 }
@@ -508,25 +533,25 @@ function HeldStepCard({ node, title, items, jobId, canStart, canDone, onDone, on
   const act = useCardActions({ stageId, jobId }, flash)
   const after = (r: unknown) => { if (r !== undefined) onChanged() }
   return (
-    <div className={`${CARD} border-emerald-500 ring-1 ring-emerald-500`} data-held-step={stageId}>
+    <div className={`${CARD} border-2 border-ok`} data-held-step={stageId}>
       <p className="flex items-center justify-between gap-2 text-sm font-bold text-ink">
         <span>{title}</span>
-        <span className="inline-flex items-center gap-0.5 text-xs text-emerald-700"><Check size={13} aria-hidden="true" />{t('freeSteps.yoursShort')}</span>
+        <span className="inline-flex items-center gap-0.5 text-xs text-ok"><Check size={13} aria-hidden="true" />{t('freeSteps.yoursShort')}</span>
       </p>
       {items && <p className="text-xs text-ink-soft">{items}</p>}
       <span className="flex flex-wrap items-center gap-2">
         {canStart && (
-          <button type="button" disabled={act.busy} className="min-h-[36px] flex-1 rounded-lg border border-accent px-3 text-sm font-bold text-accent-dark disabled:opacity-50"
+          <button type="button" disabled={act.busy} className="take-outline min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
             onClick={async () => after(await act.start())}>{t('flow.start')}</button>
         )}
         {canDone && (
-          <button type="button" disabled={act.busy} className="min-h-[36px] flex-1 rounded-lg bg-accent px-3 text-sm font-bold text-white disabled:opacity-50"
+          <button type="button" disabled={act.busy} className="take-fill min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
             onClick={onDone}>{t('flow.done')}</button>
         )}
-        <button type="button" disabled={act.busy} className="text-sm text-ink-soft underline hover:text-ink"
+        <button type="button" disabled={act.busy} className="take-link text-sm"
           onClick={async () => after(await act.giveBack())}>{t('freeSteps.giveBack')}</button>
       </span>
-      {act.error && <p role="alert" className="text-xs font-medium text-rose-600">{act.error}</p>}
+      {act.error && <p role="alert" className="text-xs font-medium text-late">{act.error}</p>}
     </div>
   )
 }

@@ -98,6 +98,8 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
           {job.job_code && <p className="font-mono text-[10px] text-ink-muted mt-0.5">{job.job_code}</p>}
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
+          {/* Its open steps I may take (sql/213): an orange chip just left of the "new" count, which opens Free steps for this job; nothing when there is none. */}
+          <FreeStepsChip jobId={job.id} />
           <JobActivityBadge activity={activity} />
           {/* Spec: a question is a FLAG on the card, not a column — the job
               stays where it is in the flow while someone waits for an answer. */}
@@ -163,8 +165,6 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
 
       {/* The chosen options and who makes each (sql/130). */}
       <OptionDoers job={job} compact className="mb-2" />
-      {/* Its open steps I may take (sql/213): a small chip that opens Free steps for this job; no take buttons here. */}
-      <FreeStepsChip jobId={job.id} />
 
       {/* Tooth badges */}
       {job.hambad && (

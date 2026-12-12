@@ -7451,7 +7451,7 @@ Added 2026-12-12 (2.5.0, Kevin's hand test): the board's Free steps mode has a c
 | freeSteps.allJobs | All jobs | Visi darbi | Все работы |
 | freeSteps.payHelp | Pay = what you get for it: your rate, else the clinic's, × teeth. | Samaksa = ko jūs par to saņemsiet: jūsu likme, citādi klīnikas, × zobi. | Оплата = что вы за это получите: ваша ставка, иначе ставка клиники, × зубы. |
 | freeSteps.none | No free steps right now. | Pašlaik brīvu posmu nav. | Сейчас свободных этапов нет. |
-| freeSteps.chipTitle | Free steps on this job: {n} | Brīvi posmi šajā darbā: {n} | Свободных этапов в этой работе: {n} |
+| freeSteps.chipTitle | {n} free steps: take one (changed: see 4.148) | Brīvi posmi: {n}, uzņemieties vienu | Свободных этапов: {n}, возьмите один |
 | freeSteps.takeOn | Take this step: {step}, {code} | Uzņemties šo posmu: {step}, {code} | Взять этот этап: {step}, {code} |
 | freeSteps.askOn | Ask to take this step: {step}, {code} | Lūgt šo posmu: {step}, {code} | Попросить этот этап: {step}, {code} |
 | freeSteps.ask | Ask to take this step | Lūgt šo posmu | Попросить этот этап |
@@ -7470,3 +7470,12 @@ Added 2026-12-12 (2.5.0): the login screen lists the accounts signed in on this 
 | auth.devOtherProject | Another Supabase project ({url}): not this build's | Cits Supabase projekts ({url}): nav šīs versijas | Другой проект Supabase ({url}): не этой сборки |
 | auth.devNoSession | password needed | vajadzīga parole | нужен пароль |
 | auth.devSignInAgain | The saved session of {email} no longer works: sign in once with the password, and it is saved again. | Saglabātā {email} sesija vairs nedarbojas: piesakieties vienreiz ar paroli, un tā tiks saglabāta no jauna. | Сохранённый сеанс {email} больше не действует: войдите один раз с паролем, и он сохранится снова. |
+
+### 4.148. Free steps: the hand chip on a job card (`freeSteps.chip*`, 2)
+
+Added 2026-12-12 (2.5.0): the orange hand chip in a job card's top-right corner, its tooltip and its name for a screen reader. `chipTitle` (in 4.146 above) has new words.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| freeSteps.chipTitle | {n} free steps: take one | Brīvi posmi: {n}, uzņemieties vienu | Свободных этапов: {n}, возьмите один |
+| freeSteps.chipOne | 1 free step: take it | 1 brīvs posms: uzņemieties to | 1 свободный этап: возьмите его |

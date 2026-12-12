@@ -27,6 +27,10 @@ export default {
           // Lines and connectors on the page (H: the theme's line).
           line: 'rgb(var(--c-page-line) / <alpha-value>)'
         },
+        // Status words on a card (Free steps: "Ready now", "Yours", "Overdue"):
+        // 4.5:1 on the card in every theme (styles/index.css, --c-ok-ink).
+        ok: 'rgb(var(--c-ok-ink) / <alpha-value>)',
+        late: 'rgb(var(--c-late-ink) / <alpha-value>)',
         // A heading the patient reads on a card (H): the theme's bg, or the ink.
         heading: {
           DEFAULT: 'rgb(var(--c-heading) / <alpha-value>)'

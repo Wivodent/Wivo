@@ -19,7 +19,7 @@ import type { JobActivity } from '../lib/jobActivity'
 import { useFlowRows } from '../lib/jobFlow'
 import { useOldJobDues, jobStepDue } from '../lib/stepDues'
 import { StepDueChip } from '../components/flow/StepDue'
-import { FreeStepsList } from '../components/flow/FreeSteps'
+import { FreeStepsChip, FreeStepsList } from '../components/flow/FreeSteps'
 
 type Tab = 'mine' | 'active' | 'shared'
 
@@ -123,6 +123,8 @@ function JobRow({ item, activity, stepDue, onOpen }: {
       <button type="button" onClick={onOpen} className="w-full rounded-xl border border-ink-faint/20 bg-bg-card px-3 py-2.5 text-left active:bg-bg-sidebar">
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-ink-muted">{item.code ?? '—'}</span>
+          {/* As on the board's card: the orange hand chip just left of the "new" count. */}
+          {item.kind === 'own' && <FreeStepsChip jobId={item.id} size="lg" />}
           <JobActivityBadge activity={activity} size="lg" />
           <span className="ml-auto">
             {/* A shared job can sit in a stage only its owner has. */}
