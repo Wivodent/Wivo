@@ -35,6 +35,30 @@ const JOB = {
 
 /** ?bar=damaged|unticked: the framework job as an older build left it, or saved with its items changed (dev/previewEditJobs). */
 const BAR = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bar')
+/**
+ * ?take=1: the flow job's free steps (sql/213) in its step boxes: the crown's
+ * printing free (my pay 40 EUR), the implant crown's printing mine and not
+ * started (Give back), the crown's polishing asked for by me, and Done mine
+ * too (never Give back).
+ */
+const TAKE = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('take') === '1'
+const TAKE_STAGES = [
+  { id: 'st-3', job_stage_person: [] },
+  { id: 'st-4', job_stage_person: [{ profile_id: 'preview-user' }] },
+  { id: 'st-5', job_stage_person: [{ profile_id: 'preview-user' }] },
+]
+const TAKE_POLISH = {
+  id: 'st-3b', job_id: 'job-flow', stage_key: 'poleeri', position: 3.5, task: null, skipped_at: null, started_at: null, started_by: null,
+  done_at: null, done_by: null, job_stage_person: [], work_item_ids: ['it-f1'],
+}
+const takeRows = (rows: Record<string, unknown>[]) => !TAKE ? rows : [
+  ...rows.map(r => ({ ...r, ...TAKE_STAGES.find(x => x.id === r.id) })).flatMap(r => (r.id === 'st-4' ? [r, { ...TAKE_POLISH, due_at: null, due_manual: false }] : [r])),
+]
+const FREE_STEPS = !TAKE ? [] : [
+  { stage_id: 'st-3', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', teeth: 1, ready: true, my_pay: '40.00', requested_by: null, to_answer: false, stage_position: 2, item_ids: ['it-f1'] },
+  { stage_id: 'st-3b', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: 'preview-user', to_answer: false, stage_position: 3, item_ids: ['it-f1'] },
+]
+
 /** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
 const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
 
@@ -65,7 +89,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   ],
   client_order_file: [],
   // The flow job's steps with their due dates (sql/190): one overdue, one set by hand for tomorrow.
-  job_stage: [...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) })),
+  job_stage: takeRows([...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) }))),
   job_share: [],
   payments: [],
   invoices: INVOICED ? [{
@@ -113,6 +137,8 @@ const RPC: Record<string, unknown> = {
   ready_estimates: [FLOW_ESTIMATE],
   // The lab's typical step times for the proposal (sql/190).
   step_plan_hours: PREVIEW_PLAN_HOURS,
+  // ?take=1: the flow job's free steps (sql/213).
+  free_job_steps: FREE_STEPS,
 }
 
 /** Step times: about sixty done steps over three months (Design, Printing, Polishing, Valmis), a few longer than usual. */

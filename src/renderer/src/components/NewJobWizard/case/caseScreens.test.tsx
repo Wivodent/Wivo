@@ -240,8 +240,8 @@ describe('step 2 — Teeth & work', () => {
     expect(none).not.toContain(t('flow.undo'))
   })
 
-  it('Start and Mark done are never cut ("Mark d…"): stacked, full width, no ellipsis; the nodes grow for two rows', async () => {
-    const { FlowGraph, NODE_H, BUTTON_ROWS_1, BUTTON_ROWS_2 } = await import('@/components/flow/FlowGraph')
+  it('Start and Mark done are never cut ("Mark d…"): stacked, full width, no ellipsis; the nodes grow with what they hold', async () => {
+    const { FlowGraph, NODE_H } = await import('@/components/flow/FlowGraph')
     const { buildFlow, nodeStates } = await import('@shared/workflow/flow')
     const [d] = buildFlow({ A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] } }, ['A'], ['disain'])
     const labels = { stage: () => ({ label: 'Disain', icon: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
@@ -258,9 +258,43 @@ describe('step 2 — Teeth & work', () => {
       expect(b).toMatch(/\bw-full\b/)
     }
     expect(both).toContain('class="flex flex-col gap-1"')
-    expect(both).toContain(`height:${NODE_H + BUTTON_ROWS_2}px`)
-    // Mark done alone: one row.
-    expect(renderToStaticMarkup(<FlowGraph {...props} />)).toContain(`height:${NODE_H + BUTTON_ROWS_1}px`)
+    // No height kept for buttons (Kevin, 12 Dec): every node is measured; until then, NODE_H.
+    expect(both).toContain('data-node-id=')
+    expect(both).toContain(`height:${NODE_H}px`)
+  })
+
+  it('the drawing\'s rows: as tall as their tallest node, the first at the top, a shared node between its lanes, none overlapping', async () => {
+    const { placeFlow, NODE_W } = await import('@/components/flow/FlowGraph')
+    const at = (list: [string, number, number][]) => new Map(list.map(([id, col, row]) => [id, { col, row }]))
+    const tall = (h: Record<string, number>) => (id: string) => h[id]
+    // Every node shared by three items stands in lane 1: no empty lane above it (FUL-26-0140, 12 Dec).
+    const shared = placeFlow(at([['a', 0, 1], ['b', 1, 1]]), tall({ a: 90, b: 150 }))
+    expect(shared.boxes.get('a')).toEqual({ x: 14, y: 14, w: NODE_W, h: 150 })
+    expect(shared.boxes.get('b')!.y).toBe(14)
+    expect(shared.height).toBe(14 + 150 + 14)
+    // Two lanes, then a step both items share: each row as tall as its tallest, the shared one between them.
+    const two = placeFlow(at([['d1', 0, 0], ['d2', 0, 1], ['m', 1, 0.5]]), tall({ d1: 100, d2: 180, m: 120 }))
+    expect(two.boxes.get('d1')).toMatchObject({ y: 14, h: 100 })
+    expect(two.boxes.get('d2')).toMatchObject({ y: 14 + 100 + 30, h: 180 })
+    expect(two.boxes.get('m')).toMatchObject({ y: 14 + (100 + 30) / 2, h: 120 })
+    expect(two.height).toBe(14 + 100 + 30 + 180 + 14)
+    // A tall shared row never runs into the lane under it in the same column.
+    const tallMid = placeFlow(at([['x', 0, 0], ['y', 1, 0.5], ['z', 1, 1.5]]), tall({ x: 100, y: 300, z: 100 }))
+    expect(tallMid.boxes.get('z')!.y).toBeGreaterThanOrEqual(tallMid.boxes.get('y')!.y + 300 + 30)
+  })
+
+  it('a node\'s own actions sit at its foot, under Start and Mark done, and never while the flow is edited', async () => {
+    const { FlowGraph, FlowList } = await import('@/components/flow/FlowGraph')
+    const { buildFlow, nodeStates } = await import('@shared/workflow/flow')
+    const [d] = buildFlow({ A: { type: 'x', steps: [{ key: 'disain', people: ['p1'] }] } }, ['A'], ['disain'])
+    const labels = { stage: () => ({ label: 'Disain', icon: null }), person: () => ({ name: 'Anna Lepp', named: true }) }
+    const props = { items: [{ id: 'A', color: '#6d4fd8', label: 'Crown 21' }], labels, nodes: [d], states: nodeStates([d]), onDone: () => {}, canDone: () => true }
+    const extra = () => <button type="button">GIVE-BACK</button>
+    const html = renderToStaticMarkup(<FlowGraph {...props} extra={extra} />)
+    expect(html.indexOf('GIVE-BACK')).toBeGreaterThan(html.indexOf(t('flow.done')))
+    expect(html).toMatch(/class="relative z-\[2\] pointer-events-auto flex flex-col gap-1" data-node-own="disain"/)
+    expect(renderToStaticMarkup(<FlowList {...props} extra={extra} />)).toContain('GIVE-BACK')
+    expect(renderToStaticMarkup(<FlowGraph {...props} extra={extra} onNode={() => {}} />)).not.toContain('GIVE-BACK')
   })
 
   it('"Now" names each step and doer once: Design split per item with nobody yet is one "Disain · Nobody yet"', async () => {

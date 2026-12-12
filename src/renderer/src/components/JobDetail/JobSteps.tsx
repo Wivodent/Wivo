@@ -22,6 +22,10 @@
  * date proposed backwards from the job's due date (useFlowDues); a node's
  * editor sets one by hand; saving sends every date. "Plan step dates" opens
  * Edit flow with the proposal for a job whose steps have none yet.
+ *
+ * Free steps (sql/213) are taken in the step boxes themselves (Kevin, 12 Dec:
+ * no row of cards above the drawing): Take this step, Asked and Withdraw,
+ * Give back under a held step's Start and Mark done (useJobStepActions).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarClock, X } from 'lucide-react'
@@ -55,7 +59,7 @@ import { HandoverDialog } from '../Conversation/HandoverDialog'
 import { useConversation } from '@/hooks/useJobConversation'
 import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
-import { JobFreeSteps } from '../flow/FreeSteps'
+import { useJobStepActions } from '../flow/FreeSteps'
 
 /**
  * "Now" and "Next" above the flow: each step and doer once. Two nodes of one
@@ -124,6 +128,10 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
   const { data: clinicDefaults = {} } = useStageDefaults()
 
   const saved = useMemo(() => jobNodes(stages, order, job.status, flow), [stages, order, job.status, flow])
+  // Take, Withdraw, Give back in the step boxes (a hook: before the return below).
+  const take = useJobStepActions({
+    jobId: job.id, nodes: saved, me: user?.id ?? '', doneStageKey, mayAssign: mayEdit, phone, onChanged: () => refresh(job.id),
+  })
   const stageOrder = useMemo(() => clinicStages.map(s => s.key), [clinicStages])
   const typed = useMemo(() => items.map(i => ({ id: i.id, type: i.too })), [items])
   // A bar whose items changed in Edit job (docs/PLAN-FRAMEWORK.md §7.3): "update the steps".
@@ -280,21 +288,15 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           </button>
         </div>
       )}
-      {/* Its free steps (sql/213): Take this step with my pay, or (the owner) assign; a step I hold: Start, Mark done, Give back. */}
-      {!editing && (
-        <JobFreeSteps jobId={job.id} nodes={saved} me={me} itemsLine={n => itemsLine(n, flowItems)} mayAssign={mayEdit}
-          canStart={n => states.get(n.id) === 'now' && !!canDone(n)} canDone={n => states.get(n.id) === 'now' && !!canDone(n)}
-          onDone={done} onChanged={() => refresh(job.id)} />
-      )}
       {phone
         ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
-            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
+            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo} extra={editing ? undefined : take.extra}
             onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
             onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
         : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
-            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo}
+            onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo} extra={editing ? undefined : take.extra}
             selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
@@ -311,6 +313,7 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           busy={busy === undoing.id} onUndo={() => undo(undoing)} onCancel={() => setUndoing(null)} />
       )}
       {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
+      {take.flash}
       {thread && (
         <StepThreadPanel jobId={job.id} stageId={thread} view={nodesView} phone={phone} onClose={() => setThread(null)} />
       )}

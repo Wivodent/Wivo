@@ -9,16 +9,19 @@
  *   Filters: all / ready now / later, and only steps that pay me.
  * - A job card on the normal board: no take buttons, a small "hand 3" chip
  *   that opens Free steps for that job.
- * - The job page: each free step as a card with a full "Take this step"
- *   button and my pay; the owner may assign someone instead. A step I hold
- *   and have not started: Start, Mark done, Give back.
+ * - The job page: in the flow's own step boxes (Kevin, 12 Dec: no row of
+ *   cards of its own). A free step: my pay and a full "Take this step"; the
+ *   owner may assign someone instead. A step I hold and have not started:
+ *   Start and Mark done as on any step, and a small "Give back". Asked:
+ *   "Asked, waiting" and Withdraw. The final Done step is never taken nor
+ *   given back (sql/213).
  * - The phone's Home: the same cards, in a list.
  *
  * When the clinic wants the owner's OK, a take is a request: "Asked, waiting"
  * (and may be withdrawn); the owner answers yes or no. Someone faster gets
  * "Someone else took it" and the card leaves.
  */
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Hand, RotateCcw, X } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -28,7 +31,7 @@ import { useClinicProfiles } from '@/hooks/useClinicProfiles'
 import { usePermissions } from '@/hooks/usePermissions'
 import { describeError } from '@/components/Patients/errors'
 import {
-  FREE_STEPS_KEY, filterFreeSteps, freeStepColumns, freeStepCounts, freeStepView, givableBack, isAlreadyTaken, money, takeLabel,
+  FREE_STEPS_KEY, filterFreeSteps, freeStepColumns, freeStepCounts, freeStepView, isAlreadyTaken, money, stepBoxActions, takeLabel,
   useFreeSteps, useStepClaim, useStepTakeNeedsOk, type FreeStep, type FreeStepFilter,
 } from '@/lib/freeSteps'
 import { setJobNodePeople, startJobNode, useFlowRows } from '@/lib/jobFlow'
@@ -417,49 +420,45 @@ export function FreeStepsChip({ jobId, size = 'sm' }: { jobId: string; size?: 's
 }
 
 /**
- * The job page: each free step of this job as a card, with a full "Take this
- * step" and my pay; the owner may assign someone instead. A step I hold and
- * have not started yet: Start (its turn now), Mark done, Give back.
+ * The job page: what a step box of this job's flow offers about taking it, at
+ * the box's foot (FlowGraph's `extra`). A free step: my pay and "Take this
+ * step" (the owner also "Assign instead"); someone asks for it: Approve /
+ * Decline; I asked: "Asked, waiting" and Withdraw; mine alone and not started:
+ * "Give back" (Start and Mark done are the box's own). The final Done step:
+ * nothing, ever. One box per step row: a row drawn twice gets them once.
  */
-export function JobFreeSteps({ jobId, nodes, me, itemsLine, mayAssign, canStart, canDone, onDone, onChanged }: {
+export function useJobStepActions({ jobId, nodes, me, doneStageKey, mayAssign, phone = false, onChanged }: {
   jobId: string
   nodes: readonly FlowNode[]
   me: string
-  itemsLine: (n: FlowNode) => string
+  doneStageKey: string
   mayAssign: boolean
-  canStart: (n: FlowNode) => boolean
-  canDone: (n: FlowNode) => boolean
-  onDone: (n: FlowNode) => void
+  /** The phone: thumb-sized. */
+  phone?: boolean
   onChanged: () => void
-}) {
+}): { extra: (n: FlowNode) => ReactNode; flash: ReactNode } {
   const steps = useFreeSteps().filter(s => s.jobId === jobId)
   const { stageMap } = usePipeline()
   const [msg, flash] = useFlash()
-  const label = (k: string) => stageMap[k]?.label ?? k
-  // Mine alone, not started, not done: the step I took (or was given).
-  const held = givableBack(nodes, me)
-  if (steps.length === 0 && held.length === 0) return null
-  const nodeOf = (stageId: string) => nodes.find(n => (n.rowId ?? n.id) === stageId)
-  return (
-    <section aria-label={t('freeSteps.title')} data-free-steps={jobId} className="flex flex-wrap gap-2">
-      {steps.map(s => {
-        const n = nodeOf(s.stageId)
-        return <JobFreeStepCard key={s.stageId} step={s} title={label(s.stageKey)} items={n ? itemsLine(n) : ''}
-          mayAssign={mayAssign} flash={flash} onChanged={onChanged} />
-      })}
-      {held.map(n => (
-        <HeldStepCard key={n.id} node={n} title={label(n.stageKey)} items={itemsLine(n)} jobId={jobId}
-          canStart={canStart(n)} canDone={canDone(n)} onDone={() => onDone(n)} onChanged={onChanged} flash={flash} />
-      ))}
-      <Flash msg={msg} />
-    </section>
-  )
+  const actions = stepBoxActions(nodes, steps, me, doneStageKey)
+  const extra = (n: FlowNode): ReactNode => {
+    const a = actions.get(n.id)
+    if (!a) return null
+    const row = n.rowId ?? n.id
+    const title = stageMap[n.stageKey]?.label ?? n.stageKey
+    return a.kind === 'free'
+      ? <NodeFreeStep key={row} step={a.step} title={title} mayAssign={mayAssign} phone={phone} flash={flash} onChanged={onChanged} />
+      : <NodeGiveBack key={row} stageId={row} jobId={jobId} title={title} phone={phone} flash={flash} onChanged={onChanged} />
+  }
+  return { extra, flash: <Flash msg={msg} /> }
 }
 
-const CARD = 'flex w-full max-w-[22rem] flex-col gap-1.5 rounded-xl border bg-bg-card p-3'
+/** A box's buttons: small on the computer's drawing, thumb-sized on the phone. */
+const boxBtn = (phone: boolean) => `${phone ? 'min-h-[44px] text-sm' : 'min-h-[30px] text-xs'} w-full rounded-lg px-2 font-bold leading-tight`
+const boxText = (phone: boolean) => (phone ? 'text-sm' : 'text-[11px] leading-tight')
 
-function JobFreeStepCard({ step, title, items, mayAssign, flash, onChanged }: {
-  step: FreeStep; title: string; items: string; mayAssign: boolean; flash: (m: string) => void; onChanged: () => void
+function NodeFreeStep({ step, title, mayAssign, phone, flash, onChanged }: {
+  step: FreeStep; title: string; mayAssign: boolean; phone: boolean; flash: (m: string) => void; onChanged: () => void
 }) {
   const { user } = useAuth()
   const { data: profiles = [] } = useClinicProfiles()
@@ -469,41 +468,40 @@ function JobFreeStepCard({ step, title, items, mayAssign, flash, onChanged }: {
   const asked = step.requestedBy !== null && step.requestedBy === user?.id
   const askerName = nameOf(step.requestedBy ? profiles.find(p => p.id === step.requestedBy) : undefined)
   const pay = step.myPay !== null && step.myPay > 0 ? money(step.myPay) : null
-  const teeth = step.teeth === 1 ? t('freeSteps.oneTooth') : step.teeth > 1 ? t('freeSteps.teeth', { n: step.teeth }) : ''
   const people = profiles.map(p => ({ id: p.id, name: nameOf(p) })).sort((a, b) => a.name.localeCompare(b.name))
-  const after = async (r: unknown) => { if (r !== undefined) onChanged() }
+  const after = (r: unknown) => { if (r !== undefined) onChanged() }
 
   return (
-    <div className={`${CARD} border-ink-faint/30`} data-free-step={step.stageId}>
-      <p className="text-sm font-bold text-ink">{title}</p>
-      {(items || teeth) && <p className="text-xs text-ink-soft">{[items, teeth].filter(Boolean).join(' · ')}</p>}
-      {!step.ready && <p className="text-xs text-ink-muted">{t('freeSteps.later')}</p>}
+    <span className="flex flex-col gap-1" data-free-step={step.stageId}>
       {step.toAnswer ? (
         <>
-          <p className="text-xs text-ink-soft">{t('freeSteps.asks', { name: askerName })}</p>
-          <span className="flex gap-1.5">
-            <button type="button" disabled={act.busy} className="take-fill min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
+          <span className={`${boxText(phone)} text-ink-soft`}>{t('freeSteps.asks', { name: askerName })}</span>
+          <span className="flex gap-1">
+            <button type="button" disabled={act.busy} className={`take-fill ${boxBtn(phone)}`}
               onClick={async () => after(await act.answer(true))}>{t('freeSteps.approve')}</button>
-            <button type="button" disabled={act.busy} className="take-quiet min-h-[36px] flex-1 rounded-lg px-3 text-sm"
+            <button type="button" disabled={act.busy} className={`take-quiet ${boxBtn(phone)}`}
               onClick={async () => after(await act.answer(false))}>{t('freeSteps.decline')}</button>
           </span>
         </>
       ) : asked ? (
-        <span className="flex items-center gap-3 text-sm">
+        <span className={`flex flex-wrap items-center justify-between gap-x-2 ${boxText(phone)}`} data-asked-step>
           <span className="font-semibold text-ink-soft">{t('freeSteps.asked')}</span>
-          <button type="button" disabled={act.busy} className="take-link" onClick={() => act.giveBack()}>{t('freeSteps.withdraw')}</button>
+          <button type="button" disabled={act.busy} className="take-link" onClick={async () => after(await act.giveBack())}>{t('freeSteps.withdraw')}</button>
         </span>
       ) : (
-        <button type="button" disabled={act.busy} data-take-step aria-label={takeLabel(title, step.jobCode ?? '', asks)}
-          className="take-fill flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-bold"
-          onClick={async () => after(await act.take())}>
-          <Hand size={16} aria-hidden="true" />
-          {asks ? t('freeSteps.ask') : pay ? t('freeSteps.takeWithPay', { amount: pay }) : t('freeSteps.take')}
-        </button>
+        <>
+          {pay && <span className={`${boxText(phone)} font-bold text-ok`} data-free-pay>{t('freeSteps.forYou', { amount: pay })}</span>}
+          <button type="button" disabled={act.busy} data-take-step aria-label={takeLabel(title, step.jobCode ?? '', asks)}
+            className={`take-fill flex items-center justify-center gap-1 ${boxBtn(phone)}`}
+            onClick={async () => after(await act.take())}>
+            <Hand size={phone ? 16 : 13} aria-hidden="true" className="flex-shrink-0" />
+            {asks ? t('freeSteps.ask') : t('freeSteps.take')}
+          </button>
+        </>
       )}
-      {mayAssign && !step.toAnswer && (
+      {mayAssign && !step.toAnswer && !asked && (
         assigning ? (
-          <select autoFocus className="input py-1 text-sm" defaultValue="" aria-label={t('freeSteps.assignInstead')}
+          <select autoFocus className={`input py-1 ${boxText(phone)}`} defaultValue="" aria-label={t('freeSteps.assignInstead')}
             onBlur={() => setAssigning(false)}
             onChange={async e => {
               const id = e.target.value
@@ -515,43 +513,26 @@ function JobFreeStepCard({ step, title, items, mayAssign, flash, onChanged }: {
             {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         ) : (
-          <button type="button" data-assign-instead className="take-link flex items-center justify-center gap-0.5 text-xs" onClick={() => setAssigning(true)}>
+          <button type="button" data-assign-instead className={`take-link flex items-center justify-center gap-0.5 ${boxText(phone)}`} onClick={() => setAssigning(true)}>
             {t('freeSteps.assignInstead')}<ChevronDown size={12} aria-hidden="true" />
           </button>
         )
       )}
-      {act.error && <p role="alert" className="text-xs font-medium text-late">{act.error}</p>}
-    </div>
+      {act.error && <span role="alert" className={`${boxText(phone)} font-medium text-late`}>{act.error}</span>}
+    </span>
   )
 }
 
-function HeldStepCard({ node, title, items, jobId, canStart, canDone, onDone, onChanged, flash }: {
-  node: FlowNode; title: string; items: string; jobId: string; canStart: boolean; canDone: boolean
-  onDone: () => void; onChanged: () => void; flash: (m: string) => void
+function NodeGiveBack({ stageId, jobId, title, phone, flash, onChanged }: {
+  stageId: string; jobId: string; title: string; phone: boolean; flash: (m: string) => void; onChanged: () => void
 }) {
-  const stageId = node.rowId ?? node.id
   const act = useCardActions({ stageId, jobId }, flash)
-  const after = (r: unknown) => { if (r !== undefined) onChanged() }
   return (
-    <div className={`${CARD} border-2 border-ok`} data-held-step={stageId}>
-      <p className="flex items-center justify-between gap-2 text-sm font-bold text-ink">
-        <span>{title}</span>
-        <span className="inline-flex items-center gap-0.5 text-xs text-ok"><Check size={13} aria-hidden="true" />{t('freeSteps.yoursShort')}</span>
-      </p>
-      {items && <p className="text-xs text-ink-soft">{items}</p>}
-      <span className="flex flex-wrap items-center gap-2">
-        {canStart && (
-          <button type="button" disabled={act.busy} className="take-outline min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
-            onClick={async () => after(await act.start())}>{t('flow.start')}</button>
-        )}
-        {canDone && (
-          <button type="button" disabled={act.busy} className="take-fill min-h-[36px] flex-1 rounded-lg px-3 text-sm font-bold"
-            onClick={onDone}>{t('flow.done')}</button>
-        )}
-        <button type="button" disabled={act.busy} className="take-link text-sm"
-          onClick={async () => after(await act.giveBack())}>{t('freeSteps.giveBack')}</button>
-      </span>
-      {act.error && <p role="alert" className="text-xs font-medium text-late">{act.error}</p>}
-    </div>
+    <span className="flex flex-col gap-1" data-held-step={stageId}>
+      <button type="button" disabled={act.busy} className={`take-link self-center ${boxText(phone)} ${phone ? 'min-h-[44px]' : ''}`}
+        aria-label={`${t('freeSteps.giveBack')}: ${title}`}
+        onClick={async () => { if (await act.giveBack() !== undefined) onChanged() }}>{t('freeSteps.giveBack')}</button>
+      {act.error && <span role="alert" className={`${boxText(phone)} font-medium text-late`}>{act.error}</span>}
+    </span>
   )
 }

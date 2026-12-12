@@ -85,6 +85,11 @@ const SHOTS = [
   { name: 'stepdue-phone', query: '?page=phoneflow&job=flow&theme=hele', steps: [], size: [390, 844], mobile: true },
   { name: 'stepdue-addjob', query: '?page=addjobflow&job=flow&theme=hele', steps: [], size: [1280, 640] },
   { name: 'stepdue-addjob-editor', query: '?page=addjobflow&job=flow&theme=hele&only=1', steps: [/^printimine, .*36: change this step$/], size: [1280, 760] },
+  // Free steps in the step boxes (sql/213, Kevin 12 Dec; ?take=1): a free step with my pay and Take, mine with Give back
+  // under Start and Mark done, one asked for (Withdraw), Done with neither; each row as tall as its tallest box.
+  ...[['light', 'hele'], ['contrast', 'contrast']].flatMap(([tag, theme]) => [1280, 1920].map(w => ({
+    name: `take-${tag}-${w}`, query: `?job=flow&take=1&theme=${theme}`, steps: [], size: [w, 1000],
+  }))),
   { name: 'workinghours-light', query: '?page=settings&theme=hele', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
   { name: 'workinghours-contrast', query: '?page=settings&theme=contrast', steps: [/^Calendar & mode/], scroll: 'main .overflow-y-auto' },
   // Edit job on Add Job's case editor (2026-12-02): every kind of job, Light and Contrast,

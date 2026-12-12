@@ -166,7 +166,7 @@ describe('Free steps: the card controls, the job page\'s take card and the hand 
     expect(free).not.toMatch(/white|opacity|style=\{|bg-accent\b|text-emerald-[3-7]|ring-emerald|border-emerald|text-rose|NAVY/)
     expect(free).toMatch(/\$\{ready \? 'take-fill' : 'take-outline'\}/)
     // The chip: orange, 1.5px, never green, the badge's height.
-    const chip = free.slice(free.indexOf('const CHIP'), free.indexOf('export function JobFreeSteps'))
+    const chip = free.slice(free.indexOf('const CHIP'), free.indexOf('export function useJobStepActions'))
     expect(chip).toContain('border-[1.5px] border-orange-600 bg-orange-50')
     expect(chip).toContain('text-orange-800')
     expect(chip).not.toMatch(/emerald|green/)

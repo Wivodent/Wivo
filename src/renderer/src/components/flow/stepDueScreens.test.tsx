@@ -73,7 +73,7 @@ describe('the flow shows each step\'s due date', () => {
     expect(html).toContain(t('stepDue.byHand').replace(/'/g, '&#x27;'))
   })
 
-  it('no date anywhere: the nodes are as tall as before', () => {
+  it('no date anywhere: no date line (a node is as tall as what it holds: before it is measured, the usual height)', () => {
     const plain = NODES.map(n => ({ ...n, dueAt: null }))
     const html = renderToStaticMarkup(<FlowGraph nodes={plain} items={items} labels={labels} states={states} now={NOW} />)
     expect(html).not.toContain('data-step-due')

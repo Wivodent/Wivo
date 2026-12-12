@@ -90,6 +90,32 @@ export function freeStepLine(step: Pick<FreeStep, 'teeth' | 'myPay'>, stageLabel
 export const givableBack = (nodes: readonly FlowNode[], me: string): FlowNode[] =>
   me ? nodes.filter(n => n.people.length === 1 && n.people[0] === me && !n.startedAt && !n.doneAt && !n.skipped) : []
 
+/** What a step box on the job page offers about taking it: a free step, or mine to give back. */
+export type StepBoxAction = { kind: 'free'; step: FreeStep } | { kind: 'held' }
+
+/**
+ * Each step box's action on the job page (Kevin, 12 Dec): a free step of this
+ * job, else my own one to give back. Never the final Done step (sql/213: it is
+ * never taken). A step row drawn as more than one box gets it once, on its
+ * first box. Keyed by the box's id.
+ */
+export function stepBoxActions(nodes: readonly FlowNode[], free: readonly FreeStep[], me: string, doneStageKey: string): Map<string, StepBoxAction> {
+  const out = new Map<string, StepBoxAction>()
+  const rowOf = (n: FlowNode) => n.rowId ?? n.id
+  const open = nodes.filter(n => n.stageKey !== doneStageKey)
+  const held = new Set(givableBack(open, me).map(rowOf))
+  const seen = new Set<string>()
+  for (const n of open) {
+    const row = rowOf(n)
+    if (seen.has(row)) continue
+    seen.add(row)
+    const step = free.find(s => s.stageId === row && s.stageKey !== doneStageKey)
+    if (step) out.set(n.id, { kind: 'free', step })
+    else if (held.has(row)) out.set(n.id, { kind: 'held' })
+  }
+  return out
+}
+
 /** Of two people taking a step at once, the second hears this (sql/213, WV005). */
 export const isAlreadyTaken = (e: unknown): boolean => (e as { code?: string } | null)?.code === 'WV005'
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  freeStepLine, freeStepOf, givableBack, isAlreadyTaken, freeStepColumns, filterFreeSteps, freeStepCounts, freeStepView, takeLabel,
+  freeStepLine, freeStepOf, givableBack, isAlreadyTaken, freeStepColumns, filterFreeSteps, freeStepCounts, freeStepView, stepBoxActions, takeLabel,
   type FreeStep,
 } from './freeSteps'
 import type { Job } from '../types/job'
@@ -47,6 +47,26 @@ describe('free steps (sql/213)', () => {
     expect(givableBack(nodes, '')).toEqual([])
   })
 
+  it('the job page\'s step boxes: Take on a free step, Give back on mine, never on the final Done step, once per step row', () => {
+    const n = (over: Partial<FlowNode>): FlowNode => ({ id: 'x', stageKey: 'k', itemIds: [], people: [], skipped: false, position: 0, ...over })
+    const free = (stageId: string, stageKey: string): FreeStep => ({
+      stageId, jobId: 'j', jobCode: 'FUL-1', stageKey, position: 0, itemIds: [], teeth: 1, ready: true, myPay: 40, requestedBy: null, toAnswer: false,
+    })
+    const nodes = [
+      n({ id: 'a', rowId: 'ra', stageKey: 'disain' }),
+      n({ id: 'a2', rowId: 'ra', stageKey: 'disain' }),
+      n({ id: 'b', rowId: 'rb', stageKey: 'glasuur', people: ['me'] }),
+      n({ id: 'c', rowId: 'rc', stageKey: 'valmis', people: ['me'] }),
+      n({ id: 'd', rowId: 'rd', stageKey: 'valmis' }),
+      n({ id: 'e', rowId: 're', stageKey: 'freesimine', people: ['other'] }),
+    ]
+    const got = stepBoxActions(nodes, [free('ra', 'disain'), free('rd', 'valmis')], 'me', 'valmis')
+    expect([...got.keys()]).toEqual(['a', 'b'])
+    expect(got.get('a')).toMatchObject({ kind: 'free', step: { stageId: 'ra' } })
+    expect(got.get('b')).toEqual({ kind: 'held' })
+    expect(stepBoxActions(nodes, [], '', 'valmis').size).toBe(0)
+  })
+
   it('someone faster: "already taken", as a plain sentence', () => {
     const e = { code: 'WV005', message: 'This step is already taken' }
     expect(isAlreadyTaken(e)).toBe(true)
@@ -63,7 +83,12 @@ describe('free steps (sql/213)', () => {
     expect(card).toContain('<FreeStepsChip jobId={job.id} />')
     expect(card).not.toContain('FreeStepsList')
     expect(src('mobile/MobileHome.tsx')).toContain('<FreeStepsList jobs={jobs} onOpenJob={onOpen}')
-    expect(src('components/JobDetail/JobSteps.tsx')).toContain('<JobFreeSteps jobId={job.id}')
+    // The job page: in the step boxes, no row of cards above the drawing (Kevin, 12 Dec).
+    const steps = src('components/JobDetail/JobSteps.tsx')
+    expect(steps).toContain('useJobStepActions({')
+    expect(steps.match(/extra=\{editing \? undefined : take\.extra\}/g)).toHaveLength(2)
+    expect(steps).not.toContain('JobFreeSteps')
+    expect(src('components/flow/FreeSteps.tsx')).not.toMatch(/HeldStepCard|JobFreeStepCard|export function JobFreeSteps/)
     expect(src('components/SettingsPage.tsx')).toContain('<StepTakingCard canEdit={canEditClinic} />')
     // A board card's chip opens no realtime channel of its own.
     expect(src('components/flow/FreeSteps.tsx')).toContain('useFreeSteps({ live: false })')

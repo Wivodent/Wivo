@@ -7455,7 +7455,7 @@ Added 2026-12-12 (2.5.0, Kevin's hand test): the board's Free steps mode has a c
 | freeSteps.takeOn | Take this step: {step}, {code} | Uzņemties šo posmu: {step}, {code} | Взять этот этап: {step}, {code} |
 | freeSteps.askOn | Ask to take this step: {step}, {code} | Lūgt šo posmu: {step}, {code} | Попросить этот этап: {step}, {code} |
 | freeSteps.ask | Ask to take this step | Lūgt šo posmu | Попросить этот этап |
-| freeSteps.takeWithPay | Take this step · {amount} | Uzņemties šo posmu · {amount} | Взять этот этап · {amount} |
+| freeSteps.takeWithPay | Take this step · {amount} (removed: see 4.151) | Uzņemties šo posmu · {amount} | Взять этот этап · {amount} |
 | freeSteps.assignInstead | Assign instead | Piešķirt citam | Назначить вместо этого |
 
 ### 4.147. The login screen: accounts on this device, dev accounts (`auth.*`, 6)
@@ -7548,3 +7548,11 @@ Added 2026-12-12 (2.5.0): the long note under the pay card (`jobPay.note`, remov
 | jobPay.legendExpected | step not done yet: by today's rates | posms vēl nav pabeigts: pēc šodienas likmēm | этап ещё не готов: по сегодняшним ставкам |
 | jobPay.legendUndo | Undo done removes the earned line (unless it is in a payout). The completion-date line shows only on a done job. | Pabeigšanas atcelšana noņem nopelnīto rindu (ja tā nav izmaksā). Pabeigšanas datuma rinda redzama tikai pabeigtam darbam. | Отмена готовности убирает строку «заработано» (если она не в выплате). Строка даты готовности видна только у готовой работы. |
 | jobPay.legendRemake | A remake's lines carry its name; its redone steps pay by each step's "Pay again on redo". | Pārtaisījuma rindas ir apzīmētas ar to; atkārtoti veiktos posmus apmaksā pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Строки переделки помечены ею; повторно выполненные этапы оплачиваются по настройке этапа «Оплачивать повтор». |
+
+### 4.151. Free steps in the job's step boxes (`freeSteps.forYou`, 1)
+
+Added 2026-12-12 (2.5.0): the job page takes a free step inside its step box, with my pay on its own line above "Take this step". `freeSteps.takeWithPay` (4.146) is removed.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| freeSteps.forYou | {amount} for you | {amount} jums | {amount} вам |
