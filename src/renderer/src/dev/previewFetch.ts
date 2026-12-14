@@ -12,6 +12,7 @@ import { BOARD_FREE_STEPS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
 import { PREVIEW_PATIENTS } from './previewPatients'
 import { PREVIEW_INVOICES, PREVIEW_RATES, PREVIEW_STOCK, PREVIEW_PRODUCTS } from './previewMoney'
+import { PREVIEW_ORDERS, PREVIEW_CLIENTS } from './previewOrders'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -77,8 +78,9 @@ const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(l
 const ROWS: Record<string, Record<string, unknown>[]> = {
   // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
   jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) })] as unknown as Record<string, unknown>[],
-  client_order: [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
-  network_client: [
+  // ?page=orders: made-up orders and clients (dev/previewOrders).
+  client_order: PAGE === 'orders' ? PREVIEW_ORDERS : [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
+  network_client: PAGE === 'orders' ? PREVIEW_CLIENTS : [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
     { id: 'client-new', display_name: 'Dr. Anna Lepp', company_name: null, state: 'requested', requested_at: day(6) },
     { id: 'client-new2', display_name: 'Lab Nord', company_name: 'Lab Nord', state: 'requested', requested_at: day(6) },

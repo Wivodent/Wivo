@@ -11,7 +11,7 @@
  * read; nothing is shown that Wivo does not have (no ratings, no "unread").
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Inbox, Check, X, Download, Send, Globe2, Copy } from 'lucide-react'
+import { Check, X, Download, Send, Globe2, Copy } from 'lucide-react'
 import { format, formatDistanceToNow } from 'date-fns'
 import {
   useNetworkSettings, useNetworkClients, useClientOrders, useOrderThread, usePortalLive,
@@ -44,6 +44,7 @@ import { useAuth } from '../../context/AuthContext'
 import { confirmDialog } from '../../lib/confirm'
 import { describeError } from '../Patients/errors'
 import { InfoButton } from '../ui/InfoButton'
+import { PageHeader } from '../ui/PageHeader'
 import { WorkTypeArt } from '../ui/WorkTypeArt'
 import { UNKNOWN_WORK_TYPE } from '@shared/pricing/workTypes'
 import { isCaseOrder, orderImplants, orderItems } from '@shared/network/order'
@@ -116,27 +117,26 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
   }, [focus?.n, ordersLoaded, orders])
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-page-ink">
-            <Inbox size={26} className="text-page-ink" aria-hidden="true" /> {t('orders.heading')}
-            <InfoButton label={t('orders.heading')} text={t('orders.titleInfo')} />
-          </h1>
-          <p className="text-base text-page-muted">{t('orders.subtitle')}</p>
-        </div>
-        {isOwner && settings.isFetched && (
-          <div className="card flex flex-wrap items-center gap-2 px-4 py-2" data-testid="orders-state">
+    // The 2026 look (10): the title and its line, "taking orders" on the right, the counts as tiles,
+    // the orders in a white card with their tabs. No New order: orders come from the Network.
+    // It scrolls itself, as every page does (App's <main> does not; the page used to be cut at the window's foot).
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-7 pt-6 pb-7" data-orders-page>
+      <PageHeader
+        title={t('orders.heading')}
+        subtitle={t('orders.subtitle')}
+        views={<InfoButton label={t('orders.heading')} text={t('orders.titleInfo')} />}
+        actions={isOwner && settings.isFetched ? (
+          <div className="card flex h-11 flex-wrap items-center gap-2 rounded-xl px-4" data-testid="orders-state">
             <span className={`h-2.5 w-2.5 rounded-full ${on ? 'bg-emerald-600' : 'bg-ink-faint'}`} aria-hidden="true" />
-            <span className="text-base font-semibold text-ink">{on ? t('orders.taking') : t('orders.notTaking')}</span>
+            <span className="text-sm font-semibold text-ink">{on ? t('orders.taking') : t('orders.notTaking')}</span>
             {on && entry?.listed && <span className="text-sm text-ink-muted">· {t('orders.visibleInDirectory')}</span>}
           </div>
-        )}
-      </div>
+        ) : undefined}
+      />
 
       {isOwner && configured && !on && <p className="card p-5 text-base text-ink-muted">{t('orders.offHint')}</p>}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Stat label={t('orders.statNew')} value={perTab.new} sub={t('orders.statNewSub')} strong onClick={() => setTab('new')} />
         <Stat label={t('orders.statInProgress')} value={perTab.in_progress} sub={t('orders.statInProgressSub')} onClick={() => setTab('in_progress')} />
         <Stat label={t('orders.statReady')} value={perTab.ready} sub={t('orders.statReadySub')} onClick={() => setTab('ready')} />
@@ -145,15 +145,16 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
-        <section className="card overflow-hidden p-0 lg:col-span-2" aria-label={t('orders.heading')}>
-          <div className="flex flex-wrap gap-2 border-b border-ink-faint/20 px-4 py-3" role="tablist">
+        <section className="card rounded-panel overflow-hidden p-0 lg:col-span-2" aria-label={t('orders.heading')}>
+          <div className="flex flex-wrap gap-2 border-b border-line px-5 py-4" role="tablist">
             {ORDER_TABS.map(k => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                className={`h-10 rounded-full px-4 text-sm ${tab === k ? 'bg-accent font-bold text-white'
-                  : k === 'problem' && perTab.problem > 0 ? 'border-2 border-rose-400 font-semibold text-rose-700 hover:bg-rose-500/10'
-                  : 'border border-ink-faint/30 text-ink hover:bg-bg-sidebar'}`}>
+                className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${tab === k ? 'bg-seg text-seg-ink'
+                  : k === 'problem' && perTab.problem > 0 ? 'border-2 border-rose-400 text-rose-700 hover:bg-rose-500/10'
+                  : 'border border-line text-ink hover:bg-bg-sidebar'}`}>
                 {/* Every tab shows its count, the same way. */}
-                {tabLabel(k)} · {perTab[k]}
+                {tabLabel(k)}
+                <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums ${tab === k ? 'bg-seg-ink text-seg' : 'bg-ink/[0.08] text-ink-soft'}`}>{perTab[k]}</span>
               </button>
             ))}
           </div>
@@ -185,14 +186,15 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
 }
 
 function Stat({ label, value, sub, strong, warn, onClick }: { label: string; value: number; sub: string; strong?: boolean; warn?: boolean; onClick?: () => void }) {
+  // A tile of the 2026 look (StatTile's type): the label, the number large, a short line; New ringed in the accent.
   const body = (
     <>
-      <span className={`text-sm font-semibold ${strong ? 'text-accent' : 'text-ink-muted'}`}>{label}</span>
-      <span className="text-3xl font-bold text-ink">{value}</span>
-      <span className={`text-sm ${warn ? 'font-semibold text-amber-700' : 'text-ink-muted'}`}>{sub}</span>
+      <span className={`text-sm font-medium ${strong ? 'text-accent-dark' : 'text-ink-soft'}`}>{label}</span>
+      <span className="text-[32px] font-bold leading-none text-ink tabular-nums">{value}</span>
+      <span className={`text-[13px] ${warn ? 'font-semibold text-amber-700' : 'text-ink-muted'}`}>{sub}</span>
     </>
   )
-  const cls = `card flex flex-col gap-1 p-4 text-left ${strong ? 'border-2 border-accent' : ''}`
+  const cls = `card flex flex-col gap-2 p-5 text-left ${strong ? 'border-2 border-accent' : ''}`
   return onClick
     ? <button type="button" onClick={onClick} className={`${cls} hover:ring-2 hover:ring-accent/30`}>{body}</button>
     : <div className={cls}>{body}</div>

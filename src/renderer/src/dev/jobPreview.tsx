@@ -75,7 +75,9 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { use
 const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.all([
   import('../components/Patients/PatientsView'), import('./previewPatients'), import('../components/Invoices/InvoicesView'),
 ])
-const [{ PayrollView }, { StockView }] = await Promise.all([import('../components/Workers/PayrollView'), import('../components/Stock/StockView')])
+const [{ PayrollView }, { StockView }, { OrdersView }] = await Promise.all([
+  import('../components/Workers/PayrollView'), import('../components/Stock/StockView'), import('../components/Network/OrdersView'),
+])
 type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
 /** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
 function CalendarPage() {
@@ -160,6 +162,9 @@ createRoot(document.getElementById('root')!).render(
           : page === 'stock'
           // Stock (09): made-up lots (dev/previewMoney).
           ? <Shell view="stock" primary="stock"><StockView jobs={BOARD_JOBS} /></Shell>
+          : page === 'orders'
+          // Orders (10): made-up orders from the Network (dev/previewOrders).
+          ? <Shell view="orders" primary="none"><OrdersView /></Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>
