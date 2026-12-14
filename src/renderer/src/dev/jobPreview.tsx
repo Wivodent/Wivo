@@ -18,7 +18,7 @@
  * ?page=board: the Jobs page in the app's shell (the 2026 look, docs/design/2026-look):
  * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard). ?page=overview: Overview
  * in the shell on the same jobs. ?page=calendar: the calendar (dev/previewCalendar), &cal=visits-week
- * (05, the default), visits-month, combined or jobs. &pos=fullscreen: the job page as the app opens it, over the Jobs page.
+ * (05, the default), visits-month, combined or jobs. ?page=patients: Patients (dev/previewPatients). &pos=fullscreen: the job page as the app opens it, over the Jobs page.
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
@@ -71,6 +71,7 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { use
   import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'), import('../components/Overview/OverviewView'),
   import('../components/CalendarView/CalendarView'), import('../components/CalendarView/CalendarTopControls'),
 ])
+const [{ PatientsView }, { jobsOfPatients }] = await Promise.all([import('../components/Patients/PatientsView'), import('./previewPatients')])
 type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
 /** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
 function CalendarPage() {
@@ -87,14 +88,14 @@ function CalendarPage() {
   )
 }
 type Mode = 'board' | 'table' | 'free' | 'done'
-type Primary = 'job' | 'visit' | 'none'
+type Primary = 'job' | 'visit' | 'patient' | 'none'
 /** The app's shell as App.tsx lays it out: the sidebar, the top bar with the page's own button, the page. */
 function Shell({ view, primary, children }: { view: string; primary: Primary; children: React.ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden app-surface">
       <Sidebar view={view as never} onViewChange={() => {}} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}}
+        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}}
           onOpenNotification={() => {}} onImportDone={() => {}} primary={primary} />
         <main className="theme-page flex flex-1 flex-col overflow-hidden">{children}</main>
       </div>
@@ -141,6 +142,11 @@ createRoot(document.getElementById('root')!).render(
           ? <JobsPage />
           : page === 'calendar'
           ? <CalendarPage />
+          : page === 'patients'
+          // Patients (06): the search page on made-up patients (dev/previewPatients).
+          ? <Shell view="patients" primary="patient">
+              <PatientsView jobs={jobsOfPatients(BOARD_JOBS)} onJobClick={() => {}} search="" onSearchChange={() => {}} />
+            </Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>

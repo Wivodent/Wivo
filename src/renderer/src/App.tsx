@@ -133,6 +133,8 @@ function AppContent() {
   const [calendarScale, setCalendarScale] = useState<CalendarScale>('kuu')
   const [todaySignal, setTodaySignal] = useState(0)
   const [newVisitSignal, setNewVisitSignal] = useState(0)
+  // Patients' New patient, pressed in the top bar (the 2026 look, 06).
+  const [newPatientSignal, setNewPatientSignal] = useState(0)
   // The Jobs page's view (the 2026 look): Board, Free steps or Done live on the
   // board's route; Table keeps its own route ('table'), so old links still work.
   const [jobsMode, setJobsMode] = useState<Exclude<JobsMode, 'table'>>('board')
@@ -203,6 +205,7 @@ function AppContent() {
   const topBarPrimary: TopBarPrimary =
     view === 'overview' || view === 'board' || view === 'table' ? 'job'
     : view === 'calendar' ? 'visit'
+    : view === 'patients' ? 'patient'
     : 'none'
 
   const canDelete = can('jobs.delete')
@@ -551,6 +554,7 @@ function AppContent() {
             ? () => { setView('calendar'); setNewVisitSignal(n => n + 1) }
             : undefined}
           onImportDone={() => queryClient.invalidateQueries({ queryKey: ['jobs'] })}
+          onNewPatient={settings.kliinilineRezhiim ? () => setNewPatientSignal(n => n + 1) : undefined}
           primary={topBarPrimary}
         />
 
@@ -662,6 +666,7 @@ function AppContent() {
               onNewJob={can('jobs.write') ? openNewForPatient : undefined}
               search={search}
               onSearchChange={setSearch}
+              newPatientSignal={newPatientSignal}
               focusPatientId={focusPatientId}
               focusPlanId={focusPlanId}
               onFocusHandled={() => { setFocusPatientId(null); setFocusPlanId(null) }}

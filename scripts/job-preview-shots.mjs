@@ -48,6 +48,12 @@ const UNTICK_CROWNS = `
       ok.click()
       await new Promise(r => setTimeout(r, 300))`
 
+/**
+ * Page code: the window at the top, then a moment to paint. A page with many modules (Patients)
+ * could be shot before its first paint, an empty page; a focused field could scroll the document.
+ */
+const TOP = `document.scrollingElement.scrollTop = 0; await new Promise(r => setTimeout(r, 1000)); return true`
+
 /** Each screen: where it starts, the window, and the clicks that reach it (text or aria-label, in English). */
 const SHOTS = [
   // The 2026 look (docs/design/2026-look/01, 02): the Jobs page in the shell, at 1280 and 1920, in Wivo;
@@ -61,8 +67,8 @@ const SHOTS = [
   { name: 'jobs-board-wivo-1180', query: '?page=board&mode=board&theme=wivo', steps: [], size: [1180, 800] },
   // Phase 2 (03-06): the job page, Overview, Calendar and Patients at 1280 and 1920 in Wivo, and at 1280 in Navy.
   ...[['job', '?job=flow&pos=fullscreen'], ['overview', '?page=overview'], ['calendar', '?page=calendar'], ['patients', '?page=patients']].flatMap(([name, q]) => [
-    ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p2-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size })),
-    { name: `p2-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800] },
+    ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p2-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
+    { name: `p2-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
   ]),
   // The calendar as the app opens it (Combined, month) and the visits' month.
   ...['combined', 'visits-month'].map(cal => ({ name: `p2-calendar-${cal}-wivo-1280`, query: `?page=calendar&cal=${cal}&theme=wivo`, steps: [], size: [1280, 800] })),
@@ -226,7 +232,8 @@ try {
   const first = SHOTS.find(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))
   if (first) {
     await send('Page.navigate', { url: `${base}${first.query}` })
-    await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    // Up to two minutes: a page with many modules (Patients) is built on its first visit to a new server.
+    await run(`for (let i = 0; i < 1200; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await run('await new Promise(r => setTimeout(r, 3000)); return true')
   }
   for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {

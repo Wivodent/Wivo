@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import {
-  Search, UserPlus, Loader2, Wand2, ShieldAlert, X, SlidersHorizontal, ChevronRight, Download
+  Search, Loader2, Wand2, ShieldAlert, X, SlidersHorizontal, ChevronRight, Download
 } from 'lucide-react'
 import { format, parseISO, isValid } from 'date-fns'
 import type { Job } from '../../types/job'
@@ -11,6 +11,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { PATIENT_MARKETING_COLUMNS } from '../../lib/exports'
 import { auditedCsvExport } from '../../lib/exportAudit'
 import { mayMarket } from '../../types/patient'
+import { PageHeader } from '../ui/PageHeader'
 import { t } from '@/lib/i18n'
 
 export type SortKey = 'nimi' | 'tood' | 'viimane' | 'tasumata'
@@ -22,7 +23,7 @@ interface PatientSearchPageProps {
   search: string
   onSearchChange: (v: string) => void
   onSelect: (id: string) => void
-  onNew: () => void
+  /** A new patient is being made (the top bar's New patient). */
   creating: boolean
   unlinkedCount: number
   onBackfill: () => void
@@ -44,7 +45,7 @@ interface Row {
 }
 
 export function PatientSearchPage({
-  patients, jobs, loading, search, onSearchChange, onSelect, onNew, creating,
+  patients, jobs, loading, search, onSearchChange, onSelect, creating,
   unlinkedCount, onBackfill, backfilling, backfillMsg, actionError, onDismissError
 }: PatientSearchPageProps) {
   // The "tasumata" column and the "only unpaid" filter used to go by the legacy
@@ -127,85 +128,34 @@ export function PatientSearchPage({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-      {/* ─── Search + primary actions ────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1 max-w-2xl">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
-          <input
-            value={search}
-            onChange={e => onSearchChange(e.target.value)}
-            placeholder={t('patients.searchByNameDentistClinicPhone')}
-            autoFocus
-            className="input pl-10 py-2.5 text-sm"
-          />
-          {search.trim() && (
-            <button
-              onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-faint hover:text-ink"
-              title={t('patients.clear')}
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        {/* Only those who may be contacted, and it says how many it left out.
-            A button that quietly exported everyone would hand the clinic a list
-            it is not allowed to use, with nothing on screen saying so. */}
-        <button
-          onClick={() => void auditedCsvExport('patient_contacts', 'turunduskontaktid', marketable, PATIENT_MARKETING_COLUMNS)}
-          disabled={marketable.length === 0}
-          title={
-            marketable.length === 0
-              ? t('patients.noPatientHasGivenMarketingConsent')
-              : t('patients.leftOutContactContacts', { marketable, patients, marketableCount: marketable.length, value: patients.length - marketable.length })
-          }
-          className="btn-on-page flex-shrink-0 disabled:opacity-40"
-        >
-          <Download size={14} />
-          {t('patients.marketingContacts')} ({marketable.length})
-        </button>
-        <button onClick={onNew} disabled={creating} className="btn-primary flex-shrink-0">
-          {creating ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
-          {t('patients.newPatient')}
-        </button>
-      </div>
-
-      {/* ─── Filters ─────────────────────────────────────────────────────── */}
-      <div className="card p-3 flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted uppercase tracking-wider mr-1">
-          <SlidersHorizontal size={12} />
-          {t('patients.filters')}
-        </span>
-
-        <select value={arstFilter} onChange={e => setArstFilter(e.target.value)} className="input py-1.5 text-sm w-auto">
-          <option value="">{t('patients.allDentists')}</option>
-          {arstOptions.map(a => <option key={a} value={a}>{a}</option>)}
-        </select>
-
-        <select value={kliinikFilter} onChange={e => setKliinikFilter(e.target.value)} className="input py-1.5 text-sm w-auto">
-          <option value="">{t('patients.allClinics')}</option>
-          {kliinikOptions.map(k => <option key={k} value={k}>{k}</option>)}
-        </select>
-
-        {money && <Toggle active={onlyUnpaid} onClick={() => setOnlyUnpaid(v => !v)} label={t('patients.unpaidOnly')} />}
-        <Toggle active={onlyWithoutJobs} onClick={() => setOnlyWithoutJobs(v => !v)} label={t('patients.withoutJobs')} />
-
-        <div className="ml-auto flex items-center gap-2">
-          <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} className="input py-1.5 text-sm w-auto">
-            <option value="nimi">{t('patients.sortName')}</option>
-            <option value="tood">{t('patients.sortTotalJobs')}</option>
-            <option value="viimane">{t('patients.sortLatestJob')}</option>
-            {money && <option value="tasumata">{t('patients.sortUnpaid')}</option>}
-          </select>
-          {filtersActive && (
-            <button onClick={clearFilters} className="btn-ghost text-xs">
-              <X size={12} />
-              {t('patients.clear')}
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="flex-1 overflow-y-auto px-7 pt-6 pb-7 space-y-4">
+      {/* ─── The page's header (the 2026 look, 06): the count; New patient is in the top bar ── */}
+      <PageHeader
+        title={t('sidebar.patients')}
+        subtitle={<>
+          {t('patients.patientPatients', { visible, visibleCount: visible.length })}
+          {visible.length !== patients.length && t('patients.total', { patientsCount: patients.length })}
+        </>}
+        actions={<>
+          {creating && <Loader2 size={18} className="animate-spin text-page-ink" aria-label={t('patients.newPatient')} />}
+          {/* Only those who may be contacted, and it says how many it left out.
+              A button that quietly exported everyone would hand the clinic a list
+              it is not allowed to use, with nothing on screen saying so. */}
+          <button
+            onClick={() => void auditedCsvExport('patient_contacts', 'turunduskontaktid', marketable, PATIENT_MARKETING_COLUMNS)}
+            disabled={marketable.length === 0}
+            title={
+              marketable.length === 0
+                ? t('patients.noPatientHasGivenMarketingConsent')
+                : t('patients.leftOutContactContacts', { marketable, patients, marketableCount: marketable.length, value: patients.length - marketable.length })
+            }
+            className="btn-on-page h-11 rounded-xl px-4 flex-shrink-0 disabled:opacity-40"
+          >
+            <Download size={15} />
+            {t('patients.marketingContacts')} ({marketable.length})
+          </button>
+        </>}
+      />
 
       {unlinkedCount > 0 && (
         <button
@@ -230,13 +180,58 @@ export function PatientSearchPage({
         </div>
       )}
 
-      {/* ─── Results ─────────────────────────────────────────────────────── */}
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-ink-faint/15">
-          <p className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
-            {t('patients.patientPatients', { visible, visibleCount: visible.length })}
-            {visible.length !== patients.length && t('patients.total', { patientsCount: patients.length })}
-          </p>
+      {/* ─── Results: the search and the filters in the card's top row (06) ─ */}
+      <div className="card rounded-panel overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <div className="relative flex-1 min-w-[240px] max-w-xl">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+            <input
+              value={search}
+              onChange={e => onSearchChange(e.target.value)}
+              placeholder={t('patients.searchByNameDentistClinicPhone')}
+              autoFocus
+              className="input pl-10 py-2.5 text-sm rounded-xl"
+            />
+            {search.trim() && (
+              <button
+                onClick={() => onSearchChange('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                title={t('patients.clear')}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <span className="sr-only">{t('patients.filters')}</span>
+          <select value={arstFilter} onChange={e => setArstFilter(e.target.value)} className="input py-2 text-sm w-auto rounded-xl" aria-label={t('patients.allDentists')}>
+            <option value="">{t('patients.allDentists')}</option>
+            {arstOptions.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+
+          <select value={kliinikFilter} onChange={e => setKliinikFilter(e.target.value)} className="input py-2 text-sm w-auto rounded-xl" aria-label={t('patients.allClinics')}>
+            <option value="">{t('patients.allClinics')}</option>
+            {kliinikOptions.map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+
+          {money && <Toggle active={onlyUnpaid} onClick={() => setOnlyUnpaid(v => !v)} label={t('patients.unpaidOnly')} />}
+          <Toggle active={onlyWithoutJobs} onClick={() => setOnlyWithoutJobs(v => !v)} label={t('patients.withoutJobs')} />
+
+          <div className="ml-auto flex items-center gap-2">
+            <SlidersHorizontal size={14} className="text-ink-muted" aria-hidden="true" />
+            <select value={sortKey} onChange={e => setSortKey(e.target.value as SortKey)} className="input py-2 text-sm w-auto rounded-xl">
+              <option value="nimi">{t('patients.sortName')}</option>
+              <option value="tood">{t('patients.sortTotalJobs')}</option>
+              <option value="viimane">{t('patients.sortLatestJob')}</option>
+              {money && <option value="tasumata">{t('patients.sortUnpaid')}</option>}
+            </select>
+            {filtersActive && (
+              <button onClick={clearFilters} className="btn-ghost text-xs">
+                <X size={12} />
+                {t('patients.clear')}
+              </button>
+            )}
+          </div>
         </div>
 
         {loading && <p className="p-6 text-sm text-ink-muted">{t('patients.loading')}</p>}
@@ -258,12 +253,12 @@ export function PatientSearchPage({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] font-semibold text-ink-muted uppercase tracking-wider border-b border-ink-faint/15">
-                  <th className="px-4 py-2">{t('patients.patient2')}</th>
-                  <th className="px-4 py-2">{t('patients.dentistClinic')}</th>
-                  <th className="px-4 py-2 text-right">{t('patients.jobs')}</th>
-                  <th className="px-4 py-2 text-right">{t('patients.teeth')}</th>
-                  <th className="px-4 py-2">{t('patients.latestJob')}</th>
+                <tr className="tbl-head text-left">
+                  <th className="px-4 py-2.5">{t('patients.patient2')}</th>
+                  <th className="px-4 py-2.5">{t('patients.dentistClinic')}</th>
+                  <th className="px-4 py-2.5 text-right">{t('patients.jobs')}</th>
+                  <th className="px-4 py-2.5 text-right">{t('patients.teeth')}</th>
+                  <th className="px-4 py-2.5">{t('patients.latestJob')}</th>
                   {money && <th className="px-4 py-2 text-right">{t('patients.invoiced')}</th>}
                   {money && <th className="px-4 py-2 text-right">{t('patients.unpaid')}</th>}
                   <th className="px-4 py-2 w-8" />
@@ -276,22 +271,22 @@ export function PatientSearchPage({
                     <tr
                       key={r.patient.id}
                       onClick={() => onSelect(r.patient.id)}
-                      className="border-b border-ink-faint/10 hover:bg-bg-sidebar cursor-pointer transition-colors"
+                      className="tbl-row cursor-pointer transition-colors"
                     >
-                      <td className="px-4 py-2.5 font-semibold text-ink">{r.patient.nimi}</td>
-                      <td className="px-4 py-2.5 text-ink-muted text-xs">
+                      <td className="px-4 py-3.5 text-[15px] font-semibold text-ink">{r.patient.nimi}</td>
+                      <td className="px-4 py-3.5 text-ink-muted text-xs">
                         {[r.patient.arst, r.patient.kliinik].filter(Boolean).join(' · ') || '—'}
                       </td>
-                      <td className="px-4 py-2.5 text-right text-ink-soft">{r.jobCount}</td>
-                      <td className="px-4 py-2.5 text-right text-ink-soft">{r.totalTeeth}</td>
-                      <td className="px-4 py-2.5 text-ink-muted text-xs">
+                      <td className="px-4 py-3.5 text-right text-ink-soft">{r.jobCount}</td>
+                      <td className="px-4 py-3.5 text-right text-ink-soft">{r.totalTeeth}</td>
+                      <td className="px-4 py-3.5 text-ink-muted text-xs">
                         {d && isValid(d) ? format(d, 'dd.MM.yyyy') : '—'}
                       </td>
-                      {money && <td className="px-4 py-2.5 text-right text-ink-soft">{r.totalInvoiced.toFixed(2)} €</td>}
+                      {money && <td className="px-4 py-3.5 text-right text-ink-soft">{r.totalInvoiced.toFixed(2)} €</td>}
                       {money && <td className={`px-4 py-2.5 text-right font-medium ${r.unpaidTotal > 0 ? 'text-orange-600' : 'text-ink-faint'}`}>
                         {r.unpaidTotal.toFixed(2)} €
                       </td>}
-                      <td className="px-4 py-2.5 text-ink-faint"><ChevronRight size={14} /></td>
+                      <td className="px-4 py-3.5 text-ink-faint"><ChevronRight size={14} /></td>
                     </tr>
                   )
                 })}
@@ -308,8 +303,9 @@ function Toggle({ active, onClick, label }: { active: boolean; onClick: () => vo
   return (
     <button
       onClick={onClick}
-      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-        active ? 'chip-active' : 'text-ink-muted hover:bg-bg-sidebar border border-ink-faint/30'
+      aria-pressed={active}
+      className={`h-9 px-3.5 rounded-full text-[13px] font-semibold transition-colors ${
+        active ? 'chip-active' : 'text-ink hover:bg-bg-sidebar border border-ink-soft/60'
       }`}
     >
       {label}

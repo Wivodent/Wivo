@@ -60,6 +60,29 @@ const column = (onStageChange?: () => void) => renderToStaticMarkup(
   <BoardColumn stage={{ key: 'disain', label: 'Disain', hex: '#000' } as never}
     entries={[{ type: 'job', job } as never]} onJobClick={() => {}} onStageChange={onStageChange} />)
 
+// The 2026 look: the top bar carries the page's own button (Jobs New job, Calendar New visit, Patients New patient).
+describe('the top bar\'s button is the page\'s own', () => {
+  const page = (primary: 'job' | 'visit' | 'patient' | 'none') => renderToStaticMarkup(
+    <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}}
+      onImportDone={() => {}} primary={primary} />)
+  it('Patients: New patient, and no New job or New visit', () => {
+    const html = page('patient')
+    expect(html).toContain(t('patients.newPatient'))
+    expect(html).toContain('data-new-patient')
+    expect(html).not.toContain(t('topBar.newJob'))
+    expect(html).not.toContain(t('topBar.newVisit'))
+  })
+  it('Jobs and Calendar: no New patient', () => {
+    expect(page('job')).toContain(t('topBar.newJob'))
+    expect(page('visit')).toContain(t('topBar.newVisit'))
+    for (const p of ['job', 'visit', 'none'] as const) expect(page(p)).not.toContain('data-new-patient')
+  })
+  it('without the way to make one (a lab without patients), no New patient', () => {
+    const html = renderToStaticMarkup(<TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onImportDone={() => {}} primary="patient" />)
+    expect(html).not.toContain('data-new-patient')
+  })
+})
+
 describe('without Edit jobs: read only', () => {
   it('no "New job" and no CSV import', () => {
     const html = bar(undefined)

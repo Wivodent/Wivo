@@ -8,8 +8,8 @@ import type { Job } from '../types/job'
 import type { AppNotification } from '../hooks/useNotifications'
 import { t } from '@/lib/i18n'
 
-/** The page's own primary button in the top bar (the 2026 look): New job, New visit, or none. */
-export type TopBarPrimary = 'job' | 'visit' | 'none'
+/** The page's own primary button in the top bar (the 2026 look): New job, New visit, New patient, or none. */
+export type TopBarPrimary = 'job' | 'visit' | 'patient' | 'none'
 
 interface TopBarProps {
   search: string
@@ -21,15 +21,11 @@ interface TopBarProps {
   /** A notification was clicked: open its job wherever it lives. */
   onOpenNotification?: (n: AppNotification) => void
   onNewVisit?: () => void
+  /** Patients' New patient (absent: no button). */
+  onNewPatient?: () => void
   onImportDone: () => void
   /** Which primary button the page shows (App: by the view). Absent: New job. */
   primary?: TopBarPrimary
-  /**
-   * Controls belonging to the active view, shown between the search box and the
-   * actions. A slot rather than typed props so this strip does not have to know
-   * what a calendar is — the view composes its own controls and hands them over.
-   */
-  centerSlot?: React.ReactNode
 }
 
 /**
@@ -38,21 +34,16 @@ interface TopBarProps {
  * bell and the person's initials. On-background colours, so it reads on every
  * theme's page; the search field is a white surface of its own.
  */
-export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onImportDone, centerSlot, onOpenNotification, primary = 'job' }: TopBarProps) {
+export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onNewPatient, onImportDone, onOpenNotification, primary = 'job' }: TopBarProps) {
   const { displayName } = useAuth()
   // The calendar's New visit where a visit can be made, else New job.
   const showVisit = primary === 'visit' && !!onNewVisit
   const showJob = !!onNewJob && (primary === 'job' || (primary === 'visit' && !onNewVisit))
+  const showPatient = primary === 'patient' && !!onNewPatient
 
   return (
     <header className="flex items-center gap-3 px-7 flex-shrink-0 h-[76px]" data-top-bar>
       <JobSearchBox value={search} onChange={onSearchChange} onOpenJob={onOpenJob} />
-
-      {centerSlot && (
-        <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
-          {centerSlot}
-        </div>
-      )}
 
       <div className="flex items-center gap-2.5 ml-auto">
         {showJob && <ImportCSVButton onSuccess={onImportDone} />}
@@ -60,6 +51,12 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
           <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-xl">
             <Plus size={16} aria-hidden="true" />
             {t('topBar.newVisit')}
+          </button>
+        )}
+        {showPatient && (
+          <button type="button" onClick={onNewPatient} className="btn-page-primary h-11 px-5 rounded-xl" data-new-patient>
+            <Plus size={16} aria-hidden="true" />
+            {t('patients.newPatient')}
           </button>
         )}
         {showJob && (

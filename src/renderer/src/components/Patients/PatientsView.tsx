@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { ShieldAlert } from 'lucide-react'
 import type { Job } from '../../types/job'
 import { EMPTY_PATIENT } from '../../types/patient'
@@ -27,6 +27,8 @@ interface PatientsViewProps {
   onFocusHandled?: () => void
   search: string
   onSearchChange: (v: string) => void
+  /** Increments when the top bar's New patient is pressed (the 2026 look, 06); the value carries no meaning. */
+  newPatientSignal?: number
 }
 
 /**
@@ -39,7 +41,7 @@ interface PatientsViewProps {
  */
 export function PatientsView({
   jobs, onJobClick, onRevisionClick, onJobNoteClick, onNewJob, search, onSearchChange,
-  focusPatientId, focusPlanId, onFocusHandled
+  focusPatientId, focusPlanId, onFocusHandled, newPatientSignal = 0
 }: PatientsViewProps) {
   const { data: patients = [], isLoading, isError, error } = usePatients()
   const createPatient = useCreatePatient()
@@ -75,6 +77,21 @@ export function PatientsView({
     const created = await createPatient.mutateAsync({ ...EMPTY_PATIENT, nimi: t('patients.newPatient') })
     setSelectedId(created.id)
   })
+
+  // New patient, from the top bar. It was a button on the search page; it does the same: a patient
+  // named "New patient", opened. Leaving a card with unsaved changes asks first, as Back does.
+  const seenSignal = useRef(newPatientSignal)
+  useEffect(() => {
+    if (newPatientSignal === seenSignal.current) return
+    seenSignal.current = newPatientSignal
+    if (createPatient.isPending) return
+    void (async () => {
+      if (profileDirty && !(await confirmDialog({ message: t('patients.unsavedChangesWillBeLostContinue'), danger: true }))) return
+      setProfileDirty(false)
+      await handleNew()
+    })()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newPatientSignal])
 
   const groups = useMemo(() => linkGroups(jobs, patients), [jobs, patients])
   const openToLink = (id: string) => { setReviewing(false); setSelectedId(id) }
@@ -121,7 +138,6 @@ export function PatientsView({
         search={search}
         onSearchChange={onSearchChange}
         onSelect={setSelectedId}
-        onNew={handleNew}
         creating={createPatient.isPending}
         unlinkedCount={unlinkedCount}
         onBackfill={() => setReviewing(true)}

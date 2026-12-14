@@ -10,6 +10,7 @@ import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } fr
 import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 import { BOARD_FREE_STEPS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
+import { PREVIEW_PATIENTS } from './previewPatients'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -63,6 +64,9 @@ const FREE_STEPS = BOARD ? BOARD_FREE_STEPS : !TAKE ? [] : [
   { stage_id: 'st-3b', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: 'preview-user', to_answer: false, stage_position: 3, item_ids: ['it-f1'] },
 ]
 
+/** ?page=patients: the Patients page's made-up patients. */
+const PATIENTS_PAGE = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('page') === 'patients'
+
 /** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
 const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
 
@@ -101,7 +105,8 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
     period_start: null, period_end: null, status: 'saadetud', issue_date: '2026-12-01', due_date: '2026-12-15', payments: [],
     lines: [{ id: 'il-1', invoice_id: 'inv-41', job_id: 'job-framework', revision_id: null, description: 'Titanium bar · teeth 15–11', unit_price: 720, qty: 1 }],
   }] : [],
-  patients: [],
+  // ?page=patients: made-up patients (dev/previewPatients); none elsewhere, as before.
+  patients: PATIENTS_PAGE ? PREVIEW_PATIENTS : [],
   // ?page=calendar: this week's made-up visits (dev/previewCalendar).
   visits: CALENDAR_VISITS,
   customers: [{ id: 'cust-oz', nimi: 'Ozola Dental' }],
