@@ -2,12 +2,13 @@ import { useMemo, useRef, useState, useEffect, useCallback } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Plus, Stethoscope } from 'lucide-react'
 import {
   format, parseISO, isValid, isSameDay, isToday, startOfWeek, addDays, addWeeks,
-  differenceInCalendarDays, differenceInWeeks
+  differenceInCalendarDays
 } from 'date-fns'
 import { t, dateLocale } from '@/lib/i18n'
 import type { Visit } from '../../types/visit'
 import { VISIT_STATUS_HEX, VISIT_STATUS_LABEL } from '../../types/visit'
 import { useVisitTypes, useSettings } from '../../stores/useSettings'
+import { WEEKS_RANGE, stripWeeks, weekIndex, weekAtScroll } from './weekStrip'
 
 // Working day, drag step and row height. The hours and the step come from Seaded
 // → Kalender: they used to be constants, which quietly assumed one lab's day.
@@ -106,40 +107,44 @@ export function VisitWeekGrid({
     [weekStart]
   )
 
-  // ── Continuous horizontal strip: ±13 weeks ────────────────────────
-  const WEEKS_RANGE = 13
-  const allWeeks = useMemo(() => {
-    const base = startOfWeek(new Date(), { weekStartsOn: 1 })
-    return Array.from({ length: WEEKS_RANGE * 2 + 1 }, (_, i) =>
-      addWeeks(base, i - WEEKS_RANGE)
-    )
-  }, [])
+  // ── Continuous horizontal strip: ±13 weeks (weekStrip.ts) ─────────
+  // Each week is exactly the strip's window wide, with no gap, so a week's
+  // place is its index times the window's width and the header's Monday is
+  // always the first day shown.
+  const allWeeks = useMemo(() => stripWeeks(new Date()), [])
+  const base = allWeeks[WEEKS_RANGE]
 
   const hScrollRef = useRef<HTMLDivElement>(null)
   const [scrollPct, setScrollPct] = useState(50)
   // Track whether the scroll is coming from user interaction (slider/swipe)
   // vs programmatic (arrow buttons). Only arrows trigger smooth scrollTo.
   const scrollSource = useRef<'user' | 'button'>('user')
+  const weekStartRef = useRef(weekStart)
+  weekStartRef.current = weekStart
+  /** The window's exact width (clientWidth is rounded to whole pixels). */
+  const pageWidth = (el: HTMLElement) => el.getBoundingClientRect().width
 
   // Arrow/button navigation — smooth scroll to that week
   useEffect(() => {
     if (scrollSource.current !== 'button') return
     const el = hScrollRef.current
     if (!el) return
-    const base = startOfWeek(new Date(), { weekStartsOn: 1 })
-    const idx = Math.round(differenceInCalendarDays(weekStart, base) / 7) + WEEKS_RANGE
-    const pageW = el.clientWidth
-    el.scrollTo({ left: idx * pageW, behavior: 'smooth' })
+    el.scrollTo({ left: weekIndex(weekStart, base) * pageWidth(el), behavior: 'smooth' })
     scrollSource.current = 'user'
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStart])
 
-  // On mount, jump to current week (no animation)
+  // On mount, jump to the week shown (no animation), and again whenever the
+  // window changes width, so the week stays lined up with its header.
   useEffect(() => {
     const el = hScrollRef.current
     if (!el) return
-    const pageW = el.clientWidth
-    el.scrollLeft = WEEKS_RANGE * pageW
+    const align = () => { el.scrollLeft = weekIndex(weekStartRef.current, base) * pageWidth(el) }
+    align()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(align)
+    ro.observe(el)
+    return () => ro.disconnect()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -155,16 +160,14 @@ export function VisitWeekGrid({
     scrollTimer.current = setTimeout(() => {
       const el2 = hScrollRef.current
       if (!el2) return
-      const pageW = el2.clientWidth
+      const pageW = pageWidth(el2)
       if (pageW <= 0) return
-      const idx = Math.round(el2.scrollLeft / pageW)
-      const base = startOfWeek(new Date(), { weekStartsOn: 1 })
-      const newWeek = addWeeks(base, idx - WEEKS_RANGE)
+      const newWeek = weekAtScroll(el2.scrollLeft, pageW, base)
       if (differenceInCalendarDays(newWeek, weekStart) !== 0) {
         onWeekChange(newWeek)
       }
     }, 150)
-  }, [weekStart, onWeekChange])
+  }, [weekStart, onWeekChange, base])
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i)
 
   const byDay = useMemo(() => {
@@ -207,7 +210,7 @@ export function VisitWeekGrid({
     // The 2026 look (05): the week in a white card, its dates in large type.
     <section className="card rounded-panel overflow-hidden">
       <div className="flex items-center justify-between px-5 py-3 border-b border-line">
-        <h2 className="text-[17px] font-bold text-ink">
+        <h2 className="text-[17px] font-bold text-ink" data-week-title={format(weekStart, 'yyyy-MM-dd')}>
           {format(weekStart, t('calendarView.dMMM'), { locale: dateLocale })} – {format(addDays(weekStart, 6), t('calendarView.dMMMYyyy'), { locale: dateLocale })}
         </h2>
         <div className="flex items-center gap-2">
@@ -257,9 +260,9 @@ export function VisitWeekGrid({
         <div
           ref={hScrollRef}
           onScroll={handleHScroll}
-          className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+          data-week-strip=""
+          className="flex flex-1 min-w-0 overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
         >
-          <div className="flex gap-[6px]" style={{ width: `calc(${allWeeks.length} * (100% + 6px) - 6px)` }}>
             {allWeeks.map((wk, wi) => {
               const wDays = Array.from({ length: 7 }, (_, i) => addDays(wk, i))
               const wByDay = new Map<string, Placed[]>()
@@ -271,7 +274,8 @@ export function VisitWeekGrid({
                 })))
               }
               return (
-                <div key={wi} className="flex-shrink-0" style={{ width: `calc(100% / ${allWeeks.length})` }}>
+                // Exactly the window's width, no gap: the week's place is its index times that width.
+                <div key={wi} className="w-full flex-shrink-0" data-week={format(wk, 'yyyy-MM-dd')}>
                   {/* Day headers */}
                   <div className="flex border-b border-ink-faint/15">
                     {wDays.map(day => {
@@ -279,6 +283,7 @@ export function VisitWeekGrid({
                       return (
                         <button
                           key={day.toISOString()}
+                          data-day={format(day, 'yyyy-MM-dd')}
                           onClick={() => onDaySelect(day)}
                           className={`flex-1 min-w-0 px-1 py-1.5 text-center border-l border-ink-faint/10 transition-colors ${
                             isSel ? 'bg-accent/10' : 'hover:bg-bg-sidebar/60'
@@ -469,7 +474,6 @@ export function VisitWeekGrid({
                 </div>
               )
             })}
-          </div>
         </div>
       </div>
 
