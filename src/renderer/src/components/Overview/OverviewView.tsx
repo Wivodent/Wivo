@@ -309,11 +309,12 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
         </Panel>
 
         <Panel title={t('overviewPage.dueToday')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
-          {stats.dueToday.length === 0 && stats.overdue.length === 0 ? (
+          {/* What the tile counts, earliest first (lib/deadlines: one definition); one already late in red. */}
+          {stats.dueToday.length === 0 ? (
             <p className="text-sm text-ink-muted">{t('overview.noJobsDueToday')}</p>
           ) : (
-            <ul className="divide-y divide-line">
-              {[...stats.overdue, ...stats.dueToday].slice(0, 4).map(row => {
+            <ul className="divide-y divide-line" data-due-today="">
+              {stats.dueToday.slice(0, 4).map(row => {
                 const j = row.job
                 const d = parseISO(row.at)
                 const late = stats.overdue.includes(row)

@@ -5,7 +5,7 @@
  * is to say what today looks like.
  */
 import { describe, it, expect } from 'vitest'
-import { jobDeadlines, deadlinesOn, openDeadlines } from './deadlines'
+import { jobDeadlines, deadlinesOn, openDeadlines, dueOn, isOverdue } from './deadlines'
 import type { Job, Revision } from '../types/job'
 
 const DONE = 'valmis'
@@ -107,22 +107,43 @@ describe('openDeadlines', () => {
     expect(overdue).toEqual([])
   })
 
-  it('separates late from due today', () => {
+  it('due today is today\'s; overdue is everything open before now, an earlier day first', () => {
     const { dueToday, overdue } = openDeadlines([job({
       valmis_aeg: '2026-10-23T09:00:00',
       revisions: [rev({ deadline: '2026-10-20T13:00:00' })],
     })], TODAY, DONE)
-    expect(dueToday).toHaveLength(1)
-    expect(overdue).toHaveLength(1)
+    expect(dueToday.map(d => d.nr)).toEqual([null])
+    expect(overdue.map(d => d.nr)).toEqual([1, null])
   })
 
-  // Earlier today is still TODAY, not late — a rail that reddens at noon on
-  // work promised for the morning is a rail nobody trusts.
-  it('counts an earlier hour today as due today, not overdue', () => {
+  // Kevin, 2026-12-14: overdue is "due before now and not done". An earlier
+  // hour today is still due today, and it is late too (the rule before said
+  // only an earlier DAY was late).
+  it('counts an earlier hour today as due today, and as overdue', () => {
     const { dueToday, overdue } = openDeadlines(
       [job({ valmis_aeg: '2026-10-23T09:00:00' })], TODAY, DONE
     )
     expect(dueToday).toHaveLength(1)
-    expect(overdue).toHaveLength(0)
+    expect(overdue).toEqual(dueToday)
+  })
+
+  it('a later hour today: due today, not overdue; finished work today: neither', () => {
+    const { dueToday, overdue } = openDeadlines([
+      job({ id: 'later', valmis_aeg: '2026-10-23T16:00:00' }),
+      job({ id: 'done', valmis_aeg: '2026-10-23T10:00:00', status: DONE }),
+    ], TODAY, DONE)
+    expect(dueToday.map(d => d.job.id)).toEqual(['later'])
+    expect(overdue).toEqual([])
+  })
+
+  it('dueOn and isOverdue say what openDeadlines says, earliest first', () => {
+    const jobs = [
+      job({ id: 'x', valmis_aeg: '2026-10-23T16:00:00' }),
+      job({ id: 'y', valmis_aeg: '2026-10-23T08:00:00' }),
+      job({ id: 'z', valmis_aeg: '2026-10-23T09:00:00', status: DONE }),
+    ]
+    expect(dueOn(jobs, TODAY, DONE).map(d => d.job.id)).toEqual(['y', 'x'])
+    expect(openDeadlines(jobs, TODAY, DONE).dueToday.map(d => d.job.id)).toEqual(['y', 'x'])
+    expect(jobDeadlines(jobs).filter(d => isOverdue(d, TODAY, DONE)).map(d => d.job.id)).toEqual(['y'])
   })
 })

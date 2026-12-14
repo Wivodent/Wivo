@@ -8,7 +8,7 @@ import { VISIT_STATUS_LABEL, VISIT_STATUS_HEX } from '../../types/visit'
 import { usePipeline } from '../../context/PipelineContext'
 import { useSettings, useWorkTypes, useVisitTypes } from '../../stores/useSettings'
 import { stageChipStyle } from '../../config/pipeline'
-import { deadlinesOn, type Deadline } from '../../lib/deadlines'
+import { deadlinesOn, dueOn, isOverdue, type Deadline } from '../../lib/deadlines'
 import { t, dateLocale } from '@/lib/i18n'
 
 // Rail hours come from Seaded → Kalender; they used to be constants here.
@@ -120,9 +120,8 @@ export function DayTimeline({
         // that is still on the bench, and reading job.status would draw it as
         // done on the day it is actually due.
         done: s.rows.every(r => r.status === doneStageKey),
-        overdue: s.minutes < now.getHours() * 60 + now.getMinutes()
-          && isSameDay(day, now)
-          && s.rows.some(r => r.status !== doneStageKey)
+        // Overdue as everywhere (lib/deadlines): not done and due before now.
+        overdue: s.rows.some(r => isOverdue(r, now, doneStageKey))
       })
       .sort((a, b) => a.minutes - b.minutes)
   }, [jobs, visits, day, doctorOf, doneStageKey, now, wt, vt])
@@ -136,7 +135,9 @@ export function DayTimeline({
     ? slots.find(s => s.minutes >= nowMinutes)?.key ?? null
     : null
 
-  const totalJobs = slots.reduce((n, s) => n + s.jobs.length, 0)
+  // "n jobs due" counts what the Due today tile counts (lib/deadlines: not
+  // done, due that day); finished work stays on the rail, greyed, uncounted.
+  const totalJobs = useMemo(() => dueOn(jobs, day, doneStageKey).length, [jobs, day, doneStageKey])
   const totalVisits = slots.filter(s => s.kind === 'visit').length
 
   return (
@@ -147,11 +148,11 @@ export function DayTimeline({
           <h2 className="text-[17px] font-bold text-ink">
             {isSameDay(day, now) ? t('overview.todaySPlan') : t('overview.dayPlan')} — {format(day, t('overview.dMMMMYyyy'), { locale: dateLocale })}
           </h2>
-          <p className="text-[13px] text-ink-muted mt-0.5">
-            {totalJobs === 0 && totalVisits === 0
+          <p className="text-[13px] text-ink-muted mt-0.5" data-day-plan-count="">
+            {slots.length === 0
               ? t('overview.noDueDatesOrVisitsOn')
               : [
-                  totalJobs > 0 ? t('overview.dueJobJobs', { totalJobs }) : null,
+                  totalJobs > 0 || totalVisits === 0 ? t('overview.dueJobJobs', { totalJobs }) : null,
                   totalVisits > 0 ? t('overview.visitVisits', { totalVisits }) : null,
                 ].filter(Boolean).join(' · ')}
           </p>

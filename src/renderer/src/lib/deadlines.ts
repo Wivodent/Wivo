@@ -85,11 +85,41 @@ export function deadlinesOn(jobs: Job[], day: Date): Deadline[] {
 }
 
 /**
- * Still open and due today / already late.
+ * The one definition of "due" and "overdue" (Kevin, 2026-12-14). The Due today
+ * tile, Today's plan and the Due today list all read it, so they agree:
+ *
+ *  - due on a day: not done, and its due date is that day;
+ *  - overdue: not done, and due before now (an earlier hour today too).
+ *
+ * The three once disagreed on one screen: the tile counted only today's open
+ * work (0), Today's plan counted today's finished work as due too ("1 job
+ * due"), and the Due today list put work late from earlier days first (two
+ * jobs at 16:00).
+ *
+ * A day is the clinic's: Wivo has no time zone setting, and the day is the
+ * clinic computer's own, as everywhere else in the app.
  *
  * `doneStageKey` is asked of the DEADLINE's own status, not the job's: a job
  * can be finished while a remake of it is still on the bench, and that remake
  * is exactly the thing a "what is due" panel exists to show.
+ */
+export function isOverdue(d: Deadline, now: Date, doneStageKey: string): boolean {
+  if (d.status === doneStageKey) return false
+  const at = parseISO(d.at)
+  return isValid(at) && isBefore(at, now)
+}
+
+/** Not done and due on `day`, earliest first. */
+export function dueOn(jobs: Job[], day: Date, doneStageKey: string): Deadline[] {
+  return deadlinesOn(jobs, day)
+    .filter(d => d.status !== doneStageKey)
+    .sort((a, b) => parseISO(a.at).getTime() - parseISO(b.at).getTime())
+}
+
+/**
+ * Due today (as dueOn), and every overdue one (as isOverdue), from one list:
+ * a row due earlier today is in both, the same object, so `overdue.includes`
+ * marks it late.
  */
 export function openDeadlines(
   jobs: Job[], now: Date, doneStageKey: string
@@ -101,7 +131,8 @@ export function openDeadlines(
     const at = parseISO(d.at)
     if (!isValid(at)) continue
     if (isSameDay(at, now)) dueToday.push(d)
-    else if (isBefore(at, now)) overdue.push(d)
+    if (isOverdue(d, now, doneStageKey)) overdue.push(d)
   }
-  return { dueToday, overdue }
+  const byTime = (a: Deadline, b: Deadline) => parseISO(a.at).getTime() - parseISO(b.at).getTime()
+  return { dueToday: dueToday.sort(byTime), overdue: overdue.sort(byTime) }
 }
