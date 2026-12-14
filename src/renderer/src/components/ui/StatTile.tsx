@@ -51,6 +51,10 @@ export interface StatTileProps {
   coverageLabel?: string
   /** 'md' matches the old StatCard, 'sm' the old Money tile. */
   size?: 'sm' | 'md'
+  /** The number's own colour (a data or state colour); the card's ink when not given. */
+  valueClass?: string
+  /** More short lines under the value (Overview: the week's change, a warning). */
+  children?: React.ReactNode
 }
 
 /** The theme's accent; a tile may bring its own colour (a data colour). */
@@ -73,6 +77,8 @@ export function StatTile({
   coverage,
   coverageLabel,
   size = 'md',
+  valueClass = 'text-ink',
+  children,
 }: StatTileProps) {
   const tint = accent ?? ACCENT
   const missing = coverage?.missing ?? 0
@@ -101,7 +107,7 @@ export function StatTile({
       </div>
 
       <p
-        className={`font-bold text-ink leading-none tabular-nums ${
+        className={`font-bold ${valueClass} leading-none tabular-nums ${
           size === 'sm' ? 'text-2xl' : 'text-[32px]'
         }`}
       >
@@ -126,6 +132,8 @@ export function StatTile({
           )}
         </div>
       )}
+
+      {children}
 
       {/* Says what the number could not see. Never removed to tidy a card. */}
       {coverage && missing > 0 && (

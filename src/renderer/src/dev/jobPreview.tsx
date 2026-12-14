@@ -16,7 +16,8 @@
  * (saved with crowns taken off, "update the steps"), &invoiced=1 (on an invoice).
  * ?job=oneBar: a job made before bars, Metal bar on two items ("Make one bar", §10).
  * ?page=board: the Jobs page in the app's shell (the 2026 look, docs/design/2026-look):
- * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard).
+ * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard). ?page=overview: Overview
+ * in the shell on the same jobs. &pos=fullscreen: the job page as the app opens it, over the Jobs page.
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
@@ -64,9 +65,9 @@ const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { P
   import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
 const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
-const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }] = await Promise.all([
+const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }, { OverviewView }] = await Promise.all([
   import('../components/Sidebar'), import('../components/TopBar'), import('../components/Board/Board'),
-  import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'),
+  import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'), import('../components/Overview/OverviewView'),
 ])
 type Mode = 'board' | 'table' | 'free' | 'done'
 type Primary = 'job' | 'visit' | 'none'
@@ -121,6 +122,9 @@ createRoot(document.getElementById('root')!).render(
         <CaseListOfferProvider>
         {page === 'board'
           ? <JobsPage />
+          : page === 'overview'
+          // Overview (04) on the board's made-up jobs.
+          ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>
           : page === 'steptimes'
           // Reports -> Step times (sql/185), the owner's view of made-up rows.
           ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>

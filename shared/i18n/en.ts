@@ -2420,6 +2420,10 @@ export const en = {
   'jobPage.production': "Production",
   'jobPage.price': "Price and payment",
   'jobPage.back': "Back",
+  // Overview's card titles in sentence case (the 2026 look, docs/design/2026-look/04).
+  'overviewPage.jobStatus': "Job status",
+  'overviewPage.dueToday': "Due today",
+  'overviewPage.activity': "Recent activity",
   'jobsView.views': "Job views",
   'jobsView.board': "Board",
   'jobsView.done': "Done",

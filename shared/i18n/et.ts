@@ -2407,6 +2407,10 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'jobPage.production': "Tootmine",
   'jobPage.price': "Hind ja maksmine",
   'jobPage.back': "Tagasi",
+  // Overview's card titles in sentence case (the 2026 look, docs/design/2026-look/04).
+  'overviewPage.jobStatus': "Tööde seis",
+  'overviewPage.dueToday': "Täna tähtsad tööd",
+  'overviewPage.activity': "Viimased tegevused",
   'jobsView.views': "Tööde vaated",
   'jobsView.board': "Tahvel",
   'jobsView.done': "Valmis",

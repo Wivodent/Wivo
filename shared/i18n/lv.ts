@@ -3704,6 +3704,10 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'jobPage.production': "Izgatavošana",
   'jobPage.price': "Cena un apmaksa",
   'jobPage.back': "Atpakaļ",
+  // Overview's card titles in sentence case (the 2026 look, docs/design/2026-look/04).
+  'overviewPage.jobStatus': "Darbu statuss",
+  'overviewPage.dueToday': "Termiņš šodien",
+  'overviewPage.activity': "Pēdējās darbības",
   'jobsView.views': "Darbu skati",
   'jobsView.board': "Dēlis",
   'jobsView.done': "Gatavs",

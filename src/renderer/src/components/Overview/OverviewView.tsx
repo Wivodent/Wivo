@@ -21,6 +21,9 @@ import { useAuth } from '../../context/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { stageChipStyle } from '../../config/pipeline'
 import { DayTimeline } from './DayTimeline'
+import { PageHeader } from '../ui/PageHeader'
+import { StatTile } from '../ui/StatTile'
+import { StageDot } from '../ui/StageDot'
 import { periodMetrics, unitSplitLabel, teethSplitLabel } from '../../lib/periodMetrics'
 import { t, dateLocale } from '@/lib/i18n'
 
@@ -205,35 +208,24 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
   const name = displayName.split(/\s+/)[0]
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-      {/* ─── Greeting ─────────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          {/* page-ink, not ink: this sits on the page surface, which is navy
-              in Navy Cloud and light in Cloudy Navy — `ink` is the text colour
-              for the INSIDE of a card and is the opposite of what is needed
-              here in both dark themes. */}
-          <h1 className="text-xl font-bold text-page-ink">
-            {greeting(now.getHours())}{name ? `, ${name}` : ''}!
-          </h1>
-          <p className="text-sm text-page-muted first-letter:uppercase">
-            {format(now, t('overview.eEEEDMMMMYyyy'), { locale: dateLocale })}
-          </p>
-        </div>
-      </div>
+    <div className="flex-1 overflow-y-auto px-7 pt-6 pb-7 space-y-5">
+      {/* ─── Greeting: the page's header (the 2026 look, 04) ───────────────── */}
+      {/* page-ink inside PageHeader, not ink: this sits on the page surface. */}
+      <PageHeader
+        title={`${greeting(now.getHours())}${name ? `, ${name}` : ''}!`}
+        subtitle={<span className="block first-letter:uppercase">{format(now, t('overview.eEEEDMMMMYyyy'), { locale: dateLocale })}</span>}
+      />
 
       {/* ─── KPI row ──────────────────────────────────────────────────────── */}
-      <div className={`grid grid-cols-2 ${money ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-4`}>
+      <div className={`grid grid-cols-2 ${money ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-4`} data-overview-kpis>
         <Kpi
           label={t('overview.jobsTotal')} scope={scopeLabel}
           value={String(allTime.yksused)} icon={FileText}
-          tint="bg-blue-50 text-blue-500"
           note={unitSplitLabel(allTime)}
           delta={stats.totalDelta} deltaLabel={t('overview.comparedWithLastWeek')}
         />
         <Kpi
           label={t('overview.dueToday')} value={String(stats.dueToday.length)} icon={CalendarCheck}
-          tint="bg-amber-50 text-amber-500"
           note={
             stats.overdue.length > 0
               ? t('overview.overdueJobIsJobsAre', { stats, overdueCount: stats.overdue.length })
@@ -246,7 +238,6 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
         <Kpi
           label={t('overview.teethProduced')} scope={scopeLabel}
           value={String(allTime.hambad)} icon={Smile}
-          tint="bg-emerald-50 text-emerald-500"
           note={teethSplitLabel(allTime)}
           delta={stats.teethDelta} deltaLabel={t('overview.comparedWithLastWeek')}
         />
@@ -256,7 +247,7 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
         {money && <Kpi
           label={t('overview.outstanding')} scope={scopeLabel}
           value={`${stats.unpaidTotal.toFixed(2)} €`} icon={Euro}
-          tint="bg-rose-50 text-rose-500"
+          tint="rgb(var(--c-late-ink))"
           sub={t('overview.ofTotalValueReceived', { billedTotal: stats.billedTotal.toFixed(2), paidTotal: stats.paidTotal.toFixed(2) })}
           note={t('overview.paidPartlyUnpaid', { paidCount: stats.paidCount, partialCount: stats.partialCount, untouchedCount: stats.untouchedCount })}
           noteDanger={stats.untouchedCount + stats.partialCount > 0}
@@ -277,7 +268,7 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
 
       {/* ─── Three cards ──────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
-        <Panel title={t('overview.jOBSTATUS')} onMore={linkTo('board')} moreLabel={t('overview.seeAllJobs')}>
+        <Panel title={t('overviewPage.jobStatus')} onMore={linkTo('board')} moreLabel={t('overview.seeAllJobs')}>
           {loading ? (
             <p className="text-sm text-ink-muted">{t('overview.loading')}</p>
           ) : (
@@ -317,38 +308,35 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
           )}
         </Panel>
 
-        <Panel title={t('overview.dUETODAY')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
+        <Panel title={t('overviewPage.dueToday')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
           {stats.dueToday.length === 0 && stats.overdue.length === 0 ? (
             <p className="text-sm text-ink-muted">{t('overview.noJobsDueToday')}</p>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="divide-y divide-line">
               {[...stats.overdue, ...stats.dueToday].slice(0, 4).map(row => {
                 const j = row.job
                 const d = parseISO(row.at)
                 const late = stats.overdue.includes(row)
                 return (
                   <li key={row.key}>
+                    {/* A row of the 2026 look (04): who and the code, the step with its dot, the time. */}
                     <button
                       onClick={() => onJobClick(j, row.rev?.id)}
-                      className="w-full text-left flex items-start gap-2 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-1 transition-colors"
+                      className="w-full text-left flex items-center gap-3 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-1.5 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-ink truncate">{row.label}</p>
-                        <p className="text-[11px] text-ink-muted truncate">
-                          {j.patsient}{j.materjal && ` · ${j.materjal}`}
+                        <p className="text-[15px] font-semibold text-ink truncate">{row.label}</p>
+                        <p className="text-xs text-ink-muted truncate">
+                          {[j.job_code, j.patsient !== row.label ? j.patsient : null, j.materjal].filter(Boolean).join(' · ')}
                         </p>
                       </div>
-                      <div className="flex-shrink-0 text-right space-y-0.5">
-                        <span
-                          className="text-[10px] font-medium rounded-full px-1.5 py-0.5 inline-block"
-                          style={stageChipStyle(stageMap[row.status]?.hex ?? '#A8B4BE')}
-                        >
-                          {stageMap[row.status]?.label ?? row.status}
-                        </span>
-                        <p className={`text-[11px] font-semibold tabular-nums ${late ? 'text-red-600' : 'text-ink'}`}>
-                          {d && isValid(d) ? format(d, 'HH:mm') : '—'}
-                        </p>
-                      </div>
+                      <span className="flex min-w-0 max-w-[40%] items-center gap-1.5 text-[13px] font-semibold text-ink">
+                        <StageDot hex={stageMap[row.status]?.hex} />
+                        <span className="truncate">{stageMap[row.status]?.label ?? row.status}</span>
+                      </span>
+                      <span className={`w-12 flex-shrink-0 text-right text-sm font-bold tabular-nums ${late ? 'text-late-ink' : 'text-ink'}`}>
+                        {d && isValid(d) ? format(d, 'HH:mm') : '—'}
+                      </span>
                     </button>
                   </li>
                 )
@@ -357,24 +345,24 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
           )}
         </Panel>
 
-        <Panel title={t('overview.rECENTACTIVITY')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
+        <Panel title={t('overviewPage.activity')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
           {activity.length === 0 ? (
             <p className="text-sm text-ink-muted">{t('overview.noActivity')}</p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line">
               {activity.map(({ id, ts, text, icon: Icon, job }) => {
                 const d = ts ? parseISO(ts) : null
                 return (
                   <li key={id}>
                     <button
                       onClick={() => onJobClick(job)}
-                      className="w-full text-left flex items-center gap-2 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-1 transition-colors"
+                      className="w-full text-left flex items-center gap-3 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-2 transition-colors"
                     >
-                      <span className="w-6 h-6 rounded-full bg-bg-sidebar flex items-center justify-center flex-shrink-0">
-                        <Icon size={11} className="text-accent" />
+                      <span className="w-8 h-8 rounded-lg border border-line bg-bg-card flex items-center justify-center flex-shrink-0">
+                        <Icon size={14} className="text-accent" aria-hidden="true" />
                       </span>
-                      <span className="text-xs text-ink-soft truncate flex-1">{text}</span>
-                      <span className="text-[10px] text-ink-faint flex-shrink-0 tabular-nums">
+                      <span className="text-sm text-ink truncate flex-1">{text}</span>
+                      <span className="text-xs text-ink-muted flex-shrink-0 tabular-nums">
                         {d && isValid(d)
                           ? isSameDay(d, now) ? t('overview.todayHHMm', { format, d }) : format(d, 'dd.MM HH:mm')
                           : '—'}
@@ -389,7 +377,7 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
       </div>
 
       {/* ─── Bottom status bar ────────────────────────────────────────────── */}
-      <div className="card px-5 py-3.5 grid grid-cols-2 md:grid-cols-4 gap-4 divide-x divide-ink-faint/15">
+      <div className="card rounded-panel px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-4 divide-x divide-line">
         <Status
           icon={Cpu} label={t('overview.machines')}
           value={machines.length > 0
@@ -418,11 +406,16 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
 }
 
 // ─── Small building blocks ─────────────────────────────────────────────────
-function Kpi({ label, value, icon: Icon, tint, delta, deltaLabel, note, noteDanger, scope, sub }: {
+/**
+ * Overview's KPI: the shared tile (ui/StatTile, the 2026 look), with this
+ * page's own lines under the number: the week's change and a warning.
+ */
+function Kpi({ label, value, icon, tint, delta, deltaLabel, note, noteDanger, scope, sub }: {
   label: string
   value: string
   icon: LucideIcon
-  tint: string
+  /** The icon's colour (a CSS colour); the theme's accent when not given. */
+  tint?: string
   delta?: number
   deltaLabel?: string
   note?: string
@@ -435,45 +428,30 @@ function Kpi({ label, value, icon: Icon, tint, delta, deltaLabel, note, noteDang
   sub?: string
 }) {
   return (
-    <div className="card p-4">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-ink-muted">{label}</p>
-          {scope && (
-            <span className="inline-block mt-0.5 text-[10px] font-medium text-ink-faint bg-bg-sidebar rounded px-1.5 py-0.5">
-              {scope}
-            </span>
-          )}
-        </div>
-        <span className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${tint}`}>
-          <Icon size={15} />
-        </span>
-      </div>
-      <p className="text-2xl font-bold text-ink leading-none mt-1.5">{value}</p>
-      {sub && <p className="text-[11px] text-ink-faint mt-1">{sub}</p>}
+    <StatTile icon={icon} label={label} value={value} accent={tint} scope={scope} sub={sub}>
       {delta !== undefined && deltaLabel && (
-        <p className="flex items-center gap-1 text-[11px] mt-1.5">
+        <p className="flex items-center gap-1 text-[12px]">
           {delta === 0 ? (
-            <span className="text-ink-faint truncate">{t('overview.noChange')} {deltaLabel}</span>
+            <span className="text-ink-muted truncate">{t('overview.noChange')} {deltaLabel}</span>
           ) : (
             <>
               {delta > 0
-                ? <ArrowUp size={10} className="text-emerald-600 flex-shrink-0" />
-                : <ArrowDown size={10} className="text-red-500 flex-shrink-0" />}
-              <span className={`font-semibold ${delta > 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                ? <ArrowUp size={11} className="text-ok flex-shrink-0" aria-hidden="true" />
+                : <ArrowDown size={11} className="text-late-ink flex-shrink-0" aria-hidden="true" />}
+              <span className={`font-semibold ${delta > 0 ? 'text-ok' : 'text-late-ink'}`}>
                 {Math.abs(delta)}
               </span>
-              <span className="text-ink-faint truncate">{deltaLabel}</span>
+              <span className="text-ink-muted truncate">{deltaLabel}</span>
             </>
           )}
         </p>
       )}
       {note && (
-        <p className={`text-[11px] mt-1.5 ${noteDanger ? 'text-orange-600 font-medium' : 'text-ink-faint'}`}>
+        <p className={`text-[12px] ${noteDanger ? 'text-orange-700 font-medium' : 'text-ink-muted'}`}>
           {note}
         </p>
       )}
-    </div>
+    </StatTile>
   )
 }
 
@@ -484,18 +462,21 @@ function Panel({ title, children, onMore, moreLabel }: {
   moreLabel?: string
 }) {
   return (
-    <section className="card p-4 flex flex-col h-full">
-      <h3 className="text-xs font-semibold text-ink-muted uppercase tracking-wider mb-3">{title}</h3>
+    // A card of the 2026 look (04): the title in sentence case, its link on the right.
+    <section className="card rounded-panel px-6 py-5 flex flex-col h-full">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h3 className="text-[17px] font-bold text-ink">{title}</h3>
+        {onMore && (
+          <button
+            onClick={onMore}
+            className="flex items-center gap-1 text-[13px] font-semibold text-accent hover:gap-1.5 transition-all"
+          >
+            {moreLabel}
+            <ArrowRight size={13} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <div className="flex-1">{children}</div>
-      {onMore && (
-        <button
-          onClick={onMore}
-          className="mt-3 pt-2.5 border-t border-ink-faint/15 flex items-center justify-end gap-1 text-[11px] font-medium text-accent hover:gap-1.5 transition-all"
-        >
-          {moreLabel}
-          <ArrowRight size={11} />
-        </button>
-      )}
     </section>
   )
 }
@@ -507,9 +488,9 @@ function Status({ icon: Icon, label, value, sub }: {
     <div className="flex items-start gap-2.5 px-1 first:pl-0 min-w-0">
       <Icon size={16} className="text-ink-faint flex-shrink-0 mt-0.5" />
       <div className="min-w-0">
-        <p className="text-[10px] font-medium text-ink-muted uppercase tracking-wider">{label}</p>
-        <p className="text-xs font-semibold text-ink truncate" title={value}>{value}</p>
-        <p className="text-[10px] text-ink-faint truncate">{sub}</p>
+        <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.08em]">{label}</p>
+        <p className="text-sm font-semibold text-ink truncate" title={value}>{value}</p>
+        <p className="text-[11px] text-ink-muted truncate">{sub}</p>
       </div>
     </div>
   )

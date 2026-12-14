@@ -1270,6 +1270,10 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'jobPage.production': "Производство",
   'jobPage.price': "Цена и оплата",
   'jobPage.back': "Назад",
+  // Overview's card titles in sentence case (the 2026 look, docs/design/2026-look/04).
+  'overviewPage.jobStatus': "Статус работ",
+  'overviewPage.dueToday': "Срок сегодня",
+  'overviewPage.activity': "Последние действия",
   'jobsView.views': "Виды работ",
   'jobsView.board': "Доска",
   'jobsView.done': "Готово",

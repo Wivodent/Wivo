@@ -140,13 +140,14 @@ export function DayTimeline({
   const totalVisits = slots.filter(s => s.kind === 'visit').length
 
   return (
-    <section className="card p-5">
+    // A card of the 2026 look (04): its title in sentence case.
+    <section className="card rounded-panel px-6 py-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
+          <h2 className="text-[17px] font-bold text-ink">
             {isSameDay(day, now) ? t('overview.todaySPlan') : t('overview.dayPlan')} — {format(day, t('overview.dMMMMYyyy'), { locale: dateLocale })}
           </h2>
-          <p className="text-[11px] text-ink-faint mt-0.5">
+          <p className="text-[13px] text-ink-muted mt-0.5">
             {totalJobs === 0 && totalVisits === 0
               ? t('overview.noDueDatesOrVisitsOn')
               : [
@@ -156,7 +157,7 @@ export function DayTimeline({
           </p>
         </div>
         {onOpenCalendar && (
-          <button onClick={onOpenCalendar} className="btn-ghost text-xs border border-ink-faint/25">
+          <button onClick={onOpenCalendar} className="btn-secondary rounded-xl">
             {t('overview.openCalendar')}
           </button>
         )}
