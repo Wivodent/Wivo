@@ -26,3 +26,16 @@ export const PREVIEW_INVOICES = [
   inv('id1', 'draft:id1', 'Dr. Ozola', 'customer', '2026-12-10', null, 180, 'mustand'),
   inv('id2', 'draft:id2', 'Mari Tamm', 'patient', '2026-12-11', null, 960, 'mustand'),
 ]
+
+/** Payroll's made-up pay rules (?page=payroll, 08): per tooth, a design rate, a monthly salary; one person without rules. */
+const rate = (id: string, profile: string, kind: string, applies: string, amount: number) => ({
+  id, clinic_id: 'preview-clinic', profile_id: profile, kind, applies_to: applies, amount, work_type: null, priority: 0, additive: false, label: null,
+  option_key: null, pay_revisions: false, auto_hours: false, hours_per_day: null, work_days: '12345', active_from: '2026-01-01', active_to: null, note: null,
+  created_at: '2026-01-01T09:00:00Z', updated_at: '2026-01-01T09:00:00Z',
+})
+export const PREVIEW_RATES = [
+  rate('r1', 'p3', 'hammas', 'too', 35),
+  rate('r2', 'p1', 'hammas', 'disain', 25),
+  rate('r3', 'p2', 'hammas', 'too', 30),
+  rate('r4', 'p4', 'kuu', 'too', 1000),
+]

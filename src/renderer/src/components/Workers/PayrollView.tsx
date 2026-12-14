@@ -7,9 +7,12 @@
  */
 import { useMemo, useState } from 'react'
 import { StepIcon } from '../icons/StepIcon'
+import { PageHeader } from '../ui/PageHeader'
+import { StatTile } from '../ui/StatTile'
+import { Avatar } from '../ui/Avatar'
 import {
   Wallet, Plus, Trash2, Loader2, AlertTriangle, Clock, CheckCircle2,
-  ChevronDown, ChevronRight, Euro, Lock, Download
+  ChevronDown, ChevronRight, Euro, Lock, Download, Landmark, FileText
 } from 'lucide-react'
 import { format, startOfMonth, endOfMonth, addMonths, parseISO, isValid } from 'date-fns'
 import { t, lang as uiLang, dateLocale } from '@/lib/i18n'
@@ -483,25 +486,46 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const people = workers.map(w => ({ id: w.id, name: payName(w) }))
 
   return (
-    // No top padding on the scroller: the tab bar sticks to its very top.
-    <div className="flex-1 overflow-y-auto px-6 pb-6">
-      <div className="max-w-[1200px] mx-auto space-y-3">
-      <div className="pt-6">
-        <h1 className="text-2xl font-bold text-page-ink flex items-center gap-2">
-          <Wallet size={20} className="text-page-ink" aria-hidden="true" /> {t('workers.payroll')}
-        </h1>
-      </div>
-      {/* Three tabs (2.3.2): a segmented control that stays at the top while
-          the page scrolls. The strip behind it is the page's own colour, so
-          nothing shows through. */}
-      <div className="sticky top-0 z-30 -mx-6 px-6 py-3 bg-bg">
-        <div role="tablist" aria-label={t('workers.payroll')} className="segmented">
-          {(['people', 'rates', 'payouts'] as const).filter(k => k === 'people' || isOwner).map(k => (
-            <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>
-              {k === 'people' ? t('payrollTabs.people') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
-            </button>
-          ))}
-        </div>
+    // No top padding on the scroller: the header sticks to its very top.
+    <div className="flex-1 overflow-y-auto px-7 pb-7">
+      <div className="space-y-4">
+      {/* The 2026 look (08): the title, the three tabs (2.3.2) beside it and, on
+          People, the month. It stays at the top while the page scrolls, as the
+          tabs did; the strip behind it is the page's own colour, so nothing
+          shows through. */}
+      <div className="sticky top-0 z-30 -mx-7 px-7 pt-6 pb-3 bg-bg">
+        <PageHeader
+          title={t('workers.payroll')}
+          views={
+            <div role="tablist" aria-label={t('workers.payroll')} className="segmented">
+              {(['people', 'rates', 'payouts'] as const).filter(k => k === 'people' || isOwner).map(k => (
+                <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>
+                  {k === 'people' ? t('payrollTabs.people') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
+                </button>
+              ))}
+            </div>
+          }
+          actions={tab === 'people' ? (
+            <div className="flex items-center gap-1 rounded-xl border border-line bg-bg-card p-1 shadow-card" data-pay-month>
+              <button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('payrollTabs.previousMonth')}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-ink hover:bg-bg-sidebar">
+                <ChevronRight size={16} className="rotate-180" aria-hidden="true" />
+              </button>
+              <span className="min-w-[150px] text-center text-[15px] font-bold text-ink first-letter:uppercase">
+                {period.label}
+              </span>
+              <button
+                onClick={() => setMonthOffset(o => o + 1)}
+                disabled={monthOffset >= 0}
+                aria-label={t('payrollTabs.nextMonth')}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-ink hover:bg-bg-sidebar disabled:opacity-30"
+                title={monthOffset >= 0 ? t('workers.futureMonthsAreNotCalculated') : undefined}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          ) : undefined}
+        />
       </div>
 
       {tab === 'rates' && isOwner && (
@@ -518,26 +542,6 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       )}
 
       {tab === 'people' && (<>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1">
-          <button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('payrollTabs.previousMonth')}
-            className="p-2 rounded-lg text-page-ink hover:bg-white/10">
-            <ChevronRight size={14} className="rotate-180" />
-          </button>
-          <span className="text-base font-semibold text-page-ink min-w-[150px] text-center first-letter:uppercase">
-            {period.label}
-          </span>
-          <button
-            onClick={() => setMonthOffset(o => o + 1)}
-            disabled={monthOffset >= 0}
-            aria-label={t('payrollTabs.nextMonth')}
-            className="p-2 rounded-lg text-page-ink hover:bg-white/10 disabled:opacity-30"
-            title={monthOffset >= 0 ? t('workers.futureMonthsAreNotCalculated') : undefined}
-          >
-            <ChevronRight size={14} />
-          </button>
-        </div>
-      </div>
       <p className="text-sm text-page-muted max-w-3xl leading-relaxed">
         {t('workers.only')} <strong className="text-page-ink">{t('workers.done')}</strong> {t('workers.jobsWithAnAssignedTechnicianOr')}
       </p>
@@ -558,58 +562,31 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       )}
 
       {isOwner && (
-        <div className="card p-4 flex items-center gap-6 flex-wrap">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center">
-              <Euro size={16} className="text-accent" />
-            </div>
-            <div>
-              <p className="text-xs text-ink-muted">{t('workers.employeesGross', { label: period.label })}</p>
-              <p className="text-xl font-bold text-ink tabular-nums">{employeeGross.toFixed(2)} €</p>
-              {/* Only when somebody is on a net agreement. Otherwise it is a
-                  derived figure nobody asked for, sitting under one they did. */}
-              {hasNetWorkers && (
-                <p className="text-[10px] text-ink-faint tabular-nums">
-                  {t('workers.takeHome')} {employeeNet.toFixed(2)} €
+        <>
+          {/* The month's cost as the 2026 look's tiles (08). */}
+          <div className={`grid grid-cols-2 gap-4 ${contractorTotal > 0 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`} data-pay-tiles>
+            <StatTile icon={Euro} label={t('workers.employeesGross', { label: period.label })} value={employeeGross} money
+              /* Only when somebody is on a net agreement. Otherwise it is a
+                 derived figure nobody asked for, sitting under one they did. */
+              sub={hasNetWorkers ? `${t('workers.takeHome')} ${employeeNet.toFixed(2)} €` : undefined} />
+            {/* Only the payroll half carries employer taxes. */}
+            <StatTile icon={Landmark}
+              label={`${estonianTax || latvia ? t('workers.employerTaxes') : t('workers.employerContributions')} (${employerPct}%)`}
+              value={employerTax} money />
+            {contractorTotal > 0 && (
+              <StatTile icon={FileText} label={t('workers.invoicedCompanies')} value={contractorTotal} money sub={t('workers.noEmployerTaxesAdded')} />
+            )}
+            <StatTile icon={Wallet} label={t('workers.totalCostToClinic')} value={employeeGross + employerTax + contractorTotal} money>
+              {paidTotal > 0 && (
+                <p className="text-[12px] text-ok flex items-center gap-1">
+                  <Lock size={10} aria-hidden="true" /> {t('workers.inclPaidOut')} {paidTotal.toFixed(2)} €
                 </p>
               )}
-            </div>
-          </div>
-
-          {/* Only the payroll half carries employer taxes. */}
-          <div className="pl-6 border-l border-ink-faint/20">
-            <p className="text-xs text-ink-muted">
-              {estonianTax || latvia ? t('workers.employerTaxes') : t('workers.employerContributions')} ({employerPct}%)
-            </p>
-            <p className="text-base font-semibold text-ink tabular-nums">
-              {employerTax.toFixed(2)} €
-            </p>
-          </div>
-
-          {contractorTotal > 0 && (
-            <div className="pl-6 border-l border-ink-faint/20">
-              <p className="text-xs text-ink-muted">{t('workers.invoicedCompanies')}</p>
-              <p className="text-base font-semibold text-ink tabular-nums">
-                {contractorTotal.toFixed(2)} €
-              </p>
-              <p className="text-[10px] text-ink-faint">{t('workers.noEmployerTaxesAdded')}</p>
-            </div>
-          )}
-
-          <div className="pl-6 border-l border-ink-faint/20">
-            <p className="text-xs text-ink-muted">{t('workers.totalCostToClinic')}</p>
-            <p className="text-xl font-bold text-accent tabular-nums">
-              {(employeeGross + employerTax + contractorTotal).toFixed(2)} €
-            </p>
-            {paidTotal > 0 && (
-              <p className="text-[10px] text-emerald-600 flex items-center gap-1">
-                <Lock size={8} /> {t('workers.inclPaidOut')} {paidTotal.toFixed(2)} €
-              </p>
-            )}
+            </StatTile>
           </div>
 
           {!latvia && settings.tooandjaMaksudProtsent === 0 && employeeGross > 0 && (
-            <p className="text-[11px] text-orange-500 max-w-xs leading-relaxed">
+            <p className="text-sm rounded-xl border border-orange-200 bg-orange-50 text-orange-800 px-3 py-2 max-w-3xl leading-relaxed">
               {t('workers.theEmployerTaxRateIs0')}
             </p>
           )}
@@ -618,11 +595,11 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
               the toggle would look set and change nothing. Say so here rather
               than let the cost figure be quietly short by the tax wedge. */}
           {hasNetWorkers && settings.tulumaksProtsent === 0 && (
-            <p className="text-[11px] text-orange-500 max-w-xs leading-relaxed">
+            <p className="text-sm rounded-xl border border-orange-200 bg-orange-50 text-orange-800 px-3 py-2 max-w-3xl leading-relaxed">
               {t('workers.someoneSPayIsEnteredAs')}
             </p>
           )}
-        </div>
+        </>
       )}
 
       {archivedIds.length > 0 && (
@@ -713,23 +690,25 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           // The person's row is one card; opened, their topics follow as cards of
           // their own below it, never inside it (canvas PayrollNavy, 2.3.2).
           <div key={worker.id} className="space-y-3">
-            <div className="card overflow-hidden">
+            <div className={`card rounded-panel overflow-hidden ${open ? 'border-l-4 border-l-accent' : ''}`}>
             <button
               onClick={() => setOpenWorker(open ? null : worker.id)}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-bg-sidebar/60 transition-colors text-left"
+              aria-expanded={open}
+              className="w-full flex items-center gap-3 px-5 py-4 hover:bg-bg-sidebar/60 transition-colors text-left"
             >
-              {open ? <ChevronDown size={14} className="text-ink-faint" /> : <ChevronRight size={14} className="text-ink-faint" />}
+              <Avatar name={payName(worker)} size="sm" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
+                <p className="text-[15px] font-bold text-ink truncate flex items-center gap-1.5">
                   {payName(worker)}
                   {worker.role === 'owner' && <span className="text-[10px] text-ink-faint font-normal">{t('workers.owner')}</span>}
+                  {open ? <ChevronDown size={14} className="text-ink-muted" aria-hidden="true" /> : <ChevronRight size={14} className="text-ink-muted" aria-hidden="true" />}
                   {worker.toosuhe === 'ettevote' && (
                     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">
                       {t('workers.invoices')}
                     </span>
                   )}
                 </p>
-                <p className="text-[11px] text-ink-faint">
+                <p className="text-[12px] text-ink-muted">
                   {workerRates.length === 0
                     ? t('workers.noPayRulesSet')
                     : t('workers.unpaidAssignedDoneRuleRulesLine', { workerRates, lines, assignedDone, workerRatesCount: workerRates.length, linesCount: lines.length })}
