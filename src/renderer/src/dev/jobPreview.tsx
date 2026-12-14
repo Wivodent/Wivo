@@ -19,12 +19,15 @@
  * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard). ?page=overview: Overview
  * in the shell on the same jobs. ?page=calendar: the calendar (dev/previewCalendar), &cal=visits-week
  * (05, the default), visits-month, combined or jobs. ?page=patients: Patients (dev/previewPatients). &pos=fullscreen: the job page as the app opens it, over the Jobs page.
+ * ?page=phone: the phone app (mobile/MobileApp) as wivo.dentiks.lv shows it, &at= its path (/, /job/<id>,
+ * /settings, /orders, /new); the job is the made-up job above. ?page=login: the sign-in screen, shared
+ * by the desktop and the phone (&phone=1 as the phone shows it).
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
  */
-import { installPreviewFetch, PREVIEW_JOB_ID, PREVIEW_DEVICE_ID } from './previewFetch'
+import { installPreviewFetch, PREVIEW_JOB_ID, PREVIEW_DEVICE_ID, PREVIEW_PHONE_JOB_ID } from './previewFetch'
 import { EDIT_JOBS, type EditJobKind } from './previewEditJobs'
 import '../styles/index.css'
 
@@ -78,6 +81,14 @@ const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.a
 const [{ PayrollView }, { StockView }, { OrdersView }] = await Promise.all([
   import('../components/Workers/PayrollView'), import('../components/Stock/StockView'), import('../components/Network/OrdersView'),
 ])
+// The phone app and the sign-in screen: the phone's own class on <html> (mobile/main.tsx), and its path.
+const phone = q.get('page') === 'phone' || (q.get('page') === 'login' && q.get('phone') === '1')
+if (phone) document.documentElement.classList.add('mobile')
+if (q.get('page') === 'phone') {
+  const at = (q.get('at') ?? '/').replace('/job', `/job/${PREVIEW_PHONE_JOB_ID}`).replace(/\/+$/, '') || '/'
+  history.replaceState(null, '', at + location.search)
+}
+const [{ MobileApp }, { LoginPage }] = await Promise.all([import('../mobile/MobileApp'), import('../components/Auth/LoginPage')])
 type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
 /** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
 function CalendarPage() {
@@ -146,6 +157,10 @@ createRoot(document.getElementById('root')!).render(
         <CaseListOfferProvider>
         {page === 'board'
           ? <JobsPage />
+          : page === 'phone'
+          ? <MobileApp />
+          : page === 'login'
+          ? <LoginPage />
           : page === 'calendar'
           ? <CalendarPage />
           : page === 'patients'

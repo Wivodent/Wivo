@@ -75,6 +75,16 @@ const SHOTS = [
     ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p3-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
     { name: `p3-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
   ]),
+  // Narrow (before 2.6.0): the desktop pages at 1024 and 768 (a narrow window, or a large text size: the window
+  // is at least 1024 wide, 640 of the app's own pixels at 160 %), the phone app at 390, its Home also as a tablet.
+  ...[['board', '?page=board'], ['free', '?page=board&mode=free'], ['job', '?job=flow&pos=fullscreen'], ['calendar', '?page=calendar'],
+    ['patients', '?page=patients'], ['payroll', '?page=payroll'], ['orders', '?page=orders'], ['settings', '?page=settings&shell=1'], ['login', '?page=login']]
+    .flatMap(([name, q]) => [[1024, 768], [768, 1000]].map(size => ({ name: `nw-${name}-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP }))),
+  ...[['home', '/'], ['job', '/job&job=flow'], ['settings', '/settings'], ['orders', '/orders'], ['new', '/new']].map(([name, at]) =>
+    ({ name: `nw-phone-${name}-390`, query: `?page=phone&at=${at}&theme=wivo`, steps: [], size: [390, 844], mobile: true })),
+  { name: 'nw-phone-login-390', query: '?page=login&phone=1&theme=wivo', steps: [], size: [390, 844], mobile: true },
+  { name: 'nw-phone-home-contrast-390', query: '?page=phone&at=/&theme=contrast', steps: [], size: [390, 844], mobile: true },
+  ...[[768, 1024], [1024, 768]].map(size => ({ name: `nw-phone-home-${size[0]}`, query: '?page=phone&at=/&theme=wivo', steps: [], size, mobile: true })),
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

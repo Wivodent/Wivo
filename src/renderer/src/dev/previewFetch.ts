@@ -8,7 +8,7 @@
  */
 import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } from './previewEditJobs'
 import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
-import { BOARD_FREE_STEPS } from './previewBoard'
+import { BOARD_FREE_STEPS, BOARD_JOBS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
 import { PREVIEW_PATIENTS } from './previewPatients'
 import { PREVIEW_INVOICES, PREVIEW_RATES, PREVIEW_STOCK, PREVIEW_PRODUCTS } from './previewMoney'
@@ -18,6 +18,8 @@ const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
 
 export const PREVIEW_JOB_ID = 'job-tf-001'
+/** ?page=phone: the phone app opens a job by a real id (mobile/route), so the made-up job has one there too. */
+export const PREVIEW_PHONE_JOB_ID = '7d3e9a10-4b2c-4f6e-9a1d-2c3b4a5d6e7f'
 /** The preview's own installation (Settings -> Devices marks it "This device"). */
 export const PREVIEW_DEVICE_ID = '6f1c2a9e-5b7d-4e2a-9c1f-0a1b2c3d4e5f'
 const ORDER_ID = 'order-tf-001'
@@ -59,8 +61,8 @@ const TAKE_POLISH = {
 const takeRows = (rows: Record<string, unknown>[]) => !TAKE ? rows : [
   ...rows.map(r => ({ ...r, ...TAKE_STAGES.find(x => x.id === r.id) })).flatMap(r => (r.id === 'st-4' ? [r, { ...TAKE_POLISH, due_at: null, due_manual: false }] : [r])),
 ]
-/** ?page=board: the Jobs page's made-up free steps (dev/previewBoard). */
-const BOARD = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('page') === 'board'
+/** ?page=board, and the phone's Home (?page=phone): the Jobs page's made-up free steps (dev/previewBoard). */
+const BOARD = typeof location === 'undefined' ? false : ['board', 'phone'].includes(new URLSearchParams(location.search).get('page') ?? '')
 const FREE_STEPS = BOARD ? BOARD_FREE_STEPS : !TAKE ? [] : [
   { stage_id: 'st-3', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', teeth: 1, ready: true, my_pay: '40.00', requested_by: null, to_answer: false, stage_position: 2, item_ids: ['it-f1'] },
   { stage_id: 'st-3b', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: 'preview-user', to_answer: false, stage_position: 3, item_ids: ['it-f1'] },
@@ -71,16 +73,20 @@ const PATIENTS_PAGE = typeof location === 'undefined' ? false : new URLSearchPar
 
 /** The page shown (?page=): its own made-up rows. */
 const PAGE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('page')
+/** Orders, on the desktop (?page=orders) or the phone (?page=phone&at=/orders). */
+const ORDERS = PAGE === 'orders' || (PAGE === 'phone' && (new URLSearchParams(location.search).get('at') ?? '').startsWith('/orders'))
 
 /** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
 const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
 
 const ROWS: Record<string, Record<string, unknown>[]> = {
   // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
-  jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) })] as unknown as Record<string, unknown>[],
+  jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) }),
+    // ?page=phone: the board's jobs for Home.
+    ...(PAGE === 'phone' ? BOARD_JOBS : [])] as unknown as Record<string, unknown>[],
   // ?page=orders: made-up orders and clients (dev/previewOrders).
-  client_order: PAGE === 'orders' ? PREVIEW_ORDERS : [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
-  network_client: PAGE === 'orders' ? PREVIEW_CLIENTS : [
+  client_order: ORDERS ? PREVIEW_ORDERS : [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
+  network_client: ORDERS ? PREVIEW_CLIENTS : [
     { id: 'client-oz', display_name: 'Dr. Ilze Ozola', company_name: 'Ozola Dental', state: 'confirmed', requested_at: day(-30) },
     { id: 'client-new', display_name: 'Dr. Anna Lepp', company_name: null, state: 'requested', requested_at: day(6) },
     { id: 'client-new2', display_name: 'Lab Nord', company_name: 'Lab Nord', state: 'requested', requested_at: day(6) },
@@ -184,10 +190,19 @@ function previewStepDurations(): Record<string, unknown>[] {
   return out
 }
 
+/** ?page=phone: the job its real id stands for (&job=<kind>, dev/previewEditJobs; else the job page's job). */
+const PHONE_JOB = (() => {
+  const kind = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('job')
+  return kind && kind in EDIT_JOBS ? EDIT_JOBS[kind as keyof typeof EDIT_JOBS].id : PREVIEW_JOB_ID
+})()
+
 function rowsFor(table: string, params: URLSearchParams): Record<string, unknown>[] {
   let rows = ROWS[table] ?? []
-  for (const [col, v] of params) {
+  for (const [col, raw] of params) {
+    const v = raw.split(PREVIEW_PHONE_JOB_ID).join(PHONE_JOB)
     if (['select', 'order', 'limit', 'offset', 'or', 'and'].includes(col)) continue
+    // A filter on an embedded table (job_stage.pay_role) narrows the embedded rows, never the rows themselves.
+    if (col.includes('.')) continue
     if (v.startsWith('eq.')) rows = rows.filter(r => String(r[col]) === v.slice(3))
     else if (v.startsWith('in.(')) { const set = new Set(v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, ''))); rows = rows.filter(r => set.has(String(r[col]))) }
     else if (v === 'not.is.null') rows = rows.filter(r => r[col] != null)
