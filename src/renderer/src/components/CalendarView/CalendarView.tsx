@@ -430,7 +430,8 @@ export function CalendarView({
           {/* ─── Continuous scrollable calendar grid ──────────────────────── */}
           {!weekMode && (
           <div className="pr-5 flex-1 min-h-0 flex flex-col">
-          <div className="rounded-xl overflow-hidden bg-ink-faint/10 p-[3px] flex flex-col flex-1 min-h-0">
+          {/* The month in a rounded frame of the column colour (the 2026 look), its days white on it. */}
+          <div className="rounded-panel overflow-hidden bg-column p-1 flex flex-col flex-1 min-h-0">
             {/* Sticky weekday headers. The filter lives in the Monday cell as a
                 popover rather than in its own row — a permanent filter bar cost
                 ~44px of calendar height to show three buttons that are idle most

@@ -171,6 +171,16 @@
 }
 
 /* Wivo's sidebar: navy, white text, the chosen item aqua with navy text. */
+/* A secondary button on the page in Wivo (the 2026 look, 03 and 05): white,
+   with the chips' edge (#8a8478, 3:1 on the page) and the page's ink. */
+:root[data-theme='wivo'] .btn-on-page {
+  background-color: rgb(var(--c-bg-card));
+  border-color: rgb(var(--c-control-edge));
+}
+:root[data-theme='wivo'] .btn-on-page:hover {
+  background-color: rgb(var(--c-column));
+}
+
 :root[data-theme='wivo'] .app-sidebar {
   --c-nav: 255 255 255;          /* 14.7:1 on #1e2452 */
   --c-nav-muted: 158 164 204;    /* #9ea4cc, the group names: 6.5:1 on #1a1f47 */

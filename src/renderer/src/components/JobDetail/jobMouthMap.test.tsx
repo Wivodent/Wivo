@@ -60,8 +60,11 @@ describe('Mouth map on the job page', () => {
     expect(html).toContain(`class="${MOUTH_MAP_BUTTON}"`)
     expect(MOUTH_MAP_BUTTON.split(' ')).toContain('btn-on-page')
     const css = readFileSync(join(__dirname, '../../styles/index.css'), 'utf8')
-    const rule = css.match(/\.btn-on-page \{([^}]*)\}/)?.[1] ?? ''
+    const rule = css.match(/\n\s*\.btn-on-page \{([^}]*)\}/)?.[1] ?? ''
     for (const c of ['text-page-ink', 'bg-page-ink/[0.06]', 'border', 'border-page-ink/70']) expect(rule).toContain(c)
+    // Wivo's own: white, with the chips' edge (3:1 on the page, freeStepsContrast.test.ts).
+    const wivo = css.match(/:root\[data-theme='wivo'\] \.btn-on-page \{([^}]*)\}/)?.[1] ?? ''
+    expect(wivo).toMatch(/border-color:\s*rgb\(var\(--c-control-edge\)\)/)
     expect(MOUTH_MAP_BUTTON).not.toMatch(/text-ink-muted|#[0-9a-f]{3,6}/i)
   })
 })

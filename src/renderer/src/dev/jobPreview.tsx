@@ -17,7 +17,8 @@
  * ?job=oneBar: a job made before bars, Metal bar on two items ("Make one bar", §10).
  * ?page=board: the Jobs page in the app's shell (the 2026 look, docs/design/2026-look):
  * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard). ?page=overview: Overview
- * in the shell on the same jobs. &pos=fullscreen: the job page as the app opens it, over the Jobs page.
+ * in the shell on the same jobs. ?page=calendar: the calendar (dev/previewCalendar), &cal=visits-week
+ * (05, the default), visits-month, combined or jobs. &pos=fullscreen: the job page as the app opens it, over the Jobs page.
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
@@ -65,10 +66,26 @@ const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { P
   import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
 const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
-const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }, { OverviewView }] = await Promise.all([
+const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }, { OverviewView }, { CalendarView }, { CalendarTopControls }] = await Promise.all([
   import('../components/Sidebar'), import('../components/TopBar'), import('../components/Board/Board'),
   import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'), import('../components/Overview/OverviewView'),
+  import('../components/CalendarView/CalendarView'), import('../components/CalendarView/CalendarTopControls'),
 ])
+type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
+/** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
+function CalendarPage() {
+  const start = q.get('cal') ?? 'visits-week'
+  const [mode, setMode] = useState<CalMode>(start.startsWith('visits') ? 'visiidid' : start === 'jobs' ? 'tood' : 'kombineeritud')
+  const [scale, setScale] = useState<'kuu' | 'nadal'>(start === 'visits-week' ? 'nadal' : 'kuu')
+  return (
+    <Shell view="calendar" primary="visit">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <CalendarTopControls mode={mode} onModeChange={setMode} scale={scale} onScaleChange={setScale} onToday={() => {}} />
+        <CalendarView jobs={BOARD_JOBS} onJobClick={() => {}} onRevisionClick={() => {}} mode={mode} scale={scale} todaySignal={0} />
+      </div>
+    </Shell>
+  )
+}
 type Mode = 'board' | 'table' | 'free' | 'done'
 type Primary = 'job' | 'visit' | 'none'
 /** The app's shell as App.tsx lays it out: the sidebar, the top bar with the page's own button, the page. */
@@ -122,6 +139,8 @@ createRoot(document.getElementById('root')!).render(
         <CaseListOfferProvider>
         {page === 'board'
           ? <JobsPage />
+          : page === 'calendar'
+          ? <CalendarPage />
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>

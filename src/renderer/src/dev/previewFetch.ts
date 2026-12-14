@@ -9,6 +9,7 @@
 import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } from './previewEditJobs'
 import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 import { BOARD_FREE_STEPS } from './previewBoard'
+import { CALENDAR_VISITS } from './previewCalendar'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -101,6 +102,8 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
     lines: [{ id: 'il-1', invoice_id: 'inv-41', job_id: 'job-framework', revision_id: null, description: 'Titanium bar · teeth 15–11', unit_price: 720, qty: 1 }],
   }] : [],
   patients: [],
+  // ?page=calendar: this week's made-up visits (dev/previewCalendar).
+  visits: CALENDAR_VISITS,
   customers: [{ id: 'cust-oz', nimi: 'Ozola Dental' }],
   // Settings -> Devices (sql/169): made up, newest seen first; d-reception is "This device" (dev/jobPreview).
   app_device_seen: [

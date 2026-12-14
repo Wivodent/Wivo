@@ -552,15 +552,6 @@ function AppContent() {
             : undefined}
           onImportDone={() => queryClient.invalidateQueries({ queryKey: ['jobs'] })}
           primary={topBarPrimary}
-          centerSlot={view === 'calendar' ? (
-            <CalendarTopControls
-              mode={calendarMode}
-              onModeChange={setCalendarMode}
-              scale={calendarScale}
-              onScaleChange={setCalendarScale}
-              onToday={() => setTodaySignal(n => n + 1)}
-            />
-          ) : undefined}
         />
 
         <LicenseBanner onOpenSettings={() => { setSettingsAt(a => ({ group: 'litsents', n: a.n + 1 })); setView('settings') }} />
@@ -640,6 +631,15 @@ function AppContent() {
             </div>
           )}
           {view === 'calendar' && (
+            <div className="flex min-h-0 flex-1 flex-col">
+            {/* The calendar's header (the 2026 look, 05): its views and Today, above the calendar. */}
+            <CalendarTopControls
+              mode={calendarMode}
+              onModeChange={setCalendarMode}
+              scale={calendarScale}
+              onScaleChange={setCalendarScale}
+              onToday={() => setTodaySignal(n => n + 1)}
+            />
             <CalendarView
               jobs={searchedJobs}
               onJobClick={openBottom}
@@ -651,6 +651,7 @@ function AppContent() {
               todaySignal={todaySignal}
               newVisitSignal={newVisitSignal}
             />
+            </div>
           )}
           {view === 'patients' && settings.kliinilineRezhiim && (
             <PatientsView

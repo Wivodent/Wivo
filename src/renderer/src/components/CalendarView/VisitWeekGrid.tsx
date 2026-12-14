@@ -204,29 +204,30 @@ export function VisitWeekGrid({
   }
 
   return (
-    <section className="card overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-ink-faint/15">
-        <h2 className="text-xs font-semibold text-ink-muted uppercase tracking-wider">
+    // The 2026 look (05): the week in a white card, its dates in large type.
+    <section className="card rounded-panel overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-line">
+        <h2 className="text-[17px] font-bold text-ink">
           {format(weekStart, t('calendarView.dMMM'), { locale: dateLocale })} – {format(addDays(weekStart, 6), t('calendarView.dMMMYyyy'), { locale: dateLocale })}
         </h2>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           <button
             onClick={() => { scrollSource.current = 'button'; onWeekChange(addWeeks(weekStart, -1)) }}
-            className="btn-ghost p-1.5" title={t('calendarView.previousWeek')}
+            className="btn-secondary h-9 w-9 justify-center rounded-xl p-0" title={t('calendarView.previousWeek')} aria-label={t('calendarView.previousWeek')}
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={16} />
           </button>
           <button
             onClick={() => { scrollSource.current = 'button'; onWeekChange(startOfWeek(new Date(), { weekStartsOn: 1 })) }}
-            className="btn-ghost text-xs"
+            className="btn-secondary h-9 rounded-xl"
           >
             {t('calendarView.thisWeek')}
           </button>
           <button
             onClick={() => { scrollSource.current = 'button'; onWeekChange(addWeeks(weekStart, 1)) }}
-            className="btn-ghost p-1.5" title={t('calendarView.nextWeek')}
+            className="btn-secondary h-9 w-9 justify-center rounded-xl p-0" title={t('calendarView.nextWeek')} aria-label={t('calendarView.nextWeek')}
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={16} />
           </button>
         </div>
       </div>
@@ -242,7 +243,7 @@ export function VisitWeekGrid({
               {hours.map(h => (
                 <span
                   key={h}
-                  className="absolute right-1.5 -translate-y-1/2 text-[10px] text-ink-faint tabular-nums"
+                  className="absolute right-1.5 -translate-y-1/2 text-[11px] text-ink-muted tabular-nums"
                   style={{ top: yFor(h * 60) }}
                 >
                   {String(h).padStart(2, '0')}:00
@@ -283,13 +284,15 @@ export function VisitWeekGrid({
                             isSel ? 'bg-accent/10' : 'hover:bg-bg-sidebar/60'
                           }`}
                         >
-                          <p className="text-[10px] text-ink-muted first-letter:uppercase truncate">
+                          {/* The weekday in small capitals, the day large; today's in a pill (the 2026 look, 05). */}
+                          <p className={`text-[11px] font-semibold uppercase tracking-[0.08em] truncate ${isToday(day) ? 'text-accent-dark' : 'text-ink-muted'}`}>
                             {format(day, 'EEEEEE', { locale: dateLocale })}
                           </p>
-                          <p className={`text-sm font-semibold tabular-nums ${
-                            isToday(day) ? 'text-accent' : 'text-ink'
-                          }`}>
-                            {format(day, 'd')}<span className="text-ink-muted font-normal">.{format(day, 'MM')}</span>
+                          <p className="tabular-nums">
+                            <span className={`inline-block rounded-lg px-1.5 text-lg font-bold leading-7 ${isToday(day) ? 'bg-accent text-white' : 'text-ink'}`}>
+                              {format(day, 'd')}
+                            </span>
+                            <span className="text-xs text-ink-muted font-normal">.{format(day, 'MM')}</span>
                           </p>
                         </button>
                       )
@@ -430,7 +433,7 @@ export function VisitWeekGrid({
                       onClick={e => { e.stopPropagation(); onVisitOpen(v) }}
                       onDoubleClick={e => { e.stopPropagation(); onVisitOpen(v) }}
                       title={`${format(parseISO(v.algus), 'HH:mm')} · ${v.patsient}${v.tyyp ? ` · ${v.tyyp}` : ''}${v.arst ? ` · ${v.arst}` : ''} · ${v.kestus_min} min · ${VISIT_STATUS_LABEL[v.staatus]}`}
-                      className={`absolute rounded-md border-l-[3px] px-1.5 py-0.5 text-left overflow-hidden z-10 cursor-grab active:cursor-grabbing hover:z-40 hover:shadow-card transition-shadow ${
+                      className={`absolute rounded-lg border-l-[3px] px-2 py-1 text-left overflow-hidden z-10 cursor-grab active:cursor-grabbing hover:z-40 hover:shadow-card transition-shadow ${
                         cancelled ? 'line-through opacity-70' : ''
                       }`}
                       style={{
@@ -442,14 +445,16 @@ export function VisitWeekGrid({
                         borderLeftColor: statusHex
                       }}
                     >
-                      <p className="flex items-center gap-1 text-[10px] font-semibold text-ink tabular-nums truncate">
-                        <Clock size={8} className="flex-shrink-0" />
-                        {format(parseISO(v.algus), 'HH:mm')}
+                      {/* The time and the type in the type's colour (mixed with the ink, so it reads on its tint), the patient in bold. */}
+                      <p className="flex items-center gap-1 text-[11px] font-semibold tabular-nums truncate"
+                        style={{ color: `color-mix(in srgb, ${hex} 55%, rgb(var(--c-ink)))` }}>
+                        <Clock size={9} className="flex-shrink-0" aria-hidden="true" />
+                        {format(parseISO(v.algus), 'HH:mm')}{v.tyyp ? ` · ${v.tyyp}` : ''}
                       </p>
-                      <p className="text-[10px] text-ink-soft truncate">{v.patsient}</p>
+                      <p className="text-[12.5px] font-bold text-ink truncate">{v.patsient}</p>
                       {height > 44 && v.arst?.trim() && (
-                        <p className="flex items-center gap-1 text-[9px] text-ink-muted truncate">
-                          <Stethoscope size={8} className="flex-shrink-0" />
+                        <p className="flex items-center gap-1 text-[11px] text-ink-muted truncate">
+                          <Stethoscope size={9} className="flex-shrink-0" aria-hidden="true" />
                           {v.arst}
                         </p>
                       )}

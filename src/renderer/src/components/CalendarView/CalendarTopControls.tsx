@@ -1,13 +1,16 @@
 /**
- * The calendar's own controls, rendered into the TopBar.
+ * The calendar's own controls: its page header (the 2026 look,
+ * docs/design/2026-look/05). The title, then the views as segmented controls
+ * (Jobs · Visits · Combined, and Month · Week for visits) and Today.
  *
- * They used to sit in a full-width header row above the grid, which cost ~52px
- * of calendar height to show four buttons and a month label the scrolling strip
- * already labels inline. The top bar had empty space in the middle; the grid did
- * not have any to spare.
+ * They sat in the top bar's middle until the 2026 look; the top bar is now the
+ * search and the page's own button on every page, so they moved back above the
+ * calendar, in a header as every page has.
  */
 import type { CalendarMode, CalendarScale } from './CalendarView'
 import { useSettings } from '../../stores/useSettings'
+import { PageHeader } from '../ui/PageHeader'
+import { Segmented } from '../ui/Segmented'
 import { t } from '@/lib/i18n'
 
 interface CalendarTopControlsProps {
@@ -22,59 +25,32 @@ export function CalendarTopControls({
   mode, onModeChange, scale, onScaleChange, onToday,
 }: CalendarTopControlsProps) {
   const { settings } = useSettings()
+  // Visits are appointment booking — a practice's front desk. Deadlines are
+  // the lab's. Each half appears only in a mode that has it, and
+  // 'kombineeritud' only in WivoX where both actually exist.
+  const modes = ([
+    { key: 'tood', label: t('calendarView.jobs'), clinical: false, lab: true },
+    { key: 'visiidid', label: t('calendarView.visits'), clinical: true, lab: false },
+    { key: 'kombineeritud', label: t('calendarView.combined'), clinical: true, lab: true },
+  ] as const)
+    .filter(o => !o.clinical || settings.kliinilineRezhiim)
+    .filter(o => !o.lab || settings.laboriRezhiim)
+    .map(({ key, label }) => ({ key, label }))
   return (
-    <>
-      <div className="flex items-center gap-1 bg-page-ink/[0.08] rounded-xl p-1 flex-shrink-0">
-        {/* Visits are appointment booking — a practice's front desk. Deadlines
-            are the lab's. Each half appears only in a mode that has it, and
-            'kombineeritud' only in WivoX where both actually exist. */}
-        {([
-          { key: 'tood', label: t('calendarView.jobs'), clinical: false, lab: true },
-          { key: 'visiidid', label: t('calendarView.visits'), clinical: true, lab: false },
-          { key: 'kombineeritud', label: t('calendarView.combined'), clinical: true, lab: true },
-        ] as const)
-          .filter(o => !o.clinical || settings.kliinilineRezhiim)
-          .filter(o => !o.lab || settings.laboriRezhiim)
-          .map(({ key, label }) => (
-          <button
-            key={key}
-            onClick={() => onModeChange(key)}
-            className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-              mode === key ? 'bg-accent text-white' : 'text-page-ink hover:bg-page-ink/[0.06]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+    <PageHeader title={t('sidebar.calendar')} className="px-7 pt-6 pb-4" views={
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented items={modes} value={mode} onChange={onModeChange} label={t('sidebar.calendar')} />
+        {/* Month vs week only exists in Visiidid — the week grid is a visit
+            schedule, and the combined view already answers "who is coming today". */}
+        {mode === 'visiidid' && (
+          <Segmented
+            items={[{ key: 'kuu', label: t('calendarView.month') }, { key: 'nadal', label: t('calendarView.week') }] as const}
+            value={scale} onChange={onScaleChange} label={t('calendarView.visits')} />
+        )}
+        <button type="button" onClick={onToday} className="btn-on-page h-11 rounded-xl px-4">
+          {t('calendarView.today')}
+        </button>
       </div>
-
-      {/* Month vs week only exists in Visiidid — the week grid is a visit
-          schedule, and the combined view already answers "who is coming today". */}
-      {mode === 'visiidid' && (
-        <div className="flex items-center gap-1 bg-page-ink/[0.08] rounded-xl p-1 flex-shrink-0">
-          {([
-            { key: 'kuu', label: t('calendarView.month') },
-            { key: 'nadal', label: t('calendarView.week') },
-          ] as const).map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => onScaleChange(key)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                scale === key ? 'bg-bg-card text-ink shadow-card' : 'text-page-ink hover:bg-page-ink/[0.06]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <button
-        onClick={onToday}
-        className="text-page-ink hover:bg-page-ink/[0.06] font-medium px-3 py-1.5 rounded-lg transition-colors text-sm border border-page-ink/30 flex-shrink-0"
-      >
-        {t('calendarView.today')}
-      </button>
-    </>
+    } />
   )
 }
