@@ -96,7 +96,7 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
     const R = 20
     const C = 2 * Math.PI * R
     return (
-      <section className="card flex flex-wrap items-center gap-4 p-4" aria-label={t('setup.title')} data-setup-ring>
+      <section className="card rounded-panel flex flex-wrap items-center gap-4 px-5 py-4" aria-label={t('setup.title')} data-setup-ring>
         <svg width="52" height="52" viewBox="0 0 52 52" role="img" aria-label={t('setup.progress', { done: doneCount, total: counted.length })}>
           <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" className="stroke-bg-sidebar" />
           <circle cx="26" cy="26" r={R} fill="none" strokeWidth="6" strokeLinecap="round" className="stroke-accent"

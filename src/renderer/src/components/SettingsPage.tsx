@@ -1474,7 +1474,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
 
   return (
     <div ref={scroller} className="flex-1 overflow-y-auto">
-      <div className="px-6 py-6 space-y-5">
+      <div className="px-7 pt-6 pb-7 space-y-5">
         {/* docs/design setup-and-settings.html: Settings opens on its home page
             of tiles; a group has a way back instead of a side menu. */}
         {activeGroup === 'home' ? (
@@ -1485,11 +1485,11 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             <button
               type="button"
               onClick={() => setGroup('home')}
-              className="min-h-[44px] px-3 -ml-3 rounded-xl text-base font-semibold text-page-ink hover:underline flex items-center gap-1"
+              className="btn-on-page h-11 rounded-xl pl-2.5 pr-4 flex items-center gap-1"
             >
               <ChevronLeft size={18} /> {t('settingsPage.settings')}
             </button>
-            <h1 className="text-2xl font-bold text-page-ink">{groupLabel(activeGroup)}</h1>
+            <h1 className="text-[32px] font-extrabold leading-tight tracking-tight text-page-ink">{groupLabel(activeGroup)}</h1>
           </div>
         )}
 
@@ -1505,7 +1505,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               the clinic, which is the exact per-machine drift this page moved to
               the database to end. The RLS policy is the real enforcement. */}
           <div
-            className={`settings-cards grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start [&>section]:card ${
+            className={`settings-cards grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start [&>section]:card [&>section]:rounded-panel ${
               isClinicGroup && !canEditClinic ? 'pointer-events-none opacity-60 select-none' : ''
             }`}
           >

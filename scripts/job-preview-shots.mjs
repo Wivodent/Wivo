@@ -75,6 +75,8 @@ const SHOTS = [
     ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p3-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
     { name: `p3-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
   ]),
+  // A settings group: the way back and the group's title.
+  { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.
   ...['combined', 'visits-month'].map(cal => ({ name: `p2-calendar-${cal}-wivo-1280`, query: `?page=calendar&cal=${cal}&theme=wivo`, steps: [], size: [1280, 800] })),
   { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
