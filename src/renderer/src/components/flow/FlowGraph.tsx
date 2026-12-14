@@ -16,7 +16,10 @@
  * (a small link between them); a shared node offers "Split".
  *
  * It fits the width it has: compact nodes, and scaled down when still too
- * wide (to 60 %; below that it scrolls sideways).
+ * wide (to 60 %; below that it scrolls sideways). On the job page (`grow`)
+ * the nodes widen to fill a wide card, up to MAX_NODE_W (Kevin, 2026-12-14:
+ * at 1920 the drawing used a third of the card); where they do not fit at
+ * NODE_W nothing changes.
  *
  * Heights (Kevin, 12 Dec): each node is measured as tall as what it holds,
  * and every node of a row is stretched to the row's tallest, so nothing is
@@ -50,6 +53,8 @@ export interface FlowLabels {
 
 // Room for a step's name and a person's name on two lines each: nothing is cut (2026-11-30).
 export const NODE_W = 176
+/** The widest a node grows to on a wide card (`grow`). */
+export const MAX_NODE_W = 240
 /** A node's height before it is measured (the first frame, the tests): the lines and pills start from it. */
 export const NODE_H = 112
 const GAP_X = 30
@@ -145,7 +150,7 @@ export interface FlowBox { x: number; y: number; w: number; h: number }
  * two items, between their lanes) only by its part of the row above, so it
  * stands between them as before.
  */
-export function placeFlow(at: ReadonlyMap<string, { col: number; row: number }>, tall: (id: string) => number): { boxes: Map<string, FlowBox>; height: number } {
+export function placeFlow(at: ReadonlyMap<string, { col: number; row: number }>, tall: (id: string) => number, nodeW: number = NODE_W): { boxes: Map<string, FlowBox>; height: number } {
   const band = new Map<number, number>()
   for (const [id, a] of at) band.set(a.row, Math.max(band.get(a.row) ?? 0, tall(id)))
   const rows = [...band.keys()].sort((a, b) => a - b)
@@ -161,9 +166,20 @@ export function placeFlow(at: ReadonlyMap<string, { col: number; row: number }>,
     top.set(r, y)
   })
   const boxes = new Map<string, FlowBox>()
-  for (const [id, a] of at) boxes.set(id, { x: PAD + a.col * (NODE_W + GAP_X), y: top.get(a.row)!, w: NODE_W, h: band.get(a.row)! })
+  for (const [id, a] of at) boxes.set(id, { x: PAD + a.col * (nodeW + GAP_X), y: top.get(a.row)!, w: nodeW, h: band.get(a.row)! })
   const height = rows.length ? Math.max(...rows.map(r => top.get(r)! + band.get(r)!)) + PAD : NODE_H + PAD * 2
   return { boxes, height }
+}
+
+/**
+ * A node's width for `columns` columns in `avail` px: NODE_W, or on a card
+ * with room to spare, wider, to fill it, up to MAX_NODE_W. Pure.
+ */
+export function nodeWidthFor(columns: number, avail: number | null): number {
+  if (!avail) return NODE_W
+  const cols = Math.max(1, columns)
+  const fill = Math.floor((avail - PAD * 2 + GAP_X) / cols - GAP_X)
+  return Math.min(MAX_NODE_W, Math.max(NODE_W, fill))
 }
 
 const sameHeights = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean =>
@@ -172,7 +188,7 @@ const sameHeights = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, numb
 const PILL = 'flex items-center gap-1 h-6 px-2 rounded-full border border-ink-faint/50 bg-bg-card text-[11px] font-semibold text-ink shadow-card hover:border-accent hover:text-accent-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-accent'
 
 export function FlowGraph({
-  nodes, items, labels, states, onNode, onDone, canDone, onStart, canStart, onUndo, canUndo, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel, now: nowProp, extra,
+  nodes, items, labels, states, onNode, onDone, canDone, onStart, canStart, onUndo, canUndo, onMerge, onSplit, onOpenThread, counts, busyId, selectedId, ariaLabel, now: nowProp, extra, grow = false,
 }: {
   nodes: readonly FlowNode[]
   items: readonly FlowItemInfo[]
@@ -205,6 +221,8 @@ export function FlowGraph({
   ariaLabel?: string
   /** What "overdue" is measured against (the tests and the preview fix it); now when absent. */
   now?: Date
+  /** The job page: nodes widen to fill a wide card (up to MAX_NODE_W). Add Job keeps NODE_W. */
+  grow?: boolean
 }) {
   const now = nowProp ?? new Date()
   const outer = useRef<HTMLDivElement>(null)
@@ -244,8 +262,9 @@ export function FlowGraph({
   const order = items.map(i => i.id)
   const layout = layoutFlow(nodes, order)
   const colorOf = (id: string) => items.find(i => i.id === id)?.color ?? SHARED
-  const placed = placeFlow(layout.at, id => tall.get(id) || NODE_H)
-  const width = Math.max(1, layout.columns) * (NODE_W + GAP_X) - GAP_X + PAD * 2
+  const nodeW = grow ? nodeWidthFor(layout.columns, avail) : NODE_W
+  const placed = placeFlow(layout.at, id => tall.get(id) || NODE_H, nodeW)
+  const width = Math.max(1, layout.columns) * (nodeW + GAP_X) - GAP_X + PAD * 2
   const height = placed.height
   const scale = avail ? Math.max(MIN_SCALE, Math.min(1, avail / width)) : 1
   const pos = (n: FlowNode): FlowBox => placed.boxes.get(n.id)!

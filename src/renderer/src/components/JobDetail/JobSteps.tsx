@@ -296,7 +296,7 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
             onMerge={editing ? (a, b) => setEditing(mergeNodes(editing, a, b)) : undefined}
             onSplit={editing ? n => setEditing(splitNode(editing, n)) : undefined} />
-        : <FlowGraph nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
+        : <FlowGraph grow nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo} extra={editing ? undefined : take.extra}
             selectedId={open?.id ?? null} onNode={editing ? (n, at) => setOpen(o => (o?.id === n.id ? null : { id: n.id, at })) : undefined}
             onOpenThread={editing ? undefined : n => setThread(n.rowId ?? n.id)} counts={editing ? undefined : counts}
