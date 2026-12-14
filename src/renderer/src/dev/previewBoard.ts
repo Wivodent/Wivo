@@ -43,9 +43,9 @@ export const BOARD_JOBS: Job[] = [
   job(8, 'poleeri', 'Margus Kuusk', 'Sild', '24,25,26', 'A2', -3, 'p4'),
   job(9, 'puhasta', 'Eva Lill', 'Inlay', '16', 'A2', 5, 'p5'),
   job(10, 'varvi', 'Rein Org', 'Kroon', '21', 'A1', 2, 'p6'),
-  job(11, 'varvi', 'Helen Põld', 'Viniir', '13,12', 'BL3', 3, 'p1'),
+  job(11, 'varvi', 'Helen Rand', 'Viniir', '13,12', 'BL3', 3, 'p1'),
   job(12, 'valmis', 'Ott Tamm', 'Kroon', '26', 'A3', 0, 'p3'),
-  job(13, 'valmis', 'Kaia Mägi', 'Sild', '44,45,46', 'A2', 1, 'p2'),
+  job(13, 'valmis', 'Kaia Lepik', 'Sild', '44,45,46', 'A2', 1, 'p2'),
 ]
 
 /** Free steps (sql/213) of three of the jobs above: two ready, one later, one asked for. */
