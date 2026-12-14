@@ -85,6 +85,11 @@ const SHOTS = [
   { name: 'nw-phone-login-390', query: '?page=login&phone=1&theme=wivo', steps: [], size: [390, 844], mobile: true },
   { name: 'nw-phone-home-contrast-390', query: '?page=phone&at=/&theme=contrast', steps: [], size: [390, 844], mobile: true },
   ...[[768, 1024], [1024, 768]].map(size => ({ name: `nw-phone-home-${size[0]}`, query: '?page=phone&at=/&theme=wivo', steps: [], size, mobile: true })),
+  // The icon sidebar opened by a hover (2.6.0): the full menu over the page, which stays where it was.
+  ...[[1024, 768], [768, 1000]].map(size => ({ name: `nw-menu-open-${size[0]}`, query: '?page=board&theme=wivo', steps: [], size,
+    js: `document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const p = document.querySelector('[data-sidebar-open]'); if (p && p.getBoundingClientRect().width === 248) return true }
+      return false` })),
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

@@ -32,6 +32,24 @@ interface SidebarProps {
 /** Below this width (of the app, after the text size) the sidebar shows its icons only (the 2026 look). */
 export const SIDEBAR_ICONS_BELOW = 1280
 
+/** How long the pointer rests on the icons before the full menu opens, and how long after it leaves it closes. */
+export const PEEK_OPEN_MS = 150
+export const PEEK_CLOSE_MS = 300
+
+/** Whether the main pointer can hover (a mouse or a pen), not a touch screen (`@media (hover: none)`). */
+function useCanHover(): boolean {
+  const query = '(hover: hover)'
+  const [can, setCan] = useState(() => typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(query).matches)
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const m = window.matchMedia(query)
+    const on = () => setCan(m.matches)
+    m.addEventListener?.('change', on)
+    return () => m.removeEventListener?.('change', on)
+  }, [])
+  return can
+}
+
 /** The app's width in its own pixels: the window's, divided by the text size (#root's zoom). */
 function useAppWidth(scale: number): number {
   const [w, setW] = useState(() => (typeof window === 'undefined' ? SIDEBAR_ICONS_BELOW : window.innerWidth))
@@ -60,6 +78,13 @@ interface Item {
  * see is not there, and a group with none is not either. A count is a thing
  * that needs someone (a request, an order, stock, a plan's job to set up).
  * Below 1280 px, or when the person folds it, the icons only.
+ *
+ * Icons only because the window is narrow: the full menu opens over the page
+ * on hover (after PEEK_OPEN_MS; it closes PEEK_CLOSE_MS after the pointer
+ * leaves, at once on a click), when focus comes in from the keyboard (Esc
+ * closes it), and on a touch screen by tapping the logo (a tap outside closes
+ * it). It is a layer: the sidebar keeps its 76 px, so the page never moves.
+ * In a wide window, and when the person folded it there, nothing pops up.
  */
 export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { settings, toggleRiba } = useSettings()
@@ -85,6 +110,28 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     && partners.some(p => p.status !== 'awaiting_inviter' && p.status !== 'awaiting_platform')
   const appWidth = useAppWidth(settings.tekstiSuurus)
   const wide = settings.ribaLaiendatud && appWidth >= SIDEBAR_ICONS_BELOW
+  // The full menu over the page, only where the icons are there for lack of room.
+  const canPeek = appWidth < SIDEBAR_ICONS_BELOW
+  const canHover = useCanHover()
+  const [peek, setPeek] = useState(false)
+  const full = wide || (canPeek && peek)
+  const asideRef = useRef<HTMLElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const later = (open: boolean, ms: number) => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => { timer.current = null; setPeek(open) }, ms)
+  }
+  const closeNow = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPeek(false) }
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // Wider than 1280 again: nothing is left open.
+  useEffect(() => { if (!canPeek) closeNow() }, [canPeek])
+  // A tap (or click) outside closes it.
+  useEffect(() => {
+    if (!peek) return
+    const out = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node)) closeNow() }
+    document.addEventListener('pointerdown', out)
+    return () => document.removeEventListener('pointerdown', out)
+  }, [peek])
   const clinical = settings.kliinilineRezhiim
   const lab = settings.laboriRezhiim
   // `clinical`: only in WivoDental/WivoX; `lab`: only in WivoLab/WivoX; the rest belong to both.
@@ -149,16 +196,16 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   const item = ({ key, label, icon: Icon, also, badge }: Item) => {
     const active = view === key || !!also?.includes(view)
     return (
-      <button key={key} type="button" onClick={() => onViewChange(key)} title={label}
+      <button key={key} type="button" onClick={() => { closeNow(); onViewChange(key) }} title={label}
         aria-current={active ? 'page' : undefined}
         className={`nav-item relative w-full flex items-center rounded-xl font-semibold transition-colors duration-150 ${
-          wide ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
+          full ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
         } [@media(max-height:880px)]:h-9`}>
         <Icon size={18} className="flex-shrink-0" aria-hidden="true" />
-        {wide && <span className="truncate">{label}</span>}
+        {full && <span className="truncate">{label}</span>}
         {badge && (
           <span title={badge.title} aria-label={badge.title} data-sidebar-plan-jobs={badge.data === 'plan-jobs' ? '' : undefined}
-            className={`count-badge h-5 min-w-5 px-1.5 text-[11px] ${wide ? 'ml-auto' : 'absolute top-0.5 right-1'}`}>
+            className={`count-badge h-5 min-w-5 px-1.5 text-[11px] ${full ? 'ml-auto' : 'absolute top-0.5 right-1'}`}>
             {badge.n > 99 ? '99+' : badge.n}
           </span>
         )}
@@ -166,25 +213,42 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     )
   }
 
+  // A touch screen: the logo opens and closes the full menu (a tap, never a hover).
+  const logoOpens = canPeek && !canHover
   return (
     // Normal flow, not position:fixed — the fixed panels (JobDetailPanel) are
-    // viewport-anchored and are meant to overlay this.
-    <aside
-      className={`app-sidebar nav-surface ${wide ? 'w-[248px]' : 'w-[76px]'} flex-shrink-0 h-full flex flex-col transition-[width] duration-200`}
+    // viewport-anchored and are meant to overlay this. The aside keeps the
+    // layout's width (76 or 248 px); the panel inside it is what widens, over
+    // the page, when the icons open (the page never moves).
+    <aside ref={asideRef}
+      className={`app-sidebar relative ${wide ? 'w-[248px]' : 'w-[76px]'} flex-shrink-0 h-full transition-[width] duration-200 motion-reduce:transition-none`}
       data-sidebar={wide ? 'wide' : 'icons'}
+      onPointerEnter={e => { if (canPeek && e.pointerType !== 'touch' && canHover) later(true, PEEK_OPEN_MS) }}
+      onPointerLeave={e => { if (canPeek && e.pointerType !== 'touch' && canHover) later(false, PEEK_CLOSE_MS) }}
+      // Focus from the keyboard (Tab) opens it; a click's focus does not (the click decides).
+      onFocus={e => { if (canPeek && (e.target as HTMLElement).matches?.(':focus-visible')) { if (timer.current) clearTimeout(timer.current); setPeek(true) } }}
+      onBlur={e => { if (canPeek && !asideRef.current?.contains(e.relatedTarget as Node | null)) closeNow() }}
+      onKeyDown={e => { if (e.key === 'Escape' && peek) { e.stopPropagation(); closeNow() } }}
     >
+      <div
+        className={`nav-surface absolute inset-y-0 left-0 flex flex-col ${wide ? 'w-full' : `transition-[width] duration-150 motion-reduce:transition-none ${
+          full ? 'w-[248px] z-40 shadow-[8px_0_24px_-6px_rgba(14,17,22,0.35)]' : 'w-full'}`}`}
+        data-sidebar-open={!wide && full ? '' : undefined}
+      >
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}
       <div
-        className={`flex items-center pt-9 pb-5 [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag] ${wide ? 'gap-3 px-5' : 'justify-center'}`}
+        className={`flex items-center pt-9 pb-5 [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag] ${full ? 'gap-3 px-5' : 'justify-center'}`}
         title="Wivo"
       >
-        <img src={wivoLogo} alt="Wivo" className="w-[38px] h-[38px] rounded-xl flex-shrink-0" />
-        {wide && <span className="font-bold text-[22px] text-nav tracking-tight">Wivo</span>}
+        <img src={wivoLogo} alt="Wivo" data-sidebar-logo
+          className={`w-[38px] h-[38px] rounded-xl flex-shrink-0 ${logoOpens ? '[-webkit-app-region:no-drag] cursor-pointer' : ''}`}
+          onClick={logoOpens ? () => setPeek(p => !p) : undefined} />
+        {full && <span className="font-bold text-[22px] text-nav tracking-tight whitespace-nowrap">Wivo</span>}
       </div>
 
       {/* no-drag: without it the drag region above would swallow every nav click */}
-      <nav className={`flex-1 overflow-y-auto [-webkit-app-region:no-drag] ${wide ? 'px-3.5' : 'px-2'}`}>
+      <nav className={`flex-1 overflow-y-auto overflow-x-hidden [-webkit-app-region:no-drag] ${full ? 'px-3.5' : 'px-2'}`}>
         {groups.map(group => {
           const items = group.items.filter((i): i is Item => !!i)
           if (items.length === 0) return null
@@ -192,8 +256,8 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
             // A short window (a 1024 x 768 laptop, the window's least height 750) has every item in view:
             // rows of 36 px and less space between the groups, else the menu was cut through an icon.
             <div key={group.label} className="mb-4 [@media(max-height:880px)]:mb-2" role="group" aria-label={group.label}>
-              {wide
-                ? <p className="px-3 pb-1.5 [@media(max-height:880px)]:pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted">{group.label}</p>
+              {full
+                ? <p className="px-3 pb-1.5 [@media(max-height:880px)]:pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted whitespace-nowrap">{group.label}</p>
                 : <div className="mx-3 mb-2 [@media(max-height:880px)]:mb-1.5 border-t border-nav/15" aria-hidden="true" />}
               <div className="space-y-1 [@media(max-height:880px)]:space-y-0.5">{items.map(item)}</div>
             </div>
@@ -201,9 +265,9 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
         })}
       </nav>
 
-      <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${wide ? 'px-3.5' : 'px-2'}`}>
+      <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${full ? 'px-3.5' : 'px-2'}`}>
         {item({ key: 'settings', label: t('sidebar.settings'), icon: SlidersHorizontal })}
-        <AccountBlock wide={wide} name={displayName ?? ''}
+        <AccountBlock wide={full} name={displayName ?? ''}
           role={role === 'owner' ? t('workers.owner2') : t('workers.staffMember')} clinicName={clinic?.name ?? ''}
           onToggleWide={toggleRiba} folded={!settings.ribaLaiendatud} canFold={appWidth >= SIDEBAR_ICONS_BELOW}
           whatsNew={whatsNew.open ?? undefined} signOut={signOut}
@@ -213,6 +277,7 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
             // stale in dev and reported a version the app was not running.
             <span title={versionLine('Wivo', running)}>v{versionLine(null, running)}</span>
           } />
+      </div>
       </div>
       {whatsNew.dialog}
     </aside>

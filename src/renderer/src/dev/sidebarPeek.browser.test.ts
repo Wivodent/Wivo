@@ -1,0 +1,193 @@
+/**
+ * The icon sidebar opens on hover (Kevin, 2026-12-14). In a narrow window the
+ * menu shows its icons only; resting the pointer on it opens the full menu
+ * (names, group titles, badges) as a layer over the page, which does not move.
+ * It closes after the pointer leaves, at once on a click; Tab opens it, Esc
+ * closes it; on a touch screen the logo opens it. In a wide window nothing
+ * pops up.
+ *
+ * This drives the real shell (the job preview's ?page=board, made-up jobs, no
+ * database) in a headless Edge or Chrome at 1024 x 768. Skipped where no
+ * browser is installed.
+ */
+import { describe, it, expect } from 'vitest'
+import { existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createServer } from 'vite'
+
+const BROWSERS = [
+  process.env.CHROME,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+].filter((p): p is string => !!p)
+const browser = BROWSERS.find(p => existsSync(p))
+const PORT = 5193
+const CDP = 9351
+
+/** The sidebar's state and where the page starts. */
+const STATE = `
+  const aside = document.querySelector('[data-sidebar]')
+  const panel = aside.firstElementChild
+  const page = aside.nextElementSibling
+  return {
+    mode: aside.dataset.sidebar,
+    open: panel.hasAttribute('data-sidebar-open'),
+    asideWidth: Math.round(aside.getBoundingClientRect().width),
+    panelWidth: Math.round(panel.getBoundingClientRect().width),
+    pageLeft: Math.round(page.getBoundingClientRect().left),
+    pageWidth: Math.round(page.getBoundingClientRect().width),
+    names: [...aside.querySelectorAll('nav [role=group] > p')].map(p => p.textContent),
+    overview: [...aside.querySelectorAll('nav button')].some(b => b.textContent.trim() === 'Overview'),
+    focusInside: aside.contains(document.activeElement),
+  }`
+type State = { mode: string; open: boolean; asideWidth: number; panelWidth: number; pageLeft: number; pageWidth: number; names: string[]; overview: boolean; focusInside: boolean }
+
+describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () => {
+  it('hover, leave, a click, Tab and Esc, a touch screen\'s logo; nothing in a wide window', async () => {
+    const root = resolve(__dirname, '../../../..')
+    const server = await createServer({
+      configFile: join(root, 'vite.job-preview.config.ts'),
+      // Its own dependency cache: in the full run another browser test's server optimises the shared
+      // cache at the same time, and the page never loaded (EPERM renaming node_modules/.vite/deps).
+      cacheDir: join(tmpdir(), 'wivo-vite-sidebar-peek'),
+      server: { port: PORT, strictPort: true },
+      logLevel: 'error',
+    })
+    await server.listen()
+    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-sidebar-peek')}`, '--disable-gpu', 'about:blank'])
+    let ws: WebSocket | null = null
+    try {
+      let tabs: { type: string; webSocketDebuggerUrl: string }[] = []
+      for (let i = 0; i < 100 && !tabs.length; i++) {
+        try { tabs = (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
+        if (!tabs.length) await new Promise(r => setTimeout(r, 150))
+      }
+      ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
+      await new Promise(r => { ws!.onopen = r })
+      let id = 0
+      const pending = new Map<number, (v: unknown) => void>()
+      ws.onmessage = e => { const m = JSON.parse(String(e.data)); pending.get(m.id)?.(m); pending.delete(m.id) }
+      const send = (method: string, params = {}) => new Promise<{ result?: { result?: { value?: unknown } } }>(r => {
+        const i = ++id; pending.set(i, r as (v: unknown) => void); ws!.send(JSON.stringify({ id: i, method, params }))
+      })
+      const run = async <T>(expr: string): Promise<T> => {
+        const r = (await send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })) as
+          { result?: { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string } } } }
+        if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'the page threw')
+        return r.result?.result?.value as T
+      }
+      const state = () => run<State>(STATE)
+      /** Waits (up to 5 s, read from outside the page) until the sidebar is open or closed, its widening done. */
+      const until = async (open: boolean) => {
+        for (let i = 0; i < 100; i++) {
+          const s = await state().catch(() => null)
+          if (s && s.open === open && (!open || s.panelWidth === 248)) return s
+          await new Promise(r => setTimeout(r, 50))
+        }
+        return state()
+      }
+      const size = (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 768, deviceScaleFactor: 1, mobile: false })
+      const move = (x: number, y: number) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+      const click = async (x: number, y: number) => {
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 })
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
+      }
+      const key = async (k: string, code: string, keyCode: number) => {
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode })
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode })
+      }
+      const ready = async () => {
+        for (let i = 0; i < 1200; i++) {
+          if (await run<boolean>(`return !!document.querySelector('[data-sidebar] nav button') && !!document.querySelector('[data-board-row]')`).catch(() => false)) return true
+          await new Promise(r => setTimeout(r, 100))
+        }
+        return false
+      }
+
+      await size(1024)
+      await send('Page.navigate', { url: `http://localhost:${PORT}/job-preview.html?page=board&theme=wivo` })
+      // The first load compiles the page: up to two minutes.
+      expect(await ready()).toBe(true)
+      await move(600, 400)
+
+      // Icons only, closed.
+      const before = await state()
+      expect(before.mode).toBe('icons')
+      expect(before.open).toBe(false)
+      expect(before.asideWidth).toBe(76)
+      expect(before.overview).toBe(false)
+
+      // Hover: the full menu, names and group titles, over the page; the page stays where it was.
+      await move(38, 300)
+      const open = await until(true)
+      expect(open.open).toBe(true)
+      expect(open.panelWidth).toBe(248)
+      expect(open.overview).toBe(true)
+      expect(open.names).toEqual(expect.arrayContaining(['Work', 'People', 'Money']))
+      expect(open.asideWidth).toBe(before.asideWidth)
+      expect(open.pageLeft).toBe(before.pageLeft)
+      expect(open.pageWidth).toBe(before.pageWidth)
+
+      // Leave: it closes.
+      await move(700, 400)
+      expect((await until(false)).open).toBe(false)
+
+      // A click on an item closes it at once, the pointer still over the menu.
+      await move(38, 300)
+      expect((await until(true)).open).toBe(true)
+      const at = await run<{ x: number; y: number }>(`const b = [...document.querySelectorAll('[data-sidebar] nav button')].find(b => b.textContent.trim() === 'Calendar').getBoundingClientRect(); return { x: b.left + 20, y: b.top + b.height / 2 }`)
+      await click(at.x, at.y)
+      const clicked = await state()
+      expect(clicked.open).toBe(false)
+      await move(700, 400)
+      await new Promise(r => setTimeout(r, 500))
+
+      // The keyboard: Tab into the menu opens it, Esc closes it.
+      await run(`document.activeElement?.blur(); return true`)
+      for (let i = 0; i < 5 && !(await state()).focusInside; i++) await key('Tab', 'Tab', 9)
+      const tabbed = await until(true)
+      expect(tabbed.focusInside).toBe(true)
+      expect(tabbed.open).toBe(true)
+      await key('Escape', 'Escape', 27)
+      expect((await until(false)).open).toBe(false)
+      await run(`document.activeElement?.blur(); return true`)
+
+      // A touch screen (no hover): the logo opens it, a tap outside closes it.
+      // Touch emulation makes the page a touch screen's: (hover: none), as DevTools' device mode does.
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }] })
+      const noHover = await run<boolean>(`return matchMedia('(hover: none)').matches`)
+      expect(noHover).toBe(true)
+      {
+        await new Promise(r => setTimeout(r, 200))
+        await run(`document.querySelector('[data-sidebar-logo]').click(); return true`)
+        expect((await until(true)).open).toBe(true)
+        await click(700, 400)
+        expect((await until(false)).open).toBe(false)
+      }
+      await send('Emulation.setEmulatedMedia', { features: [] })
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
+      // A wide window: the menu is open as always, and a hover adds nothing.
+      await size(1440)
+      await move(700, 400)
+      await new Promise(r => setTimeout(r, 300))
+      await move(100, 300)
+      await new Promise(r => setTimeout(r, 600))
+      const wide = await state()
+      expect(wide.mode).toBe('wide')
+      expect(wide.open).toBe(false)
+      expect(wide.asideWidth).toBe(248)
+      expect(wide.overview).toBe(true)
+    } finally {
+      ws?.close()
+      proc.kill()
+      await server.close()
+    }
+  }, 240_000)
+})
