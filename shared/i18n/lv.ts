@@ -3713,7 +3713,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'jobsView.board': "Dēlis",
   'jobsView.done': "Gatavs",
   'jobCard.steps': "{done} no {total}",
-  'jobCard.stepsTitle': "Pabeigti {done} no {total} soļiem",
+  'jobCard.stepsTitle': "Pabeigti {done} no {total} posmiem",
   'jobCard.due': "Termiņš {date}",
   'jobCard.overdue': "Nokavēts · {date}",
   'jobCard.nobody': "Vēl neviens nav paņēmis",

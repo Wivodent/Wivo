@@ -1279,7 +1279,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'jobsView.board': "Доска",
   'jobsView.done': "Готово",
   'jobCard.steps': "{done} из {total}",
-  'jobCard.stepsTitle': "Выполнено шагов: {done} из {total}",
+  'jobCard.stepsTitle': "Выполнено этапов: {done} из {total}",
   'jobCard.due': "Срок {date}",
   'jobCard.overdue': "Просрочено · {date}",
   'jobCard.nobody': "Пока никто не взял",

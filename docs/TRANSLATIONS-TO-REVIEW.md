@@ -24,8 +24,8 @@ is checked with docs/i18n/PLAN-LATVIAN.md, sections 4 and 5.
   (Settings → language). **Latvian is not offered in the app yet** (it needs a
   database change, docs/ROADMAP-2.5.md L2): until then, read Latvian here, or
   on Wivo Network's pages, which do offer it.
-- **Order:** section 4 starts with What's new in 2.5.0 (4.0), which every
-  Dentiks user reads on the update, then what a patient sees (the treatment plan,
+- **Order:** section 4 starts with What's new in 2.6.0 (4.00) and 2.5.0
+  (4.0), which every Dentiks user reads on the update, then what a patient sees (the treatment plan,
   Present mode, the smile preview, the kiosk), then the rest of the app by
   screen. Section 2 lists the few words used across many screens: deciding
   them first saves correcting the same word in fifty places.
@@ -379,6 +379,33 @@ What each batch was least sure of. The draft is what the file says now.
 ## 4. Every machine-drafted text, by screen
 
 6158 Latvian and 2665 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
+
+### 4.00. What's new in 2.6.0 (`release-notes/2.6.0/lv.md`, `ru.md`; check these first)
+
+Added 2026-12-14: the 2026 look, a visual release. Every Dentiks user sees
+this once, right after the update. Its words in bold are the app's own
+labels (`topBar.newJob`, `topBar.newVisit`, `invoices.newInvoice`,
+`whatsNew.menu`, `topBar.signOut`, `flow.done`, the Settings path
+`sidebar.settings` → `settingsHome.interface` → `settingsPage.theme`), and
+so are the menu's groups (4.153), the Jobs page's views (`jobsView.board`,
+`sidebar.table`, `freeSteps.title`, `jobsView.done`) and the Overview's
+names (`sidebar.overview`, `overview.todaySPlan`, `overviewPage.dueToday`):
+a correction there changes the app's label too, so that both still match.
+One row per heading or list item; corrections as for any key, naming the
+row.
+
+| # | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| 1 | What's new in Wivo 2.6 | Kas jauns Wivo 2.6 | Что нового в Wivo 2.6 |
+| 2 | A new look | Jauns izskats | Новый вид |
+| 3 | **Wivo has a new look.** Each page has its views beside its title, and its main button (**New job**, **New visit**, **New invoice**) at the top right. Everything works as before. | **Wivo ir jauns izskats.** Katrā lapā skati ir blakus virsrakstam, un lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**) ir augšā pa labi. Viss darbojas kā agrāk. | **У Wivo новый вид.** На каждой странице виды стоят рядом с заголовком, а главная кнопка страницы (**Новая работа**, **Новый визит**, **Новый счёт**) находится вверху справа. Всё работает как раньше. |
+| 4 | **The menu in groups:** Work, People, Money and Lab. Settings and your own menu (**What's new**, **Sign out**) are at the bottom. In a narrow window the menu shows its icons only. | **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un jūsu pašu izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā izvēlne rāda tikai ikonas. | **Меню по группам:** Работа, Люди, Деньги и Лаборатория. Настройки и ваше собственное меню (**Что нового**, **Выйти**) находятся внизу. В узком окне меню показывает только значки. |
+| 5 | **Your theme was reset once to Wivo**, the new look's colours. The other themes are in **Settings → Language & look → Theme**: choose yours again if you liked it. | **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika. | **Ваша тема один раз сброшена на Wivo**, цвета нового вида. Другие темы находятся в **Настройки → Язык и вид → Тема**: выберите свою снова, если она вам нравилась. |
+| 6 | Jobs | Darbi | Работы |
+| 7 | **Table is now a view in Jobs:** Board, Table, Free steps and Done are at the top of the Jobs page. | **Tabula tagad ir skats sadaļā Darbi:** Dēlis, Tabula, Brīvie posmi un Gatavs ir lapas Darbi augšā. | **Таблица теперь вид в Работах:** Доска, Таблица, Свободные этапы и Готово находятся вверху страницы Работы. |
+| 8 | **Done is a view of its own**, no longer a column on the board. A job is finished with **Mark done** on its last step. | **Gatavs ir atsevišķs skats**, vairs ne kolonna uz dēļa. Darbu pabeidz ar pogu **Atzīmēt kā pabeigtu** tā pēdējā posmā. | **Готово теперь отдельный вид**, а не колонка на доске. Работа завершается кнопкой **Отметить выполненным** на её последнем этапе. |
+| 9 | Due today and overdue | Termiņš šodien un nokavētie | Срок сегодня и просроченные |
+| 10 | **Due today and Overdue count the same everywhere:** on the Overview tile, in Today's plan and in the Due today list. Due today is a job not done whose due date is today. Overdue is a job not done whose due time has passed: a job due at 09:00 is overdue from 09:00. | **Termiņš šodien un nokavētie tiek skaitīti visur vienādi:** Pārskata flīzē, Šodienas plānā un sarakstā Termiņš šodien. Termiņš šodien ir nepabeigts darbs, kura termiņš ir šodien. Nokavēts ir nepabeigts darbs, kura termiņa laiks jau pagājis: darbs ar termiņu 09:00 ir nokavēts no 09:00. | **Срок сегодня и просроченные считаются везде одинаково:** на плитке Обзора, в Плане на сегодня и в списке Срок сегодня. Срок сегодня: работа не выполнена, и её срок сегодня. Просрочена: работа не выполнена, и время её срока уже прошло. Работа со сроком в 09:00 просрочена с 09:00. |
 
 ### 4.0. What's new in 2.5.0 (`release-notes/2.5.0/lv.md`, `ru.md`; check these first)
 
@@ -7572,3 +7599,42 @@ Added 2026-12-12 (2.5.0): a development build only. Sign out keeps a dev account
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | auth.devForget | Forget {name} on this computer (ends its saved session) | Aizmirst {name} šajā datorā (beidz saglabāto sesiju) | Забыть {name} на этом компьютере (завершает сохранённый сеанс) |
+
+### 4.153. The 2026 look (2.6.0): the menu's groups, the job page, Overview, the Jobs views, the job card (26)
+
+Added 2026-12-14 (2.6.0, a visual release): the menu in four groups and
+the person's own menu at its foot; the job page's four cards; Overview's
+three panels; the Jobs page's views (Board, Table, Free steps, Done) and
+the new job card ("3 of 7" steps, the due date, "Overdue · {date}");
+Export on a list page; Wivo, the new look's theme. `jobCard.stepsTitle`
+now uses the step word of `flow.stepsDone` (lv "posms", ru "этап");
+`topBar.searchShortcut` is a key name and stays as it is.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| sidebar.groupWork | Work | Darbs | Работа |
+| sidebar.groupPeople | People | Cilvēki | Люди |
+| sidebar.groupMoney | Money | Nauda | Деньги |
+| sidebar.groupLab | Lab | Laboratorija | Лаборатория |
+| sidebar.account | Your account | Jūsu konts | Ваш аккаунт |
+| page.export | Export | Eksportēt | Экспорт |
+| jobPage.details | Job details | Darba dati | Данные работы |
+| jobPage.revisionDetails | Revision details | Pārtaisījuma dati | Данные переделки |
+| jobPage.production | Production | Izgatavošana | Производство |
+| jobPage.price | Price and payment | Cena un apmaksa | Цена и оплата |
+| jobPage.back | Back | Atpakaļ | Назад |
+| overviewPage.jobStatus | Job status | Darbu statuss | Статус работ |
+| overviewPage.dueToday | Due today | Termiņš šodien | Срок сегодня |
+| overviewPage.activity | Recent activity | Pēdējās darbības | Последние действия |
+| jobsView.views | Job views | Darbu skati | Виды работ |
+| jobsView.board | Board | Dēlis | Доска |
+| jobsView.done | Done | Gatavs | Готово |
+| jobCard.steps | {done} of {total} | {done} no {total} | {done} из {total} |
+| jobCard.stepsTitle | {done} of {total} steps done | Pabeigti {done} no {total} posmiem | Выполнено этапов: {done} из {total} |
+| jobCard.due | Due {date} | Termiņš {date} | Срок {date} |
+| jobCard.overdue | Overdue · {date} | Nokavēts · {date} | Просрочено · {date} |
+| jobCard.nobody | Nobody has it yet | Vēl neviens nav paņēmis | Пока никто не взял |
+| topBar.searchShortcut | Ctrl K | Ctrl K | Ctrl K |
+| useSettings.defaultWhite | White page, light menu | Balta lapa, gaiša izvēlne | Белая страница, светлое меню |
+| useSettings.wivoHint | Wivo's own look: navy menu, warm page | Wivo izskats: tumši zila izvēlne, silts fons | Собственный вид Wivo: тёмно-синее меню, тёплый фон |
+| settingsPage.clinicThemeWivo | Not set: Wivo, unless a person chose their own | Nav iestatīta: Wivo, ja cilvēks nav izvēlējies savu | Не задана: Wivo, если человек не выбрал свою |
