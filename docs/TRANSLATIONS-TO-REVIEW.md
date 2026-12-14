@@ -390,17 +390,17 @@ labels (`topBar.newJob`, `topBar.newVisit`, `invoices.newInvoice`,
 so are the menu's groups (4.153), the Jobs page's views (`jobsView.board`,
 `sidebar.table`, `freeSteps.title`, `jobsView.done`) and the Overview's
 names (`sidebar.overview`, `overview.todaySPlan`, `overviewPage.dueToday`):
-a correction there changes the app's label too, so that both still match.
+a correction there changes the app's label too, so that both still match. Russian uses "оформление" for the look (`settingsHome.interface` "Язык и оформление", Kevin 2026-12-14) and "вид" only for a view, so the two never meet in one sentence.
 One row per heading or list item; corrections as for any key, naming the
 row.
 
 | # | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | 1 | What's new in Wivo 2.6 | Kas jauns Wivo 2.6 | Что нового в Wivo 2.6 |
-| 2 | A new look | Jauns izskats | Новый вид |
-| 3 | **Wivo has a new look.** Each page has its views beside its title, and its main button (**New job**, **New visit**, **New invoice**) at the top right. Everything works as before. | **Wivo ir jauns izskats.** Katrā lapā skati ir blakus virsrakstam, un lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**) ir augšā pa labi. Viss darbojas kā agrāk. | **У Wivo новый вид.** На каждой странице виды стоят рядом с заголовком, а главная кнопка страницы (**Новая работа**, **Новый визит**, **Новый счёт**) находится вверху справа. Всё работает как раньше. |
-| 4 | **The menu in groups:** Work, People, Money and Lab. Settings and your own menu (**What's new**, **Sign out**) are at the bottom. In a narrow window the menu shows its icons only. | **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un jūsu pašu izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā izvēlne rāda tikai ikonas. | **Меню по группам:** Работа, Люди, Деньги и Лаборатория. Настройки и ваше собственное меню (**Что нового**, **Выйти**) находятся внизу. В узком окне меню показывает только значки. |
-| 5 | **Your theme was reset once to Wivo**, the new look's colours. The other themes are in **Settings → Language & look → Theme**: choose yours again if you liked it. | **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika. | **Ваша тема один раз сброшена на Wivo**, цвета нового вида. Другие темы находятся в **Настройки → Язык и вид → Тема**: выберите свою снова, если она вам нравилась. |
+| 2 | A new look | Jauns izskats | Новое оформление |
+| 3 | **Wivo has a new look.** Each page has its views beside its title, and its main button (**New job**, **New visit**, **New invoice**) at the top right. Everything works as before. | **Wivo ir jauns izskats.** Katrā lapā skati ir blakus virsrakstam, un lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**) ir augšā pa labi. Viss darbojas kā agrāk. | **У Wivo новое оформление.** На каждой странице виды стоят рядом с заголовком, а главная кнопка страницы (**Новая работа**, **Новый визит**, **Новый счёт**) находится вверху справа. Всё работает как раньше. |
+| 4 | **The menu in groups:** Work, People, Money and Lab. Settings and your own menu (**What's new**, **Sign out**) are at the bottom. In a narrow window the menu shows its icons only. | **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un jūsu personīgā izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā izvēlne rāda tikai ikonas. | **Меню по группам:** Работа, Люди, Деньги и Лаборатория. Настройки и ваше собственное меню (**Что нового**, **Выйти**) находятся внизу. В узком окне меню показывает только значки. |
+| 5 | **Your theme was reset once to Wivo**, the new look's colours. The other themes are in **Settings → Language & look → Theme**: choose yours again if you liked it. | **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika. | **Ваша тема один раз сброшена на Wivo**, цвета нового оформления. Другие темы находятся в **Настройки → Язык и оформление → Тема**: выберите свою снова, если она вам нравилась. |
 | 6 | Jobs | Darbi | Работы |
 | 7 | **Table is now a view in Jobs:** Board, Table, Free steps and Done are at the top of the Jobs page. | **Tabula tagad ir skats sadaļā Darbi:** Dēlis, Tabula, Brīvie posmi un Gatavs ir lapas Darbi augšā. | **Таблица теперь вид в Работах:** Доска, Таблица, Свободные этапы и Готово находятся вверху страницы Работы. |
 | 8 | **Done is a view of its own**, no longer a column on the board. A job is finished with **Mark done** on its last step. | **Gatavs ir atsevišķs skats**, vairs ne kolonna uz dēļa. Darbu pabeidz ar pogu **Atzīmēt kā pabeigtu** tā pēdējā posmā. | **Готово теперь отдельный вид**, а не колонка на доске. Работа завершается кнопкой **Отметить выполненным** на её последнем этапе. |
@@ -6078,7 +6078,7 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | settingsHome.kwTeam | people staff workers logins roles permissions technician doctor | cilvēki personāls darbinieki pieteikšanās lomas atļaujas tiesības zobu tehniķis ārsts |  |
 | settingsHome.kwLicence | plan seats modules subscription | plāns vietas moduļi abonements licence |  |
 | settingsHome.kwCalendar | working hours holidays mode lab clinic | darba laiks brīvdienas svētku dienas režīms laboratorija klīnika |  |
-| settingsHome.kwLook | theme contrast light dark language colours text size | tēma kontrasts gaišs tumšs valoda krāsas teksta izmērs |  |
+| settingsHome.kwLook | theme contrast light dark language colours text size | tēma kontrasts gaišs tumšs valoda krāsas teksta izmērs | тема контраст светлая язык цвета размер текста оформление (2026-12-14: "оформление" added) |
 | settingsHome.kwPrices | work types price catalogue crown bridge veneer | darba veidi cena katalogs kronītis kronis tilts venīrs |  |
 | settingsHome.kwStages | steps templates flow who does it workflow | soļi posmi veidnes process kas to veic darba plūsma |  |
 | settingsHome.kwCase | case implant systems abutment work type mapping | gadījums implantu sistēmas abatments darba veids atbilstība |  |
@@ -6129,7 +6129,7 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | settingsHome.requestBody | Clinic: {clinic}\nFrom: {name}\n\nPlease do not write patient names or other patient details here.\n\n | Klīnika: {clinic}\nNo: {name}\n\nLūdzu, nerakstiet šeit pacientu vārdus vai citus pacientu datus.\n\n |  |
 | settingsHome.profileDesc | Your name and notifications | Jūsu vārds un paziņojumi |  |
 | settingsHome.securityDesc | Sign-in code and devices | Pieteikšanās kods un ierīces |  |
-| settingsHome.interface | Language & look | Valoda un izskats |  |
+| settingsHome.interface | Language & look | Valoda un izskats | Язык и оформление (2026-12-14: was "Язык и вид"; "вид" is a view) |
 | settingsHome.interfaceDesc | Language, text size, colours | Valoda, teksta izmērs, krāsas |  |
 | settingsHome.advancedNote | Advanced settings (audit log, database, partnerships) are under Clinic details › Advanced. | Papildu iestatījumi (audita žurnāls, datubāze, partnerības) ir sadaļā Klīnikas dati › Papildu. |  |
 | settingsHome.showSetup | Show the setup list | Rādīt iestatīšanas sarakstu |  |

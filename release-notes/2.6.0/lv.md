@@ -6,7 +6,7 @@
   lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**)
   ir augšā pa labi. Viss darbojas kā agrāk.
 - **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un
-  jūsu pašu izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā
+  jūsu personīgā izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā
   izvēlne rāda tikai ikonas.
 - **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas
   tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties
