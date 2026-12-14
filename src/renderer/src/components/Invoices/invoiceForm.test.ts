@@ -23,7 +23,8 @@ describe('the invoice form and the Orders tabs', () => {
 
   it('every Orders tab shows its count, the same way', () => {
     const orders = read('src/renderer/src/components/Network/OrdersView.tsx')
-    expect(orders).toContain('{tabLabel(k)} · {perTab[k]}')
+    // The 2026 look: the label, then its count in a badge, on every tab alike.
+    expect(orders).toMatch(/\{tabLabel\(k\)\}\s*<span className=\{`inline-flex[^`]*`\}>\{perTab\[k\]\}<\/span>/)
     expect(orders).not.toContain('COUNTED')
   })
 })
