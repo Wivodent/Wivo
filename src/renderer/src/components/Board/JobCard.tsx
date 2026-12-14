@@ -183,13 +183,14 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
         </span>
       )}
 
-      {/* A line, then who has it, the progress and "3 of 7"; the stage arrows on hover or focus. */}
+      {/* A line, then who has it, the progress and "3 of 7"; the stage arrows on hover or focus,
+          and always on a touch screen (pointer: coarse), where there is no hover. */}
       <div className="flex items-center gap-2 mt-3 pt-3 border-t border-line" data-card-foot>
         <Avatar name={who} title={who ?? t('jobCard.nobody')} />
         <ProgressBar done={progress.done} total={progress.total} label={stepsTitle} className="flex-1 min-w-[40px]" />
         <span className="text-[12px] text-ink-muted tabular-nums flex-shrink-0" title={stepsTitle}>{stepsText}</span>
         {onStageChange && (prevStage || nextStage) && (
-          <span className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-stage-arrows>
+          <span className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity" data-stage-arrows>
             {prevStage && (
               <button type="button" title={prevStage.label} aria-label={prevStage.label}
                 onClick={e => { e.stopPropagation(); onStageChange(job, prevStage.key) }}

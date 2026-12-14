@@ -190,8 +190,10 @@ export function BoardColumn({
 
   return (
     // The 2026 look: one rounded column (the theme's column colour) holds its
-    // header and its cards; the drop zone is the column's lower part.
-    <div className={`board-col flex flex-col flex-shrink-0 rounded-panel bg-column p-2 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${full ? 'w-full' : wide ? 'min-w-[500px] w-[500px]' : 'min-w-[236px] w-[248px]'}`}
+    // header and its cards; the drop zone is the column's lower part. A
+    // column is 240 px at least; when the columns fit they grow to fill the
+    // row (its min-w-full), and when they don't the board scrolls.
+    <div className={`board-col flex flex-col flex-shrink-0 rounded-panel bg-column p-2 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${full ? 'w-full' : wide ? 'min-w-[500px] w-[500px]' : 'w-[240px] flex-grow'}`}
       aria-disabled={closed || undefined} data-board-column={stage.key}>
       {/* ── Column header ── */}
       {/* The stage's dot from stage.hex, not a Tailwind class — a user-picked

@@ -116,7 +116,7 @@ export function RevisionBoardCard({
           {t('jobCard.steps', { done: progress.done, total: progress.total })}
         </span>
         {onRevisionStageChange && (prevStage || nextStage) && (
-          <span className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-stage-arrows>
+          <span className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(pointer:coarse)]:opacity-100 transition-opacity" data-stage-arrows>
             {prevStage && (
               <button type="button" title={prevStage.label} aria-label={prevStage.label}
                 onClick={e => { e.stopPropagation(); onRevisionStageChange(job, revision.id, prevStage.key) }}

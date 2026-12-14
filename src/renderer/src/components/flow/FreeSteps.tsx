@@ -357,7 +357,7 @@ export function FreeStepsBoard({ jobs, onOpenJob, jobId, filters = { filter: 'al
             const stage = stages.find(s => s.key === c.stageKey)
             return (
               <section key={c.stageKey} aria-label={stage?.label ?? c.stageKey} data-free-column={c.stageKey}
-                className="board-col flex w-[248px] flex-shrink-0 flex-col gap-2.5 rounded-panel bg-column p-2">
+                className="board-col flex w-[240px] flex-shrink-0 flex-grow flex-col gap-2.5 rounded-panel bg-column p-2">
                 <h3 className="board-col-head flex items-center justify-between gap-2 px-2 pt-1.5 pb-0.5">
                   <span className="flex min-w-0 items-center gap-2">
                     <StageDot hex={stage?.hex} />

@@ -49,7 +49,7 @@ beforeAll(async () => {
   // lab note as the description, due the working day before the fit visit at 17:00, a case item with its own id.
   const [job] = await rowsAs<{ id: string }>(db, { id: doctor },
     `insert into public.jobs (clinic_id, patsient, patient_id, kuupaev, status, too, hambad, materjal, varv, kirjeldus, valmis_aeg, work_items)
-     values ($1, $2, $3, current_date, 'disain', 'Kroon', '21,22', 'Pressed ceramic', 'A2', 'contact light',
+     values ($1, $2, $3, date '2027-01-04', 'disain', 'Kroon', '21,22', 'Pressed ceramic', 'A2', 'contact light',
              timestamptz '2027-03-25 17:00:00+02', $4) returning id`,
     [A.clinicId, NAME, patient, JSON.stringify([{ id: crypto.randomUUID(), too: 'Kroon', hambad: '21,22', restoration: 'crown', materjal: 'Pressed ceramic', shade: { base: 'A2' } }])])
   jobId = job.id
@@ -62,6 +62,9 @@ describe('a job made from a plan, shared with a partner (5.9)', () => {
     expect(n).toBe(2)
     expect(await errorAs(db, { id: A.ownerId }, `select public.share_job($1, $2, 'lab_work', 'design', array['disain'], null, false, 80)`,
       [jobId, B.clinicId])).toBeNull()
+    // A fixed share time: what the partner reads is checked below for the plan's visit days, and the
+    // board's first day is a calendar date (planBoard BOARD_DAYS), so nothing here may follow today's date.
+    await db.query(`update public.job_share set created_at = timestamptz '2027-01-04 10:00:00+02' where job_id = $1`, [jobId])
     const { rows } = await db.query(`select visibility, case_type from public.job_share where job_id = $1`, [jobId])
     expect(rows).toEqual([{ visibility: 'partial', case_type: 'lab_work' }])
   })
