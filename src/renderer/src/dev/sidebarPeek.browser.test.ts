@@ -4,7 +4,9 @@
  * (names, group titles, badges) as a layer over the page, which does not move.
  * It closes after the pointer leaves, at once on a click; Tab opens it, Esc
  * closes it; on a touch screen the logo opens it. In a wide window nothing
- * pops up.
+ * pops up. Folded by hand in a wide window, it opens on hover just the same
+ * (Kevin's window, 2026-12-14). The pointer's type decides, never the
+ * `(hover: hover)` media query, which Windows can report as false with a mouse.
  *
  * This drives the real shell (the job preview's ?page=board, made-up jobs, no
  * database) in a headless Edge or Chrome at 1024 x 768. Skipped where no
@@ -42,10 +44,11 @@ const STATE = `
     pageLeft: Math.round(page.getBoundingClientRect().left),
     pageWidth: Math.round(page.getBoundingClientRect().width),
     names: [...aside.querySelectorAll('nav [role=group] > p')].map(p => p.textContent),
-    overview: [...aside.querySelectorAll('nav button')].some(b => b.textContent.trim() === 'Overview'),
+    overview: [...aside.querySelectorAll('nav button span:not(.sr-only)')].some(s => s.textContent.trim() === 'Overview'),
+    titles: [...aside.querySelectorAll('nav button')].filter(b => b.title).length,
     focusInside: aside.contains(document.activeElement),
   }`
-type State = { mode: string; open: boolean; asideWidth: number; panelWidth: number; pageLeft: number; pageWidth: number; names: string[]; overview: boolean; focusInside: boolean }
+type State = { mode: string; open: boolean; asideWidth: number; panelWidth: number; pageLeft: number; pageWidth: number; names: string[]; overview: boolean; focusInside: boolean; titles: number }
 
 describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () => {
   it('hover, leave, a click, Tab and Esc, a touch screen\'s logo; nothing in a wide window', async () => {
@@ -82,11 +85,11 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
         return r.result?.result?.value as T
       }
       const state = () => run<State>(STATE)
-      /** Waits (up to 5 s, read from outside the page) until the sidebar is open or closed, its widening done. */
+      /** Waits (up to 5 s, read from outside the page) until the sidebar is open or closed, its widening or narrowing done. */
       const until = async (open: boolean) => {
         for (let i = 0; i < 100; i++) {
           const s = await state().catch(() => null)
-          if (s && s.open === open && (!open || s.panelWidth === 248)) return s
+          if (s && s.open === open && s.panelWidth === (open ? 248 : s.asideWidth)) return s
           await new Promise(r => setTimeout(r, 50))
         }
         return state()
@@ -121,6 +124,8 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect(before.open).toBe(false)
       expect(before.asideWidth).toBe(76)
       expect(before.overview).toBe(false)
+      // No native tooltips on the icons: the open menu shows the names.
+      expect(before.titles).toBe(0)
 
       // Hover: the full menu, names and group titles, over the page; the page stays where it was.
       await move(38, 300)
@@ -157,21 +162,61 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect((await until(false)).open).toBe(false)
       await run(`document.activeElement?.blur(); return true`)
 
-      // A touch screen (no hover): the logo opens it, a tap outside closes it.
+      // (hover: hover) false, as a Windows window with a touch screen can report: a mouse still opens it.
       // Touch emulation makes the page a touch screen's: (hover: none), as DevTools' device mode does.
       await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'hover', value: 'none' }] })
-      const noHover = await run<boolean>(`return matchMedia('(hover: none)').matches`)
-      expect(noHover).toBe(true)
+      expect(await run<boolean>(`return matchMedia('(hover: hover)').matches`)).toBe(false)
       {
         await new Promise(r => setTimeout(r, 200))
-        await run(`document.querySelector('[data-sidebar-logo]').click(); return true`)
+        // A pointerenter whose pointerType is "mouse" (React's onPointerEnter is driven by pointerover).
+        await run(`document.querySelector('[data-sidebar] nav').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); return true`)
         expect((await until(true)).open).toBe(true)
-        await click(700, 400)
+        await run(`document.querySelector('[data-sidebar] nav').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body })); return true`)
+        expect((await until(false)).open).toBe(false)
+        // A real mouse moving in, the media query still false.
+        await move(38, 300)
+        expect((await until(true)).open).toBe(true)
+        await move(700, 400)
+        expect((await until(false)).open).toBe(false)
+
+        // A touch: tapping an icon opens no menu; tapping the logo does, and a tap outside closes it.
+        const tap = async (x: number, y: number) => {
+          await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+          await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+          await new Promise(r => setTimeout(r, 400))
+        }
+        const logo = await run<{ x: number; y: number }>(`const r = document.querySelector('[data-sidebar-logo]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+        await tap(logo.x, logo.y)
+        expect((await until(true)).open).toBe(true)
+        await tap(700, 400)
         expect((await until(false)).open).toBe(false)
       }
       await send('Emulation.setEmulatedMedia', { features: [] })
       await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
+      // Folded by hand in a wide window (icons only, 1440 px): a hover opens it the same way, over the page.
+      await size(1440)
+      await move(700, 400)
+      const fold = `document.querySelector('[data-account-block] button[aria-haspopup]').click(); await new Promise(r => setTimeout(r, 200));
+        [...document.querySelectorAll('[role=menuitem]')].find(b => /Collapse sidebar|Expand sidebar/.test(b.textContent)).click(); return true`
+      await run(fold)
+      await new Promise(r => setTimeout(r, 500))
+      const folded = await state()
+      expect(folded.mode).toBe('icons')
+      expect(folded.asideWidth).toBe(76)
+      expect(folded.open).toBe(false)
+      await move(38, 300)
+      const foldedOpen = await until(true)
+      expect(foldedOpen.open).toBe(true)
+      expect(foldedOpen.overview).toBe(true)
+      expect(foldedOpen.asideWidth).toBe(76)
+      expect(foldedOpen.pageLeft).toBe(folded.pageLeft)
+      expect(foldedOpen.pageWidth).toBe(folded.pageWidth)
+      await move(700, 400)
+      expect((await until(false)).open).toBe(false)
+      await run(fold)
+      await new Promise(r => setTimeout(r, 500))
 
       // A wide window: the menu is open as always, and a hover adds nothing.
       await size(1440)

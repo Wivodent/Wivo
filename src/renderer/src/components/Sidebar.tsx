@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   LayoutGrid, SquareKanban, CalendarDays, Inbox, Package, Handshake, User, Building2, Users,
   Receipt, Wallet, BarChart3, Archive, ScanLine, SlidersHorizontal, ChevronDown, ChevronUp,
@@ -36,20 +36,6 @@ export const SIDEBAR_ICONS_BELOW = 1280
 export const PEEK_OPEN_MS = 150
 export const PEEK_CLOSE_MS = 300
 
-/** Whether the main pointer can hover (a mouse or a pen), not a touch screen (`@media (hover: none)`). */
-function useCanHover(): boolean {
-  const query = '(hover: hover)'
-  const [can, setCan] = useState(() => typeof window === 'undefined' || !window.matchMedia ? true : window.matchMedia(query).matches)
-  useEffect(() => {
-    if (!window.matchMedia) return
-    const m = window.matchMedia(query)
-    const on = () => setCan(m.matches)
-    m.addEventListener?.('change', on)
-    return () => m.removeEventListener?.('change', on)
-  }, [])
-  return can
-}
-
 /** The app's width in its own pixels: the window's, divided by the text size (#root's zoom). */
 function useAppWidth(scale: number): number {
   const [w, setW] = useState(() => (typeof window === 'undefined' ? SIDEBAR_ICONS_BELOW : window.innerWidth))
@@ -79,12 +65,15 @@ interface Item {
  * that needs someone (a request, an order, stock, a plan's job to set up).
  * Below 1280 px, or when the person folds it, the icons only.
  *
- * Icons only because the window is narrow: the full menu opens over the page
- * on hover (after PEEK_OPEN_MS; it closes PEEK_CLOSE_MS after the pointer
- * leaves, at once on a click), when focus comes in from the keyboard (Esc
- * closes it), and on a touch screen by tapping the logo (a tap outside closes
- * it). It is a layer: the sidebar keeps its 76 px, so the page never moves.
- * In a wide window, and when the person folded it there, nothing pops up.
+ * Icons only (a narrow window, or folded by the person): the full menu opens
+ * over the page when a mouse or a pen rests on it (after PEEK_OPEN_MS; it
+ * closes PEEK_CLOSE_MS after the pointer leaves, at once on a click), when
+ * focus comes in from the keyboard (Esc closes it), and by a tap on the logo
+ * (a tap outside closes it). The pointer's own type decides, never the
+ * `(hover: hover)` media query: Windows can report that as false with a mouse
+ * in hand. It is a layer: the sidebar keeps its 76 px, so the page never
+ * moves. The open menu shows the names, so the icons carry no tooltips. In a
+ * wide window with the menu open nothing pops up.
  */
 export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { settings, toggleRiba } = useSettings()
@@ -110,9 +99,8 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     && partners.some(p => p.status !== 'awaiting_inviter' && p.status !== 'awaiting_platform')
   const appWidth = useAppWidth(settings.tekstiSuurus)
   const wide = settings.ribaLaiendatud && appWidth >= SIDEBAR_ICONS_BELOW
-  // The full menu over the page, only where the icons are there for lack of room.
-  const canPeek = appWidth < SIDEBAR_ICONS_BELOW
-  const canHover = useCanHover()
+  // The full menu over the page, wherever the icons are all there is: a narrow window, or folded.
+  const canPeek = !wide
   const [peek, setPeek] = useState(false)
   const full = wide || (canPeek && peek)
   const asideRef = useRef<HTMLElement>(null)
@@ -123,7 +111,7 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   }
   const closeNow = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPeek(false) }
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  // Wider than 1280 again: nothing is left open.
+  // The wide menu again (a wider window, or unfolded): nothing is left open.
   useEffect(() => { if (!canPeek) closeNow() }, [canPeek])
   // A tap (or click) outside closes it.
   useEffect(() => {
@@ -196,13 +184,14 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   const item = ({ key, label, icon: Icon, also, badge }: Item) => {
     const active = view === key || !!also?.includes(view)
     return (
-      <button key={key} type="button" onClick={() => { closeNow(); onViewChange(key) }} title={label}
+      <button key={key} type="button" onClick={() => { closeNow(); onViewChange(key) }}
         aria-current={active ? 'page' : undefined}
         className={`nav-item relative w-full flex items-center rounded-xl font-semibold transition-colors duration-150 ${
           full ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
         } [@media(max-height:880px)]:h-9`}>
         <Icon size={18} className="flex-shrink-0" aria-hidden="true" />
-        {full && <span className="truncate">{label}</span>}
+        {/* Closed, the name is there for a screen reader only (no tooltip: the open menu shows it). */}
+        <span className={full ? 'truncate' : 'sr-only'}>{label}</span>
         {badge && (
           <span title={badge.title} aria-label={badge.title} data-sidebar-plan-jobs={badge.data === 'plan-jobs' ? '' : undefined}
             className={`count-badge h-5 min-w-5 px-1.5 text-[11px] ${full ? 'ml-auto' : 'absolute top-0.5 right-1'}`}>
@@ -213,8 +202,8 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     )
   }
 
-  // A touch screen: the logo opens and closes the full menu (a tap, never a hover).
-  const logoOpens = canPeek && !canHover
+  // A mouse or a pen opens it by resting on it; a touch has no hover, so the logo opens it.
+  const hovers = (e: ReactPointerEvent) => e.pointerType === 'mouse' || e.pointerType === 'pen'
   return (
     // Normal flow, not position:fixed — the fixed panels (JobDetailPanel) are
     // viewport-anchored and are meant to overlay this. The aside keeps the
@@ -223,8 +212,8 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     <aside ref={asideRef}
       className={`app-sidebar relative ${wide ? 'w-[248px]' : 'w-[76px]'} flex-shrink-0 h-full transition-[width] duration-200 motion-reduce:transition-none`}
       data-sidebar={wide ? 'wide' : 'icons'}
-      onPointerEnter={e => { if (canPeek && e.pointerType !== 'touch' && canHover) later(true, PEEK_OPEN_MS) }}
-      onPointerLeave={e => { if (canPeek && e.pointerType !== 'touch' && canHover) later(false, PEEK_CLOSE_MS) }}
+      onPointerEnter={e => { if (canPeek && hovers(e)) later(true, PEEK_OPEN_MS) }}
+      onPointerLeave={e => { if (canPeek && hovers(e)) later(false, PEEK_CLOSE_MS) }}
       // Focus from the keyboard (Tab) opens it; a click's focus does not (the click decides).
       onFocus={e => { if (canPeek && (e.target as HTMLElement).matches?.(':focus-visible')) { if (timer.current) clearTimeout(timer.current); setPeek(true) } }}
       onBlur={e => { if (canPeek && !asideRef.current?.contains(e.relatedTarget as Node | null)) closeNow() }}
@@ -239,11 +228,11 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}
       <div
         className={`flex items-center pt-9 pb-5 [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag] ${full ? 'gap-3 px-5' : 'justify-center'}`}
-        title="Wivo"
       >
         <img src={wivoLogo} alt="Wivo" data-sidebar-logo
-          className={`w-[38px] h-[38px] rounded-xl flex-shrink-0 ${logoOpens ? '[-webkit-app-region:no-drag] cursor-pointer' : ''}`}
-          onClick={logoOpens ? () => setPeek(p => !p) : undefined} />
+          className={`w-[38px] h-[38px] rounded-xl flex-shrink-0 ${canPeek ? '[-webkit-app-region:no-drag]' : ''}`}
+          // A tap opens and closes it; a mouse's click only opens it (its hover already has).
+          onClick={canPeek ? e => { const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch'; setPeek(p => touch ? !p : true) } : undefined} />
         {full && <span className="font-bold text-[22px] text-nav tracking-tight whitespace-nowrap">Wivo</span>}
       </div>
 
@@ -316,7 +305,7 @@ function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canF
   return (
     <div ref={box} className="relative" data-account-block>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
-        title={wide ? t('sidebar.account') : `${name} · ${line}`} aria-label={t('sidebar.account')}
+        title={wide ? t('sidebar.account') : undefined} aria-label={t('sidebar.account')}
         className={`nav-item w-full flex items-center rounded-xl bg-nav/10 ${wide ? 'gap-2.5 p-2.5' : 'justify-center p-2'}`}>
         <Avatar name={name} size="sm" className="!bg-bg-card !text-ink" />
         {wide && (
