@@ -8,8 +8,8 @@ import type { Job } from '../types/job'
 import type { AppNotification } from '../hooks/useNotifications'
 import { t } from '@/lib/i18n'
 
-/** The page's own primary button in the top bar (the 2026 look): New job, New visit, New patient, New invoice, or none. */
-export type TopBarPrimary = 'job' | 'visit' | 'patient' | 'invoice' | 'none'
+/** The page's own primary button in the top bar (the 2026 look): New job, New visit, New patient, New invoice, Add stock, or none. */
+export type TopBarPrimary = 'job' | 'visit' | 'patient' | 'invoice' | 'stock' | 'none'
 
 interface TopBarProps {
   search: string
@@ -25,6 +25,8 @@ interface TopBarProps {
   onNewPatient?: () => void
   /** Invoices' New invoice (absent: no button; without Payments or where Wivo makes no invoice). */
   onNewInvoice?: () => void
+  /** Stock's Add goods (absent: no button; without Edit stock). */
+  onAddStock?: () => void
   onImportDone: () => void
   /** Which primary button the page shows (App: by the view). Absent: New job. */
   primary?: TopBarPrimary
@@ -36,13 +38,14 @@ interface TopBarProps {
  * bell and the person's initials. On-background colours, so it reads on every
  * theme's page; the search field is a white surface of its own.
  */
-export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onNewPatient, onNewInvoice, onImportDone, onOpenNotification, primary = 'job' }: TopBarProps) {
+export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onNewPatient, onNewInvoice, onAddStock, onImportDone, onOpenNotification, primary = 'job' }: TopBarProps) {
   const { displayName } = useAuth()
   // The calendar's New visit where a visit can be made, else New job.
   const showVisit = primary === 'visit' && !!onNewVisit
   const showJob = !!onNewJob && (primary === 'job' || (primary === 'visit' && !onNewVisit))
   const showPatient = primary === 'patient' && !!onNewPatient
   const showInvoice = primary === 'invoice' && !!onNewInvoice
+  const showStock = primary === 'stock' && !!onAddStock
 
   return (
     <header className="flex items-center gap-3 px-7 flex-shrink-0 h-[76px]" data-top-bar>
@@ -66,6 +69,12 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
           <button type="button" onClick={onNewInvoice} className="btn-page-primary h-11 px-5 rounded-xl" data-new-invoice>
             <Plus size={16} aria-hidden="true" />
             {t('invoices.newInvoice')}
+          </button>
+        )}
+        {showStock && (
+          <button type="button" onClick={onAddStock} className="btn-page-primary h-11 px-5 rounded-xl" data-add-stock>
+            <Plus size={16} aria-hidden="true" />
+            {t('stock.addGoods')}
           </button>
         )}
         {showJob && (

@@ -11,7 +11,7 @@ import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 import { BOARD_FREE_STEPS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
 import { PREVIEW_PATIENTS } from './previewPatients'
-import { PREVIEW_INVOICES, PREVIEW_RATES } from './previewMoney'
+import { PREVIEW_INVOICES, PREVIEW_RATES, PREVIEW_STOCK, PREVIEW_PRODUCTS } from './previewMoney'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -86,11 +86,12 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   profiles: ['Kevin', 'Mari-Liis', 'Jaan', 'Tehnik', 'Anna', 'Luks', 'Kristi'].map((n, i) => ({
     id: i === 0 ? 'preview-user' : `p${i}`, full_name: n, nimi: n, role: i === 0 ? 'owner' : 'worker', clinic_id: 'preview-clinic', created_at: day(-200),
   })),
-  stock_levels: [
+  // ?page=stock: made-up lots (dev/previewMoney).
+  stock_levels: PAGE === 'stock' ? PREVIEW_STOCK : [
     { id: 's1', category: 'Zirconia', manufacturer: 'Ivoclar', product: 'IPS e.max ZirCAD', lot: 'L-2201', qty: 3, expiry_date: '2026-12-20', consignment_due: null, archived_at: null, product_key: 'zr', owner_org: 'preview-clinic', owner_supplier: null, system: null, size: null, created_at: day(-60) },
     { id: 's2', category: 'Resin', manufacturer: 'SprintRay', product: 'Crown', lot: 'C-17', qty: 1, expiry_date: '2026-12-15', consignment_due: null, archived_at: null, product_key: 'rs', owner_org: 'preview-clinic', owner_supplier: null, system: null, size: null, created_at: day(-60) },
   ],
-  stock_product_levels: [],
+  stock_product_levels: PAGE === 'stock' ? PREVIEW_PRODUCTS : [],
   client_order_message: [
     { id: 'm1', order_id: ORDER_ID, from_client: true, body: 'Please keep the contact on 14 light; the patient is sensitive there.', created_at: day(0, 9, 12), author_id: null },
     { id: 'm2', order_id: ORDER_ID, from_client: false, body: 'Noted. The design is ready, please approve the bridge shape.', created_at: day(2, 14, 3), author_id: 'preview-user', needs_review: true },

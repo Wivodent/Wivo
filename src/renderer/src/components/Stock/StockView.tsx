@@ -7,9 +7,9 @@
  * is a movement through an RPC. Red: consignment due within a month, or
  * goods expiring within a month (lib/stockWarnings).
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Package, Plus, Search, AlertTriangle } from 'lucide-react'
+import { Search, AlertTriangle } from 'lucide-react'
 import { useStockLevels, useStockProducts, usePartnerStock } from '@/hooks/useStock'
 import { usePermissions } from '@/hooks/usePermissions'
 import { lotWarnings, isLow, isRed, stockItemLabel, type StockLevel, type StockCategory } from '../../lib/stockWarnings'
@@ -21,6 +21,8 @@ import { InventoryTab } from './InventoryTab'
 import { PartnerStockTab } from './PartnerStockTab'
 import { InventoryBanner } from './InventoryBanner'
 import { t, dateLocale } from '@/lib/i18n'
+import { PageHeader } from '../ui/PageHeader'
+import { Segmented } from '../ui/Segmented'
 
 export const CATEGORIES: StockCategory[] = ['implant', 'abutment', 'bone', 'membrane', 'other']
 
@@ -33,7 +35,11 @@ export const shortDate = (d: string | null): string => (d ? format(parseISO(d), 
 
 type Tab = 'items' | 'inventory' | 'partner'
 
-export function StockView({ jobs }: { jobs: Job[] }) {
+export function StockView({ jobs, addSignal = 0 }: {
+  jobs: Job[]
+  /** Add goods, pressed in the top bar (the 2026 look, 09): each press opens the form on the list. */
+  addSignal?: number
+}) {
   const { can } = usePermissions()
   const { data: rows = [], isLoading, error } = useStockLevels()
   const { data: products = [] } = useStockProducts()
@@ -57,6 +63,15 @@ export function StockView({ jobs }: { jobs: Job[] }) {
       .filter(r => !q || [stockItemLabel(r), r.lot, r.owner_supplier].some(s => s?.toLowerCase().includes(q)))
   }, [rows, query, category, showEmpty])
   const open = rows.find(r => r.id === openId) ?? null
+  // Add goods in the top bar: a press after the page opened (App shows it only with Edit stock).
+  const seenSignal = useRef(addSignal)
+  useEffect(() => {
+    if (addSignal === seenSignal.current) return
+    seenSignal.current = addSignal
+    if (!can('stock.write')) return
+    setTab('items')
+    setAdding(true)
+  }, [addSignal, can])
 
   const tabs: { key: Tab; label: string }[] = [
     { key: 'items', label: t('stock.tabItems') },
@@ -66,50 +81,23 @@ export function StockView({ jobs }: { jobs: Job[] }) {
 
   return (
     <div className="h-full flex overflow-hidden">
-      <div className="flex-1 flex flex-col overflow-hidden p-4 gap-3">
+      {/* The 2026 look (09): the title with its views beside it; the list in one white card with its
+          search and filters. Add goods is in the top bar. */}
+      <div className="flex-1 flex flex-col overflow-y-auto px-7 pt-6 pb-7 gap-4">
+        <PageHeader
+          title={t('stock.stock')}
+          views={<Segmented label={t('stock.stock')} value={tab} onChange={setTab} items={tabs.map(x => ({ key: x.key, label: x.label }))} />}
+        />
         <InventoryBanner onOpen={() => setTab('inventory')} />
-        <div className="flex items-center gap-3">
-          <Package className="text-page-ink" size={18} aria-hidden="true" />
-          <h2 className="text-base font-semibold text-page-ink">{t('stock.stock')}</h2>
-          <div className="flex gap-1 ml-2" role="tablist">
-            {tabs.map(x => (
-              <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)}
-                className={`px-3 py-1.5 rounded-lg text-sm ${tab === x.key ? 'bg-bg-sidebar text-ink font-semibold' : 'text-page-muted hover:text-page-ink'}`}>
-                {x.label}
-              </button>
-            ))}
-          </div>
-          {tab === 'items' && can('stock.write') && (
-            <button type="button" onClick={() => setAdding(true)} className="btn-primary ml-auto">
-              <Plus size={14} aria-hidden="true" /> {t('stock.addGoods')}
-            </button>
-          )}
-        </div>
 
         {tab === 'inventory' && <InventoryTab rows={rows} />}
         {tab === 'partner' && <PartnerStockTab rows={partnerRows} />}
         {tab === 'items' && (
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="relative">
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-                <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('stock.search')} aria-label={t('stock.search')}
-                  className="input pl-8 w-64" />
-              </label>
-              <select value={category} onChange={e => setCategory(e.target.value as typeof category)} aria-label={t('stock.category')} className="input w-44">
-                <option value="all">{t('stock.allCategories')}</option>
-                {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
-              </select>
-              <label className="flex items-center gap-2 text-sm text-page-ink">
-                <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
-                {t('stock.showEmpty')}
-              </label>
-            </div>
-
             {low.length > 0 && (
-              <div role="status" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-                <p className="flex items-center gap-1.5 font-semibold text-amber-700">
-                  <AlertTriangle size={14} aria-hidden="true" /> {t('stock.runningLow')}
+              <div role="status" className="rounded-panel border border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm">
+                <p className="flex items-center gap-1.5 font-bold text-amber-700">
+                  <AlertTriangle size={15} aria-hidden="true" /> {t('stock.runningLow')}
                 </p>
                 <ul className="mt-1 space-y-0.5 text-ink">
                   {low.map(p => (
@@ -122,23 +110,39 @@ export function StockView({ jobs }: { jobs: Job[] }) {
               </div>
             )}
 
-            {error ? (
-              <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{describeError(error)}</p>
-            ) : isLoading ? (
-              <p className="card p-5 text-sm text-ink-muted">{t('stock.loading')}</p>
-            ) : shown.length === 0 ? (
-              <p className="card p-5 text-sm text-ink-muted">{rows.length === 0 ? t('stock.empty') : t('stock.noMatches')}</p>
-            ) : (
-              <div className="card overflow-y-auto">
+            <div className="card rounded-panel overflow-hidden" data-stock-list>
+              <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+                <label className="relative w-full max-w-xs">
+                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('stock.search')} aria-label={t('stock.search')}
+                    className="input h-11 rounded-xl pl-9" />
+                </label>
+                <select value={category} onChange={e => setCategory(e.target.value as typeof category)} aria-label={t('stock.category')} className="input h-11 w-48 rounded-xl">
+                  <option value="all">{t('stock.allCategories')}</option>
+                  {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+                </select>
+                <label className="flex items-center gap-2 text-sm font-medium text-ink">
+                  <input type="checkbox" checked={showEmpty} onChange={e => setShowEmpty(e.target.checked)} />
+                  {t('stock.showEmpty')}
+                </label>
+              </div>
+
+              {error ? (
+                <p role="alert" className="mx-5 mb-5 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{describeError(error)}</p>
+              ) : isLoading ? (
+                <p className="px-5 pb-6 text-sm text-ink-muted">{t('stock.loading')}</p>
+              ) : shown.length === 0 ? (
+                <p className="px-5 pb-6 text-sm text-ink-muted">{rows.length === 0 ? t('stock.empty') : t('stock.noMatches')}</p>
+              ) : (
                 <table className="w-full text-sm">
-                  <thead className="text-left text-[11px] uppercase tracking-wider text-ink-muted">
-                    <tr>
-                      <th className="py-2 pr-3">{t('stock.item')}</th>
-                      <th className="py-2 pr-3">{t('stock.category')}</th>
-                      <th className="py-2 pr-3">{t('stock.lot')}</th>
-                      <th className="py-2 pr-3">{t('stock.expiry')}</th>
-                      <th className="py-2 pr-3">{t('stock.owner')}</th>
-                      <th className="py-2 pr-3 text-right">{t('stock.inStock')}</th>
+                  <thead>
+                    <tr className="tbl-head text-left">
+                      <th className="px-5 py-2.5">{t('stock.item')}</th>
+                      <th className="px-3 py-2.5">{t('stock.category')}</th>
+                      <th className="px-3 py-2.5">{t('stock.lot')}</th>
+                      <th className="px-3 py-2.5">{t('stock.expiry')}</th>
+                      <th className="px-3 py-2.5">{t('stock.owner')}</th>
+                      <th className="px-5 py-2.5 text-right">{t('stock.inStock')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -147,34 +151,34 @@ export function StockView({ jobs }: { jobs: Job[] }) {
                       const red = isRed(r, today)
                       return (
                         <tr key={r.id} onClick={() => setOpenId(r.id)}
-                          className={`cursor-pointer border-t border-ink-faint/15 ${red ? 'bg-rose-500/10 text-rose-600' : 'hover:bg-bg-sidebar'} ${r.id === openId ? 'outline outline-1 outline-accent' : ''}`}>
-                          <td className="py-2 pr-3 font-medium">
+                          className={`tbl-row cursor-pointer ${red ? 'bg-rose-500/10 text-rose-600' : 'text-ink'} ${r.id === openId ? 'outline outline-1 outline-accent' : ''}`}>
+                          <td className="px-5 py-3.5 font-semibold">
                             {stockItemLabel(r)}
-                            {r.archived_at && <span className="ml-2 text-xs text-ink-muted">{t('stock.archived')}</span>}
+                            {r.archived_at && <span className="ml-2 text-xs font-normal text-ink-muted">{t('stock.archived')}</span>}
                           </td>
-                          <td className="py-2 pr-3">{categoryLabel(r.category)}</td>
-                          <td className="py-2 pr-3 font-mono text-xs">{r.lot}</td>
-                          <td className={`py-2 pr-3 ${warnings.includes('expiry') ? 'font-semibold' : ''}`}>{shortDate(r.expiry_date)}</td>
-                          <td className="py-2 pr-3">
+                          <td className="px-3 py-3.5">{categoryLabel(r.category)}</td>
+                          <td className="px-3 py-3.5 font-mono text-xs">{r.lot}</td>
+                          <td className={`px-3 py-3.5 ${warnings.includes('expiry') ? 'font-semibold' : ''}`}>{shortDate(r.expiry_date)}</td>
+                          <td className="px-3 py-3.5">
                             {r.consignment_due ? (
                               <span className={warnings.includes('consignment') ? 'font-semibold' : ''}>
                                 {t('stock.consignmentUntil', { date: shortDate(r.consignment_due) })}
                               </span>
                             ) : t('stock.ownGoods')}
                           </td>
-                          <td className="py-2 pr-3 text-right tabular-nums">
+                          <td className="px-5 py-3.5 text-right tabular-nums">
                             {lowKeys.has(r.product_key) && (
                               <AlertTriangle size={13} className="inline mr-1 text-amber-500" aria-label={t('stock.lowStock')} />
                             )}
-                            <span className="font-semibold">{r.qty}</span>
+                            <span className="font-bold">{r.qty}</span>
                           </td>
                         </tr>
                       )
                     })}
                   </tbody>
                 </table>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </div>

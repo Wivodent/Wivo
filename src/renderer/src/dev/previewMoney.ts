@@ -39,3 +39,25 @@ export const PREVIEW_RATES = [
   rate('r3', 'p2', 'hammas', 'too', 30),
   rate('r4', 'p4', 'kuu', 'too', 1000),
 ]
+
+/** Stock's made-up lots (?page=stock, 09): implants, abutments, bone and membranes; one consignment lot due soon, one expiring. */
+const lot = (id: string, category: string, manufacturer: string, system: string | null, size: string | null, product: string | null,
+  lotNo: string, expiry: string, qty: number, consignment: string | null = null) => ({
+  id, owner_org: 'preview-clinic', owner_supplier: consignment ? manufacturer : null, category, manufacturer, system, size, product,
+  product_key: `${manufacturer}|${system}|${size}|${product}`, lot: lotNo, expiry_date: expiry, consignment_due: consignment, archived_at: null,
+  created_at: '2026-09-01T09:00:00Z', qty,
+})
+export const PREVIEW_STOCK = [
+  lot('k1', 'implant', 'Straumann', 'BLT', '4.1x10', 'RC', 'LT-2311A', '2028-03-01', 4),
+  lot('k2', 'implant', 'Straumann', 'BLT', '4.1x12', 'RC', 'LT-2311B', '2028-03-01', 11),
+  lot('k3', 'implant', 'Nobel', 'Active', '4.3x11.5', 'NP', 'NA-0921', '2027-06-01', 6, '2027-01-10'),
+  lot('k4', 'abutment', 'Straumann', 'Variobase', 'RC', null, 'VB-44', '2029-01-01', 3),
+  lot('k5', 'abutment', 'Medentika', 'Ti-base', 'GH 1.0', null, 'TB-102', '2028-11-01', 14),
+  lot('k6', 'bone', 'Geistlich', 'Bio-Oss', '0.5 g', null, 'BO-7781', '2027-01-02', 5),
+  lot('k7', 'membrane', 'Geistlich', 'Bio-Gide', '25x25', null, 'BG-5520', '2027-09-01', 7),
+  lot('k8', 'other', 'Elos', 'Scan body', null, null, 'EA-310', '2029-06-01', 22),
+]
+export const PREVIEW_PRODUCTS = PREVIEW_STOCK.map(r => ({
+  product_key: r.product_key, category: r.category, manufacturer: r.manufacturer, system: r.system, size: r.size, product: r.product,
+  qty: r.qty, lots: 1, min_qty: r.id === 'k1' ? 6 : r.id === 'k4' ? 4 : 2,
+}))

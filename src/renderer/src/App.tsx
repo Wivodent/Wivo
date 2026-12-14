@@ -138,6 +138,8 @@ function AppContent() {
   const [newPatientSignal, setNewPatientSignal] = useState(0)
   // Invoices' New invoice, pressed in the top bar (the 2026 look, 07).
   const [newInvoiceSignal, setNewInvoiceSignal] = useState(0)
+  // Stock's Add goods, pressed in the top bar (the 2026 look, 09).
+  const [addStockSignal, setAddStockSignal] = useState(0)
   // The Jobs page's view (the 2026 look): Board, Free steps or Done live on the
   // board's route; Table keeps its own route ('table'), so old links still work.
   const [jobsMode, setJobsMode] = useState<Exclude<JobsMode, 'table'>>('board')
@@ -210,6 +212,7 @@ function AppContent() {
     : view === 'calendar' ? 'visit'
     : view === 'patients' ? 'patient'
     : view === 'arved' ? 'invoice'
+    : view === 'stock' ? 'stock'
     : 'none'
 
   const canDelete = can('jobs.delete')
@@ -561,6 +564,7 @@ function AppContent() {
           onNewPatient={settings.kliinilineRezhiim ? () => setNewPatientSignal(n => n + 1) : undefined}
           // Who may make an invoice, as the Invoices page decides it: Payments, and a country Wivo invoices in.
           onNewInvoice={can('payments.write') && invoicesAvailable(clinicCountry(clinic)) ? () => setNewInvoiceSignal(n => n + 1) : undefined}
+          onAddStock={can('stock.write') ? () => setAddStockSignal(n => n + 1) : undefined}
           primary={topBarPrimary}
         />
 
@@ -690,7 +694,7 @@ function AppContent() {
           {view === 'orders' && (
             <OrdersView focus={ordersFocus} onOpenJob={id => { const own = jobs.find(j => j.id === id); if (own) openEdit(own) }} />
           )}
-          {view === 'stock' && <StockView jobs={jobs} />}
+          {view === 'stock' && <StockView jobs={jobs} addSignal={addStockSignal} />}
         </main>
       </div>
 

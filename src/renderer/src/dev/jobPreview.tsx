@@ -75,7 +75,7 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { use
 const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.all([
   import('../components/Patients/PatientsView'), import('./previewPatients'), import('../components/Invoices/InvoicesView'),
 ])
-const [{ PayrollView }] = await Promise.all([import('../components/Workers/PayrollView')])
+const [{ PayrollView }, { StockView }] = await Promise.all([import('../components/Workers/PayrollView'), import('../components/Stock/StockView')])
 type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
 /** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
 function CalendarPage() {
@@ -92,14 +92,14 @@ function CalendarPage() {
   )
 }
 type Mode = 'board' | 'table' | 'free' | 'done'
-type Primary = 'job' | 'visit' | 'patient' | 'invoice' | 'none'
+type Primary = 'job' | 'visit' | 'patient' | 'invoice' | 'stock' | 'none'
 /** The app's shell as App.tsx lays it out: the sidebar, the top bar with the page's own button, the page. */
 function Shell({ view, primary, children }: { view: string; primary: Primary; children: React.ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden app-surface">
       <Sidebar view={view as never} onViewChange={() => {}} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}} onNewInvoice={() => {}}
+        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}} onNewInvoice={() => {}} onAddStock={() => {}}
           onOpenNotification={() => {}} onImportDone={() => {}} primary={primary} />
         <main className="theme-page flex flex-1 flex-col overflow-hidden">{children}</main>
       </div>
@@ -157,6 +157,9 @@ createRoot(document.getElementById('root')!).render(
           : page === 'payroll'
           // Payroll (08): the board's jobs, made-up pay rules (dev/previewMoney).
           ? <Shell view="tootasud" primary="none"><PayrollView jobs={BOARD_JOBS} onOpenJob={() => {}} /></Shell>
+          : page === 'stock'
+          // Stock (09): made-up lots (dev/previewMoney).
+          ? <Shell view="stock" primary="stock"><StockView jobs={BOARD_JOBS} /></Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>

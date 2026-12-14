@@ -20,7 +20,7 @@ export function InventoryBanner({ onOpen, className = '' }: { onOpen: () => void
   const { data: schedule } = useInventorySchedule(can('stock.read'))
   if (!can('stock.read') || !countIsDue(schedule?.next_due, new Date())) return null
   return (
-    <div role="alert" className={`${className} flex items-center gap-3 rounded-xl bg-rose-600 px-5 py-4 text-white shadow-card`}>
+    <div role="alert" className={`${className} flex items-center gap-3 rounded-panel bg-rose-600 px-5 py-4 text-white shadow-card`}>
       <ClipboardList size={22} aria-hidden="true" />
       <div>
         <p className="text-base font-bold">{t('stock.countDueTitle')}</p>
