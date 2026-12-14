@@ -99,41 +99,48 @@ describe.skipIf(!browser)('the visits week grid: Monday first, and the header na
         return false
       }
       const settle = (ms: number) => run(`await new Promise(r => setTimeout(r, ${ms})); return true`)
+      // What the grid shows once it has stopped moving: two reads 200 ms apart agree, up to 15 s.
+      // A fixed wait was too short on a busy machine (the full suite), mid-scroll.
+      const still = async (): Promise<InView> => {
+        let last = await run<InView>(IN_VIEW)
+        for (let i = 0; i < 75; i++) {
+          await settle(200)
+          const now = await run<InView>(IN_VIEW)
+          if (JSON.stringify(now) === JSON.stringify(last)) return now
+          last = now
+        }
+        return last
+      }
 
       await size(1280)
       await send('Page.navigate', { url: `http://localhost:${PORT}/job-preview.html?page=calendar&theme=wivo` })
       // The first load compiles the page: up to two minutes.
       expect(await ready()).toBe(true)
-      await settle(500)
 
       // As it opens: this week, Monday first.
-      const first = await run<InView>(IN_VIEW)
+      const first = await still()
       expectMondayFirst(first)
 
       // Next week (the header's third button): the header and the grid move together.
       await run(`document.querySelector('[data-week-title]').parentElement.querySelectorAll('button')[2].click(); return true`)
-      await settle(1200)
-      const next = await run<InView>(IN_VIEW)
+      const next = await still()
       expectMondayFirst(next)
       expect(next.title).toBe(plusDays(first.title, 7))
 
       // A swipe of one week back: the header follows the grid.
       await run(`const s = document.querySelector('[data-week-strip]'); s.scrollLeft -= s.getBoundingClientRect().width; return true`)
-      await settle(800)
-      const swiped = await run<InView>(IN_VIEW)
+      const swiped = await still()
       expectMondayFirst(swiped)
       expect(swiped.title).toBe(first.title)
 
       // A wider window: still lined up.
       await size(1920)
-      await settle(800)
-      expectMondayFirst(await run<InView>(IN_VIEW))
+      expectMondayFirst(await still())
 
       // And a fresh page at 1920.
       await send('Page.reload')
       expect(await ready()).toBe(true)
-      await settle(500)
-      expectMondayFirst(await run<InView>(IN_VIEW))
+      expectMondayFirst(await still())
     } finally {
       ws?.close()
       proc.kill()
