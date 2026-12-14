@@ -335,7 +335,7 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
                         <StageDot hex={stageMap[row.status]?.hex} />
                         <span className="truncate">{stageMap[row.status]?.label ?? row.status}</span>
                       </span>
-                      <span className={`w-12 flex-shrink-0 text-right text-sm font-bold tabular-nums ${late ? 'text-late-ink' : 'text-ink'}`}>
+                      <span className={`w-12 flex-shrink-0 text-right text-sm font-bold tabular-nums ${late ? 'text-late' : 'text-ink'}`}>
                         {d && isValid(d) ? format(d, 'HH:mm') : '—'}
                       </span>
                     </button>
@@ -438,8 +438,8 @@ function Kpi({ label, value, icon, tint, delta, deltaLabel, note, noteDanger, sc
             <>
               {delta > 0
                 ? <ArrowUp size={11} className="text-ok flex-shrink-0" aria-hidden="true" />
-                : <ArrowDown size={11} className="text-late-ink flex-shrink-0" aria-hidden="true" />}
-              <span className={`font-semibold ${delta > 0 ? 'text-ok' : 'text-late-ink'}`}>
+                : <ArrowDown size={11} className="text-late flex-shrink-0" aria-hidden="true" />}
+              <span className={`font-semibold ${delta > 0 ? 'text-ok' : 'text-late'}`}>
                 {Math.abs(delta)}
               </span>
               <span className="text-ink-muted truncate">{deltaLabel}</span>
