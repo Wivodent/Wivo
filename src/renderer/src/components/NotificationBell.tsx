@@ -135,12 +135,14 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
  */
 export const BELL_TONE = {
   nav: 'text-nav hover:text-nav border border-nav/20',
+  // The desktop top bar since the 2026 look: straight on the page.
+  page: 'text-page-ink hover:bg-page-ink/[0.08] h-11 w-11 justify-center rounded-xl',
   chrome: 'text-chrome-text hover:text-chrome-text border border-chrome-faint/40',
 } as const
 
 export function NotificationBell({ onOpen, tone }: {
   onOpen: (n: AppNotification) => void
-  /** The bar it sits on: TopBar (nav) or the phone header (chrome). */
+  /** The bar it sits on: TopBar (page), the phone header (chrome); nav: a bar of the nav colour. */
   tone: keyof typeof BELL_TONE
 }) {
   const { items, unread, markRead } = useNotifications()
@@ -158,9 +160,9 @@ export function NotificationBell({ onOpen, tone }: {
       <button type="button" onClick={() => setOpen(o => !o)} aria-label={t('notifications.notifications')}
         title={t('notifications.notifications')}
         className={`relative btn-ghost hover:bg-transparent px-2 ${BELL_TONE[tone]}`}>
-        <Bell size={14} />
+        <Bell size={tone === 'page' ? 19 : 14} />
         {unread > 0 && (
-          <span className="absolute -top-1 -right-1 text-[10px] font-bold rounded-full bg-red-500 text-white min-w-[16px] h-[16px] px-1 flex items-center justify-center">
+          <span className={`absolute count-badge text-[10px] min-w-[16px] h-[16px] px-1 ${tone === 'page' ? 'top-1.5 right-1.5' : '-top-1 -right-1'}`}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}

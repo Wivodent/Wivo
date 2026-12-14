@@ -1,12 +1,12 @@
 /**
- * H (Kevin, 2026-12-04): Navy, Foam and Lagoon in Settings → Appearance, with
- * Light kept beside them. Navy is the default only for new people (accounts
- * made from NAVY_FOR_ACCOUNTS_FROM on, so everyone in a new clinic): everyone
- * who used Wivo before keeps exactly the look they have. Each person picks
- * their own (kept on their profile, as since 2.3.2); the owner can set the
- * clinic's default (clinic_settings features.default_theme, no migration),
- * which applies to everyone who never chose one. The PDF takes the theme's
- * colours on a white page; in Light it is as it was.
+ * H (Kevin, 2026-12-04), then the 2026 look (Kevin, 2026-12-14,
+ * docs/design/2026-look): Wivo is the default for everyone, and everyone is
+ * moved to it once. A theme chosen before the 2026 look (on this computer, on
+ * the profile, or as the clinic's default) is read as never chosen; a choice
+ * made after it carries the look's marker and is kept. Navy, Foam, Lagoon and
+ * Light stay as colour choices; each person picks their own (on their
+ * profile, as since 2.3.2); the owner can set the clinic's default
+ * (clinic_settings features.default_theme, no migration).
  */
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -22,71 +22,80 @@ const html = { dataset: {} as Record<string, string>, style: { setProperty() {} 
 type Store = typeof import('./useSettings')
 let S: Store
 const sent: Record<string, unknown>[] = []
-
-const OLD = '2025-03-01T10:00:00Z'
-const NEW = '2026-12-06T10:00:00Z'
+const LOOK = 2026
 
 beforeAll(async () => {
+  // This computer remembers Foam, chosen before the 2026 look, and the clinic's Lagoon with it.
+  mem.set('wivo_settings_v2', JSON.stringify({ teema: 'foam', kliinikuTeema: 'lagoon', tekstiSuurus: 1 }))
   S = await import('./useSettings')
   S.setClinicPusher(patch => { sent.push(patch as Record<string, unknown>) })
 })
 
 describe('the themes', () => {
-  it('Navy, Foam, Lagoon and Light are offered first; the older ones stay; before sign-in, Light as before', () => {
-    expect(S.MAIN_THEMES).toEqual(['contrast', 'foam', 'lagoon', 'hele'])
-    expect(S.DEFAULT_THEME).toBe('contrast')
-    expect(S.LEGACY_THEME).toBe('hele')
-    expect(S.getSettingsSnapshot().teema).toBe('hele')
-    for (const k of ['hele', 'navy-cloud', 'cloudy-navy', 'oma']) expect(S.isThemeKey(k), k).toBe(true)
+  it('Wivo first, then Navy, Foam, Lagoon and Light; the older ones stay', () => {
+    expect(S.MAIN_THEMES).toEqual(['wivo', 'contrast', 'foam', 'lagoon', 'hele'])
+    expect(S.DEFAULT_THEME).toBe('wivo')
+    for (const k of ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']) expect(S.isThemeKey(k), k).toBe(true)
   })
 
-  it('a new person is one whose account was made from the cut-off on; an unknown date is not new', () => {
-    expect(S.isNewPerson(NEW)).toBe(true)
-    expect(S.isNewPerson(OLD)).toBe(false)
-    expect(S.isNewPerson(null)).toBe(false)
-    expect(S.isNewPerson('nonsense')).toBe(false)
+  it('once: a theme saved on this computer before the 2026 look becomes Wivo, and stays marked', () => {
+    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+    expect(S.getSettingsSnapshot().kliinikuTeema).toBeUndefined()
+    expect(S.getSettingsSnapshot().teemaLook).toBe(LOOK)
   })
 
-  it('someone who used Wivo before and never chose keeps exactly what they see, in a clinic with no default', () => {
-    S.applyThemeFromProfile(null, OLD)
-    expect(S.getSettingsSnapshot().teema).toBe('hele')
+  it('once: a theme on the profile chosen before the 2026 look reads as never chosen; one chosen after it is kept', async () => {
+    const { themePrefOf } = await import('./useUiPrefs')
+    expect(themePrefOf({ theme: 'foam' })).toBeNull()
+    expect(themePrefOf({ theme: 'foam', themeLook: 2025 })).toBeNull()
+    expect(themePrefOf({ theme: 'foam', themeLook: LOOK })).toBe('foam')
+    expect(themePrefOf(null)).toBeNull()
+  })
+
+  it('once: a clinic default set before the 2026 look moves nobody; one set after it does', () => {
+    expect(S.clinicDefaultTheme({ default_theme: 'foam' })).toBeUndefined()
+    expect(S.clinicDefaultTheme({ default_theme: 'foam', default_theme_look: LOOK })).toBe('foam')
+    expect(S.clinicDefaultTheme({ default_theme: 'nonsense', default_theme_look: LOOK })).toBeUndefined()
+    S.applyThemeFromProfile(null)
+    S.applyClinicRow({ features: { clinical: true, default_theme: 'foam' } as never })
+    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+  })
+
+  it('someone who never chose gets Wivo, in a clinic with no default', () => {
+    S.applyThemeFromProfile(null)
     S.applyClinicRow({ features: { clinical: true } as never })
-    expect(S.getSettingsSnapshot().teema).toBe('hele')
-    expect(html.dataset.theme).toBe('hele')
-  })
-
-  it('a new person who never chose gets Navy', () => {
-    S.applyThemeFromProfile(null, NEW)
-    expect(S.getSettingsSnapshot().teema).toBe('contrast')
+    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+    expect(html.dataset.theme).toBe('wivo')
   })
 
   it('someone who never chose follows the default the owner set, also when the owner changes it or removes it', () => {
-    S.applyThemeFromProfile('hele')
-    S.applyThemeFromProfile(null, OLD)
-    S.applyClinicRow({ features: { clinical: true, default_theme: 'foam' } as never })
+    S.applyThemeFromProfile(null)
+    S.applyClinicRow({ features: { clinical: true, default_theme: 'foam', default_theme_look: LOOK } as never })
     expect(S.getSettingsSnapshot().teema).toBe('foam')
     expect(html.dataset.theme).toBe('foam')
-    S.applyClinicRow({ features: { clinical: true, default_theme: 'lagoon' } as never })
+    S.applyClinicRow({ features: { clinical: true, default_theme: 'lagoon', default_theme_look: LOOK } as never })
     expect(S.getSettingsSnapshot().teema).toBe('lagoon')
     S.applyClinicRow({ features: { clinical: true } as never })
-    expect(S.getSettingsSnapshot().teema).toBe('hele')
+    expect(S.getSettingsSnapshot().teema).toBe('wivo')
   })
 
   it('someone who chose keeps their own, whatever the clinic\'s default', () => {
     S.applyThemeFromProfile('lagoon')
-    S.applyClinicRow({ features: { clinical: true, default_theme: 'foam' } as never })
+    S.applyClinicRow({ features: { clinical: true, default_theme: 'foam', default_theme_look: LOOK } as never })
     expect(S.getSettingsSnapshot().teema).toBe('lagoon')
   })
 
-  it('the clinic\'s default is written to the features column', async () => {
+  it('the clinic\'s default is written to the features column with the look\'s marker', async () => {
     const { toRow } = await import('../lib/clinicSettings')
-    expect(toRow({ ...S.getSettingsSnapshot(), kliinikuTeema: 'foam' }, []).features).toMatchObject({ default_theme: 'foam' })
+    expect(toRow({ ...S.getSettingsSnapshot(), kliinikuTeema: 'foam' }, []).features).toMatchObject({ default_theme: 'foam', default_theme_look: LOOK })
     expect(readFileSync(join(__dirname, 'useSettings.ts'), 'utf8')).toContain("}), ['features'])")
   })
 
-  it('the account\'s date reaches the choice when the profile is read', () => {
+  it('a choice saved on the profile carries the look\'s marker; the profile\'s choice is read through it', () => {
+    const prefs = readFileSync(join(__dirname, 'useUiPrefs.ts'), 'utf8')
+    expect(prefs).toContain('commit({ ...snapshot, theme, themeLook: THEME_LOOK })')
     const sync = readFileSync(join(__dirname, '..', 'components', 'UiPrefsSync.tsx'), 'utf8')
-    expect(sync).toContain('applyThemeFromProfile(themePrefOf(profile.ui_prefs), profile.created_at)')
+    expect(sync).toContain('applyThemeFromProfile(themePrefOf(profile.ui_prefs))')
   })
 })
 

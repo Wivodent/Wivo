@@ -17,8 +17,8 @@ export function StatusPill({ status, size = 'sm' }: StatusPillProps) {
       // Coloured from stage.hex so a recoloured stage (Seaded → Töö etapid)
       // shows its own colour everywhere the pill appears.
       style={stageChipStyle(stage.hex)}
-      className={`inline-flex items-center font-medium rounded-full ${
-        size === 'sm' ? 'text-xs px-2 py-0.5' : 'text-sm px-3 py-1'
+      className={`inline-flex items-center font-semibold rounded-full ${
+        size === 'sm' ? 'text-xs px-2.5 py-0.5' : 'text-sm px-3 py-1'
       }`}
     >
       {stage.label}

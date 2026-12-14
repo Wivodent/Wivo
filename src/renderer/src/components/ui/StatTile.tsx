@@ -53,8 +53,14 @@ export interface StatTileProps {
   size?: 'sm' | 'md'
 }
 
-const ACCENT = '#0AB6C4'
+/** The theme's accent; a tile may bring its own colour (a data colour). */
+const ACCENT = 'rgb(var(--c-accent))'
 
+/**
+ * The KPI tile of the 2026 look (docs/design/2026-look/04-Overview.png): the
+ * label top left, the icon in a tinted square top right, the number large,
+ * a short line under it.
+ */
 export function StatTile({
   icon: Icon,
   label,
@@ -76,27 +82,27 @@ export function StatTile({
     // h-full: on a sized grid the tile fills the cells it was given, so a
     // "Kõrge" or "Täisekraan" tile is actually that size rather than a small
     // card floating at the top of an empty box.
-    <div className={`card flex flex-col gap-1.5 h-full ${size === 'sm' ? 'p-4' : 'p-5'}`}>
-      <div className="flex items-center gap-2">
-        <div
-          className={`rounded-lg flex items-center justify-center flex-shrink-0 ${
-            size === 'sm' ? 'w-7 h-7' : 'w-8 h-8'
-          }`}
-          style={{ backgroundColor: `${tint}18` }}
-        >
-          <Icon size={size === 'sm' ? 14 : 16} style={{ color: tint }} />
-        </div>
-        <span className="text-xs font-medium text-ink-muted">{label}</span>
+    <div className={`card flex flex-col gap-2 h-full ${size === 'sm' ? 'p-4' : 'p-5'}`} data-kpi-tile>
+      <div className="flex items-start gap-2">
+        <span className="text-sm font-medium text-ink-soft pt-1">{label}</span>
         {scope && (
-          <span className="text-[10px] text-ink-faint bg-bg-sidebar rounded px-1.5 py-0.5 ml-auto flex-shrink-0">
+          <span className="text-[10px] text-ink-muted bg-bg-sidebar rounded px-1.5 py-0.5 mt-1 flex-shrink-0">
             {scope}
           </span>
         )}
+        <div
+          className={`ml-auto rounded-xl flex items-center justify-center flex-shrink-0 ${
+            size === 'sm' ? 'w-8 h-8' : 'w-9 h-9'
+          }`}
+          style={{ backgroundColor: `color-mix(in srgb, ${tint} 12%, transparent)` }}
+        >
+          <Icon size={size === 'sm' ? 15 : 17} style={{ color: tint }} />
+        </div>
       </div>
 
       <p
-        className={`font-bold text-ink leading-none ${
-          size === 'sm' ? 'text-xl tabular-nums' : 'text-2xl'
+        className={`font-bold text-ink leading-none tabular-nums ${
+          size === 'sm' ? 'text-2xl' : 'text-[32px]'
         }`}
       >
         {shown}
@@ -104,7 +110,7 @@ export function StatTile({
 
       {(sub || breakdown) && (
         <div className="flex items-center justify-between gap-2">
-          {sub && <p className={size === 'sm' ? 'text-[11px] text-ink-faint' : 'text-xs text-ink-muted'}>{sub}</p>}
+          {sub && <p className={size === 'sm' ? 'text-[11px] text-ink-muted' : 'text-[13px] text-ink-muted'}>{sub}</p>}
           {breakdown && (
             <div className="flex items-center gap-2.5 ml-auto flex-shrink-0">
               <span className="text-[11px] font-bold" style={{ color: breakdown.left.color ?? ACCENT }}>

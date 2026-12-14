@@ -316,13 +316,18 @@ describe('a control takes the colours of the bar it sits on', () => {
     expect(problems).toEqual([])
   })
 
-  it('the bell: nav colours on the desktop top bar, chrome colours in the phone header', async () => {
+  it('the bell: page colours on the desktop top bar (the 2026 look: it sits on the page), chrome colours in the phone header', async () => {
     const { BELL_TONE } = await import('../components/NotificationBell')
     expect(BELL_TONE.nav).not.toMatch(/chrome/)
     expect(BELL_TONE.chrome).not.toMatch(/(^|\s)(text|border)-nav/)
+    expect(BELL_TONE.page).toMatch(/\btext-page-ink\b/)
+    expect(BELL_TONE.page).not.toMatch(/(^|\s)(text|border)-(nav|chrome)/)
     const top = read('components/TopBar.tsx')
-    expect(top).toMatch(/<header className="[^"]*\bbg-nav-bg\b/)
-    expect(top).toMatch(/<NotificationBell tone="nav"/)
+    expect(top).not.toMatch(/<header className="[^"]*\bbg-/)
+    expect(top).toMatch(/<NotificationBell tone="page"/)
+    // Its other controls on the page, too: the calendar's views and Today, the CSV import.
+    expect(read('components/CalendarView/CalendarTopControls.tsx')).not.toMatch(/(^|[\s'"`])(text|border|bg)-nav\b/)
+    expect(read('components/ImportCSVButton.tsx')).toContain('text-page-ink')
     const phone = read('mobile/MobileApp.tsx')
     expect(phone).toMatch(/<header className="[^"]*\bbg-chrome\b/)
     expect(phone).toMatch(/<NotificationBell tone="chrome"/)

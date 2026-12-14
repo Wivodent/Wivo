@@ -33,7 +33,7 @@ import type { MailPolicy } from '@shared/billing/sendGuard'
 import { DEFAULT_MAIL_TEMPLATE, type MailTemplate } from '@shared/billing/mailTemplate'
 import { AUTO_INVOICE_OFF, normaliseAutoInvoice, type AutoInvoicePolicy } from '@shared/billing/autoInvoice'
 import type { MaterialPricing, FixedCost, ExtraService, Overhead, PriceBook } from '@shared/pricing/priceBook'
-import { setThemePref } from './useUiPrefs'
+import { setThemePref, THEME_LOOK } from './useUiPrefs'
 import { normaliseCatalog, materialLabel, type CaseCatalog } from '@shared/case/catalog'
 import { clinicLists, editorLists, forStorage, addToList, MACHINE_OPS, type ListKind } from '@shared/case/caseLists'
 import { isToothChartMode } from '@shared/case/teeth'
@@ -56,50 +56,30 @@ const CUSTOM_STYLE_ID = 'wivo-oma-teema'
  * applies, and follows it when the owner changes it.
  */
 let personalTheme: 'unknown' | 'none' | 'set' = 'unknown'
-/**
- * What someone who never chose sees when the clinic set no default (Kevin,
- * 2026-12-04): a person who already used Wivo keeps exactly what this
- * computer showed them (Light, unless they picked another here before 2.3.2);
- * a new person gets Navy. Set when their profile is read.
- */
-let ownFallback: ThemeKey | null = null
 
-/** 'contrast' is Navy (its key since 2.3.2, stored on profiles, so it stays). */
-export type ThemeKey = 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+/**
+ * 'wivo' is the 2026 look's own colours (Kevin, 2026-12-14). 'contrast' is
+ * Navy (its key since 2.3.2, stored on profiles, so it stays).
+ */
+export type ThemeKey = 'wivo' | 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
 
 /** Every theme this build can draw. */
-export const THEME_KEYS: readonly ThemeKey[] = ['hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
+export const THEME_KEYS: readonly ThemeKey[] = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
 export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
 
 /**
- * The themes Settings → Appearance offers first (H, Kevin 2026-12-04): Navy,
- * Foam, Lagoon and Light (Light stays a first choice: it is what most people
- * have used so far). The older ones stay under "More themes".
+ * The themes Settings → Appearance offers first: Wivo, then Navy, Foam,
+ * Lagoon and Light as colours on the same design. The older ones stay under
+ * "More themes".
  */
-export const MAIN_THEMES: readonly ThemeKey[] = ['contrast', 'foam', 'lagoon', 'hele']
-
-/** A new person who never chose a theme, in a clinic with no default: Navy (H). */
-export const DEFAULT_THEME: ThemeKey = 'contrast'
+export const MAIN_THEMES: readonly ThemeKey[] = ['wivo', 'contrast', 'foam', 'lagoon', 'hele']
 
 /**
- * What Wivo showed before anyone chose (until H), and still shows before
- * sign-in and to everyone who used Wivo before H and never chose: Light.
- * Nobody who already uses Wivo sees a change they did not make (Kevin, 2026-12-04).
+ * Everyone's theme until they choose another (the 2026 look, Kevin
+ * 2026-12-14): before sign-in, for a person who never chose, and in a clinic
+ * with no default. Everyone was moved to it once (THEME_LOOK).
  */
-export const LEGACY_THEME: ThemeKey = 'hele'
-
-/**
- * Accounts made from this moment on are new people: Navy is their default.
- * Everyone before it keeps their look. A date, not a database flag, so a
- * clinic whose database is not updated yet sees no change either.
- */
-export const NAVY_FOR_ACCOUNTS_FROM = '2026-12-05T00:00:00Z'
-
-/** Whether an account made at `createdAt` is a new person (H). Unknown: not new, so nothing changes. */
-export function isNewPerson(createdAt: string | null | undefined): boolean {
-  const t = createdAt ? Date.parse(createdAt) : NaN
-  return Number.isFinite(t) && t >= Date.parse(NAVY_FOR_ACCOUNTS_FROM)
-}
+export const DEFAULT_THEME: ThemeKey = 'wivo'
 
 export interface ThemeOption {
   key: ThemeKey
@@ -111,6 +91,13 @@ export interface ThemeOption {
 }
 
 export const THEMES: ThemeOption[] = [
+  {
+    key: 'wivo',
+    label: 'Wivo',
+    hint: t('useSettings.wivoHint'),
+    // The navy sidebar beside the warm page.
+    preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,#F5F3EE 22% 100%)', card: '#FFFFFF' }
+  },
   {
     key: 'hele',
     label: t('useSettings.light'),
@@ -221,7 +208,13 @@ export interface WivoSettings {
   defaultMachine: string
   kasutajaNimi: string    // Sinu nimi — stamped as the author on patient notes
   teema: ThemeKey         // Teema — see THEMES / styles/index.css
-  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Navy. */
+  /**
+   * The look `teema` was chosen in (THEME_LOOK). A theme saved on this
+   * computer before the 2026 look has none, and is reset to DEFAULT_THEME
+   * once, when it is read (Kevin, 2026-12-14).
+   */
+  teemaLook?: number
+  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Wivo. */
   kliinikuTeema?: ThemeKey
   /**
    * The user's own colours, when `teema` is 'oma'. Absent until they make
@@ -429,7 +422,8 @@ function defaultSettings(): WivoSettings {
     designFee: 0,
     defaultMachine: '',
     kasutajaNimi: '',
-    teema: LEGACY_THEME,
+    teema: DEFAULT_THEME,
+    teemaLook: THEME_LOOK,
     omaTeema: undefined,
     ribaLaiendatud: true,
     paneeliSuund: 'fullscreen' as const,
@@ -642,8 +636,11 @@ function loadSettings(): WivoSettings {
       designFee: stored.designFee ?? 0,
       defaultMachine: stored.defaultMachine ?? '',
       kasutajaNimi: stored.kasutajaNimi ?? '',
-      teema: isThemeKey(stored.teema) ? stored.teema : LEGACY_THEME,
-      kliinikuTeema: isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
+      // The 2026 look moves everyone to it once: a theme saved before it (no
+      // teemaLook) is not kept, nor the clinic's default copied with it.
+      teema: stored.teemaLook === THEME_LOOK && isThemeKey(stored.teema) ? stored.teema : DEFAULT_THEME,
+      teemaLook: THEME_LOOK,
+      kliinikuTeema: stored.teemaLook === THEME_LOOK && isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
       // Validated on the way IN, not only on the way out: this value is
       // injected into a live stylesheet, and localStorage is editable.
       omaTeema: normaliseCustomTheme(stored.omaTeema),
@@ -866,7 +863,8 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
           automaatneViide: row.features.auto_reference ?? true,
           hinnangud: row.features.ratings ?? false,
           vastuvotuPaevad: row.features.received_reminder_days ?? 3,
-          kliinikuTeema: isThemeKey(row.features.default_theme) ? row.features.default_theme : undefined,
+          // Only a default the owner chose in the 2026 look counts (THEME_LOOK).
+          kliinikuTeema: clinicDefaultTheme(row.features),
         }
       : {}),
     // Merged onto what is already loaded, never taken whole: a row written
@@ -879,7 +877,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
   // H: someone who never chose a theme follows the clinic's default.
-  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? ownFallback ?? next.teema
+  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? DEFAULT_THEME
   persistLocal(next)
 }
 
@@ -890,22 +888,29 @@ export function clinicSliceOf(s: WivoSettings = snapshot): Omit<ClinicSettingsRo
 }
 
 /**
+ * The clinic's default theme from its features column, or none: only one the
+ * owner chose in the 2026 look counts (`default_theme_look`), so a default set
+ * before it moved nobody away from Wivo (Kevin, 2026-12-14).
+ */
+export function clinicDefaultTheme(features: { default_theme?: unknown; default_theme_look?: unknown } | null | undefined): ThemeKey | undefined {
+  return features?.default_theme_look === THEME_LOOK && isThemeKey(features.default_theme) ? features.default_theme : undefined
+}
+
+/**
  * The theme stored on the person's profile, applied when they sign in (2.3.2).
  * Never pushed back: it came from there. A theme this build cannot draw is
- * left alone, and so is the local one.
+ * left alone, and so is the local one. `null`: never chosen in the 2026 look
+ * (themePrefOf reads a choice made before it as none: the one-time move).
  */
-export function applyThemeFromProfile(theme: string | null, accountCreatedAt?: string | null): void {
+export function applyThemeFromProfile(theme: string | null): void {
   if (theme === null) {
-    // Never chosen (H): the clinic's default; else a new person Navy, and
-    // someone who already used Wivo what this computer shows them now.
+    // Never chosen (H): the clinic's default, else Wivo.
     personalTheme = 'none'
-    ownFallback = isNewPerson(accountCreatedAt) ? DEFAULT_THEME : snapshot.teema
-    const fallback = snapshot.kliinikuTeema ?? ownFallback
+    const fallback = snapshot.kliinikuTeema ?? DEFAULT_THEME
     if (fallback !== snapshot.teema) persistLocal({ ...snapshot, teema: fallback })
     return
   }
   personalTheme = 'set'
-  ownFallback = null
   if (!isThemeKey(theme) || theme === snapshot.teema) return
   persistLocal({ ...snapshot, teema: theme })
 }
@@ -989,7 +994,7 @@ export function useSettings() {
 
   /** The clinic's default theme (H): the owner's choice, for everyone who never chose one. */
   const setKliinikuTeema = useCallback((teema: ThemeKey | undefined) => {
-    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? ownFallback ?? prev.teema } : {}) }), ['features'])
+    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? DEFAULT_THEME } : {}) }), ['features'])
   }, [setSettings])
 
   const setTeema = useCallback((teema: ThemeKey) => {

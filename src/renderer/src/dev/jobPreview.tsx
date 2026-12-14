@@ -15,6 +15,9 @@
  * its steps; &bar=damaged (an older build's change, Fix the bar), &bar=unticked
  * (saved with crowns taken off, "update the steps"), &invoiced=1 (on an invoice).
  * ?job=oneBar: a job made before bars, Metal bar on two items ("Make one bar", §10).
+ * ?page=board: the Jobs page in the app's shell (the 2026 look, docs/design/2026-look):
+ * &mode=board|free|done, made-up jobs and free steps (dev/previewBoard).
+ * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -25,7 +28,8 @@ import '../styles/index.css'
 
 installPreviewFetch()
 const q = new URLSearchParams(location.search)
-const theme = q.get('theme') === 'contrast' ? 'contrast' : 'hele'
+const THEME_NAMES = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy']
+const theme = THEME_NAMES.includes(q.get('theme') ?? '') ? q.get('theme')! : 'hele'
 document.documentElement.dataset.theme = theme
 // The settings store applies its own theme when it loads (stores/useSettings): give it this one.
 try {
@@ -44,7 +48,10 @@ try {
       { nimi: 'PEEK bar', hex: '#94A3B8', raam: true, hind: 650, katalog: 'peek-bar' }],
     tooValikud: [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 450, kulu: 0, yhik: 'too' }],
   } : {}
-  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, teema: theme }))
+  // The Jobs page: both halves on (the design's menu), the sidebar open.
+  const shell = q.get('page') === 'board' ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true } : {}
+  // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
+  localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, ...shell, teema: theme, teemaLook: 2026 }))
 } catch { /* private window */ }
 
 // After the shim: every module below that asks the database asks it.
@@ -55,6 +62,30 @@ const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { P
   import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
 const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
+const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }] = await Promise.all([
+  import('../components/Sidebar'), import('../components/TopBar'), import('../components/Board/Board'),
+  import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'),
+])
+type Mode = 'board' | 'table' | 'free' | 'done'
+/** The Jobs page in the app's shell, as App.tsx lays it out (Table: its header alone, the table needs the database). */
+function JobsPage() {
+  const start = q.get('mode')
+  const [mode, setMode] = useState<Mode>(start === 'free' || start === 'done' || start === 'table' ? start : 'board')
+  const modes: Mode[] = ['board', 'table', 'free', 'done']
+  return (
+    <div className="flex h-screen w-full overflow-hidden app-surface">
+      <Sidebar view="board" onViewChange={() => {}} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onOpenNotification={() => {}} onImportDone={() => {}} primary="job" />
+        <main className="theme-page flex flex-1 flex-col overflow-hidden">
+          {mode === 'table'
+            ? <JobsHeader mode="table" modes={modes} onMode={setMode} />
+            : <Board jobs={BOARD_JOBS} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
+        </main>
+      </div>
+    </div>
+  )
+}
 // "Download pay": October's payouts of three people (made up).
 const payLine = (n: number, job: string | null, amount: number) => ({ id: `l${n}`, payout_id: 'x', job_id: job, revision_id: null, work_hours_id: null, kind: 'hammas', description: '', qty: 1, rate: amount, amount, line_key: job ? `job:${job}` : 'hours:1' })
 const PAYOUTS = [
@@ -78,7 +109,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
       <PipelineProvider>
         <CaseListOfferProvider>
-        {page === 'steptimes'
+        {page === 'board'
+          ? <JobsPage />
+          : page === 'steptimes'
           // Reports -> Step times (sql/185), the owner's view of made-up rows.
           ? <main className="theme-page min-h-screen bg-bg px-6 py-5"><StepTimesView window={{ from: null, to: null }} /></main>
           : page === 'card'

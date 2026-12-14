@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { playSound } from '../../lib/sound'
-import { StepIcon } from '../icons/StepIcon'
 import { AnimatePresence } from 'framer-motion'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Job, StageKey } from '../../types/job'
@@ -13,6 +12,7 @@ import { RevisionBoardCard } from './RevisionBoardCard'
 import { MergedValmisCard } from './MergedValmisCard'
 import { DoneCardList, DoneSearchField, DoneViewChooser, useDoneChoice, useDoneSearch } from './DoneCard'
 import { t } from '@/lib/i18n'
+import { StageDot } from '../ui/StageDot'
 
 /**
  * What a drop on a column moves, from the dragged card's data; null: nothing.
@@ -56,6 +56,8 @@ interface BoardColumnProps {
   /** The current step's due date of each job (sql/190): on its card. */
   stepDues?: ReadonlyMap<string, { stageKey: string; at: string }>
   wide?: boolean
+  /** The Done view (JobsHeader): the Done column alone, the page's whole width. */
+  full?: boolean
   totalCount?: number
   // Valmis week navigation
   weekLabel?: string
@@ -68,7 +70,7 @@ interface BoardColumnProps {
 export function BoardColumn({
   stage, entries, onJobClick, onStageChange,
   onRevisionStageChange, onRevisionClick, onJobDrag, closed = false, skipped, flows, movable: movableProp, lateDays, stepDues,
-  wide, totalCount, weekLabel, isCurrentWeek, onPrevWeek, onNextWeek, onThisWeek,
+  wide, full = false, totalCount, weekLabel, isCurrentWeek, onPrevWeek, onNextWeek, onThisWeek,
 }: BoardColumnProps) {
   const { doneStageKey } = usePipeline()
   const [isDragOver, setIsDragOver] = useState(false)
@@ -187,23 +189,21 @@ export function BoardColumn({
   )
 
   return (
-    <div className={`board-col flex flex-col flex-shrink-0 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${wide ? 'min-w-[500px] w-[500px]' : 'min-w-[240px] w-[240px]'}`}
-      aria-disabled={closed || undefined}>
+    // The 2026 look: one rounded column (the theme's column colour) holds its
+    // header and its cards; the drop zone is the column's lower part.
+    <div className={`board-col flex flex-col flex-shrink-0 rounded-panel bg-column p-2 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${full ? 'w-full' : wide ? 'min-w-[500px] w-[500px]' : 'min-w-[236px] w-[248px]'}`}
+      aria-disabled={closed || undefined} data-board-column={stage.key}>
       {/* ── Column header ── */}
-      {/* Accent bar from stage.hex, not the legacy Tailwind border class — a
-          user-picked colour can never be a class, so the class field goes stale
-          the moment a stage is recoloured in Seaded. */}
-      <div
-        className="board-col-head flex items-center justify-between px-3 py-2 rounded-t-card border-t-2 bg-bg-card mb-0.5"
-        style={{ borderTopColor: stage.hex }}
-      >
+      {/* The stage's dot from stage.hex, not a Tailwind class — a user-picked
+          colour can never be a class, so it stays right when a stage is
+          recoloured in Settings. */}
+      <div className="board-col-head flex items-center justify-between gap-2 px-2 pt-1.5 pb-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: stage.hex }} />
-          <StepIcon stageKey={stage.key} size={16} colored />
+          <StageDot hex={stage.hex} />
           <div className="flex flex-col leading-tight min-w-0">
-            <span className="font-semibold text-sm text-ink">{stage.label}</span>
+            <span className="font-bold text-[17px] text-ink truncate">{stage.label}</span>
             {totalCount !== undefined && (
-              <span className="text-[10px] text-ink-faint font-normal">{t('board.thisWeekTotal', { totalCount })}</span>
+              <span className="text-[11px] text-ink-soft font-normal">{t('board.thisWeekTotal', { totalCount })}</span>
             )}
           </div>
         </div>
@@ -214,26 +214,26 @@ export function BoardColumn({
           {/* Week navigation (Valmis only) */}
           {weekLabel && (
             <>
-              <button onClick={onPrevWeek} className="p-0.5 rounded hover:bg-bg-sidebar text-ink-faint hover:text-ink transition-colors">
+              <button onClick={onPrevWeek} className="p-0.5 rounded hover:bg-bg-card text-ink-muted hover:text-ink transition-colors" aria-label={t('calendarView.previousWeek')}>
                 <ChevronLeft size={14} />
               </button>
               <button
                 onClick={!isCurrentWeek ? onThisWeek : undefined}
-                className={`text-[10px] font-mono px-1.5 py-0.5 rounded transition-colors ${
+                className={`text-[11px] font-mono px-1.5 py-0.5 rounded transition-colors ${
                   isCurrentWeek
-                    ? 'text-ink-muted cursor-default'
-                    : 'text-accent hover:bg-accent/10 cursor-pointer'
+                    ? 'text-ink-soft cursor-default'
+                    : 'text-accent-dark hover:bg-bg-card cursor-pointer'
                 }`}
               >
                 {weekLabel}
               </button>
-              <button onClick={onNextWeek} className="p-0.5 rounded hover:bg-bg-sidebar text-ink-faint hover:text-ink transition-colors">
+              <button onClick={onNextWeek} className="p-0.5 rounded hover:bg-bg-card text-ink-muted hover:text-ink transition-colors" aria-label={t('calendarView.nextWeek')}>
                 <ChevronRight size={14} />
               </button>
             </>
           )}
 
-          <span className="text-xs font-bold text-ink-muted bg-bg-sidebar px-2 py-0.5 rounded-full ml-1">
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-bg-card px-1.5 text-xs font-bold text-ink-soft tabular-nums ml-1">
             {jobCount}
           </span>
         </div>
@@ -241,7 +241,7 @@ export function BoardColumn({
 
       {/* The Done column's search, part of its header. */}
       {wide && (
-        <div className="board-col-search bg-bg-card px-2 pb-1.5 pt-0.5 mb-0.5">
+        <div className="board-col-search px-1 pb-2">
           <DoneSearchField value={doneQuery} onChange={setDoneQuery} />
         </div>
       )}
@@ -252,24 +252,24 @@ export function BoardColumn({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`board-col-zone flex-1 min-h-[200px] p-2 rounded-b-card transition-colors duration-150
-          ${wide ? 'flex flex-col' : 'flex flex-col gap-2'}
-          ${closed ? 'cursor-not-allowed bg-bg-sidebar/30' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : 'bg-bg-sidebar/60'}`}
+        className={`board-col-zone flex-1 min-h-[200px] rounded-card transition-colors duration-150
+          ${wide ? 'flex flex-col' : 'flex flex-col gap-2.5'}
+          ${closed ? 'cursor-not-allowed' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : ''}`}
       >
         {closed && (
-          <p className={`board-col-empty rounded-lg border border-dashed border-ink-faint/40 px-2 py-3 text-center text-xs font-medium text-ink-muted ${wide ? 'col-span-2' : ''}`}>
+          <p className={`board-col-empty rounded-lg border border-dashed border-ink-faint/40 px-2 py-3 text-center text-xs font-medium text-ink-soft ${wide ? 'col-span-2' : ''}`}>
             {t('workflow.offForThisJob')}
           </p>
         )}
         {wide
-          ? <DoneEntries entries={entries} query={doneQuery} onJobClick={onJobClick} cardsOf={cardsOf}
+          ? <DoneEntries entries={entries} query={doneQuery} onJobClick={onJobClick} cardsOf={cardsOf} full={full}
               draggable={job => movable(job.id)}
               onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd} />
           : cardsOf(entries)}
 
         {entries.length === 0 && !isDragOver && (
           <div className={`flex items-center justify-center py-6 ${wide ? 'col-span-2' : ''}`}>
-            <p className="board-col-empty text-xs text-ink-faint text-center">{t('board.empty')}</p>
+            <p className="board-col-empty text-xs text-ink-soft text-center">{t('board.empty')}</p>
           </div>
         )}
       </div>
@@ -282,8 +282,9 @@ export function BoardColumn({
  * person's Compact or Custom view (DoneCard.tsx). A click opens the job either
  * way, and a card drags back as before.
  */
-function DoneEntries({ entries, query, onJobClick, cardsOf, draggable, onDragStart, onDragEnd }: {
+function DoneEntries({ entries, query, onJobClick, cardsOf, draggable, onDragStart, onDragEnd, full = false }: {
   entries: BoardEntry[]
+  full?: boolean
   query: string
   onJobClick: (job: Job) => void
   cardsOf: (list: readonly BoardEntry[]) => React.ReactNode
@@ -294,9 +295,9 @@ function DoneEntries({ entries, query, onJobClick, cardsOf, draggable, onDragSta
   const [choice] = useDoneChoice()
   const shown = useDoneSearch(entries, query)
   if (query.trim() && shown.length === 0) {
-    return <p className="board-col-empty py-6 text-center text-xs text-ink-faint" data-done-no-match>{t('doneCards.noMatch')}</p>
+    return <p className="board-col-empty py-6 text-center text-xs text-ink-soft" data-done-no-match>{t('doneCards.noMatch')}</p>
   }
-  if (choice.view === 'full') return <div className="grid grid-cols-2 gap-2 content-start" data-done-list="full">{cardsOf(shown)}</div>
+  if (choice.view === 'full') return <div className={`grid gap-2.5 content-start ${full ? 'grid-cols-[repeat(auto-fill,minmax(236px,1fr))]' : 'grid-cols-2'}`} data-done-list="full">{cardsOf(shown)}</div>
   return <DoneCardList choice={choice} jobs={shown.filter(e => e.type === 'job').map(e => e.job)} onJobClick={onJobClick}
     draggable={draggable} onDragStart={onDragStart} onDragEnd={onDragEnd} />
 }

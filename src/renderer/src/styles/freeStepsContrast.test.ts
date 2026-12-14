@@ -51,7 +51,8 @@ const PLAIN = Object.assign({}, ...[...clean.matchAll(/(?:^|\n):root\s*\{([^}]*)
 const PAGE_THEMES = ['contrast', 'foam', 'lagoon']
 // What a card, dialog or toast states in Navy, Foam and Lagoon.
 const SURFACE = blockOf(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) :is\([^{]*\.wivo-surface\s*\)\s*\{([^}]*)\}/)
-const THEMES = ['hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy'] as const
+// Wivo (the 2026 look) is the default; the others are colour choices on top of it, and pass the same.
+const THEMES = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy'] as const
 
 function themeVars(theme: string): Record<string, string> {
   const own = theme === 'hele' ? {} : blockOf(new RegExp(`:root\\[data-theme='${theme}'\\]\\s*\\{([^}]*)\\}`))
@@ -121,7 +122,6 @@ describe('Free steps: the page controls (the pressed toggle and the filter chips
 })
 
 describe('Free steps: the card controls, the job page\'s take card and the hand chip', () => {
-  const ORANGE = { 50: hex('#fff7ed'), 100: hex('#ffedd5'), 600: hex('#ea580c'), 800: hex('#9a3412') }
   const EMERALD = { 100: hex('#d1fae5'), 800: hex('#065f46') }
 
   for (const name of THEMES) {
@@ -146,8 +146,10 @@ describe('Free steps: the card controls, the job page\'s take card and the hand 
         ['"no rate" and tooth chips: edge', t.card('--c-ink-muted'), card, 3],
         ['"no rate" and tooth chips: text', t.card('--c-ink-soft'), t.card('--c-bg-sidebar'), 4.5],
         ['the pay pill\'s edge', t.page('--c-ok-ink'), card, 3],
-        ['the hand chip\'s edge', ORANGE[600], card, 3],
-        ['the revision tag\'s edge', ORANGE[600], card, 3],
+        ['the hand chip\'s edge', t.page('--c-hand-edge'), card, 3],
+        ['the hand chip\'s text', t.page('--c-hand-ink'), t.page('--c-hand-fill'), 4.5],
+        ['the hand chip\'s text, hover (95 % brightness)', t.page('--c-hand-ink'), t.page('--c-hand-fill').map(v => v * 0.95) as RGB, 4.5],
+        ['the revision tag (card on ink)', t.card('--c-bg-card'), t.card('--c-ink'), 4.5],
         ['"Someone else took it" (a toast)', t.card('--c-bg-card'), t.card('--c-ink'), 4.5],
         ['take ring (focus)', take, card, 3],
       ]
@@ -155,9 +157,7 @@ describe('Free steps: the card controls, the job page\'s take card and the hand 
     })
   }
 
-  it('status colours, the same in every theme: the hand chip, its hover, the pay pill, the revision tag', () => {
-    expect(ratio(ORANGE[800], ORANGE[50])).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(ORANGE[800], ORANGE[100])).toBeGreaterThanOrEqual(4.5)
+  it('status colours, the same in every theme: the pay pill', () => {
     expect(ratio(EMERALD[800], EMERALD[100])).toBeGreaterThanOrEqual(4.5)
   })
 
@@ -165,12 +165,108 @@ describe('Free steps: the card controls, the job page\'s take card and the hand 
     const free = src('components/flow/FreeSteps.tsx')
     expect(free).not.toMatch(/white|opacity|style=\{|bg-accent\b|text-emerald-[3-7]|ring-emerald|border-emerald|text-rose|NAVY/)
     expect(free).toMatch(/\$\{ready \? 'take-fill' : 'take-outline'\}/)
-    // The chip: orange, 1.5px, never green, the badge's height.
+    // The chip: orange (the hand tokens, styles/index.css .hand-chip: 1.5px), never green, the badge's height.
     const chip = free.slice(free.indexOf('const CHIP'), free.indexOf('export function useJobStepActions'))
-    expect(chip).toContain('border-[1.5px] border-orange-600 bg-orange-50')
-    expect(chip).toContain('text-orange-800')
+    expect(chip).toContain("const CHIP = 'hand-chip ")
+    expect(clean).toMatch(/\.hand-chip \{\s*border: 1\.5px solid rgb\(var\(--c-hand-edge\)\);\s*background-color: rgb\(var\(--c-hand-fill\)\);\s*color: rgb\(var\(--c-hand-ink\)\);/)
     expect(chip).not.toMatch(/emerald|green/)
     expect(chip).toContain("big ? 'h-7 min-w-7 px-2 text-sm' : 'h-5 min-w-5 px-1.5 text-[11px]'")
     expect(src('components/ui/JobActivityBadge.tsx')).toContain("big ? 'h-7 min-w-7 px-2 text-sm' : 'h-5 min-w-5 px-1.5 text-[11px]'")
   })
+})
+
+// ─── The 2026 look (docs/design/2026-look): the shell and the Jobs page ─────
+describe('the 2026 look: sidebar, page header, views, filter chips, job card and column, in every theme', () => {
+  const WIVO_SIDEBAR = blockOf(/:root\[data-theme='wivo'\] \.app-sidebar\s*\{([^}]*)\}/)
+
+  it('Wivo is the design: navy sidebar, aqua chosen item, warm page, the column, white cards, the brief\'s colours', () => {
+    const t = theme('wivo')
+    const same = (k: string, v: RGB) => expect(t.page(k), k).toEqual(v)
+    same('--c-bg', hex('#f5f3ee'))
+    same('--c-column', hex('#ece9e2'))
+    same('--c-bg-card', hex('#ffffff'))
+    same('--c-line', hex('#e4e0d7'))
+    same('--c-ink', hex('#1b2140'))
+    same('--c-ink-muted', hex('#5d6579'))
+    same('--c-accent', hex('#1c7f84'))
+    same('--c-badge', hex('#1fa3a8'))
+    same('--c-late-ink', hex('#c93a3a'))
+    same('--c-hand-fill', hex('#fff3e3'))
+    same('--c-hand-ink', hex('#9a5200'))
+    expect(WIVO_SIDEBAR['--nav-surface']).toBe('linear-gradient(180deg, #1e2452 0%, #1a1f47 100%)')
+    expect(WIVO_SIDEBAR['--c-nav-active']).toBe('131 206 208')
+  })
+
+  for (const name of THEMES) {
+    it(`${name}: text 4.5:1 and edges 3:1`, () => {
+      const t = theme(name)
+      // The sidebar: its own tokens in Wivo, its gradient's both ends.
+      const side = name === 'wivo' ? { ...themeVars(name), ...WIVO_SIDEBAR } : themeVars(name)
+      const sv = (k: string): RGB => resolve(side, k)
+      const sideBgs = [sv('--c-nav-bg'), ...[...(side['--nav-surface'] ?? '').matchAll(/#[0-9a-f]{6}/gi)].map(m => hex(m[0]))]
+      const pairs: [string, RGB, RGB, number][] = []
+      for (const bg of sideBgs) {
+        pairs.push(['sidebar item', sv('--c-nav'), bg, 4.5])
+        pairs.push(['sidebar item, hover', sv('--c-nav'), over(sv('--c-nav'), bg, 0.1), 4.5])
+        pairs.push(['sidebar group label, role · clinic', sv('--c-nav-muted'), bg, 4.5])
+        pairs.push(['sidebar focus ring', sv('--c-nav'), bg, 3])
+      }
+      pairs.push(['the chosen item', sv('--c-nav-active-ink'), sv('--c-nav-active'), 4.5])
+      pairs.push(['a count on the chosen item', sv('--c-nav-active'), sv('--c-nav-active-ink'), 4.5])
+      pairs.push(['a count (sidebar, a card\'s news)', t.page('--c-badge-ink'), t.page('--c-badge'), 4.5])
+      const pill = t.page('--c-bg-card')
+      const ink = t.page('--c-page-ink')
+      for (const p of t.pages) {
+        pairs.push(['the page title', ink, p, 4.5])
+        pairs.push(['the page subtitle', t.page('--c-page-ink-muted'), p, 4.5])
+        pairs.push(['a chip\'s focus ring', ink, p, 3])
+        pairs.push(['the top bar\'s initials (ui/Avatar tone page)', ink, over(ink, p, 0.1), 4.5])
+        if (PAGE_THEMES.includes(name)) {
+          // A filter chip on the navy page: outlined in the page's ink; pressed, white with the theme's navy.
+          pairs.push(['a chip\'s text', ink, p, 4.5])
+          pairs.push(['a chip\'s text, hover', ink, over(ink, p, 0.14), 4.5])
+          pairs.push(['a chip\'s edge', over(ink, p, 0.7), p, 3])
+          pairs.push(['a pressed chip on the page', [255, 255, 255], p, 3])
+        } else {
+          // A filter chip: a card-coloured pill, its edge or its fill marking it on the page.
+          expect(Math.max(ratio(t.page('--c-control-edge'), p), ratio(pill, p)), `${name}: a chip's outline on the page`).toBeGreaterThanOrEqual(3)
+          pairs.push(['a pressed chip on the page', ink, p, 3])
+        }
+        // The views control: a card-coloured track; its edge or its fill marks it.
+        expect(Math.max(ratio(over(t.page('--c-control-edge'), p, 0.5), p), ratio(pill, p)), `${name}: the views' track on the page`).toBeGreaterThanOrEqual(1.5)
+      }
+      if (PAGE_THEMES.includes(name)) pairs.push(['a pressed chip', t.page('--t-bg'), [255, 255, 255], 4.5])
+      else {
+        pairs.push(['a chip\'s text', t.page('--c-ink'), pill, 4.5])
+        pairs.push(['a chip\'s text, hover', t.page('--c-ink'), t.page('--c-bg-sidebar'), 4.5])
+        pairs.push(['a pressed chip', t.page('--c-page-ink-on'), ink, 4.5])
+      }
+      pairs.push(['a view\'s text', t.page('--c-ink-soft'), pill, 4.5])
+      pairs.push(['a view\'s text, hover', t.page('--c-ink-soft'), t.page('--c-bg-sidebar'), 4.5])
+      pairs.push(['the chosen view', t.page('--c-seg-ink'), t.page('--c-seg'), 4.5])
+      pairs.push(['the chosen view on its track', t.page('--c-seg'), pill, 3])
+      // The job card.
+      const card = t.card('--c-bg-card')
+      pairs.push(['the card\'s name', t.card('--c-ink'), card, 4.5])
+      pairs.push(['the code, the due day, "3 of 7"', t.card('--c-ink-muted'), card, 4.5])
+      pairs.push(['overdue', t.page('--c-late-ink'), card, 4.5])
+      pairs.push(['a tooth chip', t.card('--c-ink'), card, 4.5])
+      pairs.push(['a card\'s initials (ui/Avatar)', t.card('--c-ink'), over(t.card('--c-ink'), card, 0.08), 4.5])
+      pairs.push(['the progress bar', t.card('--c-progress'), over(t.card('--c-ink'), card, 0.1), 3])
+      // The column: its own colour, or in Navy, Foam and Lagoon 6 % white on the page with the page's ink.
+      if (PAGE_THEMES.includes(name)) {
+        for (const p of t.pages) {
+          const col = over([255, 255, 255], p, 0.06)
+          pairs.push(['the column\'s name', [255, 255, 255], col, 4.5])
+          pairs.push(['the column\'s empty text', t.page('--t-m1'), col, 4.5])
+        }
+      } else {
+        const col = t.page('--c-column')
+        pairs.push(['the column\'s name', t.page('--c-ink'), col, 4.5])
+        pairs.push(['the column\'s week, its empty text', t.page('--c-ink-soft'), col, 4.5])
+        pairs.push(['the column\'s count', t.page('--c-ink-soft'), card, 4.5])
+      }
+      for (const [what, fg, bg, min] of pairs) if (min > 0) expect(ratio(fg, bg), `${name}: ${what}`).toBeGreaterThanOrEqual(min)
+    })
+  }
 })

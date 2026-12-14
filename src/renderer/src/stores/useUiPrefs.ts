@@ -146,14 +146,23 @@ export function useOdontogramMirror(): boolean | null {
  * trip through an older one untouched.
  */
 export function setThemePref(theme: string): void {
-  if (snapshot.theme === theme) return
-  commit({ ...snapshot, theme })
+  if (snapshot.theme === theme && snapshot.themeLook === THEME_LOOK) return
+  commit({ ...snapshot, theme, themeLook: THEME_LOOK })
 }
 
-/** The theme stored on the profile, or null when the person never chose one. */
+/**
+ * The look a theme choice was made in (the 2026 look, Kevin 2026-12-14). A
+ * choice saved before it carries none and reads as never chosen: that is how
+ * everyone was moved to the new default once, with nothing written for it.
+ * A choice made since carries this number.
+ */
+export const THEME_LOOK = 2026
+
+/** The theme stored on the profile, or null when the person never chose one in the 2026 look. */
 export const themePrefOf = (prefs: unknown): string | null => {
-  const t = (prefs as { theme?: unknown } | null | undefined)?.theme
-  return typeof t === 'string' && t ? t : null
+  const p = prefs as { theme?: unknown; themeLook?: unknown } | null | undefined
+  const t = p?.theme
+  return typeof t === 'string' && t && p?.themeLook === THEME_LOOK ? t : null
 }
 
 export function setOdontogramView(view: 'flat' | '3d'): void {

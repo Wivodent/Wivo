@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search, Loader2 } from 'lucide-react'
 import { useJobSearch, searchJobs } from '../hooks/useJobSearch'
 import { pickJobForSearch } from '../lib/jobSearch'
@@ -26,6 +26,19 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
   const [notice, setNotice] = useState<Notice | null>(null)
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  // Ctrl K (Cmd K on a Mac) from anywhere: the search (the 2026 look).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        input.current?.focus()
+        input.current?.select()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const { data: results = [], isFetching } = useJobSearch(value)
   const showList = open && value.trim().length >= 2 && results.length > 0 && !notice
 
@@ -54,11 +67,12 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
   return (
     <div
       ref={box}
-      className="relative w-full max-w-sm"
+      className="relative w-full max-w-[520px]"
       onBlur={e => { if (!box.current?.contains(e.relatedTarget as Node | null)) { setOpen(false); setNotice(null) } }}
     >
-      <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-nav" aria-hidden="true" />
+      <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
       <input
+        ref={input}
         value={value}
         onChange={e => { onChange(e.target.value); setNotice(null); setOpen(true) }}
         onFocus={() => setOpen(true)}
@@ -68,11 +82,17 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
         }}
         placeholder={t('topBar.searchPatientsJobs')}
         aria-label={t('topBar.searchPatientsJobs')}
+        aria-keyshortcuts="Control+K"
         aria-describedby={notice ? 'topbar-search-notice' : undefined}
-        className="w-full pl-8 pr-8 px-3 py-1.5 text-sm bg-nav/10 border border-nav/20 rounded-lg text-nav placeholder:text-nav/60 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors duration-150"
+        // A white field of its own on the page (the 2026 look).
+        className="w-full h-11 pl-11 pr-16 text-sm bg-bg-card border border-line rounded-xl text-ink placeholder:text-ink-muted shadow-[0_1px_2px_rgba(27,33,64,0.04)] focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors duration-150"
       />
-      {(busy || (isFetching && open)) && (
-        <Loader2 size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-nav animate-spin" aria-hidden="true" />
+      {(busy || (isFetching && open)) ? (
+        <Loader2 size={15} className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-muted animate-spin" aria-hidden="true" />
+      ) : !value && (
+        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-bg-card px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-muted" aria-hidden="true">
+          {t('topBar.searchShortcut')}
+        </kbd>
       )}
 
       {notice && (

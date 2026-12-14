@@ -20,23 +20,19 @@ export function ShadeChip({ shade, size = 'sm' }: ShadeChipProps) {
     ?? dieShadeOf(shade)?.hex
     ?? '#F5E6C8'
 
+  // The 2026 look: the shade's own colour as a dot, its code beside it.
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 font-medium rounded-full border border-black/10 ${
-        size === 'sm' ? 'text-xs px-2 py-0.5' : 'text-sm px-3 py-1'
-      }`}
-      style={{ backgroundColor: `${hex}40` }}
-    >
+    <span className={`inline-flex items-center gap-1.5 font-semibold text-ink ${size === 'sm' ? 'text-[13px]' : 'text-sm'}`} data-shade>
       <span
-        className="rounded-full inline-block"
+        className="rounded-full inline-block flex-shrink-0"
         style={{
-          width: size === 'sm' ? 8 : 10,
-          height: size === 'sm' ? 8 : 10,
+          width: size === 'sm' ? 10 : 12,
+          height: size === 'sm' ? 10 : 12,
           backgroundColor: hex,
           border: '1px solid rgba(0,0,0,0.15)'
         }}
       />
-      <span className="text-ink-soft">{shade}</span>
+      {shade}
     </span>
   )
 }

@@ -44,7 +44,7 @@ export function UiPrefsSync() {
       applyRemotePrefs(profile.ui_prefs)
       // The person's theme follows them (2.3.2): another computer or the phone
       // shows what they chose last, wherever they chose it.
-      applyThemeFromProfile(themePrefOf(profile.ui_prefs), profile.created_at)
+      applyThemeFromProfile(themePrefOf(profile.ui_prefs))
     }
 
     const flush = async () => {

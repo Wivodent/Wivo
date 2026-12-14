@@ -14,13 +14,21 @@ import { describeError } from './Patients/errors'
 import { bugReportPayload, type BugReportPayload } from '../lib/bugReport'
 import { t } from '@/lib/i18n'
 
-export function BugReportButton({ screen, version, compact }: { screen: string; version: string | null; compact: boolean }) {
+export function BugReportButton({ screen, version, compact, tone = 'nav' }: {
+  screen: string
+  version: string | null
+  compact: boolean
+  /** Where it sits: the sidebar ('nav') or a menu on a card ('menu', the account menu). */
+  tone?: 'nav' | 'menu'
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} title={t('bugReport.reportABug')}
-        className={`flex items-center gap-1.5 text-nav/70 hover:text-white ${compact ? 'justify-center' : 'text-[11px]'}`}>
-        <Bug size={13} aria-hidden="true" />
+        className={tone === 'menu'
+          ? 'flex w-full items-center gap-2 text-sm text-ink'
+          : `flex items-center gap-1.5 text-nav/70 hover:text-white ${compact ? 'justify-center' : 'text-[11px]'}`}>
+        <Bug size={tone === 'menu' ? 15 : 13} aria-hidden="true" />
         {!compact && t('bugReport.reportABug')}
       </button>
       {open && <BugReportDialog screen={screen} version={version} onClose={() => setOpen(false)} />}

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react'
 import {
-  LayoutDashboard, Kanban, CalendarDays, Table2, Users, BarChart2, Settings,
-  PanelLeftClose, PanelLeftOpen, UsersRound, FileText, Wallet, Building2, Inbox, Handshake, FolderInput, Sparkles, Package
+  LayoutGrid, SquareKanban, CalendarDays, Inbox, Package, Handshake, User, Building2, Users,
+  Receipt, Wallet, BarChart3, Archive, ScanLine, SlidersHorizontal, ChevronDown, ChevronUp,
+  PanelLeftClose, PanelLeftOpen, Sparkles, LogOut,
 } from 'lucide-react'
 import type { ViewMode } from '../types/view'
 import wivoLogo from '../assets/Wivo Logo.png'
@@ -16,6 +18,8 @@ import { usePlanJobsNeedingSetup } from '../hooks/useTreatmentPlans'
 import { usePipeline } from '../context/PipelineContext'
 import { useNewOrderCount, usePortalLive } from '../hooks/useNetworkPortal'
 import { BugReportButton } from './BugReportButton'
+import { DevAccountSwitch } from './Auth/AccountLists'
+import { Avatar } from './ui/Avatar'
 import { useWhatsNew } from './WhatsNew'
 import { versionLine } from '../lib/buildInfo'
 import { t } from '@/lib/i18n'
@@ -25,35 +29,41 @@ interface SidebarProps {
   onViewChange: (v: ViewMode) => void
 }
 
-// `clinical: true` = only in WivoDental/WivoX. `lab: true` = only in
-// WivoLab/WivoX. Unmarked items (Ülevaade, Kalender, Arved, Töötasud,
-// Statistika) belong to both products: a practice invoices and pays staff
-// exactly like a laboratory does. Who sees each: menuAllows (shared/permissions),
-// the phone's rule too.
-const NAV: {
-  key: MenuPlace & ViewMode; label: string; icon: typeof LayoutDashboard
-  clinical?: boolean; lab?: boolean
-}[] = [
-  { key: 'overview', label: t('sidebar.overview'),   icon: LayoutDashboard },
-  { key: 'board',    label: t('sidebar.jobs'),       icon: Kanban,          lab: true },
-  { key: 'calendar', label: t('sidebar.calendar'),   icon: CalendarDays },
-  // Booking requests are patients asking for a visit: the clinical side only.
-  { key: 'taotlused', label: t('sidebar.requests'), icon: Inbox, clinical: true },
-  { key: 'table',    label: t('sidebar.table'),      icon: Table2,          lab: true },
-  { key: 'patients', label: t('sidebar.patients'), icon: Users,           clinical: true },
-  { key: 'kliendid', label: t('sidebar.clients'),   icon: Building2,       lab: true },
-  { key: 'arved',    label: t('sidebar.invoices'),      icon: FileText },
-  { key: 'tootasud', label: t('sidebar.payroll'),   icon: Wallet },
-  { key: 'stats',    label: t('sidebar.statistics'), icon: BarChart2 },
-  { key: 'stock',    label: t('sidebar.stock'),      icon: Package },
-]
+/** Below this width (of the app, after the text size) the sidebar shows its icons only (the 2026 look). */
+export const SIDEBAR_ICONS_BELOW = 1280
 
-// Seaded is its own view (since 1.1.6) but stays visually separated below a rule
-const SETTINGS_ITEM = { key: 'settings', label: t('sidebar.settings'), icon: Settings } as const
+/** The app's width in its own pixels: the window's, divided by the text size (#root's zoom). */
+function useAppWidth(scale: number): number {
+  const [w, setW] = useState(() => (typeof window === 'undefined' ? SIDEBAR_ICONS_BELOW : window.innerWidth))
+  useEffect(() => {
+    const on = () => setW(window.innerWidth)
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return w / (scale || 1)
+}
 
+interface Item {
+  key: ViewMode
+  label: string
+  icon: typeof LayoutGrid
+  /** Also chosen on these views (Jobs: its Table view). */
+  also?: readonly ViewMode[]
+  badge?: { n: number; title: string; data?: string }
+}
+
+/**
+ * The sidebar (the 2026 look, docs/design/2026-look): the logo, then the
+ * menu in four groups (Work, People, Money, Lab), Settings and the person's
+ * own block at the foot. Who sees each item: menuAllows (shared/permissions),
+ * the clinical or lab half, the licence's modules; an item someone may not
+ * see is not there, and a group with none is not either. A count is a thing
+ * that needs someone (a request, an order, stock, a plan's job to set up).
+ * Below 1280 px, or when the person folds it, the icons only.
+ */
 export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { settings, toggleRiba } = useSettings()
-  const { role } = useAuth()
+  const { role, displayName, clinic, signOut } = useAuth()
   const { sees, moduleOn, can } = usePermissions()
   // Orders from outside, through the Wivo Network (sql/138): the licence's
   // `portal`, for whoever handles jobs; its mark counts new orders and requests.
@@ -62,7 +72,7 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   usePortalLive(showOrders)
   const newOrders = useNewOrderCount(showOrders)
   const running = useRunningVersion()
-  // Opens by itself once per person per version; the footer button reopens it.
+  // Opens by itself once per person per version; the account menu reopens it.
   const whatsNew = useWhatsNew(running)
   const newRequests = useNewRequestCount(sees('taotlused'))
   const stockAlerts = useStockAlerts()
@@ -73,172 +83,214 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { data: partners = [] } = usePartnerOrgs()
   const hasPartners = moduleOn('partners')
     && partners.some(p => p.status !== 'awaiting_inviter' && p.status !== 'awaiting_platform')
-  const wide = settings.ribaLaiendatud
+  const appWidth = useAppWidth(settings.tekstiSuurus)
+  const wide = settings.ribaLaiendatud && appWidth >= SIDEBAR_ICONS_BELOW
+  const clinical = settings.kliinilineRezhiim
+  const lab = settings.laboriRezhiim
+  // `clinical`: only in WivoDental/WivoX; `lab`: only in WivoLab/WivoX; the rest belong to both.
+  const shown = (place: MenuPlace, half?: 'clinical' | 'lab') =>
+    (half !== 'clinical' || clinical) && (half !== 'lab' || lab) && sees(place)
+  // Jobs: the board, or for someone who sees only the table, the table (its route still works).
+  const jobsKey: ViewMode | null = lab ? (sees('board') ? 'board' : sees('table') ? 'table' : null) : null
 
-  // Shared by the nav items and Seaded so the active treatment never drifts
-  const itemClass = (active: boolean) =>
-    `w-full flex items-center rounded-lg font-medium transition-all duration-150 ${
-      wide ? 'gap-2.5 px-3 py-2 text-sm' : 'flex-col gap-1 px-1 py-2'
-    } ${active
-      ? 'bg-bg-card text-ink shadow-card'
-      : 'text-nav hover:text-white hover:bg-nav/10'}`
+  const groups: { label: string; items: (Item | false | null)[] }[] = [
+    {
+      label: t('sidebar.groupWork'),
+      items: [
+        shown('overview') && { key: 'overview', label: t('sidebar.overview'), icon: LayoutGrid },
+        jobsKey && {
+          key: jobsKey, label: t('sidebar.jobs'), icon: SquareKanban, also: ['board', 'table'],
+          badge: planSetup > 0 && jobsKey === 'board' ? { n: planSetup, title: t('board.planJobsBadge', { n: planSetup }), data: 'plan-jobs' } : undefined,
+        },
+        shown('calendar') && { key: 'calendar', label: t('sidebar.calendar'), icon: CalendarDays },
+        // Booking requests are patients asking for a visit: the clinical side only.
+        shown('taotlused', 'clinical') && {
+          key: 'taotlused', label: t('sidebar.requests'), icon: Inbox,
+          badge: newRequests > 0 ? { n: newRequests, title: t('sidebar.newWaitingForAReplyRequest', { newRequests }) } : undefined,
+        },
+        showOrders && {
+          key: 'orders', label: t('orders.menu'), icon: Package,
+          badge: newOrders > 0 ? { n: newOrders, title: t('orders.newCount', { n: newOrders }) } : undefined,
+        },
+        hasPartners && { key: 'partner', label: t('partners.partnerJobs'), icon: Handshake },
+      ],
+    },
+    {
+      label: t('sidebar.groupPeople'),
+      items: [
+        shown('patients', 'clinical') && { key: 'patients', label: t('sidebar.patients'), icon: User },
+        shown('kliendid', 'lab') && { key: 'kliendid', label: t('sidebar.clients'), icon: Building2 },
+        role === 'owner' && { key: 'workers', label: t('sidebar.team'), icon: Users },
+      ],
+    },
+    {
+      label: t('sidebar.groupMoney'),
+      items: [
+        shown('arved') && { key: 'arved', label: t('sidebar.invoices'), icon: Receipt },
+        shown('tootasud') && { key: 'tootasud', label: t('sidebar.payroll'), icon: Wallet },
+        shown('stats') && { key: 'stats', label: t('sidebar.statistics'), icon: BarChart3 },
+      ],
+    },
+    {
+      label: t('sidebar.groupLab'),
+      items: [
+        shown('stock') && {
+          key: 'stock', label: t('sidebar.stock'), icon: Archive,
+          badge: stockAlerts > 0 ? { n: stockAlerts, title: t('sidebar.stockNeedsAttention', { n: stockAlerts }) } : undefined,
+        },
+        // Desktop only: the bridge to the scanner folder exists only there.
+        // Part of the `jobs` module — a scan waiting to become a job is no use
+        // to a clinic that cannot make one.
+        !!window.wivo?.watchFolder && moduleOn('jobs') && { key: 'unsorted', label: t('unsorted.unsorted'), icon: ScanLine },
+      ],
+    },
+  ]
+
+  const item = ({ key, label, icon: Icon, also, badge }: Item) => {
+    const active = view === key || !!also?.includes(view)
+    return (
+      <button key={key} type="button" onClick={() => onViewChange(key)} title={label}
+        aria-current={active ? 'page' : undefined}
+        className={`nav-item relative w-full flex items-center rounded-xl font-semibold transition-colors duration-150 ${
+          wide ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
+        }`}>
+        <Icon size={18} className="flex-shrink-0" aria-hidden="true" />
+        {wide && <span className="truncate">{label}</span>}
+        {badge && (
+          <span title={badge.title} aria-label={badge.title} data-sidebar-plan-jobs={badge.data === 'plan-jobs' ? '' : undefined}
+            className={`count-badge h-5 min-w-5 px-1.5 text-[11px] ${wide ? 'ml-auto' : 'absolute top-0.5 right-1'}`}>
+            {badge.n > 99 ? '99+' : badge.n}
+          </span>
+        )}
+      </button>
+    )
+  }
 
   return (
     // Normal flow, not position:fixed — the fixed panels (JobDetailPanel) are
     // viewport-anchored and are meant to overlay this.
     <aside
-      className={`${wide ? 'w-[190px]' : 'w-[76px]'} flex-shrink-0 h-full flex flex-col bg-nav-bg border-r border-nav/10 transition-[width] duration-200`}
+      className={`app-sidebar nav-surface ${wide ? 'w-[248px]' : 'w-[76px]'} flex-shrink-0 h-full flex flex-col transition-[width] duration-200`}
+      data-sidebar={wide ? 'wide' : 'icons'}
     >
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}
       <div
-        className={`flex items-center pt-9 pb-4 [-webkit-app-region:drag] ${wide ? 'gap-2.5 px-4' : 'justify-center'}`}
+        className={`flex items-center pt-9 pb-5 [-webkit-app-region:drag] ${wide ? 'gap-3 px-5' : 'justify-center'}`}
         title="Wivo"
       >
-        <img src={wivoLogo} alt="Wivo" className="w-[50px] h-[50px] rounded-xl flex-shrink-0" />
-        {wide && <span className="font-bold text-sm text-nav tracking-tight">Wivo</span>}
+        <img src={wivoLogo} alt="Wivo" className="w-[38px] h-[38px] rounded-xl flex-shrink-0" />
+        {wide && <span className="font-bold text-[22px] text-nav tracking-tight">Wivo</span>}
       </div>
 
       {/* no-drag: without it the drag region above would swallow every nav click */}
-      <nav className={`flex-1 overflow-y-auto space-y-1 [-webkit-app-region:no-drag] ${wide ? 'px-2' : 'px-1.5'}`}>
-        {NAV
-          .filter(item => !item.clinical || settings.kliinilineRezhiim)
-          .filter(item => !item.lab || settings.laboriRezhiim)
-          .filter(item => sees(item.key))
-          .map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            onClick={() => onViewChange(key)}
-            title={label}
-            className={`${itemClass(view === key)} relative`}
-          >
-            <Icon size={wide ? 15 : 17} className="flex-shrink-0" />
-            <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>{label}</span>
-            {/* Somebody asked for an appointment and nobody has looked yet.
-                It has to be visible from wherever you are, or the inbox is a
-                page people remember to open, which is not a system. */}
-            {/* RED, not the accent colour. Every other teal thing in this app
-                is a place you MAY go; this is a person waiting for an answer,
-                and it should read as "deal with me" from across the room.
-                No ring: the rail is dark and an active item is light, so any
-                single ring colour would be wrong against one of them. */}
-            {key === 'stock' && stockAlerts > 0 && (
-              <span
-                title={t('sidebar.stockNeedsAttention', { n: stockAlerts })}
-                className={`text-[10px] font-bold rounded-full bg-red-500 text-white min-w-[17px] h-[17px] px-1 flex items-center justify-center ${
-                  wide ? 'ml-auto' : 'absolute top-0.5 right-0.5'
-                }`}
-              >
-                {stockAlerts > 99 ? '99+' : stockAlerts}
-              </span>
-            )}
-            {key === 'board' && planSetup > 0 && (
-              <span
-                title={t('board.planJobsBadge', { n: planSetup })}
-                className={`text-[10px] font-bold rounded-full bg-amber-500 text-black min-w-[17px] h-[17px] px-1 flex items-center justify-center ${
-                  wide ? 'ml-auto' : 'absolute top-0.5 right-0.5'
-                }`}
-                data-sidebar-plan-jobs
-              >
-                {planSetup > 99 ? '99+' : planSetup}
-              </span>
-            )}
-            {key === 'taotlused' && newRequests > 0 && (
-              <span
-                title={t('sidebar.newWaitingForAReplyRequest', { newRequests })}
-                className={`text-[10px] font-bold rounded-full bg-red-500 text-white min-w-[17px] h-[17px] px-1 flex items-center justify-center ${
-                  wide ? 'ml-auto' : 'absolute top-0.5 right-0.5'
-                }`}
-              >
-                {newRequests > 99 ? '99+' : newRequests}
-              </span>
-            )}
-          </button>
-        ))}
-
-        {/* Desktop only: the bridge to the scanner folder exists only there.
-            Unsorted is part of the `jobs` module — a scan waiting to become a
-            job is no use to a clinic that cannot make one. */}
-        {window.wivo?.watchFolder && moduleOn('jobs') && (
-          <button onClick={() => onViewChange('unsorted')} title={t('unsorted.unsorted')} className={itemClass(view === 'unsorted')}>
-            <FolderInput size={wide ? 15 : 17} className="flex-shrink-0" />
-            <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>{t('unsorted.unsorted')}</span>
-          </button>
-        )}
-
-        {showOrders && (
-          <button onClick={() => onViewChange('orders')} title={t('orders.title')} className={`${itemClass(view === 'orders')} relative`}>
-            <Inbox size={wide ? 15 : 17} className="flex-shrink-0" />
-            <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>{t('orders.menu')}</span>
-            {newOrders > 0 && (
-              <span aria-label={t('orders.newCount', { n: newOrders })}
-                className={`text-[10px] font-bold rounded-full bg-sky-500 text-white min-w-[17px] h-[17px] px-1 flex items-center justify-center ${wide ? 'ml-auto' : 'absolute top-0.5 right-0.5'}`}>
-                {newOrders > 99 ? '99+' : newOrders}
-              </span>
-            )}
-          </button>
-        )}
-
-        {hasPartners && (
-          <button onClick={() => onViewChange('partner')} title={t('partners.partnerJobs')} className={itemClass(view === 'partner')}>
-            <Handshake size={wide ? 15 : 17} className="flex-shrink-0" />
-            <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>{t('partners.partnerJobs')}</span>
-          </button>
-        )}
-
-        <div className="pt-2 mt-2 border-t border-nav/15">
-          <button
-            onClick={() => onViewChange(SETTINGS_ITEM.key)}
-            title={SETTINGS_ITEM.label}
-            className={itemClass(view === SETTINGS_ITEM.key)}
-          >
-            <SETTINGS_ITEM.icon size={wide ? 15 : 17} className="flex-shrink-0" />
-            <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>
-              {SETTINGS_ITEM.label}
-            </span>
-          </button>
-
-          {role === 'owner' && (
-            <button
-              onClick={() => onViewChange('workers')}
-              title={t('sidebar.team')}
-              className={itemClass(view === 'workers')}
-            >
-              <UsersRound size={wide ? 15 : 17} className="flex-shrink-0" />
-              <span className={wide ? 'truncate' : 'text-[10px] leading-none tracking-tight'}>
-                {t('sidebar.team')}
-              </span>
-            </button>
-          )}
-        </div>
+      <nav className={`flex-1 overflow-y-auto [-webkit-app-region:no-drag] ${wide ? 'px-3.5' : 'px-2'}`}>
+        {groups.map(group => {
+          const items = group.items.filter((i): i is Item => !!i)
+          if (items.length === 0) return null
+          return (
+            <div key={group.label} className="mb-4" role="group" aria-label={group.label}>
+              {wide
+                ? <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted">{group.label}</p>
+                : <div className="mx-3 mb-2 border-t border-nav/15" aria-hidden="true" />}
+              <div className="space-y-1">{items.map(item)}</div>
+            </div>
+          )
+        })}
       </nav>
 
-      <div className="mt-auto border-t border-nav/10">
-        <button
-          onClick={toggleRiba}
-          title={wide ? t('sidebar.collapseSidebar') : t('sidebar.expandSidebar')}
-          className={`w-full flex items-center text-nav hover:text-white transition-colors ${
-            wide ? 'gap-2.5 px-4 py-2.5 text-xs' : 'justify-center py-2.5'
-          }`}
-        >
-          {wide ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={16} />}
-          {wide && t('sidebar.collapse')}
-        </button>
-        <div className={`pb-2.5 space-y-1.5 ${wide ? 'px-4' : 'text-center flex flex-col items-center'}`}>
-          {whatsNew.open && (
-            <button type="button" onClick={whatsNew.open} title={t('whatsNew.menu')}
-              className={`flex items-center gap-1.5 text-nav/70 hover:text-white ${wide ? 'text-[11px]' : 'justify-center'}`}>
-              <Sparkles size={13} aria-hidden="true" />
-              {wide && t('whatsNew.menu')}
-            </button>
-          )}
-          <BugReportButton screen={view} version={running} compact={!wide} />
-          {/* The LIVE version, not the build-time constant — the constant goes
-              stale in dev and reported a version the app was not running. */}
-          <span className="text-[9px] text-nav-muted/70 font-mono" title={versionLine('Wivo', running)}>v{versionLine(null, running)}</span>
-        </div>
+      <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${wide ? 'px-3.5' : 'px-2'}`}>
+        {item({ key: 'settings', label: t('sidebar.settings'), icon: SlidersHorizontal })}
+        <AccountBlock wide={wide} name={displayName ?? ''}
+          role={role === 'owner' ? t('workers.owner2') : t('workers.staffMember')} clinicName={clinic?.name ?? ''}
+          onToggleWide={toggleRiba} folded={!settings.ribaLaiendatud} canFold={appWidth >= SIDEBAR_ICONS_BELOW}
+          whatsNew={whatsNew.open ?? undefined} signOut={signOut}
+          bugReport={<BugReportButton screen={view} version={running} compact={false} tone="menu" />}
+          version={
+            // The LIVE version, not the build-time constant — the constant goes
+            // stale in dev and reported a version the app was not running.
+            <span title={versionLine('Wivo', running)}>v{versionLine(null, running)}</span>
+          } />
       </div>
       {whatsNew.dialog}
     </aside>
+  )
+}
+
+/**
+ * The person's own block at the sidebar's foot: their initials, name, role
+ * and clinic; it opens their menu (What's new, report a problem, fold the
+ * sidebar, sign out, the version running).
+ */
+function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canFold, whatsNew, signOut, bugReport, version }: {
+  wide: boolean
+  name: string
+  role: string
+  clinicName: string
+  onToggleWide: () => void
+  folded: boolean
+  canFold: boolean
+  whatsNew?: () => void
+  signOut: () => void
+  bugReport: React.ReactNode
+  version: React.ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const line = [role, clinicName].filter(Boolean).join(' · ')
+  return (
+    <div ref={box} className="relative" data-account-block>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
+        title={wide ? t('sidebar.account') : `${name} · ${line}`} aria-label={t('sidebar.account')}
+        className={`nav-item w-full flex items-center rounded-xl bg-nav/10 ${wide ? 'gap-2.5 p-2.5' : 'justify-center p-2'}`}>
+        <Avatar name={name} size="sm" className="!bg-bg-card !text-ink" />
+        {wide && (
+          <span className="min-w-0 flex-1 text-left leading-tight">
+            <span className="block truncate text-sm font-bold text-nav">{name}</span>
+            <span className="block truncate text-xs text-nav-muted">{line}</span>
+          </span>
+        )}
+        {wide && (open ? <ChevronUp size={16} aria-hidden="true" className="text-nav-muted" /> : <ChevronDown size={16} aria-hidden="true" className="text-nav-muted" />)}
+      </button>
+      {open && (
+        <div role="menu" className={`absolute bottom-full mb-2 z-50 w-64 rounded-card bg-bg-card p-1.5 shadow-panel border border-line ${wide ? 'left-0' : 'left-0'}`}>
+          {!wide && (
+            <p className="px-2.5 pt-1.5 pb-2 leading-tight">
+              <span className="block text-sm font-bold text-ink">{name}</span>
+              <span className="block text-xs text-ink-muted">{line}</span>
+            </p>
+          )}
+          {whatsNew && (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); whatsNew() }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-ink hover:bg-bg-sidebar">
+              <Sparkles size={15} aria-hidden="true" />{t('whatsNew.menu')}
+            </button>
+          )}
+          <div role="none" className="rounded-lg px-2.5 py-2 hover:bg-bg-sidebar">{bugReport}</div>
+          {canFold && (
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); onToggleWide() }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-ink hover:bg-bg-sidebar">
+              {folded ? <PanelLeftOpen size={15} aria-hidden="true" /> : <PanelLeftClose size={15} aria-hidden="true" />}
+              {folded ? t('sidebar.expandSidebar') : t('sidebar.collapseSidebar')}
+            </button>
+          )}
+          {/* A development build only: switch account without signing out (lib/devAccounts). */}
+          <div role="none" className="px-1"><DevAccountSwitch /></div>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); signOut() }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-ink hover:bg-bg-sidebar">
+            <LogOut size={15} aria-hidden="true" />{t('topBar.signOut')}
+          </button>
+          <p className="border-t border-line mt-1 px-2.5 pt-2 pb-1 text-[11px] text-ink-muted font-mono">{version}</p>
+        </div>
+      )}
+    </div>
   )
 }

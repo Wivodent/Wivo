@@ -41,7 +41,7 @@
   --c-ink-faint: 168 180 190;
 
   --c-nav: 14 17 22;
-  --c-nav-muted: 99 115 129;
+  --c-nav-muted: 88 102 116;     /* the sidebar's group names: 5.3:1 on its grey (99 115 129 was 4.4:1) */
   --c-nav-bg: 240 244 246;
 
   /* Chrome — header bars sitting on the page background */
@@ -87,6 +87,99 @@
   --c-late-ink: 190 18 60;       /* rose-700: 6.3:1 on white */
 }
 
+/* The 2026 look's parts (Kevin, 2026-12-14; docs/design/2026-look): the
+   shell and the shared parts read these in every theme. Here what an older
+   theme gets from its own colours; the Wivo theme below sets its own.
+     column: a board column, the surface the job cards sit on.
+     line: a card's hairline and the rules inside a card.
+     control-edge: the edge of a white control on the page (a filter chip,
+                   the segmented control): 3:1 on the page.
+     seg / seg-ink: the chosen part of a segmented control and a pressed chip.
+     nav-active / nav-active-ink: the sidebar's chosen item.
+     nav-surface: the sidebar's background (a gradient in Wivo).
+     badge / badge-ink: a count that needs attention (sidebar, a job card).
+     hand-*: the free-step hand chip: the same in every theme (status). */
+:root {
+  --c-column: var(--c-bg-sidebar);
+  --c-line: 226 231 236;
+  --c-control-edge: var(--c-ink-muted);
+  --c-seg: var(--c-accent-dark);
+  --c-seg-ink: var(--c-bg-card);
+  --c-nav-active: var(--c-bg-card);
+  --c-nav-active-ink: var(--c-ink);
+  --nav-surface: rgb(var(--c-nav-bg));
+  --c-badge: var(--c-chip-plate);
+  --c-badge-ink: 255 255 255;
+  --c-hand-edge: 201 120 0;      /* #c97800: 3.4:1 on white (the design's #e58a00 is 2.6:1) */
+  --c-hand-fill: 255 243 227;    /* #fff3e3 */
+  --c-hand-ink: 154 82 0;        /* #9a5200: 5.4:1 on the fill */
+  /* A job's progress bar: 3:1 on its track in every theme. */
+  --c-progress: var(--c-accent-dark);
+}
+
+/* Wivo (the 2026 look, Kevin 2026-12-14): the app's own colours, everyone's
+   default. A light page like Light: the text tokens are dark everywhere; only
+   the sidebar is navy (.app-sidebar below), so nothing on the page or in a
+   card can turn light. Ratios: ink 15.7:1 on white, 12.9:1 on a column;
+   ink-muted 5.8:1 on white, 4.8:1 on a column; the teal 4.75:1 on white. */
+:root[data-theme='wivo'] {
+  --c-accent: 28 127 132;        /* #1c7f84: links and progress */
+  --c-accent-hover: 22 104 108;
+  --c-accent-light: 227 241 241;
+  --c-accent-dark: 20 95 99;     /* 6.4:1 on accent-light */
+  --c-on-accent: 255 255 255;
+
+  --c-bg: 245 243 238;           /* #f5f3ee: the page */
+  --c-bg-card: 255 255 255;
+  --c-bg-sidebar: 245 243 238;   /* inset surfaces inside a card: the page's colour */
+
+  --c-ink: 27 33 64;             /* #1b2140 */
+  --c-ink-soft: 45 52 84;
+  --c-ink-muted: 93 101 121;     /* #5d6579 */
+  --c-ink-faint: 107 114 132;
+
+  /* Outside the sidebar the nav tokens are the page's (the sign-in screens). */
+  --c-nav: 27 33 64;
+  --c-nav-muted: 93 101 121;
+  --c-nav-bg: 245 243 238;
+
+  --c-chrome: 245 243 238;
+  --c-chrome-text: 27 33 64;
+  --c-chrome-muted: 93 101 121;
+  --c-chrome-faint: 107 114 132;
+
+  --c-chip-plate: 30 36 82;      /* #1e2452: the sidebar's navy */
+
+  --c-page-ink: 27 33 64;
+  --c-page-ink-muted: 93 101 121;
+  --c-page-line: 228 224 215;
+  --c-warm: 255 255 255;
+  --c-heading: 27 33 64;
+
+  --app-bg: rgb(245 243 238);
+  --card-blur: none;
+
+  --c-late-ink: 201 58 58;       /* #c93a3a: 5.1:1 on white, 4.6:1 on the page */
+  --c-progress: 28 127 132;      /* the design's teal #1c7f84: 3.8:1 on its track */
+  --c-column: 236 233 226;       /* #ece9e2 */
+  --c-line: 228 224 215;         /* #e4e0d7 */
+  --c-control-edge: 138 132 120; /* #8a8478: 3.1:1 on the page */
+  --c-seg: 30 36 82;             /* white on it 14.7:1 */
+  --c-seg-ink: 255 255 255;
+  --c-badge: 31 163 168;         /* #1fa3a8; navy on it 5.1:1 (white would be 3.1:1) */
+  --c-badge-ink: 27 33 64;
+}
+
+/* Wivo's sidebar: navy, white text, the chosen item aqua with navy text. */
+:root[data-theme='wivo'] .app-sidebar {
+  --c-nav: 255 255 255;          /* 14.7:1 on #1e2452 */
+  --c-nav-muted: 158 164 204;    /* #9ea4cc, the group names: 6.5:1 on #1a1f47 */
+  --c-nav-bg: 30 36 82;
+  --c-nav-active: 131 206 208;   /* #83ced0 */
+  --c-nav-active-ink: 27 33 64;  /* 8.8:1 on it */
+  --nav-surface: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+}
+
 /* Navy Cloud — navy gradient deepening toward the bottom-right, cloudy light
    boxes floating on it. Card interiors stay light, so ink stays dark. */
 :root[data-theme='navy-cloud'] {
@@ -128,6 +221,10 @@
   /* Flat navy matching the sidebar — no gradient, one solid surface. */
   --app-bg: rgb(12 24 48);
   --card-blur: none;
+
+  /* The 2026 look's count on the navy sidebar: the cyan, dark text. */
+  --c-badge: 34 211 226;
+  --c-badge-ink: 12 18 30;
 }
 
 /* Cloudy Navy — the inverse: soft cloud gradient behind, navy boxes on top.
@@ -169,13 +266,18 @@
      near-white — and a page title using it was white on a light page. Same
      bug, opposite direction, and it was there before anybody reported it. */
   --c-page-ink: 20 29 48;
-  --c-page-ink-muted: 92 110 133;
+  --c-page-ink-muted: 66 82 104;  /* 4.7:1 at the gradient's darkest corner (92 110 133 was 4.4:1 there) */
 
   --app-bg:
     radial-gradient(900px 500px at 18% 8%, rgba(255, 255, 255, 0.85), transparent 62%),
     radial-gradient(1000px 620px at 82% 88%, rgba(176, 196, 222, 0.55), transparent 60%),
     linear-gradient(135deg, #f4f8fc 0%, #e6edf6 45%, #cfdae9 78%, #b9c8dc 100%);
   --card-blur: none;
+
+  /* The 2026 look on navy cards: a navy hairline, the cyan count, dark text. */
+  --c-line: 44 60 92;
+  --c-badge: 34 211 226;
+  --c-badge-ink: 12 18 30;
 }
 
 /* ─── Contrast (2.3.2, Kevin 2026-11-29) ─────────────────────────────────────
@@ -458,6 +560,23 @@
   background-color: rgb(var(--t-soft));
 }
 
+/* A filter chip on the navy page: unpressed it is outlined in the page's ink
+   (the card colour would be the pressed one's), pressed white with navy text,
+   as .btn-page-primary. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .chip-filter {
+  background-color: transparent;
+  color: rgb(var(--c-page-ink));
+  border-color: rgb(var(--c-page-ink) / 0.7);
+}
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .chip-filter:hover {
+  background-color: rgb(var(--c-page-ink) / 0.14);
+}
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .chip-filter[aria-pressed='true'] {
+  background-color: rgb(255 255 255);
+  border-color: rgb(255 255 255);
+  color: rgb(var(--t-bg));
+}
+
 /* A panel that is dark on purpose (the remake editor, bg-slate-900): the navy
    accent would vanish on it, so a light one there. */
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .bg-slate-900 {
@@ -468,9 +587,12 @@
 /* The jobs board (Kevin, 2.3.2): the columns are a faint layer on the navy,
    not tall white panels; only the job cards are white. Each rule out-ranks the
    surface reset and the tint rule above (the header carries bg-bg-card, the
-   drop zone bg-bg-sidebar/60). White on navy + 6 % white: 12:1; #c9cdea: 7.8:1. */
+   drop zone bg-bg-sidebar/60). White on navy + 6 % white: 12:1; #c9cdea: 7.8:1.
+   2026 look: one rounded column holds its header and its cards, so the faint
+   layer is the column's and the header and the zone are clear on it. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col { background-color: rgb(255 255 255 / 0.06); }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-head {
-  background-color: rgb(255 255 255 / 0.08);
+  background-color: transparent;
   --c-ink: 255 255 255;
   --c-ink-soft: 255 255 255;
   --c-ink-muted: var(--t-m1);
@@ -479,7 +601,7 @@
   --c-accent-light: var(--t-raised);
   --c-bg-sidebar: var(--t-raised);     /* the count chip and hover: #c9cdea on it 6.1:1 */
 }
-:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone { background-color: rgb(255 255 255 / 0.06); }
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone { background-color: transparent; }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone.cursor-not-allowed { background-color: rgb(255 255 255 / 0.03); }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col > .board-col-zone.bg-accent-light { background-color: rgb(255 255 255 / 0.14); }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .board-col .board-col-empty { color: rgb(var(--t-m1)); border-color: rgb(var(--t-m1) / 0.4); }
@@ -529,22 +651,22 @@
    pale backgrounds (orange-600 on orange-50 is 3.4:1). In Light and Contrast
    they take the darker shade: same hue, readable. Not in the two navy themes,
    whose dark cards need the light shades. */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
-:root:is([data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
 /* The accent on its own pale tint (badges "bg-accent/10 text-accent", info
    banners): Light's teal is 2.4:1 there, so the dark accent (5.3:1). */
-:root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
-:root:is([data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
+:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
   color: rgb(var(--c-accent-dark));
 }
 
@@ -656,9 +778,81 @@
     background-attachment: fixed;
   }
 
+  /* A card (2026 look): white, a hairline, a soft shadow, radius 16. */
   .card {
     @apply bg-bg-card rounded-card shadow-card;
+    border: 1px solid rgb(var(--c-line));
   }
+
+  /* The sidebar's surface: the theme's nav colour, a gradient in Wivo. */
+  .nav-surface {
+    background: var(--nav-surface);
+  }
+
+  /* A sidebar item: the nav colour; chosen, the nav-active fill. */
+  .nav-item {
+    color: rgb(var(--c-nav));
+  }
+  .nav-item:hover { background-color: rgb(var(--c-nav) / 0.1); }
+  .nav-item[aria-current='page'] {
+    background-color: rgb(var(--c-nav-active));
+    color: rgb(var(--c-nav-active-ink));
+  }
+  .nav-item:focus-visible {
+    outline: 2px solid rgb(var(--c-nav));
+    outline-offset: 2px;
+  }
+
+  /* A count that needs attention (sidebar, a job card's news). On the chosen
+     sidebar item it is that item inverted. */
+  .count-badge {
+    @apply inline-flex items-center justify-center rounded-full font-bold tabular-nums;
+    background-color: rgb(var(--c-badge));
+    color: rgb(var(--c-badge-ink));
+  }
+  .nav-item[aria-current='page'] .count-badge {
+    background-color: rgb(var(--c-nav-active-ink));
+    color: rgb(var(--c-nav-active));
+  }
+
+  /* The free-step hand chip (orange: work to take). */
+  .hand-chip {
+    border: 1.5px solid rgb(var(--c-hand-edge));
+    background-color: rgb(var(--c-hand-fill));
+    color: rgb(var(--c-hand-ink));
+  }
+
+  /* A filter chip on the page (Ready now, All · 47): a white pill; pressed,
+     the segmented control's fill. Its edge 3:1 on the page. */
+  .chip-filter {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-150;
+    min-height: 36px;
+    background-color: rgb(var(--c-bg-card));
+    color: rgb(var(--c-ink));
+    border: 1px solid rgb(var(--c-control-edge));
+  }
+  .chip-filter:hover { background-color: rgb(var(--c-bg-sidebar)); }
+  /* Pressed: the page's ink as the fill, like .btn-page-primary, so it holds
+     on every theme's page. */
+  .chip-filter[aria-pressed='true'] {
+    background-color: rgb(var(--c-page-ink));
+    border-color: rgb(var(--c-page-ink));
+    color: rgb(var(--c-page-ink-on));
+  }
+  .chip-filter:focus-visible {
+    outline: 2px solid rgb(var(--c-page-ink));
+    outline-offset: 2px;
+  }
+
+  /* A table inside a card (2026 look): small capitals for the head, rows
+     with a hairline between them. */
+  .tbl-head {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-ink-muted;
+  }
+  .tbl-row {
+    border-top: 1px solid rgb(var(--c-line));
+  }
+  .tbl-row:hover { background-color: rgb(var(--c-bg-sidebar) / 0.6); }
 
   .btn-primary {
     @apply bg-accent hover:bg-accent-hover text-white font-medium px-4 py-2 rounded-lg
@@ -716,22 +910,29 @@
     padding: 4px;
     border-radius: 14px;
     background: rgb(var(--c-bg-card));
-    border: 1px solid rgb(var(--c-ink-faint) / 0.35);
-    box-shadow: 0 2px 10px rgba(10, 15, 40, 0.12);
+    border: 1px solid rgb(var(--c-control-edge) / 0.5);
+    box-shadow: 0 1px 2px rgba(27, 33, 64, 0.04);
   }
   .segmented > button {
-    min-height: 44px;
-    padding: 0 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 18px;
     border-radius: 10px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     color: rgb(var(--c-ink-soft));
   }
   .segmented > button:hover { background: rgb(var(--c-bg-sidebar)); }
-  .segmented > button[aria-selected='true'] {
+  .segmented > button:is([aria-selected='true'], [aria-pressed='true'], [aria-current='page']) {
     font-weight: 700;
-    background: rgb(var(--c-accent-dark));
-    color: rgb(var(--c-bg-card));
+    background: rgb(var(--c-seg));
+    color: rgb(var(--c-seg-ink));
+  }
+  .segmented > button:focus-visible {
+    outline: 2px solid rgb(var(--c-seg));
+    outline-offset: 2px;
   }
 
   /* A quiet button placed straight on the page (toolbars beside a page

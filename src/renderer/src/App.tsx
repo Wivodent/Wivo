@@ -13,6 +13,8 @@ import { DatabaseUpdateBanner } from './components/DatabaseUpdateBanner'
 import { DatabaseWait } from './components/DatabaseWait'
 import { ProfileProblemBanner } from './components/ProfileProblemBanner'
 import { Board } from './components/Board/Board'
+import { JobsHeader, type JobsMode } from './components/Board/JobsHeader'
+import type { TopBarPrimary } from './components/TopBar'
 import { TableView } from './components/TableView/TableView'
 import { Dashboard } from './components/Dashboard/Dashboard'
 import { CalendarView, type CalendarMode, type CalendarScale } from './components/CalendarView/CalendarView'
@@ -131,6 +133,9 @@ function AppContent() {
   const [calendarScale, setCalendarScale] = useState<CalendarScale>('kuu')
   const [todaySignal, setTodaySignal] = useState(0)
   const [newVisitSignal, setNewVisitSignal] = useState(0)
+  // The Jobs page's view (the 2026 look): Board, Free steps or Done live on the
+  // board's route; Table keeps its own route ('table'), so old links still work.
+  const [jobsMode, setJobsMode] = useState<Exclude<JobsMode, 'table'>>('board')
 
   const { data: jobs = [], isLoading } = useJobs()
   const { settings } = useSettings()
@@ -183,6 +188,22 @@ function AppContent() {
   useEffect(() => {
     if (!viewAllowed) setView(home ?? 'settings')
   }, [viewAllowed, home])
+
+  // The Jobs page's views this person may see, in the design's order.
+  const jobsModes: JobsMode[] = [
+    ...(sees('board') ? (['board'] as const) : []),
+    ...(sees('table') ? (['table'] as const) : []),
+    ...(sees('board') ? (['free', 'done'] as const) : []),
+  ]
+  const pickJobsMode = (mode: JobsMode) => {
+    if (mode === 'table') { setView('table'); return }
+    setJobsMode(mode); setView('board')
+  }
+  // The page's own primary button in the top bar.
+  const topBarPrimary: TopBarPrimary =
+    view === 'overview' || view === 'board' || view === 'table' ? 'job'
+    : view === 'calendar' ? 'visit'
+    : 'none'
 
   const canDelete = can('jobs.delete')
   // Without Edit jobs, the jobs a member sees are read only: no new job, no
@@ -530,6 +551,7 @@ function AppContent() {
             ? () => { setView('calendar'); setNewVisitSignal(n => n + 1) }
             : undefined}
           onImportDone={() => queryClient.invalidateQueries({ queryKey: ['jobs'] })}
+          primary={topBarPrimary}
           centerSlot={view === 'calendar' ? (
             <CalendarTopControls
               mode={calendarMode}
@@ -592,6 +614,9 @@ function AppContent() {
             <Board
               jobs={searchedJobs}
               loading={isLoading}
+              mode={jobsMode}
+              modes={jobsModes}
+              onMode={pickJobsMode}
               onJobClick={openEdit}
               onStageChange={canEditJobs ? handleStageChange : undefined}
               onRevisionStageChange={canEditJobs ? handleRevisionStageChange : undefined}
@@ -599,6 +624,8 @@ function AppContent() {
             />
           )}
           {view === 'table' && (
+            <div className="flex min-h-0 flex-1 flex-col">
+            <JobsHeader mode="table" modes={jobsModes} onMode={pickJobsMode} />
             <TableView
               jobs={searchedJobs}
               onJobClick={openEdit}
@@ -610,6 +637,7 @@ function AppContent() {
               search={search}
               onSearchChange={setSearch}
             />
+            </div>
           )}
           {view === 'calendar' && (
             <CalendarView

@@ -8,6 +8,7 @@
  */
 import { EDIT_JOBS, EDIT_JOB_STAGES, FRAMEWORK_JOB_STAGES, frameworkVariant } from './previewEditJobs'
 import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
+import { BOARD_FREE_STEPS } from './previewBoard'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -54,7 +55,9 @@ const TAKE_POLISH = {
 const takeRows = (rows: Record<string, unknown>[]) => !TAKE ? rows : [
   ...rows.map(r => ({ ...r, ...TAKE_STAGES.find(x => x.id === r.id) })).flatMap(r => (r.id === 'st-4' ? [r, { ...TAKE_POLISH, due_at: null, due_manual: false }] : [r])),
 ]
-const FREE_STEPS = !TAKE ? [] : [
+/** ?page=board: the Jobs page's made-up free steps (dev/previewBoard). */
+const BOARD = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('page') === 'board'
+const FREE_STEPS = BOARD ? BOARD_FREE_STEPS : !TAKE ? [] : [
   { stage_id: 'st-3', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'printimine', teeth: 1, ready: true, my_pay: '40.00', requested_by: null, to_answer: false, stage_position: 2, item_ids: ['it-f1'] },
   { stage_id: 'st-3b', job_id: 'job-flow', job_code: 'TF-FO-261124-015', stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: 'preview-user', to_answer: false, stage_position: 3, item_ids: ['it-f1'] },
 ]

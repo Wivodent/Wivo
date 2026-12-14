@@ -109,7 +109,7 @@ describe('the Done column', () => {
     const html = column()
     expect(html).toContain('FULL-CARD')
     expect(html).toContain('data-done-list="full"')
-    expect(html).toContain('grid grid-cols-2')
+    expect(html).toMatch(/class="grid [^"]*grid-cols-2"/)
     expect(html).toContain('data-done-view-button')
     expect(html).toContain(t('doneCards.view'))
   })

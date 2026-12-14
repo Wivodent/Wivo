@@ -27,17 +27,18 @@ export function ToothBadges({ hambad, max = 4, implantaadid }: ToothBadgesProps)
   const extra = teeth.length - max
 
   return (
-    <div className="flex flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1" data-teeth>
       {visible.map((tooth) => {
         const isImplant = implants.has(tooth)
         return (
           <span
             key={tooth}
             title={isImplant ? t('ui.toothOnAnImplant', { tooth }) : undefined}
-            className={`relative inline-block text-xs font-mono font-medium rounded px-1.5 py-0.5 leading-none ${
+            // The 2026 look: a small white box with a hairline, the number in the card's ink.
+            className={`relative inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1.5 text-[12px] font-semibold tabular-nums leading-none ${
               isImplant
-                ? 'bg-slate-800 text-white'
-                : 'bg-accent-light text-accent-dark'
+                ? 'border-ink bg-ink text-bg-card'
+                : 'border-line bg-bg-card text-ink'
             }`}
           >
             {tooth}
@@ -46,14 +47,14 @@ export function ToothBadges({ hambad, max = 4, implantaadid }: ToothBadgesProps)
             {isImplant && (
               <span
                 aria-hidden
-                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-amber-400 ring-1 ring-white"
+                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-hand-edge ring-1 ring-bg-card"
               />
             )}
           </span>
         )
       })}
       {extra > 0 && (
-        <span className="inline-block text-xs font-medium text-ink-muted bg-bg-sidebar rounded px-1.5 py-0.5 leading-none">
+        <span className="inline-flex h-6 items-center text-[12px] font-semibold text-ink-muted px-1 leading-none">
           +{extra}
         </span>
       )}

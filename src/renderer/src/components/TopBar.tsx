@@ -1,13 +1,15 @@
-import { Plus, LogOut, CalendarPlus } from 'lucide-react'
-import { useSettings } from '../stores/useSettings'
+import { Plus } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ImportCSVButton } from './ImportCSVButton'
 import { NotificationBell } from './NotificationBell'
 import { JobSearchBox } from './JobSearchBox'
+import { Avatar } from './ui/Avatar'
 import type { Job } from '../types/job'
 import type { AppNotification } from '../hooks/useNotifications'
 import { t } from '@/lib/i18n'
-import { DevAccountSwitch } from './Auth/AccountLists'
+
+/** The page's own primary button in the top bar (the 2026 look): New job, New visit, or none. */
+export type TopBarPrimary = 'job' | 'visit' | 'none'
 
 interface TopBarProps {
   search: string
@@ -20,6 +22,8 @@ interface TopBarProps {
   onOpenNotification?: (n: AppNotification) => void
   onNewVisit?: () => void
   onImportDone: () => void
+  /** Which primary button the page shows (App: by the view). Absent: New job. */
+  primary?: TopBarPrimary
   /**
    * Controls belonging to the active view, shown between the search box and the
    * actions. A slot rather than typed props so this strip does not have to know
@@ -28,19 +32,20 @@ interface TopBarProps {
   centerSlot?: React.ReactNode
 }
 
-// Navigation moved to the Sidebar in 1.1.0 — this strip is now search + actions
-// only. The h-[56px] flex-shrink-0 sizing stays byte-for-byte: every view's
-// height contract is measured against it.
-export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onImportDone, centerSlot, onOpenNotification }: TopBarProps) {
-  const { settings } = useSettings()
-  const { displayName, signOut } = useAuth()
-  const nimi = displayName
-  const initials = nimi
-    ? nimi.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('')
-    : null
+/**
+ * The top bar (the 2026 look, docs/design/2026-look): straight on the page,
+ * the search (Ctrl K), then on the right the page's own primary button, the
+ * bell and the person's initials. On-background colours, so it reads on every
+ * theme's page; the search field is a white surface of its own.
+ */
+export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onImportDone, centerSlot, onOpenNotification, primary = 'job' }: TopBarProps) {
+  const { displayName } = useAuth()
+  // The calendar's New visit where a visit can be made, else New job.
+  const showVisit = primary === 'visit' && !!onNewVisit
+  const showJob = !!onNewJob && (primary === 'job' || (primary === 'visit' && !onNewVisit))
 
   return (
-    <header className="flex items-center gap-3 px-5 py-3 bg-nav-bg flex-shrink-0 h-[56px]">
+    <header className="flex items-center gap-3 px-7 flex-shrink-0 h-[76px]" data-top-bar>
       <JobSearchBox value={search} onChange={onSearchChange} onOpenJob={onOpenJob} />
 
       {centerSlot && (
@@ -49,39 +54,22 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
         </div>
       )}
 
-      <div className="flex items-center gap-2 ml-auto">
-        {onOpenNotification && <NotificationBell tone="nav" onOpen={onOpenNotification} />}
-        {onNewJob && <ImportCSVButton onSuccess={onImportDone} />}
-        {onNewVisit && (
-          <button onClick={onNewVisit} className="btn-ghost text-nav hover:text-nav border border-nav/20">
-            <CalendarPlus size={14} />
+      <div className="flex items-center gap-2.5 ml-auto">
+        {showJob && <ImportCSVButton onSuccess={onImportDone} />}
+        {showVisit && (
+          <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-xl">
+            <Plus size={16} aria-hidden="true" />
             {t('topBar.newVisit')}
           </button>
         )}
-        {onNewJob && (
-          <button onClick={onNewJob} className="btn-primary">
-            <Plus size={14} />
+        {showJob && (
+          <button type="button" onClick={onNewJob} className="btn-page-primary h-11 px-5 rounded-xl">
+            <Plus size={16} aria-hidden="true" />
             {t('topBar.newJob')}
           </button>
         )}
-
-        {initials && (
-          <div className="flex items-center gap-2 pl-2 ml-1 border-l border-nav/20">
-            <span className="w-7 h-7 rounded-full bg-accent text-white flex items-center justify-center text-[11px] font-bold flex-shrink-0">
-              {initials}
-            </span>
-            <span className="text-xs font-medium text-nav truncate max-w-[130px]">{nimi}</span>
-            {/* A development build only: switch account without signing out (lib/devAccounts). */}
-            <DevAccountSwitch />
-            <button
-              onClick={signOut}
-              title={t('topBar.signOut')}
-              className="p-1.5 text-nav/50 hover:text-nav transition-colors rounded-lg"
-            >
-              <LogOut size={14} />
-            </button>
-          </div>
-        )}
+        {onOpenNotification && <NotificationBell tone="page" onOpen={onOpenNotification} />}
+        {displayName && <Avatar name={displayName} size="md" tone="page" className="ml-1" />}
       </div>
     </header>
   )

@@ -76,7 +76,9 @@ describe('free steps (sql/213)', () => {
 
   it('is offered on the board (its own mode), a board card (a chip, no take button), the phone\'s Home and the job page', () => {
     const board = src('components/Board/Board.tsx')
-    expect(board).toContain('<FreeStepsModeButton')
+    // The 2026 look: a view of the Jobs page, with its count (JobsHeader).
+    expect(board).toContain("const freeMode = mode === 'free'")
+    expect(src('components/Board/JobsHeader.tsx')).toContain("key === 'free' ? { count: free, data: 'free-steps' }")
     expect(board).toContain('<FreeStepsBoard ')
     expect(board).toContain('<FreeStepsOpen.Provider value={openFree}>')
     const card = src('components/Board/JobCard.tsx')

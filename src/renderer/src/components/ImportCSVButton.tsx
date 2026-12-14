@@ -272,7 +272,8 @@ export function ImportCSVButton({ onSuccess }: ImportCSVButtonProps) {
     <>
       <input type="file" accept=".csv" ref={fileRef} onChange={handleFile} className="hidden" />
 
-      <button onClick={() => fileRef.current?.click()} className="text-nav hover:text-nav font-medium px-3 py-2 rounded-lg transition-colors flex items-center gap-2 text-sm" title={t('importCSVButton.importCSV')}>
+      {/* In the top bar, straight on the page (the 2026 look): the page's ink. */}
+      <button type="button" onClick={() => fileRef.current?.click()} className="text-page-ink hover:bg-page-ink/[0.08] font-semibold px-3 h-11 rounded-xl transition-colors flex items-center gap-2 text-sm" title={t('importCSVButton.importCSV')}>
         <Upload size={14} />
         {t('common.importCsv')}
       </button>

@@ -30,6 +30,23 @@ export default {
         // Status words on a card (Free steps: "Ready now", "Yours", "Overdue"):
         // 4.5:1 on the card in every theme (styles/index.css, --c-ok-ink).
         ok: 'rgb(var(--c-ok-ink) / <alpha-value>)',
+        // The 2026 look's parts (styles/index.css, "The 2026 look's parts").
+        column: 'rgb(var(--c-column) / <alpha-value>)',
+        line: 'rgb(var(--c-line) / <alpha-value>)',
+        progress: 'rgb(var(--c-progress) / <alpha-value>)',
+        badge: {
+          DEFAULT: 'rgb(var(--c-badge) / <alpha-value>)',
+          ink: 'rgb(var(--c-badge-ink) / <alpha-value>)'
+        },
+        hand: {
+          edge: 'rgb(var(--c-hand-edge) / <alpha-value>)',
+          fill: 'rgb(var(--c-hand-fill) / <alpha-value>)',
+          ink: 'rgb(var(--c-hand-ink) / <alpha-value>)'
+        },
+        seg: {
+          DEFAULT: 'rgb(var(--c-seg) / <alpha-value>)',
+          ink: 'rgb(var(--c-seg-ink) / <alpha-value>)'
+        },
         late: 'rgb(var(--c-late-ink) / <alpha-value>)',
         // A heading the patient reads on a card (H): the theme's bg, or the ink.
         heading: {
@@ -68,14 +85,15 @@ export default {
           valmis: '#22C55E'
         }
       },
+      // The 2026 look (docs/design/2026-look): cards 16, columns and panels 18.
       borderRadius: {
-        card: '12px',
-        panel: '16px'
+        card: '16px',
+        panel: '18px'
       },
       boxShadow: {
-        card: '0 1px 4px 0 rgba(14,17,22,0.06), 0 4px 16px 0 rgba(14,17,22,0.04)',
+        card: '0 1px 2px 0 rgba(27,33,64,0.04), 0 2px 8px 0 rgba(27,33,64,0.05)',
         panel: '0 8px 40px 0 rgba(14,17,22,0.12)',
-        'card-hover': '0 4px 16px 0 rgba(10,182,196,0.12), 0 1px 4px 0 rgba(14,17,22,0.08)'
+        'card-hover': '0 6px 18px 0 rgba(27,33,64,0.08), 0 1px 3px 0 rgba(27,33,64,0.06)'
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']

@@ -2,14 +2,20 @@
  * RevisionBoardCard — shown alongside the original job card in non-Valmis columns
  * when a job has one or more active revisions.
  */
+import { useContext } from 'react'
 import { motion } from 'framer-motion'
-import { CornerDownLeft, ChevronLeft, ChevronRight, Euro, Zap, Check } from 'lucide-react'
+import { CornerDownLeft, ChevronLeft, ChevronRight, Zap, Check } from 'lucide-react'
 import type { Job, StageKey, Revision } from '../../types/job'
 import { jobWorkItems } from '../../types/job'
 import { usePipeline } from '../../context/PipelineContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useWorkTypes, useSettings } from '../../stores/useSettings'
-import { DeadlineChip } from '../ui/DeadlineChip'
+import { DueLine } from '../ui/DueLine'
+import { WorkTypeChip } from '../ui/WorkTypeChip'
+import { Avatar } from '../ui/Avatar'
+import { ProgressBar } from '../ui/ProgressBar'
+import { cardProgress } from '../../lib/cardProgress'
+import { CardPeople } from './JobCard'
 import { t } from '@/lib/i18n'
 
 interface RevisionBoardCardProps {
@@ -21,10 +27,12 @@ interface RevisionBoardCardProps {
   isDragging?: boolean
 }
 
+/** A remake on the board, in the job card's shell (the 2026 look): its tag before the work type, its note, its due day. */
 export function RevisionBoardCard({
   job, revision, revIndex, onClick, onRevisionStageChange, isDragging,
 }: RevisionBoardCardProps) {
   const { stages, doneStageKey } = usePipeline()
+  const names = useContext(CardPeople)
   const wt = useWorkTypes()
   const { settings } = useSettings()
   // Price and payment: payments.read only (sql/102).
@@ -40,6 +48,9 @@ export function RevisionBoardCard({
   const stageIdx  = stages.findIndex(s => s.key === revStage)
   const prevStage = stageIdx > 0 ? stages[stageIdx - 1] : null
   const nextStage = stageIdx < stages.length - 1 ? stages[stageIdx + 1] : null
+  const progress = cardProgress(stages, { status: revStage, assigned_to: job.assigned_to })
+  const who = progress.people[0] ? names.get(progress.people[0]) ?? null : null
+  const stepsTitle = t('jobCard.stepsTitle', { done: progress.done, total: progress.total })
 
   return (
     <motion.div
@@ -50,42 +61,18 @@ export function RevisionBoardCard({
       whileHover={{ y: -2 }}
       transition={{ duration: 0.15 }}
       onClick={onClick}
-      className={`card cursor-pointer select-none relative overflow-hidden
+      className={`card group cursor-pointer select-none relative p-3.5
         hover:shadow-card-hover transition-all duration-150
         ${isDragging ? 'opacity-50 rotate-1 shadow-panel' : ''}`}
+      data-revision-card={revision.id}
     >
-      {/* Color strip */}
-      <div className="absolute left-0 top-0 bottom-0 w-[4px] flex flex-col">
-        {workItems.length > 0 ? (
-          workItems.map(item => (
-            <span key={item.id} className="flex-1" style={{ backgroundColor: wt.hex(item.too) }} />
-          ))
-        ) : (
-          <span className="flex-1" style={{ backgroundColor: wt.hex(job.too) }} />
-        )}
-      </div>
-      <div className="p-3.5 pl-[18px]">
-      {/* ── Navy muudatus badge ── */}
-      <div className="flex items-center gap-1.5 mb-2">
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded
-          bg-slate-700 text-slate-100">
-          <CornerDownLeft size={9} />
-          {t('board.revision')} #{revIndex}
-        </span>
-        {(revision.mudel || job.mudel) && (
-          <span className="text-[9px] font-bold bg-amber-100 text-amber-700 px-1 py-0.5 rounded">M</span>
-        )}
-        {revision.taspidev === false && (
-          <span className="text-[9px] font-bold bg-red-100 text-red-600 px-1 py-0.5 rounded">{t('board.unpaid2')}</span>
-        )}
-        {revision.kiirtoo && (
-          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded
-            bg-orange-500/20 text-orange-400">
-            <Zap size={8} /> {settings.kiirtooKordaja}×
-          </span>
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-bold text-[15px] text-ink leading-snug truncate">{job.patsient}</p>
+          {job.job_code && <p className="font-mono text-[11px] tracking-wide text-ink-muted mt-0.5">{job.job_code}</p>}
+        </div>
         {money && job.hind != null && (
-          <span className={`ml-auto text-[9px] font-bold px-1 py-0.5 rounded ${
+          <span className={`flex-shrink-0 text-[10px] font-bold px-1 py-0.5 rounded ${
             job.makstud ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
           }`}>
             {job.makstud ? <span className="inline-flex items-center gap-0.5">€ <Check size={9} aria-hidden="true" /></span> : `${job.hind} €`}
@@ -93,56 +80,59 @@ export function RevisionBoardCard({
         )}
       </div>
 
-      {/* Patient + work type */}
-      <p className="font-semibold text-sm text-ink leading-tight mb-1">{job.patsient}</p>
-      {workItems.length > 0 && (
-        <div className="flex items-center gap-1 flex-wrap mb-1.5">
-          {workItems.map(item => (
-            <span
-              key={item.id}
-              className="text-[10px] font-medium px-1.5 py-0.5 rounded-md"
-              style={{ backgroundColor: `${wt.hex(item.too)}20`, color: wt.hex(item.too) }}
-            >
-              {item.too}{item.bridge ? t('board.bridge') : ''}
-            </span>
-          ))}
-        </div>
-      )}
+      {/* The remake's tag, then what was redone, and its marks. */}
+      <div className="flex items-center gap-1.5 flex-wrap mt-2.5">
+        <span className="inline-flex items-center gap-1 rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-bold text-bg-card" data-revision-tag>
+          <CornerDownLeft size={11} aria-hidden="true" />
+          {t('board.revision')} #{revIndex}
+        </span>
+        {workItems.map(item => (
+          <WorkTypeChip key={item.id} label={`${item.too}${item.bridge ? t('board.bridge') : ''}`} hex={wt.hex(item.too)} />
+        ))}
+        {(revision.mudel || job.mudel) && (
+          <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-1 py-0.5 rounded">M</span>
+        )}
+        {revision.taspidev === false && (
+          <span className="text-[10px] font-bold bg-red-100 text-red-600 px-1 py-0.5 rounded">{t('board.unpaid2')}</span>
+        )}
+        {revision.kiirtoo && (
+          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded
+            bg-orange-500/20 text-orange-400">
+            <Zap size={8} /> {settings.kiirtooKordaja}×
+          </span>
+        )}
+      </div>
 
       {/* Revision note */}
-      <p className="text-xs text-slate-500 italic line-clamp-2 mb-2 leading-snug">{revision.note}</p>
+      {revision.note && <p className="text-xs text-ink-muted italic line-clamp-2 mt-2 leading-snug">{revision.note}</p>}
 
-      {/* Deadline */}
-      {revision.deadline && (
-        <DeadlineChip deadline={revision.deadline} compact isDone={revStage === doneStageKey} />
-      )}
+      {revision.deadline && <DueLine deadline={revision.deadline} isDone={revStage === doneStageKey} className="mt-2.5" />}
 
-      {/* Stage nav — same job moves through pipeline */}
-      {onRevisionStageChange && (prevStage || nextStage) && (
-        <div className="flex items-center mt-2.5 pt-2 border-t border-ink-faint/10 gap-1">
-          {prevStage ? (
-            <button
-              type="button"
-              onClick={e => { e.stopPropagation(); onRevisionStageChange(job, revision.id, prevStage.key) }}
-              className="flex items-center gap-0.5 text-[10px] text-ink-faint hover:text-ink
-                font-medium px-1.5 py-1 rounded-md hover:bg-bg-sidebar transition-colors"
-            >
-              <ChevronLeft size={11} /> {prevStage.label}
-            </button>
-          ) : <div className="flex-1" />}
-          {nextStage && (
-            <button
-              type="button"
-              onClick={e => { e.stopPropagation(); onRevisionStageChange(job, revision.id, nextStage.key) }}
-              className="flex items-center gap-0.5 text-[10px] font-semibold px-2 py-1
-                rounded-md ml-auto transition-all hover:opacity-80"
-              style={{ color: nextStage.hex, background: `${nextStage.hex}18` }}
-            >
-              {nextStage.label} <ChevronRight size={11} />
-            </button>
-          )}
-        </div>
-      )}
+      {/* The foot, as on a job card; the stage arrows on hover or focus. */}
+      <div className="flex items-center gap-2 mt-3 pt-3 border-t border-line" data-card-foot>
+        <Avatar name={who} title={who ?? t('jobCard.nobody')} />
+        <ProgressBar done={progress.done} total={progress.total} label={stepsTitle} className="flex-1 min-w-[40px]" />
+        <span className="text-[12px] text-ink-muted tabular-nums flex-shrink-0" title={stepsTitle}>
+          {t('jobCard.steps', { done: progress.done, total: progress.total })}
+        </span>
+        {onRevisionStageChange && (prevStage || nextStage) && (
+          <span className="flex items-center gap-0.5 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" data-stage-arrows>
+            {prevStage && (
+              <button type="button" title={prevStage.label} aria-label={prevStage.label}
+                onClick={e => { e.stopPropagation(); onRevisionStageChange(job, revision.id, prevStage.key) }}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-bg-sidebar">
+                <ChevronLeft size={14} aria-hidden="true" />
+              </button>
+            )}
+            {nextStage && (
+              <button type="button" title={nextStage.label} aria-label={nextStage.label}
+                onClick={e => { e.stopPropagation(); onRevisionStageChange(job, revision.id, nextStage.key) }}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-ink hover:bg-bg-sidebar">
+                <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+        )}
       </div>
     </motion.div>
   )

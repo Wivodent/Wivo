@@ -50,6 +50,15 @@ const UNTICK_CROWNS = `
 
 /** Each screen: where it starts, the window, and the clicks that reach it (text or aria-label, in English). */
 const SHOTS = [
+  // The 2026 look (docs/design/2026-look/01, 02): the Jobs page in the shell, at 1280 and 1920, in Wivo;
+  // the board in the older themes too (their colours on the new design).
+  ...['board', 'free', 'done'].flatMap(mode => [[1280, 800], [1920, 1080]].map(size => ({
+    name: `jobs-${mode}-wivo-${size[0]}`, query: `?page=board&mode=${mode}&theme=wivo`, steps: [], size,
+  }))),
+  ...['hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy'].map(theme => ({
+    name: `jobs-board-${theme}-1280`, query: `?page=board&mode=board&theme=${theme}`, steps: [], size: [1280, 800],
+  })),
+  { name: 'jobs-board-wivo-1180', query: '?page=board&mode=board&theme=wivo', steps: [], size: [1180, 800] },
   { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
   { name: 'details-contrast', query: '?theme=contrast', steps: [/^Conversation ·/] },
   { name: 'conversation-light', query: '?theme=hele', steps: [/^Conversation[0-9]*$/] },
@@ -205,11 +214,20 @@ try {
 
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
+  // A warm-up: on a cold start Vite compiles and may reload the page once it finds new dependencies;
+  // without this the first screenshot can be the empty page.
+  const first = SHOTS.find(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))
+  if (first) {
+    await send('Page.navigate', { url: `${base}${first.query}` })
+    await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    await run('await new Promise(r => setTimeout(r, 3000)); return true')
+  }
   for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {
     const [w, h] = shot.size ?? [1280, 900]
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })
     await send('Page.navigate', { url: `${base}${shot.query}` })
-    await run(`for (let i = 0; i < 100; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    // A cold start compiles the page first: up to 30 s.
+    await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await settle()
     for (const step of shot.steps) await click(step)
     // Typed into a field, as a person would (the search).

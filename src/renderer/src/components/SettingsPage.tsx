@@ -1775,8 +1775,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            {/* H: Navy, Foam, Lagoon and Light, each with a small preview; a pick applies at once. */}
-            <div className="grid grid-cols-2 gap-3 max-w-3xl sm:grid-cols-4" data-theme-main>
+            {/* The 2026 look (Wivo) first, then Navy, Foam, Lagoon and Light as colours on top of it; a pick applies at once. */}
+            <div className="grid grid-cols-2 gap-3 max-w-4xl sm:grid-cols-5" data-theme-main>
               {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />

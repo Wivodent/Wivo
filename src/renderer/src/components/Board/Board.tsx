@@ -1,6 +1,10 @@
-import { useState } from 'react'
-import { FreeStepsBoard, FreeStepsModeButton, FreeStepsOpen } from '../flow/FreeSteps'
-import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FreeStepsBoard, FreeStepsFilters, FreeStepsOpen, type FreeStepsFilterState } from '../flow/FreeSteps'
+import { Loader2 } from 'lucide-react'
+import { JobsHeader, type JobsMode } from './JobsHeader'
+import { CardPeople } from './JobCard'
+import { FilterChip } from '../ui/FilterChip'
+import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { startOfWeek, endOfWeek, addWeeks, parseISO, isWithinInterval, format } from 'date-fns'
 import type { Job, StageKey, Revision } from '../../types/job'
 import { jobPeriodDate } from '../../types/job'
@@ -26,6 +30,11 @@ export type BoardEntry =
 interface BoardProps {
   jobs: Job[]
   loading: boolean
+  /** The Jobs page's view (JobsHeader): the board, Free steps, or the Done column alone. */
+  mode: Exclude<JobsMode, 'table'>
+  /** The views offered in the header, and a pick (App: 'table' opens the table). */
+  modes: readonly JobsMode[]
+  onMode: (mode: JobsMode) => void
   onJobClick: (job: Job) => void
   /** Absent: the jobs are read only here (no Edit jobs) — nothing drags, no stage arrows. */
   onStageChange?: (jobId: string, stage: StageKey) => void
@@ -34,7 +43,7 @@ interface BoardProps {
 }
 
 export function Board({
-  jobs: allJobs, loading, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
+  jobs: allJobs, loading, mode, modes, onMode, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
 }: BoardProps) {
   // The cards' "new activity" marks, refreshed from every computer (sql/136).
   useJobActivityLive()
@@ -47,9 +56,13 @@ export function Board({
   const jobs = planOnly ? needSetup : allJobs
   const [draggingId, setDraggingId] = useState<string | null>(null)
   // Free steps mode (sql/213, 2.5.0): a column per kind of step, a card per free step; a job's chip opens it for that job.
-  const [freeMode, setFreeMode] = useState(false)
+  const freeMode = mode === 'free'
   const [freeJob, setFreeJob] = useState<string | null>(null)
-  const openFree = (jobId: string | null) => { setFreeJob(jobId); setFreeMode(true) }
+  const [freeFilters, setFreeFilters] = useState<FreeStepsFilterState>({ filter: 'all', onlyMyRate: false })
+  const openFree = (jobId: string | null) => { setFreeJob(jobId); onMode('free') }
+  // The cards' avatars: the clinic's people, read once for all the cards.
+  const { data: profiles = [] } = useClinicProfiles()
+  const people = useMemo(() => new Map(profiles.map(p => [p.id, p.full_name?.trim() || p.username?.trim() || ''] as const)), [profiles])
 
 
   const baseDate  = addWeeks(new Date(), weekOffset)
@@ -146,42 +159,41 @@ export function Board({
   const draggingJob = draggingId ? jobs.find(j => j.id === draggingId) : undefined
   const closed = draggingJob ? closedStagesFor(skipped?.get(draggingJob.id), draggingJob.status) : new Set<string>()
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <Loader2 className="animate-spin text-page-ink" size={32} />
-      </div>
-    )
-  }
+  const pickMode = (m: JobsMode) => { if (m !== 'free') setFreeJob(null); onMode(m) }
+  // The header's chips: Free steps' filters, or the treatment plans' jobs that need setting up.
+  const actions = freeMode ? (
+    <FreeStepsFilters value={freeFilters} onChange={setFreeFilters} jobId={freeJob} jobs={allJobs} onClearJob={() => setFreeJob(null)} />
+  ) : (needSetup.length > 0 || planOnly) ? (
+    <span className="flex items-center gap-2" data-board-plan-filter>
+      <FilterChip pressed={planOnly} onClick={() => setPlanOnly(v => !v)} data="plan-jobs">
+        <span data-board-plan-jobs>{t('board.planJobsFilter')} · {needSetup.length}</span>
+      </FilterChip>
+      {planOnly && <FilterChip pressed={false} onClick={() => setPlanOnly(false)}>{t('board.planJobsFilterOff')}</FilterChip>}
+    </span>
+  ) : undefined
+  const doneStage = stages.find(s => s.key === doneStageKey)
+  // The 2026 look (docs/design/2026-look/01): Done is a view of its own; the
+  // board shows the open steps. A card's last arrow still finishes its job.
+  const shownStages = mode === 'done' ? (doneStage ? [doneStage] : []) : stages.filter(s => s.key !== doneStageKey)
 
   return (
-    // The board scrolls; the row inside it is as tall as its tallest column (at
-    // least the window), and every column stretches to that row: a column's
-    // background reaches the bottom of its cards (Contrast, 2026-11-30: it
-    // stopped at the window's height while the cards went on below it).
-    <div className="h-full overflow-auto pb-4 px-4 pt-2">
-      <div className="mb-2 flex items-center gap-2 empty:hidden" data-board-top>
-        {/* Open steps I may take (sql/213), with my pay for each: the board's Free steps mode. */}
-        <FreeStepsModeButton on={freeMode} onToggle={() => { setFreeJob(null); setFreeMode(m => !m) }} />
-        {!freeMode && (needSetup.length > 0 || planOnly) && (
-          <div className="flex items-center gap-2" data-board-plan-filter>
-            <button type="button" aria-pressed={planOnly} onClick={() => setPlanOnly(v => !v)}
-              className={planOnly ? 'btn-page-primary py-1.5' : 'btn-on-page py-1.5'} data-board-plan-jobs>
-              {t('board.planJobsFilter')} · {needSetup.length}
-            </button>
-            {planOnly && (
-              <button type="button" onClick={() => setPlanOnly(false)} className="btn-on-page py-1.5">{t('board.planJobsFilterOff')}</button>
-            )}
-          </div>
-        )}
-      </div>
+    <div className="flex h-full flex-col">
+      <JobsHeader mode={mode} modes={modes} onMode={pickMode} actions={actions} />
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center">
+          <Loader2 className="animate-spin text-page-ink" size={32} />
+        </div>
+      ) : (
+      // The board scrolls; each column is as tall as its own cards (the 2026 look).
+      <div className="min-h-0 flex-1 overflow-auto px-7 pb-6" data-board-top>
       {freeMode ? (
-        <FreeStepsBoard jobs={allJobs} jobId={freeJob} onClearJob={() => setFreeJob(null)}
+        <FreeStepsBoard jobs={allJobs} jobId={freeJob} filters={freeFilters}
           onOpenJob={id => { const j = allJobs.find(x => x.id === id); if (j) onJobClick(j) }} />
       ) : (
       <FreeStepsOpen.Provider value={openFree}>
-      <div className="flex gap-3 min-h-full w-max min-w-full" data-board-row>
-      {stages.map((stage) => (
+      <CardPeople.Provider value={people}>
+      <div className={`flex items-start gap-3.5 ${mode === 'done' ? '' : 'w-max min-w-full'}`} data-board-row>
+      {shownStages.map((stage) => (
         <BoardColumn
           key={stage.key}
           stage={stage}
@@ -198,6 +210,7 @@ export function Board({
           stepDues={stepDues}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
+          full={mode === 'done'}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}
           weekLabel={stage.key === doneStageKey ? weekLabel : undefined}
           isCurrentWeek={stage.key === doneStageKey ? isCurrentWeek : undefined}
@@ -207,7 +220,10 @@ export function Board({
         />
       ))}
       </div>
+      </CardPeople.Provider>
       </FreeStepsOpen.Provider>
+      )}
+      </div>
       )}
     </div>
   )

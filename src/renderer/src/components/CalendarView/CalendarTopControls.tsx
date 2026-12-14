@@ -24,7 +24,7 @@ export function CalendarTopControls({
   const { settings } = useSettings()
   return (
     <>
-      <div className="flex items-center gap-1 bg-nav/10 rounded-xl p-1 flex-shrink-0">
+      <div className="flex items-center gap-1 bg-page-ink/[0.08] rounded-xl p-1 flex-shrink-0">
         {/* Visits are appointment booking — a practice's front desk. Deadlines
             are the lab's. Each half appears only in a mode that has it, and
             'kombineeritud' only in WivoX where both actually exist. */}
@@ -40,7 +40,7 @@ export function CalendarTopControls({
             key={key}
             onClick={() => onModeChange(key)}
             className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-              mode === key ? 'bg-accent text-white' : 'text-nav hover:text-nav'
+              mode === key ? 'bg-accent text-white' : 'text-page-ink hover:bg-page-ink/[0.06]'
             }`}
           >
             {label}
@@ -51,7 +51,7 @@ export function CalendarTopControls({
       {/* Month vs week only exists in Visiidid — the week grid is a visit
           schedule, and the combined view already answers "who is coming today". */}
       {mode === 'visiidid' && (
-        <div className="flex items-center gap-1 bg-nav/10 rounded-xl p-1 flex-shrink-0">
+        <div className="flex items-center gap-1 bg-page-ink/[0.08] rounded-xl p-1 flex-shrink-0">
           {([
             { key: 'kuu', label: t('calendarView.month') },
             { key: 'nadal', label: t('calendarView.week') },
@@ -60,7 +60,7 @@ export function CalendarTopControls({
               key={key}
               onClick={() => onScaleChange(key)}
               className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                scale === key ? 'bg-bg-card text-ink shadow-card' : 'text-nav hover:text-nav'
+                scale === key ? 'bg-bg-card text-ink shadow-card' : 'text-page-ink hover:bg-page-ink/[0.06]'
               }`}
             >
               {label}
@@ -71,7 +71,7 @@ export function CalendarTopControls({
 
       <button
         onClick={onToday}
-        className="text-nav hover:text-nav font-medium px-3 py-1.5 rounded-lg transition-colors text-sm border border-nav/30 flex-shrink-0"
+        className="text-page-ink hover:bg-page-ink/[0.06] font-medium px-3 py-1.5 rounded-lg transition-colors text-sm border border-page-ink/30 flex-shrink-0"
       >
         {t('calendarView.today')}
       </button>
