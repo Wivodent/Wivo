@@ -207,6 +207,17 @@ try {
     return r?.result?.value
   }
   const settle = () => run('await new Promise(r => setTimeout(r, 400)); return true')
+  /**
+   * Until the page has drawn, asked from outside it: a wait inside the page ends when a navigation replaces
+   * it (run gives undefined), which took the first shots of a run while the page was still loading (blank).
+   */
+  const drawn = async (tries) => {
+    for (let i = 0; i < tries; i++) {
+      if (await run(`return (document.querySelector('aside, main')?.textContent?.length ?? 0) > 200`)) return true
+      await new Promise(r => setTimeout(r, 100))
+    }
+    return false
+  }
 
   /** Click the first button or link whose text or aria-label matches. */
   const click = async (what) => {
@@ -233,7 +244,7 @@ try {
   if (first) {
     await send('Page.navigate', { url: `${base}${first.query}` })
     // Up to two minutes: a page with many modules (Patients) is built on its first visit to a new server.
-    await run(`for (let i = 0; i < 1200; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    await drawn(1200)
     await run('await new Promise(r => setTimeout(r, 3000)); return true')
   }
   for (const shot of SHOTS.filter(x => !process.env.ONLY || x.name.startsWith(process.env.ONLY))) {
@@ -241,7 +252,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: shot.mobile ? 2 : 1, mobile: !!shot.mobile })
     await send('Page.navigate', { url: `${base}${shot.query}` })
     // A cold start compiles the page first: up to 30 s.
-    await run(`for (let i = 0; i < 300; i++) { if ((document.querySelector('aside, main')?.textContent?.length ?? 0) > 200) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
+    if (!(await drawn(300))) console.error(`${shot.name}: the page did not draw in 30 s`)
     await settle()
     for (const step of shot.steps) await click(step)
     // Typed into a field, as a person would (the search).
