@@ -11,6 +11,7 @@ import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 import { BOARD_FREE_STEPS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
 import { PREVIEW_PATIENTS } from './previewPatients'
+import { PREVIEW_INVOICES } from './previewMoney'
 
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
@@ -67,6 +68,9 @@ const FREE_STEPS = BOARD ? BOARD_FREE_STEPS : !TAKE ? [] : [
 /** ?page=patients: the Patients page's made-up patients. */
 const PATIENTS_PAGE = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('page') === 'patients'
 
+/** The page shown (?page=): its own made-up rows. */
+const PAGE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('page')
+
 /** ?invoiced=1: the framework job is on an invoice (Edit job's "Bill the difference"). */
 const INVOICED = typeof location === 'undefined' ? false : new URLSearchParams(location.search).get('invoiced') === '1'
 
@@ -100,7 +104,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   job_stage: takeRows([...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) }))),
   job_share: [],
   payments: [],
-  invoices: INVOICED ? [{
+  invoices: PAGE === 'invoices' ? PREVIEW_INVOICES : INVOICED ? [{
     id: 'inv-41', clinic_id: 'preview-clinic', number: '2026-041', patient_id: null, patsient: 'Ozola Dental', customer_id: 'cust-oz', bill_to_kind: 'customer',
     period_start: null, period_end: null, status: 'saadetud', issue_date: '2026-12-01', due_date: '2026-12-15', payments: [],
     lines: [{ id: 'il-1', invoice_id: 'inv-41', job_id: 'job-framework', revision_id: null, description: 'Titanium bar · teeth 15–11', unit_price: 720, qty: 1 }],

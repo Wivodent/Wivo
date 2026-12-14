@@ -62,9 +62,9 @@ const column = (onStageChange?: () => void) => renderToStaticMarkup(
 
 // The 2026 look: the top bar carries the page's own button (Jobs New job, Calendar New visit, Patients New patient).
 describe('the top bar\'s button is the page\'s own', () => {
-  const page = (primary: 'job' | 'visit' | 'patient' | 'none') => renderToStaticMarkup(
+  const page = (primary: 'job' | 'visit' | 'patient' | 'invoice' | 'none') => renderToStaticMarkup(
     <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}}
-      onImportDone={() => {}} primary={primary} />)
+      onNewInvoice={() => {}} onImportDone={() => {}} primary={primary} />)
   it('Patients: New patient, and no New job or New visit', () => {
     const html = page('patient')
     expect(html).toContain(t('patients.newPatient'))
@@ -76,6 +76,19 @@ describe('the top bar\'s button is the page\'s own', () => {
     expect(page('job')).toContain(t('topBar.newJob'))
     expect(page('visit')).toContain(t('topBar.newVisit'))
     for (const p of ['job', 'visit', 'none'] as const) expect(page(p)).not.toContain('data-new-patient')
+  })
+  it('Invoices: New invoice, and no New job; no other page has it', () => {
+    const html = page('invoice')
+    expect(html).toContain(t('invoices.newInvoice'))
+    expect(html).toContain('data-new-invoice')
+    expect(html).not.toContain(t('topBar.newJob'))
+    for (const p of ['job', 'visit', 'patient', 'none'] as const) expect(page(p)).not.toContain('data-new-invoice')
+    // Without Payments, or where Wivo makes no invoice (App passes nothing): no button.
+    expect(renderToStaticMarkup(<TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onImportDone={() => {}} primary="invoice" />)).not.toContain('data-new-invoice')
+  })
+  it('Payroll and Settings (none): no page button at all', () => {
+    const html = page('none')
+    for (const word of [t('topBar.newJob'), t('topBar.newVisit'), t('patients.newPatient'), t('invoices.newInvoice')]) expect(html).not.toContain(word)
   })
   it('without the way to make one (a lab without patients), no New patient', () => {
     const html = renderToStaticMarkup(<TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onImportDone={() => {}} primary="patient" />)

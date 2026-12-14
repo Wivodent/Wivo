@@ -44,6 +44,7 @@ import { WorkersPage } from './components/Workers/WorkersPage'
 import { useJobs, useCreateJob, useUpdateJob, useDeleteJob } from './hooks/useJobs'
 import { useMarkJobsPaid } from './hooks/useInvoices'
 import { usePermissions } from './hooks/usePermissions'
+import { clinicCountry, invoicesAvailable } from './lib/country'
 import type { PaidDetails } from './components/JobDetail/MarkPaidDialog'
 import { PipelineProvider, usePipeline } from './context/PipelineContext'
 import { useSettings } from './stores/useSettings'
@@ -90,7 +91,7 @@ focusManager.setEventListener(handleFocus => {
 })
 
 function AppContent() {
-  const { user } = useAuth()
+  const { user, clinic } = useAuth()
   const [view, setView] = useState<ViewMode>('overview')
   // Which settings tab to open; `n` remounts the page when it is already open.
   // `workType`: the Prices card to show (the new job's "Not a bridge? Change type").
@@ -135,6 +136,8 @@ function AppContent() {
   const [newVisitSignal, setNewVisitSignal] = useState(0)
   // Patients' New patient, pressed in the top bar (the 2026 look, 06).
   const [newPatientSignal, setNewPatientSignal] = useState(0)
+  // Invoices' New invoice, pressed in the top bar (the 2026 look, 07).
+  const [newInvoiceSignal, setNewInvoiceSignal] = useState(0)
   // The Jobs page's view (the 2026 look): Board, Free steps or Done live on the
   // board's route; Table keeps its own route ('table'), so old links still work.
   const [jobsMode, setJobsMode] = useState<Exclude<JobsMode, 'table'>>('board')
@@ -206,6 +209,7 @@ function AppContent() {
     view === 'overview' || view === 'board' || view === 'table' ? 'job'
     : view === 'calendar' ? 'visit'
     : view === 'patients' ? 'patient'
+    : view === 'arved' ? 'invoice'
     : 'none'
 
   const canDelete = can('jobs.delete')
@@ -555,6 +559,8 @@ function AppContent() {
             : undefined}
           onImportDone={() => queryClient.invalidateQueries({ queryKey: ['jobs'] })}
           onNewPatient={settings.kliinilineRezhiim ? () => setNewPatientSignal(n => n + 1) : undefined}
+          // Who may make an invoice, as the Invoices page decides it: Payments, and a country Wivo invoices in.
+          onNewInvoice={can('payments.write') && invoicesAvailable(clinicCountry(clinic)) ? () => setNewInvoiceSignal(n => n + 1) : undefined}
           primary={topBarPrimary}
         />
 
@@ -673,7 +679,7 @@ function AppContent() {
             />
           )}
           {view === 'kliendid' && <CustomersView focus={customersFocus} />}
-          {view === 'arved' && <InvoicesView jobs={jobs} focus={invoicesFocus} onOpenCustomer={id => { setCustomersFocus(f => ({ customerId: id, n: f.n + 1 })); setView('kliendid') }} onOpenSettings={() => { setSettingsAt(a => ({ group: 'arved', n: a.n + 1 })); setView('settings') }} />}
+          {view === 'arved' && <InvoicesView jobs={jobs} focus={invoicesFocus} newInvoiceSignal={newInvoiceSignal} onOpenCustomer={id => { setCustomersFocus(f => ({ customerId: id, n: f.n + 1 })); setView('kliendid') }} onOpenSettings={() => { setSettingsAt(a => ({ group: 'arved', n: a.n + 1 })); setView('settings') }} />}
           {view === 'tootasud' && <PayrollView jobs={jobs} onOpenJob={openEdit} />}
           {view === 'stats' && <Dashboard jobs={jobs} />}
           {view === 'taotlused' && <RequestsInbox />}

@@ -3699,6 +3699,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'sidebar.groupLab': "Laboratorija",
   'sidebar.account': "Jūsu konts",
   // The job page's card titles and its back button (the 2026 look, docs/design/2026-look/03).
+  'page.export': "Eksportēt",
   'jobPage.details': "Darba dati",
   'jobPage.revisionDetails': "Pārtaisījuma dati",
   'jobPage.production': "Izgatavošana",

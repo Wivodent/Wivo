@@ -52,7 +52,8 @@ try {
   } : {}
   // The Jobs page: both halves on (the design's menu), the sidebar open.
   // The pages in the shell (the 2026 look) and the job page as the app opens it (&pos=fullscreen).
-  const inShell = ['board', 'overview', 'calendar', 'patients'].includes(q.get('page') ?? '') || q.get('pos') === 'fullscreen'
+  const inShell = ['board', 'overview', 'calendar', 'patients', 'invoices', 'payroll', 'stock', 'orders'].includes(q.get('page') ?? '')
+    || (q.get('page') === 'settings' && q.get('shell') === '1') || q.get('pos') === 'fullscreen'
   const shell = inShell ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true, paneeliSuund: 'fullscreen' } : {}
   // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
   localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, ...shell, teema: theme, teemaLook: 2026 }))
@@ -71,7 +72,9 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { use
   import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'), import('../components/Overview/OverviewView'),
   import('../components/CalendarView/CalendarView'), import('../components/CalendarView/CalendarTopControls'),
 ])
-const [{ PatientsView }, { jobsOfPatients }] = await Promise.all([import('../components/Patients/PatientsView'), import('./previewPatients')])
+const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.all([
+  import('../components/Patients/PatientsView'), import('./previewPatients'), import('../components/Invoices/InvoicesView'),
+])
 type CalMode = 'tood' | 'visiidid' | 'kombineeritud'
 /** The calendar page as App.tsx lays it out: its header, then the calendar (&cal=visits-week by default, as in 05). */
 function CalendarPage() {
@@ -88,14 +91,14 @@ function CalendarPage() {
   )
 }
 type Mode = 'board' | 'table' | 'free' | 'done'
-type Primary = 'job' | 'visit' | 'patient' | 'none'
+type Primary = 'job' | 'visit' | 'patient' | 'invoice' | 'none'
 /** The app's shell as App.tsx lays it out: the sidebar, the top bar with the page's own button, the page. */
 function Shell({ view, primary, children }: { view: string; primary: Primary; children: React.ReactNode }) {
   return (
     <div className="flex h-screen w-full overflow-hidden app-surface">
       <Sidebar view={view as never} onViewChange={() => {}} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}}
+        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}} onNewPatient={() => {}} onNewInvoice={() => {}}
           onOpenNotification={() => {}} onImportDone={() => {}} primary={primary} />
         <main className="theme-page flex flex-1 flex-col overflow-hidden">{children}</main>
       </div>
@@ -147,6 +150,9 @@ createRoot(document.getElementById('root')!).render(
           ? <Shell view="patients" primary="patient">
               <PatientsView jobs={jobsOfPatients(BOARD_JOBS)} onJobClick={() => {}} search="" onSearchChange={() => {}} />
             </Shell>
+          : page === 'invoices'
+          // Invoices (07): made-up invoices (dev/previewMoney).
+          ? <Shell view="arved" primary="invoice"><InvoicesView jobs={BOARD_JOBS} onOpenSettings={() => {}} /></Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>
@@ -166,6 +172,9 @@ createRoot(document.getElementById('root')!).render(
               <PayDownloadDialog payouts={PAYOUTS} jobs={job ? [job as never] : []} nameOf={id => PAY_NAMES[id] ?? id} contractor={() => false}
                 clinicName="Wivo Clinic" onClose={() => {}} now={new Date('2026-10-20T12:00:00')} />
             </main>
+          : page === 'settings' && q.get('shell') === '1'
+          // Settings (11) in the app's shell, as the app shows it.
+          ? <Shell view="settings" primary="none"><div className="flex min-h-0 flex-1 flex-col overflow-hidden"><SettingsPage onOpenView={() => {}} /></div></Shell>
           : page === 'settings'
           ? <main className="theme-page flex h-screen flex-col overflow-hidden bg-bg"><SettingsPage onOpenView={() => {}} /></main>
           : <>

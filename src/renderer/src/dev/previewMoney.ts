@@ -1,0 +1,28 @@
+/**
+ * DEV ONLY: the Invoices page's made-up invoices (?page=invoices, the 2026
+ * look 07). Sent, paid, two late and two drafts, to clients made up for the
+ * preview; names in plain letters (noEstonianStrings).
+ */
+const inv = (
+  id: string, number: string, to: string, kind: 'customer' | 'patient', issue: string, due: string | null,
+  gross: number, status: 'mustand' | 'saadetud' | 'makstud', paidOn: string | null = null,
+) => ({
+  id, clinic_id: 'preview-clinic', number, patient_id: null, patsient: to, customer_id: kind === 'customer' ? `cust-${id}` : null, bill_to_kind: kind,
+  period_start: null, period_end: null, status, issue_date: issue, due_date: due,
+  vat_rate: 0, net_total: gross, vat_total: 0, gross_total: gross, note: null, payment_plan_id: null, instalment_no: null,
+  sent_at: status === 'mustand' ? null : `${issue}T10:00:00Z`, send_error: null, created_by: null, created_at: `${issue}T09:00:00Z`, updated_at: `${issue}T09:00:00Z`,
+  lines: [{ id: `${id}-l1`, invoice_id: id, job_id: null, revision_id: null, description: 'Dental work', unit_price: gross, qty: 1, sort_order: 0 }],
+  payments: paidOn ? [{ id: `${id}-p1`, clinic_id: 'preview-clinic', invoice_id: id, job_id: null, amount: gross, method: 'ulekanne', paid_at: paidOn, reference: null, note: null, recorded_by: null, created_at: `${paidOn}T12:00:00Z` }] : [],
+})
+
+export const PREVIEW_INVOICES = [
+  inv('i418', 'DEN-INV-0418', 'Klinika Liepa', 'customer', '2026-12-01', '2026-12-31', 2480, 'saadetud'),
+  inv('i417', 'DEN-INV-0417', 'Dr. Ozola', 'customer', '2026-12-01', '2026-12-31', 3920, 'saadetud'),
+  inv('i416', 'DEN-INV-0416', 'Studija Dzintars', 'customer', '2026-11-28', '2026-12-12', 640, 'saadetud'),
+  inv('i415', 'DEN-INV-0415', 'Jurmala Dental', 'customer', '2026-12-01', '2026-12-15', 1860, 'makstud', '2026-12-09'),
+  inv('i414', 'DEN-INV-0414', 'Dentes Nord', 'customer', '2026-11-26', '2026-12-10', 510, 'saadetud'),
+  inv('i413', 'DEN-INV-0413', 'Klinika Liepa', 'customer', '2026-11-01', '2026-11-15', 2140, 'makstud', '2026-11-14'),
+  inv('i412', 'DEN-INV-0412', 'Ortho Daugava', 'customer', '2026-11-24', '2026-12-08', 1240, 'makstud', '2026-12-05'),
+  inv('id1', 'draft:id1', 'Dr. Ozola', 'customer', '2026-12-10', null, 180, 'mustand'),
+  inv('id2', 'draft:id2', 'Mari Tamm', 'patient', '2026-12-11', null, 960, 'mustand'),
+]

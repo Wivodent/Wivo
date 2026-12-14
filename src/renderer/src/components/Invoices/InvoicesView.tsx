@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import {
   FileText, Plus, Loader2, AlertTriangle, Euro, Clock, CheckCircle2,
@@ -29,6 +29,9 @@ import { PaymentPlansPanel } from './PaymentPlansPanel'
 import { InvoicePrintView } from './InvoicePrintView'
 import { INVOICE_COLUMNS } from '../../lib/exports'
 import { auditedCsvExport, isSet } from '../../lib/exportAudit'
+import { PageHeader } from '../ui/PageHeader'
+import { Segmented } from '../ui/Segmented'
+import { StatTile } from '../ui/StatTile'
 
 interface InvoicesViewProps {
   jobs: Job[]
@@ -38,6 +41,8 @@ interface InvoicesViewProps {
   focus?: { invoiceId?: string; n: number }
   /** A client's card (an automatic invoice's "Add e-mail", sql/152). */
   onOpenCustomer?: (customerId: string) => void
+  /** New invoice, pressed in the top bar (the 2026 look, 07): each press opens the form. */
+  newInvoiceSignal?: number
 }
 
 const STATUS_FILTERS: { key: InvoiceStatus | 'koik' | 'tasumata'; label: string }[] = [
@@ -48,7 +53,7 @@ const STATUS_FILTERS: { key: InvoiceStatus | 'koik' | 'tasumata'; label: string 
   { key: 'makstud', label: t('invoices.paid') },
 ]
 
-export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: InvoicesViewProps) {
+export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer, newInvoiceSignal = 0 }: InvoicesViewProps) {
   const { data: invoices = [], isLoading, isError, error } = useInvoices()
   const { can } = usePermissions()
   const auth = useAuth()
@@ -81,6 +86,17 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
     })
   }, [invoices, filter, search])
 
+  // Each status view's count, over every invoice (the views beside the title).
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const f of STATUS_FILTERS) {
+      c[f.key] = f.key === 'koik' ? invoices.length
+        : f.key === 'tasumata' ? invoices.filter(inv => outstanding(inv) > 0).length
+        : invoices.filter(inv => inv.status === f.key).length
+    }
+    return c
+  }, [invoices])
+
   // Totals over what is on screen, not over everything — a filtered list whose
   // summary described a different set would be worse than no summary.
   const totals = useMemo(() => {
@@ -96,6 +112,13 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
   }, [filtered])
 
   const selected = selectedId ? invoices.find(i => i.id === selectedId) ?? null : null
+  // New invoice in the top bar: a press after the page opened (App shows it only to those who may).
+  const seenSignal = useRef(newInvoiceSignal)
+  useEffect(() => {
+    if (newInvoiceSignal === seenSignal.current) return
+    seenSignal.current = newInvoiceSignal
+    if (canWrite) setShowForm(true)
+  }, [newInvoiceSignal, canWrite])
   // A bell's "Invoice ready to check" (sql/151) opens that invoice.
   useEffect(() => { if (focus?.invoiceId) setSelectedId(focus.invoiceId) }, [focus])
 
@@ -124,38 +147,33 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
 
   return (
     <div className="flex-1 flex overflow-hidden">
-      <div className="flex-1 min-w-0 overflow-y-auto px-6 py-5 space-y-5">
-        {/* ── Header ── */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1 className="text-xl font-bold text-page-ink">{t('invoices.invoices')}</h1>
-          {onOpenSettings && (
-            <button type="button" onClick={onOpenSettings} className="btn-on-page p-1.5 border-0" title={t('invoices.settings')} aria-label={t('invoices.settings')}>
-              <Settings size={15} />
-            </button>
-          )}
-          <div className="relative ml-auto">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={t('invoices.searchByNumberOrName')}
-              className="input py-1.5 pl-8 text-sm w-64"
-            />
-          </div>
-          <button
-            onClick={() => void auditedCsvExport('invoices', 'arved', filtered, INVOICE_COLUMNS, { status: filter === 'koik' ? null : filter, search: isSet(search) })}
-            disabled={filtered.length === 0}
-            title={t('invoices.exportToCSVInvoiceInvoices', { filtered, filteredCount: filtered.length })}
-            className="btn-on-page disabled:opacity-40"
-          >
-            <Download size={14} /> CSV
-          </button>
-          {canWrite && (
-            <button onClick={() => setShowForm(true)} className="btn-primary">
-              <Plus size={14} /> {t('invoices.newInvoice')}
-            </button>
-          )}
-        </div>
+      {/* The 2026 look (07): the title with the status views beside it, Export and Settings on the right,
+          the totals as tiles, the list in one white card with its search. New invoice is in the top bar. */}
+      <div className="flex-1 min-w-0 overflow-y-auto px-7 pt-6 pb-7 space-y-5">
+        <PageHeader
+          title={t('invoices.invoices')}
+          views={
+            <Segmented label={t('invoices.status')} value={filter} onChange={setFilter}
+              items={STATUS_FILTERS.map(f => ({ key: f.key, label: f.label, count: f.key === 'koik' ? undefined : counts[f.key] }))} />
+          }
+          actions={
+            <>
+              <button
+                onClick={() => void auditedCsvExport('invoices', 'arved', filtered, INVOICE_COLUMNS, { status: filter === 'koik' ? null : filter, search: isSet(search) })}
+                disabled={filtered.length === 0}
+                title={t('invoices.exportToCSVInvoiceInvoices', { filtered, filteredCount: filtered.length })}
+                className="btn-on-page h-11 rounded-xl px-4 disabled:opacity-40"
+              >
+                <Download size={15} aria-hidden="true" /> {t('page.export')}
+              </button>
+              {onOpenSettings && (
+                <button type="button" onClick={onOpenSettings} className="btn-on-page h-11 rounded-xl px-4" title={t('invoices.settings')}>
+                  <Settings size={15} aria-hidden="true" /> {t('settingsPage.settings')}
+                </button>
+              )}
+            </>
+          }
+        />
 
         {!invoicesHere && (
           <p className="text-xs text-ink-muted bg-bg-sidebar/60 border border-ink-faint/15 rounded-lg px-3 py-2 max-w-3xl">
@@ -163,12 +181,13 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
           </p>
         )}
 
-        {/* ── Summary ── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <SummaryCard icon={FileText} label={t('invoices.invoiced')} value={totals.billed} />
-          <SummaryCard icon={CheckCircle2} label={t('invoices.received')} value={totals.paid} accent="#22C55E" />
-          <SummaryCard icon={Clock} label={t('invoices.unpaid')} value={totals.due} accent="#F59E0B" />
-          <SummaryCard icon={AlertTriangle} label={t('invoices.overdue')} value={totals.overdue} accent="#EF4444" />
+        {/* ── Summary: over what is on screen ── */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <StatTile icon={FileText} label={t('invoices.invoiced')} value={totals.billed} money />
+          <StatTile icon={CheckCircle2} label={t('invoices.received')} value={totals.paid} money accent="rgb(var(--c-ok-ink))" valueClass="text-ok" />
+          <StatTile icon={Clock} label={t('invoices.unpaid')} value={totals.due} money accent="rgb(var(--c-hand-ink))" />
+          <StatTile icon={AlertTriangle} label={t('invoices.overdue')} value={totals.overdue} money accent="rgb(var(--c-late-ink))"
+            valueClass={totals.overdue > 0 ? 'text-late' : 'text-ink'} />
         </div>
 
         {/* ── Payment plans ── */}
@@ -181,21 +200,6 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
           onOpenInvoice={setSelectedId}
         />
 
-        {/* ── Filters ── */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {STATUS_FILTERS.map(f => (
-            <button
-              key={f.key}
-              onClick={() => setFilter(f.key)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-100 ${
-                filter === f.key ? 'chip-active' : 'bg-bg-sidebar text-ink-muted hover:text-ink'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
         {actionError && (
           <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
             {actionError}
@@ -203,29 +207,41 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
         )}
 
         {/* ── List ── */}
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="animate-spin text-page-ink" size={28} />
+        <div className="card rounded-panel overflow-hidden" data-invoice-list>
+          <div className="flex items-center gap-3 px-5 py-4">
+            <label className="relative w-full max-w-sm">
+              <span className="sr-only">{t('invoices.searchByNumberOrName')}</span>
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" aria-hidden="true" />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t('invoices.searchByNumberOrName')}
+                className="input h-11 rounded-xl pl-9 text-sm"
+              />
+            </label>
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="card p-8 text-center">
-            <FileText size={28} className="text-ink-faint mx-auto mb-2" />
-            <p className="text-sm text-ink-muted">
-              {invoices.length === 0 ? t('invoices.noInvoicesYet') : t('invoices.noInvoicesMatchTheFilter')}
-            </p>
-          </div>
-        ) : (
-          <div className="card overflow-hidden">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="animate-spin text-ink-muted" size={28} />
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="px-5 pb-10 pt-4 text-center">
+              <FileText size={28} className="text-ink-faint mx-auto mb-2" />
+              <p className="text-sm text-ink-muted">
+                {invoices.length === 0 ? t('invoices.noInvoicesYet') : t('invoices.noInvoicesMatchTheFilter')}
+              </p>
+            </div>
+          ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wide text-ink-muted border-b border-ink-faint/15">
-                  <th className="px-3 py-2 font-semibold">{t('common.number')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('invoices.billTo')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('invoices.date')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('invoices.dueDate')}</th>
-                  <th className="px-3 py-2 font-semibold text-right">{t('invoices.amount')}</th>
-                  <th className="px-3 py-2 font-semibold text-right">{t('invoices.unpaid')}</th>
-                  <th className="px-3 py-2 font-semibold">{t('invoices.status')}</th>
+                <tr className="tbl-head text-left">
+                  <th className="px-5 py-2.5">{t('common.number')}</th>
+                  <th className="px-3 py-2.5">{t('invoices.billTo')}</th>
+                  <th className="px-3 py-2.5">{t('invoices.date')}</th>
+                  <th className="px-3 py-2.5">{t('invoices.dueDate')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('invoices.amount')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('invoices.unpaid')}</th>
+                  <th className="px-5 py-2.5">{t('invoices.status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -236,35 +252,33 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
                     <tr
                       key={inv.id}
                       onClick={() => setSelectedId(inv.id)}
-                      className={`border-b border-ink-faint/10 last:border-0 cursor-pointer transition-colors even:bg-bg-sidebar/40 hover:bg-accent/5 ${
-                        selectedId === inv.id ? 'bg-accent/10' : ''
-                      }`}
+                      className={`tbl-row cursor-pointer transition-colors ${selectedId === inv.id ? 'bg-accent/10' : ''}`}
                     >
-                      <td className="px-3 py-2 font-semibold text-ink tabular-nums">{invoiceNumberText(inv.number, t('invoices.draftLabel'))}</td>
+                      <td className="px-5 py-3.5 font-mono text-[13px] font-bold text-ink tabular-nums">{invoiceNumberText(inv.number, t('invoices.draftLabel'))}</td>
                       {/* Which KIND of addressee, not just the name: a list
                           sorted by name puts practices and patients side by
                           side and they read identically without this. */}
-                      <td className="px-3 py-2 text-ink truncate max-w-[200px]">
-                        <span className="inline-flex items-center gap-1.5">
+                      <td className="px-3 py-3.5 text-ink truncate max-w-[260px]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
                           {inv.bill_to_kind === 'customer'
-                            ? <Building2 size={11} className="text-ink-faint flex-shrink-0" />
-                            : <User size={11} className="text-ink-faint flex-shrink-0" />}
+                            ? <Building2 size={12} className="text-ink-muted flex-shrink-0" />
+                            : <User size={12} className="text-ink-muted flex-shrink-0" />}
                           <span className="truncate">{inv.patsient}</span>
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-ink-muted tabular-nums">{fmtDate(inv.issue_date)}</td>
-                      <td className={`px-3 py-2 tabular-nums ${late ? 'text-red-500 font-semibold' : 'text-ink-muted'}`}>
+                      <td className="px-3 py-3.5 text-ink-soft tabular-nums">{fmtDate(inv.issue_date)}</td>
+                      <td className={`px-3 py-3.5 tabular-nums ${late ? 'text-late font-semibold' : 'text-ink'}`}>
                         {fmtDate(inv.due_date)}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums font-medium text-ink">
+                      <td className="px-3 py-3.5 text-right tabular-nums font-semibold text-ink">
                         {Number(inv.gross_total).toFixed(2)} €
                       </td>
-                      <td className={`px-3 py-2 text-right tabular-nums font-semibold ${due > 0 ? 'text-ink' : 'text-emerald-600'}`}>
+                      <td className={`px-3 py-3.5 text-right tabular-nums font-semibold ${due > 0 ? 'text-ink' : 'text-ok'}`}>
                         {due.toFixed(2)} €
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-5 py-3.5">
                         <span
-                          className="text-[10px] font-medium rounded-full px-1.5 py-0.5"
+                          className="text-[11px] font-semibold rounded-full px-2 py-0.5"
                           style={stageChipStyle(late ? '#EF4444' : INVOICE_STATUS_HEX[inv.status])}
                         >
                           {late ? t('invoices.overdue') : INVOICE_STATUS_LABEL[inv.status]}
@@ -275,8 +289,8 @@ export function InvoicesView({ jobs, onOpenSettings, focus, onOpenCustomer }: In
                 })}
               </tbody>
             </table>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* ── Detail panel ── */}
@@ -558,25 +572,6 @@ function Row({ label, value, bold, tone }: {
       <span className={`tabular-nums ${bold ? 'font-bold' : 'font-medium'} ${tone ?? 'text-ink'}`}>
         {value}
       </span>
-    </div>
-  )
-}
-
-function SummaryCard({ icon: Icon, label, value, accent }: {
-  icon: typeof FileText; label: string; value: number; accent?: string
-}) {
-  return (
-    <div className="card p-4 flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-          style={{ backgroundColor: `${accent ?? '#0AB6C4'}18` }}
-        >
-          <Icon size={14} style={{ color: accent ?? '#0AB6C4' }} />
-        </div>
-        <span className="text-xs font-medium text-ink-muted">{label}</span>
-      </div>
-      <p className="text-xl font-bold text-ink leading-none tabular-nums">{value.toFixed(2)} €</p>
     </div>
   )
 }

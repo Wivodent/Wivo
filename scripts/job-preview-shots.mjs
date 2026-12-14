@@ -70,6 +70,11 @@ const SHOTS = [
     ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p2-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
     { name: `p2-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
   ]),
+  // Phase 3 (07-11): Invoices, Payroll, Stock, Orders and Settings at 1280 and 1920 in Wivo, and at 1280 in Navy.
+  ...[['invoices', '?page=invoices'], ['payroll', '?page=payroll'], ['stock', '?page=stock'], ['orders', '?page=orders'], ['settings', '?page=settings&shell=1']].flatMap(([name, q]) => [
+    ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p3-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
+    { name: `p3-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
+  ]),
   // The calendar as the app opens it (Combined, month) and the visits' month.
   ...['combined', 'visits-month'].map(cal => ({ name: `p2-calendar-${cal}-wivo-1280`, query: `?page=calendar&cal=${cal}&theme=wivo`, steps: [], size: [1280, 800] })),
   { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
@@ -213,7 +218,7 @@ try {
    */
   const drawn = async (tries) => {
     for (let i = 0; i < tries; i++) {
-      if (await run(`return (document.querySelector('aside, main')?.textContent?.length ?? 0) > 200`)) return true
+      if (await run(`return (document.querySelector('main')?.textContent?.length ?? 0) > 200 || (document.body?.textContent?.length ?? 0) > 400`)) return true
       await new Promise(r => setTimeout(r, 100))
     }
     return false

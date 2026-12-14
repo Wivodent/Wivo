@@ -2402,6 +2402,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'sidebar.groupLab': "Labor",
   'sidebar.account': "Sinu konto",
   // The job page's card titles and its back button (the 2026 look, docs/design/2026-look/03).
+  'page.export': "Eksport",
   'jobPage.details': "Töö andmed",
   'jobPage.revisionDetails': "Muudatuse andmed",
   'jobPage.production': "Tootmine",

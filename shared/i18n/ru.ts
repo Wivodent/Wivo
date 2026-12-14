@@ -1265,6 +1265,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'sidebar.groupLab': "Лаборатория",
   'sidebar.account': "Ваш аккаунт",
   // The job page's card titles and its back button (the 2026 look, docs/design/2026-look/03).
+  'page.export': "Экспорт",
   'jobPage.details': "Данные работы",
   'jobPage.revisionDetails': "Данные переделки",
   'jobPage.production': "Производство",
