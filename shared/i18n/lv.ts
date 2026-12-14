@@ -3731,6 +3731,8 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'sidebar.team': "Komanda",
   'sidebar.collapseSidebar': "Sakļaut sānjoslu",
   'sidebar.expandSidebar': "Izvērst sānjoslu",
+  'sidebar.keepMenuOpen': "Paturēt izvēlni atvērtu",
+  'sidebar.collapseMenu': "Sakļaut izvēlni",
   'sidebar.collapse': "Sakļaut",
   'tableView.allPayments': "Visi maksājumi",
   'tableView.unpaid': "Neapmaksāts",

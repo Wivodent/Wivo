@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import {
   LayoutGrid, SquareKanban, CalendarDays, Inbox, Package, Handshake, User, Building2, Users,
   Receipt, Wallet, BarChart3, Archive, ScanLine, SlidersHorizontal, ChevronDown, ChevronUp,
-  PanelLeftClose, PanelLeftOpen, Sparkles, LogOut,
+  PanelLeftClose, PanelLeftOpen, Sparkles, LogOut, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import type { ViewMode } from '../types/view'
 import wivoLogo from '../assets/Wivo Logo.png'
@@ -74,6 +74,10 @@ interface Item {
  * in hand. It is a layer: the sidebar keeps its 76 px, so the page never
  * moves. The open menu shows the names, so the icons carry no tooltips. In a
  * wide window with the menu open nothing pops up.
+ *
+ * Where the window has room for the full menu, its foot (above Settings) has
+ * the one way to keep it: "Keep menu open" in the opened icons, "Collapse
+ * menu" in the wide menu (saved per person, as the account menu's fold).
  */
 export function Sidebar({ view, onViewChange }: SidebarProps) {
   const { settings, toggleRiba } = useSettings()
@@ -255,7 +259,17 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
       </nav>
 
       <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${full ? 'px-3.5' : 'px-2'}`}>
-        {item({ key: 'settings', label: t('sidebar.settings'), icon: SlidersHorizontal })}
+        <div className="space-y-0.5">
+          {appWidth >= SIDEBAR_ICONS_BELOW && full && (
+            <button type="button" data-sidebar-keep={wide ? 'collapse' : 'keep'}
+              onClick={() => { closeNow(); toggleRiba() }}
+              className="nav-item w-full flex items-center gap-3 px-3 h-8 rounded-xl text-[13px] font-semibold whitespace-nowrap">
+              {wide ? <ChevronLeft size={18} className="flex-shrink-0" aria-hidden="true" /> : <ChevronRight size={18} className="flex-shrink-0" aria-hidden="true" />}
+              <span className="truncate">{wide ? t('sidebar.collapseMenu') : t('sidebar.keepMenuOpen')}</span>
+            </button>
+          )}
+          {item({ key: 'settings', label: t('sidebar.settings'), icon: SlidersHorizontal })}
+        </div>
         <AccountBlock wide={full} name={displayName ?? ''}
           role={role === 'owner' ? t('workers.owner2') : t('workers.staffMember')} clinicName={clinic?.name ?? ''}
           onToggleWide={toggleRiba} folded={!settings.ribaLaiendatud} canFold={appWidth >= SIDEBAR_ICONS_BELOW}

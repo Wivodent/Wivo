@@ -1296,6 +1296,8 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'sidebar.team': "Команда",
   'sidebar.collapseSidebar': "Свернуть меню",
   'sidebar.expandSidebar': "Развернуть меню",
+  'sidebar.keepMenuOpen': "Не сворачивать меню",
+  'sidebar.collapseMenu': "Свернуть меню",
   'sidebar.collapse': "Свернуть",
   'teeth.implant': "имплант",
   'teeth.designer': "дизайнер",

@@ -378,7 +378,7 @@ What each batch was least sure of. The draft is what the file says now.
 
 ## 4. Every machine-drafted text, by screen
 
-6158 Latvian and 2665 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
+6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
 ### 4.00. What's new in 2.6.0 (`release-notes/2.6.0/lv.md`, `ru.md`; check these first)
 
@@ -7600,7 +7600,7 @@ Added 2026-12-12 (2.5.0): a development build only. Sign out keeps a dev account
 |---|---|---|---|
 | auth.devForget | Forget {name} on this computer (ends its saved session) | Aizmirst {name} šajā datorā (beidz saglabāto sesiju) | Забыть {name} на этом компьютере (завершает сохранённый сеанс) |
 
-### 4.153. The 2026 look (2.6.0): the menu's groups, the job page, Overview, the Jobs views, the job card (26)
+### 4.153. The 2026 look (2.6.0): the menu's groups, the job page, Overview, the Jobs views, the job card (28)
 
 Added 2026-12-14 (2.6.0, a visual release): the menu in four groups and
 the person's own menu at its foot; the job page's four cards; Overview's
@@ -7609,6 +7609,9 @@ the new job card ("3 of 7" steps, the due date, "Overdue · {date}");
 Export on a list page; Wivo, the new look's theme. `jobCard.stepsTitle`
 now uses the step word of `flow.stepsDone` (lv "posms", ru "этап");
 `topBar.searchShortcut` is a key name and stays as it is.
+Added 2026-12-15: the foot of the menu, in a window with room for the
+full menu: "Keep menu open" (the menu opened over the page from its
+icons) and "Collapse menu" (the wide menu).
 
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
@@ -7638,3 +7641,5 @@ now uses the step word of `flow.stepsDone` (lv "posms", ru "этап");
 | useSettings.defaultWhite | White page, light menu | Balta lapa, gaiša izvēlne | Белая страница, светлое меню |
 | useSettings.wivoHint | Wivo's own look: navy menu, warm page | Wivo izskats: tumši zila izvēlne, silts fons | Собственный вид Wivo: тёмно-синее меню, тёплый фон |
 | settingsPage.clinicThemeWivo | Not set: Wivo, unless a person chose their own | Nav iestatīta: Wivo, ja cilvēks nav izvēlējies savu | Не задана: Wivo, если человек не выбрал свою |
+| sidebar.keepMenuOpen | Keep menu open | Paturēt izvēlni atvērtu | Не сворачивать меню |
+| sidebar.collapseMenu | Collapse menu | Sakļaut izvēlni | Свернуть меню |

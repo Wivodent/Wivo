@@ -137,6 +137,8 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect(open.asideWidth).toBe(before.asideWidth)
       expect(open.pageLeft).toBe(before.pageLeft)
       expect(open.pageWidth).toBe(before.pageWidth)
+      // A window too narrow for the full menu: no "Keep menu open".
+      expect(await run<number>(`return document.querySelectorAll('[data-sidebar-keep]').length`)).toBe(0)
 
       // Leave: it closes.
       await move(700, 400)
@@ -213,8 +215,26 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect(foldedOpen.asideWidth).toBe(76)
       expect(foldedOpen.pageLeft).toBe(folded.pageLeft)
       expect(foldedOpen.pageWidth).toBe(folded.pageWidth)
+      // Its foot, above Settings: "Keep menu open" unfolds it for good.
+      const keep = `const b = document.querySelector('[data-sidebar-keep]'); const r = b.getBoundingClientRect();
+        const next = b.parentElement.querySelector('[data-sidebar-keep] + button');
+        return { kind: b.dataset.sidebarKeep, text: b.textContent.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2, aboveSettings: next?.textContent.trim() === 'Settings' }`
+      type Keep = { kind: string; text: string; x: number; y: number; aboveSettings: boolean }
+      const keepOpen = await run<Keep>(keep)
+      expect(keepOpen).toMatchObject({ kind: 'keep', text: 'Keep menu open', aboveSettings: true })
+      await click(keepOpen.x, keepOpen.y)
+      await new Promise(r => setTimeout(r, 500))
+      const kept = await state()
+      expect(kept.mode).toBe('wide')
+      expect(kept.asideWidth).toBe(248)
+      expect(kept.open).toBe(false)
+      // The wide menu: the same spot says "Collapse menu", and folds it.
+      const collapse = await run<Keep>(keep)
+      expect(collapse).toMatchObject({ kind: 'collapse', text: 'Collapse menu', aboveSettings: true })
+      await click(collapse.x, collapse.y)
+      await new Promise(r => setTimeout(r, 500))
+      expect((await state()).mode).toBe('icons')
       await move(700, 400)
-      expect((await until(false)).open).toBe(false)
       await run(fold)
       await new Promise(r => setTimeout(r, 500))
 

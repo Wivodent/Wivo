@@ -2447,6 +2447,8 @@ export const en = {
   'sidebar.team': "Team",
   'sidebar.collapseSidebar': "Collapse sidebar",
   'sidebar.expandSidebar': "Expand sidebar",
+  'sidebar.keepMenuOpen': "Keep menu open",
+  'sidebar.collapseMenu': "Collapse menu",
   'sidebar.collapse': "Collapse",
 
   // ── tableView ─────────────────────────────────────────────────────────────

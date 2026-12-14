@@ -90,6 +90,13 @@ const SHOTS = [
     js: `document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); const p = document.querySelector('[data-sidebar-open]'); if (p && p.getBoundingClientRect().width === 248) return true }
       return false` })),
+  // A window with room for the full menu: its foot's "Collapse menu" (wide), and "Keep menu open" (folded, then hovered).
+  { name: 'nw-menu-collapse-1440', query: '?page=board&theme=wivo', steps: [], size: [1440, 900], js: 'return !!document.querySelector(\'[data-sidebar-keep="collapse"]\')' },
+  { name: 'nw-menu-keep-1440', query: '?page=board&theme=wivo', steps: [], size: [1440, 900],
+    js: `document.querySelector('[data-sidebar-keep]').click(); await new Promise(r => setTimeout(r, 400));
+      document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-keep="keep"]') && document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) return true }
+      return false` },
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

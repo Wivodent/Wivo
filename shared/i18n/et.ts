@@ -2434,6 +2434,8 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'sidebar.team': "Meeskond",
   'sidebar.collapseSidebar': "Minimeeri külgriba",
   'sidebar.expandSidebar': "Laienda külgriba",
+  'sidebar.keepMenuOpen': "Hoia menüü lahti",
+  'sidebar.collapseMenu': "Ahenda menüü",
   'sidebar.collapse': "Minimeeri",
 
   // ── tableView ─────────────────────────────────────────────────────────────
