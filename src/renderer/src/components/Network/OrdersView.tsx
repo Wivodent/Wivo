@@ -120,7 +120,8 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
     // The 2026 look (10): the title and its line, "taking orders" on the right, the counts as tiles,
     // the orders in a white card with their tabs. No New order: orders come from the Network.
     // It scrolls itself, as every page does (App's <main> does not; the page used to be cut at the window's foot).
-    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-7 pt-6 pb-7" data-orders-page>
+    // The phone (mobile/MobileApp) shows it too: a narrower edge there, as its other pages have.
+    <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pt-4 pb-6 sm:px-7 sm:pt-6 sm:pb-7" data-orders-page>
       <PageHeader
         title={t('orders.heading')}
         subtitle={t('orders.subtitle')}

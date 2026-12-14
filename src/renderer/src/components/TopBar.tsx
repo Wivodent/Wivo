@@ -51,34 +51,34 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
     <header className="flex items-center gap-3 px-7 flex-shrink-0 h-[76px]" data-top-bar>
       <JobSearchBox value={search} onChange={onSearchChange} onOpenJob={onOpenJob} />
 
-      <div className="flex items-center gap-2.5 ml-auto">
+      <div className="flex flex-shrink-0 items-center gap-2.5 ml-auto">
         {showJob && <ImportCSVButton onSuccess={onImportDone} />}
         {showVisit && (
-          <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-xl">
+          <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap">
             <Plus size={16} aria-hidden="true" />
             {t('topBar.newVisit')}
           </button>
         )}
         {showPatient && (
-          <button type="button" onClick={onNewPatient} className="btn-page-primary h-11 px-5 rounded-xl" data-new-patient>
+          <button type="button" onClick={onNewPatient} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-new-patient>
             <Plus size={16} aria-hidden="true" />
             {t('patients.newPatient')}
           </button>
         )}
         {showInvoice && (
-          <button type="button" onClick={onNewInvoice} className="btn-page-primary h-11 px-5 rounded-xl" data-new-invoice>
+          <button type="button" onClick={onNewInvoice} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-new-invoice>
             <Plus size={16} aria-hidden="true" />
             {t('invoices.newInvoice')}
           </button>
         )}
         {showStock && (
-          <button type="button" onClick={onAddStock} className="btn-page-primary h-11 px-5 rounded-xl" data-add-stock>
+          <button type="button" onClick={onAddStock} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-add-stock>
             <Plus size={16} aria-hidden="true" />
             {t('stock.addGoods')}
           </button>
         )}
         {showJob && (
-          <button type="button" onClick={onNewJob} className="btn-page-primary h-11 px-5 rounded-xl">
+          <button type="button" onClick={onNewJob} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap">
             <Plus size={16} aria-hidden="true" />
             {t('topBar.newJob')}
           </button>

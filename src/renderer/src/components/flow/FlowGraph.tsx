@@ -475,9 +475,11 @@ export function FlowList({
               const inner = (
                 <>
                   {!single && colors.length > 1 && <Strip colors={colors} />}
-                  <span className="flex items-center gap-2">
+                  {/* Wraps: two boxes side by side on a phone leave a step's name, its state and its
+                      conversation count about 140 px, and the count used to stick out of the box. */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {stage.icon && <WivoIcon name={stage.icon} size={18} style={{ color: stage.hex ?? undefined }} />}
-                    <span className="font-bold text-[15px] text-ink">{stage.label}</span>
+                    <span className="min-w-0 break-words font-bold text-[15px] text-ink">{stage.label}</span>
                     {state && <span className={`ml-auto text-xs font-bold ${look.label}`}>{t(STATE_KEY[state])}</span>}
                     {counts && (
                       <span aria-hidden="true" className={`flex items-center gap-0.5 rounded-full px-1.5 h-5 text-[11px] font-bold ${state ? '' : 'ml-auto'} ${(counts.get(n.rowId ?? n.id) ?? 0) > 0 ? 'bg-accent text-white' : 'border border-ink-faint/30 text-ink-muted'}`}>

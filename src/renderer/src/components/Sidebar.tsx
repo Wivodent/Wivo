@@ -153,7 +153,7 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
         aria-current={active ? 'page' : undefined}
         className={`nav-item relative w-full flex items-center rounded-xl font-semibold transition-colors duration-150 ${
           wide ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
-        }`}>
+        } [@media(max-height:880px)]:h-9`}>
         <Icon size={18} className="flex-shrink-0" aria-hidden="true" />
         {wide && <span className="truncate">{label}</span>}
         {badge && (
@@ -176,7 +176,7 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}
       <div
-        className={`flex items-center pt-9 pb-5 [-webkit-app-region:drag] ${wide ? 'gap-3 px-5' : 'justify-center'}`}
+        className={`flex items-center pt-9 pb-5 [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag] ${wide ? 'gap-3 px-5' : 'justify-center'}`}
         title="Wivo"
       >
         <img src={wivoLogo} alt="Wivo" className="w-[38px] h-[38px] rounded-xl flex-shrink-0" />
@@ -189,11 +189,13 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
           const items = group.items.filter((i): i is Item => !!i)
           if (items.length === 0) return null
           return (
-            <div key={group.label} className="mb-4" role="group" aria-label={group.label}>
+            // A short window (a 1024 x 768 laptop, the window's least height 750) has every item in view:
+            // rows of 36 px and less space between the groups, else the menu was cut through an icon.
+            <div key={group.label} className="mb-4 [@media(max-height:880px)]:mb-2" role="group" aria-label={group.label}>
               {wide
-                ? <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted">{group.label}</p>
-                : <div className="mx-3 mb-2 border-t border-nav/15" aria-hidden="true" />}
-              <div className="space-y-1">{items.map(item)}</div>
+                ? <p className="px-3 pb-1.5 [@media(max-height:880px)]:pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted">{group.label}</p>
+                : <div className="mx-3 mb-2 [@media(max-height:880px)]:mb-1.5 border-t border-nav/15" aria-hidden="true" />}
+              <div className="space-y-1 [@media(max-height:880px)]:space-y-0.5">{items.map(item)}</div>
             </div>
           )
         })}
