@@ -59,6 +59,11 @@ const SHOTS = [
     name: `jobs-board-${theme}-1280`, query: `?page=board&mode=board&theme=${theme}`, steps: [], size: [1280, 800],
   })),
   { name: 'jobs-board-wivo-1180', query: '?page=board&mode=board&theme=wivo', steps: [], size: [1180, 800] },
+  // Phase 2 (03-06): the job page, Overview, Calendar and Patients at 1280 and 1920 in Wivo, and at 1280 in Navy.
+  ...[['job', '?job=flow&pos=fullscreen'], ['overview', '?page=overview'], ['calendar', '?page=calendar'], ['patients', '?page=patients']].flatMap(([name, q]) => [
+    ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p2-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size })),
+    { name: `p2-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800] },
+  ]),
   { name: 'details-light', query: '?theme=hele', steps: [/^Conversation ·/] },
   { name: 'details-contrast', query: '?theme=contrast', steps: [/^Conversation ·/] },
   { name: 'conversation-light', query: '?theme=hele', steps: [/^Conversation[0-9]*$/] },

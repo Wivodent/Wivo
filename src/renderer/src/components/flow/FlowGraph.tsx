@@ -81,7 +81,7 @@ export function nodeLook(state: NodeState | null, color: string | null) {
   const skipped = state === 'skipped'
   return {
     border: skipped ? 'border-[1.5px] border-dashed border-red-500'
-      : state === 'now' ? 'border-2 border-accent shadow-panel'
+      : state === 'now' ? 'border-2 border-seg shadow-panel'
         : 'border border-ink-faint/35',
     background: skipped ? 'rgba(239, 68, 68, 0.08)' : color ? tint(color) : undefined,
     label: skipped ? 'text-red-700' : state === 'done' ? 'text-emerald-800' : state === 'now' ? 'text-accent-dark' : 'text-ink-muted',
@@ -290,7 +290,8 @@ export function FlowGraph({
             const stage = labels.stage(n.stageKey)
             const doer = doerLine(n, labels)
             const colors = items.filter(i => n.itemIds.includes(i.id)).map(i => i.color)
-            const single = colors.length === 1 ? colors[0] : null
+            // An item's lane colour only tells items apart: a job of one item has white steps (the 2026 look, 03).
+            const single = colors.length === 1 && items.length > 1 ? colors[0] : null
             const look = nodeLook(state, single)
             const done = state === 'done'
             const current = state === 'now'
@@ -305,14 +306,14 @@ export function FlowGraph({
                 {mayStart && (
                   <button type="button" disabled={busyId === n.id} onClick={() => onStart!(n)}
                     aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
-                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg border border-accent bg-bg-card text-accent-dark text-xs font-bold leading-tight break-words disabled:opacity-50">
+                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg border border-seg bg-bg-card text-ink text-xs font-bold leading-tight break-words disabled:opacity-50">
                     {t('flow.start')}
                   </button>
                 )}
                 {mayDone && (
                   <button type="button" disabled={busyId === n.id} onClick={() => onDone!(n)} title={started ?? undefined}
                     aria-label={[t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) }), started].filter(Boolean).join('. ')}
-                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg bg-accent text-white text-xs font-bold leading-tight break-words disabled:opacity-50">
+                    className="relative z-[2] pointer-events-auto w-full min-h-[28px] px-2 py-0.5 rounded-lg bg-seg text-seg-ink text-xs font-bold leading-tight break-words disabled:opacity-50">
                     {t('flow.done')}
                   </button>
                 )}
@@ -491,14 +492,14 @@ export function FlowList({
                           {onStart && canStart?.(n) && !n.startedAt && (
                             <button type="button" disabled={busyId === n.id} onClick={() => onStart(n)}
                               aria-label={t('flow.startOn', { step: stage.label, items: itemsLine(n, items) })}
-                              className="flex-1 min-h-[44px] px-2 rounded-lg border border-accent bg-bg-card text-accent-dark text-sm font-bold leading-tight disabled:opacity-50">
+                              className="flex-1 min-h-[44px] px-2 rounded-lg border border-seg bg-bg-card text-ink text-sm font-bold leading-tight disabled:opacity-50">
                               {t('flow.start')}
                             </button>
                           )}
                           {onDone && canDone?.(n) && (
                             <button type="button" disabled={busyId === n.id} onClick={() => onDone(n)}
                               aria-label={t('flow.doneOn', { step: stage.label, items: itemsLine(n, items) })}
-                              className="flex-1 min-h-[44px] px-2 rounded-lg bg-accent text-white text-sm font-bold leading-tight disabled:opacity-50">
+                              className="flex-1 min-h-[44px] px-2 rounded-lg bg-seg text-seg-ink text-sm font-bold leading-tight disabled:opacity-50">
                               {t('flow.done')}
                             </button>
                           )}

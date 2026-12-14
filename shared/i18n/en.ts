@@ -2414,6 +2414,12 @@ export const en = {
   'sidebar.groupMoney': "Money",
   'sidebar.groupLab': "Lab",
   'sidebar.account': "Your account",
+  // The job page's card titles and its back button (the 2026 look, docs/design/2026-look/03).
+  'jobPage.details': "Job details",
+  'jobPage.revisionDetails': "Revision details",
+  'jobPage.production': "Production",
+  'jobPage.price': "Price and payment",
+  'jobPage.back': "Back",
   'jobsView.views': "Job views",
   'jobsView.board': "Board",
   'jobsView.done': "Done",

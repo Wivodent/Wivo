@@ -44,14 +44,14 @@ export function JobTimeline({ job, status, finishedAt: finishedAtProp, isRevisio
   // and the buttons. An old job, or a revision, keeps the plain pipeline.
   if (jobStages.length > 0 && !isRevision) {
     return (
-      <div className="mx-5 mt-4 px-5 py-4 bg-bg-card rounded-xl flex-shrink-0">
+      <div className="card mx-7 mt-4 px-6 py-5 rounded-panel flex-shrink-0" data-job-flow-card>
         <JobSteps job={job} openEdit={openEditFlow} />
       </div>
     )
   }
 
   return (
-    <div className="mx-5 mt-4 px-5 py-4 bg-bg-card rounded-xl flex-shrink-0">
+    <div className="card mx-7 mt-4 px-6 py-5 rounded-panel flex-shrink-0" data-job-flow-card>
       <div className="flex items-start">
         {stages.map((s, i) => {
           const done = reached(i)

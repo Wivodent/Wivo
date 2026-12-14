@@ -16,7 +16,6 @@
  * Shows only what the database lets the viewer read: a payroll manager sees
  * everybody's pay, anyone else only their own (hooks/useJobPayBreakdown).
  */
-import { Wallet } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import type { JobPayBreakdown, JobPayLine, JobPayPerson } from '../../lib/jobPayBreakdown'
 import { useClinicProfiles } from '../../hooks/useClinicProfiles'
@@ -110,10 +109,9 @@ export function JobPayCard({ pay }: { pay: JobPayBreakdown }) {
 
   return (
     <div className="space-y-3" data-job-pay>
-      <section className="card p-5">
-        <h3 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-ink-soft">
-          <Wallet size={15} className="flex-shrink-0" aria-hidden="true" />{t('jobPay.title')}
-        </h3>
+      <section className="card rounded-panel px-6 py-5">
+        {/* The job page's card title (the 2026 look, 03). */}
+        <h3 className="mb-3 text-[17px] font-bold text-ink">{t('jobPay.title')}</h3>
         {/* One grid: dot · step · items and teeth · chip · amount. A person's header spans it. */}
         <div className="grid grid-cols-[auto_minmax(0,auto)_minmax(0,1fr)_auto_auto] items-center gap-x-3" role="table" aria-label={t('jobPay.title')}>
           {people.map(p => (

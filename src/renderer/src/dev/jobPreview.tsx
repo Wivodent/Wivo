@@ -49,7 +49,9 @@ try {
     tooValikud: [{ id: 'metal-bar', nimi: 'Metal bar', lisahind: 450, kulu: 0, yhik: 'too' }],
   } : {}
   // The Jobs page: both halves on (the design's menu), the sidebar open.
-  const shell = q.get('page') === 'board' ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true } : {}
+  // The pages in the shell (the 2026 look) and the job page as the app opens it (&pos=fullscreen).
+  const inShell = ['board', 'overview', 'calendar', 'patients'].includes(q.get('page') ?? '') || q.get('pos') === 'fullscreen'
+  const shell = inShell ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true, paneeliSuund: 'fullscreen' } : {}
   // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
   localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, ...shell, teema: theme, teemaLook: 2026 }))
 } catch { /* private window */ }
@@ -67,23 +69,31 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { use
   import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'),
 ])
 type Mode = 'board' | 'table' | 'free' | 'done'
-/** The Jobs page in the app's shell, as App.tsx lays it out (Table: its header alone, the table needs the database). */
+type Primary = 'job' | 'visit' | 'none'
+/** The app's shell as App.tsx lays it out: the sidebar, the top bar with the page's own button, the page. */
+function Shell({ view, primary, children }: { view: string; primary: Primary; children: React.ReactNode }) {
+  return (
+    <div className="flex h-screen w-full overflow-hidden app-surface">
+      <Sidebar view={view as never} onViewChange={() => {}} />
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onNewVisit={() => {}}
+          onOpenNotification={() => {}} onImportDone={() => {}} primary={primary} />
+        <main className="theme-page flex flex-1 flex-col overflow-hidden">{children}</main>
+      </div>
+    </div>
+  )
+}
+/** The Jobs page in the app's shell (Table: its header alone, the table needs the database). */
 function JobsPage() {
   const start = q.get('mode')
   const [mode, setMode] = useState<Mode>(start === 'free' || start === 'done' || start === 'table' ? start : 'board')
   const modes: Mode[] = ['board', 'table', 'free', 'done']
   return (
-    <div className="flex h-screen w-full overflow-hidden app-surface">
-      <Sidebar view="board" onViewChange={() => {}} />
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <TopBar search="" onSearchChange={() => {}} onOpenJob={() => {}} onNewJob={() => {}} onOpenNotification={() => {}} onImportDone={() => {}} primary="job" />
-        <main className="theme-page flex flex-1 flex-col overflow-hidden">
-          {mode === 'table'
-            ? <JobsHeader mode="table" modes={modes} onMode={setMode} />
-            : <Board jobs={BOARD_JOBS} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
-        </main>
-      </div>
-    </div>
+    <Shell view="board" primary="job">
+      {mode === 'table'
+        ? <JobsHeader mode="table" modes={modes} onMode={setMode} />
+        : <Board jobs={BOARD_JOBS} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
+    </Shell>
   )
 }
 // "Download pay": October's payouts of three people (made up).
@@ -130,8 +140,9 @@ createRoot(document.getElementById('root')!).render(
           : page === 'settings'
           ? <main className="theme-page flex h-screen flex-col overflow-hidden bg-bg"><SettingsPage onOpenView={() => {}} /></main>
           : <>
-              <div className="min-h-screen bg-bg" />
-              <JobDetailPanel job={job as never} onClose={() => {}} onSave={async () => {}} position="side" />
+              {/* &pos=fullscreen: as the app opens a job (its default), over the Jobs page. */}
+              {q.get('pos') === 'fullscreen' ? <JobsPage /> : <div className="min-h-screen bg-bg" />}
+              <JobDetailPanel job={job as never} onClose={() => {}} onSave={async () => {}} position={q.get('pos') === 'fullscreen' ? 'fullscreen' : 'side'} />
             </>}
         </CaseListOfferProvider>
       </PipelineProvider>

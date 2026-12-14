@@ -28,7 +28,7 @@
  * Give back under a held step's Start and Mark done (useJobStepActions).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarClock, X } from 'lucide-react'
+import { CalendarClock, Workflow, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { caseOfJob, isFramework, type CaseItem } from '@shared/case'
 import { materialiseTemplate } from '@shared/workflow/workflow'
@@ -233,17 +233,18 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
   return (
     <div ref={rootRef} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="flex flex-col">
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('flow.overall')}</span>
+        {/* One line (the 2026 look, 03): OVERALL, the count, the bar, now and next. */}
+        <div className="flex items-baseline gap-4">
+          <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted">{t('flow.overall')}</span>
           <span className="text-base font-bold text-ink">{t('flow.stepsDone', { done: progress.done, total: progress.total })}</span>
         </div>
-        <div className="flex-1 min-w-[160px] h-2.5 rounded-full bg-bg-sidebar overflow-hidden" role="progressbar"
+        <div className="flex-1 min-w-[160px] h-2 rounded-full bg-column overflow-hidden" role="progressbar"
           aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label={t('flow.overall')}>
-          <div className="h-full bg-accent" style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} />
+          <div className="h-full rounded-full bg-progress" style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} />
         </div>
-        <div className="flex flex-col text-sm">
-          {progress.now.length > 0 && <span><b>{t('flow.now')}:</b> {named(progress.now)}</span>}
-          {progress.next.length > 0 && <span className="text-ink-soft">{t('flow.next')}: {named(progress.next)}</span>}
+        <div className="flex flex-wrap gap-x-4 text-sm text-ink-soft">
+          {progress.now.length > 0 && <span><b className="text-ink">{t('flow.now')}:</b> {named(progress.now)}</span>}
+          {progress.next.length > 0 && <span><b className="text-ink">{t('flow.next')}:</b> {named(progress.next)}</span>}
         </div>
         {(skippedCount > 0 && !editing) || mayEdit || mayPlan ? (
           <span className="ml-auto flex flex-wrap items-center gap-3">
@@ -254,7 +255,7 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
               </label>
             )}
             {mayPlan && (
-              <button type="button" data-plan-dues className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5"
+              <button type="button" data-plan-dues className="btn-secondary min-h-[36px] rounded-xl gap-1.5"
                 onClick={() => setEditing(stepsFromNodes(saved, typed))}>
                 <CalendarClock size={14} aria-hidden="true" />{t('stepDue.plan')}
               </button>
@@ -262,17 +263,17 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
             {mayEdit && (
               editing ? (
                 <span className="flex gap-2">
-                  <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink" onClick={() => { setEditing(null); setOpen(null) }}>
+                  <button type="button" className="btn-secondary min-h-[36px] rounded-xl" onClick={() => { setEditing(null); setOpen(null) }}>
                     {t('flow.cancel')}
                   </button>
-                  <button type="button" disabled={busy === 'save'} className="min-h-[36px] px-3 rounded-lg bg-accent text-white text-sm font-bold disabled:opacity-50" onClick={save}>
+                  <button type="button" disabled={busy === 'save'} className="min-h-[36px] px-3 rounded-xl bg-seg text-seg-ink text-sm font-bold disabled:opacity-50" onClick={save}>
                     {t('flow.save')}
                   </button>
                 </span>
               ) : (
-                <button type="button" className="min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent"
+                <button type="button" className="btn-secondary min-h-[36px] rounded-xl"
                   onClick={() => setEditing(stepsFromNodes(saved, typed))}>
-                  {t('flow.edit')}
+                  <Workflow size={15} aria-hidden="true" />{t('flow.edit')}
                 </button>
               )
             )}

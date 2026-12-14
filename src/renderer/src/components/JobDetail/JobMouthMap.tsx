@@ -36,11 +36,11 @@ export function jobMapRowIn(item: CaseItem, items: readonly CaseItem[]): CaseMap
 }
 
 /**
- * A button that looks like one in every theme (Kevin, 2026-12-01): an accent
- * outline on a pale accent fill, as Add revision beside it, never bare text.
+ * A button that looks like one in every theme (Kevin, 2026-12-01): an outline
+ * and a fill, never bare text. On the job page's own background since the 2026
+ * look (03), so the page's button (.btn-on-page), as Print beside it.
  */
-export const MOUTH_MAP_BUTTON =
-  'flex min-h-[28px] items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent/15 transition-colors'
+export const MOUTH_MAP_BUTTON = 'btn-on-page h-10 rounded-xl px-4'
 
 export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too' | 'hambad'> & { case_meta?: Job['case_meta'] } }) {
   const { types } = useWorkTypes()
@@ -51,7 +51,7 @@ export function JobMouthMapButton({ job }: { job: Pick<Job, 'work_items' | 'too'
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={MOUTH_MAP_BUTTON}>
-        <Smile size={12} aria-hidden="true" />
+        <Smile size={15} aria-hidden="true" />
         {t('jobDetail.mouthMap')}
       </button>
       {open && (

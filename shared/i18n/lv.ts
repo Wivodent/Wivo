@@ -3698,6 +3698,12 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'sidebar.groupMoney': "Nauda",
   'sidebar.groupLab': "Laboratorija",
   'sidebar.account': "Jūsu konts",
+  // The job page's card titles and its back button (the 2026 look, docs/design/2026-look/03).
+  'jobPage.details': "Darba dati",
+  'jobPage.revisionDetails': "Pārtaisījuma dati",
+  'jobPage.production': "Izgatavošana",
+  'jobPage.price': "Cena un apmaksa",
+  'jobPage.back': "Atpakaļ",
   'jobsView.views': "Darbu skati",
   'jobsView.board': "Dēlis",
   'jobsView.done': "Gatavs",

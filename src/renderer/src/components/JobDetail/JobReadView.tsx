@@ -7,8 +7,7 @@ import { flowDoers } from '@shared/workflow/flow'
 import { JobConversation } from '../Conversation/JobConversation'
 import { useConversation, useConversationUnread } from '@/hooks/useJobConversation'
 import { openStepThread } from '@/lib/stepThread'
-import { ArrowUpRight, Clock, Cpu, Euro, FileText, History, UserRound, Zap, Trash2, Plus, Copy, Printer, Pencil, Bolt } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { Clock, UserRound, Zap, Trash2, Plus, Copy, Printer, Pencil, Bolt } from 'lucide-react'
 import { format, parseISO, isValid } from 'date-fns'
 import { supabase } from '../../lib/supabase'
 import type { Job, Revision, WorkItem } from '../../types/job'
@@ -27,6 +26,8 @@ import { useUpdateJob } from '../../hooks/useJobs'
 import { jobTotalCosts } from '../../lib/jobCosts'
 import { CostBreakdown } from './CostBreakdown'
 import { ShadeChip } from '../ui/ShadeChip'
+import { FilterChip } from '../ui/FilterChip'
+import { WorkTypeChip } from '../ui/WorkTypeChip'
 import { ToothBadges } from '../ui/ToothBadges'
 import { JobNotesPanel } from './JobNotesPanel'
 import { JobFiles, useJobFileList } from '../Files/JobFiles'
@@ -227,9 +228,9 @@ export function JobReadView({
   const teeth = toothCount(v.teeth)
 
   return (
-    <div className="px-5 py-4 space-y-3">
-      {/* ─── Variant switcher + actions ───────────────────────────────── */}
-      <div className="card flex items-center gap-3 flex-wrap px-3 py-2">
+    <div className="px-7 py-4 space-y-4">
+      {/* ─── Variant switcher + actions, on the page (the 2026 look, 03) ── */}
+      <div className="flex items-center gap-3 flex-wrap">
         {/* Variants + Lisa muudatus inline */}
         <div className="flex flex-wrap items-center gap-1.5">
           {revisions.length > 0 && (
@@ -257,15 +258,12 @@ export function JobReadView({
           counts={{ unread: unread.unread, mentions: unread.mentions, files: files.length, history: revisions.length + 2 }} />
 
         {/* Other actions */}
-        <div className="flex items-center gap-1 ml-auto">
+        <div className="flex items-center gap-2 ml-auto">
           {/* The case on the mouth map, read only (the same view as a Network order's). */}
           {!rev && <JobMouthMapButton job={job} />}
           {onDuplicate && (
-            <button type="button" onClick={onDuplicate}
-              className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-bg-sidebar transition-colors"
-              title={t('jobDetail.duplicateJob')}
-            >
-              <Copy size={12} />
+            <button type="button" onClick={onDuplicate} className="btn-on-page h-10 rounded-xl px-4" title={t('jobDetail.duplicateJob')}>
+              <Copy size={15} aria-hidden="true" />
               {t('jobDetail.duplicate')}
             </button>
           )}
@@ -279,10 +277,10 @@ export function JobReadView({
               // TEXT: a patient's name went into the HTML as it was (2.2.5, A5).
               printJobSheet(el.innerHTML, `${job.patsient} — ${job.too || t('jobDetail.job')}`)
             }}
-            className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink px-2 py-1 rounded-lg hover:bg-bg-sidebar transition-colors"
-            title={t('jobDetail.print')}
+            className="btn-on-page h-10 rounded-xl px-4"
           >
-            <Printer size={12} />
+            <Printer size={15} aria-hidden="true" />
+            {t('jobDetail.print')}
           </button>
         </div>
       </div>
@@ -296,7 +294,14 @@ export function JobReadView({
         className={tab !== 'details' ? '' : isBottom ? 'grid grid-cols-2 gap-3 items-start' : 'flex flex-col gap-3 xl:grid xl:grid-cols-2 xl:items-start'}>
         {/* ─── Left: the job, notes, files, thread ───────────────────────── */}
         <div className={isBottom ? 'job-col space-y-3' : 'job-col contents xl:block xl:space-y-3'}>
-          <Card className="order-1" title={rev ? t('jobDetail.rEVISIONDETAILS') : t('jobDetail.jOBDETAILS')} icon={FileText}>
+          <Card className="order-1" title={rev ? t('jobPage.revisionDetails') : t('jobPage.details')}
+            action={linkedPatientId && onOpenPatient ? (
+              <button type="button" onClick={() => onOpenPatient(linkedPatientId)}
+                className="flex items-center gap-1 text-[13px] font-semibold text-accent hover:underline">
+                <UserRound size={14} aria-hidden="true" />
+                {t('jobDetail.openProfile')}
+              </button>
+            ) : undefined}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
               <div className="min-w-0">
                 <Label>{t('jobDetail.patient')}</Label>
@@ -306,17 +311,6 @@ export function JobReadView({
                 {/* The code is what partners, e-mails and file names use — and
                     what goes on the case box. */}
                 {job.job_code && <p className="font-mono text-[11px] text-ink-muted select-all">{job.job_code}</p>}
-                {linkedPatientId && onOpenPatient && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenPatient(linkedPatientId)}
-                    className="flex items-center gap-1 text-[10px] font-medium text-accent hover:underline mt-0.5"
-                  >
-                    <UserRound size={10} />
-                    {t('jobDetail.openProfile')}
-                    <ArrowUpRight size={10} />
-                  </button>
-                )}
               </div>
               <div className="min-w-0">
                 <Label>{rev ? t('jobDetail.description') : t('jobDetail.workType')}</Label>
@@ -413,7 +407,7 @@ export function JobReadView({
 
         {/* ─── Right: production, then money ─────────────────────────────── */}
         <div className={isBottom ? 'job-col space-y-3' : 'job-col contents xl:block xl:space-y-3'}>
-          <Card className="order-2" title={t('jobDetail.pRODUCTIONDETAILS')} icon={Cpu}>
+          <Card className="order-2" title={t('jobPage.production')}>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
               <Cell label={t('jobDetail.material2')} value={said(fromItems.material, v.material || '—')} title={mixedTitle(fromItems.material ?? { kind: 'none' })} strong />
               <div>
@@ -470,7 +464,7 @@ export function JobReadView({
             {/* The price and what has been paid: payments.read only (sql/102). The pay
                 card above stays: it shows only the viewer's own pay. */}
             {money && (
-            <Card title={t('jobDetail.pRICEANDPAYMENT')} icon={Euro}>
+            <Card title={t('jobPage.price')}>
               <div className="space-y-1.5">
                 {rev ? (
                   <>
@@ -608,7 +602,7 @@ export function JobReadView({
       )}
       {tab === 'history' && (
         <div id={`${tabsId}-panel-history`} role="tabpanel" aria-labelledby={`${tabsId}-tab-history`}>
-            <Card title={t('jobDetail.jOBHISTORY')} icon={History}>
+            <Card title={t('jobTabs.history')}>
               {/* Derived from the timestamps the job already carries — there is no
                   audit log table, so this is every event we can honestly show. */}
               <ol className="space-y-2">
@@ -642,35 +636,25 @@ export function JobReadView({
 }
 
 // ─── Presentational helpers ────────────────────────────────────────────────
+/** The original or a revision: the page's filter chip (the 2026 look), pressed when on screen. */
 function Chip({ active, onClick, children }: {
   active: boolean; onClick: () => void; children: React.ReactNode
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`text-xs font-medium px-2.5 py-1 rounded-lg border transition-colors ${
-        active
-          ? 'bg-accent text-white border-accent'
-          : 'bg-nav/10 text-nav-muted border-nav/20 hover:border-accent/50 hover:text-nav'
-      }`}
-    >
-      {children}
-    </button>
-  )
+  return <FilterChip pressed={active} onClick={onClick}>{children}</FilterChip>
 }
 
-function Card({ title, icon: Icon, children, className = '' }: {
+/** A card of the job page (the 2026 look, 03): its title in sentence case, an action on the right. */
+function Card({ title, action, children, className = '' }: {
   title: string
-  icon: LucideIcon
+  action?: React.ReactNode
   children: React.ReactNode
   className?: string
 }) {
   return (
-    <section className={`bg-bg-card border border-ink-faint/20 rounded-xl px-3.5 py-3 ${className}`}>
-      <div className="flex items-center gap-1.5 mb-2.5">
-        <Icon size={12} className="text-accent" />
-        <h3 className="text-[11px] font-semibold text-accent uppercase tracking-wider">{title}</h3>
+    <section className={`card rounded-panel px-6 py-5 ${className}`}>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h3 className="text-[17px] font-bold text-ink">{title}</h3>
+        {action}
       </div>
       {children}
     </section>
@@ -746,10 +730,10 @@ function WorkItemsReadBlock({ items, missing }: { items: WorkItem[]; missing: re
         const hex = wt.hex(item.too)
         const teethCount = item.hambad.split(',').filter(tooth => tooth.trim()).length
         return (
-          <div key={item.id} className="px-2 py-1.5 rounded-lg" style={{ backgroundColor: `${hex}10` }}>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: hex }} />
-            <span className="text-sm font-semibold text-ink">{item.too}</span>
+          // A row on the card's inset colour (the 2026 look, 03): the work type's chip, its marks, the teeth on the right.
+          <div key={item.id} className="px-3 py-2 rounded-xl bg-bg-sidebar">
+          <div className="flex flex-wrap items-center gap-2">
+            <WorkTypeChip label={item.too} hex={hex} />
             {item.bridge && <span className="text-[9px] bg-accent/15 text-accent px-1.5 py-0.5 rounded font-medium">{t('jobDetail.bridge2')}</span>}
             {/* Who designed how much. A part-designed item pays the designer
                 less, and without this the smaller figure on the cost side has
@@ -885,8 +869,9 @@ function CompletionDate({ job, editable, doneStageKey }: { job: Job; editable: b
   )
 }
 
+/** A field's name (the 2026 look, 03): small capitals, muted. */
 function Label({ children }: { children: React.ReactNode }) {
-  return <p className="text-[10px] font-medium text-ink-muted mb-0.5">{children}</p>
+  return <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted mb-1">{children}</p>
 }
 
 function Cell({ label, value, strong, mono, title }: {
@@ -898,7 +883,7 @@ function Cell({ label, value, strong, mono, title }: {
     <div className="min-w-0">
       <Label>{label}</Label>
       <p
-        className={`truncate ${mono ? 'font-mono text-xs' : 'text-sm'} ${
+        className={`truncate ${mono ? 'font-mono text-[13px]' : 'text-[15px]'} ${
           strong ? 'font-semibold text-ink' : 'text-ink-soft'
         }`}
         title={title || value}

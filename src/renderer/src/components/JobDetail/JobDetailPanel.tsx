@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  X, Trash2, Euro, Check, Calendar, Save, Loader2, Cpu, Calculator, Pencil, Zap, UserRound, Building2, Banknote
+  X, Trash2, Euro, Check, Calendar, Save, Loader2, Cpu, Calculator, Pencil, Zap, UserRound, Building2, Banknote, ChevronLeft, RotateCw
 } from 'lucide-react'
 import type { Job, JobInput, StageKey, Revision, WorkItem } from '../../types/job'
 import { jobWorkItems, workItemDesigner } from '../../types/job'
@@ -972,11 +972,12 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
           // whichever way the job page itself is shown.
           editing
             ? 'fixed left-0 right-0 bottom-0 top-0 md:top-3 bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden md:rounded-t-2xl border-t border-ink-faint/15'
-            : isFullscreen
-            ? 'fixed left-0 right-0 bottom-0 top-8 bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
+            // The job page itself (the 2026 look, 03): the page's colour, its cards white on it.
+            : `${isFullscreen
+            ? 'fixed left-0 right-0 bottom-0 top-8 shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
             : isBottom
-              ? 'fixed left-0 right-0 bottom-0 h-panel bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
-              : 'fixed right-0 top-0 bottom-0 w-[680px] bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden'
+              ? 'fixed left-0 right-0 bottom-0 h-panel shadow-panel z-50 flex flex-col overflow-hidden rounded-t-2xl border-t border-ink-faint/15'
+              : 'fixed right-0 top-0 bottom-0 w-[680px] shadow-panel z-50 flex flex-col overflow-hidden'} ${job ? 'theme-page bg-bg' : 'bg-bg-card'}`
         }
         onClick={e => e.stopPropagation()}
       >
@@ -990,42 +991,88 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
           />
         )}
 
-        {/* Panel header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-ink-faint/20 flex-shrink-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <h2 className="text-base font-semibold text-ink truncate">
-                {!job ? t('jobDetail.newJob') : editing ? t('jobDetail.editJob') : (job.too || t('jobDetail.job'))}
-                {job && !editing && !activeRev && job.print_id && (
-                  <span className="text-ink-muted font-normal"> · {job.print_id}</span>
-                )}
-                {activeRev && !editing && (
-                  <span className="text-accent font-normal">
-                    {' '}· {t('jobDetail.revision2')} {(job?.revisions ?? []).findIndex(r => r.id === activeRev.id) + 1}
-                  </span>
-                )}
-              </h2>
-              {job && <StatusPill status={activeRev?.status ?? job.status} />}
-            </div>
-            {/* Identity line: who, what, when — the three things you check first */}
-            {job && !editing && (
-              <div className="flex items-center gap-3 mt-1 text-xs text-ink-muted min-w-0">
-                <span className="truncate">{job.patsient}</span>
+        {/* The job page's header (the 2026 look, 03): back, the work in large type with its
+            status, who · code · teeth · shade · date under it; on the right Add revision, Edit
+            and Delete. The same actions as before, in the page's colours. */}
+        {job && !editing ? (
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-3 px-7 pt-5 pb-1 flex-shrink-0" data-job-header>
+            <button type="button" onClick={onClose} aria-label={t('jobPage.back')} title={t('jobPage.back')}
+              className="btn-on-page h-10 w-10 flex-shrink-0 justify-center rounded-xl p-0">
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                <h2 className="text-[28px] font-extrabold leading-tight tracking-tight text-page-ink break-words">
+                  {job.too || t('jobDetail.job')}
+                  {activeRev && (
+                    <span className="font-semibold text-page-muted">
+                      {' '}· {t('jobDetail.revision2')} {(job.revisions ?? []).findIndex(r => r.id === activeRev.id) + 1}
+                    </span>
+                  )}
+                </h2>
+                <StatusPill status={activeRev?.status ?? job.status} />
+              </div>
+              {/* Identity line: who, the code, how many teeth, the shade, when. */}
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-page-muted min-w-0">
                 {(() => {
                   const teethStr = (activeRev ? activeRev.hambad : job.hambad) ?? ''
                   const n = teethStr.split(',').filter(x => x.trim()).length
-                  return n > 0 ? <span className="whitespace-nowrap">{t('jobDetail.toothTeeth', { n })}</span> : null
-                })()}
-                <span className="whitespace-nowrap">
-                  {activeRev
+                  const shade = activeRev ? null : job.varv
+                  const date = activeRev
                     ? (activeRev.ts ?? '').slice(0, 10).split('-').reverse().join('.')
-                    : (job.kuupaev ? job.kuupaev.split('-').reverse().join('.') : '')}
-                </span>
-              </div>
-            )}
-            {job && !editing && !canEdit && (
-              <p className="mt-1 text-[11px] text-ink-faint">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>
-            )}
+                    : (job.kuupaev ? job.kuupaev.split('-').reverse().join('.') : '')
+                  const parts: React.ReactNode[] = [
+                    job.patsient ? <span key="p" className="truncate">{job.patsient}</span> : null,
+                    job.job_code ? <span key="c" className="font-mono text-[13px]">{job.job_code}</span> : null,
+                    !activeRev && job.print_id ? <span key="i">{job.print_id}</span> : null,
+                    n > 0 ? <span key="n" className="whitespace-nowrap">{t('jobDetail.toothTeeth', { n })}</span> : null,
+                    shade ? <span key="s">{shade}</span> : null,
+                    date ? <span key="d" className="whitespace-nowrap">{date}</span> : null,
+                  ].filter(Boolean)
+                  return parts.flatMap((x, i) => (i ? [<span key={`dot${i}`} aria-hidden="true">·</span>, x] : [x]))
+                })()}
+              </p>
+              {!canEdit && (
+                <p className="mt-1 text-[11px] text-page-muted">{t('jobDetail.readOnly', { perm: t('usePermissions.editJobs') })}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canEdit && (
+                <button type="button" onClick={() => setQuickRevisionId('__new__')} className="btn-on-page h-10 rounded-xl px-4">
+                  <RotateCw size={15} aria-hidden="true" />
+                  {t('jobDetail.addRevision')}
+                </button>
+              )}
+              {canEdit && (
+                <button type="button" onClick={() => {
+                  if (activeRev) setQuickRevisionId(activeRev.id)
+                  else startEditing()
+                }} className="btn-on-page h-10 rounded-xl px-4">
+                  <Pencil size={15} aria-hidden="true" />
+                  {activeRev ? t('jobDetail.editRevision') : t('jobDetail.edit2')}
+                </button>
+              )}
+              {onDelete && (
+                <>
+                  <button type="button" onClick={() => setDeleteConfirm(true)} aria-label={t('jobDelete.delete')} title={t('jobDelete.delete')}
+                    className="btn-on-page h-10 w-10 justify-center rounded-xl p-0">
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                  {deleteConfirm && <JobDeleteDialog jobId={job.id} jobCode={job.job_code} onConfirm={handleDelete} onClose={() => setDeleteConfirm(false)} />}
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+        // A new job, or Edit job: the white sheet's header (the job page's own is above).
+        <div className="flex items-center justify-between px-6 py-4 border-b border-ink-faint/20 flex-shrink-0 bg-bg-card">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <h2 className="text-base font-semibold text-ink truncate">
+                {!job ? t('jobDetail.newJob') : t('jobDetail.editJob')}
+              </h2>
+              {job && <StatusPill status={activeRev?.status ?? job.status} />}
+            </div>
           </div>
           <div className="flex items-center gap-2">
             {job && onDelete && (
@@ -1041,18 +1088,6 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                 {/* What the job is tied to decides what deleting asks (sql/146). */}
                 {deleteConfirm && <JobDeleteDialog jobId={job.id} jobCode={job.job_code} onConfirm={handleDelete} onClose={() => setDeleteConfirm(false)} />}
               </>
-            )}
-            {job && !editing && canEdit && (
-              <button type="button" onClick={() => {
-                if (activeRev) {
-                  setQuickRevisionId(activeRev.id)
-                } else {
-                  startEditing()
-                }
-              }} className="btn-ghost">
-                <Pencil size={14} />
-                {activeRev ? t('jobDetail.editRevision') : t('jobDetail.edit2')}
-              </button>
             )}
             {/* Save/Cancel in header when editing */}
             {editing && (
@@ -1083,6 +1118,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             </button>
           </div>
         </div>
+        )}
 
         {/* Read-only view of an existing job — the form is one click away */}
         {job && !editing ? (
@@ -1098,19 +1134,19 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                 finishedAt={activeRev ? (activeRev.deadline ?? null) : undefined}
               />
               {/* The chosen options and who makes each (sql/130). */}
-              {!activeRev && <OptionDoers job={job} className="mx-5 mt-3 px-5 py-3 bg-bg-card rounded-xl" />}
+              {!activeRev && <OptionDoers job={job} className="card mx-7 mt-3 px-5 py-3" />}
               {/* Items carrying the framework option: "Make one bar" opens Edit job with the bar proposed (docs/PLAN-FRAMEWORK.md §10). */}
               {!activeRev && pageOneBars.length > 0 && (
-                <MakeOneBarOffer kase={startCaseOf(job, wt.types)} offers={pageOneBars} where="page" onMake={o => startEditing(o)} className="mx-5 mt-3" />
+                <MakeOneBarOffer kase={startCaseOf(job, wt.types)} offers={pageOneBars} where="page" onMake={o => startEditing(o)} className="mx-7 mt-3" />
               )}
               {/* At the last stage and still at the lab: send it (and tell the client, if it is an order). */}
-              {!activeRev && <div className="mx-5 mt-3 flex justify-end empty:hidden"><MarkSentButton job={job} /></div>}
+              {!activeRev && <div className="mx-7 mt-3 flex justify-end empty:hidden"><MarkSentButton job={job} /></div>}
               {/* Sent: Received, or a delivery problem until it is resolved (sql/145). */}
-              {!activeRev && <div className="mx-5 mt-3 empty:hidden"><JobDelivery job={job} /></div>}
+              {!activeRev && <div className="mx-7 mt-3 empty:hidden"><JobDelivery job={job} /></div>}
               {/* A job from a Network order: its conversation, files and reviews go on here (sql/143). */}
-              {!activeRev && <div className="mx-5 mt-3 empty:hidden"><JobOrderThread jobId={job.id} /></div>}
+              {!activeRev && <div className="mx-7 mt-3 empty:hidden"><JobOrderThread jobId={job.id} /></div>}
               {/* Fitted / Needs adjustment and ratings (sql/144, module ratings). */}
-              {!activeRev && <div className="mx-5 mt-3 empty:hidden"><JobFeedback job={job} /></div>}
+              {!activeRev && <div className="mx-7 mt-3 empty:hidden"><JobFeedback job={job} /></div>}
               <JobReadView
                 job={job}
                 isBottom={isBottom}
@@ -1119,7 +1155,6 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
                 highlightNoteId={highlightNoteId}
                 onOpenPatient={onOpenPatient}
                 onMarkPaid={() => setPaidDialog(true)}
-                onAddRevision={canEdit ? () => setQuickRevisionId('__new__') : undefined}
                 onDuplicate={!canEdit || !onCreateCopy ? undefined : () => {
                   // A copy for a NEW job. Before 2.2.3 the form was saved over
                   // the original: its stage went back to the first one, its

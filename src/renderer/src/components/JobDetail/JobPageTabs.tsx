@@ -63,21 +63,22 @@ export function JobPageTabs({ tab, onTab, counts, idBase, segmented = false }: {
   }
   return (
     <div role="tablist" aria-label={t('jobTabs.label')} onKeyDown={keyDown}
-      className={segmented ? 'grid grid-cols-4 gap-1 rounded-xl bg-bg-sidebar p-1' : 'flex flex-wrap gap-1 rounded-xl bg-bg-sidebar p-1'}>
+      // The 2026 look (03): the tabs on the column's colour, the chosen one a white pill.
+      className={segmented ? 'grid grid-cols-4 gap-1 rounded-xl bg-column p-1' : 'flex flex-wrap gap-1 rounded-xl bg-column p-1'}>
       {JOB_TABS.map(k => {
         const on = k === tab
         const n = k === 'files' ? counts.files : k === 'history' ? counts.history : k === 'conversation' ? counts.unread : null
         return (
           <button key={k} type="button" role="tab" data-tab={k} id={`${idBase}-tab-${k}`} aria-controls={`${idBase}-panel-${k}`}
             aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onTab(k)}
-            className={`flex items-center justify-center gap-1.5 rounded-lg ${segmented ? 'min-h-[44px] px-1 text-sm' : 'min-h-[32px] px-3 text-[13px]'} focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              on ? 'bg-bg-card font-bold text-ink shadow-card' : 'text-ink-soft hover:text-ink'}`}>
+            className={`flex items-center justify-center gap-1.5 rounded-lg ${segmented ? 'min-h-[44px] px-1 text-sm' : 'min-h-[36px] px-3.5 text-sm'} focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              on ? 'bg-bg-card font-bold text-ink shadow-card' : 'font-medium text-ink-soft hover:text-ink'}`}>
             <span className="truncate">{t(LABEL[k])}</span>
             {k === 'conversation' && counts.mentions > 0 && (
               <span className="rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-ink" aria-label={t('jobTabs.mentioned', { n: counts.mentions })}>@</span>
             )}
             {n != null && n > 0 && (
-              <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${k === 'conversation' ? 'bg-accent text-white' : 'bg-ink-faint/20 text-ink-soft'}`}
+              <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${k === 'conversation' ? 'bg-badge text-badge-ink' : 'bg-ink/[0.08] text-ink-soft'}`}
                 aria-label={k === 'conversation' ? t('jobTabs.unread', { n }) : undefined}>
                 {n}
               </span>
