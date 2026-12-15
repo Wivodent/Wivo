@@ -97,7 +97,9 @@ export function CustomersView({ focus }: { focus?: { customerId?: string; n: num
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="flex items-center gap-3 px-5 py-3 border-b border-ink-faint/15 bg-bg-card flex-shrink-0">
+      {/* The toolbar and the list in one card (every theme; in Wivo Glass no white sheet over the page). */}
+      <div className="card mx-7 my-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex items-center gap-3 px-5 py-3 border-b border-ink-faint/15 flex-shrink-0">
         <div className="relative flex-1 max-w-md">
           <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint pointer-events-none" />
           <input
@@ -133,7 +135,9 @@ export function CustomersView({ focus }: { focus?: { customerId?: string; n: num
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-bg-card">
+      <div className="min-h-0 flex-1 overflow-y-auto"
+        // Scrolled: the sticky header covers the rows passing under it (index.css .sticky-col).
+        onScroll={e => { const el = e.currentTarget; if (el.scrollTop > 0) el.dataset.scrolled = ''; else delete el.dataset.scrolled }}>
         {isLoading ? (
           <p className="text-sm text-ink-faint p-6">{t('customers.loading')}</p>
         ) : shown.length === 0 ? (
@@ -150,7 +154,7 @@ export function CustomersView({ focus }: { focus?: { customerId?: string; n: num
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-bg-card">
+            <thead className="sticky top-0 sticky-col">
               <tr className="border-b border-ink-faint/15 text-xs font-semibold text-ink-muted uppercase tracking-wide">
                 <th className="px-4 py-3 text-left">{t('customers.client')}</th>
                 <th className="px-4 py-3 text-left">{t('customers.contact')}</th>
@@ -201,6 +205,7 @@ export function CustomersView({ focus }: { focus?: { customerId?: string; n: num
             </tbody>
           </table>
         )}
+      </div>
       </div>
 
       <AnimatePresence>

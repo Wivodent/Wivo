@@ -2823,7 +2823,7 @@ export const ru: Partial<Record<MessageKey, Message>> = {
   'payRates.clinicRates': "Ставки клиники",
   'payRates.everyone': "Все",
   'payRates.noOwnRules': "своих правил нет",
-  'payRates.ownRules': "своих правил: {n}",
+  'payRates.ownRules': ({ n }: Params) => `${n} ${ruPlural(Number(n), 'своё правило', 'своих правила', 'своих правил')}`,
   'payRates.check': "проверить",
   'payRates.checkThese': "Проверьте",
   'payRates.checkTheseHelp': "Само ничего не меняется. Вы решаете, что оставить.",

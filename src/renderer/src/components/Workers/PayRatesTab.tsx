@@ -100,7 +100,8 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
 
   return (
     <div className="card grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] overflow-hidden">
-      <aside aria-label={t('payRates.people')} className="lg:border-r border-b lg:border-b-0 border-ink-faint/15 p-4 flex flex-col gap-1">
+      {/* Both columns start at the same height: the list's top padding is the right column's (24 px). */}
+      <aside aria-label={t('payRates.people')} className="lg:border-r border-b lg:border-b-0 border-ink-faint/15 p-4 lg:pt-6 flex flex-col gap-1">
         <span className="px-3 pb-1 text-xs font-bold tracking-wider text-ink-muted uppercase">{t('payRates.people')}</span>
         <AsideItem active={focus === null} onClick={() => { setFocus(null); setTicked([]) }}
           title={t('payRates.clinicRates')} sub={t('payRates.everyone')} icon />
@@ -115,7 +116,8 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
         })}
       </aside>
 
-      <div className="min-w-0 p-6 rows">
+      {/* The same 24 px on every side, the first section's heading level with the list's. */}
+      <div className="min-w-0 p-6 rows [&>section:first-of-type]:pt-0">
         {error && <p role="alert" className="pb-3 text-sm text-red-700">{error}</p>}
 
         {(shownDouble.length > 0 || (!focus && shared.length > 0)) && (
@@ -173,7 +175,9 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
             {steps.length === 0 ? (
               <p className="mt-3 text-sm text-ink-muted">{t('payRates.noSteps')}</p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
+              <div className="mt-4 overflow-x-auto scroll-quiet"
+                // Scrolled sideways: the sticky step column covers what passes under it (Glass, index.css .sticky-col).
+                onScroll={e => { const el = e.currentTarget; if (el.scrollLeft > 0) el.dataset.scrolled = ''; else delete el.dataset.scrolled }}>
                 {/* Separate borders: a collapsed border belongs to no cell and would
                     scroll away from the sticky step column. */}
                 <table className="w-full border-separate border-spacing-0 text-sm">
@@ -295,11 +299,11 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
 }
 
 /**
- * The step column stays put while the work types scroll under it: an opaque
- * card background (bg-bg-card, every theme's own) so nothing shows through,
- * and a line on its right edge.
+ * The step column stays put while the work types scroll under it: the card's
+ * own colour so nothing shows through (.sticky-col; in Glass clear until the
+ * table is scrolled sideways), and a line on its right edge.
  */
-const STICKY = 'sticky left-0 z-10 bg-bg-card border-r border-ink-faint/15'
+const STICKY = 'sticky left-0 z-10 sticky-col border-r border-ink-faint/15'
 /** The line between rows, on each cell (separate borders). */
 const LINE = 'border-t border-ink-faint/15'
 

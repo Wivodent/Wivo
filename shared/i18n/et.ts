@@ -5703,7 +5703,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'payRates.clinicRates': "Kliiniku tasumäärad",
   'payRates.everyone': "Kõik",
   'payRates.noOwnRules': "oma reegleid pole",
-  'payRates.ownRules': "{n} oma reeglit",
+  'payRates.ownRules': ({ n }: Params) => Number(n) === 1 ? `${n} oma reegel` : `${n} oma reeglit`,
   'payRates.check': "vaata üle",
   'payRates.checkThese': "Vaata need üle",
   'payRates.checkTheseHelp': "Midagi ei muudeta ise. Sina otsustad, mis jääb.",

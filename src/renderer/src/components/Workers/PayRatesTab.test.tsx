@@ -5,6 +5,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { t, translate } from '@shared/i18n'
 
 let role = 'owner'
@@ -54,13 +56,45 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 beforeEach(() => { role = 'owner' })
 
 describe('the pay rates table', () => {
-  it('keeps the step column sticky, on an opaque card background, in the header and every row', () => {
+  it('keeps the step column sticky, covering what scrolls under it, in the header and every row', () => {
     const html = tab()
     const sticky = html.match(/<th[^>]*class="[^"]*sticky left-0[^"]*"/g) ?? []
     // The header's Step cell and one per payable step (Design, Milling; not Done).
     expect(sticky).toHaveLength(3)
-    for (const th of sticky) expect(th).toContain('bg-bg-card')
+    for (const th of sticky) expect(th).toContain('sticky-col')
     expect(html).toContain('border-separate')
+  })
+
+  it('in Wivo Glass: no white sheet, the same padding all round, tops level, a quiet sideways scrollbar (Kevin 2026-12-16)', () => {
+    const html = tab()
+    // The right column: 24 px on every side, its first section without a top of its own; the list starts as low.
+    expect(html).toContain('min-w-0 p-6 rows [&amp;&gt;section:first-of-type]:pt-0')
+    expect(html).toMatch(/<aside[^>]*class="[^"]*p-4 lg:pt-6/)
+    expect(html).toMatch(/class="mt-4 overflow-x-auto scroll-quiet"/)
+    const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
+    // No white fill of their own for rows or a card's sections inside a glass card.
+    expect(css).not.toMatch(/:is\(\.tbl-row, tbody > tr, \.rows > \*\)\s*\{\s*background-color: var\(--glass-solid\)/)
+    // The sticky column: the card's colour in every theme; in Glass clear until the table is scrolled.
+    expect(css).toMatch(/\.sticky-col \{\s*background-color: rgb\(var\(--c-bg-card\)\);/)
+    expect(css).toMatch(/:where\(:root\[data-theme='glass'\]\) \.sticky-col \{\s*background-color: transparent;/)
+    expect(css).toMatch(/:where\(:root\[data-theme='glass'\]\) \[data-scrolled\] \.sticky-col \{\s*background-color: var\(--glass-solid\);/)
+    expect(css).toMatch(/\.scroll-quiet::-webkit-scrollbar \{\s*height: 4px;/)
+  })
+
+  it('"1 own rule", with each language\'s plural', () => {
+    expect(translate('en', 'payRates.ownRules', { n: 1 })).toBe('1 own rule')
+    expect(translate('en', 'payRates.ownRules', { n: 3 })).toBe('3 own rules')
+    expect(translate('et', 'payRates.ownRules', { n: 1 })).toBe('1 oma reegel')
+    expect(translate('et', 'payRates.ownRules', { n: 2 })).toBe('2 oma reeglit')
+    expect(translate('ru', 'payRates.ownRules', { n: 1 })).toBe('1 своё правило')
+    expect(translate('ru', 'payRates.ownRules', { n: 3 })).toBe('3 своих правила')
+    expect(translate('ru', 'payRates.ownRules', { n: 5 })).toBe('5 своих правил')
+    expect(translate('ru', 'payRates.ownRules', { n: 21 })).toBe('21 своё правило')
+    expect(translate('ru', 'payRates.ownRules', { n: 11 })).toBe('11 своих правил')
+    expect(translate('lv', 'payRates.ownRules', { n: 1 })).toBe('1 savs noteikums')
+    expect(translate('lv', 'payRates.ownRules', { n: 2 })).toBe('2 savi noteikumi')
+    expect(translate('lv', 'payRates.ownRules', { n: 11 })).toBe('11 savi noteikumi')
+    expect(translate('lv', 'payRates.ownRules', { n: 21 })).toBe('21 savs noteikums')
   })
 
   it('leaves out the hidden and archived work types, and says how many are hidden with a way to show them', () => {

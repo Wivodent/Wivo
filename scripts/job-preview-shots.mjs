@@ -165,6 +165,27 @@ const SHOTS = [
   ...[['glass', ''], ['light', '&glass=light']].map(([look, q]) => ({
     name: `glasslight-settings-${look}-1440`, query: `?page=settings&shell=1&theme=glass${q}`, steps: [/^Language & look/], size: [1440, 900],
     js: `document.querySelector('[data-reduce-transparency]')?.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 600)); return !!document.querySelector('[data-reduce-transparency]')` })),
+  // Every page in Wivo Glass at 1440 (Kevin 2026-12-16): glass sheets, tops, padding, corners, scrollbars.
+  // GLASS_SUFFIX=-before for the shots before a change.
+  ...[
+    ['overview', '?page=overview', []], ['jobs-board', '?page=board&mode=board', []], ['jobs-table', '?page=board&mode=table', []],
+    ['jobs-free', '?page=board&mode=free', []], ['jobs-done', '?page=board&mode=done', []], ['job', '?pos=fullscreen', []],
+    ['calendar-week', '?page=calendar&cal=visits-week', []], ['calendar-month', '?page=calendar&cal=visits-month', []],
+    ['calendar-combined', '?page=calendar&cal=combined', []], ['calendar-jobs', '?page=calendar&cal=jobs', []],
+    ['requests', '?page=requests', []], ['orders', '?page=orders', []], ['patients', '?page=patients', []], ['clients', '?page=clients', []],
+    ['team', '?page=team', []], ['invoices', '?page=invoices', []],
+    ['payroll-people', '?page=payroll', []], ['payroll-rates', '?page=payroll', [/^Pay rates$/]], ['payroll-payouts', '?page=payroll', [/^Payouts$/]],
+    ['stats', '?page=stats', []], ['stock', '?page=stock', []], ['settings', '?page=settings&shell=1', []],
+    // Each group by its tile's description (a tile starts with its chip; "Invoices" is the menu's too).
+    ...[['language-look', 'Language, text size'], ['clinic-details', 'Name, address, bank'], ['team-roles', 'Who can log in'],
+      ['calendar-mode', 'Working hours, and which'], ['prices', 'What you make and what it costs'], ['stages', 'Steps and who does them'],
+      ['case-setup', 'Materials, implant systems'], ['pay-rules', 'Salaries and per-job'], ['invoices', 'Language, numbering, VAT'],
+      ['taxes', 'Country:'], ['stock', 'Items, minimum levels'], ['network', 'Connected clients, their'], ['devices', 'Computers and phones running']]
+      .map(([name, desc]) => [`settings-${name}`, '?page=settings&shell=1', [new RegExp(desc)]]),
+  ].map(([name, q, steps]) => ({ name: `glass-${name}${process.env.GLASS_SUFFIX ?? ''}-1440`, query: `${q}&theme=glass`, steps, size: [1440, 900], js: TOP })),
+  // The pages changed for Glass, in Wivo and Contrast too.
+  ...['wivo', 'contrast'].flatMap(theme => [['jobs-table', '?page=board&mode=table', []], ['clients', '?page=clients', []], ['payroll-rates', '?page=payroll', [/^Pay rates$/]]]
+    .map(([name, q, steps]) => ({ name: `themes-${name}-${theme}-1440`, query: `${q}&theme=${theme}`, steps, size: [1440, 900], js: TOP }))),
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.
@@ -334,6 +355,8 @@ try {
   }
 
   await send('Page.enable')
+  // Scrollbars drawn as the app draws them (headless hides them): SCROLLBARS=1.
+  if (process.env.SCROLLBARS) await send('Emulation.setScrollbarsHidden', { hidden: false })
   if (process.env.NET_DEBUG) await send('Runtime.enable')
   // A warm-up: on a cold start Vite compiles and may reload the page once it finds new dependencies;
   // without this the first screenshot can be the empty page.

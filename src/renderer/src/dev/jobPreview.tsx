@@ -23,6 +23,7 @@
  * /settings, /orders, /new); the job is the made-up job above. ?page=login: the sign-in screen, shared
  * by the desktop and the phone (&phone=1 as the phone shows it).
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
+ * ?page=requests, clients, stats: Requests, Clients and Statistics in the shell.
  * &glass=light: Wivo Glass drawn light (Reduce transparency, lib/glassLight).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
@@ -56,7 +57,7 @@ try {
   } : {}
   // The Jobs page: both halves on (the design's menu), the sidebar open.
   // The pages in the shell (the 2026 look) and the job page as the app opens it (&pos=fullscreen).
-  const inShell = ['board', 'overview', 'calendar', 'patients', 'invoices', 'payroll', 'stock', 'orders', 'team'].includes(q.get('page') ?? '')
+  const inShell = ['board', 'overview', 'calendar', 'patients', 'invoices', 'payroll', 'stock', 'orders', 'team', 'requests', 'clients', 'stats'].includes(q.get('page') ?? '')
     || (q.get('page') === 'settings' && q.get('shell') === '1') || q.get('pos') === 'fullscreen'
   const shell = inShell ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true, paneeliSuund: 'fullscreen' } : {}
   // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
@@ -86,6 +87,10 @@ const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.a
 const [{ PayrollView }, { StockView }, { OrdersView }, { WorkersPage }] = await Promise.all([
   import('../components/Workers/PayrollView'), import('../components/Stock/StockView'), import('../components/Network/OrdersView'),
   import('../components/Workers/WorkersPage'),
+])
+const [{ RequestsInbox }, { CustomersView }, { Dashboard }, { TableView }] = await Promise.all([
+  import('../components/CalendarView/RequestsInbox'), import('../components/Customers/CustomersView'), import('../components/Dashboard/Dashboard'),
+  import('../components/TableView/TableView'),
 ])
 // The phone app and the sign-in screen: the phone's own class on <html> (mobile/main.tsx), and its path.
 const phone = q.get('page') === 'phone' || (q.get('page') === 'login' && q.get('phone') === '1')
@@ -136,7 +141,11 @@ function JobsPage() {
   return (
     <Shell view="board" primary="job">
       {mode === 'table'
-        ? <JobsHeader mode="table" modes={modes} onMode={setMode} />
+        // As App.tsx lays out the Table view: the header, then the table.
+        ? <div className="flex min-h-0 flex-1 flex-col">
+            <JobsHeader mode="table" modes={modes} onMode={setMode} />
+            <TableView jobs={jobs} onJobClick={() => {}} search="" onSearchChange={() => {}} />
+          </div>
         : <Board jobs={jobs} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
     </Shell>
   )
@@ -192,6 +201,13 @@ createRoot(document.getElementById('root')!).render(
           : page === 'team'
           // Team: the made-up profiles (dev/previewFetch); a person's page ends in the Danger zone.
           ? <Shell view="workers" primary="none"><WorkersPage /></Shell>
+          : page === 'requests'
+          // Requests, Clients and Statistics in the shell (whatever the made-up data gives them).
+          ? <Shell view="taotlused" primary="none"><RequestsInbox /></Shell>
+          : page === 'clients'
+          ? <Shell view="kliendid" primary="none"><CustomersView /></Shell>
+          : page === 'stats'
+          ? <Shell view="stats" primary="none"><Dashboard jobs={BOARD_JOBS} /></Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>

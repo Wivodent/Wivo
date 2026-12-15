@@ -5717,7 +5717,7 @@ export const en = {
   'payRates.clinicRates': "Clinic pay rates",
   'payRates.everyone': "Everyone",
   'payRates.noOwnRules': "no own rules",
-  'payRates.ownRules': "{n} own rules",
+  'payRates.ownRules': ({ n }: Params) => `${n} own ${Number(n) === 1 ? 'rule' : 'rules'}`,
   'payRates.check': "check",
   'payRates.checkThese': "Check these",
   'payRates.checkTheseHelp': "Nothing is changed by itself. You decide which to keep.",

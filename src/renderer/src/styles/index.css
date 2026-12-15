@@ -888,8 +888,35 @@
   background-color: rgb(var(--c-bg-card));
   box-shadow: 0 12px 32px -12px rgba(23, 60, 104, 0.3), 0 2px 6px rgba(23, 60, 104, 0.08);
 }
-:where(:root[data-theme='glass'] :is(.card, .settings-cards > section)) :is(.tbl-row, tbody > tr, .rows > *) {
+/* Rows, table rows and a card's sections sit on the card's own glass, with
+   their dividers: no white sheet of their own inside a glass card (Kevin
+   2026-12-16; text on glass holds 4.5:1, glassContrast.test). */
+/* A table's sticky first column covers what scrolls under it: the card's
+   colour; in Glass clear at rest, near-opaque once the table is scrolled
+   sideways (data-scrolled, set by the table's scroller). */
+.sticky-col {
+  background-color: rgb(var(--c-bg-card));
+}
+:where(:root[data-theme='glass']) .sticky-col {
+  background-color: transparent;
+}
+:where(:root[data-theme='glass']) [data-scrolled] .sticky-col {
   background-color: var(--glass-solid);
+}
+/* Every other row of a long table (Jobs -> Table): a light grey band; in
+   Glass a faint tint of the ink over the card's glass. */
+.zebra-odd {
+  background-color: #f0f4f6;
+}
+:where(:root[data-theme='glass']) .zebra-odd {
+  background-color: rgb(var(--c-ink) / 0.035);
+}
+/* Scrollbars on glass: a faint thumb that darkens under the pointer. */
+:where(:root[data-theme='glass']) ::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--c-ink) / 0.16);
+}
+:where(:root[data-theme='glass']) ::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--c-ink) / 0.32);
 }
 /* (0,1,0: a hovered or pressed chip keeps its own fill.) */
 :where(:root[data-theme='glass']) .chip-filter {
@@ -958,6 +985,17 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     @apply bg-ink-muted;
+  }
+  /* A wide table's sideways scrollbar: thin and quiet, clearer when the
+     pointer is over the table (Payroll -> Pay rates). */
+  .scroll-quiet::-webkit-scrollbar {
+    height: 4px;
+  }
+  .scroll-quiet::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--c-ink) / 0.12);
+  }
+  .scroll-quiet:hover::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--c-ink) / 0.28);
   }
 }
 

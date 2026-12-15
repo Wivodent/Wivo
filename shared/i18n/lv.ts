@@ -6426,7 +6426,7 @@ export const lv: Partial<Record<MessageKey, Message>> = {
   'payRates.clinicRates': "Klīnikas likmes",
   'payRates.everyone': "Visi",
   'payRates.noOwnRules': "nav savu noteikumu",
-  'payRates.ownRules': "savi noteikumi: {n}",
+  'payRates.ownRules': ({ n }: Params) => count(Number(n), 'savs noteikums', 'savi noteikumi'),
   'payRates.check': "pārbaudīt",
   'payRates.checkThese': "Pārbaudiet šos",
   'payRates.checkTheseHelp': "Nekas nemainās pats no sevis. Jūs izlemjat, ko paturēt.",

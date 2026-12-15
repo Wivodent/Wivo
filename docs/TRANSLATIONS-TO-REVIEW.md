@@ -399,6 +399,7 @@ app's own labels (`sidebar.settings` → `settingsHome.interface`).
 | glassLight.noticeTitle | Wivo Glass, lighter on this computer | Wivo Glass, šajā datorā vieglāks | Wivo Glass, облегчённый на этом компьютере |
 | glassLight.noticeBody | This computer drew the frosted glass slowly, so Wivo now shows it with more solid surfaces. To change it: Settings → Language & look → Reduce transparency. | Šis dators matēto stiklu zīmēja lēni, tāpēc Wivo to tagad rāda ar blīvākām virsmām. Mainīt: Iestatījumi → Valoda un izskats → Samazināt caurspīdīgumu. | Этот компьютер медленно отрисовывал матовое стекло, поэтому Wivo теперь показывает его с более плотными поверхностями. Изменить: Настройки → Язык и оформление → Уменьшить прозрачность. |
 | glassLight.ok | OK | Labi | Понятно |
+| payRates.ownRules (plural, Payroll → Pay rates) | 1 own rule · 3 own rules | 1 savs noteikums · 2 savi noteikumi · 21 savs noteikums | 1 своё правило · 3 своих правила · 5 своих правил |
 
 ### 4.000. Team: the Danger zone (`team.*`, 17; added 2026-12-15, 2.6.0)
 

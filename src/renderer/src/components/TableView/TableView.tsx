@@ -399,7 +399,9 @@ export function TableView({ jobs, onJobClick, onJobEye, onBulkStatusChange, onBu
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Toolbar */}
-      <div className="flex items-center gap-3 px-5 py-3 border-b border-ink-faint/15 bg-bg-card flex-shrink-0">
+      {/* The toolbar, the bulk bar and the table in one card (every theme; in Wivo Glass no white sheet over the page). */}
+      <div className="card mx-7 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 border-b border-ink-faint/15 flex-shrink-0">
         {/* Search — controlled by the top bar so there is only one box (R7).
             Kept here as a read-only chip so it is obvious what is filtering. */}
         {search.trim() && (
@@ -671,9 +673,11 @@ export function TableView({ jobs, onJobClick, onJobEye, onBulkStatusChange, onBu
       )}
 
       {/* Table */}
-      <div className="flex-1 overflow-auto bg-bg-card">
+      <div className="min-h-0 flex-1 overflow-auto"
+        // Scrolled: the sticky header covers the rows passing under it (index.css .sticky-col).
+        onScroll={e => { const el = e.currentTarget; if (el.scrollTop > 0) el.dataset.scrolled = ''; else delete el.dataset.scrolled }}>
         <table className="w-full border-collapse">
-          <thead className="sticky top-0 bg-bg-card z-10 shadow-[0_1px_0_0_rgba(14,17,22,0.08)]">
+          <thead className="sticky top-0 sticky-col z-10 shadow-[0_1px_0_0_rgba(14,17,22,0.08)]">
             <tr>
               {/* Select-all checkbox */}
               <th className="w-10 px-3 py-3 pl-4" onClick={e => e.stopPropagation()}>
@@ -742,7 +746,7 @@ export function TableView({ jobs, onJobClick, onJobEye, onBulkStatusChange, onBu
                     ${job.kiirtoo ? 'border-l-2 border-l-orange-400' : 'border-l-2 border-l-transparent'}
                     ${isSelected
                       ? 'bg-accent/[0.07]'
-                      : idx % 2 === 0 ? 'bg-bg-card' : 'bg-[#f0f4f6]'
+                      : idx % 2 === 0 ? '' : 'zebra-odd'
                     }
                     hover:bg-accent-light`}
                 >
@@ -949,6 +953,7 @@ export function TableView({ jobs, onJobClick, onJobEye, onBulkStatusChange, onBu
             })()}
           </div>
         )}
+      </div>
       </div>
 
       {/* One method and date for the whole selection — that is how a batch is
