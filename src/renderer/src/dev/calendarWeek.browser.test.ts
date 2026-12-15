@@ -12,7 +12,7 @@
  * it is the header's first day. Skipped where no browser is installed.
  */
 import { describe, it, expect } from 'vitest'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -67,7 +67,10 @@ describe.skipIf(!browser)('the visits week grid: Monday first, and the header na
       logLevel: 'error',
     })
     await server.listen()
-    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-calendar-week')}`, '--disable-gpu', 'about:blank'])
+    // A fresh profile on every run: a kept one held Vite's prebundled modules in its cache (served as
+    // immutable), and after the modules were bundled again the page mixed two copies of React and never drew.
+    const profile = mkdtempSync(join(tmpdir(), 'wivo-calendar-week-'))
+    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, '--disable-gpu', 'about:blank'])
     let ws: WebSocket | null = null
     try {
       let tabs: { type: string; webSocketDebuggerUrl: string }[] = []
@@ -143,8 +146,21 @@ describe.skipIf(!browser)('the visits week grid: Monday first, and the header na
       expectMondayFirst(await still())
     } finally {
       ws?.close()
+      // The browser closes itself, its helper processes too: killing the process it was started as
+      // left the real browser running (Edge hands over to another process), holding the profile.
+      try {
+        const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json() as { webSocketDebuggerUrl: string }
+        const b = new WebSocket(webSocketDebuggerUrl)
+        await new Promise(r => { b.onopen = r; b.onerror = r })
+        b.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
+        await new Promise(r => { b.onclose = r; setTimeout(r, 5000) })
+      } catch { /* it never started */ }
       proc.kill()
       await server.close()
+      // Gone once the browser has let go of its files.
+      for (let i = 0; i < 40; i++) {
+        try { rmSync(profile, { recursive: true, force: true }); break } catch { await new Promise(r => setTimeout(r, 250)) }
+      }
     }
   }, 240_000)
 })
