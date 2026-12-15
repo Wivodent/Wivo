@@ -61,18 +61,19 @@ let personalTheme: 'unknown' | 'none' | 'set' = 'unknown'
  * 'wivo' is the 2026 look's own colours (Kevin, 2026-12-14). 'contrast' is
  * Navy (its key since 2.3.2, stored on profiles, so it stays).
  */
-export type ThemeKey = 'wivo' | 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
+export type ThemeKey = 'wivo' | 'glass' | 'hele' | 'contrast' | 'foam' | 'lagoon' | 'navy-cloud' | 'cloudy-navy' | 'oma'
 
 /** Every theme this build can draw. */
-export const THEME_KEYS: readonly ThemeKey[] = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
+export const THEME_KEYS: readonly ThemeKey[] = ['wivo', 'glass', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']
 export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
 
 /**
- * The themes Settings → Appearance offers first: Wivo, then Navy, Foam,
- * Lagoon and Light as colours on the same design. The older ones stay under
- * "More themes".
+ * The themes Settings → Appearance offers first: Wivo, then Navy (key
+ * 'contrast'), Glass (Overview v2: Wivo on a soft blue background with frosted
+ * surfaces), Foam, Lagoon and Light as colours on the same design. The older
+ * ones stay under "More themes".
  */
-export const MAIN_THEMES: readonly ThemeKey[] = ['wivo', 'contrast', 'foam', 'lagoon', 'hele']
+export const MAIN_THEMES: readonly ThemeKey[] = ['wivo', 'contrast', 'glass', 'foam', 'lagoon', 'hele']
 
 /**
  * Everyone's theme until they choose another (the 2026 look, Kevin
@@ -97,6 +98,13 @@ export const THEMES: ThemeOption[] = [
     hint: t('useSettings.wivoHint'),
     // The navy sidebar beside the warm page.
     preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,#F5F3EE 22% 100%)', card: '#FFFFFF' }
+  },
+  {
+    key: 'glass',
+    label: 'Glass',
+    hint: t('useSettings.glassHint'),
+    // The navy sidebar beside the blue wave, a frosted card on it.
+    preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,transparent 22%),linear-gradient(160deg,#f3f8fc 0%,#d9edf8 45%,#7cc3e2 100%)', card: 'rgba(255,255,255,0.7)' }
   },
   {
     key: 'hele',

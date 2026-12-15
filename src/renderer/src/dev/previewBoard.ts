@@ -48,6 +48,20 @@ export const BOARD_JOBS: Job[] = [
   job(13, 'valmis', 'Kaia Lepik', 'Sild', '44,45,46', 'A2', 1, 'p2'),
 ]
 
+/**
+ * Many jobs for measuring the board (&many=150 in dev/jobPreview): the jobs above
+ * repeated over the stages, each with its own id and code, due dates spread over
+ * three weeks (some overdue), so every column scrolls.
+ */
+export const manyBoardJobs = (n: number): Job[] => {
+  const stages = ['disain', 'print', 'poleeri', 'puhasta', 'varvi', 'valmis']
+  return Array.from({ length: n }, (_, i) => {
+    const from = BOARD_JOBS[i % BOARD_JOBS.length]
+    return { ...from, id: `many-${i}`, job_code: `TF-FO-${String(260000 + i)}`, status: stages[i % stages.length],
+      valmis_aeg: dayFromToday((i % 21) - 4), work_items: from.work_items.map(w => ({ ...w, id: `many-it-${i}` })) } as Job
+  })
+}
+
 /** Free steps (sql/213) of three of the jobs above: two ready, one later, one asked for. */
 export const BOARD_FREE_STEPS = [
   { stage_id: 'fs-1', job_id: 'board-4', job_code: BOARD_JOBS[3].job_code, stage_key: 'poleeri', teeth: 1, ready: false, my_pay: '12.50', requested_by: null, to_answer: false, stage_position: 3, item_ids: ['it-4'] },

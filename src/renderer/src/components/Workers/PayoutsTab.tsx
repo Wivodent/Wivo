@@ -45,7 +45,7 @@ export function PayoutsTab({
     <div className="space-y-3">
       <section className="card p-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-ink">{t('payouts.exports')}</h2>
+          <h2 className="type-card text-ink">{t('payouts.exports')}</h2>
           <p className="text-sm text-ink-muted mt-0.5">{t('payouts.exportsHelp')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">{exports}</div>
@@ -53,7 +53,7 @@ export function PayoutsTab({
 
       {cancelled.length > 0 && (
         <section className="card p-6 bg-orange-50">
-          <h2 className="text-lg font-bold text-orange-900 flex items-center gap-2">
+          <h2 className="type-card text-orange-900 flex items-center gap-2">
             <AlertTriangle size={18} aria-hidden="true" /> {t('payouts.cancelledTitle', { n: cancelled.length })}
           </h2>
           <p className="text-sm text-orange-900 mt-0.5 mb-2">{t('payouts.cancelledHelp')}</p>
@@ -75,7 +75,7 @@ export function PayoutsTab({
 
       {undone.length > 0 && (
         <section className="card p-6 bg-orange-50">
-          <h2 className="text-lg font-bold text-orange-900 flex items-center gap-2">
+          <h2 className="type-card text-orange-900 flex items-center gap-2">
             <AlertTriangle size={18} aria-hidden="true" /> {t('payouts.undoneTitle', { n: undone.length })}
           </h2>
           <p className="text-sm text-orange-900 mt-0.5 mb-2">{t('payouts.undoneHelp')}</p>
@@ -99,7 +99,7 @@ export function PayoutsTab({
       ) : months.map(([start, list]) => (
         <section key={start} className="card p-6">
           <div className="flex items-baseline justify-between gap-3 mb-2">
-            <h2 className="text-lg font-bold text-ink first-letter:uppercase">{monthLabel(start)}</h2>
+            <h2 className="type-card text-ink first-letter:uppercase">{monthLabel(start)}</h2>
             <span className="text-sm text-ink-muted tabular-nums">
               {t('payouts.monthTotal', { sum: list.reduce((s, p) => s + Number(p.total), 0).toFixed(2) })}
             </span>

@@ -70,6 +70,13 @@ const SHOTS = [
     ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p2-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),
     { name: `p2-${name}-contrast-1280`, query: `${q}&theme=contrast`, steps: [], size: [1280, 800], js: TOP },
   ]),
+  // Overview v2 and the Glass theme (docs/design/2026-look/overview-v2): the whole Overview in Wivo and Glass
+  // at 1920 and 1280, and the Jobs board in Glass at 1920.
+  ...['wivo', 'glass'].flatMap(theme => [[1920, 1080], [1280, 800]].map(size => ({
+    name: `ov2-overview-${theme}-${size[0]}`, query: `?page=overview&theme=${theme}`, steps: [], size, full: 'main .overflow-y-auto', js: TOP,
+  }))),
+  { name: 'ov2-overview-contrast-1280', query: '?page=overview&theme=contrast', steps: [], size: [1280, 800], full: 'main .overflow-y-auto', js: TOP },
+  { name: 'ov2-board-glass-1920', query: '?page=board&mode=board&theme=glass', steps: [], size: [1920, 1080] },
   // Phase 3 (07-11): Invoices, Payroll, Stock, Orders and Settings at 1280 and 1920 in Wivo, and at 1280 in Navy.
   ...[['invoices', '?page=invoices'], ['payroll', '?page=payroll'], ['stock', '?page=stock'], ['orders', '?page=orders'], ['settings', '?page=settings&shell=1']].flatMap(([name, q]) => [
     ...[[1280, 800], [1920, 1080]].map(size => ({ name: `p3-${name}-wivo-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP })),

@@ -398,7 +398,7 @@ function InvoiceDetail({ invoice, canWrite, onClose, onStatus, all, onDeleted, o
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] text-ink-muted">{t('invoices.invoice2')}</p>
-            <h2 className="text-lg font-bold text-ink tabular-nums">{invoiceNumberText(invoice.number, t('invoices.draftLabel'))}</h2>
+            <h2 className="type-card text-ink tabular-nums">{invoiceNumberText(invoice.number, t('invoices.draftLabel'))}</h2>
             {/* sql/149: a draft has no number until it is issued (marked Sent, or e-mailed). */}
             {isDraftNumber(invoice.number) && <p className="text-[11px] text-ink-muted">{t('invoices.draftNumberHint')}</p>}
             {/* sql/151: made automatically, and why a draft. */}

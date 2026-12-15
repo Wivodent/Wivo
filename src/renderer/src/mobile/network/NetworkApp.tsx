@@ -479,7 +479,7 @@ function Home() {
       {tab === 'orders' && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-page-ink">{t('network.myOrders')}</h2>
+            <h2 className="type-card text-page-ink">{t('network.myOrders')}</h2>
             {live.length > 0 && (
               <button type="button" onClick={() => newOrder()} disabled={!canNew} title={canNew ? undefined : t('network.newOrderNeedsClinic')} className={pill}>
                 <Plus size={18} aria-hidden="true" /> {t('network.newOrder')}</button>
@@ -501,7 +501,7 @@ function Home() {
       {tab === 'clinics' && (
         <>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-page-ink">{t('network.myClinics')}
+            <h2 className="flex items-center gap-2 type-card text-page-ink">{t('network.myClinics')}
               <InfoButton label={t('network.myClinics')} text={t('network.myClinicsInfo')} /></h2>
             <button type="button" onClick={() => setScreen({ name: 'find' })} className={pill}>
               <Search size={16} aria-hidden="true" /> {t('network.findClinic')}</button>

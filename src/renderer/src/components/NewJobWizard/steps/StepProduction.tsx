@@ -66,7 +66,7 @@ function WorkItemCard({ typeKey, state, patch, first }: {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-3.5 h-3.5 rounded-full flex-shrink-0" style={{ background: hex(nimi) }} aria-hidden="true" />
-          <h3 className="text-lg font-bold text-ink truncate">{nimi || t('wizard.workItems')}</h3>
+          <h3 className="type-card text-ink truncate">{nimi || t('wizard.workItems')}</h3>
         </div>
         {teeth.length > 0 && (
           <span className="text-sm text-ink-muted bg-bg-sidebar px-2.5 py-1 rounded-lg flex-shrink-0 tabular-nums">

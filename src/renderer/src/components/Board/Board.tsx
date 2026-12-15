@@ -40,10 +40,14 @@ interface BoardProps {
   onStageChange?: (jobId: string, stage: StageKey) => void
   onRevisionStageChange?: (jobId: string, revId: string, stage: StageKey) => void
   onRevisionClick?: (job: Job, revId: string) => void
+  /** One step only (Overview's Production card): its column alone, and a chip to show every step again. */
+  stageFilter?: string | null
+  onStageFilter?: (key: string | null) => void
 }
 
 export function Board({
   jobs: allJobs, loading, mode, modes, onMode, onJobClick, onStageChange, onRevisionStageChange, onRevisionClick,
+  stageFilter = null, onStageFilter,
 }: BoardProps) {
   // The cards' "new activity" marks, refreshed from every computer (sql/136).
   useJobActivityLive()
@@ -161,7 +165,13 @@ export function Board({
 
   const pickMode = (m: JobsMode) => { if (m !== 'free') setFreeJob(null); onMode(m) }
   // The header's chips: Free steps' filters, or the treatment plans' jobs that need setting up.
-  const actions = freeMode ? (
+  const focused = mode === 'board' && stageFilter ? stages.find(s => s.key === stageFilter && s.key !== doneStageKey) : undefined
+  const actions = focused ? (
+    <span className="flex items-center gap-2" data-board-stage-filter={focused.key}>
+      <FilterChip pressed onClick={() => onStageFilter?.(null)} data="stage">{t('board.stageFilter', { label: focused.label })}</FilterChip>
+      <FilterChip pressed={false} onClick={() => onStageFilter?.(null)}>{t('board.stageFilterOff')}</FilterChip>
+    </span>
+  ) : freeMode ? (
     <FreeStepsFilters value={freeFilters} onChange={setFreeFilters} jobId={freeJob} jobs={allJobs} onClearJob={() => setFreeJob(null)} />
   ) : (needSetup.length > 0 || planOnly) ? (
     <span className="flex items-center gap-2" data-board-plan-filter>
@@ -174,7 +184,9 @@ export function Board({
   const doneStage = stages.find(s => s.key === doneStageKey)
   // The 2026 look (docs/design/2026-look/01): Done is a view of its own; the
   // board shows the open steps. A card's last arrow still finishes its job.
-  const shownStages = mode === 'done' ? (doneStage ? [doneStage] : []) : stages.filter(s => s.key !== doneStageKey)
+  const shownStages = mode === 'done' ? (doneStage ? [doneStage] : [])
+    : focused ? [focused]
+    : stages.filter(s => s.key !== doneStageKey)
 
   return (
     <div className="flex h-full flex-col">
@@ -192,7 +204,7 @@ export function Board({
       ) : (
       <FreeStepsOpen.Provider value={openFree}>
       <CardPeople.Provider value={people}>
-      <div className={`flex items-start gap-3.5 ${mode === 'done' ? '' : 'w-max min-w-full'}`} data-board-row>
+      <div className={`flex items-start gap-3.5 ${mode === 'done' || focused ? '' : 'w-max min-w-full'}`} data-board-row>
       {shownStages.map((stage) => (
         <BoardColumn
           key={stage.key}
@@ -210,7 +222,8 @@ export function Board({
           stepDues={stepDues}
           closed={closed.has(stage.key)}
           wide={stage.key === doneStageKey}
-          full={mode === 'done'}
+          // The Done view, or one step shown alone (Overview's Production card): the page's width, cards in a grid.
+          full={mode === 'done' || !!focused}
           totalCount={stage.key === doneStageKey ? totalDone : undefined}
           weekLabel={stage.key === doneStageKey ? weekLabel : undefined}
           isCurrentWeek={stage.key === doneStageKey ? isCurrentWeek : undefined}

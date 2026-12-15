@@ -85,13 +85,14 @@ export default {
           valmis: '#22C55E'
         }
       },
-      // The 2026 look (docs/design/2026-look): cards 16, columns and panels 18.
+      // Overview v2 (Kevin 2026-12-15): cards and panels about 20 px, a soft
+      // shadow; a job card on the board stays tighter (JobCard: rounded-[14px]).
       borderRadius: {
-        card: '16px',
-        panel: '18px'
+        card: '20px',
+        panel: '20px'
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgba(27,33,64,0.04), 0 2px 8px 0 rgba(27,33,64,0.05)',
+        card: '0 1px 2px 0 rgba(27,33,64,0.04), 0 8px 24px -10px rgba(27,33,64,0.12)',
         panel: '0 8px 40px 0 rgba(14,17,22,0.12)',
         'card-hover': '0 6px 18px 0 rgba(27,33,64,0.08), 0 1px 3px 0 rgba(27,33,64,0.06)'
       },

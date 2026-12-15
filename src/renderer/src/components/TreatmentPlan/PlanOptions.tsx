@@ -119,7 +119,7 @@ function DoctorScreen(p: PlanOptionsProps) {
           <ArrowLeft size={15} /> {t('plan.backToPlan')}
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-page-ink">{t('plan.compareTitle')}</h2>
+          <h2 className="type-card text-page-ink">{t('plan.compareTitle')}</h2>
           <p className="text-xs text-page-muted">{t('plan.patientSees')}</p>
         </div>
         <select className="input w-auto text-sm" value={p.lang} disabled={!p.canPresent || p.busy} aria-label={t('plan.patientLanguage')}

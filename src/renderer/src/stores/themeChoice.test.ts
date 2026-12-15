@@ -32,10 +32,10 @@ beforeAll(async () => {
 })
 
 describe('the themes', () => {
-  it('Wivo first, then Navy, Foam, Lagoon and Light; the older ones stay', () => {
-    expect(S.MAIN_THEMES).toEqual(['wivo', 'contrast', 'foam', 'lagoon', 'hele'])
+  it('Wivo first, then Navy, Glass, Foam, Lagoon and Light; the older ones stay', () => {
+    expect(S.MAIN_THEMES).toEqual(['wivo', 'contrast', 'glass', 'foam', 'lagoon', 'hele'])
     expect(S.DEFAULT_THEME).toBe('wivo')
-    for (const k of ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']) expect(S.isThemeKey(k), k).toBe(true)
+    for (const k of ['wivo', 'glass', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']) expect(S.isThemeKey(k), k).toBe(true)
   })
 
   it('once: a theme saved on this computer before the 2026 look becomes Wivo, and stays marked', () => {

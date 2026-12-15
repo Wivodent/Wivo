@@ -734,7 +734,7 @@ export function CalendarView({
                 <p className="text-[11px] text-ink-muted first-letter:uppercase">
                   {format(selected, 'EEEE', { locale: dateLocale })}
                 </p>
-                <h2 className="text-lg font-bold text-ink">
+                <h2 className="type-card text-ink">
                   {format(selected, t('calendarView.dMMMMYyyy'), { locale: dateLocale })}
                 </h2>
               </div>

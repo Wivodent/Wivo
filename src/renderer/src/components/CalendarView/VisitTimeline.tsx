@@ -73,7 +73,7 @@ export function VisitTimeline({
     // The 2026 look (05): a white card, its title in sentence case.
     <section className="card rounded-panel px-5 py-4 rounded-r-none">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="flex items-center gap-2 text-[17px] font-bold text-ink">
+        <h2 className="flex items-center gap-2 type-card text-ink">
           <User size={16} className="text-ink-muted" aria-hidden="true" />
           {isToday ? t('calendarView.today') : format(day, 'dd.MM')} — {t('calendarView.visits3')} ({dayVisits.length})
         </h2>

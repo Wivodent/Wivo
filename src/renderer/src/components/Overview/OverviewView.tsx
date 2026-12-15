@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
-  ArrowRight, ArrowUp, ArrowDown, Cpu, Euro, FileText, Activity, Clock,
-  Package, Smile, CalendarCheck
+  Cpu, Euro, FileText, Activity, Clock, Package, CalendarCheck, CalendarClock, Briefcase, Zap, AlertTriangle,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import {
-  format, parseISO, isValid, isSameDay, isBefore, subDays, isAfter, startOfDay
-} from 'date-fns'
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts'
+import { format, parseISO, isValid, isSameDay, subDays, isAfter, startOfDay } from 'date-fns'
 import type { Job } from '../../types/job'
 import type { ViewMode } from '../../types/view'
 import { usePipeline } from '../../context/PipelineContext'
@@ -16,15 +12,18 @@ import { useVisits } from '../../hooks/useVisits'
 import { useSettings } from '../../stores/useSettings'
 import { usePayments, useInvoices } from '../../hooks/useInvoices'
 import { jobPaymentState, jobsPaymentTotals } from '../../lib/jobPayments'
-import { openDeadlines } from '../../lib/deadlines'
+import { openDeadlines, type Deadline } from '../../lib/deadlines'
 import { useAuth } from '../../context/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { stageChipStyle } from '../../config/pipeline'
 import { DayTimeline } from './DayTimeline'
 import { PageHeader } from '../ui/PageHeader'
-import { StatTile } from '../ui/StatTile'
 import { StageDot } from '../ui/StageDot'
+import { WivoIcon } from '../icons/WivoIcon'
 import { periodMetrics, unitSplitLabel, teethSplitLabel } from '../../lib/periodMetrics'
+import { weeklyJobs, weeklyOutstanding, productionPipeline, hasSignal } from '../../lib/overviewSeries'
+import {
+  AllClear, Illustration, KpiTile, MiniBars, MiniLine, Panel, ProductionCard, SplitBar, StripPart, Trend,
+} from './OverviewParts'
 import { t, dateLocale } from '@/lib/i18n'
 
 interface OverviewViewProps {
@@ -42,6 +41,12 @@ interface OverviewViewProps {
   onJobClick: (job: Job, revisionId?: string) => void
   onNewJob?: () => void
   onNavigate: (v: ViewMode) => void
+  /**
+   * A step of the Production card was clicked: the Jobs board, filtered to it
+   * (the done step: the Done view). Absent where the board is not this
+   * person's or clinic's.
+   */
+  onOpenStage?: (stageKey: string) => void
 }
 
 const toothCount = (s: string | null | undefined) =>
@@ -62,7 +67,24 @@ function greeting(h: number): string {
   return t('overview.goodEvening')
 }
 
-export function OverviewView({ jobs, searchActive = false, loading, onJobClick, onNewJob, onNavigate }: OverviewViewProps) {
+/** Teeth produced: the app's own crown outline (Lucide has no tooth). */
+const ToothIcon = ({ size, style }: { size?: number; style?: CSSProperties }) => <WivoIcon name="crown" size={size} style={style} />
+
+/** The KPI tiles' icon colours: the theme's teal, a calm blue, the tooth's green, money owed in the late colour. */
+const TINT = {
+  jobs: 'rgb(var(--c-badge))',
+  due: '#3b82f6',
+  teeth: '#16a37f',
+  money: 'rgb(var(--c-late-ink))',
+}
+
+/**
+ * Overview v2 (Kevin 2026-12-15, docs/design/2026-look/overview-v2): the
+ * greeting, the four KPI tiles with their small pictures, the Production
+ * pipeline, Today's plan, Due today beside Recent activity, the bottom strip.
+ * Every number and picture is real data; where there is none, there is none.
+ */
+export function OverviewView({ jobs, searchActive = false, loading, onJobClick, onNavigate, onOpenStage }: OverviewViewProps) {
   // What the numbers below actually cover. No date filter anywhere on this page
   // — "kogu aeg" is the literal truth — but the search box silently reduces the
   // set, and a card that keeps claiming "kogu aeg" while it does is lying.
@@ -152,14 +174,14 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
       // included. The card wants the three groups to be disjoint, so the ones
       // nothing has been received against are what is left after the partials.
       untouchedCount: pay.unpaidCount - pay.partialCount,
-      wip: stages.map(s => ({
-        name: s.label,
-        hex: s.hex,
-        count: jobs.filter(j => j.status === s.key).length
-      })),
       inProduction: jobs.filter(j => j.status !== doneStageKey).length
     }
-  }, [jobs, stages, doneStageKey, now, allPayments, allInvoices])
+  }, [jobs, doneStageKey, now, allPayments, allInvoices])
+
+  // The tiles' small pictures and the Production card (lib/overviewSeries: real data only).
+  const jobsPerWeek = useMemo(() => weeklyJobs(jobs, now), [jobs, now])
+  const owedPerWeek = useMemo(() => (money ? weeklyOutstanding(jobs, allPayments, allInvoices, now) : []), [money, jobs, allPayments, allInvoices, now])
+  const pipeline = useMemo(() => productionPipeline(jobs, stages, doneStageKey, now), [jobs, stages, doneStageKey, now])
 
   // Recent activity, derived from the timestamps we actually have. There is no
   // audit-log table, so this is every event that can be shown truthfully.
@@ -207,54 +229,79 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
   const { displayName } = useAuth()
   const name = displayName.split(/\s+/)[0]
 
+  // Due today: today's due work; with none due today but some overdue, the overdue
+  // instead; the illustration only when nothing is due or overdue (Overview v2, 16).
+  const earlierLate = stats.overdue.filter(d => !stats.dueToday.includes(d))
+  const dueRows: Deadline[] = stats.dueToday.length > 0 ? stats.dueToday : stats.overdue
+  const showingLate = stats.dueToday.length === 0 && stats.overdue.length > 0
+  const openStep = onOpenStage && perms.sees('board') && settings.laboriRezhiim ? onOpenStage : undefined
+
   return (
     <div className="flex-1 overflow-y-auto px-7 pt-6 pb-7 space-y-5">
-      {/* ─── Greeting: the page's header (the 2026 look, 04) ───────────────── */}
+      {/* ─── Greeting: the page's header (Overview v2, 11) ─────────────────── */}
       {/* page-ink inside PageHeader, not ink: this sits on the page surface. */}
       <PageHeader
         title={`${greeting(now.getHours())}${name ? `, ${name}` : ''}!`}
         subtitle={<span className="block first-letter:uppercase">{format(now, t('overview.eEEEDMMMMYyyy'), { locale: dateLocale })}</span>}
       />
 
-      {/* ─── KPI row ──────────────────────────────────────────────────────── */}
+      {/* ─── KPI row (Overview v2, 10) ───────────────────────────────────── */}
       <div className={`grid grid-cols-2 ${money ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-4`} data-overview-kpis>
-        <Kpi
+        <KpiTile
+          icon={Briefcase} tint={TINT.jobs}
           label={t('overview.jobsTotal')} scope={scopeLabel}
-          value={String(allTime.yksused)} icon={FileText}
-          note={unitSplitLabel(allTime)}
-          delta={stats.totalDelta} deltaLabel={t('overview.comparedWithLastWeek')}
-        />
-        <Kpi
-          label={t('overview.dueToday')} value={String(stats.dueToday.length)} icon={CalendarCheck}
-          note={
-            stats.overdue.length > 0
-              ? t('overview.overdueJobIsJobsAre', { stats, overdueCount: stats.overdue.length })
-              : stats.dueToday.length === 0
-                ? t('overview.goodWorkEveryDueDateHas')
-                : undefined
-          }
-          noteDanger={stats.overdue.length > 0}
-        />
-        <Kpi
+          value={String(allTime.yksused)}
+          visual={hasSignal(jobsPerWeek) ? <MiniBars values={jobsPerWeek.map(p => p.value)} label={t('overview.jobsPerWeek', { n: jobsPerWeek.length })} /> : undefined}
+        >
+          <Trend delta={stats.totalDelta} label={t('overview.comparedWithLastWeek')} />
+          <p className="type-sub text-ink-muted truncate">{unitSplitLabel(allTime)}</p>
+        </KpiTile>
+        <KpiTile
+          icon={CalendarClock} tint={TINT.due}
+          label={t('overview.dueToday')}
+          value={String(stats.dueToday.length)}
+          visual={<Illustration name="calendar" className="ml-auto h-14 w-auto opacity-90" />}
+        >
+          {stats.overdue.length > 0
+            ? <p className="type-sub flex items-center gap-1 font-semibold text-late"><AlertTriangle size={12} aria-hidden="true" />{t('overview.overdueJobIsJobsAre', { stats, overdueCount: stats.overdue.length })}</p>
+            : <AllClear />}
+        </KpiTile>
+        <KpiTile
+          icon={ToothIcon} tint={TINT.teeth}
           label={t('overview.teethProduced')} scope={scopeLabel}
-          value={String(allTime.hambad)} icon={Smile}
-          note={teethSplitLabel(allTime)}
-          delta={stats.teethDelta} deltaLabel={t('overview.comparedWithLastWeek')}
-        />
+          value={String(allTime.hambad)}
+          visual={<Illustration name="tooth" className="ml-auto h-14 w-auto" />}
+        >
+          <Trend delta={stats.teethDelta} label={t('overview.comparedWithLastWeek')} />
+          <p className="type-sub text-ink-muted truncate">{teethSplitLabel(allTime)}</p>
+        </KpiTile>
         {/* "Maksete seis" said nothing about which way the € pointed, so a big
             red number read as turnover. It is a DEBT: what clients still owe.
             Money: payments.read only (sql/102). */}
-        {money && <Kpi
-          label={t('overview.outstanding')} scope={scopeLabel}
-          value={`${stats.unpaidTotal.toFixed(2)} €`} icon={Euro}
-          tint="rgb(var(--c-late-ink))"
-          sub={t('overview.ofTotalValueReceived', { billedTotal: stats.billedTotal.toFixed(2), paidTotal: stats.paidTotal.toFixed(2) })}
-          note={t('overview.paidPartlyUnpaid', { paidCount: stats.paidCount, partialCount: stats.partialCount, untouchedCount: stats.untouchedCount })}
-          noteDanger={stats.untouchedCount + stats.partialCount > 0}
-        />}
+        {money && (
+          <KpiTile
+            icon={Euro} tint={TINT.money}
+            label={t('overview.outstanding')} scope={scopeLabel}
+            value={`${stats.unpaidTotal.toFixed(2)} €`}
+            visual={hasSignal(owedPerWeek) ? <MiniLine values={owedPerWeek.map(p => p.value)} label={t('overview.owedPerWeek', { n: owedPerWeek.length })} /> : undefined}
+          >
+            <p className="type-sub text-ink-muted">{t('overview.ofTotalValueReceived', { billedTotal: stats.billedTotal.toFixed(2), paidTotal: stats.paidTotal.toFixed(2) })}</p>
+            <p className={`type-sub ${stats.untouchedCount + stats.partialCount > 0 ? 'font-semibold text-late' : 'text-ink-muted'}`}>
+              {t('overview.paidPartlyUnpaid', { paidCount: stats.paidCount, partialCount: stats.partialCount, untouchedCount: stats.untouchedCount })}
+            </p>
+          </KpiTile>
+        )}
       </div>
 
-      {/* ─── Hero ─────────────────────────────────────────────────────────── */}
+      {/* ─── Production: the clinic's steps, right under the tiles ───────── */}
+      {loading
+        ? <section className="card rounded-panel px-6 py-5"><p className="type-sub text-ink-muted">{t('overview.loading')}</p></section>
+        : <ProductionCard pipeline={pipeline}
+            onOpenStep={openStep}
+            onOpenDone={openStep ? () => openStep(doneStageKey) : undefined}
+            onMore={linkTo('board')} />}
+
+      {/* ─── Today's plan (Overview v2, 14) ─────────────────────────────────── */}
       <DayTimeline
         jobs={jobs}
         patients={patients}
@@ -266,89 +313,66 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
         onOpenCalendar={linkTo('calendar')}
       />
 
-      {/* ─── Three cards ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
-        <Panel title={t('overviewPage.jobStatus')} onMore={linkTo('board')} moreLabel={t('overview.seeAllJobs')}>
-          {loading ? (
-            <p className="text-sm text-ink-muted">{t('overview.loading')}</p>
-          ) : (
-            <div className="flex items-center gap-4">
-              <div className="relative w-[130px] h-[130px] flex-shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={stats.wip.filter(w => w.count > 0)}
-                      dataKey="count"
-                      innerRadius={44}
-                      outerRadius={62}
-                      paddingAngle={2}
-                      stroke="none"
-                    >
-                      {stats.wip.filter(w => w.count > 0).map(w => (
-                        <Cell key={w.name} fill={w.hex} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-xl font-bold text-ink leading-none">{stats.total}</span>
-                  <span className="text-[10px] text-ink-muted">{t('overview.jobJobs2', { stats })}</span>
-                </div>
-              </div>
-              <ul className="flex-1 min-w-0 space-y-1">
-                {stats.wip.map(w => (
-                  <li key={w.name} className="flex items-center gap-2 text-xs">
-                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: w.hex }} />
-                    <span className="text-ink-muted truncate">{w.name}</span>
-                    <span className="ml-auto font-semibold text-ink tabular-nums">{w.count}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </Panel>
-
-        <Panel title={t('overviewPage.dueToday')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
+      {/* ─── Due today and Recent activity share the row ───────────────────── */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+        <Panel title={t('overviewPage.dueToday')} icon={CalendarCheck} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')} data="due">
           {/* What the tile counts, earliest first (lib/deadlines: one definition); one already late in red. */}
-          {stats.dueToday.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t('overview.noJobsDueToday')}</p>
+          {dueRows.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-3 text-center" data-due-empty>
+              <Illustration name="calendar" className="mb-2 h-24 w-auto" />
+              <p className="text-[16px] font-bold text-ink">{t('overview.noJobsDueToday')}</p>
+              <p className="type-sub text-ink-muted">{t('overview.enjoyYourDay')}</p>
+            </div>
           ) : (
-            <ul className="divide-y divide-line" data-due-today="">
-              {stats.dueToday.slice(0, 4).map(row => {
-                const j = row.job
-                const d = parseISO(row.at)
-                const late = stats.overdue.includes(row)
-                return (
-                  <li key={row.key}>
-                    {/* A row of the 2026 look (04): who and the code, the step with its dot, the time. */}
-                    <button
-                      onClick={() => onJobClick(j, row.rev?.id)}
-                      className="w-full text-left flex items-center gap-3 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-1.5 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold text-ink truncate">{row.label}</p>
-                        <p className="text-xs text-ink-muted truncate">
-                          {[j.job_code, j.patsient !== row.label ? j.patsient : null, j.materjal].filter(Boolean).join(' · ')}
-                        </p>
-                      </div>
-                      <span className="flex min-w-0 max-w-[40%] items-center gap-1.5 text-[13px] font-semibold text-ink">
-                        <StageDot hex={stageMap[row.status]?.hex} />
-                        <span className="truncate">{stageMap[row.status]?.label ?? row.status}</span>
-                      </span>
-                      <span className={`w-12 flex-shrink-0 text-right text-sm font-bold tabular-nums ${late ? 'text-late' : 'text-ink'}`}>
-                        {d && isValid(d) ? format(d, 'HH:mm') : '—'}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <>
+              {showingLate && (
+                <p className="type-meta mb-1 flex items-center gap-1 font-semibold text-late" data-due-late-heading>
+                  <AlertTriangle size={12} aria-hidden="true" />{t('overview.noneDueTodayOverdue', { n: stats.overdue.length })}
+                </p>
+              )}
+              <ul className="divide-y divide-line" data-due-today="">
+                {dueRows.slice(0, 5).map(row => {
+                  const j = row.job
+                  const d = parseISO(row.at)
+                  const late = stats.overdue.includes(row)
+                  return (
+                    <li key={row.key}>
+                      {/* A row: who and the code, the step with its dot, the time (a date too, when it is not today). */}
+                      <button
+                        onClick={() => onJobClick(j, row.rev?.id)}
+                        className="w-full text-left flex items-center gap-3 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-1.5 transition-colors"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] font-semibold text-ink truncate">{row.label}</p>
+                          <p className="type-meta font-normal text-ink-muted truncate">
+                            {[j.job_code, j.patsient !== row.label ? j.patsient : null, j.materjal].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        <span className="flex min-w-0 max-w-[40%] items-center gap-1.5 text-[13px] font-semibold text-ink">
+                          <StageDot hex={stageMap[row.status]?.hex} />
+                          <span className="truncate">{stageMap[row.status]?.label ?? row.status}</span>
+                        </span>
+                        <span className={`flex-shrink-0 text-right text-sm font-bold tabular-nums ${showingLate ? 'w-[88px]' : 'w-12'} ${late ? 'text-late' : 'text-ink'}`}>
+                          {d && isValid(d) ? (isSameDay(d, now) ? format(d, 'HH:mm') : format(d, 'dd.MM HH:mm')) : '—'}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {/* Late from earlier days, while today's list is shown: said, not hidden. */}
+              {!showingLate && earlierLate.length > 0 && (
+                <p className="type-meta mt-2 flex items-center gap-1 font-semibold text-late" data-due-earlier-late>
+                  <AlertTriangle size={12} aria-hidden="true" />{t('overview.overdueEarlier', { n: earlierLate.length })}
+                </p>
+              )}
+            </>
           )}
         </Panel>
 
-        <Panel title={t('overviewPage.activity')} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')}>
+        <Panel title={t('overviewPage.activity')} icon={Zap} onMore={linkTo('table')} moreLabel={t('overview.seeAllJobs')} data="activity">
           {activity.length === 0 ? (
-            <p className="text-sm text-ink-muted">{t('overview.noActivity')}</p>
+            <p className="type-sub text-ink-muted">{t('overview.noActivity')}</p>
           ) : (
             <ul className="divide-y divide-line">
               {activity.map(({ id, ts, text, icon: Icon, job }) => {
@@ -359,11 +383,11 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
                       onClick={() => onJobClick(job)}
                       className="w-full text-left flex items-center gap-3 hover:bg-bg-sidebar rounded-lg -mx-1.5 px-1.5 py-2 transition-colors"
                     >
-                      <span className="w-8 h-8 rounded-lg border border-line bg-bg-card flex items-center justify-center flex-shrink-0">
-                        <Icon size={14} className="text-accent" aria-hidden="true" />
+                      <span className="w-8 h-8 rounded-full bg-accent-light flex items-center justify-center flex-shrink-0">
+                        <Icon size={14} className="text-accent-dark" aria-hidden="true" />
                       </span>
-                      <span className="text-sm text-ink truncate flex-1">{text}</span>
-                      <span className="text-xs text-ink-muted flex-shrink-0 tabular-nums">
+                      <span className="text-[14px] text-ink truncate flex-1">{text}</span>
+                      <span className="type-meta text-ink-muted flex-shrink-0 tabular-nums">
                         {d && isValid(d)
                           ? isSameDay(d, now) ? t('overview.todayHHMm', { format, d }) : format(d, 'dd.MM HH:mm')
                           : '—'}
@@ -377,121 +401,33 @@ export function OverviewView({ jobs, searchActive = false, loading, onJobClick, 
         </Panel>
       </div>
 
-      {/* ─── Bottom status bar ────────────────────────────────────────────── */}
-      <div className="card rounded-panel px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-4 divide-x divide-line">
-        <Status
+      {/* ─── The bottom strip (Overview v2, 17) ────────────────────────────── */}
+      <div className="card rounded-panel px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-y-4 md:divide-x md:divide-line" data-overview-strip>
+        <StripPart
           icon={Cpu} label={t('overview.machines')}
           value={machines.length > 0
             ? machines.map(([m, n]) => `${m} (${n})`).join(' · ')
             : t('overview.noMachineAssigned')}
           sub={t('overview.jobsInProgressPerMachine')}
         />
-        <Status
+        <StripPart
           icon={Package} label={t('overview.materials')}
           value={t('overview.materialMaterials', { settings, keysCount: Object.keys(settings.materialPrices).length })}
           sub={t('overview.inThePriceListSettingsPrices')}
         />
-        <Status
+        <StripPart
           icon={Activity} label={t('overview.inProduction')}
           value={t('overview.inProgressJobJobs', { stats, inProduction: stats.inProduction })}
           sub={t('overview.done', { value: stats.total - stats.inProduction })}
-        />
-        <Status
+        >
+          <SplitBar a={stats.inProduction} b={stats.total - stats.inProduction}
+            label={t('overview.inProgressVsDone', { a: stats.inProduction, b: stats.total - stats.inProduction })} />
+        </StripPart>
+        <StripPart
           icon={CalendarCheck} label={t('overview.todaySDueDates')}
           value={t('overview.jobJobs3', { stats, dueTodayCount: stats.dueToday.length })}
           sub={`Wivo v${__APP_VERSION__}`}
         />
-      </div>
-    </div>
-  )
-}
-
-// ─── Small building blocks ─────────────────────────────────────────────────
-/**
- * Overview's KPI: the shared tile (ui/StatTile, the 2026 look), with this
- * page's own lines under the number: the week's change and a warning.
- */
-function Kpi({ label, value, icon, tint, delta, deltaLabel, note, noteDanger, scope, sub }: {
-  label: string
-  value: string
-  icon: LucideIcon
-  /** The icon's colour (a CSS colour); the theme's accent when not given. */
-  tint?: string
-  delta?: number
-  deltaLabel?: string
-  note?: string
-  noteDanger?: boolean
-  /** "kogu aeg", "see kuu"… An unlabelled total is a total nobody can check. */
-  scope?: string
-  /** The denominator. A money figure with nothing to divide by cannot be checked
-   *  against any other screen, which is exactly how "45 285 €" turned into a
-   *  half-hour of trying to reconcile it with Rahandus. */
-  sub?: string
-}) {
-  return (
-    <StatTile icon={icon} label={label} value={value} accent={tint} scope={scope} sub={sub}>
-      {delta !== undefined && deltaLabel && (
-        <p className="flex items-center gap-1 text-[12px]">
-          {delta === 0 ? (
-            <span className="text-ink-muted truncate">{t('overview.noChange')} {deltaLabel}</span>
-          ) : (
-            <>
-              {delta > 0
-                ? <ArrowUp size={11} className="text-ok flex-shrink-0" aria-hidden="true" />
-                : <ArrowDown size={11} className="text-late flex-shrink-0" aria-hidden="true" />}
-              <span className={`font-semibold ${delta > 0 ? 'text-ok' : 'text-late'}`}>
-                {Math.abs(delta)}
-              </span>
-              <span className="text-ink-muted truncate">{deltaLabel}</span>
-            </>
-          )}
-        </p>
-      )}
-      {note && (
-        <p className={`text-[12px] ${noteDanger ? 'text-orange-700 font-medium' : 'text-ink-muted'}`}>
-          {note}
-        </p>
-      )}
-    </StatTile>
-  )
-}
-
-function Panel({ title, children, onMore, moreLabel }: {
-  title: string
-  children: React.ReactNode
-  onMore?: () => void
-  moreLabel?: string
-}) {
-  return (
-    // A card of the 2026 look (04): the title in sentence case, its link on the right.
-    <section className="card rounded-panel px-6 py-5 flex flex-col h-full">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="text-[17px] font-bold text-ink">{title}</h3>
-        {onMore && (
-          <button
-            onClick={onMore}
-            className="flex items-center gap-1 text-[13px] font-semibold text-accent hover:gap-1.5 transition-all"
-          >
-            {moreLabel}
-            <ArrowRight size={13} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-      <div className="flex-1">{children}</div>
-    </section>
-  )
-}
-
-function Status({ icon: Icon, label, value, sub }: {
-  icon: LucideIcon; label: string; value: string; sub: string
-}) {
-  return (
-    <div className="flex items-start gap-2.5 px-1 first:pl-0 min-w-0">
-      <Icon size={16} className="text-ink-faint flex-shrink-0 mt-0.5" />
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-[0.08em]">{label}</p>
-        <p className="text-sm font-semibold text-ink truncate" title={value}>{value}</p>
-        <p className="text-[11px] text-ink-muted truncate">{sub}</p>
       </div>
     </div>
   )

@@ -120,7 +120,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
 
         {(shownDouble.length > 0 || (!focus && shared.length > 0)) && (
           <section className="pb-6">
-            <h2 className="text-lg font-bold text-ink">{t('payRates.checkThese')}</h2>
+            <h2 className="type-card text-ink">{t('payRates.checkThese')}</h2>
             <p className="text-sm text-ink-muted mt-0.5 mb-2">{t('payRates.checkTheseHelp')}</p>
             <div className="rows">
               {shownDouble.map(d => {
@@ -157,7 +157,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
           <section className="py-6">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-ink">{t('payRates.whatEachStepPays')}</h2>
+                <h2 className="type-card text-ink">{t('payRates.whatEachStepPays')}</h2>
                 <p className="text-sm text-ink-muted mt-0.5">{t('payRates.whatEachStepPaysHelp')}</p>
               </div>
               {hidden.length > 0 && (
@@ -248,7 +248,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
         )}
 
         <section className="py-6">
-          <h2 className="text-lg font-bold text-ink">{focus ? t('payRates.ownRatesOf', { name: nameOf(focus) }) : t('payRates.ownRates')}</h2>
+          <h2 className="type-card text-ink">{focus ? t('payRates.ownRatesOf', { name: nameOf(focus) }) : t('payRates.ownRates')}</h2>
           <p className="text-sm text-ink-muted mt-0.5">{t('payRates.ownRatesHelp')}</p>
           <div className="rows mt-2">
             {exceptions.map(r => (
@@ -277,7 +277,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
         </section>
 
         <section className="pt-6">
-          <h2 className="text-lg font-bold text-ink">{t('payRates.howCounted')}</h2>
+          <h2 className="type-card text-ink">{t('payRates.howCounted')}</h2>
           <ol className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-5">
             {[1, 2, 3].map(n => (
               <li key={n} className="flex flex-col gap-1">

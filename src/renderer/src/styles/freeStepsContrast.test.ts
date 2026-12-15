@@ -52,7 +52,7 @@ const PAGE_THEMES = ['contrast', 'foam', 'lagoon']
 // What a card, dialog or toast states in Navy, Foam and Lagoon.
 const SURFACE = blockOf(/:root:is\(\[data-theme='contrast'\], \[data-theme='foam'\], \[data-theme='lagoon'\]\) :is\([^{]*\.wivo-surface\s*\)\s*\{([^}]*)\}/)
 // Wivo (the 2026 look) is the default; the others are colour choices on top of it, and pass the same.
-const THEMES = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy'] as const
+const THEMES = ['wivo', 'glass', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy'] as const
 
 function themeVars(theme: string): Record<string, string> {
   const own = theme === 'hele' ? {} : blockOf(new RegExp(`:root\\[data-theme='${theme}'\\]\\s*\\{([^}]*)\\}`))
@@ -178,6 +178,8 @@ describe('Free steps: the card controls, the job page\'s take card and the hand 
 // ─── The 2026 look (docs/design/2026-look): the shell and the Jobs page ─────
 describe('the 2026 look: sidebar, page header, views, filter chips, job card and column, in every theme', () => {
   const WIVO_SIDEBAR = blockOf(/:root\[data-theme='wivo'\] \.app-sidebar\s*\{([^}]*)\}/)
+  // Glass (Overview v2): Wivo's navy sidebar on its own blue page.
+  const GLASS_SIDEBAR = blockOf(/:root\[data-theme='glass'\] \.app-sidebar\s*\{([^}]*)\}/)
 
   it('Wivo is the design: navy sidebar, aqua chosen item, warm page, the column, white cards, the brief\'s colours', () => {
     const t = theme('wivo')
@@ -201,7 +203,7 @@ describe('the 2026 look: sidebar, page header, views, filter chips, job card and
     it(`${name}: text 4.5:1 and edges 3:1`, () => {
       const t = theme(name)
       // The sidebar: its own tokens in Wivo, its gradient's both ends.
-      const side = name === 'wivo' ? { ...themeVars(name), ...WIVO_SIDEBAR } : themeVars(name)
+      const side = name === 'wivo' ? { ...themeVars(name), ...WIVO_SIDEBAR } : name === 'glass' ? { ...themeVars(name), ...GLASS_SIDEBAR } : themeVars(name)
       const sv = (k: string): RGB => resolve(side, k)
       const sideBgs = [sv('--c-nav-bg'), ...[...(side['--nav-surface'] ?? '').matchAll(/#[0-9a-f]{6}/gi)].map(m => hex(m[0]))]
       const pairs: [string, RGB, RGB, number][] = []

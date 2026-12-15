@@ -92,7 +92,7 @@ export function PayRuleEditor({ profileId, name, rates, stepRates, canEdit, onOp
     <section className="card p-6 flex flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
         <div>
-          <h3 className="text-lg font-bold text-ink">{t('payRules.howPaid', { name })}</h3>
+          <h3 className="type-card text-ink">{t('payRules.howPaid', { name })}</h3>
           <p className="text-sm text-ink-muted mt-0.5">{t('payRules.howPaidHelp')}</p>
         </div>
         {onOpenPayRates && (

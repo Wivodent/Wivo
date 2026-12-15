@@ -60,7 +60,7 @@ export function ConvertToStepDialog({ type, onClose }: { type: WorkType; onClose
         <div className="flex items-start gap-3">
           <Layers size={20} className="mt-0.5 text-accent flex-shrink-0" aria-hidden="true" />
           <div>
-            <h2 id="convert-step-title" className="text-lg font-bold text-ink">{t('convertStep.title', { name: type.nimi })}</h2>
+            <h2 id="convert-step-title" className="type-card text-ink">{t('convertStep.title', { name: type.nimi })}</h2>
             <p className="text-sm text-ink-muted mt-1">{t('convertStep.why')}</p>
           </div>
         </div>

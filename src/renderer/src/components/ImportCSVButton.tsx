@@ -274,7 +274,7 @@ export function ImportCSVButton({ onSuccess }: ImportCSVButtonProps) {
 
       {/* In the top bar, straight on the page (the 2026 look): the page's ink. */}
       {/* One line always; in a narrow window (under 1024 of the app's own pixels) the icon alone, its words kept for screen readers. */}
-      <button type="button" onClick={() => fileRef.current?.click()} className="text-page-ink hover:bg-page-ink/[0.08] font-semibold px-3 h-11 rounded-xl transition-colors flex items-center gap-2 text-sm whitespace-nowrap" title={t('importCSVButton.importCSV')}>
+      <button type="button" onClick={() => fileRef.current?.click()} className="text-page-ink hover:bg-page-ink/[0.08] font-semibold px-3 h-11 rounded-full transition-colors flex items-center gap-2 text-sm whitespace-nowrap" title={t('importCSVButton.importCSV')}>
         <Upload size={14} aria-hidden="true" />
         <span className="max-lg:sr-only">{t('common.importCsv')}</span>
       </button>

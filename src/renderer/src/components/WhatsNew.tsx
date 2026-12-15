@@ -133,7 +133,7 @@ function WhatsNewDialog({ version, onClose }: { version: string; onClose: () => 
               aria-labelledby={`whats-new-v-${n.version}`}
               className={`space-y-3 ${k > 0 ? 'mt-6 border-t border-ink-faint/15 pt-6' : ''}`}
             >
-              <h3 id={`whats-new-v-${n.version}`} className="text-lg font-bold text-ink">
+              <h3 id={`whats-new-v-${n.version}`} className="type-card text-ink">
                 {t('whatsNew.versionHeading', { version: n.version })}
               </h3>
               {blocksOf(n.blocks, `${n.version}-`)}

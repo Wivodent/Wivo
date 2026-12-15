@@ -146,7 +146,7 @@ function SendForm({ invoice, start, myEmail, onSent, onClose }: {
       <div className="card w-full max-w-lg space-y-3 p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-start gap-3">
           <div className="flex-1">
-            <h2 id="send-invoice-h" className="text-lg font-bold text-ink">{t('sendInvoice.title', { number })}</h2>
+            <h2 id="send-invoice-h" className="type-card text-ink">{t('sendInvoice.title', { number })}</h2>
             {/* A draft gets this number when it is sent (sql/150). */}
             {draft && <p className="text-[11px] text-ink-muted">{t('sendInvoice.numberOnSend')}</p>}
           </div>

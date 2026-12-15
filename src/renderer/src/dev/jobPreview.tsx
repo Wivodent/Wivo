@@ -33,7 +33,7 @@ import '../styles/index.css'
 
 installPreviewFetch()
 const q = new URLSearchParams(location.search)
-const THEME_NAMES = ['wivo', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy']
+const THEME_NAMES = ['wivo', 'glass', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy']
 const theme = THEME_NAMES.includes(q.get('theme') ?? '') ? q.get('theme')! : 'hele'
 document.documentElement.dataset.theme = theme
 // The settings store applies its own theme when it loads (stores/useSettings): give it this one.
@@ -70,7 +70,7 @@ const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { P
   import('../components/NewJobWizard/case/CaseListOfferProvider'),
 ])
 const { PhoneFlowPreview, AddJobFlowPreview, PREVIEW_STEP_DUES } = await import('./stepDuePreview')
-const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS }, { useState }, { OverviewView }, { CalendarView }, { CalendarTopControls }] = await Promise.all([
+const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS, manyBoardJobs }, { useState }, { OverviewView }, { CalendarView }, { CalendarTopControls }] = await Promise.all([
   import('../components/Sidebar'), import('../components/TopBar'), import('../components/Board/Board'),
   import('../components/Board/JobsHeader'), import('./previewBoard'), import('react'), import('../components/Overview/OverviewView'),
   import('../components/CalendarView/CalendarView'), import('../components/CalendarView/CalendarTopControls'),
@@ -124,11 +124,14 @@ function JobsPage() {
   const start = q.get('mode')
   const [mode, setMode] = useState<Mode>(start === 'free' || start === 'done' || start === 'table' ? start : 'board')
   const modes: Mode[] = ['board', 'table', 'free', 'done']
+  // &many=150: that many jobs, to measure the board's scrolling (the Glass theme against Wivo).
+  const many = Number(q.get('many') ?? 0)
+  const [jobs] = useState(() => (many > 0 ? manyBoardJobs(many) : BOARD_JOBS))
   return (
     <Shell view="board" primary="job">
       {mode === 'table'
         ? <JobsHeader mode="table" modes={modes} onMode={setMode} />
-        : <Board jobs={BOARD_JOBS} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
+        : <Board jobs={jobs} loading={false} mode={mode} modes={modes} onMode={setMode} onJobClick={() => {}} onStageChange={() => {}} />}
     </Shell>
   )
 }

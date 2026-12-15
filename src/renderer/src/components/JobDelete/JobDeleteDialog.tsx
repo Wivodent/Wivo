@@ -58,7 +58,7 @@ export function JobDeleteDialog({ jobId, jobCode, onConfirm, onClose }: {
     <div role="dialog" aria-modal="true" aria-labelledby="job-delete-h" className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div className="card w-full max-w-md space-y-4 p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-start gap-3">
-          <h2 id="job-delete-h" className="flex-1 text-lg font-bold text-ink">{t('jobDelete.title', { code: expected || '—' })}</h2>
+          <h2 id="job-delete-h" className="flex-1 type-card text-ink">{t('jobDelete.title', { code: expected || '—' })}</h2>
           <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
         </div>
 

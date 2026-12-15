@@ -23,7 +23,7 @@ export function OldJobsReview({ groups, onOpen, onMake, making, onClose }: {
     <div role="dialog" aria-modal="true" aria-labelledby="old-jobs-h" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="card flex max-h-[85vh] w-full max-w-2xl flex-col gap-3 p-5" data-old-jobs-review>
         <div className="flex items-start gap-2">
-          <h2 id="old-jobs-h" className="flex-1 text-lg font-bold text-ink">{t('patients.oldJobsTitle')}</h2>
+          <h2 id="old-jobs-h" className="flex-1 type-card text-ink">{t('patients.oldJobsTitle')}</h2>
           <button type="button" onClick={onClose} aria-label={t('patients.close')} className="rounded-lg p-1.5 text-ink-muted hover:bg-bg-sidebar"><X size={16} aria-hidden="true" /></button>
         </div>
         <p className="text-sm text-ink-muted">{t('patients.oldJobsHelp')}</p>

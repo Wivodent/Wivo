@@ -653,7 +653,7 @@ function Card({ title, action, children, className = '' }: {
   return (
     <section className={`card rounded-panel px-6 py-5 ${className}`}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="text-[17px] font-bold text-ink">{title}</h3>
+        <h3 className="type-card text-ink">{title}</h3>
         {action}
       </div>
       {children}

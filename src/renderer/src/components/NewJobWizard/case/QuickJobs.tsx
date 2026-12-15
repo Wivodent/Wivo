@@ -167,7 +167,7 @@ export function QuickJobsButton({ editor, vertical = true, sheet = false }: { ed
           style={place}>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 id={titleId} className="text-lg font-bold text-ink">{t('quickJob.title')}</h3>
+              <h3 id={titleId} className="type-card text-ink">{t('quickJob.title')}</h3>
               <p className="text-sm text-ink-muted">{t('quickJob.sub')}</p>
             </div>
             <button type="button" onClick={close} aria-label={t('network.close')}

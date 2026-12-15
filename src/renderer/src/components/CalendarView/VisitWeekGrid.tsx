@@ -210,7 +210,7 @@ export function VisitWeekGrid({
     // The 2026 look (05): the week in a white card, its dates in large type.
     <section className="card rounded-panel overflow-hidden">
       <div className="flex items-center justify-between px-5 py-3 border-b border-line">
-        <h2 className="text-[17px] font-bold text-ink" data-week-title={format(weekStart, 'yyyy-MM-dd')}>
+        <h2 className="type-card text-ink" data-week-title={format(weekStart, 'yyyy-MM-dd')}>
           {format(weekStart, t('calendarView.dMMM'), { locale: dateLocale })} – {format(addDays(weekStart, 6), t('calendarView.dMMMYyyy'), { locale: dateLocale })}
         </h2>
         <div className="flex items-center gap-2">

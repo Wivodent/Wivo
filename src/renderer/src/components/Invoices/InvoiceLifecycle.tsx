@@ -94,7 +94,7 @@ export function InvoiceLifecycle({ invoice, all, canWrite, onDeleted, onOpen }: 
         <div role="dialog" aria-modal="true" aria-labelledby="invoice-lifecycle-h" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={() => !busy && setAsking(null)}>
           <div className="card w-full max-w-md space-y-3 p-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-start gap-3">
-              <h2 id="invoice-lifecycle-h" className="flex-1 text-lg font-bold text-ink">
+              <h2 id="invoice-lifecycle-h" className="flex-1 type-card text-ink">
                 {asking === 'delete' ? t('invoices.deleteDraftAsk') : asking === 'cancel'
                   ? t('invoices.cancelInvoiceAsk', { number: invoiceNumberText(invoice.number, draftWord) })
                   : t('invoices.creditNoteAsk', { number: invoiceNumberText(invoice.number, draftWord) })}

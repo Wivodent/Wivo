@@ -61,7 +61,7 @@ export function RevisionBoardCard({
       whileHover={{ y: -2 }}
       transition={{ duration: 0.15 }}
       onClick={onClick}
-      className={`card group cursor-pointer select-none relative p-3.5
+      className={`card rounded-[14px] group cursor-pointer select-none relative p-3.5
         hover:shadow-card-hover transition-all duration-150
         ${isDragging ? 'opacity-50 rotate-1 shadow-panel' : ''}`}
       data-revision-card={revision.id}

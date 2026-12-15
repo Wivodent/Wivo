@@ -143,6 +143,8 @@ function AppContent() {
   // The Jobs page's view (the 2026 look): Board, Free steps or Done live on the
   // board's route; Table keeps its own route ('table'), so old links still work.
   const [jobsMode, setJobsMode] = useState<Exclude<JobsMode, 'table'>>('board')
+  // The board shown for one step (Overview's Production card); none: every step.
+  const [boardStage, setBoardStage] = useState<string | null>(null)
 
   const { data: jobs = [], isLoading } = useJobs()
   const { settings } = useSettings()
@@ -203,9 +205,18 @@ function AppContent() {
     ...(sees('board') ? (['free', 'done'] as const) : []),
   ]
   const pickJobsMode = (mode: JobsMode) => {
+    setBoardStage(null)
     if (mode === 'table') { setView('table'); return }
     setJobsMode(mode); setView('board')
   }
+  // Overview's Production card: a step opens the board filtered to it, the done step the Done view.
+  const openStage = (key: string) => {
+    if (key === doneStageKey) { setBoardStage(null); setJobsMode('done') }
+    else { setBoardStage(key); setJobsMode('board') }
+    setView('board')
+  }
+  // Away from the board, the step filter is let go (Jobs in the menu shows every step).
+  useEffect(() => { if (view !== 'board') setBoardStage(null) }, [view])
   // The page's own primary button in the top bar.
   const topBarPrimary: TopBarPrimary =
     view === 'overview' || view === 'board' || view === 'table' ? 'job'
@@ -613,6 +624,7 @@ function AppContent() {
                 revId ? openEditWithRevision(job, revId) : openEdit(job)}
               onNewJob={canEditJobs ? openNew : undefined}
               onNavigate={setView}
+              onOpenStage={openStage}
             />
           )}
           {view === 'board' && (
@@ -622,6 +634,8 @@ function AppContent() {
               mode={jobsMode}
               modes={jobsModes}
               onMode={pickJobsMode}
+              stageFilter={boardStage}
+              onStageFilter={setBoardStage}
               onJobClick={openEdit}
               onStageChange={canEditJobs ? handleStageChange : undefined}
               onRevisionStageChange={canEditJobs ? handleRevisionStageChange : undefined}

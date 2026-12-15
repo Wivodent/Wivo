@@ -17,10 +17,13 @@ import { ConnectClinic } from './components/Connect/ConnectClinic'
 import { BUILD_HAS_ADDRESS, testCopyProblem } from './lib/supabase'
 import { showConnectScreen } from './lib/connectClinic'
 import { t } from './lib/i18n'
+import { markGlassSupport } from './lib/glassSupport'
 import './styles/index.css'
 
 // Before the app renders, so errors during start-up are kept for a bug report.
 installErrorLog()
+// The Glass theme's surfaces turn near-opaque where blur has no GPU (lib/glassSupport).
+markGlassSupport()
 initSentryRenderer()
 void initSounds()
 installUiSounds()

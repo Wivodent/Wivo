@@ -84,13 +84,13 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
         aria-label={t('topBar.searchPatientsJobs')}
         aria-keyshortcuts="Control+K"
         aria-describedby={notice ? 'topbar-search-notice' : undefined}
-        // A white field of its own on the page (the 2026 look).
-        className="w-full h-11 pl-11 pr-16 text-sm bg-bg-card border border-line rounded-xl text-ink placeholder:text-ink-muted shadow-[0_1px_2px_rgba(27,33,64,0.04)] focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors duration-150"
+        // A white pill of its own on the page with a soft shadow (Overview v2, 12-search).
+        className="w-full h-11 pl-11 pr-16 text-sm bg-bg-card border border-line rounded-full text-ink placeholder:text-ink-muted shadow-[0_6px_18px_-8px_rgba(27,33,64,0.18),0_1px_2px_rgba(27,33,64,0.04)] focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent transition-colors duration-150"
       />
       {(busy || (isFetching && open)) ? (
         <Loader2 size={15} className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-muted animate-spin" aria-hidden="true" />
       ) : !value && (
-        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-bg-card px-1.5 py-0.5 font-sans text-[11px] font-semibold text-ink-muted" aria-hidden="true">
+        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-line bg-bg-sidebar px-2 py-0.5 font-sans text-[11px] font-semibold text-ink-muted" aria-hidden="true">
           {t('topBar.searchShortcut')}
         </kbd>
       )}

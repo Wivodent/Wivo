@@ -533,7 +533,7 @@ function Frame({ children, onBack, backLabel, title, sub, actions }: {
           <ArrowLeft size={15} /> {backLabel ?? t('plan.backToPlan')}
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-page-ink">{title}</h2>
+          <h2 className="type-card text-page-ink">{title}</h2>
           {sub && <p className="text-xs text-page-muted">{sub}</p>}
         </div>
         {actions}

@@ -42,7 +42,7 @@ export function MergedValmisCard({ job, onClick }: MergedValmisCardProps) {
   return (
     <div
       onClick={onClick}
-      className={`card cursor-pointer hover:shadow-card-hover transition-all duration-150
+      className={`card rounded-[14px] cursor-pointer hover:shadow-card-hover transition-all duration-150
         overflow-hidden border-l-[3px] col-span-2`}
       style={{ borderLeftColor: typeHex }}
     >

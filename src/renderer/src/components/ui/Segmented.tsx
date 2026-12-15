@@ -13,7 +13,7 @@ export interface SegmentedItem<K extends string> {
   data?: string
 }
 
-export function Segmented<K extends string>({ items, value, onChange, label, countTone = 'plain' }: {
+export function Segmented<K extends string>({ items, value, onChange, label, countTone = 'plain', size = 'md' }: {
   items: readonly SegmentedItem<K>[]
   value: K
   onChange: (key: K) => void
@@ -21,9 +21,11 @@ export function Segmented<K extends string>({ items, value, onChange, label, cou
   label: string
   /** 'hand': the count in the free-step chip's colours. */
   countTone?: 'plain' | 'hand'
+  /** 'sm': a card's own control (Overview's Today's plan). */
+  size?: 'sm' | 'md'
 }): ReactNode {
   return (
-    <div role="group" aria-label={label} className="segmented">
+    <div role="group" aria-label={label} className={size === 'sm' ? 'segmented segmented-sm' : 'segmented'}>
       {items.map(item => {
         const on = item.key === value
         return (

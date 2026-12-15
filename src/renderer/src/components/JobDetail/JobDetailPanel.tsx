@@ -1560,7 +1560,7 @@ export function JobDetailPanel({ job, onClose, onSave, onCreateCopy, onDelete, s
             </div>
 
             {/* ── The work: Add Job's case editor ── */}
-            <h3 className="text-lg font-bold text-page-ink">{t('jobEdit.workTitle')}</h3>
+            <h3 className="type-card text-page-ink">{t('jobEdit.workTitle')}</h3>
             {/* A bar an older build left wrong (docs/PLAN-FRAMEWORK.md §9.3): shown, mended only by Fix the bar. */}
             {job && !copying && <OldBuildNotice kase={kase} onFix={() => setCase(k => settleFrameworks(k))} />}
             {/* Items carrying the framework option (docs/PLAN-FRAMEWORK.md §10): proposed here, saved only with Save. */}

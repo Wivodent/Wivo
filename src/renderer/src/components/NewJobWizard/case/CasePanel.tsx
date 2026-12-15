@@ -122,7 +122,7 @@ function SelectionPanel({ editor, narrow }: {
   if (sel.length === 0) {
     return (
       <div className="card p-5 flex flex-col gap-3">
-        <h3 className="text-lg font-bold text-ink">{t('caseEditor.startTitle')}</h3>
+        <h3 className="type-card text-ink">{t('caseEditor.startTitle')}</h3>
         <p className="text-base text-ink-muted">{t('caseEditor.startHelp')}</p>
         <ul className="text-base text-ink-soft list-disc pl-5 space-y-1">
           <li>{t('caseEditor.tipClick')}</li>
@@ -137,7 +137,7 @@ function SelectionPanel({ editor, narrow }: {
   return (
     <div className="card p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-lg font-bold text-ink">{t('caseChart.teethHeading', { teeth: teethLabel(sel) })}</h3>
+        <h3 className="type-card text-ink">{t('caseChart.teethHeading', { teeth: teethLabel(sel) })}</h3>
         <button type="button" onClick={() => editor.clearSelection()} className={`min-h-[36px] px-2 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}
           aria-label={t('caseEditor.clearSelection')} title={t('caseEditor.clearSelection')}>
           <X size={18} />
@@ -195,7 +195,7 @@ function BrushPanel({ editor, catalog, types, category, part }: {
     <div className="card p-5 flex flex-col gap-4" data-panel-part={part}>
       <div className="flex items-center gap-2">
         <span className="w-9 h-9 rounded-xl bg-accent text-white flex items-center justify-center"><WivoIcon name={RESTORATION_ICON[r]} size={22} /></span>
-        <h3 className="text-lg font-bold text-ink">{t('caseEditor.brushTitle', { brush: brushLabel(category) })}</h3>
+        <h3 className="type-card text-ink">{t('caseEditor.brushTitle', { brush: brushLabel(category) })}</h3>
       </div>
       {what && <>
       <p className="text-base text-ink-muted">{t(BRUSH_HELP[category])}</p>
@@ -340,7 +340,7 @@ function ItemEditor({ editor, item, catalog, types, color, jobFinish, part }: {
           <div className="min-w-0">
             <p className="text-sm font-semibold text-ink-muted">{t('caseEditor.editing')}</p>
             {/* Wraps whole: the teeth ("12–21") never split. */}
-            <h3 className="text-lg font-bold text-ink break-words">{restorationLabel(r)} · <span className="whitespace-nowrap">{teethLabel(teethOf(item)) || '—'}</span></h3>
+            <h3 className="type-card text-ink break-words">{restorationLabel(r)} · <span className="whitespace-nowrap">{teethLabel(teethOf(item)) || '—'}</span></h3>
           </div>
         </div>
         {/* Done editing lets go of its teeth too: a selected tooth of the item would open it again. Once: on the What half. */}

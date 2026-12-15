@@ -45,7 +45,7 @@ export function SectionCard({
             </span>
           )}
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-ink leading-tight">{title}</h2>
+            <h2 className="type-card text-ink leading-tight">{title}</h2>
             {subtitle && <p className="text-sm text-ink-muted mt-0.5">{subtitle}</p>}
           </div>
           {info && <InfoButton label={infoLabel ?? title} text={info} />}

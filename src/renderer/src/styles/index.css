@@ -4,7 +4,7 @@
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-weight: 300 700;
+  font-weight: 300 900;
   font-display: swap;
   src: url('../assets/fonts/inter-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
@@ -12,7 +12,7 @@
 @font-face {
   font-family: 'Inter';
   font-style: normal;
-  font-weight: 300 700;
+  font-weight: 300 900;
   font-display: swap;
   src: url('../assets/fonts/inter-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
@@ -115,6 +115,8 @@
   --c-hand-ink: 154 82 0;        /* #9a5200: 5.4:1 on the fill */
   /* A job's progress bar: 3:1 on its track in every theme. */
   --c-progress: var(--c-accent-dark);
+  /* A page title's accent bar (Overview v2): decoration, beside the title. */
+  --c-title-bar: var(--c-accent);
 }
 
 /* Wivo (the 2026 look, Kevin 2026-12-14): the app's own colours, everyone's
@@ -168,6 +170,7 @@
   --c-seg-ink: 255 255 255;
   --c-badge: 31 163 168;         /* #1fa3a8; navy on it 5.1:1 (white would be 3.1:1) */
   --c-badge-ink: 27 33 64;
+  --c-title-bar: 31 163 168;
 }
 
 /* Wivo's sidebar: navy, white text, the chosen item aqua with navy text. */
@@ -188,6 +191,100 @@
   --c-nav-active: 131 206 208;   /* #83ced0 */
   --c-nav-active-ink: 27 33 64;  /* 8.8:1 on it */
   --nav-surface: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+}
+
+/* ─── Glass (Overview v2, Kevin 2026-12-15) ─────────────────────────────────
+   Wivo's design on a soft wavy light-blue background (assets/illustrations/
+   glass-bg.webp on one fixed layer, .app-surface::before below), with the
+   large surfaces frosted: KPI tiles, cards and panels, board columns, the top
+   bar. Small repeated things (job cards, table rows, chips, list rows) are
+   near-opaque white without blur, so a busy board stays calm and fast. The
+   sidebar stays navy. Not the default.
+   The text tokens are darker than Wivo's: they must hold 4.5:1 on a glass
+   surface over the background's darkest blue (#7cc3e2, the image blurred),
+   and the page's muted text straight on it (styles/glassContrast.test.ts).
+   Without backdrop-filter, with the GPU off (data-glass='solid', main.tsx)
+   or with reduced transparency, the surfaces turn near-opaque instead. */
+:root[data-theme='glass'] {
+  --c-accent: 22 104 108;        /* #16686c: 5.1:1 on glass over the darkest blue */
+  --c-accent-hover: 18 88 92;
+  --c-accent-light: 227 241 241;
+  --c-accent-dark: 20 95 99;
+  --c-on-accent: 255 255 255;
+
+  --c-bg: 240 246 251;           /* #f0f6fb: the page where a surface needs it (the wave's light end) */
+  --c-bg-card: 255 255 255;
+  --c-bg-sidebar: 238 244 250;   /* inset surfaces inside a card */
+
+  --c-ink: 27 33 64;             /* #1b2140 */
+  --c-ink-soft: 40 47 78;
+  --c-ink-muted: 80 88 108;      /* #50586c */
+  --c-ink-faint: 88 96 116;      /* #586074: text too, so 4.5:1 on glass */
+
+  --c-nav: 27 33 64;
+  --c-nav-muted: 80 88 108;
+  --c-nav-bg: 240 246 251;
+
+  --c-chrome: 240 246 251;
+  --c-chrome-text: 27 33 64;
+  --c-chrome-muted: 80 88 108;
+  --c-chrome-faint: 88 96 116;
+
+  --c-chip-plate: 30 36 82;
+
+  --c-page-ink: 27 33 64;
+  --c-page-ink-muted: 52 60 84;  /* #343c54: 5.6:1 on the darkest blue, straight on the page */
+  --c-page-line: 214 226 238;
+  --c-warm: 255 255 255;
+  --c-heading: 27 33 64;
+
+  /* The background's colours, for what reads --app-bg (and the contrast test);
+     the image itself is on .app-surface::before. */
+  --app-bg: linear-gradient(160deg, #f3f8fc 0%, #d9edf8 45%, #7cc3e2 100%);
+  --card-blur: none;
+
+  --c-ok-ink: 3 105 75;          /* #03694b: 5.2:1 on glass over the darkest blue */
+  --c-late-ink: 178 40 40;       /* #b22828: 5.1:1 on glass over the darkest blue */
+  --c-progress: 22 104 108;
+  --c-column: 236 243 249;
+  --c-line: 222 231 240;
+  --c-control-edge: 88 100 120;  /* #586478: 3:1 on the darkest blue */
+  --c-seg: 30 36 82;
+  --c-seg-ink: 255 255 255;
+  --c-badge: 31 163 168;
+  --c-badge-ink: 27 33 64;
+  --c-title-bar: 31 163 168;
+
+  /* The frosted surface (large) and the near-opaque one (small, repeated). */
+  --glass-fill: rgb(255 255 255 / 0.64);
+  --glass-blur: blur(20px) saturate(1.4);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-shadow: 0 10px 30px -12px rgba(23, 60, 104, 0.22), 0 1px 2px rgba(23, 60, 104, 0.06);
+  --glass-solid: rgb(255 255 255 / 0.94);
+}
+:root[data-theme='glass'] .btn-on-page {
+  background-color: var(--glass-solid);
+  border-color: rgb(var(--c-control-edge));
+}
+:root[data-theme='glass'] .btn-on-page:hover {
+  background-color: rgb(var(--c-bg-card));
+}
+:root[data-theme='glass'] .app-sidebar {
+  --c-nav: 255 255 255;
+  --c-nav-muted: 158 164 204;    /* #9ea4cc on the solid navy */
+  --c-nav-bg: 30 36 82;
+  --c-nav-active: 131 206 208;
+  --c-nav-active-ink: 27 33 64;
+  --nav-surface: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+}
+
+/* No blur to be had: the surfaces near-opaque instead of unreadable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-theme='glass'] { --glass-fill: rgb(255 255 255 / 0.9); --glass-blur: none; }
+}
+:root[data-theme='glass'][data-glass='solid'] { --glass-fill: rgb(255 255 255 / 0.9); --glass-blur: none; }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-theme='glass'] { --glass-fill: rgb(255 255 255 / 0.9); --glass-blur: none; }
 }
 
 /* Navy Cloud — navy gradient deepening toward the bottom-right, cloudy light
@@ -661,22 +758,22 @@
    pale backgrounds (orange-600 on orange-50 is 3.4:1). In Light and Contrast
    they take the darker shade: same hue, readable. Not in the two navy themes,
    whose dark cards need the light shades. */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-orange-400, .text-orange-500, .text-orange-600) { color: #9a3412; }  /* 7.3:1 on white, 6.6:1 on orange-50 */
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-amber-400, .text-amber-500, .text-amber-600) { color: #92400e; }  /* 7.1:1 */
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-yellow-500, .text-yellow-600, .text-yellow-700) { color: #854d0e; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-emerald-500, .text-emerald-600) { color: #047857; }  /* 5.5:1, 5.3:1 on emerald-50 */
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-green-500, .text-green-600) { color: #15803d; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-red-400, .text-red-500, .text-red-600) { color: #b91c1c; }  /* 6.5:1, 5.9:1 on red-100 */
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-sky-500, .text-sky-600) { color: #0369a1; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-blue-500, .text-blue-600) { color: #1d4ed8; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-teal-500, .text-teal-600) { color: #0f766e; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-cyan-500, .text-cyan-600) { color: #0e7490; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-indigo-500, .text-indigo-600, .text-violet-500, .text-violet-600, .text-purple-500, .text-purple-600) { color: #4338ca; }
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon'], [data-theme='oma'], :not([data-theme])) :is(.text-gray-400, .text-slate-400, .text-zinc-400) { color: #626980; }
 /* The accent on its own pale tint (badges "bg-accent/10 text-accent", info
    banners): Light's teal is 2.4:1 there, so the dark accent (5.3:1). */
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
-:root:is([data-theme='wivo'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']):is(.text-accent, :has(> .text-accent)),
+:root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='hele'], [data-theme='oma'], :not([data-theme])) :is([class*='bg-accent/'], [class*='bg-accent-light']) .text-accent {
   color: rgb(var(--c-accent-dark));
 }
 
@@ -696,11 +793,72 @@
 /* Present mode's rules: as before H in Light and the older themes; the theme's line in Navy, Foam and Lagoon. */
 :root .border-page-rule { border-color: rgb(var(--c-page-ink-muted) / 0.3); }
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) .border-page-rule { border-color: rgb(var(--c-page-line) / 0.6); }
+/* A page title's bar on the dark page of Navy, Foam and Lagoon: the theme's highlight. */
+:root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) { --c-title-bar: var(--t-hl); }
 /* What the patient reads in a card (option headings): the theme's bg in Navy, Foam and Lagoon. */
 :root:is([data-theme='contrast'], [data-theme='foam'], [data-theme='lagoon']) { --c-heading: var(--t-bg); }  /* :root: above the bg-bg-card utility */
 
 @tailwind base;
 @tailwind components;
+
+/* ─── Glass: the surfaces (see the Glass tokens above) ─────────────────────
+   Here, between the components and the utilities, and through :where(): a
+   rule beats .card (a component) and loses to a utility the element carries
+   itself (a tinted card stays tinted). The background is one fixed layer
+   behind the app, its own compositor layer, so scrolling never repaints it. */
+:root[data-theme='glass'] .app-surface {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+:root[data-theme='glass'] .app-surface::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('../assets/illustrations/glass-bg.webp') center / cover no-repeat, var(--app-bg);
+  will-change: transform;
+}
+/* Large surfaces: frosted glass. */
+:where(:root[data-theme='glass']) :is(.card, .settings-cards > section, [data-top-bar]) {
+  background-color: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+/* The columns carry their own colour as a utility (bg-column): stronger. */
+:root[data-theme='glass'] .board-col {
+  background-color: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+/* The top bar: a frosted strip with a hairline under it. */
+:where(:root[data-theme='glass']) [data-top-bar] {
+  border-width: 0 0 1px;
+  border-style: solid;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.4);
+}
+/* Small repeated things, and anything inside a surface: near-opaque white,
+   no blur (one blur layer per surface, never one per card or row). */
+:where(:root[data-theme='glass'] :is(.card, .settings-cards > section, .board-col, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .job-page, .wizard-page, .plan-page)) .card {
+  background-color: var(--glass-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: rgb(var(--c-line));
+  box-shadow: 0 1px 2px rgba(23, 60, 104, 0.06), 0 2px 6px rgba(23, 60, 104, 0.05);
+}
+:where(:root[data-theme='glass'] :is(.card, .settings-cards > section)) :is(.tbl-row, tbody > tr, .rows > *) {
+  background-color: var(--glass-solid);
+}
+/* (0,1,0: a hovered or pressed chip keeps its own fill.) */
+:where(:root[data-theme='glass']) .chip-filter {
+  background-color: var(--glass-solid);
+}
+
 @tailwind utilities;
 
 @layer base {
@@ -788,7 +946,75 @@
     background-attachment: fixed;
   }
 
-  /* A card (2026 look): white, a hairline, a soft shadow, radius 16. */
+  /* The type scale (Overview v2, Kevin 2026-12-15): one scale in every
+     theme. Headings strong (heavier and larger), secondary text lighter and
+     smaller. Colours are not part of it: a heading on the page takes the
+     page's ink, one in a card the card's.
+       type-page   a page's title                     34 / 800
+       type-card   a card's, a dialog's, a column's   19 / 750
+       type-kpi    a big number (tabular figures)     34 / 800
+       type-label  a tile's or a row's title          14 / 600
+       type-sub    secondary text under it            12.5 / 400
+       type-meta   chips, times, axis labels          11.5 / 500 */
+  .type-page {
+    font-size: 34px;
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.022em;
+  }
+  .type-card {
+    font-size: 19px;
+    line-height: 1.3;
+    font-weight: 750;
+    letter-spacing: -0.012em;
+  }
+  .type-kpi {
+    font-size: 34px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .type-label {
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 600;
+  }
+  .type-sub {
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 400;
+  }
+  .type-meta {
+    font-size: 11.5px;
+    line-height: 1.3;
+    font-weight: 500;
+  }
+
+  /* Overview v2's KPI tile: its small picture only where the tile has room
+     for it (the title and the number keep clear of it); the number a little
+     smaller in a narrow tile. */
+  .kpi-tile { container-type: inline-size; }
+  .kpi-tile .kpi-number { font-size: clamp(26px, 8cqw, 34px); }
+  .kpi-tile .kpi-visual { display: none; }
+  @container (min-width: 340px) {
+    .kpi-tile .kpi-visual { display: block; }
+    .kpi-tile .kpi-beside { padding-right: 96px; }
+  }
+
+  /* A smaller segmented control (Today's plan: Day, Week, Month). */
+  .segmented.segmented-sm > button {
+    min-height: 34px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+
+  /* A page title's accent bar (Overview v2, 11): a short teal rule on its left. */
+  .page-title-bar {
+    background: linear-gradient(180deg, rgb(var(--c-title-bar)) 0%, rgb(var(--c-title-bar) / 0.45) 100%);
+  }
+
+  /* A card (2026 look; Overview v2): white, a hairline, a soft shadow, radius 20. */
   .card {
     @apply bg-bg-card rounded-card shadow-card;
     border: 1px solid rgb(var(--c-line));
@@ -798,6 +1024,7 @@
   .nav-surface {
     background: var(--nav-surface);
   }
+
 
   /* A sidebar item: the nav colour; chosen, the nav-active fill. */
   .nav-item {
@@ -913,12 +1140,13 @@
   /* A segmented control (Payroll's tabs): a solid track, the chosen part
      filled. Theme tokens only, so it reads in every theme: Light 5.8:1 for
      the chosen part, Contrast navy on white. */
+  /* Overview v2 (14): a pill, the chosen part a navy pill (the theme's seg). */
   .segmented {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 4px;
     padding: 4px;
-    border-radius: 14px;
+    border-radius: 9999px;
     background: rgb(var(--c-bg-card));
     border: 1px solid rgb(var(--c-control-edge) / 0.5);
     box-shadow: 0 1px 2px rgba(27, 33, 64, 0.04);
@@ -929,7 +1157,7 @@
     gap: 8px;
     min-height: 40px;
     padding: 0 18px;
-    border-radius: 10px;
+    border-radius: 9999px;
     font-size: 14px;
     font-weight: 600;
     color: rgb(var(--c-ink-soft));
@@ -1052,10 +1280,10 @@
   .settings-cards > section > h3:first-child,
   .settings-cards > section > div:first-child > h3,
   .settings-title {
-    @apply text-lg font-bold text-ink leading-snug;
+    @apply type-card text-ink;
   }
   .settings-help {
-    @apply text-sm text-ink-muted leading-relaxed mt-1 mb-4 max-w-2xl;
+    @apply text-[13px] text-ink-muted leading-relaxed mt-1 mb-4 max-w-2xl;
   }
   /* A list of rows inside a card: thin dividers, no boxes. */
   .rows > * + * {

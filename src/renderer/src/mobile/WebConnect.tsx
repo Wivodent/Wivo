@@ -63,7 +63,7 @@ export function WebConnect({ refused = null }: { refused?: ConnectRefusal | null
       <div className="bg-bg-card rounded-2xl shadow-panel p-6 w-full max-w-sm space-y-5">
         <div className="text-center space-y-2">
           <img src={wivoLogo} alt="Wivo" className="w-14 h-14 rounded-xl mx-auto" />
-          <h1 className="text-lg font-bold text-ink">{t('connect.title')}</h1>
+          <h1 className="type-card text-ink">{t('connect.title')}</h1>
           <p className="text-sm text-ink-muted">{ok ? t('connect.confirmIntro') : t('connect.webIntro')}</p>
         </div>
         {ok ? (

@@ -136,7 +136,7 @@ export const text = (n: AppNotification, stageLabel: (key: string) => string): s
 export const BELL_TONE = {
   nav: 'text-nav hover:text-nav border border-nav/20',
   // The desktop top bar since the 2026 look: straight on the page.
-  page: 'text-page-ink hover:bg-page-ink/[0.08] h-11 w-11 justify-center rounded-xl',
+  page: 'text-page-ink hover:bg-page-ink/[0.08] h-11 w-11 justify-center rounded-full',
   chrome: 'text-chrome-text hover:text-chrome-text border border-chrome-faint/40',
 } as const
 
@@ -157,12 +157,18 @@ export function NotificationBell({ onOpen, tone }: {
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-label={t('notifications.notifications')}
-        title={t('notifications.notifications')}
+      <button type="button" onClick={() => setOpen(o => !o)}
+        aria-label={unread > 0 ? t('notifications.withUnread', { n: unread }) : t('notifications.notifications')}
+        title={unread > 0 ? t('notifications.withUnread', { n: unread }) : t('notifications.notifications')}
         className={`relative btn-ghost hover:bg-transparent px-2 ${BELL_TONE[tone]}`}>
         <Bell size={tone === 'page' ? 19 : 14} />
-        {unread > 0 && (
-          <span className={`absolute count-badge text-[10px] min-w-[16px] h-[16px] px-1 ${tone === 'page' ? 'top-1.5 right-1.5' : '-top-1 -right-1'}`}>
+        {/* On the desktop top bar a red dot (Overview v2, 13; the count is in its name);
+            in the phone's header the count. */}
+        {unread > 0 && tone === 'page' && (
+          <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-late ring-2 ring-bg" aria-hidden="true" data-bell-dot />
+        )}
+        {unread > 0 && tone !== 'page' && (
+          <span className="absolute count-badge text-[10px] min-w-[16px] h-[16px] px-1 -top-1 -right-1">
             {unread > 99 ? '99+' : unread}
           </span>
         )}

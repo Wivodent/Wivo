@@ -33,9 +33,10 @@ interface TopBarProps {
 }
 
 /**
- * The top bar (the 2026 look, docs/design/2026-look): straight on the page,
- * the search (Ctrl K), then on the right the page's own primary button, the
- * bell and the person's initials. On-background colours, so it reads on every
+ * The top bar (the 2026 look, docs/design/2026-look; Overview v2, 13): straight
+ * on the page, the search pill (Ctrl K), then on the right Import CSV as a
+ * text button, the page's own primary button as a fully rounded pill, the
+ * bell (a red dot when something is unread) and the person's initials. On-background colours, so it reads on every
  * theme's page; the search field is a white surface of its own.
  */
 export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit, onNewPatient, onNewInvoice, onAddStock, onImportDone, onOpenNotification, primary = 'job' }: TopBarProps) {
@@ -54,31 +55,31 @@ export function TopBar({ search, onSearchChange, onOpenJob, onNewJob, onNewVisit
       <div className="flex flex-shrink-0 items-center gap-2.5 ml-auto">
         {showJob && <ImportCSVButton onSuccess={onImportDone} />}
         {showVisit && (
-          <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap">
+          <button type="button" onClick={onNewVisit} className="btn-page-primary h-11 px-5 rounded-full whitespace-nowrap">
             <Plus size={16} aria-hidden="true" />
             {t('topBar.newVisit')}
           </button>
         )}
         {showPatient && (
-          <button type="button" onClick={onNewPatient} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-new-patient>
+          <button type="button" onClick={onNewPatient} className="btn-page-primary h-11 px-5 rounded-full whitespace-nowrap" data-new-patient>
             <Plus size={16} aria-hidden="true" />
             {t('patients.newPatient')}
           </button>
         )}
         {showInvoice && (
-          <button type="button" onClick={onNewInvoice} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-new-invoice>
+          <button type="button" onClick={onNewInvoice} className="btn-page-primary h-11 px-5 rounded-full whitespace-nowrap" data-new-invoice>
             <Plus size={16} aria-hidden="true" />
             {t('invoices.newInvoice')}
           </button>
         )}
         {showStock && (
-          <button type="button" onClick={onAddStock} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap" data-add-stock>
+          <button type="button" onClick={onAddStock} className="btn-page-primary h-11 px-5 rounded-full whitespace-nowrap" data-add-stock>
             <Plus size={16} aria-hidden="true" />
             {t('stock.addGoods')}
           </button>
         )}
         {showJob && (
-          <button type="button" onClick={onNewJob} className="btn-page-primary h-11 px-5 rounded-xl whitespace-nowrap">
+          <button type="button" onClick={onNewJob} className="btn-page-primary h-11 px-5 rounded-full whitespace-nowrap">
             <Plus size={16} aria-hidden="true" />
             {t('topBar.newJob')}
           </button>

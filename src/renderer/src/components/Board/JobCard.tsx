@@ -88,7 +88,7 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
       exit={{ opacity: 0, scale: 0.95 }}
       whileHover={{ y: -2 }}
       transition={{ duration: 0.15 }}
-      className={`card group cursor-pointer select-none relative p-3.5 hover:shadow-card-hover transition-all duration-150 ${
+      className={`card rounded-[14px] group cursor-pointer select-none relative p-3.5 hover:shadow-card-hover transition-all duration-150 ${
         isDragging ? 'opacity-50 rotate-1 shadow-panel' : ''
       }`}
       onClick={() => onClick(job)}

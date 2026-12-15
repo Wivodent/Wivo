@@ -873,7 +873,7 @@ function WorkTypePriceCard({ type, onPatch, focused = false }: {
               : <WorkTypeArt type={type} size={36} />}
           </button>
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-ink truncate" title={type.nimi}>{type.nimi}</h3>
+            <h3 className="type-card text-ink truncate" title={type.nimi}>{type.nimi}</h3>
             {type.hind == null
               ? <p className="text-sm font-semibold text-amber-600">{t('settingsPage.priceNotSet')}</p>
               : <p className="text-sm font-semibold text-accent tabular-nums">{type.hind.toFixed(2)} {unit}</p>}
@@ -1489,7 +1489,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             >
               <ChevronLeft size={18} /> {t('settingsPage.settings')}
             </button>
-            <h1 className="text-[32px] font-extrabold leading-tight tracking-tight text-page-ink">{groupLabel(activeGroup)}</h1>
+            <h1 className="type-page text-page-ink">{groupLabel(activeGroup)}</h1>
           </div>
         )}
 
@@ -1635,7 +1635,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section className="2xl:col-span-2">
             <div className="flex items-center gap-2 mb-1">
               <Euro size={16} className="text-accent" />
-              <h3 className="text-lg font-bold text-ink">{t('settingsHome.taxes')}</h3>
+              <h3 className="type-card text-ink">{t('settingsHome.taxes')}</h3>
               <InfoButton label={t('settingsHome.taxes')} text={t('settingsHome.countryInfo')} />
             </div>
             <p className="text-base text-ink-muted mb-4">
@@ -1775,8 +1775,8 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            {/* The 2026 look (Wivo) first, then Navy, Foam, Lagoon and Light as colours on top of it; a pick applies at once. */}
-            <div className="grid grid-cols-2 gap-3 max-w-4xl sm:grid-cols-5" data-theme-main>
+            {/* The 2026 look (Wivo) first, then Navy, Glass, Foam, Lagoon and Light as colours on top of it; a pick applies at once. */}
+            <div className="grid grid-cols-2 gap-3 max-w-5xl sm:grid-cols-3 xl:grid-cols-6" data-theme-main>
               {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
@@ -1951,7 +1951,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               in the side menu (audit log, database, partnerships). */}
           {activeGroup === 'kliinik' && (['partnerlused', 'auditilogi', 'andmebaas'] as GroupKey[]).some(groupAllowed) && (
             <section>
-              <h3 className="text-lg font-bold text-ink">{t('settingsHome.advanced')}</h3>
+              <h3 className="type-card text-ink">{t('settingsHome.advanced')}</h3>
               <p className="text-sm text-ink-muted mb-3">{t('settingsHome.advancedSub')}</p>
               <div className="flex flex-wrap gap-2">
                 {(['partnerlused', 'auditilogi', 'andmebaas'] as GroupKey[]).filter(groupAllowed).map(k => (
@@ -2297,7 +2297,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               {/* Two groups, because this tab holds two kinds of number: what the
                   client pays, and what the work costs us. */}
               <div>
-                <h2 className="text-lg font-bold text-page-ink mb-1">{t('settingsPage.clientPrices')}</h2>
+                <h2 className="type-card text-page-ink mb-1">{t('settingsPage.clientPrices')}</h2>
                 <p className="text-sm text-page-muted mb-3 max-w-2xl leading-relaxed">
                   {t('settingsPage.whatTheClientPaysTheWork')}
                 </p>
@@ -2454,7 +2454,7 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
               </div>
 
               <div>
-                <h2 className="text-lg font-bold text-page-ink mb-1">{t('settingsPage.clinicCosts')}</h2>
+                <h2 className="type-card text-page-ink mb-1">{t('settingsPage.clinicCosts')}</h2>
                 <p className="text-sm text-page-muted mb-3 max-w-2xl leading-relaxed">
                   {t('settingsPage.whatTheWorkCostsUsNone')}
                 </p>

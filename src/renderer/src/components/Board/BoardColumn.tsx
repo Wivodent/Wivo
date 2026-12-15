@@ -255,7 +255,7 @@ export function BoardColumn({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={`board-col-zone flex-1 min-h-[200px] rounded-card transition-colors duration-150
-          ${wide ? 'flex flex-col' : 'flex flex-col gap-2.5'}
+          ${wide ? 'flex flex-col' : full ? 'grid gap-2.5 content-start grid-cols-[repeat(auto-fill,minmax(236px,1fr))]' : 'flex flex-col gap-2.5'}
           ${closed ? 'cursor-not-allowed' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : ''}`}
       >
         {closed && (

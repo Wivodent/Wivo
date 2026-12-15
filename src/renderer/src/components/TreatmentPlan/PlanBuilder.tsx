@@ -585,7 +585,7 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           <ArrowLeft size={15} /> {patient.nimi}
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold text-page-ink">{t('plan.title')}</h2>
+          <h2 className="type-card text-page-ink">{t('plan.title')}</h2>
           <p className="text-xs text-page-muted">
             {[doctorName ? withDoctorTitle(doctorName, n => t('plan.byDoctor', { doctor: n })) : null, day(localDay(now)), t('plan.version', { n: draft.version }), STATUS_LABEL(draft.status)].filter(Boolean).join(' · ')}
           </p>

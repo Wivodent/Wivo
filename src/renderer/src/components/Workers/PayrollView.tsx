@@ -856,7 +856,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                 <div className={`grid grid-cols-1 gap-5 items-start ${estimate ? 'xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : ''}`}>
                   <div className="space-y-5 min-w-0">
                     <section className="card p-5 flex flex-col gap-3">
-                      <h3 className="text-lg font-bold text-ink">{t('workers.notPaidYet')}</h3>
+                      <h3 className="type-card text-ink">{t('workers.notPaidYet')}</h3>
                       {lines.length === 0 ? (
                         <p className="text-sm text-ink-muted">
                           {workerRates.length === 0 ? t('workers.addAPayRuleToStart') : t('workers.noUnpaidWorkInThisPeriod')}

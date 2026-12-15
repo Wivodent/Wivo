@@ -169,7 +169,7 @@ export function OrdersView({ focus, onOpenJob }: { focus?: OrdersFocus; onOpenJo
         <div className="space-y-5">
           {requests.length > 0 && (
             <section ref={requestsRef} className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-ink">{t('orders.requests')}
+              <h2 className="flex items-center gap-2 type-card text-ink">{t('orders.requests')}
                 <InfoButton label={t('orders.requests')} text={t('orders.requestsInfo')} /></h2>
               {requests.map(c => <RequestCard key={c.id} client={c} canDecide={isOwner} />)}
             </section>
@@ -221,7 +221,7 @@ function NetworkCard({ row }: { row: SettingsRow | null }) {
   const configured = networkConfigured(row)
   return (
     <section className="card space-y-3 p-4" data-testid="network-card">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+      <h2 className="flex items-center gap-2 type-card text-ink">
         <Globe2 size={20} className="text-accent" aria-hidden="true" /> {t('orders.setupTitle')}
         <InfoButton label={t('orders.setupTitle')} text={t('orders.titleInfo')} />
       </h2>
@@ -418,7 +418,7 @@ function ConnectedClients({ clients, ordersPerClient, canChange }: { clients: Ne
   return (
     <section className="card space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-ink">{t('orders.connectedTitle')}</h2>
+        <h2 className="type-card text-ink">{t('orders.connectedTitle')}</h2>
         <button type="button" className="text-sm font-semibold text-accent hover:underline" onClick={() => setAll(a => !a)} aria-expanded={all}>
           {all ? t('orders.showFewer') : t('orders.allN', { n: clients.length })}
         </button>
