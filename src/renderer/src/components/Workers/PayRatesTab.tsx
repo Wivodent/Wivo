@@ -12,6 +12,10 @@
  *     others wait in a collapsed group. Click a cell to set or clear it;
  *     "Pay again on redo" per step;
  *   - "Individual rates", by person, added and changed in AddIndividualRate;
+ *   - one person chosen on the left (2.6.0): every rule of theirs on one page,
+ *     step rates and every other kind (per tooth, per job, %, per hour, a
+ *     month), each with Edit and Remove, and "Add rule" for any kind
+ *     (AddPayRule). This is the one place pay is set: Earnings only shows it;
  *   - "How pay is counted", in three steps, until the person says "Got it".
  * What is shown where is worked out in payRatesModel (pure, tested).
  */
@@ -27,6 +31,7 @@ import { useAuth } from '../../context/AuthContext'
 import {
   useStepRates, useSaveStepRate, useDeleteStepRate, useStepPaySettings, useSetPayOnRedo, type StepRateRow,
 } from '../../hooks/useStepPay'
+import { useSaveWorkerRate, useDeleteWorkerRate } from '../../hooks/useWorkerPay'
 import { doublePayWarnings, sharedRuleGroups, unitOfRuleKind, type DoublePay, type StepUnit } from '@shared/workflow/stepPay'
 import type { WorkerRate } from '../../lib/earnings'
 import { describeError } from '../Patients/errors'
@@ -34,10 +39,13 @@ import { confirmDialog } from '../../lib/confirm'
 import { usePayHowSeen, setPayHowSeen } from '../../stores/useUiPrefs'
 import { Avatar } from '../ui/Avatar'
 import { InfoButton } from '../ui/InfoButton'
-import { stepRateWords, UNIT_WORDS, ruleScopeWords } from './payWords'
+import { stepRateWords, UNIT_WORDS, ruleScopeWords, ruleAmountWords, ruleTypesWords } from './payWords'
 import { CopyRules } from './BulkOwnRateForm'
 import type { NewOwnRule } from './bulkPayRules'
 import { AddIndividualRate } from './AddIndividualRate'
+import { AddPayRule } from './AddPayRule'
+import { isScoped } from './payRuleModel'
+import { RuleSentence, RuleTag, DoublePayNote, byKind } from './PaySummary'
 import { FORM_UNITS, ratesByPerson, stepColumns, tableRows } from './payRatesModel'
 import { useStageKinds } from '../../hooks/useStageKinds'
 import { usePayPeople } from '../../hooks/usePayPeople'
@@ -45,12 +53,14 @@ import type { Profile } from '../../lib/supabase'
 
 const today = (): string => new Date().toISOString().slice(0, 10)
 
-export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
+export function PayRatesTab({ workers, rates, canEdit, focus, onFocus }: {
   /** The clinic's current members: removed people are not here. */
   workers: Profile[]
   rates: WorkerRate[]
   canEdit: boolean
-  onOpenPerson: (profileId: string) => void
+  /** Whom the page shows: the clinic's table (null) or one person. Earnings' "Edit pay rates →" sets it. */
+  focus: string | null
+  onFocus: (profileId: string | null) => void
 }) {
   const { stages } = usePipeline()
   const wt = useWorkTypes()
@@ -59,11 +69,18 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
   const setRedo = useSetPayOnRedo()
   const save = useSaveStepRate()
   const remove = useDeleteStepRate()
-  const [focus, setFocus] = useState<string | null>(null)
+  const saveRule = useSaveWorkerRate()
+  const removeRule = useDeleteWorkerRate()
+  const { settings } = useSettings()
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  /** The add form: open to add (edit null), or to change one rate. */
+  /** The clinic's add form: open to add (edit null), or to change one rate. */
   const [form, setForm] = useState<{ edit: StepRateRow | null } | null>(null)
+  /** One person's "Add rule", or Edit of one of their rules or step rates. */
+  const [ruleForm, setRuleForm] = useState<{ edit: { rule: WorkerRate } | { step: StepRateRow } | null } | null>(null)
+  // A person no longer in the clinic (removed meanwhile): back to the clinic's table.
+  const person = focus && workers.some(w => w.id === focus) ? focus : null
+  const setFocus = (id: string | null) => { setDone(null); setError(null); onFocus(id) }
 
   const steps = stepColumns(stages)
   const payName = usePayPeople()
@@ -74,14 +91,14 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
   const people = workers.map(w => ({ id: w.id, name: payName(w) }))
 
   const clinic = stepRates.filter(r => r.profileId === null)
-  const own = stepRates.filter(r => r.profileId !== null && memberIds.has(r.profileId) && (!focus || r.profileId === focus))
+  const own = stepRates.filter(r => r.profileId !== null && memberIds.has(r.profileId) && (!person || r.profileId === person))
   const doublePay = useMemo(
     () => doublePayWarnings(rates, stepRates, workers.map(w => w.id), stages.map(s => s.key), today(), stageKind),
     [rates, stepRates, workers, stages, stageKind],
   )
   // Only the people in the clinic now: a removed member's old rules suggest nothing.
   const shared = useMemo(() => sharedRuleGroups(rates.filter(r => memberIds.has(r.profile_id)), today()), [rates, memberIds])
-  const shownDouble = focus ? doublePay.filter(d => d.profileId === focus) : doublePay
+  const shownDouble = person ? doublePay.filter(d => d.profileId === person) : doublePay
 
   const cell = (stageKey: string, workType: string | null) =>
     clinic.find(r => r.stageKey === stageKey && (r.workType ?? null) === workType)
@@ -114,21 +131,42 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
     remove.mutate(r.id, { onError: (e: unknown) => setError(describeError(e)) })
   }
 
+  const optionName = (id: string) => settings.tooValikud.find(o => o.id === id)?.nimi ?? id
+  const personRules = person ? rates.filter(r => r.profile_id === person).sort(byKind) : []
+
+  async function removePersonRule(r: WorkerRate) {
+    const words = `${ruleAmountWords(r)}${isScoped(r.kind) ? ` ${ruleScopeWords(r.applies_to)} ${ruleTypesWords(r)}` : ''}`
+    const yes = await confirmDialog({
+      title: t('payV2.removeRuleTitle'), message: `${nameOf(r.profile_id)}: ${words}. ${t('payV2.removeRuleMessage')}`,
+      confirmLabel: t('payRules.remove'), danger: true,
+    })
+    if (!yes) return
+    setError(null)
+    removeRule.mutate(r.id, { onError: (e: unknown) => setError(describeError(e)) })
+  }
+
+  /** "Review rule →": that person, with the rule open to change. */
+  function review(d: DoublePay) {
+    setFocus(d.profileId)
+    const r = rates.find(x => x.id === d.ruleId)
+    if (r && canEdit) setRuleForm({ edit: { rule: r } })
+  }
+
   const ruleCount = (id: string) => rates.filter(r => r.profile_id === id).length + stepRates.filter(r => r.profileId === id).length
-  const reviewShared = focus ? [] : shared
+  const reviewShared = person ? [] : shared
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
       <aside aria-label={t('payRates.people')} className="card flex flex-col gap-1 p-4 lg:sticky lg:top-4">
         <span className="px-3 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-ink-muted">{t('payRates.people')}</span>
-        <PersonItem active={focus === null} onClick={() => setFocus(null)}
+        <PersonItem active={person === null} onClick={() => setFocus(null)}
           title={t('payRates.clinicRates')} sub={t('payRates.everyone')}
           lead={<span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-accent-light text-accent"><Users size={18} aria-hidden="true" /></span>} />
         {workers.map(w => {
           const n = ruleCount(w.id)
           const warn = doublePay.some(d => d.profileId === w.id)
           return (
-            <PersonItem key={w.id} active={focus === w.id} onClick={() => setFocus(w.id)}
+            <PersonItem key={w.id} active={person === w.id} onClick={() => setFocus(w.id)}
               title={payName(w)} sub={n === 0 ? t('payRates.noOwnRules') : t('payRates.ownRules', { n })}
               warn={warn} lead={<Avatar name={payName(w)} size="md" title="" />} />
           )
@@ -143,7 +181,7 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
           <NeedsReview>
             {shownDouble.map(d => (
               <ConflictRow key={d.ruleId} d={d} rule={rates.find(x => x.id === d.ruleId)} name={nameOf(d.profileId)}
-                stageLabel={stageLabel} onReview={() => onOpenPerson(d.profileId)} />
+                stageLabel={stageLabel} onReview={() => review(d)} />
             ))}
             {reviewShared.map(g => (
               <SharedRuleRow key={g.key} group={g} names={g.profileIds.map(nameOf)} steps={steps} canEdit={canEdit}
@@ -156,47 +194,112 @@ export function PayRatesTab({ workers, rates, canEdit, onOpenPerson }: {
           </NeedsReview>
         )}
 
-        {!focus && (
+        {!person && (
           <ClinicTable steps={steps} clinic={clinic} cell={cell} canEdit={canEdit} redo={redo}
             onRedo={(stageKey, on) => setRedo.mutate({ stageKey, on })} onSave={saveCell} />
         )}
 
         <HowAndIndividual>
-          <section className="card flex min-w-0 flex-col p-6" aria-labelledby="pay-individual">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="pay-individual" className="type-card text-ink">
-                {focus ? t('payRates.ownRatesOf', { name: nameOf(focus) }) : t('payV2.individualRates')}
-              </h2>
-              {canEdit && steps.length > 0 && people.length > 0 && (
-                <button type="button" onClick={() => { setDone(null); setForm({ edit: null }) }} data-add-individual
-                  className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-bold">
-                  <Plus size={16} aria-hidden="true" />{t('payV2.addRate')}
-                </button>
+          {person ? (
+            <PersonRules name={nameOf(person)} canEdit={canEdit} onAdd={() => { setDone(null); setRuleForm({ edit: null }) }}
+              onClinic={() => setFocus(null)} empty={own.length === 0 && personRules.length === 0}>
+              {own.length > 0 && (
+                <IndividualRates key={person} own={own} focus={person} canEdit={canEdit} nameOf={nameOf} stageLabel={stageLabel}
+                  stageOrder={stages.map(s => s.key)} table={r => cell(r.stageKey, r.workType) ?? cell(r.stageKey, null)}
+                  onEdit={r => { setDone(null); setRuleForm({ edit: { step: r } }) }} onRemove={r => void removeOwn(r)}
+                  copy={canEdit ? (ticked => (
+                    <CopyRules key={person} source={own} rates={stepRates} save={saveOwn}
+                      ticked={ticked.filter(id => own.some(r => r.id === id))}
+                      people={people.filter(p => p.id !== person)} />
+                  )) : null} />
               )}
-            </div>
-            <IndividualRates key={focus ?? "all"} own={own} focus={focus} canEdit={canEdit} nameOf={nameOf} stageLabel={stageLabel}
-              stageOrder={stages.map(s => s.key)} table={r => cell(r.stageKey, r.workType) ?? cell(r.stageKey, null)}
-              onEdit={r => { setDone(null); setForm({ edit: r }) }} onRemove={r => void removeOwn(r)}
-              copy={canEdit && focus ? (ticked => (
-                <CopyRules key={focus} source={own} rates={stepRates} save={saveOwn}
-                  ticked={ticked.filter(id => own.some(r => r.id === id))}
-                  people={people.filter(p => p.id !== focus)} />
-              )) : null} />
-            {focus && (
-              <button type="button" onClick={() => onOpenPerson(focus)} className="mt-3 self-start min-h-[40px] text-sm font-bold text-accent hover:underline">
-                {t('payRates.allOfTheirPay', { name: nameOf(focus) })} →
-              </button>
-            )}
-          </section>
+              {personRules.length > 0 && (
+                <div className={`divide-y divide-ink-faint/15 ${own.length > 0 ? 'mt-1 border-t border-ink-faint/15' : 'mt-2'}`} data-person-rules>
+                  {personRules.map(r => (
+                    <div key={r.id} className="py-3" data-person-rule={r.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <span className="min-w-0 text-[15px] text-ink"><RuleSentence rule={r} optionName={optionName} /></span>
+                        <span className="flex items-center gap-4">
+                          <RuleTag tone="rule" />
+                          {canEdit && (
+                            <>
+                              <button type="button" onClick={() => { setDone(null); setRuleForm({ edit: { rule: r } }) }}
+                                className="min-h-[32px] text-sm font-bold text-accent-dark hover:underline"
+                                aria-label={`${t('payV2.edit')}: ${ruleAmountWords(r)}`}>{t('payV2.edit')}</button>
+                              <button type="button" onClick={() => void removePersonRule(r)}
+                                className="min-h-[32px] text-sm font-bold text-red-700 hover:underline"
+                                aria-label={`${t('payRules.remove')}: ${ruleAmountWords(r)}`}>{t('payRules.remove')}</button>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                      <DoublePayNote warning={doublePay.find(w => w.ruleId === r.id)} stageLabel={stageLabel} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </PersonRules>
+          ) : (
+            <section className="card flex min-w-0 flex-col p-6" aria-labelledby="pay-individual">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="pay-individual" className="type-card text-ink">{t('payV2.individualRates')}</h2>
+                {canEdit && steps.length > 0 && people.length > 0 && (
+                  <button type="button" onClick={() => { setDone(null); setForm({ edit: null }) }} data-add-individual
+                    className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-bold">
+                    <Plus size={16} aria-hidden="true" />{t('payV2.addRate')}
+                  </button>
+                )}
+              </div>
+              <IndividualRates key="all" own={own} focus={null} canEdit={canEdit} nameOf={nameOf} stageLabel={stageLabel}
+                stageOrder={stages.map(s => s.key)} table={r => cell(r.stageKey, r.workType) ?? cell(r.stageKey, null)}
+                onEdit={r => { setDone(null); setForm({ edit: r }) }} onRemove={r => void removeOwn(r)} copy={null} />
+            </section>
+          )}
         </HowAndIndividual>
       </div>
 
-      {form && (
+      {form && !person && (
         <AddIndividualRate people={people} steps={steps} types={wt.types.filter(x => !x.arhiivis)} rates={stepRates}
-          save={saveOwn} initialPerson={focus} edit={form.edit} stepLabel={stageLabel}
+          save={saveOwn} initialPerson={null} edit={form.edit} stepLabel={stageLabel}
           onClose={() => setForm(null)} onDone={setDone} />
       )}
+      {ruleForm && person && (
+        <AddPayRule key={person} profileId={person} name={nameOf(person)} steps={steps} types={wt.types.filter(x => !x.arhiivis)}
+          options={settings.tooValikud.filter(o => !o.arhiivis)} stepRates={stepRates} stepLabel={stageLabel}
+          edit={ruleForm.edit} saveStep={saveOwn}
+          saveRule={async r => { 'insert' in r ? await saveRule.mutateAsync(r.insert) : await saveRule.mutateAsync(r) }}
+          onClose={() => setRuleForm(null)} onDone={setDone} />
+      )}
     </div>
+  )
+}
+
+/**
+ * One person's pay, all of it: their step rates and their pay rules of every
+ * kind, "Add rule", and a word that the clinic's rates pay them too.
+ */
+function PersonRules({ name, canEdit, empty, onAdd, onClinic, children }: {
+  name: string; canEdit: boolean; empty: boolean; onAdd: () => void; onClinic: () => void; children: ReactNode
+}) {
+  return (
+    <section className="card flex min-w-0 flex-col p-6" aria-labelledby="pay-individual" data-person-pay>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="pay-individual" className="type-card text-ink">{t('payV2.rulesOf', { name })}</h2>
+        {canEdit && (
+          <button type="button" onClick={onAdd} data-add-rule
+            className="btn-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-sm font-bold">
+            <Plus size={16} aria-hidden="true" />{t('payV2.addRule')}
+          </button>
+        )}
+      </div>
+      {empty ? <p className="mt-4 text-sm text-ink-muted" data-no-rules>{t('payV2.noneFor', { name })}</p> : children}
+      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-ink-faint/15 pt-4 text-sm text-ink-muted" data-clinic-also>
+        <span>{t('payV2.clinicAlso', { name })}</span>
+        <button type="button" onClick={onClinic} className="inline-flex min-h-[32px] items-center gap-1 font-bold text-accent-dark hover:underline">
+          {t('payRates.clinicRates')}<ArrowRight size={15} aria-hidden="true" />
+        </button>
+      </p>
+    </section>
   )
 }
 
@@ -484,7 +587,7 @@ function IndividualRates({ own, focus, canEdit, nameOf, stageLabel, stageOrder, 
   const [ticked, setTicked] = useState<string[]>([])
   const groups = ratesByPerson(own, nameOf, stageOrder)
   if (groups.length === 0) {
-    return <p className="mt-4 text-sm text-ink-muted">{focus ? t('payV2.noneFor', { name: nameOf(focus) }) : t('payRates.noExceptions')}</p>
+    return <p className="mt-4 text-sm text-ink-muted">{t('payRates.noExceptions')}</p>
   }
   return (
     <>

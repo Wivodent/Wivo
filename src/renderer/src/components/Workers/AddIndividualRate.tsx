@@ -43,6 +43,13 @@ export interface AddRateProps {
   /** Change this one rate instead of adding. */
   edit?: ExistingRate | null
   stepLabel: (key: string) => string
+  /** On a person's own rules: the person is fixed, not asked. */
+  personFixed?: boolean
+  /** Above the fields: Add rule's choice of kind. */
+  lead?: ReactNode
+  /** In place of "Add individual rate" and its line. */
+  title?: string
+  sub?: string
   onClose: () => void
   /** Saved: what to say on the page ("Added 3 rules."). */
   onDone: (message: string) => void
@@ -124,17 +131,91 @@ export function AddIndividualRateView(p: AddRateProps & {
   const noTeeth = p.types.filter(x => !x.arhiivis).length - offered.length
   const pickedTypes = p.typePick === 'all' ? [] : p.typePick.filter(n => offered.includes(n))
   const pickedSteps = p.stepPick === 'all' ? [] : p.stepPick
-  const { onClose, busy } = p
+  const title = p.title ?? (edit ? t('payV2.changeRate') : t('payV2.addRate'))
+
+  return (
+    <RateDialog title={title} sub={p.sub ?? t('payV2.addSub')} busy={p.busy} onClose={p.onClose}
+      footer={<>
+        <button type="button" onClick={p.onClose} disabled={p.busy} className="btn-ghost min-h-[44px] rounded-full border border-ink-faint/30 px-6">
+          {t('payRules.cancel')}
+        </button>
+        <button type="button" onClick={p.onSubmit} disabled={p.busy} data-add-submit
+          className="btn-primary min-h-[44px] rounded-full px-6 font-bold disabled:opacity-50">
+          {edit ? t('payRates.save') : t('payV2.addRateButton')}
+        </button>
+      </>}>
+      {p.lead}
+      {/* On a person's own rules the person is known: not asked again. */}
+      {!p.personFixed && (
+        <Field label={t('payV2.person')} htmlFor="pay-add-person">
+          <select id="pay-add-person" value={p.profileId} disabled={!!edit} data-add-person
+            onChange={e => p.onPerson(e.target.value)} className="input h-[46px]">
+            {p.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </Field>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label={t('payV2.rate')} htmlFor="pay-add-amount">
+          <span className="relative block">
+            <input id="pay-add-amount" type="number" min="0" step="0.01" inputMode="decimal" value={p.amount} placeholder="0.00"
+              autoFocus onChange={e => p.onAmount(e.target.value)} className="input h-[46px] pr-10 tabular-nums" data-add-amount />
+            <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-muted">€</span>
+          </span>
+        </Field>
+        <Field label={t('payV2.unit')} htmlFor="pay-add-unit">
+          <select id="pay-add-unit" value={p.unit} onChange={e => p.onUnit(e.target.value as StepUnit)} className="input h-[46px]" data-add-unit>
+            {unitChoices.map(u => <option key={u} value={u}>{units[u]}</option>)}
+          </select>
+        </Field>
+      </div>
+
+      {edit ? (
+        <p className="text-sm text-ink" data-add-fixed>
+          {p.stepLabel(edit.stageKey)} · {edit.workType ?? t('payRules.allWork')}
+        </p>
+      ) : (
+        <>
+          <Choice legend={t('payV2.appliesTo')} data="types"
+            all={p.typePick === 'all'} allLabel={t('payBulk.allWorkTypes')} someLabel={t('payV2.selectedTypes')}
+            onAll={() => p.onTypePick('all')} onSome={() => p.onTypePick(pickedTypes)}>
+            <Checks items={offered.map(n => ({ id: n, label: n }))} picked={pickedTypes} onChange={p.onTypePick} />
+            {p.unit === 'tooth' && noTeeth > 0 && (
+              <p className="text-xs text-ink-muted" data-add-noteeth>{t('payV2.noTeethTypes', { n: noTeeth })}</p>
+            )}
+          </Choice>
+          <Choice legend={t('payV2.productionSteps')} data="steps"
+            all={p.stepPick === 'all'} allLabel={t('payV2.allSteps')} someLabel={t('payV2.selectedSteps')}
+            onAll={() => p.onStepPick('all')} onSome={() => p.onStepPick(pickedSteps)}>
+            <Checks items={p.steps.map(s => ({ id: s.key, label: s.label, icon: <StepIcon stageKey={s.key} size={15} colored /> }))}
+              picked={pickedSteps} onChange={p.onStepPick} />
+          </Choice>
+        </>
+      )}
+
+      <p className="text-sm text-ink-muted" data-add-from-now>{t('payV2.fromNow')}</p>
+      {p.line && <p className="text-sm text-ink" aria-live="polite" data-add-line>{p.line}</p>}
+      {p.error && <p role="alert" className="text-sm text-red-700">{p.error}</p>}
+    </RateDialog>
+  )
+}
+
+/**
+ * The frame of the pay dialogs (Add individual rate, Add rule): a card over
+ * the page with its icon, title and one line under it, the fields, and the
+ * buttons at the foot. Esc or a click outside closes it, unless it is saving.
+ */
+export function RateDialog({ title, sub, busy, onClose, footer, children }: {
+  title: string; sub: string; busy: boolean; onClose: () => void; footer: ReactNode; children: ReactNode
+}) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); onClose() } }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [onClose, busy])
-  const title = edit ? t('payV2.changeRate') : t('payV2.addRate')
-
   return (
     <Layer>
-      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!p.busy) p.onClose() }}>
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!busy) onClose() }}>
         <div role="dialog" aria-modal="true" aria-labelledby="pay-add-title" data-add-rate
           className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-2xl bg-bg-card p-7 shadow-panel"
           onClick={e => e.stopPropagation()}>
@@ -144,81 +225,22 @@ export function AddIndividualRateView(p: AddRateProps & {
             </span>
             <div className="min-w-0 flex-1">
               <h2 id="pay-add-title" className="type-card text-ink">{title}</h2>
-              <p className="mt-1 text-sm text-ink-muted">{t('payV2.addSub')}</p>
+              <p className="mt-1 text-sm text-ink-muted">{sub}</p>
             </div>
-            <button type="button" onClick={p.onClose} aria-label={t('payRules.cancel')}
+            <button type="button" onClick={onClose} aria-label={t('payRules.cancel')}
               className="rounded-full p-2 text-ink-muted hover:bg-bg-sidebar hover:text-ink">
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-
-          <div className="mt-6 flex flex-col gap-5">
-            <Field label={t('payV2.person')} htmlFor="pay-add-person">
-              <select id="pay-add-person" value={p.profileId} disabled={!!edit} data-add-person
-                onChange={e => p.onPerson(e.target.value)} className="input h-[46px]">
-                {p.people.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-              </select>
-            </Field>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label={t('payV2.rate')} htmlFor="pay-add-amount">
-                <span className="relative block">
-                  <input id="pay-add-amount" type="number" min="0" step="0.01" inputMode="decimal" value={p.amount} placeholder="0.00"
-                    autoFocus onChange={e => p.onAmount(e.target.value)} className="input h-[46px] pr-10 tabular-nums" data-add-amount />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-ink-muted">€</span>
-                </span>
-              </Field>
-              <Field label={t('payV2.unit')} htmlFor="pay-add-unit">
-                <select id="pay-add-unit" value={p.unit} onChange={e => p.onUnit(e.target.value as StepUnit)} className="input h-[46px]" data-add-unit>
-                  {unitChoices.map(u => <option key={u} value={u}>{units[u]}</option>)}
-                </select>
-              </Field>
-            </div>
-
-            {edit ? (
-              <p className="text-sm text-ink" data-add-fixed>
-                {p.stepLabel(edit.stageKey)} · {edit.workType ?? t('payRules.allWork')}
-              </p>
-            ) : (
-              <>
-                <Choice legend={t('payV2.appliesTo')} data="types"
-                  all={p.typePick === 'all'} allLabel={t('payBulk.allWorkTypes')} someLabel={t('payV2.selectedTypes')}
-                  onAll={() => p.onTypePick('all')} onSome={() => p.onTypePick(pickedTypes)}>
-                  <Checks items={offered.map(n => ({ id: n, label: n }))} picked={pickedTypes} onChange={p.onTypePick} />
-                  {p.unit === 'tooth' && noTeeth > 0 && (
-                    <p className="text-xs text-ink-muted" data-add-noteeth>{t('payV2.noTeethTypes', { n: noTeeth })}</p>
-                  )}
-                </Choice>
-                <Choice legend={t('payV2.productionSteps')} data="steps"
-                  all={p.stepPick === 'all'} allLabel={t('payV2.allSteps')} someLabel={t('payV2.selectedSteps')}
-                  onAll={() => p.onStepPick('all')} onSome={() => p.onStepPick(pickedSteps)}>
-                  <Checks items={p.steps.map(s => ({ id: s.key, label: s.label, icon: <StepIcon stageKey={s.key} size={15} colored /> }))}
-                    picked={pickedSteps} onChange={p.onStepPick} />
-                </Choice>
-              </>
-            )}
-
-            <p className="text-sm text-ink-muted" data-add-from-now>{t('payV2.fromNow')}</p>
-            {p.line && <p className="text-sm text-ink" aria-live="polite" data-add-line>{p.line}</p>}
-            {p.error && <p role="alert" className="text-sm text-red-700">{p.error}</p>}
-          </div>
-
-          <div className="mt-7 flex justify-end gap-3">
-            <button type="button" onClick={p.onClose} disabled={p.busy} className="btn-ghost min-h-[44px] rounded-full border border-ink-faint/30 px-6">
-              {t('payRules.cancel')}
-            </button>
-            <button type="button" onClick={p.onSubmit} disabled={p.busy} data-add-submit
-              className="btn-primary min-h-[44px] rounded-full px-6 font-bold disabled:opacity-50">
-              {edit ? t('payRates.save') : t('payV2.addRateButton')}
-            </button>
-          </div>
+          <div className="mt-6 flex flex-col gap-5">{children}</div>
+          <div className="mt-7 flex justify-end gap-3">{footer}</div>
         </div>
       </div>
     </Layer>
   )
 }
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+export function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={htmlFor} className="text-sm font-semibold text-ink">{label}</label>
@@ -228,7 +250,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 }
 
 /** "All work types | Selected work types", and the list under "Selected". */
-function Choice({ legend, data, all, allLabel, someLabel, onAll, onSome, children }: {
+export function Choice({ legend, data, all, allLabel, someLabel, onAll, onSome, children }: {
   legend: string; data: string; all: boolean; allLabel: string; someLabel: string
   onAll: () => void; onSome: () => void; children: ReactNode
 }) {
@@ -244,7 +266,7 @@ function Choice({ legend, data, all, allLabel, someLabel, onAll, onSome, childre
   )
 }
 
-function Checks({ items, picked, onChange }: {
+export function Checks({ items, picked, onChange }: {
   items: { id: string; label: string; icon?: ReactNode }[]
   picked: string[]
   onChange: (next: string[]) => void

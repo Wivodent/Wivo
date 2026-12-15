@@ -51,7 +51,7 @@ import { stepLineIdOf } from '@shared/workflow/stepPay'
 import { linesPaidTwice } from '../../lib/earnings'
 import { useStageKinds } from '../../hooks/useStageKinds'
 import { usePayPeople } from '../../hooks/usePayPeople'
-import { PayRuleEditor, PeriodPayCard } from './PayRuleEditor'
+import { PaySummary } from './PaySummary'
 import { PayRatesTab } from './PayRatesTab'
 import { PayoutsTab } from './PayoutsTab'
 import { StepLineActions } from './StepLineActions'
@@ -122,7 +122,10 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
   const deletePayout = useDeletePayout()
 
   // Payroll in three tabs (2.3.2, canvas PayrollNavy / PayRatesCalm).
-  const [tab, setTab] = useState<'people' | 'rates' | 'payouts'>('people')
+  // 2.6.0: Earnings (what each person earned), Pay rates (the one place pay is set), Payouts.
+  const [tab, setTab] = useState<'earnings' | 'rates' | 'payouts'>('earnings')
+  // Whom Pay rates shows: the clinic's table (null) or one person; "Edit pay rates →" sets it.
+  const [ratesFocus, setRatesFocus] = useState<string | null>(null)
   // Step pay (sql/155): the lines the database made when steps were done, and
   // the clinic's table. Both empty on a database without sql/155.
   const { data: stepLines = [] } = useStepPayLines()
@@ -498,14 +501,14 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           title={t('workers.payroll')}
           views={
             <div role="tablist" aria-label={t('workers.payroll')} className="segmented">
-              {(['people', 'rates', 'payouts'] as const).filter(k => k === 'people' || isOwner).map(k => (
+              {(['earnings', 'rates', 'payouts'] as const).filter(k => k === 'earnings' || isOwner).map(k => (
                 <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>
-                  {k === 'people' ? t('payrollTabs.people') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
+                  {k === 'earnings' ? t('payrollTabs.earnings') : k === 'rates' ? t('payrollTabs.rates') : t('payrollTabs.payouts')}
                 </button>
               ))}
             </div>
           }
-          actions={tab === 'people' ? (
+          actions={tab === 'earnings' ? (
             <div className="flex items-center gap-1 rounded-xl border border-line bg-bg-card p-1 shadow-card" data-pay-month>
               <button onClick={() => setMonthOffset(o => o - 1)} aria-label={t('payrollTabs.previousMonth')}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-ink hover:bg-bg-sidebar">
@@ -529,8 +532,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
       </div>
 
       {tab === 'rates' && isOwner && (
-        <PayRatesTab workers={workers} rates={rates} canEdit={isOwner}
-          onOpenPerson={id => { setTab('people'); setOpenWorker(id) }} />
+        <PayRatesTab workers={workers} rates={rates} canEdit={isOwner} focus={ratesFocus} onFocus={setRatesFocus} />
       )}
 
       {tab === 'payouts' && isOwner && (
@@ -541,7 +543,7 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
           stepLines={stepLines} stageLabel={stageLabel} people={people} exports={exportButtons} />
       )}
 
-      {tab === 'people' && (<>
+      {tab === 'earnings' && (<>
       <p className="text-sm text-page-muted max-w-3xl leading-relaxed">
         {t('workers.only')} <strong className="text-page-ink">{t('workers.done')}</strong> {t('workers.jobsWithAnAssignedTechnicianOr')}
       </p>
@@ -921,10 +923,9 @@ export function PayrollView({ jobs, onOpenJob }: PayrollViewProps) {
                       )}
                     </section>
 
-                    <PayRuleEditor profileId={worker.id} name={payName(worker)}
-                      rates={workerRates} stepRates={stepRates} canEdit={isOwner}
-                      onOpenPayRates={isOwner ? () => setTab('rates') : undefined} />
-                    <PeriodPayCard profileId={worker.id} rates={workerRates} canEdit={isOwner} />
+                    {/* Read only: pay is set on Pay rates, the one place for it (2.6.0). */}
+                    <PaySummary profileId={worker.id} name={payName(worker)} rates={workerRates} stepRates={stepRates}
+                      onEdit={isOwner ? () => { setRatesFocus(worker.id); setTab('rates') } : undefined} />
 
                     {issues.length > 0 && (
                       <section className="card p-5">

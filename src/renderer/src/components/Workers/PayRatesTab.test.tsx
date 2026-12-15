@@ -61,8 +61,9 @@ const jaanRule = {
   active_from: '2026-01-01', active_to: null,
 }
 
-const tab = (opts: { canEdit?: boolean; rates?: unknown[] } = {}) => renderToStaticMarkup(
-  <PayRatesTab workers={workers} rates={(opts.rates ?? []) as never[]} canEdit={opts.canEdit ?? true} onOpenPerson={() => {}} />)
+const tab = (opts: { canEdit?: boolean; rates?: unknown[]; focus?: string | null } = {}) => renderToStaticMarkup(
+  <PayRatesTab workers={workers} rates={(opts.rates ?? []) as never[]} canEdit={opts.canEdit ?? true}
+    focus={opts.focus ?? null} onFocus={() => {}} />)
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const re = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -236,6 +237,89 @@ describe('Individual rates', () => {
     const html = renderToStaticMarkup(<CopyRules source={[rule]} people={[{ id: 'anna', name: 'Anna' }]} rates={[rule]} save={async () => {}} ticked={[]} />)
     expect(html).toContain(esc(t('payBulk.copyTo')))
     expect(renderToStaticMarkup(<CopyRules source={[]} people={[]} rates={[]} save={async () => {}} ticked={[]} />)).toBe('')
+  })
+})
+
+describe('one person chosen: all their pay on one page (2.6.0)', () => {
+  /** Jaan's monthly salary: a rule that until 2.6.0 could only be set on People. */
+  const jaanMonth = {
+    id: 'w9', clinic_id: 'c', profile_id: 'jaan', kind: 'kuu', applies_to: 'too', amount: 900, work_type: null,
+    work_days: '12345', hours_per_day: 8, active_from: null, active_to: null,
+  }
+
+  it('"Pay rules of Jaan" with "+ Add rule": every kind of rule, each with Edit and Remove; no clinic table', () => {
+    const html = tab({ focus: 'jaan', rates: [jaanMonth, jaanRule] })
+    expect(html).toContain('data-person-pay')
+    expect(html).toContain(esc(t('payV2.rulesOf', { name: 'Jaan' })))
+    expect(html).toContain('data-add-rule')
+    expect(html).toContain(`>${esc(t('payV2.addRule'))}</button>`)
+    expect(html).not.toContain('id="pay-clinic"')
+    expect(html).not.toContain('data-add-individual')
+    // Work rules first, then hourly and monthly.
+    const rows = [...html.matchAll(/data-person-rule="([^"]+)"/g)].map(m => m[1])
+    expect(rows).toEqual(['w1', 'w9'])
+    for (const id of rows) {
+      const row = html.slice(html.indexOf(`data-person-rule="${id}"`)).split('data-person-rule=')[1]
+      expect(row).toContain('data-rule-tag="rule"')
+      expect(row).toContain(`>${esc(t('payV2.edit'))}</button>`)
+      expect(row).toContain(`>${esc(t('payRules.remove'))}</button>`)
+    }
+    // The per-tooth rule pays on Design too, where the clinic's Default pays: said under it.
+    const w1 = html.slice(html.indexOf('data-person-rule="w1"'), html.indexOf('data-person-rule="w9"'))
+    expect(w1).toContain('data-double-pay')
+    // Only Jaan's: Mari's step rate is not on his page.
+    expect(html).not.toContain('data-individual="r2"')
+  })
+
+  it('a person\'s step rates are on their page too, with Edit, Remove and "Copy rules to..."', () => {
+    const html = tab({ focus: 'mari' })
+    const row = html.slice(html.indexOf('data-individual="r2"'))
+    expect(row).toContain(`>${esc(t('payV2.edit'))}</button>`)
+    expect(row).toContain(`>${esc(t('payRules.remove'))}</button>`)
+    expect(html).toContain(esc(t('payBulk.copyTo')))
+  })
+
+  it('nobody\'s rules yet: says so, and that the clinic rates pay them, with the way back to the clinic\'s table', () => {
+    const html = tab({ focus: 'anna' })
+    expect(html).toContain('data-no-rules')
+    expect(html).toContain(esc(t('payV2.noneFor', { name: 'Anna' })))
+    const also = html.slice(html.indexOf('data-clinic-also'))
+    expect(also).toContain(esc(t('payV2.clinicAlso', { name: 'Anna' })))
+    expect(also).toContain(esc(t('payRates.clinicRates')))
+  })
+
+  it('no add, edit or remove for someone who cannot edit', () => {
+    const html = tab({ focus: 'jaan', rates: [jaanMonth], canEdit: false })
+    expect(html).toContain('data-person-rule="w9"')
+    expect(html).not.toContain('data-add-rule')
+    expect(html).not.toContain(`>${esc(t('payV2.edit'))}</button>`)
+  })
+
+  it('someone no longer in the clinic: the clinic\'s table instead', () => {
+    const html = tab({ focus: 'gone' })
+    expect(html).toContain('id="pay-clinic"')
+    expect(html).not.toContain('data-person-pay')
+  })
+
+  it('removing a rule asks first; "Review rule →" opens that person with the rule to change, not another tab', () => {
+    const src = readFileSync(join(__dirname, 'PayRatesTab.tsx'), 'utf8')
+    const fn = src.slice(src.indexOf('async function removePersonRule'), src.indexOf('function review('))
+    expect(fn).toMatch(/await confirmDialog\(\{[\s\S]*danger: true[\s\S]*\}\)\s*if \(!yes\) return[\s\S]*removeRule\.mutate/)
+    const review = src.slice(src.indexOf('function review('), src.indexOf('const ruleCount'))
+    expect(review).toContain('setFocus(d.profileId)')
+    expect(review).toContain('setRuleForm({ edit: { rule: r } })')
+    expect(src).not.toContain('onOpenPerson')
+  })
+
+  it('nothing sends anyone to People to set pay', () => {
+    for (const lang of ['en', 'et', 'ru', 'lv'] as const) {
+      for (const key of ['payRates.periodNote', 'payV2.noneFor', 'payV2.summaryHelp'] as const) {
+        const text = translate(lang, key, { name: 'X' })
+        expect(text).not.toContain(translate(lang, 'payrollTabs.people'))
+        expect(text).not.toMatch(/own page|tema lehel|странице сотрудника|personas lapā/)
+      }
+    }
+    expect(translate('en', 'payRates.periodNote')).toContain(translate('en', 'payV2.addRule'))
   })
 })
 

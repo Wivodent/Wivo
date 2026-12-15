@@ -197,6 +197,25 @@ const SHOTS = [
     { name: `pay-how-${theme}-1440`, steps: [/^Pay rates$/, /^Got it$/], full: 'main .overflow-y-auto' },
   ].map(s => ({ ...s, query: `?page=payroll&theme=${theme}`, size: [1440, 900], js: TOP }))),
   { name: 'pay-page-glass-1180', query: '?page=payroll&theme=glass', steps: [/^Pay rates$/], size: [1180, 800], js: TOP, full: 'main .overflow-y-auto' },
+  // Payroll in three tabs (2.6.0): Earnings with Anna open (her monthly salary, read only), Pay rates for the
+  // clinic and, through "Edit pay rates →", for Anna, its "Add rule" on a monthly salary, and Payouts.
+  ...(() => {
+    const wait = sel => `for (let i = 0; i < 60 && !document.querySelector('${sel}'); i++) await new Promise(r => setTimeout(r, 100));`
+    const anna = `${TOP.replace('return true', '')}; ${wait('main button[aria-expanded] [data-avatar]')}
+      [...document.querySelectorAll('main button[aria-expanded]')].find(b => b.querySelector('[data-avatar]') && b.textContent.includes('Anna')).click();
+      await new Promise(r => setTimeout(r, 400)); ${wait('[data-pay-summary]')}`
+    const annaRates = `${anna} document.querySelector('[data-edit-pay-rates]').click(); ${wait('[data-person-pay]')}`
+    const q = { query: '?page=payroll&theme=glass', size: [1440, 900] }
+    return [
+      { name: 'pay3-earnings-glass-1440', ...q, steps: [], js: `${anna} return !!document.querySelector('[data-pay-summary]')`, full: 'main .overflow-y-auto' },
+      { name: 'pay3-rates-glass-1440', ...q, steps: [/^Pay rates$/], js: TOP, full: 'main .overflow-y-auto' },
+      { name: 'pay3-rates-person-glass-1440', ...q, steps: [], js: `${annaRates} return !!document.querySelector('[data-person-pay]')`, full: 'main .overflow-y-auto' },
+      { name: 'pay3-add-rule-glass-1440', ...q, steps: [], js: `${annaRates} document.querySelector('[data-add-rule]').click(); ${wait('[data-rule-kind]')}
+        const sel = document.querySelector('[data-rule-kind]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, 'kuu');
+        sel.dispatchEvent(new Event('change', { bubbles: true })); ${wait('[data-rule-period]')} return !!document.querySelector('[data-rule-period]')` },
+      { name: 'pay3-payouts-glass-1440', ...q, steps: [/^Payouts$/], js: TOP, full: 'main .overflow-y-auto' },
+    ]
+  })(),
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

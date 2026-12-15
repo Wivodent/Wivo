@@ -65,7 +65,3 @@ export function ruleFlagWords(r: WorkerRate, optionName: (id: string) => string)
   return out
 }
 
-/** Per tooth / per job / % — the rules that pay for a piece of work. */
-export const isJobRule = (r: Pick<WorkerRate, 'kind'>): boolean => r.kind === 'hammas' || r.kind === 'too'
-/** Hourly, monthly and % — kept on the person's page, not steps. */
-export const isPeriodOrPercentRule = (r: Pick<WorkerRate, 'kind'>): boolean => r.kind === 'tund' || r.kind === 'kuu' || r.kind === 'protsent'

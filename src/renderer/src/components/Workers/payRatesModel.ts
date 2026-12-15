@@ -4,7 +4,7 @@
  *
  *   - The clinic table is turned around: the production steps are the
  *     columns, in the clinic's step order (the Overview's pipeline, without
- *     the last "done" step: payableStages), and the work types are the rows.
+ *     the last "done" step), and the work types are the rows.
  *     First Default, then every work type with at least one clinic rate; the
  *     rest wait in a collapsed group ("13 work types without step pay").
  *   - The add form offers only what the step rates can hold: per tooth or per
@@ -22,7 +22,7 @@ import { teethKindOf } from '@shared/wizard/workTypeRules'
 
 /**
  * The table's columns: the steps that pay, in the clinic's order. Every step
- * but the last, as PayRuleEditor's payableStages (the last is "done").
+ * but the last (the last is "done"), as the person's page had them (2.3.2).
  */
 export const stepColumns = <S extends { key: string; label: string }>(stages: readonly S[]): S[] =>
   stages.slice(0, Math.max(0, stages.length - 1))

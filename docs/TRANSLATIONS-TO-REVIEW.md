@@ -380,6 +380,40 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.000000. Payroll in three tabs: Earnings, Pay rates, Payouts (17 new, 2 reworded, 2 removed; added 2026-12-16, 2.6.0)
+
+Payroll's first tab is now **Earnings** (was People): what each person
+earned, read only. Pay is set in one place, **Pay rates**: choose a person on
+the left to see all their pay rules (step rates, per tooth, per job, % of the
+job price, hourly, monthly) with Edit and Remove, and **Add rule** for any
+kind. "How X is paid" on Earnings is a short summary with **Edit pay rates →**.
+`payV2.noneFor` and `payRates.periodNote` are reworded: they no longer send
+people to People. `payRates.openPerson` and `payRates.allOfTheirPay` are
+removed. "Rule" (noteikums, правило) is a pay rule; "rate" (likme, ставка) an
+amount per step. Estonian: Earnings is "Teenistus".
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| payrollTabs.earnings | Earnings | Izpeļņa | Заработок |
+| payV2.editPayRates | Edit pay rates | Mainīt likmes | Изменить ставки |
+| payV2.summaryHelp | Every rule that pays this person. Pay is set in Pay rates. | Visi noteikumi, pēc kuriem maksā šai personai. Samaksu nosaka sadaļā „Likmes”. | Все правила, по которым платят этому сотруднику. Оплата задаётся в разделе «Ставки». |
+| payV2.rulesOf | Pay rules of {name} | Samaksas noteikumi: {name} | Правила оплаты: {name} |
+| payV2.addRule | Add rule | Pievienot noteikumu | Добавить правило |
+| payV2.clinicAlso | Wherever {name} has no own rate, the clinic pay rates pay them. | Kur personai {name} nav savas likmes, maksā pēc klīnikas likmēm. | Где у сотрудника {name} нет своей ставки, оплата идёт по ставкам клиники. |
+| payV2.kindOfPay | Kind of pay | Samaksas veids | Вид оплаты |
+| payV2.kindStep | Per production step | Par ražošanas posmu | За этап производства |
+| payV2.kindStepHint | A rate for one step, such as design or milling, instead of the clinic rate. | Likme par vienu posmu, piemēram, dizainu vai frēzēšanu, klīnikas likmes vietā. | Ставка за один этап, например дизайн или фрезеровку, вместо ставки клиники. |
+| payV2.addRuleFor | Add a pay rule for {name} | Pievienot samaksas noteikumu: {name} | Добавить правило оплаты: {name} |
+| payV2.editRuleOf | Change {name}'s pay rule | Mainīt samaksas noteikumu: {name} | Изменить правило оплаты: {name} |
+| payV2.ruleSub | Applies to this person only. | Attiecas tikai uz šo personu. | Действует только для этого сотрудника. |
+| payV2.ruleUnpaid | Applies to all work not yet paid out. Paid periods never change. | Attiecas uz visu vēl neizmaksāto darbu. Apmaksātie periodi nekad nemainās. | Действует для всей ещё не выплаченной работы. Оплаченные периоды не меняются. |
+| payV2.ruleSaved | Pay rule saved. | Samaksas noteikums saglabāts. | Правило оплаты сохранено. |
+| payV2.ruleAdded | Pay rule added. | Samaksas noteikums pievienots. | Правило оплаты добавлено. |
+| payV2.removeRuleTitle | Remove this pay rule? | Noņemt šo samaksas noteikumu? | Удалить это правило оплаты? |
+| payV2.removeRuleMessage | Work not yet paid out is counted without it. Paid periods never change. | Vēl neizmaksātais darbs tiks aprēķināts bez tā. Apmaksātie periodi nekad nemainās. | Ещё не выплаченная работа будет рассчитана без него. Оплаченные периоды не меняются. |
+| payV2.noneFor | {name} has no pay rules of their own yet. | Personai {name} vēl nav savu samaksas noteikumu. | У сотрудника {name} пока нет своих правил оплаты. |
+| payRates.periodNote | Hourly pay, monthly salary and percentage deals: choose the person on the left, then Add rule. | Stundu apmaksa, mēnešalga un procentu vienošanās: izvēlieties personu kreisajā pusē, tad „Pievienot noteikumu”. | Почасовая оплата, оклад и процентные договорённости: выберите сотрудника слева, затем «Добавить правило». |
+
 ### 4.00000. Payroll → Pay rates in cards (`payV2.*`, 26; added 2026-12-16, 2.6.1)
 
 Payroll → Pay rates: a people list, an amber **Needs review** card, the
@@ -388,8 +422,7 @@ types without step pay folded at the bottom), **Individual rates** with an
 **Add individual rate** form, and **How pay is counted** until "Got it".
 "Rate" is the money amount; "Payment unit" is per tooth or per job. The
 form's line "Applies to steps done from now on" replaces a start date the
-data does not have. The `{name}` line in `payV2.noneFor` avoids guessing a
-case ending or gender from the name.
+data does not have. (`payV2.noneFor` is reworded in 4.000000.)
 
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
@@ -415,7 +448,6 @@ case ending or gender from the name.
 | payV2.removeTitle | Remove this individual rate? | Noņemt šo individuālo likmi? | Удалить эту индивидуальную ставку? |
 | payV2.removeMessage | Steps done from now on are paid by the other rates. Paid periods never change. | Posmi, kas paveikti no šī brīža, tiek apmaksāti pēc pārējām likmēm. Apmaksātie periodi nekad nemainās. | Этапы, выполненные с этого момента, оплачиваются по остальным ставкам. Оплаченные периоды не меняются. |
 | payV2.gotIt | Got it | Skaidrs | Понятно |
-| payV2.noneFor | {name} has no individual step rates. Their other pay rules are on their own page. | Personai {name} nav individuālu posmu likmju. Pārējie samaksas noteikumi ir personas lapā. | У сотрудника {name} нет индивидуальных ставок за этапы. Остальные правила оплаты на странице сотрудника. |
 | payV2.pickSome | Choose at least one step and one work type. | Izvēlieties vismaz vienu posmu un vienu darba veidu. | Выберите хотя бы один этап и один тип работы. |
 | payV2.typesWithoutPay (plural) | 1 work type without step pay · 13 work types without step pay | 1 darba veids bez posmu samaksas · 13 darba veidi bez posmu samaksas · 21 darba veids … | 1 тип работы без оплаты за этапы · 3 типа работ … · 13 типов работ … |
 | payV2.noTeethTypes (plural) | 1 work type without teeth is not offered per tooth: it would always pay nothing. · {n} work types without teeth are not offered per tooth: they would always pay nothing. | {n} darba veids bez zobiem netiek piedāvāts par zobu: tas vienmēr maksātu nulli. · {n} darba veidi bez zobiem netiek piedāvāti par zobu: tie vienmēr maksātu nulli. | {n} тип работы без зубов не предлагается / типа работ … не предлагаются / типов работ … не предлагаются с оплатой за зуб: оплата всегда была бы нулевой. |
@@ -4337,7 +4369,6 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | payRates.checkThese | Check these | Pārbaudiet šos |  |
 | payRates.checkTheseHelp | Nothing is changed by itself. You decide which to keep. | Nekas nemainās pats no sevis. Jūs izlemjat, ko paturēt. |  |
 | payRates.doublePay | {name}'s own rule ({rule}) and the step rates for {types} ({steps}) would both pay on such a job. | Darbinieka {name} noteikums ({rule}) un posmu likmes darba veidiem {types} ({steps}) par šādu darbu maksātu abi. |  |
-| payRates.openPerson | Open their pay | Atvērt apmaksu |  |
 | payRates.shared | {n} people ({names}) have the same rule: {rate} {scope} on {types}. | {n} darbiniekiem ({names}) ir vienāds noteikums: {rate} {scope}, {types}. |  |
 | payRates.makeClinicRateFor | Make it the clinic rate for | Padarīt par klīnikas likmi: |  |
 | payRates.move | Move to table | Pārnest uz tabulu |  |
@@ -4359,7 +4390,6 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | payRates.noExceptions | Nobody has an own rate. | Nevienam nav savas likmes. |  |
 | payRates.exception | {name} gets {rate} for {step} on {types} | {name} saņem {rate} par posmu {step}, {types} |  |
 | payRates.tableSays | table says {rate} | pēc tabulas {rate} |  |
-| payRates.allOfTheirPay | All of {name}'s pay | Visa apmaksa: {name} |  |
 | payRates.howCounted | How pay is counted | Kā tiek aprēķināta apmaksa |  |
 | payRates.counted1Title | A step is marked done | Posms tiek atzīmēts kā pabeigts |  |
 | payRates.counted1Text | By the person doing it, on the computer or the phone. | To dara tas, kurš to veic, datorā vai tālrunī. |  |
@@ -4367,7 +4397,6 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | payRates.counted2Text | The table rate or their own rate. Teeth × rate, or once per job. | Tabulas likme vai viņa paša likme. Zobi × likme vai vienreiz par darbu. |  |
 | payRates.counted3Title | The payout locks it | Izmaksa to nofiksē |  |
 | payRates.counted3Text | Confirm on payday. Changing rates later never touches paid lines. | Apstipriniet algas dienā. Vēlākas likmju izmaiņas nekad neskar apmaksātās rindas. |  |
-| payRates.periodNote | Hourly pay, monthly salary and percentage deals are on each person's page under People. | Stundu apmaksa, mēnešalga un procentu vienošanās ir katra darbinieka lapā sadaļā „Darbinieki”. |  |
 
 ### 4.71. Pay rates in bulk (`payBulk.*`, 23)
 
@@ -4402,8 +4431,6 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | Key | English | Latvian (draft) | Russian (draft) |
 |---|---|---|---|
 | payRules.howPaid | How {name} is paid | Kā tiek maksāts darbiniekam {name} |  |
-| payRules.howPaidHelp | The clinic's step rates from Pay rates, plus this person's own where different. | Klīnikas posmu likmes no sadaļas „Likmes”, kā arī šī darbinieka paša likmes, kur tās atšķiras. |  |
-| payRules.openPayRates | Open Pay rates | Atvērt likmes |  |
 | payRules.clinicRate | Clinic rate | Klīnikas likme |  |
 | payRules.ownRate | Own rate | Sava likme |  |
 | payRules.ownRule | Own rule | Savs noteikums |  |
@@ -4414,19 +4441,10 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | payRules.nothingYet | No pay set for this person yet. | Šim darbiniekam apmaksa vēl nav iestatīta. |  |
 | payRules.doublePayHere | On {types}, the step rates ({steps}) pay too. If this person does one of those steps, both pay. | Darba veidiem {types} maksā arī posmu likmes ({steps}). Ja šis darbinieks veic kādu no šiem posmiem, tiek maksāts pēc abiem. |  |
 | payRules.everyWorkType | every work type | visiem darba veidiem |  |
-| payRules.addOwnRate | Add own rate: | Pievienot savu likmi: |  |
-| payRules.person | Person | Darbinieks |  |
 | payRules.counted | Counted | Kā skaita |  |
-| payRules.forStep | for | par |  |
 | payRules.step | Step | Posms |  |
-| payRules.onWork | on | darbiem |  |
-| payRules.workTypes | Work types | Darba veidi |  |
 | payRules.allWork | All work | Visi darbi |  |
-| payRules.add | Add | Pievienot |  |
 | payRules.cancel | Cancel | Atcelt |  |
-| payRules.addRule | Add a rule for this person | Pievienot noteikumu šim darbiniekam |  |
-| payRules.addPeriodRule | Add hourly, monthly or % pay | Pievienot stundu, mēneša vai % apmaksu |  |
-| payRules.pay | Pay | Maksāt |  |
 | payRules.paysFor | Pays for | Par ko maksā |  |
 | payRules.modelHelp | Paid when the job has a printed model (the M toggle on the job). | Maksā, ja darbam ir drukāts modelis (pārslēgs M darbā). |  |
 | payRules.workDays | Working days | Darba dienas |  |
@@ -4441,8 +4459,6 @@ Rows 19–24 (added 2026-12-12): the section "Your work and pay", between "In th
 | payRules.onlyWhen | Only when | Tikai tad, ja |  |
 | payRules.anyOption | any option | jebkura opcija |  |
 | payRules.onlyWhenHelp | is chosen on the work. | ir izvēlēta darbā. |  |
-| payRules.periodPay | Hourly, monthly and % pay | Stundu, mēneša un % apmaksa |  |
-| payRules.noPeriodPay | None set. | Nav iestatīta. |  |
 
 ### 4.73. Pay table (`payTable.*`, 6)
 
