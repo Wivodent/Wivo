@@ -44,7 +44,8 @@ const STATE = `
     pageLeft: Math.round(page.getBoundingClientRect().left),
     pageWidth: Math.round(page.getBoundingClientRect().width),
     names: [...aside.querySelectorAll('nav [role=group] > p')].map(p => p.textContent),
-    overview: [...aside.querySelectorAll('nav button span:not(.sr-only)')].some(s => s.textContent.trim() === 'Overview'),
+    // The names fade in and out with the menu (they stay for a screen reader): shown means mostly opaque.
+    overview: [...aside.querySelectorAll('nav button span')].some(s => s.textContent.trim() === 'Overview' && Number(getComputedStyle(s).opacity) > 0.5),
     titles: [...aside.querySelectorAll('nav button')].filter(b => b.title).length,
     focusInside: aside.contains(document.activeElement),
   }`
@@ -128,8 +129,22 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect(before.titles).toBe(0)
 
       // Hover: the full menu, names and group titles, over the page; the page stays where it was.
+      // The icons glide to their places with the menu's slide, never in one jump (Kevin 2026-12-16):
+      // Overview's icon, read every frame, moves a few pixels at a time.
+      await run(`window.__glide = []
+        const icon = [...document.querySelectorAll('[data-sidebar] nav button')].find(b => b.textContent.trim() === 'Overview').querySelector('svg')
+        const t0 = performance.now()
+        const tick = () => { const r = icon.getBoundingClientRect(); window.__glide.push([r.left, r.top]); if (performance.now() - t0 < 1500) requestAnimationFrame(tick) }
+        requestAnimationFrame(tick); return true`)
       await move(38, 300)
       const open = await until(true)
+      await new Promise(r => setTimeout(r, 1200))
+      const glide = await run<[number, number][]>('return window.__glide')
+      const steps = glide.slice(1).map((p, i) => Math.max(Math.abs(p[0] - glide[i][0]), Math.abs(p[1] - glide[i][1])))
+      const travel = Math.abs(glide.at(-1)![1] - glide[0][1])
+      expect(travel).toBeGreaterThan(8)
+      expect(steps.filter(s => s > 0).length).toBeGreaterThan(2)
+      expect(Math.max(...steps)).toBeLessThan(travel / 2)
       expect(open.open).toBe(true)
       expect(open.panelWidth).toBe(248)
       expect(open.overview).toBe(true)
@@ -234,7 +249,7 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       expect(foldedOpen.pageWidth).toBe(folded.pageWidth)
       // Its foot, above Settings: "Keep menu open" unfolds it for good.
       const keep = `const b = document.querySelector('[data-sidebar-keep]'); const r = b.getBoundingClientRect();
-        const next = b.parentElement.querySelector('[data-sidebar-keep] + button');
+        const next = b.parentElement.nextElementSibling;
         return { kind: b.dataset.sidebarKeep, text: b.textContent.trim(), x: r.left + r.width / 2, y: r.top + r.height / 2, aboveSettings: next?.textContent.trim() === 'Settings' }`
       type Keep = { kind: string; text: string; x: number; y: number; aboveSettings: boolean }
       const keepOpen = await run<Keep>(keep)

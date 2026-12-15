@@ -38,6 +38,13 @@ export const PEEK_OPEN_MS = 150
 export const PEEK_CLOSE_MS = 300
 /** The open menu's slide to and from the icons' width (the nav surface's width transition, duration-150). */
 export const NAV_SLIDE_MS = 150
+/**
+ * Everything that changes as the menu opens moves with its slide, at the same
+ * pace, instead of jumping (Kevin 2026-12-16): the icons glide from the middle
+ * of the rail to their place, the rows to their open height, each group's
+ * line grows into its name, and the names fade in. Off with reduced motion.
+ */
+const SLIDE = 'duration-150 motion-reduce:transition-none'
 
 /** The app's width in its own pixels: the window's, divided by the text size (#root's zoom). */
 function useAppWidth(scale: number): number {
@@ -211,15 +218,15 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     return (
       <button key={key} type="button" onClick={() => { closeNow(); onViewChange(key) }}
         aria-current={active ? 'page' : undefined}
-        className={`nav-item relative w-full flex items-center rounded-xl font-semibold transition-colors duration-150 ${
-          full ? 'gap-3 px-3 h-10 text-[15px]' : 'justify-center h-11'
+        className={`nav-item relative w-full flex items-center gap-3 overflow-hidden rounded-xl text-[15px] font-semibold ${SLIDE} transition-[color,background-color,padding,height] ${
+          full ? 'pl-3 pr-3 h-10' : 'pl-[21px] pr-0 h-11'
         } [@media(max-height:880px)]:h-9`}>
         <Icon size={18} className="flex-shrink-0" aria-hidden="true" />
-        {/* Closed, the name is there for a screen reader only (no tooltip: the open menu shows it). */}
-        <span className={full ? 'truncate' : 'sr-only'}>{label}</span>
+        {/* Closed, the name fades out but stays for a screen reader (no tooltip: the open menu shows it). */}
+        <span className={`truncate ${SLIDE} transition-opacity ${full ? 'opacity-100' : 'opacity-0'}`}>{label}</span>
         {badge && (
           <span title={badge.title} aria-label={badge.title} data-sidebar-plan-jobs={badge.data === 'plan-jobs' ? '' : undefined}
-            className={`count-badge h-5 min-w-5 px-1.5 text-[11px] ${full ? 'ml-auto' : 'absolute top-0.5 right-1'}`}>
+            className={`count-badge absolute h-5 min-w-5 px-1.5 text-[11px] ${SLIDE} transition-[top,right] ${full ? 'top-[calc(50%-10px)] right-3' : 'top-0.5 right-1'}`}>
             {badge.n > 99 ? '99+' : badge.n}
           </span>
         )}
@@ -256,17 +263,17 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}
       <div
-        className={`flex items-center pt-9 pb-5 [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag] ${full ? 'gap-3 px-5' : 'justify-center'}`}
+        className="flex items-center gap-3 overflow-hidden pt-9 pb-5 px-[19px] [@media(max-height:880px)]:pb-3 [-webkit-app-region:drag]"
       >
         <img src={wivoLogo} alt="Wivo" data-sidebar-logo
           className={`w-[38px] h-[38px] rounded-xl flex-shrink-0 ${canPeek ? '[-webkit-app-region:no-drag]' : ''}`}
           // A tap opens and closes it; a mouse's click only opens it (its hover already has).
           onClick={canPeek ? e => { const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch'; setPeek(p => touch ? !p : true) } : undefined} />
-        {full && <span className="font-bold text-[22px] text-nav tracking-tight whitespace-nowrap">Wivo</span>}
+        <span aria-hidden="true" className={`font-bold text-[22px] text-nav tracking-tight whitespace-nowrap ${SLIDE} transition-opacity ${full ? 'opacity-100' : 'opacity-0'}`}>Wivo</span>
       </div>
 
       {/* no-drag: without it the drag region above would swallow every nav click */}
-      <nav className={`flex-1 overflow-y-auto overflow-x-hidden [-webkit-app-region:no-drag] ${full ? 'px-3.5' : 'px-2'}`}>
+      <nav className={`flex-1 overflow-y-auto overflow-x-hidden [-webkit-app-region:no-drag] ${SLIDE} transition-[padding] ${full ? 'px-3.5' : 'px-2'}`}>
         {groups.map(group => {
           const items = group.items.filter((i): i is Item => !!i)
           if (items.length === 0) return null
@@ -274,24 +281,33 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
             // A short window (a 1024 x 768 laptop, the window's least height 750) has every item in view:
             // rows of 36 px and less space between the groups, else the menu was cut through an icon.
             <div key={group.label} className="mb-4 [@media(max-height:880px)]:mb-2" role="group" aria-label={group.label}>
-              {full
-                ? <p className="px-3 pb-1.5 [@media(max-height:880px)]:pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-nav-muted whitespace-nowrap">{group.label}</p>
-                : <div className="mx-3 mb-2 [@media(max-height:880px)]:mb-1.5 border-t border-nav/15" aria-hidden="true" />}
+              {/* Closed a line, open the group's name: one row that grows (9 to 22 px) as the line fades into the name. */}
+              <p aria-hidden={full ? undefined : true}
+                className={`relative overflow-hidden px-3 text-[11px] leading-4 font-bold uppercase tracking-[0.12em] text-nav-muted whitespace-nowrap ${SLIDE} transition-[height] ${
+                  full ? 'h-[22px] [@media(max-height:880px)]:h-5' : 'h-[9px] [@media(max-height:880px)]:h-[7px]'}`}>
+                <span className={`${SLIDE} transition-opacity ${full ? 'opacity-100' : 'opacity-0'}`}>{group.label}</span>
+                <span aria-hidden="true" className={`absolute inset-x-3 top-0 border-t border-nav/15 ${SLIDE} transition-opacity ${full ? 'opacity-0' : 'opacity-100'}`} />
+              </p>
               <div className="space-y-1 [@media(max-height:880px)]:space-y-0.5">{items.map(item)}</div>
             </div>
           )
         })}
       </nav>
 
-      <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${full ? 'px-3.5' : 'px-2'}`}>
+      <div className={`pb-4 pt-2 space-y-2 [-webkit-app-region:no-drag] ${SLIDE} transition-[padding] ${full ? 'px-3.5' : 'px-2'}`}>
         <div className="space-y-0.5">
-          {appWidth >= SIDEBAR_ICONS_BELOW && full && (
-            <button type="button" data-sidebar-keep={wide ? 'collapse' : 'keep'}
-              onClick={() => { closeNow(); toggleRiba() }}
-              className="nav-item w-full flex items-center gap-3 px-3 h-8 rounded-xl text-[13px] font-semibold whitespace-nowrap">
-              {wide ? <ChevronLeft size={18} className="flex-shrink-0" aria-hidden="true" /> : <ChevronRight size={18} className="flex-shrink-0" aria-hidden="true" />}
-              <span className="truncate">{wide ? t('sidebar.collapseMenu') : t('sidebar.keepMenuOpen')}</span>
-            </button>
+          {/* Grows in with the open menu, so Settings below the list glides up instead of jumping. */}
+          {appWidth >= SIDEBAR_ICONS_BELOW && (
+            <div className={`overflow-hidden ${SLIDE} transition-[height,opacity] ${full ? 'h-8 opacity-100' : 'h-0 opacity-0'}`}>
+              {full && (
+                <button type="button" data-sidebar-keep={wide ? 'collapse' : 'keep'}
+                  onClick={() => { closeNow(); toggleRiba() }}
+                  className="nav-item w-full flex items-center gap-3 px-3 h-8 rounded-xl text-[13px] font-semibold whitespace-nowrap">
+                  {wide ? <ChevronLeft size={18} className="flex-shrink-0" aria-hidden="true" /> : <ChevronRight size={18} className="flex-shrink-0" aria-hidden="true" />}
+                  <span className="truncate">{wide ? t('sidebar.collapseMenu') : t('sidebar.keepMenuOpen')}</span>
+                </button>
+              )}
+            </div>
           )}
           {item({ key: 'settings', label: t('sidebar.settings'), icon: SlidersHorizontal })}
         </div>
@@ -337,15 +353,16 @@ function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canF
     <div className="relative" data-account-block>
       <button ref={button} type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
         title={wide ? t('sidebar.account') : undefined} aria-label={t('sidebar.account')}
-        className={`nav-item w-full flex items-center rounded-xl bg-nav/10 ${wide ? 'gap-2.5 p-2.5' : 'justify-center p-2'}`}>
+        className={`nav-item w-full flex items-center gap-2.5 overflow-hidden rounded-xl bg-nav/10 ${SLIDE} transition-[color,background-color,padding] ${wide ? 'p-2.5' : 'p-2 pl-[14px]'}`}>
         <Avatar name={name} size="sm" className="!bg-bg-card !text-ink" />
-        {wide && (
-          <span className="min-w-0 flex-1 text-left leading-tight">
-            <span className="block truncate text-sm font-bold text-nav">{name}</span>
-            <span className="block truncate text-xs text-nav-muted">{line}</span>
-          </span>
-        )}
-        {wide && (open ? <ChevronUp size={16} aria-hidden="true" className="text-nav-muted" /> : <ChevronDown size={16} aria-hidden="true" className="text-nav-muted" />)}
+        {/* Closed, the name fades out (the button's own label says whose it is). */}
+        <span aria-hidden="true" className={`min-w-0 flex-1 text-left leading-tight ${SLIDE} transition-opacity ${wide ? 'opacity-100' : 'opacity-0'}`}>
+          <span className="block truncate text-sm font-bold text-nav">{name}</span>
+          <span className="block truncate text-xs text-nav-muted">{line}</span>
+        </span>
+        <span aria-hidden="true" className={`flex-shrink-0 text-nav-muted ${SLIDE} transition-opacity ${wide ? 'opacity-100' : 'opacity-0'}`}>
+          {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </span>
       </button>
       {/* At the body's level (ui/Layer), above the open icon menu it may open from; a click outside or Escape closes it. */}
       <Floating anchor={button} open={open} onClose={() => setOpen(false)} placement="top-start" role="menu" data="account-menu"
