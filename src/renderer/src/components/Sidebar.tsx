@@ -36,6 +36,8 @@ export const SIDEBAR_ICONS_BELOW = 1280
 /** How long the pointer rests on the icons before the full menu opens, and how long after it leaves it closes. */
 export const PEEK_OPEN_MS = 150
 export const PEEK_CLOSE_MS = 300
+/** The open menu's slide to and from the icons' width (the nav surface's width transition, duration-150). */
+export const NAV_SLIDE_MS = 150
 
 /** The app's width in its own pixels: the window's, divided by the text size (#root's zoom). */
 function useAppWidth(scale: number): number {
@@ -116,6 +118,21 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   }
   const closeNow = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; setPeek(false) }
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  // Closing, the open menu slides back to the icons' width (150 ms). It stays on its layer
+  // (z-peek) until then: without it the page is drawn over the narrowing menu, and Glass's
+  // cards show it through them for a moment (Kevin 2026-12-16).
+  const [closing, setClosing] = useState(false)
+  const wasOpen = useRef(false)
+  const peekOpen = canPeek && peek
+  useEffect(() => {
+    const was = wasOpen.current
+    wasOpen.current = peekOpen
+    if (peekOpen) { setClosing(false); return }
+    if (!was) return
+    setClosing(true)
+    const id = setTimeout(() => setClosing(false), NAV_SLIDE_MS + 50)
+    return () => clearTimeout(id)
+  }, [peekOpen])
   // The wide menu again (a wider window, or unfolded): nothing is left open.
   useEffect(() => { if (!canPeek) closeNow() }, [canPeek])
   // A tap (or click) outside closes it; the account menu it opened is drawn at the body's level, and is not outside.
@@ -232,8 +249,9 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
         className={`nav-surface absolute inset-y-0 left-0 flex flex-col ${wide ? 'w-full' : `transition-[width] duration-150 motion-reduce:transition-none ${
           // Open over the page: the menu's colour as glass that fades out to the right, no edge or
           // shadow (.nav-peek, styles/index.css).
-          full ? 'nav-peek w-[248px] z-peek' : 'w-full'}`}`}
+          full ? 'nav-peek w-[248px] z-peek' : closing ? 'w-full z-peek' : 'w-full'}`}`}
         data-sidebar-open={!wide && full ? '' : undefined}
+        data-sidebar-closing={!wide && !full && closing ? '' : undefined}
       >
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
           [-webkit-app-region:drag] restores the window drag this strip would otherwise eat. */}

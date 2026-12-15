@@ -113,7 +113,7 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       }
 
       await size(1024)
-      await send('Page.navigate', { url: `http://localhost:${PORT}/job-preview.html?page=board&theme=wivo` })
+      await send('Page.navigate', { url: `http://localhost:${PORT}/job-preview.html?page=board&theme=glass` })
       // The first load compiles the page: up to two minutes.
       expect(await ready()).toBe(true)
       await move(600, 400)
@@ -140,9 +140,26 @@ describe.skipIf(!browser)('the icon sidebar opens on hover, over the page', () =
       // A window too narrow for the full menu: no "Keep menu open".
       expect(await run<number>(`return document.querySelectorAll('[data-sidebar-keep]').length`)).toBe(0)
 
-      // Leave: it closes.
+      // Leave: it closes, sliding back to the icons' width. All the way back it stays above the page:
+      // the page was drawn over the narrowing menu, and Glass's cards showed it through them (Kevin 2026-12-16).
+      await run(`window.__slide = []
+        const aside = document.querySelector('[data-sidebar]'); const panel = aside.firstElementChild; const t0 = performance.now()
+        const tick = () => {
+          const rail = aside.getBoundingClientRect().width
+          const w = panel.getBoundingClientRect().width
+          // Points across the narrowing menu, beyond the rail: over the page's cards too.
+          if (!panel.hasAttribute('data-sidebar-open')) {
+            for (let x = rail + 10; x < w - 6; x += 20) for (const y of [200, 300, 400]) window.__slide.push(aside.contains(document.elementFromPoint(x, y)))
+          }
+          if (performance.now() - t0 < 2000) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick); return true`)
       await move(700, 400)
       expect((await until(false)).open).toBe(false)
+      await new Promise(r => setTimeout(r, 400))
+      const slide = await run<boolean[]>('return window.__slide')
+      expect(slide.length).toBeGreaterThan(0)
+      expect(slide.every(Boolean)).toBe(true)
 
       // A click on an item closes it at once, the pointer still over the menu.
       await move(38, 300)
