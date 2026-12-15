@@ -55,7 +55,7 @@ try {
   } : {}
   // The Jobs page: both halves on (the design's menu), the sidebar open.
   // The pages in the shell (the 2026 look) and the job page as the app opens it (&pos=fullscreen).
-  const inShell = ['board', 'overview', 'calendar', 'patients', 'invoices', 'payroll', 'stock', 'orders'].includes(q.get('page') ?? '')
+  const inShell = ['board', 'overview', 'calendar', 'patients', 'invoices', 'payroll', 'stock', 'orders', 'team'].includes(q.get('page') ?? '')
     || (q.get('page') === 'settings' && q.get('shell') === '1') || q.get('pos') === 'fullscreen'
   const shell = inShell ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true, paneeliSuund: 'fullscreen' } : {}
   // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
@@ -78,8 +78,9 @@ const [{ Sidebar }, { TopBar }, { Board }, { JobsHeader }, { BOARD_JOBS, manyBoa
 const [{ PatientsView }, { jobsOfPatients }, { InvoicesView }] = await Promise.all([
   import('../components/Patients/PatientsView'), import('./previewPatients'), import('../components/Invoices/InvoicesView'),
 ])
-const [{ PayrollView }, { StockView }, { OrdersView }] = await Promise.all([
+const [{ PayrollView }, { StockView }, { OrdersView }, { WorkersPage }] = await Promise.all([
   import('../components/Workers/PayrollView'), import('../components/Stock/StockView'), import('../components/Network/OrdersView'),
+  import('../components/Workers/WorkersPage'),
 ])
 // The phone app and the sign-in screen: the phone's own class on <html> (mobile/main.tsx), and its path.
 const phone = q.get('page') === 'phone' || (q.get('page') === 'login' && q.get('phone') === '1')
@@ -183,6 +184,9 @@ createRoot(document.getElementById('root')!).render(
           : page === 'orders'
           // Orders (10): made-up orders from the Network (dev/previewOrders).
           ? <Shell view="orders" primary="none"><OrdersView /></Shell>
+          : page === 'team'
+          // Team: the made-up profiles (dev/previewFetch); a person's page ends in the Danger zone.
+          ? <Shell view="workers" primary="none"><WorkersPage /></Shell>
           : page === 'overview'
           // Overview (04) on the board's made-up jobs.
           ? <Shell view="overview" primary="job"><OverviewView jobs={BOARD_JOBS} loading={false} onJobClick={() => {}} onNavigate={() => {}} /></Shell>

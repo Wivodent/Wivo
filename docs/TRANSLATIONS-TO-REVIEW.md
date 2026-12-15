@@ -380,6 +380,37 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.000. Team: the Danger zone (`team.*`, 17; added 2026-12-15, 2.6.0)
+
+Team → a person: at the bottom of their page, a **Danger zone** card with
+**Remove from team** and **Delete account permanently**, each with one line
+saying what it does; each asks first in a dialog. The same two are in the
+**⋯** menu of each row of the team list. The button labels themselves were
+already translated (`workers.removeFromTeam`, `workers.deleteAccountPermanently`)
+and the new lines use the same verbs: Russian «Удалить из команды» for
+removing, «Удалить … навсегда» for deleting; Latvian «Noņemt» and «Dzēst».
+Please check that the two stay clearly different in each language.
+
+| # | Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|---|
+| 1 | `team.dangerZone` | Danger zone | Bīstamā zona | Опасная зона |
+| 2 | `team.dangerRemoveHelp` | Their access ends at once. Completed jobs keep their name, and you can add them back. | Piekļuve beidzas uzreiz. Pabeigtajiem darbiem paliek viņa vārds, un viņu var pievienot atpakaļ. | Доступ прекращается сразу. На выполненных работах остаётся его имя, и его можно добавить обратно. |
+| 3 | `team.dangerDeleteHelp` | Deletes the account for good. Only for an account made by mistake: refused if they have any work, hours or payouts. | Neatgriezeniski dzēš kontu. Tikai kļūdaini izveidotam kontam: tiek atteikts, ja personai ir darbi, stundas vai izmaksas. | Удаляет учётную запись навсегда. Только для учётной записи, созданной по ошибке: будет отказано, если у сотрудника есть работы, часы или выплаты. |
+| 4 | `team.blockedSelf` | This is your own account: you can't remove or delete yourself. | Šis ir jūsu konts: sevi nevar noņemt vai dzēst. | Это ваша собственная учётная запись: себя нельзя удалить. |
+| 5 | `team.blockedOwner` | An owner can't be removed or deleted here. | Īpašnieku šeit nevar noņemt vai dzēst. | Владельца здесь нельзя удалить из команды или удалить. |
+| 6 | `team.removeTitle` | Remove {name} from the team? | Noņemt {name} no komandas? | Удалить {name} из команды? |
+| 7 | `team.removeAccessEnds` | Their access to the clinic ends at once. | Piekļuve klīnikai beidzas uzreiz. | Доступ к клинике прекращается сразу. |
+| 8 | `team.removeJobsKeepName` | Jobs they completed keep their name. | Viņa pabeigtajiem darbiem paliek viņa vārds. | На выполненных им работах остаётся его имя. |
+| 9 | `team.removeCanAddBack` | You can add them back later, under Removed from clinic on this page. | Vēlāk viņu var pievienot atpakaļ: šajā lapā, sadaļā “Noņemti no klīnikas”. | Позже его можно добавить обратно: на этой странице, в разделе «Удалены из клиники». |
+| 10 | `team.removeConfirm` | Remove {name} | Noņemt {name} | Удалить {name} из команды |
+| 11 | `team.deleteTitle` | Delete {name}'s account permanently? | Neatgriezeniski dzēst kontu {name}? | Удалить учётную запись {name} навсегда? |
+| 12 | `team.deleteCannotUndo` | This can't be undone. | To nevar atsaukt. | Это нельзя отменить. |
+| 13 | `team.deleteRefused` | The account is deleted for good and its username becomes available again. It is refused if they have any work, hours or payouts: remove them from the team instead. | Konts tiek dzēsts uz visiem laikiem, un tā lietotājvārds atkal kļūst brīvs. Ja personai ir darbi, stundas vai izmaksas, tas tiek atteikts: tad noņemiet viņu no komandas. | Учётная запись удаляется навсегда, а её имя пользователя снова становится свободным. Если у сотрудника есть работы, часы или выплаты, будет отказано: тогда удалите его из команды. |
+| 14 | `team.deleteTypeName` | Type {name} to confirm: | Lai apstiprinātu, ierakstiet {name}: | Для подтверждения введите {name}: |
+| 15 | `team.deleteConfirm` | Delete permanently | Dzēst neatgriezeniski | Удалить навсегда |
+| 16 | `team.rowMenu` | More for {name} | Vairāk: {name} | Ещё: {name} |
+| 17 | `team.open` | Open | Atvērt | Открыть |
+
 ### 4.00. What's new in 2.6.0 (`release-notes/2.6.0/lv.md`, `ru.md`; check these first)
 
 Added 2026-12-14: the 2026 look, a visual release. Every Dentiks user sees

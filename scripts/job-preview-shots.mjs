@@ -127,6 +127,23 @@ const SHOTS = [
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) { await new Promise(r => setTimeout(r, 300)); return true } }
       return false` },
   { name: 'peek-wide-glass-1440', query: '?page=board&theme=glass', steps: [], size: [1440, 900], js: TOP },
+  // Team: a person's Danger zone, its two dialogs and a row's ⋯ menu (Gary, 2026-12-15), in Wivo and Glass.
+  ...['wivo', 'glass'].flatMap(theme => {
+    const open = `${TOP.replace('return true', '')}; for (let i = 0; i < 50 && !document.querySelector('[data-member-row="p1"]'); i++) await new Promise(r => setTimeout(r, 100));
+      document.querySelector('[data-member-row="p1"] button').click(); await new Promise(r => setTimeout(r, 400));`
+    return [
+      { name: `team-danger-${theme}-1440`, query: `?page=team&theme=${theme}`, steps: [], size: [1440, 900],
+        js: `${open} document.querySelector('[data-danger-zone]').scrollIntoView({ block: 'end' }); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-danger-zone]')` },
+      { name: `team-remove-${theme}-1440`, query: `?page=team&theme=${theme}`, steps: [], size: [1440, 900],
+        js: `${open} document.querySelector('[data-danger-remove]').click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-remove-dialog]')` },
+      { name: `team-delete-${theme}-1440`, query: `?page=team&theme=${theme}`, steps: [], size: [1440, 900],
+        js: `${open} document.querySelector('[data-danger-delete]').click(); await new Promise(r => setTimeout(r, 300));
+          const input = document.querySelector('[data-delete-name]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+          set.call(input, 'Mari'); input.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(r => setTimeout(r, 200)); return !!document.querySelector('[data-delete-dialog]')` },
+      { name: `team-menu-${theme}-1440`, query: `?page=team&theme=${theme}`, steps: [], size: [1440, 900],
+        js: `${open} document.querySelector('[data-member-row="preview-user"] [data-member-menu]').click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-member-menu-list]')` },
+    ]
+  }),
   // Everything that floats is drawn at the body's level, over every card (Kevin 2026-12-15, ui/Layer).
   ...['glass', 'wivo', 'contrast'].map(theme => ({ name: `layer-bell-${theme}-1440`, query: `?page=overview&theme=${theme}`, steps: [], size: [1440, 900],
     js: `${TOP.replace('return true', '')}; document.querySelector('[data-notification-bell]').click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-notifications]')` })),

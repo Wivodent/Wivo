@@ -7378,6 +7378,24 @@ export const en = {
   'plan.weekLoading': "Loading the calendar…",
   'wizard.bleachedShades': "Bleached shades (0M1–0M3): near-neutral white, for whitened teeth. A group of their own, never part of B.",
   'wizard.bleachedGroup': "Bleached 0M",
+  // Team: the Danger zone and its two dialogs (Gary, 2026-12-15).
+  "team.dangerZone": "Danger zone",
+  "team.dangerRemoveHelp": "Their access ends at once. Completed jobs keep their name, and you can add them back.",
+  "team.dangerDeleteHelp": "Deletes the account for good. Only for an account made by mistake: refused if they have any work, hours or payouts.",
+  "team.blockedSelf": "This is your own account: you can't remove or delete yourself.",
+  "team.blockedOwner": "An owner can't be removed or deleted here.",
+  "team.removeTitle": "Remove {name} from the team?",
+  "team.removeAccessEnds": "Their access to the clinic ends at once.",
+  "team.removeJobsKeepName": "Jobs they completed keep their name.",
+  "team.removeCanAddBack": "You can add them back later, under Removed from clinic on this page.",
+  "team.removeConfirm": "Remove {name}",
+  "team.deleteTitle": "Delete {name}'s account permanently?",
+  "team.deleteCannotUndo": "This can't be undone.",
+  "team.deleteRefused": "The account is deleted for good and its username becomes available again. It is refused if they have any work, hours or payouts: remove them from the team instead.",
+  "team.deleteTypeName": "Type {name} to confirm:",
+  "team.deleteConfirm": "Delete permanently",
+  "team.rowMenu": "More for {name}",
+  "team.open": "Open",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

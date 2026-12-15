@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Users, UserPlus, Shield, Loader2, Trash2, Check, Lock, Copy, Pencil } from 'lucide-react'
+import { Users, UserPlus, Shield, Loader2, Check, Lock, Copy, Pencil } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase, displayIdentity, PROFILE_COLUMNS, updateProfile } from '../../lib/supabase'
 import { describeError } from '../Patients/errors'
@@ -12,6 +12,7 @@ import { useUpdateStatus } from '../../hooks/useUpdateStatus'
 import { useAuth } from '../../context/AuthContext'
 import { DebugConsole } from './DebugConsole'
 import { ResetMfaPanel } from './ResetMfaPanel'
+import { DangerZone, DeleteAccountDialog, MemberRowMenu, RemoveMemberDialog, dangerBlock } from './DangerZone'
 import type { Profile } from '../../lib/supabase'
 import {
   ALL_PERMISSIONS, PERMISSION_LABELS, type PermissionKey
@@ -44,70 +45,6 @@ function AccountBadges({ account }: { account: TeamAccount | undefined }) {
 function SignInName({ account }: { account: TeamAccount | undefined }) {
   if (!account) return null
   return <p className="text-xs text-ink-soft break-all">{signInLine(account, '')}</p>
-}
-
-// Permanent, so it says so and asks twice. The database is the real guard —
-// it refuses outright if the person has any history.
-function DeleteWorkerButton({ name, busy, onDelete }: {
-  name: string; busy: boolean; onDelete: () => void
-}) {
-  const [confirm, setConfirm] = useState(false)
-  if (!confirm) {
-    return (
-      <button
-        onClick={() => setConfirm(true)}
-        className="flex items-center gap-1.5 text-xs text-ink-faint hover:text-red-600 transition-colors"
-      >
-        <Trash2 size={12} /> {t('workers.deleteAccountPermanently')}
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-xs text-red-600 font-medium">
-        {t('workers.deletePermanentlyTheUsernameBecomesAvailable', { name })}
-      </span>
-      <button
-        onClick={() => { onDelete(); setConfirm(false) }}
-        disabled={busy}
-        className="text-xs bg-red-600 text-white px-2.5 py-1 rounded-lg hover:bg-red-700 disabled:opacity-50"
-      >
-        {busy ? t('workers.deleting') : t('workers.yesDelete')}
-      </button>
-      <button onClick={() => setConfirm(false)} className="btn-ghost text-xs">{t('workers.cancel')}</button>
-    </div>
-  )
-}
-
-// Two clicks, because losing a colleague's access mid-shift is worse than one
-// extra click when it was deliberate.
-function RemoveWorkerButton({ name, busy, onRemove }: {
-  name: string; busy: boolean; onRemove: () => void
-}) {
-  const [confirm, setConfirm] = useState(false)
-  if (!confirm) {
-    return (
-      <button
-        onClick={() => setConfirm(true)}
-        className="flex items-center gap-1.5 text-xs text-ink-faint hover:text-red-500 transition-colors"
-      >
-        <Trash2 size={12} /> {t('workers.removeFromTeam')}
-      </button>
-    )
-  }
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-xs text-red-600 font-medium">{t('workers.remove', { name })}</span>
-      <button
-        onClick={() => { onRemove(); setConfirm(false) }}
-        disabled={busy}
-        className="text-xs bg-red-500 text-white px-2.5 py-1 rounded-lg hover:bg-red-600 disabled:opacity-50"
-      >
-        {busy ? t('workers.removing') : t('workers.yesRemove')}
-      </button>
-      <button onClick={() => setConfirm(false)} className="btn-ghost text-xs">{t('workers.cancel')}</button>
-    </div>
-  )
 }
 
 const rolePresetLabel = (k: RolePreset): string => ({
@@ -175,8 +112,11 @@ function MemberName({ id, name, onSaved }: { id: string; name: string; onSaved: 
   )
 }
 
+/** The name a dialog uses and the Delete dialog asks to type: their name, or how they sign in. */
+const personName = (w: Profile): string => w.full_name?.trim() || displayIdentity(null, w.username)
+
 export function WorkersPage() {
-  const { clinicId, role } = useAuth()
+  const { clinicId, role, user } = useAuth()
   const isOwner = role === 'owner'
   // Install updates only in a clinic's own project (sql/119): the owner is
   // always an approver there, so update_status() answers only then.
@@ -205,6 +145,8 @@ export function WorkersPage() {
   const [pwAskCode, setPwAskCode] = useState<WorkerWithPerms | null>(null)
   const [showAllRemoved, setShowAllRemoved] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
+  // The Remove or Delete dialog, open for one person (from the Danger zone or a row's ⋯ menu).
+  const [ask, setAsk] = useState<{ kind: 'remove' | 'delete'; worker: WorkerWithPerms } | null>(null)
 
   async function loadWorkers() {
     if (!clinicId) return
@@ -459,27 +401,41 @@ export function WorkersPage() {
                 <Loader2 size={20} className="text-page-muted animate-spin" />
               </div>
             ) : workers.map(w => (
-              <button
-                key={w.id}
-                onClick={() => setSelectedId(w.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-xl border transition-colors ${
+              <div key={w.id} data-member-row={w.id}
+                className={`flex items-start rounded-xl border transition-colors ${
                   selectedId === w.id
                     ? 'bg-accent-light border-accent text-ink ring-2 ring-accent/40'
                     : 'bg-bg-card border-ink-faint/15 text-ink-muted hover:border-ink-faint/30'
                 }`}
               >
-                <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
-                  <p className={`text-sm font-semibold truncate min-w-0 flex-1 basis-20 ${w.full_name ? '' : 'text-amber-700'}`}>{w.full_name || t('workers.noNameYet')}</p>
-                  <AccountBadges account={accounts.get(w.id)} />
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(w.id)}
+                  className="min-w-0 flex-1 text-left pl-3 pr-1 py-2.5 rounded-xl"
+                >
+                  <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+                    <p className={`text-sm font-semibold truncate min-w-0 flex-1 basis-20 ${w.full_name ? '' : 'text-amber-700'}`}>{w.full_name || t('workers.noNameYet')}</p>
+                    <AccountBadges account={accounts.get(w.id)} />
+                  </div>
+                  <p className="text-[11px] text-ink-faint truncate">
+                    {signInLine(accounts.get(w.id), displayIdentity(null, w.username))}
+                  </p>
+                  <p className="text-[11px] text-ink-faint flex items-center gap-1.5">
+                    <Shield size={10} />
+                    {w.role === 'owner' ? t('workers.owner2') : t('workers.staffMember')}
+                  </p>
+                </button>
+                <div className="pr-1.5 pt-1.5">
+                  <MemberRowMenu
+                    name={personName(w)}
+                    blocked={dangerBlock(user?.id, w)}
+                    canDelete={isOwner}
+                    onOpen={() => setSelectedId(w.id)}
+                    onRemove={() => { setSelectedId(w.id); setAsk({ kind: 'remove', worker: w }) }}
+                    onDelete={() => { setSelectedId(w.id); setAsk({ kind: 'delete', worker: w }) }}
+                  />
                 </div>
-                <p className="text-[11px] text-ink-faint truncate">
-                  {signInLine(accounts.get(w.id), displayIdentity(null, w.username))}
-                </p>
-                <p className="text-[11px] text-ink-faint flex items-center gap-1.5">
-                  <Shield size={10} />
-                  {w.role === 'owner' ? t('workers.owner2') : t('workers.staffMember')}
-                </p>
-              </button>
+              </div>
             ))}
 
             {/* Invite button */}
@@ -648,35 +604,27 @@ export function WorkersPage() {
                 {/* Two-factor reset: the owner only (the database refuses anyone else). */}
                 {isOwner && <ResetMfaPanel memberId={selected.id} name={selected.full_name || t('workers.thisStaffMember')} />}
 
-                {/* Removal. Not a delete: the account cannot be destroyed from
-                    here (that needs a service_role key), and their work history
-                    has to survive regardless. Unlinking is what revokes access —
-                    every policy is written against my_clinic_id(). */}
-                <div className="pt-3 border-t border-ink-faint/15">
-                  {removeError && (
-                    <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-2">
-                      {removeError}
-                    </p>
-                  )}
-                  <RemoveWorkerButton
-                    name={selected.full_name || t('workers.thisStaffMember')}
-                    busy={removing === selected.id}
-                    onRemove={() => removeFromClinic(selected)}
-                  />
-                  <p className="text-[10px] text-ink-faint mt-1.5 leading-relaxed">
-                    {t('workers.removesThemFromTheClinicAnd')}
+                {removeError && (
+                  <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    {removeError}
                   </p>
+                )}
+              </div>
+            )}
 
-                  {/* Permanent delete, for the mistyped duplicate. The database
-                      refuses it for anyone with work, hours or payouts. */}
-                  <div className="mt-2">
-                    <DeleteWorkerButton
-                      name={selected.full_name || t('workers.thisAccount')}
-                      busy={deleting === selected.id}
-                      onDelete={() => deleteWorkerAccount(selected)}
-                    />
-                  </div>
-                </div>
+            {/* Removal and the permanent delete, at the bottom of the person's page (Gary, 2026-12-15).
+                Removal is not a delete: the account stays and their work history with it; unlinking
+                is what revokes access (every policy is written against my_clinic_id()). The delete is
+                for the mistyped duplicate: the database refuses it for anyone with work, hours or payouts. */}
+            {selected && (
+              <div className="mt-4">
+                <DangerZone
+                  blocked={dangerBlock(user?.id, selected)}
+                  removing={removing === selected.id}
+                  deleting={deleting === selected.id}
+                  onRemove={() => setAsk({ kind: 'remove', worker: selected })}
+                  onDelete={() => setAsk({ kind: 'delete', worker: selected })}
+                />
               </div>
             )}
 
@@ -729,6 +677,22 @@ export function WorkersPage() {
           </div>
         </div>
 
+        {ask?.kind === 'remove' && (
+          <RemoveMemberDialog
+            name={personName(ask.worker)}
+            busy={removing === ask.worker.id}
+            onCancel={() => setAsk(null)}
+            onConfirm={async () => { await removeFromClinic(ask.worker); setAsk(null) }}
+          />
+        )}
+        {ask?.kind === 'delete' && (
+          <DeleteAccountDialog
+            name={personName(ask.worker)}
+            busy={deleting === ask.worker.id}
+            onCancel={() => setAsk(null)}
+            onConfirm={async () => { await deleteWorkerAccount(ask.worker); setAsk(null) }}
+          />
+        )}
         {showInvite && (
           <AddMemberDialog onClose={() => setShowInvite(false)} onCreated={() => void loadWorkers()} />
         )}
