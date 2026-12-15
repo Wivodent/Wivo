@@ -104,16 +104,28 @@ const SHOTS = [
       document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-keep="keep"]') && document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) return true }
       return false` },
-  // The open icon menu as glass that fades out over the page (Kevin 2026-12-15): folded, then hovered, over
-  // the Jobs board in Wivo and Glass and over Overview in Navy and Glass; and Glass's wide menu, navy glass.
-  ...[['board-wivo', '?page=board&theme=wivo'], ['board-glass', '?page=board&theme=glass'],
-    ['overview-contrast', '?page=overview&theme=contrast'], ['overview-glass', '?page=overview&theme=glass']].map(([name, q]) => ({
-    name: `peek-${name}-1440`, query: q, steps: [], size: [1440, 900],
+  // The open icon menu as a frosted panel over the page (Kevin 2026-12-15): folded, then hovered, over
+  // Overview in Wivo, Glass and Navy at 1920 and the Jobs board at 1440; and Glass's wide menu.
+  ...[['overview-wivo-1920', '?page=overview&theme=wivo', [1920, 1080]], ['overview-glass-1920', '?page=overview&theme=glass', [1920, 1080]],
+    ['overview-contrast-1920', '?page=overview&theme=contrast', [1920, 1080]],
+    ['board-wivo-1440', '?page=board&theme=wivo', [1440, 900]], ['board-glass-1440', '?page=board&theme=glass', [1440, 900]]].map(([name, q, size]) => ({
+    name: `peek-${name}`, query: q, steps: [], size,
     js: `document.querySelector('[data-sidebar-keep]').click(); await new Promise(r => setTimeout(r, 400));
       document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) { await new Promise(r => setTimeout(r, 300)); return true } }
       return false`,
   })),
+  // Today's plan says what its bumps and dots are (Kevin 2026-12-15): a bump's card, a dot's card, a week's day.
+  { name: 'plan-hover-bump-wivo-1440', query: '?page=overview&theme=wivo', steps: [], size: [1440, 900], js: TOP, hover: ['[data-plan-bump]', -1] },
+  { name: 'plan-hover-dot-glass-1440', query: '?page=overview&theme=glass', steps: [], size: [1440, 900], js: TOP, hover: ['[data-plan-dot]', 0] },
+  { name: 'plan-hover-week-wivo-1440', query: '?page=overview&theme=wivo', steps: [], size: [1440, 900],
+    js: `${TOP.replace('return true', '')}; [...document.querySelectorAll('[data-day-plan] button')].find(b => b.textContent.trim() === 'Week')?.click(); await new Promise(r => setTimeout(r, 400)); return true`,
+    hover: ['[data-day-plan="week"] [data-plan-chart] > button', 2] },
+  { name: 'peek-board-contrast-1440', query: '?page=board&theme=contrast', steps: [], size: [1440, 900],
+    js: `document.querySelector('[data-sidebar-keep]').click(); await new Promise(r => setTimeout(r, 400));
+      document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) { await new Promise(r => setTimeout(r, 300)); return true } }
+      return false` },
   { name: 'peek-wide-glass-1440', query: '?page=board&theme=glass', steps: [], size: [1440, 900], js: TOP },
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
@@ -333,6 +345,15 @@ try {
     if (shot.size) {
       if (shot.js && !(await run(shot.js))) throw new Error(`${shot.name}: its page code found nothing`)
       await settle()
+      // The mouse resting on an element ([selector, which one: -1 the last]): its hover card.
+      if (shot.hover) {
+        const [sel, nth = 0] = shot.hover
+        const at = await run(`const all = [...document.querySelectorAll(${JSON.stringify(sel)})]; const el = all.at(${nth}); if (!el) return null
+          el.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 200)); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]`)
+        if (!at) throw new Error(`${shot.name}: nothing to hover: ${sel}`)
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at[0], y: at[1] })
+        await settle()
+      }
       const png = await send('Page.captureScreenshot', { format: 'png' })
       const file = join(OUT, `${shot.name}.png`)
       writeFileSync(file, Buffer.from(png.result.data, 'base64'))

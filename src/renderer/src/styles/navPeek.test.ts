@@ -1,11 +1,11 @@
 /**
- * The icon sidebar's menu, open over the page (.nav-peek, Kevin 2026-12-15):
- * the menu's colour at 80 % with a blur, on a layer 140 px wider than the menu
- * that fades out to the right. The page shows through, so its text is
- * measured over the worst a page can be: the menu's colour at 80 % over
- * white and over black. Item names, group names and icons hold 4.5:1 in every
- * theme. In Glass the menu itself is navy glass at 85 % over the wave, held
- * the same way. Without blur both turn solid, never less readable.
+ * The icon sidebar's menu open over the page (.nav-peek), and Glass's fixed
+ * menu (Kevin 2026-12-15): a frosted panel exactly the menu's width, the
+ * menu's colour at about 75 % (Glass's menu 85 %) over a 40 px blur, a 1 px
+ * hairline and a soft shadow on its right edge. The page shows through as
+ * soft colour, so the menu's text is measured over the worst a page can be:
+ * the menu's colour over white and over black. Names, group names and icons
+ * hold 4.5:1 in every theme. Without blur it is solid, never less readable.
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -37,31 +37,43 @@ const rgb = (v: string | undefined, what: string): RGB => {
 
 const THEMES = [...new Set([...css.matchAll(/:root\[data-theme='([\w-]+)'\]\s*\{/g)].map(m => m[1]))]
 const ruleBody = (selector: RegExp): string => css.match(new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
-const peek = ruleBody(/\.nav-surface\.nav-peek::before/)
-const PEEK_ALPHA = Number(peek.match(/var\(--peek-alpha,\s*([\d.]+)\)/)?.[1])
-/** The group names' colour while open: a navy menu's, else a light menu's. */
-const NAVY_PEEK = css.match(/:root:is\(([^)]*)\)\s*\.nav-surface\.nav-peek\s*\{([^}]*)\}/)
+/** The frosted panel: the open menu's and Glass's menu's ::before (one rule). */
+const panel = ruleBody(/\.nav-surface\.nav-peek::before,\s*:root\[data-theme='glass'\] \.app-sidebar \.nav-surface:not\(\.nav-peek\)::before/)
+const PEEK_ALPHA = Number(panel.match(/var\(--peek-alpha,\s*([\d.]+)\)/)?.[1])
+const lightPeek = ruleBody(/\n\s*\.nav-surface\.nav-peek/)
+/** A navy menu's own rule: its group names and its edge. */
+const NAVY_PEEK = css.match(/:root:is\(([^)]*)\)\s*\.nav-surface\.nav-peek\s*\{([^}]*--c-nav-muted[^}]*)\}/)
 const navyThemes = [...(NAVY_PEEK?.[1] ?? '').matchAll(/data-theme='([\w-]+)'/g)].map(m => m[1])
 const navyMuted = rgb(NAVY_PEEK?.[2].match(/--c-nav-muted:\s*([^;]+);/)?.[1].trim(), 'the navy menu\'s nav-muted')
-const lightMuted = rgb(ruleBody(/\n\s*\.nav-surface\.nav-peek/).match(/--c-nav-muted:\s*([^;]+);/)?.[1].trim(), 'the light menu\'s nav-muted')
+const lightMuted = rgb(lightPeek.match(/--c-nav-muted:\s*([^;]+);/)?.[1].trim(), 'the light menu\'s nav-muted')
 
 /** A theme's sidebar tokens: the theme's own, then its .app-sidebar block. */
 const sidebar = (theme: string) => ({ ...varsOf(':root'), ...varsOf(`:root[data-theme='${theme}']`), ...varsOf(`:root[data-theme='${theme}'] .app-sidebar`) })
 
-describe('the open icon menu (.nav-peek)', () => {
-  it('is the menu\'s colour at about 80 % with about a 24 px blur, 140 px wider, fading from just after the names', () => {
-    expect(PEEK_ALPHA).toBeGreaterThanOrEqual(0.75)
-    expect(PEEK_ALPHA).toBeLessThanOrEqual(0.85)
-    expect(peek).toMatch(/background:\s*rgb\(var\(--c-nav-bg\)/)
-    expect(Number(peek.match(/backdrop-filter:\s*var\(--peek-blur,\s*blur\((\d+)px\)/)?.[1])).toBe(24)
-    expect(peek).toMatch(/width:\s*calc\(100% \+ 140px\)/)
-    // One mask over tint and blur: solid to 248 - 12 px (the badges end 14 px inside the menu), then to nothing.
-    expect(peek).toMatch(/(?<!-webkit-)mask-image:\s*linear-gradient\(to right, #000 0, #000 calc\(100% - 152px\), transparent 100%\)/)
-    expect(peek).toMatch(/pointer-events:\s*none/)
-    expect(peek).not.toMatch(/box-shadow/)
+describe('the open icon menu (.nav-peek): a frosted panel', () => {
+  it('exactly the menu\'s width: no wider layer, no fade, no mask', () => {
+    expect(panel).toMatch(/inset:\s*0;/)
+    expect(panel).not.toMatch(/width:/)
+    expect(css).not.toMatch(/mask-image/)
+    expect(css).not.toMatch(/--peek-fade/)
   })
 
-  it('every theme: item names and group names hold 4.5:1 on it, whatever page is behind', () => {
+  it('the menu\'s colour at about 75 %, a 40 px blur with a slight saturate', () => {
+    expect(PEEK_ALPHA).toBeGreaterThanOrEqual(0.7)
+    expect(PEEK_ALPHA).toBeLessThanOrEqual(0.8)
+    expect(panel).toMatch(/background:\s*rgb\(var\(--c-nav-bg\)/)
+    expect(Number(panel.match(/(?<!-webkit-)backdrop-filter:\s*var\(--peek-blur,\s*blur\((\d+)px\)/)?.[1])).toBe(40)
+    expect(panel).toMatch(/saturate\(1\.\d+\)/)
+    expect(panel).toMatch(/pointer-events:\s*none/)
+  })
+
+  it('its right edge: a 1 px hairline (white 10 % on navy, navy 8 % on light) and a soft shadow', () => {
+    expect(panel).toMatch(/box-shadow:\s*inset -1px 0 0 var\(--frost-edge\),\s*\d+px 0 \d+px -\d+px rgb\(/)
+    expect(lightPeek).toMatch(/--frost-edge:\s*rgb\(30 36 82 \/ 0\.08\);/)
+    expect(NAVY_PEEK?.[2]).toMatch(/--frost-edge:\s*rgb\(255 255 255 \/ 0\.1\);/)
+  })
+
+  it('every theme: names and group names hold 4.5:1 on it, over a white and over a black page', () => {
     expect(THEMES.length).toBeGreaterThanOrEqual(8)
     for (const theme of THEMES) {
       const s = sidebar(theme)
@@ -83,19 +95,20 @@ describe('the open icon menu (.nav-peek)', () => {
     }
   })
 
-  it('without motion it simply appears', () => {
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.nav-surface\.nav-peek::before\s*\{\s*animation:\s*none;/)
+  it('no animation of its own (the menu\'s width transition, off with reduced motion)', () => {
+    expect(panel).not.toMatch(/animation/)
+    expect(css).not.toMatch(/nav-peek-in/)
   })
 })
 
-describe('Glass: the menu as navy glass over the wave', () => {
+describe('Glass: the fixed menu, the same frosted panel at about 85 %', () => {
   const s = sidebar('glass')
-  const alpha = Number(s['--nav-surface']?.match(/var\(--nav-glass-alpha,\s*([\d.]+)\)/)?.[1])
+  const glassPanel = css.match(/:root\[data-theme='glass'\] \.app-sidebar \.nav-surface:not\(\.nav-peek\)::before\s*\{([^}]*--nav-glass-alpha[^}]*)\}/)?.[1] ?? ''
+  const alpha = Number(glassPanel.match(/var\(--nav-glass-alpha,\s*([\d.]+)\)/)?.[1])
 
-  it('navy at about 85 %, blurred', () => {
-    expect(s['--nav-surface']).toMatch(/^rgb\(30 36 82 \/ var\(--nav-glass-alpha, 0\.85\)\)$/)
+  it('navy at 85 %, the menu itself transparent (the panel draws it)', () => {
     expect(alpha).toBe(0.85)
-    expect(css).toMatch(/:root\[data-theme='glass'\] \.app-sidebar \.nav-surface:not\(\.nav-peek\)\s*\{[^}]*backdrop-filter:\s*var\(--peek-blur/)
+    expect(css).toMatch(/:root\[data-theme='glass'\] \.app-sidebar \.nav-surface:not\(\.nav-peek\)\s*\{[^}]*background:\s*transparent/)
   })
 
   it('its names and group names hold 4.5:1 over white and black behind it', () => {
@@ -108,7 +121,7 @@ describe('Glass: the menu as navy glass over the wave', () => {
   })
 })
 
-describe('without blur: solid, the same fade', () => {
+describe('without blur: solid, the same edge', () => {
   it('no backdrop-filter, the GPU off and reduced transparency each make the menus solid', () => {
     const solid = /--peek-alpha:\s*1;\s*--peek-blur:\s*none;\s*--nav-glass-alpha:\s*1;/g
     expect(css.match(solid)?.length).toBe(3)

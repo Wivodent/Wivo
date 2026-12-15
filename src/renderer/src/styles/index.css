@@ -271,18 +271,14 @@
 }
 :root[data-theme='glass'] .app-sidebar {
   --c-nav: 255 255 255;
-  /* Lighter than Wivo's #9ea4cc: 5.2:1 on the navy glass with white behind it (styles/navPeek.test.ts). */
-  --c-nav-muted: 206 210 234;
+  /* Lighter than Wivo's #9ea4cc: 7:1 on the 85 % navy with white behind it (styles/navPeek.test.ts). */
+  --c-nav-muted: 222 225 244;
   --c-nav-bg: 30 36 82;
   --c-nav-active: 131 206 208;
   --c-nav-active-ink: 27 33 64;
-  /* The menu is navy glass over the wave too (Kevin 2026-12-15): 85 %, blurred (.nav-surface below);
-     solid where blur is not to be had (--nav-glass-alpha: 1). */
-  --nav-surface: rgb(30 36 82 / var(--nav-glass-alpha, 0.85));
-}
-:root[data-theme='glass'] .app-sidebar .nav-surface:not(.nav-peek) {
-  -webkit-backdrop-filter: var(--peek-blur, blur(24px) saturate(1.3));
-  backdrop-filter: var(--peek-blur, blur(24px) saturate(1.3));
+  /* The menu is frosted navy over the wave too (Kevin 2026-12-15): 85 %, the
+     frosted panel of the open icon menu (.nav-surface's ::before, below). */
+  --nav-surface: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
 }
 
 /* No blur to be had: the surfaces near-opaque instead of unreadable; the
@@ -1036,41 +1032,47 @@
     background: var(--nav-surface);
   }
 
-  /* The icon sidebar's menu, open over the page (Kevin 2026-12-15): the menu's
-     colour as glass, 80 % (--peek-alpha) with a 24 px blur, on a layer 140 px
-     wider than the menu that fades out from just after the item names (the
-     badges end 14 px inside the menu) to its right edge: blur and tint fade
-     together (one mask), no hard edge, no shadow. Everything on it (names,
-     icons, group names, badges) is on the solid part. The group names get a
-     colour of their own while it is open: 4.5:1 on the menu's colour at 80 %
-     over white and over black (styles/navPeek.test.ts). Without blur:
-     the menu's colour solid, the same fade. */
+  /* The icon sidebar's menu open over the page, and Glass's menu (Kevin
+     2026-12-15): a frosted panel exactly the menu's width. The menu's colour
+     at 75 % (--peek-alpha; Glass's fixed menu 85 %, --nav-glass-alpha) over a
+     40 px blur, so the page behind is only soft colour, never shapes. Its
+     right edge: a 1 px hairline (--frost-edge) and a soft shadow towards the
+     page. The panel is a layer of its own (::before), not the menu: a
+     backdrop-filter on the menu would make it the frame of every fixed thing
+     opened from inside it (the account menu, Report a problem). While open
+     the group names get a colour of their own: names, group names and
+     badges hold 4.5:1 over a white and over a black page (styles/navPeek.test.ts).
+     Without blur: the menu's colour solid, the same edge. No animation of its
+     own: the menu's width transition, off with reduced motion. */
   .nav-surface.nav-peek {
     background: transparent;
-    --c-nav-muted: 62 68 90;       /* a light menu: 5.4:1 over black behind it */
+    isolation: isolate;
+    --c-nav-muted: 56 62 84;         /* a light menu: 5.2:1 over black behind it */
+    --frost-edge: rgb(30 36 82 / 0.08);
   }
   :root:is([data-theme='wivo'], [data-theme='glass'], [data-theme='navy-cloud'], [data-theme='cloudy-navy']) .nav-surface.nav-peek {
-    --c-nav-muted: 206 210 234;    /* a navy menu: 5.2:1 over white behind it */
+    --c-nav-muted: 222 225 244;      /* a navy menu: 5.1:1 over white behind it */
+    --frost-edge: rgb(255 255 255 / 0.1);
   }
-  .nav-surface.nav-peek::before {
+  .nav-surface.nav-peek::before,
+  :root[data-theme='glass'] .app-sidebar .nav-surface:not(.nav-peek)::before {
     content: '';
     position: absolute;
-    inset: 0 auto 0 0;
-    width: calc(100% + 140px);
+    inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: rgb(var(--c-nav-bg) / var(--peek-alpha, 0.8));
-    -webkit-backdrop-filter: var(--peek-blur, blur(24px) saturate(1.3));
-    backdrop-filter: var(--peek-blur, blur(24px) saturate(1.3));
-    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 152px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 152px), transparent 100%);
-    animation: nav-peek-in 150ms ease-out;
+    background: rgb(var(--c-nav-bg) / var(--peek-alpha, 0.75));
+    -webkit-backdrop-filter: var(--peek-blur, blur(40px) saturate(1.2));
+    backdrop-filter: var(--peek-blur, blur(40px) saturate(1.2));
+    box-shadow: inset -1px 0 0 var(--frost-edge), 12px 0 32px -14px rgb(14 17 22 / 0.35);
   }
-  @keyframes nav-peek-in {
-    from { opacity: 0; }
+  :root[data-theme='glass'] .app-sidebar .nav-surface:not(.nav-peek) {
+    background: transparent;
+    isolation: isolate;
+    --frost-edge: rgb(255 255 255 / 0.1);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .nav-surface.nav-peek::before { animation: none; }
+  :root[data-theme='glass'] .app-sidebar .nav-surface:not(.nav-peek)::before {
+    background: rgb(var(--c-nav-bg) / var(--nav-glass-alpha, 0.85));
   }
 
   /* A sidebar item: the nav colour; chosen, the nav-active fill. */
