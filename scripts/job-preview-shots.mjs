@@ -186,6 +186,17 @@ const SHOTS = [
   // The pages changed for Glass, in Wivo and Contrast too.
   ...['wivo', 'contrast'].flatMap(theme => [['jobs-table', '?page=board&mode=table', []], ['clients', '?page=clients', []], ['payroll-rates', '?page=payroll', [/^Pay rates$/]]]
     .map(([name, q, steps]) => ({ name: `themes-${name}-${theme}-1440`, query: `${q}&theme=${theme}`, steps, size: [1440, 900], js: TOP }))),
+  // Payroll -> Pay rates, 2.6.1 (docs/design/2026-look/payroll-v2): the page, the add and change forms,
+  // the work types without step pay opened, one person, and "How pay is counted" folded after "Got it".
+  ...['glass', 'wivo', 'contrast'].flatMap(theme => [
+    { name: `pay-page-${theme}-1440`, steps: [/^Pay rates$/], full: 'main .overflow-y-auto' },
+    { name: `pay-add-${theme}-1440`, steps: [/^Pay rates$/, /^Add individual rate$/], dialog: true },
+    { name: `pay-edit-${theme}-1440`, steps: [/^Pay rates$/, /^Edit: /], dialog: true },
+    { name: `pay-group-${theme}-1440`, steps: [/^Pay rates$/, /work types? without step pay$/], full: 'main .overflow-y-auto' },
+    { name: `pay-person-${theme}-1440`, steps: [/^Pay rates$/, /^MAMari-Liis/], full: 'main .overflow-y-auto' },
+    { name: `pay-how-${theme}-1440`, steps: [/^Pay rates$/, /^Got it$/], full: 'main .overflow-y-auto' },
+  ].map(s => ({ ...s, query: `?page=payroll&theme=${theme}`, size: [1440, 900], js: TOP }))),
+  { name: 'pay-page-glass-1180', query: '?page=payroll&theme=glass', steps: [/^Pay rates$/], size: [1180, 800], js: TOP, full: 'main .overflow-y-auto' },
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

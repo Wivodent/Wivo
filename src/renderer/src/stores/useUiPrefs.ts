@@ -173,6 +173,21 @@ export function setOdontogramMirror(mirror: boolean): void {
   commit(withOdontogram(snapshot, { ...snapshot.odontogram, mirror }))
 }
 
+/**
+ * Payroll -> Pay rates' "How pay is counted" (2.6.1): open until the person
+ * clicks "Got it", then a small link. On the profile (ui_prefs keeps keys it
+ * does not know), so it follows them to every computer.
+ */
+export function usePayHowSeen(): boolean {
+  const prefs = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return prefs.payHowSeen === true
+}
+
+export function setPayHowSeen(): void {
+  if (snapshot.payHowSeen === true) return
+  commit({ ...snapshot, payHowSeen: true })
+}
+
 export function useUiPrefs(): UiPrefs {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

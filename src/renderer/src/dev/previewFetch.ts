@@ -11,7 +11,7 @@ import { PREVIEW_STEP_DUES, PREVIEW_PLAN_HOURS } from './previewStepDues'
 import { BOARD_FREE_STEPS, BOARD_JOBS } from './previewBoard'
 import { CALENDAR_VISITS } from './previewCalendar'
 import { PREVIEW_PATIENTS } from './previewPatients'
-import { PREVIEW_INVOICES, PREVIEW_RATES, PREVIEW_STOCK, PREVIEW_PRODUCTS } from './previewMoney'
+import { PREVIEW_INVOICES, PREVIEW_RATES, PREVIEW_STEP_RATES, PREVIEW_STOCK, PREVIEW_PRODUCTS } from './previewMoney'
 import { PREVIEW_ORDERS, PREVIEW_CLIENTS } from './previewOrders'
 
 const ORIGIN = 'https://preview.invalid'
@@ -115,6 +115,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   payments: [],
   // ?page=payroll: made-up pay rules (dev/previewMoney).
   worker_rates: PAGE === 'payroll' ? PREVIEW_RATES : [],
+  step_rate: PAGE === 'payroll' ? PREVIEW_STEP_RATES : [],
   invoices: PAGE === 'invoices' ? PREVIEW_INVOICES : INVOICED ? [{
     id: 'inv-41', clinic_id: 'preview-clinic', number: '2026-041', patient_id: null, patsient: 'Ozola Dental', customer_id: 'cust-oz', bill_to_kind: 'customer',
     period_start: null, period_end: null, status: 'saadetud', issue_date: '2026-12-01', due_date: '2026-12-15', payments: [],

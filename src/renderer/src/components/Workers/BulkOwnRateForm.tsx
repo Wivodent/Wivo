@@ -1,7 +1,7 @@
 /**
- * Pay rates -> Own rates, in bulk (2.4.2): "Pay [10] EUR [per tooth]" to
- * several people, for several steps, on several work types or all of them;
- * and "Copy rules to..." from one person's list to other people.
+ * Pay rates -> Individual rates: "Copy rules to..." from one person's list to
+ * other people (2.4.2), and the words the add form (AddIndividualRate, 2.6.1)
+ * says before it adds.
  *
  * What is added and what is skipped is worked out in bulkPayRules (pure,
  * tested); each rule is then saved through `save`, the same path a single add
@@ -10,10 +10,8 @@
 import { useMemo, useState } from 'react'
 import { Copy } from 'lucide-react'
 import { t } from '@/lib/i18n'
-import type { StepUnit } from '@shared/workflow/stepPay'
 import { describeError } from '../Patients/errors'
-import { UNIT_WORDS } from './payWords'
-import { planAdd, planCopy, addInTurn, payBatch, type BatchCounts, type ExistingRate, type NewOwnRule } from './bulkPayRules'
+import { planCopy, addInTurn, payBatch, type BatchCounts, type ExistingRate, type NewOwnRule } from './bulkPayRules'
 
 /** `batch`: the rule is one of a bulk add or a copy (payBatch), for the audit log (sql/187). */
 type Save = (r: NewOwnRule & { id?: string }, batch?: string) => Promise<void>
@@ -62,104 +60,6 @@ function CheckList({ legend, items, picked, onChange }: {
         ))}
       </div>
     </fieldset>
-  )
-}
-
-/** The add form: several people, steps and work types at once. */
-export function BulkOwnRateForm({ people, steps, types, rates, save, initialPeople = [] }: {
-  people: { id: string; name: string }[]
-  steps: { key: string; label: string }[]
-  /** The clinic's work types in use. */
-  types: string[]
-  /** Every step rate (the table's and everyone's own), for the duplicates. */
-  rates: ExistingRate[]
-  save: Save
-  initialPeople?: string[]
-}) {
-  const [amount, setAmount] = useState('')
-  const [unit, setUnit] = useState<StepUnit>('tooth')
-  const [who, setWho] = useState<string[]>(people.length === 1 ? [people[0].id] : initialPeople)
-  const [stageKeys, setStageKeys] = useState<string[]>([])
-  /** null: all work types. */
-  const [workTypes, setWorkTypes] = useState<string[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
-  const units = UNIT_WORDS()
-
-  const value = parseFloat(amount.replace(',', '.'))
-  const plan = useMemo(
-    () => planAdd({ people: who, steps: stageKeys, workTypes, unit, amount: Number.isFinite(value) ? value : 0 }, rates),
-    [who, stageKeys, workTypes, unit, value, rates],
-  )
-  const line = plan.change ? t('payBulk.changesOne') : planLine(plan.add.length, plan.counts.total, plan.skipped, countParts(plan.counts))
-
-  async function add() {
-    setError(null); setDone(null)
-    if (!Number.isFinite(value) || value < 0) { setError(t('workers.enterAnAmount')); return }
-    if (plan.counts.total === 0) { setError(t('payBulk.pickSome')); return }
-    const rules: (NewOwnRule & { id?: string })[] = plan.change ? [plan.change] : plan.add
-    // More than one rule: one batch in the audit log. A single add or change stays a single entry.
-    const batch = rules.length > 1 ? payBatch('bulk') : undefined
-    setBusy(true)
-    const res = await addInTurn(rules, r => save({ ...r, amount: value }, batch))
-    setBusy(false)
-    if (res.error) {
-      setError(`${t('payBulk.stopped', { n: res.added, total: rules.length })} ${describeError(res.error)}`)
-      return
-    }
-    setDone(plan.change ? t('payBulk.changed') : t('payBulk.added', { n: res.added, skipped: plan.skipped }))
-    setAmount('')
-  }
-
-  return (
-    <div className="mt-3 pt-4 border-t border-ink-faint/15 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2.5 text-[15px]">
-        <span className="font-semibold text-ink">{t('payRules.pay')}</span>
-        <input aria-label={t('workers.amount')} type="number" min="0" step="0.01" value={amount}
-          onChange={e => setAmount(e.target.value)} placeholder="0.00" className="input w-24 h-[42px] text-right" />
-        <span className="text-ink">€</span>
-        <select aria-label={t('payRules.counted')} value={unit} onChange={e => setUnit(e.target.value as StepUnit)} className="input w-auto h-[42px] py-0">
-          <option value="tooth">{units.tooth}</option>
-          <option value="job">{units.job}</option>
-        </select>
-      </div>
-
-      {people.length > 1 && (
-        <CheckList legend={t('payRates.people')} items={people.map(p => ({ id: p.id, label: p.name }))} picked={who} onChange={setWho} />
-      )}
-      <CheckList legend={t('payBulk.forSteps')} items={steps.map(s => ({ id: s.key, label: s.label }))} picked={stageKeys} onChange={setStageKeys} />
-
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="text-sm font-semibold text-ink mb-1">{t('payBulk.onWorkTypes')}</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-          <label className="flex items-center gap-2 text-[15px] text-ink min-h-[32px]">
-            <input type="checkbox" checked={workTypes === null} className="accent-accent w-4 h-4"
-              onChange={e => setWorkTypes(e.target.checked ? null : [])} />
-            <b>{t('payBulk.allWorkTypes')}</b>
-          </label>
-          {types.map(n => (
-            <label key={n} className="flex items-center gap-2 text-[15px] text-ink min-h-[32px]">
-              <input type="checkbox" checked={workTypes?.includes(n) ?? false} className="accent-accent w-4 h-4"
-                onChange={e => {
-                  const now = workTypes ?? []
-                  const next = e.target.checked ? [...now, n] : now.filter(x => x !== n)
-                  setWorkTypes(next.length === 0 ? null : next)
-                }} />
-              {n}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void add()} disabled={busy || (plan.add.length === 0 && !plan.change)}
-          className="btn-primary min-h-[42px] rounded-full px-5 font-bold disabled:opacity-50">{t('payRules.add')}</button>
-        {line && <span className="text-sm text-ink-muted" aria-live="polite">{line}</span>}
-      </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {done && <p role="status" className="text-sm text-emerald-800">{done}</p>}
-    </div>
   )
 }
 

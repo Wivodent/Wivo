@@ -1,7 +1,9 @@
 /**
- * Payroll -> Pay rates (2.4.2): the step column stays put on a wide table,
- * work types the owner hid are out of it until "Show", and own rates are
- * added in bulk (several people, steps and work types) or copied to others.
+ * Payroll -> Pay rates (2.6.1, docs/design/2026-look/payroll-v2): the people
+ * list, "Needs review" (the conflict list), the turned-around clinic table
+ * (steps as columns, work types with a rate as rows, the rest collapsed), the
+ * individual rates by person, "How pay is counted" until "Got it", and the
+ * add form, which offers only what the rates can hold.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -10,6 +12,7 @@ import { join } from 'node:path'
 import { t, translate } from '@shared/i18n'
 
 let role = 'owner'
+let howSeen = false
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ role, user: { id: 'anna' } }) }))
 vi.mock('../../context/PipelineContext', () => ({
   usePipeline: () => ({ stages: [
@@ -19,14 +22,12 @@ vi.mock('../../context/PipelineContext', () => ({
 const workTypes = [
   { nimi: 'Crown', hex: '#111' }, { nimi: 'Bridge', hex: '#222', hiddenInPayRates: true },
   { nimi: 'Inlay', hex: '#333' }, { nimi: 'Old', hex: '#444', arhiivis: true },
+  { nimi: 'Kaitse / splint', hex: '#555' },
 ]
-vi.mock('../../stores/useSettings', () => ({
-  useWorkTypes: () => ({ types: workTypes }),
-  useSettings: () => ({ settings: { tooValikud: [] }, updateWorkType: () => {} }),
-}))
 const stepRates = [
   { id: 'r1', stageKey: 'disain', workType: null, profileId: null, unit: 'tooth', amount: 8 },
   { id: 'r2', stageKey: 'disain', workType: 'Crown', profileId: 'mari', unit: 'tooth', amount: 10 },
+  { id: 'r3', stageKey: 'freesimine', workType: 'Inlay', profileId: null, unit: 'job', amount: 5 },
 ]
 const mutation = { isPending: false, mutate: () => {}, mutateAsync: async () => {} }
 vi.mock('../../hooks/useStepPay', () => ({
@@ -36,49 +37,57 @@ vi.mock('../../hooks/useStepPay', () => ({
   useSaveStepRate: () => mutation,
   useDeleteStepRate: () => mutation,
 }))
+vi.mock('../../stores/useSettings', () => ({
+  useWorkTypes: () => ({ types: workTypes }),
+  useSettings: () => ({ settings: { tooValikud: [] }, updateWorkType: () => {} }),
+}))
 vi.mock('../../hooks/useWorkerPay', () => ({ useSaveWorkerRate: () => mutation, useDeleteWorkerRate: () => mutation }))
 vi.mock('../../hooks/useStageKinds', () => ({ useStageKinds: () => () => 'work' }))
 vi.mock('../../hooks/usePayPeople', () => ({ usePayPeople: () => (p: { full_name: string }) => p.full_name }))
+vi.mock('../../stores/useUiPrefs', () => ({ usePayHowSeen: () => howSeen, setPayHowSeen: () => {} }))
 vi.mock('../icons/StepIcon', () => ({ StepIcon: () => null }))
 
 const { PayRatesTab } = await import('./PayRatesTab')
-const { BulkOwnRateForm, CopyRules, countParts, planLine } = await import('./BulkOwnRateForm')
+const { AddIndividualRate, AddIndividualRateView } = await import('./AddIndividualRate')
+const { CopyRules, countParts, planLine } = await import('./BulkOwnRateForm')
 
 const workers = [
   { id: 'anna', full_name: 'Anna' }, { id: 'mari', full_name: 'Mari' }, { id: 'jaan', full_name: 'Jaan' },
 ] as never[]
 
-const tab = (canEdit = true) => renderToStaticMarkup(
-  <PayRatesTab workers={workers} rates={[]} canEdit={canEdit} onOpenPerson={() => {}} />)
+/** Jaan's own per-tooth rule for work done: with the table's Design default, both would pay. */
+const jaanRule = {
+  id: 'w1', clinic_id: 'c', profile_id: 'jaan', kind: 'hammas', applies_to: 'too', amount: 15, work_type: null,
+  active_from: '2026-01-01', active_to: null,
+}
+
+const tab = (opts: { canEdit?: boolean; rates?: unknown[] } = {}) => renderToStaticMarkup(
+  <PayRatesTab workers={workers} rates={(opts.rates ?? []) as never[]} canEdit={opts.canEdit ?? true} onOpenPerson={() => {}} />)
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const re = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-beforeEach(() => { role = 'owner' })
+beforeEach(() => { role = 'owner'; howSeen = false })
 
-describe('the pay rates table', () => {
-  it('keeps the step column sticky, covering what scrolls under it, in the header and every row', () => {
+describe('the people list', () => {
+  it('"Clinic pay rates — Everyone" first, then each person with initials, "N own rules" and a chevron', () => {
     const html = tab()
-    const sticky = html.match(/<th[^>]*class="[^"]*sticky left-0[^"]*"/g) ?? []
-    // The header's Step cell and one per payable step (Design, Milling; not Done).
-    expect(sticky).toHaveLength(3)
-    for (const th of sticky) expect(th).toContain('sticky-col')
-    expect(html).toContain('border-separate')
+    const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'))
+    expect(aside.indexOf(esc(t('payRates.clinicRates')))).toBeLessThan(aside.indexOf('Anna'))
+    expect(aside).toContain(esc(t('payRates.everyone')))
+    // Initials in a circle for each person.
+    expect(aside.match(/data-avatar="true"/g)).toHaveLength(3)
+    expect(aside).toContain(esc(t('payRates.ownRules', { n: 1 })))
+    expect(aside).toContain(esc(t('payRates.noOwnRules')))
+    expect(aside.match(/lucide-chevron-right/g)).toHaveLength(4)
   })
 
-  it('in Wivo Glass: no white sheet, the same padding all round, tops level, a quiet sideways scrollbar (Kevin 2026-12-16)', () => {
-    const html = tab()
-    // The right column: 24 px on every side, its first section without a top of its own; the list starts as low.
-    expect(html).toContain('min-w-0 p-6 rows [&amp;&gt;section:first-of-type]:pt-0')
-    expect(html).toMatch(/<aside[^>]*class="[^"]*p-4 lg:pt-6/)
-    expect(html).toMatch(/class="mt-4 overflow-x-auto scroll-quiet"/)
-    const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
-    // No white fill of their own for rows or a card's sections inside a glass card.
-    expect(css).not.toMatch(/:is\(\.tbl-row, tbody > tr, \.rows > \*\)\s*\{\s*background-color: var\(--glass-solid\)/)
-    // The sticky column: the card's colour in every theme; in Glass clear until the table is scrolled.
-    expect(css).toMatch(/\.sticky-col \{\s*background-color: rgb\(var\(--c-bg-card\)\);/)
-    expect(css).toMatch(/:where\(:root\[data-theme='glass'\]\) \.sticky-col \{\s*background-color: transparent;/)
-    expect(css).toMatch(/:where\(:root\[data-theme='glass'\]\) \[data-scrolled\] \.sticky-col \{\s*background-color: var\(--glass-solid\);/)
-    expect(css).toMatch(/\.scroll-quiet::-webkit-scrollbar \{\s*height: 4px;/)
+  it('a warning sign beside a person with a conflict, and only there', () => {
+    expect(tab()).not.toContain('data-person-warn')
+    const html = tab({ rates: [jaanRule] })
+    expect(html.match(/data-person-warn/g)).toHaveLength(1)
+    const jaan = html.slice(html.indexOf('>Jaan<'))
+    expect(jaan.slice(0, jaan.indexOf('</button>'))).toContain('data-person-warn')
   })
 
   it('"1 own rule", with each language\'s plural', () => {
@@ -96,72 +105,130 @@ describe('the pay rates table', () => {
     expect(translate('lv', 'payRates.ownRules', { n: 11 })).toBe('11 savi noteikumi')
     expect(translate('lv', 'payRates.ownRules', { n: 21 })).toBe('21 savs noteikums')
   })
+})
 
-  it('leaves out the hidden and archived work types, and says how many are hidden with a way to show them', () => {
+describe('Needs review: the conflict list', () => {
+  it('is not drawn when there is nothing to review', () => {
     const html = tab()
-    expect(html).toContain(esc(t('payRates.cellLabel', { step: 'Design', type: 'Crown' })))
-    expect(html).toContain(esc(t('payRates.cellLabel', { step: 'Design', type: 'Inlay' })))
-    expect(html).not.toContain(esc(t('payRates.cellLabel', { step: 'Design', type: 'Bridge' })))
-    expect(html).not.toContain(esc(t('payRates.cellLabel', { step: 'Design', type: 'Old' })))
-    expect(html).toContain(esc(t('payTable.hiddenN', { n: 1 })))
-    expect(html).toContain(`>${esc(t('payTable.show'))}</button>`)
-    expect(html).toContain(esc(t('payTable.hiddenNote')))
+    expect(html).not.toContain('data-needs-review')
+    expect(html).not.toContain(esc(t('payV2.needsReview')))
   })
 
-  it('the owner can hide a work type from the table; a payroll manager who is not the owner cannot', () => {
-    expect(tab()).toContain(`aria-label="${esc(t('payTable.hide', { type: 'Crown' }))}"`)
-    role = 'worker'
-    const html = tab()
-    expect(html).not.toContain(esc(t('payTable.hide', { type: 'Crown' })))
-    expect(html).toContain(esc(t('payTable.hiddenN', { n: 1 })))
+  it('an amber card at the top, one row per conflict, "Review rule →" right after its sentence', () => {
+    const second = { ...jaanRule, id: 'w2', profile_id: 'anna', amount: 12 }
+    const html = tab({ rates: [jaanRule, second] })
+    expect(html).toContain('data-needs-review')
+    expect(html).toContain('border-amber-500/40 bg-amber-500/10')
+    // Above the clinic table.
+    expect(html.indexOf('data-needs-review')).toBeLessThan(html.indexOf('id="pay-clinic"'))
+    const rows = html.match(/<p[^>]*data-conflict="[^"]*"[^>]*>.*?<\/p>/g) ?? []
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      // The sentence, then the button inside the same line, not pushed to the far side.
+      expect(row).toMatch(new RegExp(`<span class="min-w-0">[^<]+<button[^>]*>${re(esc(t('payV2.reviewRule')))}`))
+      expect(row).not.toContain('justify-between')
+    }
+    expect(rows[0]).toContain('Jaan')
+    expect(rows[1]).toContain('Anna')
   })
 })
 
-describe('own rates in bulk', () => {
-  it('the add form on Pay rates ticks several people, steps and work types, all work types by default', () => {
+describe('Clinic pay rates: the turned-around table', () => {
+  it('the steps are the columns, in the clinic\'s order, without the last ("done")', () => {
     const html = tab()
-    for (const name of ['Anna', 'Mari', 'Jaan']) expect(html).toMatch(new RegExp(`type="checkbox"[^>]*/>${name}</label>`))
-    expect(html).toMatch(/type="checkbox"[^>]*\/>Design<\/label>/)
-    expect(html).toMatch(/type="checkbox"[^>]*\/>Milling<\/label>/)
-    expect(html).not.toMatch(/\/>Done<\/label>/)
-    expect(html).toMatch(new RegExp(`type="checkbox"[^>]*checked=""[^>]*/><b>${esc(t('payBulk.allWorkTypes'))}</b>`))
-    // A type hidden from the table can still be given an own rate.
-    expect(html).toMatch(/type="checkbox"[^>]*\/>Bridge<\/label>/)
-    expect(html).not.toMatch(/\/>Old<\/label>/)
+    const cols = [...html.matchAll(/data-pay-step="([^"]+)"/g)].map(m => m[1])
+    expect(cols).toEqual(['disain', 'freesimine'])
   })
 
-  it('nothing to add until something is ticked', () => {
-    const html = renderToStaticMarkup(
-      <BulkOwnRateForm people={[{ id: 'anna', name: 'Anna' }, { id: 'mari', name: 'Mari' }]} steps={[{ key: 'disain', label: 'Design' }]}
-        types={['Crown']} rates={[]} save={async () => {}} />)
-    expect(html).toMatch(/<button type="button" disabled=""[^>]*>[^<]*<\/button>/)
+  it('Default first, then only the work types with a clinic rate; the rest in a collapsed group', () => {
+    const html = tab()
+    const rows = [...html.matchAll(/data-pay-row="([^"]+)"/g)].map(m => m[1])
+    // Inlay has a clinic rate; Crown only an individual one; Bridge is hidden; Old archived.
+    expect(rows).toEqual(['default', 'Inlay'])
+    expect(html).toMatch(/<button type="button" aria-expanded="false"[^>]*data-pay-group="true"/)
+    // Crown, Kaitse / splint and the hidden Bridge wait in the group.
+    expect(html).toContain(esc(t('payV2.typesWithoutPay', { n: 3 })))
   })
 
-  it('for one person, the person is not asked: their rules are added', () => {
-    const html = renderToStaticMarkup(
-      <BulkOwnRateForm people={[{ id: 'anna', name: 'Anna' }]} steps={[{ key: 'disain', label: 'Design' }]}
-        types={['Crown']} rates={[]} save={async () => {}} />)
-    expect(html).not.toContain('Anna')
+  it('"13 work types without step pay" with each language\'s plural', () => {
+    expect(translate('en', 'payV2.typesWithoutPay', { n: 13 })).toBe('13 work types without step pay')
+    expect(translate('en', 'payV2.typesWithoutPay', { n: 1 })).toBe('1 work type without step pay')
+    expect(translate('et', 'payV2.typesWithoutPay', { n: 1 })).toBe('1 töötüüp ilma etapitasuta')
+    expect(translate('et', 'payV2.typesWithoutPay', { n: 13 })).toBe('13 töötüüpi ilma etapitasuta')
+    expect(translate('ru', 'payV2.typesWithoutPay', { n: 1 })).toBe('1 тип работы без оплаты за этапы')
+    expect(translate('ru', 'payV2.typesWithoutPay', { n: 3 })).toBe('3 типа работ без оплаты за этапы')
+    expect(translate('ru', 'payV2.typesWithoutPay', { n: 13 })).toBe('13 типов работ без оплаты за этапы')
+    expect(translate('lv', 'payV2.typesWithoutPay', { n: 1 })).toBe('1 darba veids bez posmu samaksas')
+    expect(translate('lv', 'payV2.typesWithoutPay', { n: 13 })).toBe('13 darba veidi bez posmu samaksas')
   })
 
-  it('says before adding how many rules, from what, and how many are skipped', () => {
-    expect(countParts({ people: 3, steps: 2, types: null, total: 6 }))
-      .toBe(`${t('payBulk.nPeople', { n: 3 })} × ${t('payBulk.nSteps', { n: 2 })}`)
-    expect(countParts({ people: 1, steps: 1, types: 2, total: 2 })).toBe(t('payBulk.nTypes', { n: 2 }))
-    expect(planLine(6, 6, 0, 'x')).toBe(t('payBulk.adds', { n: 6, parts: 'x' }))
-    expect(planLine(4, 6, 2, 'x')).toBe(t('payBulk.addsSkipping', { n: 4, total: 6, parts: 'x', skipped: 2 }))
-    expect(planLine(0, 2, 2, '')).toBe(t('payBulk.allThere', { total: 2 }))
-    expect(planLine(0, 0, 0, '')).toBe('')
+  it('the work type column stays put when the table scrolls sideways, covering what passes under it', () => {
+    const html = tab()
+    const sticky = html.match(/<th[^>]*class="[^"]*sticky left-0[^"]*"/g) ?? []
+    // The header, Default, Inlay and the redo row.
+    expect(sticky).toHaveLength(4)
+    for (const th of sticky) expect(th).toContain('sticky-col')
+    expect(html).toContain('border-separate')
+    expect(html).toMatch(/class="[^"]*overflow-x-auto[^"]*scroll-quiet[^"]*" data-pay-scroller/)
+    const css = readFileSync(join(__dirname, '..', '..', 'styles', 'index.css'), 'utf8')
+    expect(css).toMatch(/\.sticky-col \{\s*background-color: rgb\(var\(--c-bg-card\)\);/)
+    expect(css).toMatch(/:where\(:root\[data-theme='glass'\]\) \[data-scrolled\] \.sticky-col \{\s*background-color: var\(--glass-solid\);/)
   })
 
-  it('in English: "Adds 6 rules: 3 people × 2 steps", one rule and one person in the singular', () => {
-    const parts = `${translate('en', 'payBulk.nPeople', { n: 3 })} × ${translate('en', 'payBulk.nSteps', { n: 2 })}`
-    expect(translate('en', 'payBulk.adds', { n: 6, parts })).toBe('Adds 6 rules: 3 people × 2 steps')
-    expect(translate('en', 'payBulk.adds', { n: 1, parts: '' })).toBe('Adds 1 rule')
-    expect(translate('en', 'payBulk.nPeople', { n: 1 })).toBe('1 person')
-    expect(translate('en', 'payBulk.added', { n: 4, skipped: 2 })).toBe('Added 4 rules. 2 already set, skipped.')
-    expect(translate('ru', 'payBulk.nPeople', { n: 5 })).toBe('5 сотрудников')
-    expect(translate('et', 'payBulk.nSteps', { n: 2 })).toBe('2 etappi')
+  it('a set amount is teal, one from Default grey, an empty cell a faint dash', () => {
+    const html = tab()
+    const cell = (step: string, type: string) =>
+      html.match(new RegExp(`<button[^>]*aria-label="${re(esc(t('payRates.cellLabel', { step, type })))}: [^"]*"[^>]*>`))?.[0] ?? ''
+    expect(cell('Design', t('payRates.default'))).toContain('data-cell="set"')
+    expect(cell('Design', t('payRates.default'))).toContain('text-accent-dark')
+    expect(cell('Design', 'Inlay')).toContain('data-cell="default"')
+    expect(cell('Milling', 'Inlay')).toContain('data-cell="set"')
+    expect(cell('Milling', t('payRates.default'))).toContain('data-cell="empty"')
+    expect(cell('Milling', t('payRates.default'))).toContain('text-ink-faint')
+  })
+
+  it('"Pay again on redo" for each step, and one info line under the table', () => {
+    const html = tab()
+    expect(html).toContain('data-pay-redo')
+    expect(html).toContain(esc(t('payRates.redoFor', { step: 'Design' })))
+    expect(html).toContain(esc(t('payRates.redoFor', { step: 'Milling' })))
+    expect(html).not.toContain(esc(t('payRates.redoFor', { step: 'Done' })))
+    expect(html).toContain(esc(t('payRates.tableHint')))
+  })
+
+  it('the owner can hide a work type waiting in the group; a payroll manager who is not the owner cannot', () => {
+    const src = readFileSync(join(__dirname, 'PayRatesTab.tsx'), 'utf8')
+    expect(src).toContain("const canHide = canEdit && auth.role === 'owner'")
+    expect(src).toMatch(/type !== null && canHide/)
+  })
+})
+
+describe('Individual rates', () => {
+  it('its own card with "+ Add individual rate", rows by person: person, rate, step, work type, Edit, Remove', () => {
+    const html = tab()
+    expect(html).toContain('data-add-individual')
+    expect(html).toContain(esc(t('payV2.addRate')))
+    const list = html.slice(html.indexOf('data-individual-rates'))
+    expect(list).toContain('data-person-group="mari"')
+    const row = list.slice(list.indexOf('data-individual="r2"'))
+    expect(row).toContain('Mari')
+    expect(row).toContain('Design')
+    expect(row).toContain('Crown')
+    expect(row).toContain(`>${esc(t('payV2.edit'))}</button>`)
+    expect(row).toContain(`>${esc(t('payRules.remove'))}</button>`)
+  })
+
+  it('Remove asks first: nothing is removed without a yes', () => {
+    const src = readFileSync(join(__dirname, 'PayRatesTab.tsx'), 'utf8')
+    const fn = src.slice(src.indexOf('async function removeOwn'), src.indexOf('const ruleCount'))
+    expect(fn).toMatch(/await confirmDialog\(\{[\s\S]*danger: true[\s\S]*\}\)\s*if \(!yes\) return[\s\S]*remove\.mutate/)
+  })
+
+  it('no add, edit or remove for someone who cannot edit', () => {
+    const html = tab({ canEdit: false })
+    expect(html).not.toContain('data-add-individual')
+    expect(html).not.toContain(`>${esc(t('payV2.edit'))}</button>`)
+    expect(html).not.toContain(`>${esc(t('payRules.remove'))}</button>`)
   })
 
   it('"Copy rules to..." is offered under a list with rules, and nowhere without', () => {
@@ -169,5 +236,101 @@ describe('own rates in bulk', () => {
     const html = renderToStaticMarkup(<CopyRules source={[rule]} people={[{ id: 'anna', name: 'Anna' }]} rates={[rule]} save={async () => {}} ticked={[]} />)
     expect(html).toContain(esc(t('payBulk.copyTo')))
     expect(renderToStaticMarkup(<CopyRules source={[]} people={[]} rates={[]} save={async () => {}} ticked={[]} />)).toBe('')
+  })
+})
+
+describe('How pay is counted', () => {
+  it('open with its three steps and "Got it" until the person has seen it', () => {
+    const html = tab()
+    expect(html).toContain('data-how="true"')
+    for (const n of [1, 2, 3]) expect(html).toContain(esc(t(`payRates.counted${n}Title` as 'payRates.counted1Title')))
+    expect(html).toContain(`>${esc(t('payV2.gotIt'))}</button>`)
+    expect(html).not.toContain('data-how-link')
+  })
+
+  it('after "Got it": a small "How pay is counted" link instead', () => {
+    howSeen = true
+    const html = tab()
+    expect(html).not.toContain('data-how="true"')
+    expect(html).toContain('data-how-link')
+    expect(html).toContain(esc(t('payRates.howCounted')))
+  })
+})
+
+describe('the add form', () => {
+  const steps = [{ key: 'disain', label: 'Design' }, { key: 'freesimine', label: 'Milling' }]
+  const people = [{ id: 'anna', name: 'Anna' }, { id: 'mari', name: 'Mari' }]
+  const base = {
+    people, steps, types: workTypes.filter(x => !x.arhiivis) as never[], rates: [], save: async () => {},
+    stepLabel: (k: string) => steps.find(s => s.key === k)?.label ?? k, onClose: () => {}, onDone: () => {},
+  }
+  const view = (over: Record<string, unknown> = {}) => renderToStaticMarkup(
+    <AddIndividualRateView {...base} profileId="anna" onPerson={() => {}} amount="" onAmount={() => {}}
+      unit="tooth" onUnit={() => {}} typePick="all" onTypePick={() => {}} stepPick="all" onStepPick={() => {}}
+      line="" error={null} busy={false} onSubmit={() => {}} {...over} />)
+  const unitsOffered = (html: string) => {
+    const from = html.indexOf('data-add-unit')
+    return [...html.slice(from, html.indexOf('</select>', from)).matchAll(/<option value="([^"]+)"/g)].map(m => m[1])
+  }
+
+  it('Person, Rate in €, Payment unit, Applies to, Production steps; no start date', () => {
+    const html = renderToStaticMarkup(<AddIndividualRate {...base} initialPerson="mari" />)
+    expect(html).toContain('role="dialog"')
+    expect(html).toContain(esc(t('payV2.addRate')))
+    expect(html).toContain(esc(t('payV2.addSub')))
+    expect(html).toMatch(/<option value="mari" selected="">Mari<\/option>/)
+    expect(html).toContain('>€</span>')
+    expect(html).toContain('data-add-choice="types"')
+    expect(html).toContain('data-add-choice="steps"')
+    // "All" picked in both at first.
+    expect(html).toContain(`<button type="button" aria-pressed="true">${esc(t('payBulk.allWorkTypes'))}</button>`)
+    expect(html).toContain(`<button type="button" aria-pressed="true">${esc(t('payV2.allSteps'))}</button>`)
+    // No "Effective from": a rate has no start date. One line says what it does instead.
+    expect(html).not.toContain('type="date"')
+    expect(html).toContain(esc(t('payV2.fromNow')))
+    expect(translate('en', 'payV2.fromNow')).toBe('Applies to steps done from now on. Paid periods never change.')
+  })
+
+  it('offers only per tooth and per job', () => {
+    expect(unitsOffered(view())).toEqual(['tooth', 'job'])
+  })
+
+  it('"Selected work types": per tooth leaves out the types with no teeth, and says so; per job offers them', () => {
+    const tooth = view({ typePick: [] })
+    expect(tooth).toMatch(/\/>Crown<\/label>/)
+    expect(tooth).toMatch(/\/>Bridge<\/label>/)
+    expect(tooth).not.toMatch(/\/>Kaitse \/ splint<\/label>/)
+    expect(tooth).not.toMatch(/\/>Old<\/label>/)
+    expect(tooth).toContain(esc(t('payV2.noTeethTypes', { n: 1 })))
+    const job = view({ typePick: [], unit: 'job' })
+    expect(job).toMatch(/\/>Kaitse \/ splint<\/label>/)
+    expect(job).not.toContain('data-add-noteeth')
+  })
+
+  it('"Selected steps": the steps that pay, ticked as picked', () => {
+    const html = view({ stepPick: ['freesimine'] })
+    expect(html).toMatch(/type="checkbox"[^>]*\/>Design<\/label>/)
+    expect(html).toMatch(/type="checkbox"[^>]*checked=""\/>Milling<\/label>/)
+    expect(html).not.toMatch(/\/>Done<\/label>/)
+  })
+
+  it('changing a rate: who, which step and which work type stay; per tooth is not offered for a type with no teeth', () => {
+    const edit = { id: 'x', profileId: 'mari', stageKey: 'disain', workType: 'Kaitse / splint', unit: 'job' as const, amount: 4 }
+    const html = view({ edit, profileId: 'mari', unit: 'job' })
+    expect(html).toContain(esc(t('payV2.changeRate')))
+    expect(html).toMatch(/<select id="pay-add-person"[^>]*disabled=""/)
+    expect(html).not.toContain('data-add-choice')
+    expect(html).toContain('Design · Kaitse / splint')
+    expect(unitsOffered(html)).toEqual(['job'])
+  })
+
+  it('says before adding how many rules, from what, and how many are skipped', () => {
+    expect(countParts({ people: 1, steps: 2, types: null, total: 2 })).toBe(t('payBulk.nSteps', { n: 2 }))
+    expect(countParts({ people: 1, steps: 1, types: 2, total: 2 })).toBe(t('payBulk.nTypes', { n: 2 }))
+    expect(planLine(6, 6, 0, 'x')).toBe(t('payBulk.adds', { n: 6, parts: 'x' }))
+    expect(planLine(4, 6, 2, 'x')).toBe(t('payBulk.addsSkipping', { n: 4, total: 6, parts: 'x', skipped: 2 }))
+    expect(planLine(0, 2, 2, '')).toBe(t('payBulk.allThere', { total: 2 }))
+    expect(planLine(0, 0, 0, '')).toBe('')
+    expect(translate('en', 'payBulk.adds', { n: 1, parts: '' })).toBe('Adds 1 rule')
   })
 })

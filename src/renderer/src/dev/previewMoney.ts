@@ -40,6 +40,25 @@ export const PREVIEW_RATES = [
   rate('r4', 'p4', 'kuu', 'too', 1000),
 ]
 
+/**
+ * Pay rates' made-up step rates (?page=payroll, 2.6.1): a clinic table with a
+ * few paid work types, and individual rates for two people. With the rules
+ * above, Mari-Liis's design rule and Tehnik's per-tooth rule need review.
+ */
+const stepRate = (id: string, stage_key: string, work_type: string | null, profile_id: string | null, unit: string, amount: number) =>
+  ({ id, stage_key, work_type, profile_id, unit, amount })
+export const PREVIEW_STEP_RATES = [
+  stepRate('s1', 'disain', null, null, 'tooth', 8),
+  stepRate('s2', 'disain', 'Kroon', null, 'tooth', 10),
+  stepRate('s3', 'print', 'Kroon', null, 'tooth', 4),
+  stepRate('s4', 'disain', 'Implantkroon', null, 'job', 12),
+  stepRate('s5', 'poleeri', 'Sild', null, 'tooth', 6),
+  stepRate('s6', 'varvi', null, null, 'tooth', 3),
+  stepRate('s7', 'disain', null, 'p5', 'tooth', 10),
+  stepRate('s8', 'print', null, 'p5', 'job', 5),
+  stepRate('s9', 'poleeri', 'Kroon', 'p6', 'tooth', 9),
+]
+
 /** Stock's made-up lots (?page=stock, 09): implants, abutments, bone and membranes; one consignment lot due soon, one expiring. */
 const lot = (id: string, category: string, manufacturer: string, system: string | null, size: string | null, product: string | null,
   lotNo: string, expiry: string, qty: number, consignment: string | null = null) => ({

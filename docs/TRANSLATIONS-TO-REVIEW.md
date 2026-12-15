@@ -380,6 +380,46 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.00000. Payroll → Pay rates in cards (`payV2.*`, 26; added 2026-12-16, 2.6.1)
+
+Payroll → Pay rates: a people list, an amber **Needs review** card, the
+**Clinic pay rates** table (steps as columns, work types as rows, the work
+types without step pay folded at the bottom), **Individual rates** with an
+**Add individual rate** form, and **How pay is counted** until "Got it".
+"Rate" is the money amount; "Payment unit" is per tooth or per job. The
+form's line "Applies to steps done from now on" replaces a start date the
+data does not have. The `{name}` line in `payV2.noneFor` avoids guessing a
+case ending or gender from the name.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| payV2.needsReview | Needs review | Jāpārskata | Требует проверки |
+| payV2.reviewRule | Review rule | Pārskatīt noteikumu | Проверить правило |
+| payV2.clinicRatesSub | Default payment by production step and work type | Noklusējuma samaksa pēc ražošanas posma un darba veida | Базовая оплата по этапу производства и типу работы |
+| payV2.workType | Work type | Darba veids | Тип работы |
+| payV2.individualRates | Individual rates | Individuālās likmes | Индивидуальные ставки |
+| payV2.addRate | Add individual rate | Pievienot individuālu likmi | Добавить индивидуальную ставку |
+| payV2.changeRate | Change individual rate | Mainīt individuālo likmi | Изменить индивидуальную ставку |
+| payV2.addSub | Set a personal pay rate that overrides the clinic defaults. | Personīga likme, kas aizstāj klīnikas noklusējuma likmes. | Личная ставка, которая заменяет ставки клиники по умолчанию. |
+| payV2.person | Person | Persona | Сотрудник |
+| payV2.rate | Rate | Likme | Ставка |
+| payV2.unit | Payment unit | Samaksas vienība | Единица оплаты |
+| payV2.appliesTo | Applies to | Attiecas uz | Применяется к |
+| payV2.selectedTypes | Selected work types | Izvēlētie darba veidi | Выбранные типы работ |
+| payV2.productionSteps | Production steps | Ražošanas posmi | Этапы производства |
+| payV2.allSteps | All steps | Visi posmi | Все этапы |
+| payV2.selectedSteps | Selected steps | Izvēlētie posmi | Выбранные этапы |
+| payV2.fromNow | Applies to steps done from now on. Paid periods never change. | Attiecas uz posmiem, kas paveikti no šī brīža. Apmaksātie periodi nekad nemainās. | Действует для этапов, выполненных с этого момента. Оплаченные периоды не меняются. |
+| payV2.addRateButton | Add rate | Pievienot likmi | Добавить ставку |
+| payV2.edit | Edit | Rediģēt | Изменить |
+| payV2.removeTitle | Remove this individual rate? | Noņemt šo individuālo likmi? | Удалить эту индивидуальную ставку? |
+| payV2.removeMessage | Steps done from now on are paid by the other rates. Paid periods never change. | Posmi, kas paveikti no šī brīža, tiek apmaksāti pēc pārējām likmēm. Apmaksātie periodi nekad nemainās. | Этапы, выполненные с этого момента, оплачиваются по остальным ставкам. Оплаченные периоды не меняются. |
+| payV2.gotIt | Got it | Skaidrs | Понятно |
+| payV2.noneFor | {name} has no individual step rates. Their other pay rules are on their own page. | Personai {name} nav individuālu posmu likmju. Pārējie samaksas noteikumi ir personas lapā. | У сотрудника {name} нет индивидуальных ставок за этапы. Остальные правила оплаты на странице сотрудника. |
+| payV2.pickSome | Choose at least one step and one work type. | Izvēlieties vismaz vienu posmu un vienu darba veidu. | Выберите хотя бы один этап и один тип работы. |
+| payV2.typesWithoutPay (plural) | 1 work type without step pay · 13 work types without step pay | 1 darba veids bez posmu samaksas · 13 darba veidi bez posmu samaksas · 21 darba veids … | 1 тип работы без оплаты за этапы · 3 типа работ … · 13 типов работ … |
+| payV2.noTeethTypes (plural) | 1 work type without teeth is not offered per tooth: it would always pay nothing. · {n} work types without teeth are not offered per tooth: they would always pay nothing. | {n} darba veids bez zobiem netiek piedāvāts par zobu: tas vienmēr maksātu nulli. · {n} darba veidi bez zobiem netiek piedāvāti par zobu: tie vienmēr maksātu nulli. | {n} тип работы без зубов не предлагается / типа работ … не предлагаются / типов работ … не предлагаются с оплатой за зуб: оплата всегда была бы нулевой. |
+
 ### 4.0000. Wivo Glass, the default, and Reduce transparency (`glassLight.*`, `useSettings.*Hint`, `settingsPage.clinicThemeWivo`; added 2026-12-16, 2.6.0)
 
 Wivo Glass is now the default look and Wivo is "the calmer Wivo". "Reduce
