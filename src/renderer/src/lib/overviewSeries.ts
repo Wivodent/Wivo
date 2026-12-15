@@ -149,8 +149,8 @@ export interface PlanBucket {
   visits: number
 }
 
-/** A visit that is still a visit (a cancelled one takes no time). */
-const counts = (v: Visit): boolean => v.staatus !== 'tuhistatud'
+/** A visit that is still a visit (a cancelled one takes no time): the plan's curve, dots and counts. */
+export const plannedVisit = (v: Visit): boolean => v.staatus !== 'tuhistatud'
 
 /** The days a week or a month plan covers (Monday first). */
 export function planDays(scale: Exclude<PlanScale, 'day'>, anchor: Date): Date[] {
@@ -193,7 +193,7 @@ export function planSeries(
     }
     for (const v of visits) {
       const at = dateOf(v.algus)
-      if (at && counts(v) && isSameDay(at, day)) buckets[slot(at)].visits++
+      if (at && plannedVisit(v) && isSameDay(at, day)) buckets[slot(at)].visits++
     }
     return buckets
   }
@@ -207,8 +207,27 @@ export function planSeries(
   }
   for (const v of visits) {
     const at = dateOf(v.algus)
-    const i = at && counts(v) ? index(at) : -1
+    const i = at && plannedVisit(v) ? index(at) : -1
     if (i >= 0) buckets[i].visits++
   }
   return buckets
+}
+
+/** The hour of the day plan an item at these minutes past midnight falls in (as planSeries counts it). */
+export const planHour = (minutes: number, startHour: number, endHour: number): number =>
+  Math.min(Math.max(1, endHour - startHour) - 1, Math.max(0, Math.floor(minutes / 60) - startHour))
+
+/**
+ * Which bumps get a label above them: left to right, each label where it does
+ * not touch the one before (4 px apart) and stays inside the chart. `x` is the
+ * bump's middle and `w` its label's width, in pixels.
+ */
+export function placeLabels(bumps: { x: number; w: number }[], width: number): boolean[] {
+  let right = -Infinity
+  return bumps.map(({ x, w }) => {
+    const left = x - w / 2
+    if (w <= 0 || left < 0 || x + w / 2 > width || left < right + 4) return false
+    right = x + w / 2
+    return true
+  })
 }

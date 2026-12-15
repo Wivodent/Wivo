@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Job } from '../types/job'
 import type { Visit } from '../types/visit'
-import { weeklyJobs, weeklyOutstanding, productionPipeline, planSeries, planDays, hasSignal } from './overviewSeries'
+import { weeklyJobs, weeklyOutstanding, productionPipeline, planSeries, planDays, hasSignal, planHour, placeLabels, plannedVisit } from './overviewSeries'
 
 const NOW = new Date('2026-12-16T12:00:00') // a Wednesday
 const job = (id: string, status: string, over: Partial<Job> = {}): Job => ({
@@ -97,5 +97,28 @@ describe('planSeries', () => {
   })
   it('no data: every bucket zero, nothing to draw', () => {
     expect(hasSignal(planSeries([], [], 'day', NOW, 8, 18).map(x => ({ value: x.jobs + x.visits })))).toBe(false)
+  })
+})
+
+describe('the day plan: which hour, which labels', () => {
+  it('an item falls in the hour planSeries counts it in, the day\'s edges held', () => {
+    expect(planHour(9 * 60 + 59, 8, 18)).toBe(1)
+    expect(planHour(10 * 60, 8, 18)).toBe(2)
+    expect(planHour(6 * 60, 8, 18)).toBe(0)      // before the first hour: the first
+    expect(planHour(20 * 60, 8, 18)).toBe(9)     // after the last: the last
+  })
+
+  it('a cancelled visit is not on the plan', () => {
+    expect(plannedVisit({ staatus: 'tuhistatud' } as Visit)).toBe(false)
+    expect(plannedVisit({ staatus: 'toimunud' } as Visit)).toBe(true)
+  })
+
+  it('a label where it does not touch the one before and stays inside the chart', () => {
+    // 100 px apart: 80 px labels fit (4 px between); 120 px ones do not, every other one does.
+    const at = (w: number) => [100, 200, 300, 400].map(x => ({ x, w }))
+    expect(placeLabels(at(80), 500)).toEqual([true, true, true, true])
+    expect(placeLabels(at(120), 500)).toEqual([true, false, true, false])
+    // Past an edge: none. No text: none.
+    expect(placeLabels([{ x: 20, w: 60 }, { x: 480, w: 60 }, { x: 250, w: 0 }], 500)).toEqual([false, false, false])
   })
 })

@@ -1,15 +1,13 @@
-import { useId, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, CalendarDays, Clock, User, Stethoscope, BarChart3 } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from 'lucide-react'
 import { format, parseISO, isValid, isSameDay, addDays, addWeeks, addMonths, startOfDay } from 'date-fns'
 import type { Job } from '../../types/job'
 import type { Patient } from '../../types/patient'
 import type { Visit } from '../../types/visit'
-import { VISIT_STATUS_LABEL, VISIT_STATUS_HEX } from '../../types/visit'
 import { usePipeline } from '../../context/PipelineContext'
 import { useSettings, useWorkTypes, useVisitTypes } from '../../stores/useSettings'
-import { stageChipStyle } from '../../config/pipeline'
 import { deadlinesOn, dueOn, isOverdue, type Deadline } from '../../lib/deadlines'
-import { planSeries, planRange, type PlanScale } from '../../lib/overviewSeries'
+import { planSeries, planRange, plannedVisit, planHour, placeLabels, type PlanScale } from '../../lib/overviewSeries'
 import { Segmented } from '../ui/Segmented'
 import { smoothPath } from './OverviewParts'
 import { t, dateLocale } from '@/lib/i18n'
@@ -19,7 +17,7 @@ import { t, dateLocale } from '@/lib/i18n'
 interface DayTimelineProps {
   jobs: Job[]
   patients: Patient[]
-  /** Empty in WivoLab — a laboratory books no patients. */
+  /** Empty in WivoLab — a laboratory books no patients. A cancelled one is left out (lib/overviewSeries plannedVisit). */
   visits: Visit[]
   day: Date
   onDayChange: (d: Date) => void
@@ -61,6 +59,69 @@ const TOP = 10
 const BASE = 92
 
 /**
+ * A dot's colour says what it is, the same in every theme (the plan sits on a
+ * light card in all of them), and the legend names them: a visit, a job due,
+ * a job late, and finished work or a visit that took place. Each 3:1 or more
+ * on white, with the dot's white ring.
+ */
+const DOT = {
+  visit: '#0e7c80',
+  due: '#2563eb',
+  overdue: 'rgb(var(--c-late-ink))',
+  done: '#a8b4be',
+} as const
+type DotKind = keyof typeof DOT
+const dotOf = (s: Slot): DotKind => (s.overdue ? 'overdue' : s.done ? 'done' : s.kind === 'visit' ? 'visit' : 'due')
+
+/** A label above a bump: short, and its width guessed from its letters (11 px text). */
+const shortLabel = (text: string): string => (text.length > 24 ? `${text.slice(0, 23)}…` : text)
+const labelWidth = (text: string): number => Math.min(160, Math.round(text.length * 6.4 + 16))
+
+/** Where a card goes across the chart: centred on its point, held inside the chart near the edges. */
+const cardAt = (xPct: number): CSSProperties => ({
+  left: `${xPct}%`,
+  transform: `translateX(${xPct < 14 ? '-12%' : xPct > 86 ? '-88%' : '-50%'})`,
+})
+
+/** One line of a card: the dot's colour, the time, then who (a visit) or which job (a due date). */
+function PlanRow({ s }: { s: Slot }) {
+  return (
+    <span className="flex items-start gap-2" data-plan-row={s.kind}>
+      <span className="mt-[5px] h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: DOT[dotOf(s)] }} />
+      <span className="w-10 flex-shrink-0 text-[12px] font-semibold tabular-nums text-ink">{s.label}</span>
+      <span className="min-w-0 flex-1">
+        {s.kind === 'visit' ? (
+          <>
+            <span className="block truncate text-[12px] font-semibold text-ink">{s.visit?.patsient || t('overview.unnamed')}</span>
+            {s.visit?.arst?.trim() && <span className="block truncate text-[11px] text-ink-muted">{s.visit.arst}</span>}
+          </>
+        ) : s.rows.map(r => (
+          <span key={r.key} className="block">
+            <span className="block truncate font-mono text-[11.5px] font-semibold text-ink">{r.job.job_code}</span>
+            <span className="block truncate text-[11px] text-ink-muted">{r.label}</span>
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/** The small card a dot, a bump or a day opens on hover: its heading, its rows, and what a click does. */
+function PlanCard({ heading, children, foot, style, className = '' }: {
+  heading?: string; children: ReactNode; foot?: string; style?: CSSProperties; className?: string
+}) {
+  return (
+    <span role="tooltip" style={style}
+      // Opaque in every theme (not .card, which Glass frosts): the curve must not show through.
+      className={`pointer-events-none absolute z-40 block w-[240px] space-y-1.5 rounded-xl border border-line bg-bg-card p-3 text-left shadow-[0_10px_30px_-12px_rgba(27,33,64,0.35)] ${className}`} data-plan-card>
+      {heading && <span className="type-meta block text-ink-muted tabular-nums">{heading}</span>}
+      {children}
+      {foot && <span className="block border-t border-line pt-1.5 text-[10.5px] text-ink-muted">{foot}</span>}
+    </span>
+  )
+}
+
+/**
  * Today's plan (Overview v2, 14): Day, Week or Month, and Open calendar. The
  * curve is real data (lib/overviewSeries planSeries): due dates and visits
  * per hour of the day, or per day of the week or month. With nothing in the
@@ -70,11 +131,23 @@ const BASE = 92
  * month, a click on a day opens that day.
  */
 export function DayTimeline({
-  jobs, patients, visits, day, onDayChange, now, onJobClick, onOpenCalendar
+  jobs, visits, day, onDayChange, now, onJobClick, onOpenCalendar
 }: DayTimelineProps) {
-  const { stageMap, doneStageKey } = usePipeline()
+  const { doneStageKey } = usePipeline()
   const [openKey, setOpenKey] = useState<string | null>(null)
+  /** The bump (a day's hour) or the day (a week's, a month's) the pointer is on. */
+  const [bump, setBump] = useState<number | null>(null)
   const [scale, setScale] = useState<PlanScale>('day')
+  // The chart's width in pixels: which bumps have room for a label.
+  const chartRef = useRef<HTMLDivElement>(null)
+  const [chartPx, setChartPx] = useState(0)
+  useEffect(() => {
+    const el = chartRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setChartPx(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const { settings } = useSettings()
   const wt = useWorkTypes()
   const vt = useVisitTypes()
@@ -84,15 +157,6 @@ export function DayTimeline({
   const SPAN = (END_HOUR - START_HOUR) * 60
   const pct = (minutes: number) =>
     Math.min(100, Math.max(0, ((minutes - START_HOUR * 60) / SPAN) * 100))
-
-  // The job's patient → their referring doctor, by id only (Kevin, 2026-12-01).
-  const doctorOf = useMemo(() => {
-    const byId = new Map(patients.map(p => [p.id, p]))
-    return (job: Job): string => {
-      const p = job.patient_id ? byId.get(job.patient_id) : undefined
-      return p?.arst?.trim() || p?.kliinik?.trim() || t('overview.noDentistSet')
-    }
-  }, [patients])
 
   const slots = useMemo<Slot[]>(() => {
     const map = new Map<string, Slot>()
@@ -111,10 +175,11 @@ export function DayTimeline({
     }
 
     // One node per visit, never grouped: two people in the chair at 10:00 is a
-    // double-booking, and collapsing them into one node would hide it.
+    // double-booking, and collapsing them into one node would hide it. A
+    // cancelled visit is not on the plan: not in the curve, so not a dot.
     for (const v of visits) {
       const d = parseISO(v.algus)
-      if (!isValid(d) || !isSameDay(d, day)) continue
+      if (!isValid(d) || !isSameDay(d, day) || !plannedVisit(v)) continue
       const label = format(d, 'HH:mm')
       map.set(`visit|${v.id}`, {
         key: `visit|${v.id}`,
@@ -127,7 +192,7 @@ export function DayTimeline({
         rows: [],
         visit: v,
         overdue: false,
-        done: v.staatus === 'toimunud' || v.staatus === 'tuhistatud',
+        done: v.staatus === 'toimunud',
       })
     }
 
@@ -142,7 +207,7 @@ export function DayTimeline({
         overdue: s.rows.some(r => isOverdue(r, now, doneStageKey))
       })
       .sort((a, b) => a.minutes - b.minutes)
-  }, [jobs, visits, day, doctorOf, doneStageKey, now, wt, vt])
+  }, [jobs, visits, day, doneStageKey, now, wt, vt])
 
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   const showNow = scale === 'day' && isSameDay(day, now) && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60
@@ -159,8 +224,13 @@ export function DayTimeline({
   }, [jobs, fromMs, toMs, doneStageKey])
   const totalVisits = useMemo(() => visits.filter(v => {
     const d = parseISO(v.algus)
-    return isValid(d) && d.getTime() >= fromMs && d.getTime() < addDays(new Date(toMs), 1).getTime()
+    return isValid(d) && plannedVisit(v) && d.getTime() >= fromMs && d.getTime() < addDays(new Date(toMs), 1).getTime()
   }).length, [visits, fromMs, toMs])
+  // "4 visits · 1 due": what the dots show (a visit dot each; due and late dots are the jobs due).
+  // Without visits (a laboratory) the plain "3 jobs due", as the Due today tile says it.
+  const countLine = totalVisits > 0
+    ? `${t('overview.visitVisits', { totalVisits })} · ${t('overview.planDue', { n: totalJobs })}`
+    : t('overview.dueJobJobs', { totalJobs })
 
   // ─── The curve ──────────────────────────────────────────────────────────
   const buckets = useMemo(
@@ -182,6 +252,44 @@ export function DayTimeline({
   ]
   const line = smoothPath(pts)
   const nowX = showNow ? pct(nowMinutes) * (W / 100) : null
+
+  // ─── What each bump is ──────────────────────────────────────────────────
+  // A day: the dots in each hour, counted as the curve counts them (lib/overviewSeries planHour).
+  const hourSlots = useMemo(
+    () => buckets.map((_, i) => (scale === 'day' ? slots.filter(s => planHour(s.minutes, START_HOUR, END_HOUR) === i) : [])),
+    [buckets, slots, scale, START_HOUR, END_HOUR],
+  )
+  const countsText = (v: number, j: number) => [
+    v > 0 ? t('overview.visitVisits', { totalVisits: v }) : null,
+    j > 0 ? t('overview.planDue', { n: j }) : null,
+  ].filter(Boolean).join(' · ')
+  /** A bump's short label: one visit its patient, one due date its work, more their counts. */
+  const bumpText = (i: number): string => {
+    if (scale === 'day') {
+      const items = hourSlots[i]
+      if (items.length === 0) return ''
+      if (items.length === 1) {
+        const s = items[0]
+        return shortLabel(s.kind === 'visit' ? s.visit?.patsient || t('overview.unnamed') : s.rows[0]?.label ?? '')
+      }
+      return countsText(items.filter(s => s.kind === 'visit').length, items.filter(s => s.kind === 'job').length)
+    }
+    return scale === 'week' ? countsText(buckets[i].visits, buckets[i].jobs) : ''
+  }
+  // Labels only where there is room (a month's days are too narrow): never over another, nor over now's time.
+  const labels = (() => {
+    if (empty || chartPx === 0 || scale === 'month') return buckets.map(() => null)
+    const nowPx = nowX === null ? null : (nowX / W) * chartPx
+    const want = buckets.map((_, i) => {
+      const text = values[i] > 0 ? bumpText(i) : ''
+      const x = (xOf(i) / 100) * chartPx
+      const w = text ? labelWidth(text) : 0
+      const clear = nowPx === null || Math.abs(x - nowPx) > w / 2 + 28
+      return { text, x, w: clear ? w : 0 }
+    })
+    const fits = placeLabels(want, chartPx)
+    return want.map((l, i) => (fits[i] ? l.text : null))
+  })()
 
   const title = scale === 'day'
     ? `${isSameDay(day, now) ? t('overview.todaySPlan') : t('overview.dayPlan')} — ${format(day, t('overview.dMMMMYyyy'), { locale: dateLocale })}`
@@ -207,14 +315,24 @@ export function DayTimeline({
           <BarChart3 size={19} className="mt-1 flex-shrink-0 text-ink-soft" aria-hidden="true" />
           <div className="min-w-0">
             <h2 className="type-card text-ink">{title}</h2>
-            <p className="type-sub text-ink-muted mt-0.5" data-day-plan-count="">
-              {scale === 'day' && slots.length === 0
-                ? t('overview.noDueDatesOrVisitsOn')
-                : [
-                    totalJobs > 0 || totalVisits === 0 ? t('overview.dueJobJobs', { totalJobs }) : null,
-                    totalVisits > 0 ? t('overview.visitVisits', { totalVisits }) : null,
-                  ].filter(Boolean).join(' · ')}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p className="type-sub text-ink-muted" data-day-plan-count="">
+                {scale === 'day' && slots.length === 0 ? t('overview.noDueDatesOrVisitsOn') : countLine}
+              </p>
+              {/* What the dots are: the colours on this day only. */}
+              {scale === 'day' && slots.length > 0 && (
+                <ul className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label={t('overview.planLegend')} data-plan-legend>
+                  {(['visit', 'due', 'overdue', 'done'] as DotKind[])
+                    .filter(k => slots.some(s => dotOf(s) === k))
+                    .map(k => (
+                      <li key={k} className="type-meta flex items-center gap-1.5 text-ink-muted" data-plan-legend-item={k}>
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: DOT[k] }} aria-hidden="true" />
+                        {t(k === 'visit' ? 'overview.planLegendVisit' : k === 'due' ? 'overview.planLegendDue' : k === 'overdue' ? 'overview.planLegendOverdue' : 'overview.planLegendDone')}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +358,8 @@ export function DayTimeline({
 
         {/* ─── The chart ──────────────────────────────────────────────────── */}
         <div className="flex-1 min-w-0">
-          <div className="relative h-[128px]" data-plan-chart={empty ? 'empty' : 'data'}>
+          <div ref={chartRef} className="relative h-[128px]" data-plan-chart={empty ? 'empty' : 'data'}
+            onMouseLeave={() => setBump(null)}>
             <svg viewBox={`0 0 ${W} 100`} preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-[100px] w-full overflow-visible" aria-hidden="true">
               <defs>
                 <linearGradient id={`${gradId}a`} x1="0" x2="0" y1="0" y2="1">
@@ -286,6 +405,33 @@ export function DayTimeline({
               </span>
             )}
 
+            {/* A short label above each bump that has room for one. */}
+            {labels.map((text, i) => text && (
+              <span key={`l${i}`} aria-hidden="true" data-plan-label
+                className="type-meta pointer-events-none absolute z-[3] -translate-x-1/2 whitespace-nowrap rounded-full bg-bg-card/90 px-1.5 text-ink-soft"
+                style={{ left: `${xOf(i)}%`, top: `${Math.max(-8, yOf(values[i]) - 21)}px` }}>
+                {text}
+              </span>
+            ))}
+
+            {/* A day: the pointer on a bump shows what is in that hour (the dots below do the same, one by one). */}
+            {scale === 'day' && !empty && buckets.map((_, i) => hourSlots[i].length > 0 && (
+              <div key={`b${i}`} aria-hidden="true" className="absolute top-0 z-[2] h-[80px]"
+                style={{ left: `${pct((START_HOUR + i) * 60)}%`, width: `${100 / buckets.length}%` }}
+                onMouseEnter={() => { setBump(i); setOpenKey(null) }}
+                onMouseLeave={() => setBump(b => (b === i ? null : b))} data-plan-bump={i} />
+            ))}
+            {scale === 'day' && bump !== null && hourSlots[bump]?.length > 0 && (
+              <PlanCard
+                heading={`${String(START_HOUR + bump).padStart(2, '0')}:00–${String(START_HOUR + bump + 1).padStart(2, '0')}:00`}
+                style={{ ...cardAt(xOf(bump)), top: `${yOf(values[bump])}px`, translate: '0 calc(-100% - 10px)' }}>
+                {hourSlots[bump].slice(0, 5).map(s => <PlanRow key={s.key} s={s} />)}
+                {hourSlots[bump].length > 5 && (
+                  <span className="block text-[11px] text-ink-muted">{t('overview.planMore', { n: hourSlots[bump].length - 5 })}</span>
+                )}
+              </PlanCard>
+            )}
+
             {/* Nothing in the range: the words, on the flat baseline. */}
             {empty && (
               <p className="type-sub absolute left-1/2 top-[40px] -translate-x-1/2 rounded-full border border-line bg-bg-card px-3 py-1 text-ink-muted shadow-card whitespace-nowrap" data-plan-nothing>
@@ -295,101 +441,52 @@ export function DayTimeline({
 
             {/* A week or a month: a column per day, its numbers on hover; a click opens that day. */}
             {scale !== 'day' && buckets.map((b, i) => (
-              <button key={i} type="button" title={bucketLabel(b)} aria-label={bucketLabel(b)}
-                onClick={() => { onDayChange(startOfDay(b.at)); setScale('day') }}
+              <button key={i} type="button" aria-label={bucketLabel(b)}
+                onMouseEnter={() => setBump(i)} onMouseLeave={() => setBump(x => (x === i ? null : x))}
+                onFocus={() => setBump(i)} onBlur={() => setBump(x => (x === i ? null : x))}
+                onClick={() => { onDayChange(startOfDay(b.at)); setScale('day'); setBump(null) }}
                 className={`absolute top-0 h-[100px] rounded-lg hover:bg-ink/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${isSameDay(b.at, now) ? 'bg-accent/[0.07]' : ''}`}
                 style={{ left: `${(i / buckets.length) * 100}%`, width: `${100 / buckets.length}%` }} />
             ))}
+            {scale !== 'day' && bump !== null && buckets[bump] && (
+              <PlanCard heading={format(buckets[bump].at, 'EEEE d MMMM', { locale: dateLocale })} foot={t('overview.planOpenDay')}
+                style={{ ...cardAt(xOf(bump)), top: `${Math.min(yOf(values[bump]), 70)}px`, translate: '0 calc(-100% - 10px)' }}>
+                <span className="block text-[12px] font-semibold text-ink">
+                  {countsText(buckets[bump].visits, buckets[bump].jobs) || t('overview.nothingOnThisDay')}
+                </span>
+              </PlanCard>
+            )}
 
             {/* A day: each due date and visit a dot on the baseline; its card on hover or focus. */}
             {scale === 'day' && slots.map(s => (
               <button key={s.key}
-                onMouseEnter={() => setOpenKey(s.key)}
+                onMouseEnter={() => { setOpenKey(s.key); setBump(null) }}
                 onMouseLeave={() => setOpenKey(k => (k === s.key ? null : k))}
                 onFocus={() => setOpenKey(s.key)}
                 onBlur={() => setOpenKey(k => (k === s.key ? null : k))}
                 onClick={() => s.kind === 'visit'
                   ? onOpenCalendar?.()
                   : s.rows[0] && onJobClick(s.rows[0].job, s.rows[0].rev?.id)}
-                aria-label={`${s.label} · ${s.arst}`}
+                aria-label={s.kind === 'visit'
+                  ? [s.label, s.visit?.patsient || t('overview.unnamed'), s.visit?.arst?.trim()].filter(Boolean).join(' · ')
+                  : [s.label, ...s.rows.map(r => `${r.job.job_code} ${r.label}`)].join(' · ')}
                 className="absolute top-[84px] h-4 w-4 -translate-x-1/2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 style={{ left: `${pct(s.minutes)}%`, zIndex: openKey === s.key ? 30 : 6 }}
-                data-plan-slot={s.kind}
+                data-plan-slot={s.kind} data-plan-dot={dotOf(s)}
               >
-                <span className="absolute inset-[2px] rounded-full border-2 border-bg-card"
-                  style={{
-                    // The category colour — work type for a job, visit type for a visit.
-                    // Overdue overrides it; finished things go grey and stop competing.
-                    backgroundColor: s.overdue ? 'rgb(var(--c-late-ink))' : s.done ? '#A8B4BE' : s.hex,
-                  }} />
-
-                {/* Hover detail: who, what, which stage */}
-                {openKey === s.key && s.kind === 'visit' && (
-                  <span className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 w-[230px] card p-2.5 space-y-1.5 block text-left z-40">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-ink">
-                      <User size={9} className="text-ink-faint" />
-                      {s.visit!.patsient || t('overview.unnamed')}
-                    </span>
-                    {s.visit!.arst?.trim() && (
-                      <span className="flex items-center gap-1 text-[10px] text-ink-muted pl-3.5">
-                        <Stethoscope size={9} className="text-ink-faint" />
-                        {s.visit!.arst}
-                      </span>
-                    )}
-                    <span className="block text-[10px] text-ink-muted pl-3.5">
-                      <span className="font-medium" style={{ color: s.hex }}>
-                        {s.visit!.tyyp ?? t('overview.unspecifiedType')}
-                      </span>
-                      {' · '}{s.label} · {s.visit!.kestus_min} {t('common.minutesShort')}
-                    </span>
-                    <span className="block text-[10px] pl-3.5">
-                      <span style={{ color: VISIT_STATUS_HEX[s.visit!.staatus] }}>
-                        {VISIT_STATUS_LABEL[s.visit!.staatus]}
-                      </span>
-                    </span>
-                    {s.visit!.markus?.trim() && (
-                      <span className="block text-[10px] text-ink-faint pl-3.5">{s.visit!.markus}</span>
-                    )}
-                    <span className="block text-[10px] text-ink-faint pt-0.5 border-t border-ink-faint/15">
-                      {t('overview.clickToOpenTheCalendar')}
-                    </span>
-                  </span>
-                )}
-
-                {openKey === s.key && s.kind === 'job' && (
-                  <span className="absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 w-[230px] card p-2.5 space-y-1.5 block text-left z-40">
-                    <span className="flex items-center gap-1 text-[11px] font-semibold text-ink tabular-nums">
-                      <Clock size={9} className="text-ink-faint" />{s.label}
-                    </span>
-                    {s.rows.map(r => (
-                      <span key={r.key} className="block">
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-ink">
-                          <User size={9} className="text-ink-faint" />
-                          {r.job.patsient}
-                        </span>
-                        <span className="flex items-center gap-1.5 pl-3.5">
-                          <span className="text-[10px] text-ink-muted truncate">
-                            {r.label}
-                          </span>
-                          <span
-                            className="text-[9px] font-medium rounded-full px-1.5 flex-shrink-0"
-                            // Live stage colour + label, so a recoloured or
-                            // renamed stage reads correctly here too. The
-                            // ROW's stage — a remake has its own.
-                            style={stageChipStyle(stageMap[r.status]?.hex ?? '#A8B4BE')}
-                          >
-                            {stageMap[r.status]?.label ?? r.status}
-                          </span>
-                        </span>
-                      </span>
-                    ))}
-                    <span className="block text-[10px] text-ink-faint pt-0.5 border-t border-ink-faint/15">
-                      {s.rows[0]?.rev ? t('overview.clickToOpenTheRevision') : t('overview.clickToOpenTheFirstJob')}
-                    </span>
-                  </span>
-                )}
+                <span className="absolute inset-[2px] rounded-full border-2 border-bg-card" style={{ backgroundColor: DOT[dotOf(s)] }} />
               </button>
             ))}
+            {scale === 'day' && openKey && (() => {
+              const s = slots.find(x => x.key === openKey)
+              if (!s) return null
+              return (
+                <PlanCard style={{ ...cardAt(pct(s.minutes)), top: '84px', translate: '0 calc(-100% - 8px)' }}
+                  foot={s.kind === 'visit' ? t('overview.clickToOpenTheCalendar') : s.rows[0]?.rev ? t('overview.clickToOpenTheRevision') : t('overview.clickToOpenTheFirstJob')}>
+                  <PlanRow s={s} />
+                </PlanCard>
+              )
+            })()}
 
             {/* The axis: hours (a day), days (a week), every third day (a month). */}
             <div className="absolute inset-x-0 top-[106px] h-4" aria-hidden="true">
