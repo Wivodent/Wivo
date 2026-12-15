@@ -17,6 +17,7 @@ import { Check, Play, User, UserPlus } from 'lucide-react'
 import { initials, stageFaces, visiblePeople, withPerson, type StagePerson } from '@/lib/stageAssign'
 import { t } from '@/lib/i18n'
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
+import { Floating, Layer } from '../ui/Layer'
 
 export type StageBarState = 'done' | 'current' | 'upcoming' | 'skipped'
 
@@ -61,6 +62,8 @@ export const stageRef = (s: Pick<StageBarItem, 'id' | 'key'>): string => s.id ??
 
 export function StageBar({ items, everyone, editable, size = 'md', busy = false, onPeople, onSkip }: StageBarProps) {
   const [open, setOpen] = useState<string | null>(null)
+  // The faces the popup opened from: it is drawn at the body's level, placed by them (ui/Layer).
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const lg = size === 'lg'
   const nameOf = (id: string) => everyone.find(p => p.id === id)?.name ?? t('workflow.someone')
   const named = (id: string) => everyone.find(p => p.id === id)?.named !== false
@@ -112,14 +115,14 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
               <div className="mt-1.5 flex min-h-[28px] items-center justify-center">
                 {faces.length === 0 ? (
                   editable ? (
-                    <button type="button" onClick={() => setOpen(isOpen ? null : stageRef(s))}
+                    <button type="button" onClick={e => { setAnchor(e.currentTarget); setOpen(isOpen ? null : stageRef(s)) }}
                       aria-label={t('workflow.addPerson')} title={t('workflow.addPerson')}
                       className={`${circle} flex items-center justify-center rounded-full border border-dashed border-ink-faint/60 text-ink-muted hover:border-accent hover:text-accent`}>
                       <UserPlus size={lg ? 18 : 13} aria-hidden="true" />
                     </button>
                   ) : <span className="text-[11px] text-ink-faint">—</span>
                 ) : (
-                  <button type="button" disabled={!editable} onClick={() => setOpen(isOpen ? null : stageRef(s))}
+                  <button type="button" disabled={!editable} onClick={e => { setAnchor(e.currentTarget); setOpen(isOpen ? null : stageRef(s)) }}
                     aria-label={faces.map(nameOf).join(', ')}
                     className="flex items-center -space-x-1.5 disabled:cursor-default">
                     {shown.map(id => (
@@ -145,6 +148,7 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
                   items={items}
                   everyone={everyone}
                   sheet={lg}
+                  anchor={anchor}
                   busy={busy}
                   onClose={() => setOpen(null)}
                   onPeople={onPeople}
@@ -159,11 +163,12 @@ export function StageBar({ items, everyone, editable, size = 'md', busy = false,
   )
 }
 
-function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, onSkip }: {
+function StagePopup({ stage, items, everyone, sheet, anchor, busy, onClose, onPeople, onSkip }: {
   stage: StageBarItem
   items: StageBarItem[]
   everyone: StagePerson[]
   sheet: boolean
+  anchor: HTMLElement | null
   busy: boolean
   onClose: () => void
   onPeople: StageBarProps['onPeople']
@@ -171,7 +176,9 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState<string | null>(null)
+  // The phone's bottom sheet closes itself; the desktop's popup closes through Floating.
   useEffect(() => {
+    if (!sheet) return
     const down = (e: MouseEvent | TouchEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
@@ -188,21 +195,14 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
       document.removeEventListener('touchstart', down)
       document.removeEventListener('keydown', key)
     }
-  }, [onClose])
+  }, [onClose, sheet])
 
   // Stages a person can still be put on: not done, not skipped.
   const others = items.filter(x => stageRef(x) !== stageRef(stage) && x.state !== 'done' && x.state !== 'skipped')
   const box = sheet ? 'h-6 w-6' : 'h-4 w-4'
 
-  return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label={stage.label}
-      className={sheet
-        ? 'fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-ink-faint/20 bg-bg-card p-4 shadow-2xl'
-        : 'absolute left-1/2 top-full z-30 mt-1 max-h-80 w-64 -translate-x-1/2 overflow-y-auto rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-xl'}
-    >
+  const content = (
+    <>
       <p className="px-1 pb-1 text-xs font-semibold text-ink-muted">{stage.label}</p>
       <ul className="space-y-0.5">
         {everyone.map(p => {
@@ -243,6 +243,22 @@ function StagePopup({ stage, items, everyone, sheet, busy, onClose, onPeople, on
           {stage.state === 'skipped' ? t('workflow.unskip') : t('workflow.skip')}
         </button>
       )}
-    </div>
+    </>
+  )
+  if (sheet) {
+    return (
+      <Layer>
+        <div ref={ref} role="dialog" aria-label={stage.label}
+          className="fixed inset-x-0 bottom-0 z-modal max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-ink-faint/20 bg-bg-card p-4 shadow-2xl">
+          {content}
+        </div>
+      </Layer>
+    )
+  }
+  return (
+    <Floating anchor={anchor} open onClose={onClose} placement="bottom" offset={4} role="dialog" label={stage.label} data="stage-popup"
+      className="max-h-80 w-64 overflow-y-auto rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-xl">
+      {content}
+    </Floating>
   )
 }

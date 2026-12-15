@@ -44,6 +44,7 @@ import { useJobStages } from '../../lib/jobStages'
 import { revisionStepOptions, revisionMissing, withStart } from '../../lib/revisionSteps'
 import { revisionListPrice } from '../../lib/revisionBilling'
 import { editorMissing, itemsLine, mayGo, rowSummary, startRow, teethCount, type EditorMissing, type EditorStep, type RowBox } from '../../lib/revisionEditor'
+import { Layer } from '../ui/Layer'
 
 interface RevisionEditFullscreenProps {
   revision: Revision
@@ -735,123 +736,125 @@ export function RevisionEditFullscreen({ revision, jobAssignedTo, jobDesignedBy,
   const fillFirst = tried && marks.length > 0
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="rev-editor-title"
-      className="theme-page wizard-page fixed inset-0 z-[60] flex flex-col overflow-hidden" data-revision-editor>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-5 md:px-8">
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="rev-editor-title"
+        className="theme-page wizard-page fixed inset-0 z-modal flex flex-col overflow-hidden" data-revision-editor>
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-4 py-5 md:px-8">
 
-          {/* The header: which remake of what, the stepper, close. */}
-          <header className="card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="inline-flex items-center gap-1 rounded-md border border-orange-600 bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
-                  <RotateCcw size={12} aria-hidden="true" />{t('revisionEditor.chip', { n: number ?? 1 })}
-                </span>
-                <h2 id="rev-editor-title" className="text-xl font-bold text-ink">
-                  {job?.job_code ? t('revisionEditor.title', { code: job.job_code }) : t('revisionEditor.titleNoCode')}
-                </h2>
+            {/* The header: which remake of what, the stepper, close. */}
+            <header className="card flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-orange-600 bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
+                    <RotateCcw size={12} aria-hidden="true" />{t('revisionEditor.chip', { n: number ?? 1 })}
+                  </span>
+                  <h2 id="rev-editor-title" className="text-xl font-bold text-ink">
+                    {job?.job_code ? t('revisionEditor.title', { code: job.job_code }) : t('revisionEditor.titleNoCode')}
+                  </h2>
+                </div>
+                {headLine && <p className="mt-1 truncate text-sm text-ink-soft" title={headLine}>{headLine}</p>}
               </div>
-              {headLine && <p className="mt-1 truncate text-sm text-ink-soft" title={headLine}>{headLine}</p>}
-            </div>
-            <nav aria-label={t('revisionEditor.steps')}>
-              <ol className="flex items-center gap-2">
-                {STEPS.map((s, i) => {
-                  const current = s.id === step
-                  return (
-                    <li key={s.id} className="flex items-center gap-2">
-                      {i > 0 && <span className="h-px w-6 bg-ink-muted" aria-hidden="true" />}
-                      <button type="button" onClick={() => go(s.id)} aria-current={current ? 'step' : undefined} data-editor-step={s.id}
-                        className={`${current ? 'take-fill' : 'take-quiet'} inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-sm font-semibold`}>
-                        <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${current ? 'bg-[rgb(var(--c-take-ink))] text-[rgb(var(--c-take))]' : 'border border-ink-soft'}`}>
-                          {s.id < step ? <Check size={11} aria-hidden="true" /> : s.id}
-                        </span>
-                        <span className="whitespace-nowrap">{t(s.key)}</span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ol>
-            </nav>
-            <button type="button" onClick={onCancel} aria-label={t('jobDetail.cancel2')} title={t('jobDetail.cancel2')}
-              className="take-quiet flex h-9 w-9 items-center justify-center rounded-full">
-              <X size={18} aria-hidden="true" />
-            </button>
-          </header>
+              <nav aria-label={t('revisionEditor.steps')}>
+                <ol className="flex items-center gap-2">
+                  {STEPS.map((s, i) => {
+                    const current = s.id === step
+                    return (
+                      <li key={s.id} className="flex items-center gap-2">
+                        {i > 0 && <span className="h-px w-6 bg-ink-muted" aria-hidden="true" />}
+                        <button type="button" onClick={() => go(s.id)} aria-current={current ? 'step' : undefined} data-editor-step={s.id}
+                          className={`${current ? 'take-fill' : 'take-quiet'} inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 text-sm font-semibold`}>
+                          <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${current ? 'bg-[rgb(var(--c-take-ink))] text-[rgb(var(--c-take))]' : 'border border-ink-soft'}`}>
+                            {s.id < step ? <Check size={11} aria-hidden="true" /> : s.id}
+                          </span>
+                          <span className="whitespace-nowrap">{t(s.key)}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </nav>
+              <button type="button" onClick={onCancel} aria-label={t('jobDetail.cancel2')} title={t('jobDetail.cancel2')}
+                className="take-quiet flex h-9 w-9 items-center justify-center rounded-full">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
 
-          <h3 ref={headingRef} tabIndex={-1} className="sr-only">{stepTitle}</h3>
+            <h3 ref={headingRef} tabIndex={-1} className="sr-only">{stepTitle}</h3>
 
-          {step === 1 && (
-            <>
-              {startCard}
-              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-                {wrongCard}
-                {payCard}
-              </div>
-            </>
-          )}
+            {step === 1 && (
+              <>
+                {startCard}
+                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+                  {wrongCard}
+                  {payCard}
+                </div>
+              </>
+            )}
 
-          {step === 2 && (
-            <Card title={t('revisionEditor.stepWork')} aside={t('revisionEditor.workHelp')} data-revision-work>
-              {/* Edit job's case editor: Add Job's mouth map, Case details and item
-                  fields (2.5.0). Material, shade and die shade are the items'. */}
-              <JobCaseEditor
-                state={caseWiz}
-                patch={patchCase}
-                lockedTypes={lockedTypes}
-                jobFinish={{
-                  value: { dieShade: form.kondivarv || null, glaze: null, texture: null },
-                  onChange: p => { if ('dieShade' in p) set('kondivarv', p.dieShade ?? null) },
-                  only: ['dieShade'],
-                }}
-              />
-            </Card>
-          )}
+            {step === 2 && (
+              <Card title={t('revisionEditor.stepWork')} aside={t('revisionEditor.workHelp')} data-revision-work>
+                {/* Edit job's case editor: Add Job's mouth map, Case details and item
+                    fields (2.5.0). Material, shade and die shade are the items'. */}
+                <JobCaseEditor
+                  state={caseWiz}
+                  patch={patchCase}
+                  lockedTypes={lockedTypes}
+                  jobFinish={{
+                    value: { dieShade: form.kondivarv || null, glaze: null, texture: null },
+                    onChange: p => { if ('dieShade' in p) set('kondivarv', p.dieShade ?? null) },
+                    only: ['dieShade'],
+                  }}
+                />
+              </Card>
+            )}
 
-          {step === 3 && reviewStep}
+            {step === 3 && reviewStep}
+          </div>
         </div>
+
+        {/* The footer: where to go from this step. */}
+        <footer className="flex-shrink-0 px-4 pb-4 md:px-8">
+          <div className="card mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-3 px-5 py-3" data-editor-footer>
+            {step === 1 ? (
+              <button type="button" onClick={onCancel} className="take-quiet inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-semibold">
+                <ArrowLeft size={16} aria-hidden="true" />{t('revisionEditor.backToJob')}
+              </button>
+            ) : (
+              <button type="button" onClick={() => setStep((step - 1) as EditorStep)} className="take-quiet inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-semibold">
+                <ArrowLeft size={16} aria-hidden="true" />{t('revisionEditor.back')}
+              </button>
+            )}
+            <p className={`min-w-0 flex-1 text-center text-xs ${fillFirst ? 'font-semibold text-late' : 'text-ink-soft'}`} role={fillFirst ? 'alert' : undefined}>
+              {fillFirst ? t('revisionEditor.fillMarked') : step === 1 ? t('revisionEditor.footerHelp') : null}
+            </p>
+            {step === 1 && (
+              <>
+                <button type="button" onClick={() => go(3)} data-same-work className="take-outline inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
+                  {t('revisionEditor.sameWork')}<ArrowRight size={16} aria-hidden="true" />
+                </button>
+                <button type="button" onClick={() => go(2)} data-continue className="take-fill inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
+                  {t('revisionEditor.continueWork')}<ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </>
+            )}
+            {step === 2 && (
+              <button type="button" onClick={() => go(3)} data-continue className="take-fill inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
+                {t('revisionEditor.continueReview')}<ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
+            {step >= 2 && (
+              <button type="button" data-save
+                onClick={handleSubmit}
+                disabled={saving || missing.length > 0 || missingPrice}
+                className={`${step === 3 ? 'take-fill' : 'take-outline'} inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold`}>
+                {saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}
+                {t('jobDetail.save')}
+              </button>
+            )}
+          </div>
+        </footer>
       </div>
-
-      {/* The footer: where to go from this step. */}
-      <footer className="flex-shrink-0 px-4 pb-4 md:px-8">
-        <div className="card mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-3 px-5 py-3" data-editor-footer>
-          {step === 1 ? (
-            <button type="button" onClick={onCancel} className="take-quiet inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-semibold">
-              <ArrowLeft size={16} aria-hidden="true" />{t('revisionEditor.backToJob')}
-            </button>
-          ) : (
-            <button type="button" onClick={() => setStep((step - 1) as EditorStep)} className="take-quiet inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-semibold">
-              <ArrowLeft size={16} aria-hidden="true" />{t('revisionEditor.back')}
-            </button>
-          )}
-          <p className={`min-w-0 flex-1 text-center text-xs ${fillFirst ? 'font-semibold text-late' : 'text-ink-soft'}`} role={fillFirst ? 'alert' : undefined}>
-            {fillFirst ? t('revisionEditor.fillMarked') : step === 1 ? t('revisionEditor.footerHelp') : null}
-          </p>
-          {step === 1 && (
-            <>
-              <button type="button" onClick={() => go(3)} data-same-work className="take-outline inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
-                {t('revisionEditor.sameWork')}<ArrowRight size={16} aria-hidden="true" />
-              </button>
-              <button type="button" onClick={() => go(2)} data-continue className="take-fill inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
-                {t('revisionEditor.continueWork')}<ArrowRight size={16} aria-hidden="true" />
-              </button>
-            </>
-          )}
-          {step === 2 && (
-            <button type="button" onClick={() => go(3)} data-continue className="take-fill inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold">
-              {t('revisionEditor.continueReview')}<ArrowRight size={16} aria-hidden="true" />
-            </button>
-          )}
-          {step >= 2 && (
-            <button type="button" data-save
-              onClick={handleSubmit}
-              disabled={saving || missing.length > 0 || missingPrice}
-              className={`${step === 3 ? 'take-fill' : 'take-outline'} inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-sm font-bold`}>
-              {saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <Save size={15} aria-hidden="true" />}
-              {t('jobDetail.save')}
-            </button>
-          )}
-        </div>
-      </footer>
-    </div>
+    </Layer>
   )
 }

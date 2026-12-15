@@ -79,6 +79,7 @@ import { usePlanSmile } from './smile/planSmile'
 import { smileItemsOf } from './smile/smileItems'
 import { smileImage, useSmileImages } from './smile/useSmile'
 import { SecondScreen } from './screen/SecondScreen'
+import { Layer } from '../ui/Layer'
 
 /** "3 120 €" / "420.50 €". */
 export const eur = (n: number): string => `${n.toFixed(2).replace(/\.00$/, '')} €`
@@ -565,13 +566,15 @@ export function PlanBuilder({ patient, patientJobs, planId, initialTeeth, onClos
           <PlanOptions mode="kiosk" {...optionsProps} onChoose={id => void choose(id)} onBack={() => {}} onUnlock={() => setStage('present')} />
         )}
         {askPin && (
-          <div role="alertdialog" aria-modal="true" aria-label={t('kioskPin.setFirstTitle')} className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-sm space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-set-pin>
-              <h2 className="text-base font-bold text-ink">{t('kioskPin.setFirstTitle')}</h2>
-              <p className="text-xs text-ink-muted">{t('kioskPin.setFirst')}</p>
-              <PinForm autoFocus onCancel={() => setAskPin(false)} onDone={() => { setAskPin(false); setStage('kiosk') }} />
+          <Layer>
+            <div role="alertdialog" aria-modal="true" aria-label={t('kioskPin.setFirstTitle')} className="fixed inset-0 z-modal flex items-center justify-center bg-black/50 p-4">
+              <div className="w-full max-w-sm space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-set-pin>
+                <h2 className="text-base font-bold text-ink">{t('kioskPin.setFirstTitle')}</h2>
+                <p className="text-xs text-ink-muted">{t('kioskPin.setFirst')}</p>
+                <PinForm autoFocus onCancel={() => setAskPin(false)} onDone={() => { setAskPin(false); setStage('kiosk') }} />
+              </div>
             </div>
-          </div>
+          </Layer>
         )}
       </Shell>
     )
@@ -1038,14 +1041,16 @@ function Shell({ children, onClose, wide }: { children: React.ReactNode; onClose
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('plan.title')} data-plan-builder
-      className={`theme-page plan-page fixed inset-0 z-50 flex flex-col bg-bg ${wide ? '' : 'items-start'}`}>
-      {!wide && (
-        <div className="flex w-full justify-end p-3">
-          <button type="button" onClick={onClose} className="btn-ghost" aria-label={t('plan.close')}><X size={16} /></button>
-        </div>
-      )}
-      {children}
-    </div>
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-label={t('plan.title')} data-plan-builder
+        className={`theme-page plan-page fixed inset-0 z-modal flex flex-col bg-bg ${wide ? '' : 'items-start'}`}>
+        {!wide && (
+          <div className="flex w-full justify-end p-3">
+            <button type="button" onClick={onClose} className="btn-ghost" aria-label={t('plan.close')}><X size={16} /></button>
+          </div>
+        )}
+        {children}
+      </div>
+    </Layer>
   )
 }

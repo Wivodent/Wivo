@@ -3,6 +3,7 @@ import { Upload, X, Check, AlertTriangle, Loader2 } from 'lucide-react'
 import { supabase, getActiveClinicId } from '../lib/supabase'
 import { t } from '@/lib/i18n'
 import { usePipeline } from '../context/PipelineContext'
+import { Layer } from './ui/Layer'
 
 // ─── Status mapping — covers Estonian sheet values ────────────────────────────
 const STATUS_MAP: Record<string, string> = {
@@ -280,72 +281,74 @@ export function ImportCSVButton({ onSuccess }: ImportCSVButtonProps) {
       </button>
 
       {state !== 'idle' && (
-        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-bg-card rounded-panel shadow-panel w-[500px] p-6 space-y-4">
+        <Layer>
+          <div className="fixed inset-0 bg-black/30 z-modal flex items-center justify-center backdrop-blur-sm">
+            <div className="bg-bg-card rounded-panel shadow-panel w-[500px] p-6 space-y-4">
 
-            {state === 'preview' && (
-              <>
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-semibold text-ink">{t('importCSVButton.importJobJobs', { preview, count: preview.count })}</h3>
-                    <p className="text-xs text-ink-muted mt-0.5">{t('importCSVButton.previewFirst', { sampleCount: preview.sample.length })}</p>
-                  </div>
-                  <button onClick={() => setState('idle')} className="text-ink-faint hover:text-ink">
-                    <X size={16} />
-                  </button>
-                </div>
-                <div className="space-y-1">
-                  {preview.sample.map((row, i) => (
-                    <div key={i} className="flex items-center gap-3 px-3 py-2 bg-bg-sidebar rounded-lg text-sm">
-                      <span className="font-medium text-ink w-36 truncate">{row.patsient}</span>
-                      <span className="text-ink-muted flex-1 truncate">{row.too ?? '—'}</span>
-                      <span className="text-xs text-ink-faint">{row.kuupaev}</span>
-                      <span className="text-xs font-medium text-accent">{stageMap[row.status]?.label ?? row.status}</span>
+              {state === 'preview' && (
+                <>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-ink">{t('importCSVButton.importJobJobs', { preview, count: preview.count })}</h3>
+                      <p className="text-xs text-ink-muted mt-0.5">{t('importCSVButton.previewFirst', { sampleCount: preview.sample.length })}</p>
                     </div>
-                  ))}
-                  {preview.count > preview.sample.length && (
-                    <p className="text-xs text-ink-faint text-center pt-1">{t('importCSVButton.andMoreJobJobs', { preview, value: preview.count - preview.sample.length })}</p>
-                  )}
-                </div>
-                <div className="flex gap-2 justify-end pt-1">
-                  <button onClick={() => setState('idle')} className="btn-ghost">{t('importCSVButton.cancel')}</button>
-                  <button onClick={doInsert} className="btn-primary">
-                    <Upload size={13} /> {t('importCSVButton.addToSupabase')}
-                  </button>
-                </div>
-              </>
-            )}
+                    <button onClick={() => setState('idle')} className="text-ink-faint hover:text-ink">
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {preview.sample.map((row, i) => (
+                      <div key={i} className="flex items-center gap-3 px-3 py-2 bg-bg-sidebar rounded-lg text-sm">
+                        <span className="font-medium text-ink w-36 truncate">{row.patsient}</span>
+                        <span className="text-ink-muted flex-1 truncate">{row.too ?? '—'}</span>
+                        <span className="text-xs text-ink-faint">{row.kuupaev}</span>
+                        <span className="text-xs font-medium text-accent">{stageMap[row.status]?.label ?? row.status}</span>
+                      </div>
+                    ))}
+                    {preview.count > preview.sample.length && (
+                      <p className="text-xs text-ink-faint text-center pt-1">{t('importCSVButton.andMoreJobJobs', { preview, value: preview.count - preview.sample.length })}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2 justify-end pt-1">
+                    <button onClick={() => setState('idle')} className="btn-ghost">{t('importCSVButton.cancel')}</button>
+                    <button onClick={doInsert} className="btn-primary">
+                      <Upload size={13} /> {t('importCSVButton.addToSupabase')}
+                    </button>
+                  </div>
+                </>
+              )}
 
-            {state === 'inserting' && (
-              <div className="flex flex-col items-center gap-3 py-4">
-                <Loader2 size={28} className="animate-spin text-accent" />
-                <p className="text-sm text-ink-muted">{t('importCSVButton.importing')} {progress}%</p>
-                <div className="w-full bg-bg-sidebar rounded-full h-2 overflow-hidden">
-                  <div className="bg-accent h-full rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+              {state === 'inserting' && (
+                <div className="flex flex-col items-center gap-3 py-4">
+                  <Loader2 size={28} className="animate-spin text-accent" />
+                  <p className="text-sm text-ink-muted">{t('importCSVButton.importing')} {progress}%</p>
+                  <div className="w-full bg-bg-sidebar rounded-full h-2 overflow-hidden">
+                    <div className="bg-accent h-full rounded-full transition-all duration-300" style={{ width: `${progress}%` }} />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {state === 'done' && (
-              <div className="flex flex-col items-center gap-2 py-6">
-                <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
-                  <Check size={20} className="text-green-600" />
+              {state === 'done' && (
+                <div className="flex flex-col items-center gap-2 py-6">
+                  <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                    <Check size={20} className="text-green-600" />
+                  </div>
+                  <p className="text-sm font-medium text-ink">{t('importCSVButton.imported')}</p>
                 </div>
-                <p className="text-sm font-medium text-ink">{t('importCSVButton.imported')}</p>
-              </div>
-            )}
+              )}
 
-            {state === 'error' && (
-              <div className="flex flex-col items-center gap-3 py-4">
-                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-                  <AlertTriangle size={20} className="text-red-500" />
+              {state === 'error' && (
+                <div className="flex flex-col items-center gap-3 py-4">
+                  <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                    <AlertTriangle size={20} className="text-red-500" />
+                  </div>
+                  <p className="text-sm text-ink text-center">{errMsg}</p>
+                  <button onClick={() => setState('idle')} className="btn-ghost">{t('importCSVButton.close')}</button>
                 </div>
-                <p className="text-sm text-ink text-center">{errMsg}</p>
-                <button onClick={() => setState('idle')} className="btn-ghost">{t('importCSVButton.close')}</button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        </Layer>
       )}
     </>
   )

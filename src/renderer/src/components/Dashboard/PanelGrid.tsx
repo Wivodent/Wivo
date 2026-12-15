@@ -28,6 +28,7 @@ import { panelRenderer } from './panels/render'
 import { GRID_COLS, MAX_PANEL_ROWS } from '../../lib/uiPrefs'
 import type { PanelCtx, PanelNeed } from './useStatsContext'
 import type { PermissionKey } from '../../hooks/usePermissions'
+import { Floating } from '../ui/Layer'
 import { t } from '@/lib/i18n'
 
 /**
@@ -461,12 +462,13 @@ function PanelChrome({ title, size, onResize, onRemove }: {
   onRemove: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const tools = useRef<HTMLDivElement>(null)
   const [w, h] = size
 
   return (
     <>
       <div className="absolute inset-0 rounded-card ring-2 ring-accent/40 pointer-events-none" />
-      <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 bg-bg-card/95 rounded-lg shadow-card px-1 py-0.5">
+      <div ref={tools} className="absolute top-1.5 right-1.5 flex items-center gap-0.5 bg-bg-card/95 rounded-lg shadow-card px-1 py-0.5">
         <GripVertical size={13} className="text-ink-faint cursor-grab active:cursor-grabbing" />
         <button
           onClick={() => setOpen(o => !o)}
@@ -480,8 +482,8 @@ function PanelChrome({ title, size, onResize, onRemove }: {
         </button>
       </div>
 
-      {open && (
-        <div className="absolute top-9 right-1.5 z-20 bg-bg-card rounded-lg shadow-card border border-ink-faint/15 p-1.5 w-40">
+      <Floating anchor={tools} open={open} onClose={() => setOpen(false)} placement="bottom-end" offset={4} data="panel-size"
+        className="bg-bg-card rounded-lg shadow-card border border-ink-faint/15 p-1.5 w-40">
           <p className="text-[10px] text-ink-faint px-1.5 pb-1">{t('dashboard.sizeInCells')}</p>
           {SIZE_PRESETS.map(s => {
             const active = s.size[0] === w && s.size[1] === h
@@ -502,8 +504,7 @@ function PanelChrome({ title, size, onResize, onRemove }: {
             <Stepper label={t('dashboard.w')} value={w} max={GRID_COLS} onChange={v => onResize(v, h)} />
             <Stepper label={t('dashboard.h')} value={h} max={MAX_PANEL_ROWS} onChange={v => onResize(w, v)} />
           </div>
-        </div>
-      )}
+      </Floating>
     </>
   )
 }

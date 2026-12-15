@@ -13,6 +13,7 @@ import { suggestProducts, existingProduct } from '../../lib/stockProducts'
 import { describeError } from '../Patients/errors'
 import { categoryLabel, CATEGORIES } from './StockView'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 type Ownership = 'own' | 'partner' | 'supplier'
 
@@ -71,67 +72,69 @@ export function AddStockItem({ onClose, onAdded }: { onClose: () => void; onAdde
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className="card w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4" onClick={e => e.stopPropagation()}
-        role="dialog" aria-modal="true" aria-label={t('stock.addGoods')}>
-        <div className="flex items-center">
-          <h3 className="text-base font-semibold text-ink">{t('stock.addGoods')}</h3>
-          <button type="button" onClick={onClose} className="ml-auto text-ink-muted" aria-label={t('stock.close')}><X size={16} /></button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          {field(t('stock.category'), (
-            <select className="input w-full" value={f.category} onChange={e => set({ category: e.target.value as StockCategory })}>
-              {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
-            </select>
-          ))}
-          {field(t('stock.manufacturer'), <input className="input w-full" value={f.manufacturer} onChange={e => set({ manufacturer: e.target.value })} />)}
-          {field(t('stock.system'), <input className="input w-full" value={f.system} onChange={e => set({ system: e.target.value })} />)}
-          {field(t('stock.size'), <input className="input w-full" value={f.size} onChange={e => set({ size: e.target.value })} />)}
-          {field(t('stock.product'), <input className="input w-full" value={f.product} onChange={e => set({ product: e.target.value })} />)}
-          {field(t('stock.lot'), <input className="input w-full font-mono" value={f.lot} onChange={e => set({ lot: e.target.value })} />, true)}
-          {field(t('stock.expiry'), <input type="date" className="input w-full" value={f.expiry} onChange={e => set({ expiry: e.target.value })} />, true)}
-          {field(t('stock.quantity'), <input type="number" min={1} className="input w-full" value={f.qty} onChange={e => set({ qty: e.target.value })} />, true)}
-          {field(t('stock.warnBelowProduct'), <input type="number" min={0} className="input w-full" value={f.minQty} onChange={e => set({ minQty: e.target.value })} placeholder={t('stock.keepThreshold')} />)}
-        </div>
-
-        <ProductHint products={products} entry={f}
-          onPick={p => set({ category: p.category, manufacturer: p.manufacturer ?? '', system: p.system ?? '', size: p.size ?? '', product: p.product ?? '' })} />
-
-        <fieldset className="space-y-2">
-          <legend className="label">{t('stock.whoseGoods')}</legend>
-          <div className="flex flex-wrap gap-4 text-sm text-ink">
-            {(['own', 'partner', 'supplier'] as const).filter(o => o !== 'partner' || active.length > 0).map(o => (
-              <label key={o} className="flex items-center gap-2">
-                <input type="radio" name="ownership" checked={f.ownership === o} onChange={() => set({ ownership: o })} />
-                {o === 'own' ? t('stock.ownGoods') : o === 'partner' ? t('stock.partnerConsignment') : t('stock.supplierConsignment')}
-              </label>
-            ))}
+    <Layer>
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
+        <div className="card w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4" onClick={e => e.stopPropagation()}
+          role="dialog" aria-modal="true" aria-label={t('stock.addGoods')}>
+          <div className="flex items-center">
+            <h3 className="text-base font-semibold text-ink">{t('stock.addGoods')}</h3>
+            <button type="button" onClick={onClose} className="ml-auto text-ink-muted" aria-label={t('stock.close')}><X size={16} /></button>
           </div>
-          {f.ownership === 'partner' && (
-            <select className="input w-full" value={f.partnerOrg} onChange={e => set({ partnerOrg: e.target.value })} aria-label={t('stock.partner')}>
-              <option value="">{t('stock.choosePartner')}</option>
-              {active.map(p => <option key={p.org_id} value={p.org_id}>{p.name}</option>)}
-            </select>
-          )}
-          {f.ownership === 'supplier' && (
-            <input className="input w-full" value={f.supplier} onChange={e => set({ supplier: e.target.value })} placeholder={t('stock.supplierName')} aria-label={t('stock.supplierName')} />
-          )}
-          {f.ownership !== 'own' && (
-            <>
-              {field(t('stock.consignmentDue'), <input type="date" className="input w-48" value={f.due} onChange={e => set({ due: e.target.value })} />)}
-              <p className="text-xs text-ink-muted">{t('stock.consignmentHelp')}</p>
-            </>
-          )}
-        </fieldset>
 
-        {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost">{t('stock.cancel')}</button>
-          <button type="button" onClick={save} disabled={action.isPending} className="btn-primary disabled:opacity-50">{t('stock.save')}</button>
+          <div className="grid grid-cols-2 gap-3">
+            {field(t('stock.category'), (
+              <select className="input w-full" value={f.category} onChange={e => set({ category: e.target.value as StockCategory })}>
+                {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+              </select>
+            ))}
+            {field(t('stock.manufacturer'), <input className="input w-full" value={f.manufacturer} onChange={e => set({ manufacturer: e.target.value })} />)}
+            {field(t('stock.system'), <input className="input w-full" value={f.system} onChange={e => set({ system: e.target.value })} />)}
+            {field(t('stock.size'), <input className="input w-full" value={f.size} onChange={e => set({ size: e.target.value })} />)}
+            {field(t('stock.product'), <input className="input w-full" value={f.product} onChange={e => set({ product: e.target.value })} />)}
+            {field(t('stock.lot'), <input className="input w-full font-mono" value={f.lot} onChange={e => set({ lot: e.target.value })} />, true)}
+            {field(t('stock.expiry'), <input type="date" className="input w-full" value={f.expiry} onChange={e => set({ expiry: e.target.value })} />, true)}
+            {field(t('stock.quantity'), <input type="number" min={1} className="input w-full" value={f.qty} onChange={e => set({ qty: e.target.value })} />, true)}
+            {field(t('stock.warnBelowProduct'), <input type="number" min={0} className="input w-full" value={f.minQty} onChange={e => set({ minQty: e.target.value })} placeholder={t('stock.keepThreshold')} />)}
+          </div>
+
+          <ProductHint products={products} entry={f}
+            onPick={p => set({ category: p.category, manufacturer: p.manufacturer ?? '', system: p.system ?? '', size: p.size ?? '', product: p.product ?? '' })} />
+
+          <fieldset className="space-y-2">
+            <legend className="label">{t('stock.whoseGoods')}</legend>
+            <div className="flex flex-wrap gap-4 text-sm text-ink">
+              {(['own', 'partner', 'supplier'] as const).filter(o => o !== 'partner' || active.length > 0).map(o => (
+                <label key={o} className="flex items-center gap-2">
+                  <input type="radio" name="ownership" checked={f.ownership === o} onChange={() => set({ ownership: o })} />
+                  {o === 'own' ? t('stock.ownGoods') : o === 'partner' ? t('stock.partnerConsignment') : t('stock.supplierConsignment')}
+                </label>
+              ))}
+            </div>
+            {f.ownership === 'partner' && (
+              <select className="input w-full" value={f.partnerOrg} onChange={e => set({ partnerOrg: e.target.value })} aria-label={t('stock.partner')}>
+                <option value="">{t('stock.choosePartner')}</option>
+                {active.map(p => <option key={p.org_id} value={p.org_id}>{p.name}</option>)}
+              </select>
+            )}
+            {f.ownership === 'supplier' && (
+              <input className="input w-full" value={f.supplier} onChange={e => set({ supplier: e.target.value })} placeholder={t('stock.supplierName')} aria-label={t('stock.supplierName')} />
+            )}
+            {f.ownership !== 'own' && (
+              <>
+                {field(t('stock.consignmentDue'), <input type="date" className="input w-48" value={f.due} onChange={e => set({ due: e.target.value })} />)}
+                <p className="text-xs text-ink-muted">{t('stock.consignmentHelp')}</p>
+              </>
+            )}
+          </fieldset>
+
+          {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="btn-ghost">{t('stock.cancel')}</button>
+            <button type="button" onClick={save} disabled={action.isPending} className="btn-primary disabled:opacity-50">{t('stock.save')}</button>
+          </div>
         </div>
       </div>
-    </div>
+    </Layer>
   )
 }
 

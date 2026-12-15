@@ -7,7 +7,7 @@
  * the chosen folder) and hands it to the same upload queue as everything else,
  * so it is cleaned, hashed, named after the job code and uploaded resumably.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { FolderOpen, Inbox, Link2, EyeOff } from 'lucide-react'
 import { useJobs } from '../../hooks/useJobs'
@@ -19,6 +19,7 @@ import { fileTypeLabel } from '../Files/JobFiles'
 import { describeError } from '../Patients/errors'
 import { usePermissions } from '../../hooks/usePermissions'
 import { t, dateLocale } from '@/lib/i18n'
+import { Floating } from '../ui/Layer'
 import { InfoButton } from '../ui/InfoButton'
 
 type Watched = { path: string; name: string; size: number; modifiedAt: number; key: string }
@@ -80,6 +81,9 @@ function UnsortedRow({ file, jobs, onDone, onError }: {
 }) {
   const [type, setType] = useState<JobFileType>(guessFileType(file.name))
   const [query, setQuery] = useState('')
+  // The matches hang from the field, drawn at the body's level (ui/Layer); a click elsewhere hides them.
+  const field = useRef<HTMLInputElement>(null)
+  const [listOpen, setListOpen] = useState(true)
   const [jobId, setJobId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const canEdit = usePermissions().can('jobs.write')
@@ -128,10 +132,11 @@ function UnsortedRow({ file, jobs, onDone, onError }: {
           </span>
         ) : (
           <div className="relative">
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder={t('unsorted.findJob')}
-              aria-label={t('unsorted.findJob')} className="input w-64 text-xs py-1" />
-            {matches.length > 0 && (
-              <ul className="absolute z-10 mt-1 w-80 rounded-lg bg-bg-card shadow-panel border border-ink-faint/20">
+            <input ref={field} value={query} onChange={e => { setQuery(e.target.value); setListOpen(true) }} onFocus={() => setListOpen(true)}
+              placeholder={t('unsorted.findJob')} aria-label={t('unsorted.findJob')} className="input w-64 text-xs py-1" />
+            <Floating anchor={field} open={listOpen && matches.length > 0} onClose={() => setListOpen(false)} offset={4} data="unsorted-matches"
+              className="w-80 rounded-lg bg-bg-card shadow-panel border border-ink-faint/20">
+              <ul>
                 {matches.map(j => (
                   <li key={j.id}>
                     <button type="button" onClick={() => { setJobId(j.id); setQuery('') }}
@@ -141,7 +146,7 @@ function UnsortedRow({ file, jobs, onDone, onError }: {
                   </li>
                 ))}
               </ul>
-            )}
+            </Floating>
           </div>
         )}
         {/* Attaching is adding a file to the job: Edit jobs (sql/072). */}

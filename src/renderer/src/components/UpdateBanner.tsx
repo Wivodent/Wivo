@@ -24,6 +24,7 @@ import { useUpdate } from '../providers/UpdateProvider'
 import { useDevGitUpdate } from '../hooks/useDevGitUpdate'
 import { t } from '@/lib/i18n'
 import { IS_TEST_COPY } from '../lib/testCopy'
+import { Layer } from './ui/Layer'
 
 export function UpdateBanner() {
   const { running, state, installNow } = useUpdate()
@@ -45,73 +46,75 @@ export function UpdateBanner() {
   const failed = state.stage === 'failed'
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 w-[300px] card p-3 shadow-card">
-      <div className="flex items-start gap-2">
-        {failed
-          ? <AlertTriangle size={14} className="text-amber-500 flex-shrink-0 mt-0.5" />
-          : <ArrowUpCircle size={14} className="text-accent flex-shrink-0 mt-0.5" />}
+    <Layer>
+      <div className="fixed bottom-4 right-4 z-toast w-[300px] card p-3 shadow-card">
+        <div className="flex items-start gap-2">
+          {failed
+            ? <AlertTriangle size={14} className="text-amber-500 flex-shrink-0 mt-0.5" />
+            : <ArrowUpCircle size={14} className="text-accent flex-shrink-0 mt-0.5" />}
 
-        <div className="min-w-0 flex-1">
-          {prodShow && state.stage === 'ready' && (
-            <>
-              <p className="text-xs font-semibold text-ink">{t('updateBanner.updateReady')}</p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
-                {t('updateBanner.versionWillBeAppliedTheNext', { version: state.version })}
-              </p>
-              <button
-                type="button"
-                onClick={installNow}
-                className="btn-ghost text-[11px] border border-ink-faint/25 mt-2 flex items-center gap-1.5"
-              >
-                <RefreshCw size={11} /> {t('updateBanner.restartNow')}
-              </button>
-            </>
-          )}
+          <div className="min-w-0 flex-1">
+            {prodShow && state.stage === 'ready' && (
+              <>
+                <p className="text-xs font-semibold text-ink">{t('updateBanner.updateReady')}</p>
+                <p className="text-[11px] text-ink-muted mt-0.5">
+                  {t('updateBanner.versionWillBeAppliedTheNext', { version: state.version })}
+                </p>
+                <button
+                  type="button"
+                  onClick={installNow}
+                  className="btn-ghost text-[11px] border border-ink-faint/25 mt-2 flex items-center gap-1.5"
+                >
+                  <RefreshCw size={11} /> {t('updateBanner.restartNow')}
+                </button>
+              </>
+            )}
 
-          {prodShow && failed && (
-            <>
-              <p className="text-xs font-semibold text-ink">{t('updateBanner.updateFailed')}</p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
-                {updateFailureText(state)} {t('updateBanner.wivoKeepsRunningVersion', { running })}
-              </p>
-            </>
-          )}
+            {prodShow && failed && (
+              <>
+                <p className="text-xs font-semibold text-ink">{t('updateBanner.updateFailed')}</p>
+                <p className="text-[11px] text-ink-muted mt-0.5">
+                  {updateFailureText(state)} {t('updateBanner.wivoKeepsRunningVersion', { running })}
+                </p>
+              </>
+            )}
 
-          {/* ── Development only ── */}
-          {!prodShow && devShow && (
-            <>
-              <p className="text-xs font-semibold text-ink">
-                {dev.pullDone ? t('updateBanner.updatePulled') : t('updateBanner.newVersionAvailable')}
-              </p>
-              <p className="text-[11px] text-ink-muted mt-0.5">
-                {dev.pullDone
-                  ? t('updateBanner.restartTheApp')
-                  : dev.diskAvailable
-                    ? t('updateBanner.availableRunning', { diskAvailable: dev.diskAvailable, running })
-                    : t('updateBanner.aNewerVersionIsAvailable')}
-              </p>
-              <button
-                type="button"
-                disabled={dev.pulling}
-                onClick={() => (dev.remoteAvailable ? void dev.pullAndRestart() : dev.restart())}
-                className="btn-ghost text-[11px] border border-ink-faint/25 mt-2 flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <RefreshCw size={11} className={dev.pulling ? 'animate-spin' : ''} />
-                {dev.pulling ? t('updateBanner.pulling') : dev.remoteAvailable ? t('updateBanner.updateAutomatically') : t('updateBanner.restart')}
-              </button>
-            </>
-          )}
+            {/* ── Development only ── */}
+            {!prodShow && devShow && (
+              <>
+                <p className="text-xs font-semibold text-ink">
+                  {dev.pullDone ? t('updateBanner.updatePulled') : t('updateBanner.newVersionAvailable')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">
+                  {dev.pullDone
+                    ? t('updateBanner.restartTheApp')
+                    : dev.diskAvailable
+                      ? t('updateBanner.availableRunning', { diskAvailable: dev.diskAvailable, running })
+                      : t('updateBanner.aNewerVersionIsAvailable')}
+                </p>
+                <button
+                  type="button"
+                  disabled={dev.pulling}
+                  onClick={() => (dev.remoteAvailable ? void dev.pullAndRestart() : dev.restart())}
+                  className="btn-ghost text-[11px] border border-ink-faint/25 mt-2 flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <RefreshCw size={11} className={dev.pulling ? 'animate-spin' : ''} />
+                  {dev.pulling ? t('updateBanner.pulling') : dev.remoteAvailable ? t('updateBanner.updateAutomatically') : t('updateBanner.restart')}
+                </button>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDismissed(key)}
+            className="p-0.5 text-ink-faint hover:text-ink flex-shrink-0"
+            title={t('updateBanner.dismiss')}
+          >
+            <X size={12} />
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setDismissed(key)}
-          className="p-0.5 text-ink-faint hover:text-ink flex-shrink-0"
-          title={t('updateBanner.dismiss')}
-        >
-          <X size={12} />
-        </button>
       </div>
-    </div>
+    </Layer>
   )
 }

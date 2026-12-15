@@ -60,6 +60,7 @@ import { useConversation } from '@/hooks/useJobConversation'
 import { closeStepThread, openStepThread, useOpenStepThread } from '@/lib/stepThread'
 import { t } from '@/lib/i18n'
 import { useJobStepActions } from '../flow/FreeSteps'
+import { Layer } from '../ui/Layer'
 
 /**
  * "Now" and "Next" above the flow: each step and doer once. Two nodes of one
@@ -369,19 +370,21 @@ function StepThreadPanel({ jobId, stageId, view, phone, onClose }: {
     return () => { back?.focus?.() }
   }, [])
   return (
-    <aside ref={ref} role="dialog" aria-modal="false" aria-label={t('chat.stepThread')}
-      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
-      className={`fixed z-[75] flex flex-col bg-bg-card shadow-panel ${phone ? 'inset-0' : 'inset-y-0 right-0 w-[min(440px,100vw)] border-l border-ink-faint/25'}`}>
-      <div className="flex items-center justify-between gap-2 border-b border-ink-faint/20 px-4 py-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('chat.stepThread')}</p>
-        <button type="button" onClick={onClose} aria-label={t('chat.closeThread')}
-          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <X size={18} />
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto p-4">
-        <JobConversation jobId={jobId} view={view} stageId={stageId} camera={phone} compact />
-      </div>
-    </aside>
+    <Layer>
+      <aside ref={ref} role="dialog" aria-modal="false" aria-label={t('chat.stepThread')}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
+        className={`fixed z-modal flex flex-col bg-bg-card shadow-panel ${phone ? 'inset-0' : 'inset-y-0 right-0 w-[min(440px,100vw)] border-l border-ink-faint/25'}`}>
+        <div className="flex items-center justify-between gap-2 border-b border-ink-faint/20 px-4 py-3">
+          <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{t('chat.stepThread')}</p>
+          <button type="button" onClick={onClose} aria-label={t('chat.closeThread')}
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4">
+          <JobConversation jobId={jobId} view={view} stageId={stageId} camera={phone} compact />
+        </div>
+      </aside>
+    </Layer>
   )
 }

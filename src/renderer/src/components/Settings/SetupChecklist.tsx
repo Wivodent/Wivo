@@ -22,6 +22,7 @@ import { useClinicProfiles } from '../../hooks/useClinicProfiles'
 import { useWorkerRates } from '../../hooks/useWorkerPay'
 import { phoneUrl } from '../../lib/releaseNotes'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 const hiddenKey = (clinicId: string | null) => `wivo.setupHidden.${clinicId ?? 'none'}`
 
@@ -173,28 +174,30 @@ export function SetupChecklist({ onOpenGroup, onOpenView, onOpenCatalogue, onHid
 /** "Phones for staff": how to put Wivo on a phone (the setup list and the Settings tile). */
 export function PhonesDialog({ onClose }: { onClose: () => void }) {
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="setup-phones-h"
-      className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
-      onClick={onClose}>
-      <div className="card p-6 max-w-lg w-full space-y-4" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <h3 id="setup-phones-h" className="text-xl font-bold text-ink">{t('setup.phonesTitle')}</h3>
-          <button type="button" onClick={onClose} aria-label={t('setup.close')}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink">
-            <X size={18} />
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="setup-phones-h"
+        className="fixed inset-0 z-modal bg-black/40 flex items-center justify-center p-4"
+        onClick={onClose}>
+        <div className="card p-6 max-w-lg w-full space-y-4" onClick={e => e.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3">
+            <h3 id="setup-phones-h" className="text-xl font-bold text-ink">{t('setup.phonesTitle')}</h3>
+            <button type="button" onClick={onClose} aria-label={t('setup.close')}
+              className="w-9 h-9 rounded-lg flex items-center justify-center text-ink-muted hover:text-ink">
+              <X size={18} />
+            </button>
+          </div>
+          <p className="text-base text-ink-soft">{t('setup.phonesIntro', { url: phoneUrl() })}</p>
+          <ol className="list-decimal pl-5 space-y-2 text-base text-ink">
+            <li>{t('setup.phonesIphone')}</li>
+            <li>{t('setup.phonesAndroid')}</li>
+            <li>{t('setup.phonesNotify')}</li>
+          </ol>
+          <button type="button" onClick={onClose}
+            className="min-h-[48px] px-6 rounded-xl bg-accent text-white text-base font-bold">
+            {t('setup.close')}
           </button>
         </div>
-        <p className="text-base text-ink-soft">{t('setup.phonesIntro', { url: phoneUrl() })}</p>
-        <ol className="list-decimal pl-5 space-y-2 text-base text-ink">
-          <li>{t('setup.phonesIphone')}</li>
-          <li>{t('setup.phonesAndroid')}</li>
-          <li>{t('setup.phonesNotify')}</li>
-        </ol>
-        <button type="button" onClick={onClose}
-          className="min-h-[48px] px-6 rounded-xl bg-accent text-white text-base font-bold">
-          {t('setup.close')}
-        </button>
       </div>
-    </div>
+    </Layer>
   )
 }

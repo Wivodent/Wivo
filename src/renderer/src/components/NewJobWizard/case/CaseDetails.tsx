@@ -18,6 +18,7 @@ import { quoteJob, quoteItemOf } from '@shared/pricing/quote'
 import type { PriceBook } from '@shared/pricing/priceBook'
 import { WivoIcon } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
+import { Floating } from '../../ui/Layer'
 import { intlLocale, t } from '@/lib/i18n'
 import { RESTORATION_ICON } from './restorationIcons'
 import { itemSpecParts, itemMissing } from './itemSpec'
@@ -63,14 +64,9 @@ export function CaseDetails({
   const [copyFor, setCopyFor] = useState<string | null>(null)
   /** What the last copy did, said on its row ("Copied from 21 · Crown") for a few seconds. */
   const [copied, setCopied] = useState<{ id: string; text: string } | null>(null)
+  // The open "Copy from" menu's button: the menu is drawn at the body's level, placed by it,
+  // and closes on a press anywhere else or Escape (ui/Layer).
   const menuRef = useRef<HTMLDivElement>(null)
-  // The open menu closes on a press anywhere else.
-  useEffect(() => {
-    if (!copyFor) return
-    const away = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as Node)) setCopyFor(null) }
-    window.addEventListener('pointerdown', away)
-    return () => window.removeEventListener('pointerdown', away)
-  }, [copyFor])
   useEffect(() => {
     if (!copied) return
     const timer = setTimeout(() => setCopied(null), 5000)
@@ -192,9 +188,8 @@ export function CaseDetails({
                         className={`min-h-[36px] px-3 rounded-lg border border-ink-faint/40 text-sm text-ink hover:border-accent flex items-center gap-1.5 ${FOCUS_RING}`}>
                         <Copy size={14} aria-hidden="true" /> {t('caseChart.copy')}
                       </button>
-                      {copyFor === item.id && (
-                        <div role="menu" aria-label={t('caseChart.copyFrom')} className="absolute z-30 mt-1 card p-1.5 min-w-[240px] shadow-panel"
-                          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setCopyFor(null) } }}>
+                      <Floating anchor={menuRef} open={copyFor === item.id} onClose={() => setCopyFor(null)} offset={4}
+                        role="menu" label={t('caseChart.copyFrom')} data="copy-from" className="card p-1.5 min-w-[240px] shadow-panel">
                           {sources.map(o => {
                             const what = `${teethLabel(teethOf(o)) || '—'} · ${restorationLabel(o.restoration ?? 'other')}`
                             return (
@@ -211,8 +206,7 @@ export function CaseDetails({
                               </button>
                             )
                           })}
-                        </div>
-                      )}
+                      </Floating>
                     </div>
                   )}
                   <button type="button" onClick={() => onRemove?.(item.id)}

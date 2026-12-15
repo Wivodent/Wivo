@@ -2,7 +2,8 @@
  * The bell in the top bar. Says what happened and to which job (by code) —
  * the same and only facts the e-mail carries.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Floating } from './ui/Layer'
 import { problemReasonText } from '../lib/delivery'
 import { isAutoReason } from '@shared/billing/autoInvoice'
 import { autoReasonText } from './Invoices/AutoInvoiceNote'
@@ -149,6 +150,7 @@ export function NotificationBell({ onOpen, tone }: {
   const { stageMap } = usePipeline()
   const stageLabel = (key: string): string => stageMap[key]?.label ?? key
   const [open, setOpen] = useState(false)
+  const bell = useRef<HTMLButtonElement>(null)
   // A tapped push opens this list (sw.js, lib/openNotifications).
   useEffect(() => {
     if (takeOpenNotificationsRequest()) setOpen(true)
@@ -157,7 +159,7 @@ export function NotificationBell({ onOpen, tone }: {
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(o => !o)}
+      <button ref={bell} type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="dialog" data-notification-bell
         aria-label={unread > 0 ? t('notifications.withUnread', { n: unread }) : t('notifications.notifications')}
         title={unread > 0 ? t('notifications.withUnread', { n: unread }) : t('notifications.notifications')}
         className={`relative btn-ghost hover:bg-transparent px-2 ${BELL_TONE[tone]}`}>
@@ -173,8 +175,10 @@ export function NotificationBell({ onOpen, tone }: {
           </span>
         )}
       </button>
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 z-50 rounded-xl bg-bg-card shadow-panel border border-ink-faint/20 p-2">
+      {/* At the body's level (ui/Layer): no card or glass surface can cover it. */}
+      <Floating anchor={bell} open={open} onClose={() => setOpen(false)} placement="bottom-end" data="notifications"
+        role="dialog" label={t('notifications.notifications')}
+        className="w-80 max-w-[calc(100vw-1rem)] rounded-xl bg-bg-card shadow-panel border border-ink-faint/20 p-2">
           <div className="flex items-center px-2 py-1">
             <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider">{t('notifications.notifications')}</span>
             {unread > 0 && (
@@ -201,8 +205,7 @@ export function NotificationBell({ onOpen, tone }: {
               ))}
             </ul>
           )}
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

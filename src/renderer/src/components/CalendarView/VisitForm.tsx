@@ -13,6 +13,7 @@ import { describeError } from '../Patients/errors'
 import { toDate, toLocalInput, fromLocalInput } from '../../lib/dates'
 import { t } from '@/lib/i18n'
 import { DateTimeInput } from '../ui/TimeInput'
+import { Layer } from '../ui/Layer'
 
 interface VisitFormProps {
   visit: Visit | null      // null = create
@@ -167,10 +168,10 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
   }
 
   return (
-    <>
+    <Layer>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/20 z-40 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/20 z-modal backdrop-blur-sm"
         onClick={onClose}
       />
       {/* Side panel, not a centred modal: a centred box could run off-screen at
@@ -180,7 +181,7 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-        className="fixed right-0 top-0 bottom-0 w-[440px] max-w-dialog bg-bg-card shadow-panel z-50 flex flex-col overflow-hidden"
+        className="fixed right-0 top-0 bottom-0 w-[440px] max-w-dialog bg-bg-card shadow-panel z-modal flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-ink-faint/20 flex-shrink-0">
@@ -373,6 +374,6 @@ export function VisitForm({ visit, initialDate, initialDuration, onClose, onOpen
           </div>
         </form>
       </motion.aside>
-    </>
+    </Layer>
   )
 }

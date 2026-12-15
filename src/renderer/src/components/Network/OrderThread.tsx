@@ -27,6 +27,7 @@ import { useAuth } from '../../context/AuthContext'
 import { newestAt } from '../../lib/threadFold'
 import { useThreadFold, ThreadHeader } from './ThreadFold'
 import { t, dateLocale } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 const when = (iso: string) => format(new Date(iso), 'd MMM yyyy HH:mm', { locale: dateLocale })
 
@@ -104,10 +105,12 @@ export function OrderThread({ orderId, clientName, canWrite, showOrderFiles = tr
       </div>
       {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
       {large && (
-        <div role="dialog" aria-modal="true" aria-label={large.name} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4" onClick={() => setLarge(null)}>
-          <img src={large.url} alt={large.name} className="max-h-full max-w-full rounded-lg object-contain" />
-          <button type="button" aria-label={t('orders.close')} className="absolute right-4 top-4 h-11 w-11 rounded-full bg-white/20 text-white"><X size={22} className="mx-auto" /></button>
-        </div>
+        <Layer>
+          <div role="dialog" aria-modal="true" aria-label={large.name} className="fixed inset-0 z-modal flex items-center justify-center bg-black/80 p-4" onClick={() => setLarge(null)}>
+            <img src={large.url} alt={large.name} className="max-h-full max-w-full rounded-lg object-contain" />
+            <button type="button" aria-label={t('orders.close')} className="absolute right-4 top-4 h-11 w-11 rounded-full bg-white/20 text-white"><X size={22} className="mx-auto" /></button>
+          </div>
+        </Layer>
       )}
     </div>
   )

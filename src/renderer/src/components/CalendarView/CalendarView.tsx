@@ -27,6 +27,7 @@ import { describeError } from '../Patients/errors'
 import { MultiFilterMenu } from '../ui/FilterMenu'
 import { VisitTimeline } from './VisitTimeline'
 import { VisitWeekGrid } from './VisitWeekGrid'
+import { Floating } from '../ui/Layer'
 import { VisitForm } from './VisitForm'
 
 const WEEKDAYS = weekdays('long')
@@ -1040,20 +1041,14 @@ function FilterPopover({
   onClear: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
+  const button = useRef<HTMLButtonElement>(null)
 
   return (
-    <div ref={ref} className="relative flex-shrink-0 z-30">
+    <div className="relative flex-shrink-0">
       <button
+        ref={button}
+        aria-expanded={open}
+        data-calendar-filter-button
         onClick={() => setOpen(o => !o)}
         title={hasFilters ? t('calendarView.activeFilterFilters', { activeCount }) : t('calendarView.filter')}
         className={`relative flex items-center justify-center w-6 h-6 rounded-md transition-colors ${
@@ -1071,8 +1066,8 @@ function FilterPopover({
         )}
       </button>
 
-      {open && (
-        <div className="absolute top-8 left-0 z-50 card p-3 w-[220px] space-y-2 text-left">
+      <Floating anchor={button} open={open} onClose={() => setOpen(false)} data="calendar-filter"
+        className="card p-3 w-[220px] space-y-2 text-left">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">{t('calendarView.filter')}</p>
             <button onClick={() => setOpen(false)} className="text-ink-faint hover:text-ink" title={t('calendarView.close')}>
@@ -1104,8 +1099,7 @@ function FilterPopover({
               {t('calendarView.clearAll')}
             </button>
           )}
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

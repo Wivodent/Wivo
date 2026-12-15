@@ -22,6 +22,7 @@ import { docLanguageFor } from '@shared/billing/countryInvoice'
 import { splitAddresses, looksLikeEmail, HAND_SEND_MAX_RECIPIENTS } from '@shared/billing/sendGuard'
 import type { InvoiceFull } from '../../types/invoice'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 export function sendErrorText(code: SendErrorCode): string {
   switch (code) {
@@ -142,52 +143,54 @@ function SendForm({ invoice, start, myEmail, onSent, onClose }: {
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="send-invoice-h" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-lg space-y-3 p-5" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <h2 id="send-invoice-h" className="type-card text-ink">{t('sendInvoice.title', { number })}</h2>
-            {/* A draft gets this number when it is sent (sql/150). */}
-            {draft && <p className="text-[11px] text-ink-muted">{t('sendInvoice.numberOnSend')}</p>}
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="send-invoice-h" className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+        <div className="card w-full max-w-lg space-y-3 p-5" onClick={e => e.stopPropagation()}>
+          <div className="flex items-start gap-3">
+            <div className="flex-1">
+              <h2 id="send-invoice-h" className="type-card text-ink">{t('sendInvoice.title', { number })}</h2>
+              {/* A draft gets this number when it is sent (sql/150). */}
+              {draft && <p className="text-[11px] text-ink-muted">{t('sendInvoice.numberOnSend')}</p>}
+            </div>
+            <button type="button" onClick={onClose} aria-label={t('invoices.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('invoices.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
-        </div>
-        <label className="block"><span className="label">{t('sendInvoice.to')}</span>
-          <input className="input" value={to} onChange={e => setTo(e.target.value)} placeholder={t('sendInvoice.toPlaceholder')} />
-          <span className={`block text-[11px] mt-0.5 ${badAddress ? 'text-red-700' : 'text-ink-faint'}`}>
-            {badAddress ? t('sendInvoice.notAnAddress', { address: badAddress }) : t('sendInvoice.toHint')}
-          </span>
-        </label>
-        <label className="block"><span className="label">{t('sendInvoice.subject')}</span>
-          <input className="input" maxLength={300} value={subject} onChange={e => setSubject(e.target.value)} /></label>
-        <label className="block"><span className="label">{t('sendInvoice.message')}</span>
-          <textarea className="input min-h-40 text-sm" maxLength={10000} value={message} onChange={e => setMessage(e.target.value)} /></label>
-        <p className="flex items-center gap-1.5 text-xs text-ink-muted"><Paperclip size={12} aria-hidden="true" /> {t('sendInvoice.pdfAttached')}</p>
-        <label className="flex items-center gap-2 text-sm text-ink">
-          <input type="checkbox" className="h-4 w-4" checked={copy} onChange={e => setCopy(e.target.checked)} disabled={!myEmail} />
-          {myEmail ? t('sendInvoice.copyToMe', { email: myEmail }) : t('sendInvoice.copyToMeNoEmail')}
-        </label>
-        <p className="text-[11px] text-ink-faint">{t('sendInvoice.replyTo')}</p>
-        {renumbered && (
-          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5" role="status">
-            {t('sendInvoice.numberChanged', { from: renumbered.from, to: renumbered.to })}
-          </p>
-        )}
-        {error && (
-          <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5 space-y-1" role="alert">
-            <p>{error.text}</p>
-            {/* The mail server's own words, passwords taken out: for the owner, who sets the mailbox up. */}
-            {isOwner && error.detail && <ServerDetails detail={error.detail} />}
+          <label className="block"><span className="label">{t('sendInvoice.to')}</span>
+            <input className="input" value={to} onChange={e => setTo(e.target.value)} placeholder={t('sendInvoice.toPlaceholder')} />
+            <span className={`block text-[11px] mt-0.5 ${badAddress ? 'text-red-700' : 'text-ink-faint'}`}>
+              {badAddress ? t('sendInvoice.notAnAddress', { address: badAddress }) : t('sendInvoice.toHint')}
+            </span>
+          </label>
+          <label className="block"><span className="label">{t('sendInvoice.subject')}</span>
+            <input className="input" maxLength={300} value={subject} onChange={e => setSubject(e.target.value)} /></label>
+          <label className="block"><span className="label">{t('sendInvoice.message')}</span>
+            <textarea className="input min-h-40 text-sm" maxLength={10000} value={message} onChange={e => setMessage(e.target.value)} /></label>
+          <p className="flex items-center gap-1.5 text-xs text-ink-muted"><Paperclip size={12} aria-hidden="true" /> {t('sendInvoice.pdfAttached')}</p>
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" className="h-4 w-4" checked={copy} onChange={e => setCopy(e.target.checked)} disabled={!myEmail} />
+            {myEmail ? t('sendInvoice.copyToMe', { email: myEmail }) : t('sendInvoice.copyToMeNoEmail')}
+          </label>
+          <p className="text-[11px] text-ink-faint">{t('sendInvoice.replyTo')}</p>
+          {renumbered && (
+            <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5" role="status">
+              {t('sendInvoice.numberChanged', { from: renumbered.from, to: renumbered.to })}
+            </p>
+          )}
+          {error && (
+            <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5 space-y-1" role="alert">
+              <p>{error.text}</p>
+              {/* The mail server's own words, passwords taken out: for the owner, who sets the mailbox up. */}
+              {isOwner && error.detail && <ServerDetails detail={error.detail} />}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="btn-ghost border border-ink-faint/25">{t('invoices.cancel')}</button>
+            <button type="button" disabled={!ok || busy} onClick={() => void send()} className="btn-primary disabled:opacity-50">
+              <Mail size={14} aria-hidden="true" /> {busy ? t('sendInvoice.sending') : t('sendInvoice.send')}
+            </button>
           </div>
-        )}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost border border-ink-faint/25">{t('invoices.cancel')}</button>
-          <button type="button" disabled={!ok || busy} onClick={() => void send()} className="btn-primary disabled:opacity-50">
-            <Mail size={14} aria-hidden="true" /> {busy ? t('sendInvoice.sending') : t('sendInvoice.send')}
-          </button>
         </div>
       </div>
-    </div>
+    </Layer>
   )
 }
 

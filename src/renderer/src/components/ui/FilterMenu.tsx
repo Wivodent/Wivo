@@ -7,24 +7,11 @@
  * drift apart is how you end up with a search box in one view and not the
  * other.
  */
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { Search, CheckCircle2, ChevronDown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { t } from '@/lib/i18n'
-
-/** Close when the click lands anywhere outside `ref`. */
-function useCloseOnOutside(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close()
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open, close])
-  return ref
-}
+import { Floating } from './Layer'
 
 // ─── Single choice ────────────────────────────────────────────────────────────
 // The button shows the CURRENT value, not the filter's name: a toolbar that
@@ -38,13 +25,17 @@ export function SelectMenu<T extends string>({ icon: Icon, value, options, onCha
   onChange: (v: T) => void
 }) {
   const [open, setOpen] = useState(false)
-  const ref = useCloseOnOutside(open, () => setOpen(false))
+  const button = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
   const current = options.find(o => o.key === value) ?? options[0]
   const isDefault = value === options[0]?.key
 
   return (
-    <div className="relative flex-shrink-0" ref={ref}>
+    <div className="relative flex-shrink-0">
       <button
+        ref={button}
+        aria-expanded={open}
+        aria-haspopup="listbox"
         onClick={() => setOpen(o => !o)}
         className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg transition-colors ${
           isDefault ? 'text-ink-muted hover:text-ink bg-bg-sidebar' : 'chip-active'
@@ -55,8 +46,8 @@ export function SelectMenu<T extends string>({ icon: Icon, value, options, onCha
         <ChevronDown size={12} className="opacity-60" />
       </button>
 
-      {open && (
-        <div className="absolute top-full mt-1 left-0 z-50 bg-bg-card border border-ink-faint/20 rounded-xl shadow-panel w-44 py-1">
+      <Floating anchor={button} open={open} onClose={close} offset={4} data="select-menu"
+        className="bg-bg-card border border-ink-faint/20 rounded-xl shadow-panel w-44 py-1">
           {options.map(o => (
             <button
               key={o.key}
@@ -68,8 +59,7 @@ export function SelectMenu<T extends string>({ icon: Icon, value, options, onCha
               {o.label}
             </button>
           ))}
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }
@@ -90,7 +80,8 @@ export function MultiFilterMenu({
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const ref = useCloseOnOutside(open, () => setOpen(false))
+  const button = useRef<HTMLButtonElement>(null)
+  const close = useCallback(() => setOpen(false), [])
 
   const toggle = (item: string) => {
     const next = new Set(selected)
@@ -107,8 +98,11 @@ export function MultiFilterMenu({
     : options
 
   return (
-    <div className={`relative ${full ? 'w-full' : 'flex-shrink-0'}`} ref={ref}>
+    <div className={`relative ${full ? 'w-full' : 'flex-shrink-0'}`}>
       <button
+        ref={button}
+        aria-expanded={open}
+        aria-haspopup="listbox"
         onClick={() => setOpen(o => !o)}
         className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg transition-colors ${
           full ? 'w-full justify-between' : ''
@@ -122,8 +116,8 @@ export function MultiFilterMenu({
         <ChevronDown size={12} className="opacity-60" />
       </button>
 
-      {open && (
-        <div className="absolute top-full mt-1 left-0 z-50 bg-bg-card border border-ink-faint/20 rounded-xl shadow-panel w-56 max-h-72 overflow-hidden py-1 flex flex-col">
+      <Floating anchor={button} open={open} onClose={close} offset={4} data="filter-menu"
+        className="bg-bg-card border border-ink-faint/20 rounded-xl shadow-panel w-56 max-h-72 overflow-hidden py-1 flex flex-col">
           {options.length > 6 && (
             <div className="px-2 pb-1.5 pt-0.5 flex-shrink-0">
               <div className="relative">
@@ -169,8 +163,7 @@ export function MultiFilterMenu({
               </button>
             ))}
           </div>
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

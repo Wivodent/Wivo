@@ -14,6 +14,7 @@ import { useId, useRef, useState } from 'react'
 import { mentionMatches, mentionQuery, insertMention, mentionedIds, type MentionPerson } from '@/lib/mentions'
 import { t } from '@/lib/i18n'
 import { describeError } from '../Patients/errors'
+import { Floating } from '../ui/Layer'
 
 export function MentionInput({
   value, onChange, people, mentions, onMentions, placeholder, ariaLabel, rows = 2, onSubmit, className = '',
@@ -39,6 +40,7 @@ export function MentionInput({
   onGrant?: (p: MentionPerson) => Promise<void>
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const field = useRef<HTMLDivElement>(null)
   const listId = useId()
   const [at, setAt] = useState<{ start: number; query: string } | null>(null)
   const [active, setActive] = useState(0)
@@ -89,7 +91,7 @@ export function MentionInput({
 
   return (
     <div className={`relative ${className}`}>
-      <div className="flex items-start gap-1.5">
+      <div ref={field} className="flex items-start gap-1.5">
         <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} aria-label={ariaLabel}
           role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
           aria-activedescendant={open ? `${listId}-${active}` : undefined}
@@ -128,9 +130,9 @@ export function MentionInput({
           {grantError && <li role="alert" className="text-xs text-rose-600">{grantError}</li>}
         </ul>
       )}
-      {open && (
-        <ul id={listId} role="listbox" aria-label={t('chat.mentionSomeone')}
-          className="absolute z-40 left-0 bottom-full mb-1 card p-1 shadow-panel min-w-[220px] max-w-[320px]">
+      <Floating anchor={field} open={open} onClose={() => setAt(null)} placement="top-start" offset={4} data="mention-list"
+        className="card p-1 shadow-panel min-w-[220px] max-w-[320px]">
+        <ul id={listId} role="listbox" aria-label={t('chat.mentionSomeone')}>
           {matches.map((p, i) => (
             <li key={p.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
               onMouseDown={e => { e.preventDefault(); choose(p) }}
@@ -139,7 +141,7 @@ export function MentionInput({
             </li>
           ))}
         </ul>
-      )}
+      </Floating>
     </div>
   )
 }

@@ -63,6 +63,8 @@ describe.skipIf(!browser)('the visits week grid: Monday first, and the header na
     const root = resolve(__dirname, '../../../..')
     const server = await createServer({
       configFile: join(root, 'vite.job-preview.config.ts'),
+      // Its own prebundle folder: two preview servers at once (the full suite) rewrote each other's.
+      cacheDir: join(tmpdir(), 'wivo-vite-calendar-week'),
       server: { port: PORT, strictPort: true },
       logLevel: 'error',
     })

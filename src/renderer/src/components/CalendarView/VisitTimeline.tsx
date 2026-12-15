@@ -6,6 +6,7 @@ import type { Visit } from '../../types/visit'
 import { useSettings } from '../../stores/useSettings'
 import { VISIT_STATUS_HEX, VISIT_STATUS_LABEL } from '../../types/visit'
 import { t } from '@/lib/i18n'
+import { Floating } from '../ui/Layer'
 
 interface VisitTimelineProps {
   visits: Visit[]
@@ -30,6 +31,8 @@ export function VisitTimeline({
   visits, jobsFor, day, now, onDayChange, onVisitOpen, onOpenJobs
 }: VisitTimelineProps) {
   const [openId, setOpenId] = useState<string | null>(null)
+  // The card the hover detail belongs to: the detail is drawn at the body's level, placed by it (ui/Layer).
+  const [hoverEl, setHoverEl] = useState<HTMLElement | null>(null)
   const { settings } = useSettings()
   const START_HOUR = settings.ajajoonAlgus
   const END_HOUR = Math.max(settings.ajajoonAlgus + 1, settings.ajajoonLopp)
@@ -204,7 +207,7 @@ export function VisitTimeline({
                     style={{ left: `${left}%`, top: RAIL_TOP + 4, height: (row === 0 ? CARD_ROW_0 : CARD_ROW_1) - RAIL_TOP - 4 }}
                   />
                   <button
-                    onMouseEnter={() => setOpenId(v.id)}
+                    onMouseEnter={e => { setHoverEl(e.currentTarget); setOpenId(v.id) }}
                     onMouseLeave={() => setOpenId(id => (id === v.id ? null : id))}
                     onDoubleClick={() => onVisitOpen(v)}
                     onClick={() => onVisitOpen(v)}
@@ -240,8 +243,8 @@ export function VisitTimeline({
                     </span>
 
                     {/* Hover detail */}
-                    {openId === v.id && (
-                      <span className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-[220px] card p-2.5 space-y-1.5 block text-left z-40">
+                    <Floating anchor={hoverEl} open={openId === v.id} placement="bottom" offset={6} data="visit-detail"
+                      className="w-[220px] card p-2.5 space-y-1.5 block text-left">
                         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-ink">
                           <User size={10} className="text-ink-faint" />
                           {v.patsient}
@@ -270,8 +273,7 @@ export function VisitTimeline({
                         >
                           {t('calendarView.viewJobList')} ({jobs.length})
                         </span>
-                      </span>
-                    )}
+                    </Floating>
                   </button>
                 </div>
               )

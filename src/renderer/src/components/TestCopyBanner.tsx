@@ -21,6 +21,7 @@
 import { IS_TEST_COPY, IS_FAKE_PROJECT } from '../lib/testCopy'
 import { testCopyProblem } from '../lib/supabase'
 import { t } from '@/lib/i18n'
+import { Layer } from './ui/Layer'
 
 export function TestCopyBanner() {
   // No licence yet is not a fault: "Connect Wivo to your clinic" is on screen (main.tsx).
@@ -28,22 +29,24 @@ export function TestCopyBanner() {
   const bad = testCopyProblem !== null
   const colour = bad ? '#dc2626' : '#f59e0b'
   return (
-    <div aria-hidden={false} role="status" className="pointer-events-none fixed inset-0 z-[200]"
-      style={{ boxShadow: `inset 0 0 0 4px ${colour}` }}>
-      <div className="absolute left-1/2 top-1 -translate-x-1/2 rounded-b-lg px-4 py-1 text-xs font-bold tracking-wider text-white shadow-card"
-        style={{ backgroundColor: colour }}>
-        {IS_TEST_COPY ? (IS_FAKE_PROJECT ? t('testCopy.fakeLabel') : t('testCopy.label'))
-          : testCopyProblem === 'licence-api' || testCopyProblem === 'licence-conn' ? t('testCopy.licenceLabel')
-          : testCopyProblem === 'production-refused' ? t('testCopy.connectionLabel')
-          : t('testCopy.devLabel')}
-        {testCopyProblem === 'missing' && <span className="ml-2 font-semibold">· {t('testCopy.missing')}</span>}
-        {testCopyProblem === 'production' && <span className="ml-2 font-semibold">· {t('testCopy.production')}</span>}
-        {testCopyProblem === 'not-test-copy' && <span className="ml-2 font-semibold">· {t('testCopy.notTestCopy')}</span>}
-        {testCopyProblem === 'dev-production' && <span className="ml-2 font-semibold">· {t('testCopy.devProduction')}</span>}
-        {testCopyProblem === 'licence-api' && <span className="ml-2 font-semibold">· {t('testCopy.licenceApi')}</span>}
-        {testCopyProblem === 'licence-conn' && <span className="ml-2 font-semibold">· {t('testCopy.licenceConn')}</span>}
-        {testCopyProblem === 'production-refused' && <span className="ml-2 font-semibold">· {t('testCopy.productionRefused')}</span>}
+    <Layer>
+      <div aria-hidden={false} role="status" className="pointer-events-none fixed inset-0 z-toast"
+        style={{ boxShadow: `inset 0 0 0 4px ${colour}` }}>
+        <div className="absolute left-1/2 top-1 -translate-x-1/2 rounded-b-lg px-4 py-1 text-xs font-bold tracking-wider text-white shadow-card"
+          style={{ backgroundColor: colour }}>
+          {IS_TEST_COPY ? (IS_FAKE_PROJECT ? t('testCopy.fakeLabel') : t('testCopy.label'))
+            : testCopyProblem === 'licence-api' || testCopyProblem === 'licence-conn' ? t('testCopy.licenceLabel')
+            : testCopyProblem === 'production-refused' ? t('testCopy.connectionLabel')
+            : t('testCopy.devLabel')}
+          {testCopyProblem === 'missing' && <span className="ml-2 font-semibold">· {t('testCopy.missing')}</span>}
+          {testCopyProblem === 'production' && <span className="ml-2 font-semibold">· {t('testCopy.production')}</span>}
+          {testCopyProblem === 'not-test-copy' && <span className="ml-2 font-semibold">· {t('testCopy.notTestCopy')}</span>}
+          {testCopyProblem === 'dev-production' && <span className="ml-2 font-semibold">· {t('testCopy.devProduction')}</span>}
+          {testCopyProblem === 'licence-api' && <span className="ml-2 font-semibold">· {t('testCopy.licenceApi')}</span>}
+          {testCopyProblem === 'licence-conn' && <span className="ml-2 font-semibold">· {t('testCopy.licenceConn')}</span>}
+          {testCopyProblem === 'production-refused' && <span className="ml-2 font-semibold">· {t('testCopy.productionRefused')}</span>}
+        </div>
       </div>
-    </div>
+    </Layer>
   )
 }

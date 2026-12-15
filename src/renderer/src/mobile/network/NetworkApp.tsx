@@ -74,6 +74,7 @@ import { confirmDialog } from '../../lib/confirm'
 // Kevin's logo (brand/network), the same file as the app's icon.
 import networkLogo from '../../../mobile-static/network-icon-192.png'
 import { t, dateLocale, uiLang, NETWORK_LANGUAGES, setNetworkLang, networkLanguageChosenHere, networkLanguageDecision, type UiLang } from '@/lib/i18n'
+import { Floating, Layer } from '../../components/ui/Layer'
 
 type Screen =
   | { name: 'home' }
@@ -384,6 +385,7 @@ function Home() {
   const [tab, setTab] = useState<HomeTab>('orders')
   const [editing, setEditing] = useState(false)
   const [bell, setBell] = useState(false)
+  const bellRef = useRef<HTMLButtonElement>(null)
   const conns = useQuery({ queryKey: ['network', 'connections'], queryFn: myConnections, enabled: !!account.data })
   const live = (conns.data ?? []).filter((c): c is LiveConn => !!c.clinic && c.state !== 'ended')
   const overviews = useClinicOverviews(live)
@@ -462,13 +464,16 @@ function Home() {
 
   const bellButton = (
     <div className="relative">
-      <button type="button" onClick={() => setBell(b => !b)} aria-expanded={bell}
+      <button ref={bellRef} type="button" onClick={() => setBell(b => !b)} aria-expanded={bell}
         aria-label={unread > 0 ? t('network.noticesUnread', { n: unread }) : t('network.notices')}
         className="relative flex h-11 w-11 items-center justify-center rounded-full text-chrome-text hover:bg-chrome-faint/15">
         <Bell size={20} aria-hidden="true" />
         {unread > 0 && <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
-      {bell && <NoticeList notices={allNotices} onOpen={openNotice} onReadAll={readAll} />}
+      <Floating anchor={bellRef} open={bell} onClose={() => setBell(false)} placement="bottom-end" offset={4} role="dialog" label={t('network.notices')}
+        data="network-notices" className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-bg-card text-ink shadow-lg">
+        <NoticeList notices={allNotices} onOpen={openNotice} onReadAll={readAll} />
+      </Floating>
     </div>
   )
   const title = tab === 'orders' ? t('network.myOrders') : tab === 'clinics' ? t('network.myClinics') : tab === 'messages' ? t('network.navMessages') : t('network.navProfile')
@@ -575,7 +580,7 @@ function BottomNav({ tab, onTab, unreadMessages }: { tab: HomeTab; onTab: (t: Ho
     </button>
   )
   return (
-    <nav aria-label={t('network.navLabel')} className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-faint/20 bg-bg-card"
+    <nav aria-label={t('network.navLabel')} className="fixed inset-x-0 bottom-0 z-topbar border-t border-ink-faint/20 bg-bg-card"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="mx-auto flex max-w-2xl items-stretch px-1">
         {item('orders', ClipboardList, t('network.navOrders'))}
@@ -596,7 +601,7 @@ function NewOrderFab({ onNew, canNew }: { onNew: () => void; canNew: boolean }) 
   return (
     <>
       <div aria-hidden="true" className="h-14" />
-      <div className="pointer-events-none fixed inset-x-0 z-30" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
+      <div className="pointer-events-none fixed inset-x-0 z-topbar" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
         <div className="mx-auto flex max-w-2xl justify-end px-4">
           <button type="button" onClick={onNew} disabled={!canNew} aria-label={t('network.newOrder')} title={canNew ? t('network.newOrder') : t('network.newOrderNeedsClinic')}
             data-new-order-fab
@@ -744,7 +749,7 @@ export function noticeText(n: Pick<ClientNotice, 'kind' | 'ref' | 'reason'>, cli
 
 function NoticeList({ notices, onOpen, onReadAll }: { notices: NoticeRow[]; onOpen: (n: NoticeRow) => void; onReadAll: () => void }) {
   return (
-    <div className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-bg-card text-ink shadow-lg" role="dialog" aria-label={t('network.notices')}>
+    <div>
       <div className="flex items-center px-4 py-2">
         <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t('network.notices')}</span>
         {notices.some(n => !n.read_at) && (
@@ -868,6 +873,7 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
   // From the Messages tab: the conversation first, and Back goes back there.
   const [view, setView] = useState<'order' | 'messages'>(startMessages ? 'messages' : 'order')
   const [menu, setMenu] = useState(false)
+  const menuRef = useRef<HTMLButtonElement>(null)
   const wide = useWide()
   const tryConnect = async () => { setError(null); try { setState(await connect(conn)) } catch (e) { setError(errorText(e)) } }
   useEffect(() => { void tryConnect() }, [conn.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -918,14 +924,13 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
 
   const menuButton = state?.state !== 'ended' && (
     <div className="relative">
-      <button type="button" onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-label={t('network.clinicMenu')}
+      <button ref={menuRef} type="button" onClick={() => setMenu(m => !m)} aria-expanded={menu} aria-label={t('network.clinicMenu')}
         className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-bg-sidebar"><MoreHorizontal size={20} aria-hidden="true" /></button>
-      {menu && (
-        <div className="absolute right-0 top-11 z-50 w-60 overflow-hidden rounded-xl bg-bg-card shadow-lg">
+      <Floating anchor={menuRef} open={menu} onClose={() => setMenu(false)} placement="bottom-end" offset={4} data="clinic-menu"
+        className="w-60 overflow-hidden rounded-xl bg-bg-card shadow-lg">
           <button type="button" className="block w-full px-4 py-3 text-left text-base text-rose-600 hover:bg-bg-sidebar" onClick={() => void endIt()}>
             {t('network.endConnection')}</button>
-        </div>
-      )}
+      </Floating>
     </div>
   )
 
@@ -1162,7 +1167,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   const footer = (next: React.ReactNode) => (
     <>
       <div aria-hidden="true" className="h-20" />
-      <div data-order-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-faint/15 bg-bg-card" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div data-order-bar className="fixed inset-x-0 bottom-0 z-topbar border-t border-ink-faint/15 bg-bg-card" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="mx-auto flex max-w-2xl gap-2 px-4 py-3">
           <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
           {next}
@@ -1685,10 +1690,12 @@ function ClientThread({ api, orderId, clinicName, detail, events, onError, fill 
         </div>
       )}
       {large && (
-        <div role="dialog" aria-modal="true" aria-label={large.name} className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-3" onClick={() => setLarge(null)}>
-          <img src={large.url} alt={large.name} className="max-h-full max-w-full rounded-lg object-contain" />
-          <button type="button" aria-label={t('network.close')} className="absolute right-3 top-3 h-11 w-11 rounded-full bg-white/20 text-white"><X size={22} className="mx-auto" /></button>
-        </div>
+        <Layer>
+          <div role="dialog" aria-modal="true" aria-label={large.name} className="fixed inset-0 z-modal flex items-center justify-center bg-black/85 p-3" onClick={() => setLarge(null)}>
+            <img src={large.url} alt={large.name} className="max-h-full max-w-full rounded-lg object-contain" />
+            <button type="button" aria-label={t('network.close')} className="absolute right-3 top-3 h-11 w-11 rounded-full bg-white/20 text-white"><X size={22} className="mx-auto" /></button>
+          </div>
+        </Layer>
       )}
     </>
   )

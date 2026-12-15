@@ -25,6 +25,7 @@ import { initials, stagePeopleOf, type StagePerson } from '@/lib/stageAssign'
 import { barChips, chosenOptions, withOptionDoer, type ChosenOption } from '../../lib/optionDoers'
 import { WivoIcon } from '../icons/WivoIcon'
 import { t } from '@/lib/i18n'
+import { Floating, Layer } from '../ui/Layer'
 
 export function OptionDoers({ job, size = 'md', compact = false, className = '' }: {
   job: Job
@@ -40,6 +41,8 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
   const editable = usePermissions().can('jobs.write')
   const update = useUpdateJob()
   const [open, setOpen] = useState<string | null>(null)
+  // The chip the picker opened from: it is drawn at the body's level, placed by this (ui/Layer).
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const items = jobWorkItems(job)
@@ -97,7 +100,7 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
               compact ? 'pl-1.5 pr-0.5 py-0.5 text-[10px]' : lg ? 'pl-3 pr-1 py-1 text-base' : 'pl-2.5 pr-1 py-1 text-sm'}`}>
               <span className="text-ink">{c.name}</span>
               <button type="button" disabled={!editable || update.isPending} title={label} aria-label={`${c.name}: ${label}`}
-                onClick={e => { e.stopPropagation(); setOpen(open === key ? null : key) }}
+                onClick={e => { e.stopPropagation(); setAnchor(e.currentTarget.parentElement); setOpen(open === key ? null : key) }}
                 className={`${circle} flex items-center justify-center rounded-full disabled:cursor-default ${
                   c.doer
                     ? 'bg-bg-card font-semibold text-ink ring-1 ring-ink-faint/30'
@@ -112,6 +115,7 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
                   everyone={everyone}
                   techName={techName}
                   sheet={lg}
+                  anchor={anchor}
                   onClose={() => setOpen(null)}
                   onChoose={doer => void choose(c, doer)}
                 />
@@ -125,16 +129,19 @@ export function OptionDoers({ job, size = 'md', compact = false, className = '' 
   )
 }
 
-function DoerPicker({ option, everyone, techName, sheet, onClose, onChoose }: {
+function DoerPicker({ option, everyone, techName, sheet, anchor, onClose, onChoose }: {
   option: ChosenOption
   everyone: StagePerson[]
   techName: string
   sheet: boolean
+  anchor: HTMLElement | null
   onClose: () => void
   onChoose: (doer: string | null) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // The phone's bottom sheet closes itself; the desktop's popover closes through Floating.
   useEffect(() => {
+    if (!sheet) return
     const down = (e: MouseEvent | TouchEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose()
     }
@@ -150,14 +157,11 @@ function DoerPicker({ option, everyone, techName, sheet, onClose, onChoose }: {
       document.removeEventListener('touchstart', down)
       document.removeEventListener('keydown', key)
     }
-  }, [onClose])
+  }, [onClose, sheet])
 
   const row = `flex w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-ink hover:bg-bg-sidebar ${sheet ? 'min-h-[44px]' : 'min-h-[30px]'}`
-  return (
-    <div ref={ref} role="dialog" aria-label={option.name} onClick={e => e.stopPropagation()}
-      className={sheet
-        ? 'fixed inset-x-0 bottom-0 z-50 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-ink-faint/20 bg-bg-card p-4 shadow-2xl'
-        : 'absolute left-0 top-full z-30 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-xl'}>
+  const content = (
+    <>
       <p className="px-1 pb-1 text-xs font-semibold text-ink-muted">{t('optionDoers.whoMakes', { option: option.name })}</p>
       <ul className="space-y-0.5" role="radiogroup">
         <li>
@@ -175,6 +179,22 @@ function DoerPicker({ option, everyone, techName, sheet, onClose, onChoose }: {
           </li>
         ))}
       </ul>
-    </div>
+    </>
+  )
+  if (sheet) {
+    return (
+      <Layer>
+        <div ref={ref} role="dialog" aria-label={option.name} onClick={e => e.stopPropagation()}
+          className="fixed inset-x-0 bottom-0 z-modal max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-ink-faint/20 bg-bg-card p-4 shadow-2xl">
+          {content}
+        </div>
+      </Layer>
+    )
+  }
+  return (
+    <Floating anchor={anchor} open onClose={onClose} offset={4} role="dialog" label={option.name} data="doer-picker"
+      className="max-h-80 w-64 overflow-y-auto rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-xl">
+      <div onClick={e => e.stopPropagation()}>{content}</div>
+    </Floating>
   )
 }

@@ -20,6 +20,7 @@ import {
 import { PRESETS } from './panels/presets'
 import { isPanelVisible, type VisibilityInput } from './PanelGrid'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 interface PanelPickerProps {
   /** Stored ids this person can actually see, in order. */
@@ -57,121 +58,123 @@ export function PanelPicker({
     : t('dashboard.custom')
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/25" onClick={onClose} />
-      <aside className="relative w-[420px] max-w-full h-full bg-bg-card shadow-card overflow-y-auto">
-        <div className="sticky top-0 bg-bg-card border-b border-ink-faint/15 px-4 py-3 flex items-center gap-2 z-10">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-sm font-semibold text-ink">{t('dashboard.customiseView')}</h2>
-            <p className="text-[11px] text-ink-faint truncate">{presetLabel} · {t('dashboard.panelPanels2', { selected, selectedCount: selected.length })}</p>
+    <Layer>
+      <div className="fixed inset-0 z-modal flex justify-end">
+        <div className="absolute inset-0 bg-black/25" onClick={onClose} />
+        <aside className="relative w-[420px] max-w-full h-full bg-bg-card shadow-card overflow-y-auto">
+          <div className="sticky top-0 bg-bg-card border-b border-ink-faint/15 px-4 py-3 flex items-center gap-2 z-10">
+            <div className="flex-1 min-w-0">
+              <h2 className="text-sm font-semibold text-ink">{t('dashboard.customiseView')}</h2>
+              <p className="text-[11px] text-ink-faint truncate">{presetLabel} · {t('dashboard.panelPanels2', { selected, selectedCount: selected.length })}</p>
+            </div>
+            <button onClick={onReset} className="btn-ghost text-xs" title={t('dashboard.backToTheDefaultViewFor')}>
+              <RotateCcw size={13} /> {t('dashboard.default')}
+            </button>
+            <button onClick={onClose} className="btn-ghost p-2" aria-label={t('dashboard.close')}>
+              <X size={16} />
+            </button>
           </div>
-          <button onClick={onReset} className="btn-ghost text-xs" title={t('dashboard.backToTheDefaultViewFor')}>
-            <RotateCcw size={13} /> {t('dashboard.default')}
-          </button>
-          <button onClick={onClose} className="btn-ghost p-2" aria-label={t('dashboard.close')}>
-            <X size={16} />
-          </button>
-        </div>
 
-        {/* ── Presets ── */}
-        <section className="px-4 py-3 border-b border-ink-faint/10">
-          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
-            {t('dashboard.presetViews')}
-          </h3>
-          <div className="flex flex-wrap gap-1.5">
-            {PRESETS.map(p => (
-              <button
-                key={p.key}
-                onClick={() => onPreset(p.key)}
-                title={p.hint}
-                className={`text-xs font-medium px-2.5 py-1 rounded-lg transition-colors ${
-                  presetKey === p.key ? 'bg-accent text-white' : 'bg-bg-sidebar text-ink-muted hover:text-ink'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <p className="text-[10px] text-ink-faint mt-2 leading-relaxed">
-            {t('dashboard.aPresetIsAStartingPoint')}
-          </p>
-        </section>
-
-        {/* ── Chosen, draggable ── */}
-        <section className="px-4 py-3 border-b border-ink-faint/10">
-          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
-            {t('dashboard.selected')} ({selected.length})
-          </h3>
-          {selected.length === 0 ? (
-            <p className="text-[11px] text-ink-faint py-2">
-              {t('dashboard.noPanelsSelectedAddSomeBelow')}
-            </p>
-          ) : (
-            <Reorder.Group axis="y" values={selected} onReorder={onReorder} className="space-y-1.5">
-              {selected.map(id => (
-                <PickedRow
-                  key={id}
-                  id={id}
-                  meta={PANEL_BY_ID[id]}
-                  onRemove={() => onRemove(id)}
-                />
+          {/* ── Presets ── */}
+          <section className="px-4 py-3 border-b border-ink-faint/10">
+            <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
+              {t('dashboard.presetViews')}
+            </h3>
+            <div className="flex flex-wrap gap-1.5">
+              {PRESETS.map(p => (
+                <button
+                  key={p.key}
+                  onClick={() => onPreset(p.key)}
+                  title={p.hint}
+                  className={`text-xs font-medium px-2.5 py-1 rounded-lg transition-colors ${
+                    presetKey === p.key ? 'bg-accent text-white' : 'bg-bg-sidebar text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {p.label}
+                </button>
               ))}
-            </Reorder.Group>
-          )}
-        </section>
+            </div>
+            <p className="text-[10px] text-ink-faint mt-2 leading-relaxed">
+              {t('dashboard.aPresetIsAStartingPoint')}
+            </p>
+          </section>
 
-        {/* ── Catalogue ── */}
-        <section className="px-4 py-3">
-          <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
-            {t('dashboard.addPanel')}
-          </h3>
-          <div className="relative mb-3">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint" />
-            <input
-              value={q}
-              onChange={e => setQ(e.target.value)}
-              placeholder={t('dashboard.searchPanels')}
-              className="input py-1.5 pl-8 text-sm"
-            />
-          </div>
+          {/* ── Chosen, draggable ── */}
+          <section className="px-4 py-3 border-b border-ink-faint/10">
+            <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
+              {t('dashboard.selected')} ({selected.length})
+            </h3>
+            {selected.length === 0 ? (
+              <p className="text-[11px] text-ink-faint py-2">
+                {t('dashboard.noPanelsSelectedAddSomeBelow')}
+              </p>
+            ) : (
+              <Reorder.Group axis="y" values={selected} onReorder={onReorder} className="space-y-1.5">
+                {selected.map(id => (
+                  <PickedRow
+                    key={id}
+                    id={id}
+                    meta={PANEL_BY_ID[id]}
+                    onRemove={() => onRemove(id)}
+                  />
+                ))}
+              </Reorder.Group>
+            )}
+          </section>
 
-          {PANEL_GROUPS.map(group => {
-            const rows = available.filter(p => p.group === group && matches(p as PanelMeta))
-            if (rows.length === 0) return null
-            return (
-              <div key={group} className="mb-4 last:mb-0">
-                <p className="text-[10px] font-semibold text-ink-faint uppercase tracking-wider mb-1.5">
-                  {PANEL_GROUP_LABEL[group]}
-                </p>
-                <div className="space-y-1">
-                  {rows.map(p => {
-                    const on = chosen.has(p.id)
-                    return (
-                      <button
-                        key={p.id}
-                        disabled={on}
-                        onClick={() => onAdd(p.id)}
-                        className={`w-full text-left rounded-lg px-2.5 py-1.5 flex items-start gap-2 transition-colors ${
-                          on ? 'opacity-50 cursor-default' : 'hover:bg-bg-sidebar'
-                        }`}
-                      >
-                        {on
-                          ? <Check size={13} className="text-accent flex-shrink-0 mt-0.5" />
-                          : <Plus size={13} className="text-ink-faint flex-shrink-0 mt-0.5" />}
-                        <span className="min-w-0">
-                          <span className="block text-xs font-medium text-ink">{p.title}</span>
-                          {p.hint && <span className="block text-[10px] text-ink-faint leading-snug">{p.hint}</span>}
-                        </span>
-                      </button>
-                    )
-                  })}
+          {/* ── Catalogue ── */}
+          <section className="px-4 py-3">
+            <h3 className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-2">
+              {t('dashboard.addPanel')}
+            </h3>
+            <div className="relative mb-3">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint" />
+              <input
+                value={q}
+                onChange={e => setQ(e.target.value)}
+                placeholder={t('dashboard.searchPanels')}
+                className="input py-1.5 pl-8 text-sm"
+              />
+            </div>
+
+            {PANEL_GROUPS.map(group => {
+              const rows = available.filter(p => p.group === group && matches(p as PanelMeta))
+              if (rows.length === 0) return null
+              return (
+                <div key={group} className="mb-4 last:mb-0">
+                  <p className="text-[10px] font-semibold text-ink-faint uppercase tracking-wider mb-1.5">
+                    {PANEL_GROUP_LABEL[group]}
+                  </p>
+                  <div className="space-y-1">
+                    {rows.map(p => {
+                      const on = chosen.has(p.id)
+                      return (
+                        <button
+                          key={p.id}
+                          disabled={on}
+                          onClick={() => onAdd(p.id)}
+                          className={`w-full text-left rounded-lg px-2.5 py-1.5 flex items-start gap-2 transition-colors ${
+                            on ? 'opacity-50 cursor-default' : 'hover:bg-bg-sidebar'
+                          }`}
+                        >
+                          {on
+                            ? <Check size={13} className="text-accent flex-shrink-0 mt-0.5" />
+                            : <Plus size={13} className="text-ink-faint flex-shrink-0 mt-0.5" />}
+                          <span className="min-w-0">
+                            <span className="block text-xs font-medium text-ink">{p.title}</span>
+                            {p.hint && <span className="block text-[10px] text-ink-faint leading-snug">{p.hint}</span>}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
-        </section>
-      </aside>
-    </div>
+              )
+            })}
+          </section>
+        </aside>
+      </div>
+    </Layer>
   )
 }
 

@@ -16,6 +16,7 @@ import { FOCUS_RING } from '../wizardTheme'
 import { t } from '@/lib/i18n'
 import { historyDay } from './historyLines'
 import type { ReplaceAsk } from './useCaseEditor'
+import { Layer } from '../../ui/Layer'
 
 const BTN = `min-h-[44px] px-4 rounded-xl text-base font-medium flex items-center gap-2 ${FOCUS_RING}`
 
@@ -39,33 +40,35 @@ export function ReplaceDialog({ ask, onAnswer }: { ask: ReplaceAsk | null; onAns
   }, [ask, onAnswer])
   if (!ask) return null
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/30 p-4" data-replace-ask="">
-      <div role="alertdialog" aria-modal="true" aria-labelledby="replace-ask-title" aria-describedby="replace-ask-what"
-        className="card w-full max-w-md p-5 flex flex-col gap-4 shadow-panel">
-        <p id="replace-ask-title" className="text-lg font-semibold text-ink flex items-start gap-2">
-          <WivoIcon name="crown" size={22} />
-          <span>{replaceTitle(ask)}</span>
-        </p>
-        <ul id="replace-ask-what" className="flex flex-col gap-1" aria-label={t('caseHistory.recordedThere')}>
-          {ask.targets.map(x => (
-            <li key={`${x.jobId}:${x.itemId}`} className="text-sm text-ink-soft">
-              <span className="font-semibold tabular-nums text-ink">{teethLabel(x.teeth)}</span>
-              {' · '}{[restorationLabel(x.restoration), historyDay(x.day), x.jobCode].filter(Boolean).join(' · ')}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col gap-2">
-          <button ref={first} type="button" className={`${BTN} text-white bg-accent hover:opacity-90`} onClick={() => onAnswer('replace')}>
-            {t('caseHistory.replaceYes')}
-          </button>
-          <button type="button" className={`${BTN} border border-ink-faint/40 bg-bg-card text-ink hover:border-accent`} onClick={() => onAnswer('add')}>
-            {t('caseHistory.replaceNo')}
-          </button>
-          <button type="button" className={`${BTN} text-ink-muted hover:text-ink`} onClick={() => onAnswer(null)}>
-            {t('caseMissing.cancel')}
-          </button>
+    <Layer>
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/30 p-4" data-replace-ask="">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="replace-ask-title" aria-describedby="replace-ask-what"
+          className="card w-full max-w-md p-5 flex flex-col gap-4 shadow-panel">
+          <p id="replace-ask-title" className="text-lg font-semibold text-ink flex items-start gap-2">
+            <WivoIcon name="crown" size={22} />
+            <span>{replaceTitle(ask)}</span>
+          </p>
+          <ul id="replace-ask-what" className="flex flex-col gap-1" aria-label={t('caseHistory.recordedThere')}>
+            {ask.targets.map(x => (
+              <li key={`${x.jobId}:${x.itemId}`} className="text-sm text-ink-soft">
+                <span className="font-semibold tabular-nums text-ink">{teethLabel(x.teeth)}</span>
+                {' · '}{[restorationLabel(x.restoration), historyDay(x.day), x.jobCode].filter(Boolean).join(' · ')}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2">
+            <button ref={first} type="button" className={`${BTN} text-white bg-accent hover:opacity-90`} onClick={() => onAnswer('replace')}>
+              {t('caseHistory.replaceYes')}
+            </button>
+            <button type="button" className={`${BTN} border border-ink-faint/40 bg-bg-card text-ink hover:border-accent`} onClick={() => onAnswer('add')}>
+              {t('caseHistory.replaceNo')}
+            </button>
+            <button type="button" className={`${BTN} text-ink-muted hover:text-ink`} onClick={() => onAnswer(null)}>
+              {t('caseMissing.cancel')}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Layer>
   )
 }

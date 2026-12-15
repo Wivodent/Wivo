@@ -10,7 +10,7 @@
  *   session (lib/devAccounts devSignOut); "x", "Forget on this computer",
  *   ends it on the server and removes the account.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2, User, Users, X } from 'lucide-react'
 import { displayIdentity, signIn } from '../../lib/supabase'
 import { forgetAccount, rememberedAccounts, type RememberedAccount } from '../../lib/rememberedAccounts'
@@ -19,6 +19,7 @@ import {
 } from '../../lib/devAccounts'
 import { apiUrl } from '../../lib/supabase'
 import { t } from '@/lib/i18n'
+import { Floating } from '../ui/Layer'
 
 /** Accounts signed in on this device: a click fills the sign-in (the password is still typed). */
 export function RememberedAccountsList({ onPick }: { onPick: (login: string) => void }) {
@@ -114,16 +115,17 @@ export function DevAccountSwitch() {
   const [pw, setPw] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
   if (!devAccountsOn()) return null
   const reload = () => window.location.reload()
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title={t('auth.devAccounts')} aria-label={t('auth.devAccounts')}
+      <button ref={button} type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title={t('auth.devAccounts')} aria-label={t('auth.devAccounts')}
         className="p-1.5 text-amber-300 hover:text-amber-200 rounded-lg" data-dev-account-switch>
         <Users size={14} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-72 space-y-2 rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-panel">
+      <Floating anchor={button} open={open} onClose={() => setOpen(false)} placement="bottom-end" offset={4} data="dev-accounts"
+        className="w-72 space-y-2 rounded-xl border border-ink-faint/20 bg-bg-card p-2 shadow-panel">
           <DevAccountsList onSwitched={reload} onNeedsPassword={email => { setAsk(email); setPw(''); setError(null) }} />
           {ask && (
             <form className="space-y-1.5" onSubmit={async e => {
@@ -142,8 +144,7 @@ export function DevAccountSwitch() {
               <button type="submit" disabled={busy || !pw} className="btn-primary w-full justify-center disabled:opacity-50">{t('auth.signIn')}</button>
             </form>
           )}
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

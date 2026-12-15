@@ -18,6 +18,7 @@ import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { FOCUS_RING } from '../wizardTheme'
 import { t } from '@/lib/i18n'
 import type { CaseEditor } from './useCaseEditor'
+import { Layer } from '../../ui/Layer'
 
 const QUICK: Record<QuickJob, { icon: IconKey; key: MessageKey; hint: MessageKey }> = {
   all_on_4: { icon: 'bar', key: 'quickJob.allOn4', hint: 'quickJob.hint.all_on_4' },
@@ -159,24 +160,26 @@ export function QuickJobsButton({ editor, vertical = true, sheet = false }: { ed
         <span className="px-0.5">{t('quickJob.title')}</span>
       </button>
       {open && (
-        <div ref={panel} role="dialog" aria-modal="false" aria-labelledby={titleId}
-          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}
-          className={sheet
-            ? 'fixed inset-x-0 bottom-0 z-[80] card rounded-b-none p-4 shadow-panel max-h-[80vh] overflow-y-auto flex flex-col gap-3'
-            : 'fixed z-[80] card p-4 shadow-panel max-h-[70vh] overflow-y-auto flex flex-col gap-3'}
-          style={place}>
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 id={titleId} className="type-card text-ink">{t('quickJob.title')}</h3>
-              <p className="text-sm text-ink-muted">{t('quickJob.sub')}</p>
+        <Layer>
+          <div ref={panel} role="dialog" aria-modal="false" aria-labelledby={titleId}
+            onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}
+            className={sheet
+              ? 'fixed inset-x-0 bottom-0 z-modal card rounded-b-none p-4 shadow-panel max-h-[80vh] overflow-y-auto flex flex-col gap-3'
+              : 'fixed z-modal card p-4 shadow-panel max-h-[70vh] overflow-y-auto flex flex-col gap-3'}
+            style={place}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 id={titleId} className="type-card text-ink">{t('quickJob.title')}</h3>
+                <p className="text-sm text-ink-muted">{t('quickJob.sub')}</p>
+              </div>
+              <button type="button" onClick={close} aria-label={t('network.close')}
+                className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}>
+                <X size={18} />
+              </button>
             </div>
-            <button type="button" onClick={close} aria-label={t('network.close')}
-              className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}>
-              <X size={18} />
-            </button>
+            <QuickJobs editor={editor} showTitle={false} onApplied={close} />
           </div>
-          <QuickJobs editor={editor} showTitle={false} onApplied={close} />
-        </div>
+        </Layer>
       )}
     </>
   )

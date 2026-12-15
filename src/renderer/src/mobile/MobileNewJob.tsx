@@ -47,6 +47,7 @@ import { useWizardPriceBook } from '../components/NewJobWizard/case/useWizardPri
 import { describeError } from '../components/Patients/errors'
 import type { StageKey } from '../types/job'
 import { intlLocale, t } from '@/lib/i18n'
+import { Layer } from '../components/ui/Layer'
 
 const FIELD = 'w-full rounded-xl border border-ink-faint/30 bg-bg-card px-3 py-3 text-base outline-none focus:border-accent'
 const LABEL = 'mb-1 block text-sm font-medium text-ink-soft'
@@ -228,19 +229,21 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
 
       {/* The bottom sheet: the item, the brush, or the selected teeth. */}
       {sheetOpen && (
-        <div role="dialog" aria-label={t('mobile.caseSheet')}
-          className="fixed inset-x-0 bottom-0 z-40 max-h-[60vh] overflow-y-auto rounded-t-2xl bg-bg-card shadow-panel border-t border-ink-faint/20">
-          <div className="sticky top-0 z-10 flex items-center justify-between bg-bg-card px-3 pt-2 pb-1">
-            <span className="mx-auto h-1.5 w-12 rounded-full bg-ink-faint/40" aria-hidden="true" />
-            <button type="button" onClick={() => setClosedFor(sheetFor)} aria-label={t('wizard.close')}
-              className="absolute right-2 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-ink-muted">
-              <X size={20} aria-hidden="true" />
-            </button>
+        <Layer>
+          <div role="dialog" aria-label={t('mobile.caseSheet')}
+            className="fixed inset-x-0 bottom-0 z-modal max-h-[60vh] overflow-y-auto rounded-t-2xl bg-bg-card shadow-panel border-t border-ink-faint/20">
+            <div className="sticky top-0 z-10 flex items-center justify-between bg-bg-card px-3 pt-2 pb-1">
+              <span className="mx-auto h-1.5 w-12 rounded-full bg-ink-faint/40" aria-hidden="true" />
+              <button type="button" onClick={() => setClosedFor(sheetFor)} aria-label={t('wizard.close')}
+                className="absolute right-2 top-1 min-h-[44px] min-w-[44px] flex items-center justify-center text-ink-muted">
+                <X size={20} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="px-2 pb-4 [&>.card]:shadow-none [&>.card]:border-0">
+              <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />
+            </div>
           </div>
-          <div className="px-2 pb-4 [&>.card]:shadow-none [&>.card]:border-0">
-            <CasePanel editor={editor} catalog={catalog} types={types} colorOf={colorOf} jobFinish={jobFinish} />
-          </div>
-        </div>
+        </Layer>
       )}
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />

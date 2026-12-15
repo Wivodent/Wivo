@@ -20,6 +20,7 @@ import { useReleaseMinimum } from './PleaseUpdate'
 import { restartBlocked } from '../lib/restartGuard'
 import { decideRequiredRestart, canPostpone, COUNTDOWN_SECONDS, POSTPONE_MS, MAX_POSTPONEMENTS } from '../lib/updatePolicy'
 import { t } from '@/lib/i18n'
+import { Layer } from './ui/Layer'
 
 export function UpdateRequired() {
   const { running, state, installNow, checkNow } = useUpdate()
@@ -110,9 +111,11 @@ export function UpdateRequired() {
 
 function Bar({ children }: { children: React.ReactNode }) {
   return (
-    <div role="alert" className="fixed top-0 inset-x-0 z-[90] flex flex-wrap items-center justify-center gap-3 bg-amber-600 px-4 py-2 text-xs text-white shadow-card">
-      <AlertTriangle size={14} aria-hidden="true" />
-      {children}
-    </div>
+    <Layer>
+      <div role="alert" className="fixed top-0 inset-x-0 z-toast flex flex-wrap items-center justify-center gap-3 bg-amber-600 px-4 py-2 text-xs text-white shadow-card">
+        <AlertTriangle size={14} aria-hidden="true" />
+        {children}
+      </div>
+    </Layer>
   )
 }

@@ -14,6 +14,7 @@ import { useWorkTypes, useToothChart } from '@/stores/useSettings'
 import { CaseMapView, type CaseMapRow } from '../Network/CaseMapView'
 import { t } from '@/lib/i18n'
 import { barRead, barReadText } from './frameworkRead'
+import { Layer } from '../ui/Layer'
 
 /** An item's line on the Mouth map. Pure. */
 export const jobMapRow = (item: CaseItem): CaseMapRow => jobMapRowIn(item, [])
@@ -77,20 +78,22 @@ function MouthMapDialog({ children, onClose }: { children: React.ReactNode; onCl
     return () => { back?.focus?.() }
   }, [])
   return (
-    <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/30 p-2 sm:p-4 lg:p-8" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      {/* As tall as the window allows, always (Kevin, 2026-12-02): the map fits
-          itself to the height of this box, so the box may not take the height of
-          what is in it. Wide enough for the map at that height to be ~60% of it. */}
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={t('jobDetail.mouthMap')}
-        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
-        style={{ maxWidth: MOUTH_MAP_DIALOG_MAX_WIDTH }}
-        className={MOUTH_MAP_DIALOG}>
-        <button type="button" onClick={onClose} aria-label={t('flow.close')}
-          className="absolute right-3 top-3 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <X size={18} />
-        </button>
-        {children}
+    <Layer>
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/30 p-2 sm:p-4 lg:p-8" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+        {/* As tall as the window allows, always (Kevin, 2026-12-02): the map fits
+            itself to the height of this box, so the box may not take the height of
+            what is in it. Wide enough for the map at that height to be ~60% of it. */}
+        <div ref={ref} role="dialog" aria-modal="true" aria-label={t('jobDetail.mouthMap')}
+          onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}
+          style={{ maxWidth: MOUTH_MAP_DIALOG_MAX_WIDTH }}
+          className={MOUTH_MAP_DIALOG}>
+          <button type="button" onClick={onClose} aria-label={t('flow.close')}
+            className="absolute right-3 top-3 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <X size={18} />
+          </button>
+          {children}
+        </div>
       </div>
-    </div>
+    </Layer>
   )
 }

@@ -19,6 +19,7 @@ import {
   type PayFormat, type PayJob, type PayPeriod, type PayWhat, type PayWho,
 } from '../../lib/payDownload'
 import { t, lang as uiLang, dateLocale } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 type PeriodKind = PayPeriod['kind'] | 'thisMonth'
 
@@ -113,79 +114,81 @@ export function PayDownloadDialog({ payouts, jobs, nameOf, contractor, clinicNam
   )
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="pay-dl-h" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }} data-pay-download>
-      <div className="card flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto p-6">
-        <div className="flex items-center gap-2">
-          <h2 id="pay-dl-h" className="flex-1 text-xl font-bold text-ink">{t('payDownload.title')}</h2>
-          <button type="button" onClick={onClose} aria-label={t('payDownload.close')} className="rounded-lg p-1.5 text-ink-muted hover:bg-bg-sidebar"><X size={18} aria-hidden="true" /></button>
-        </div>
-
-        <div className="space-y-2">
-          {label(t('payDownload.who'))}
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.who')}>
-            <button type="button" aria-pressed={who.kind === 'everyone'} onClick={() => setWho({ kind: 'everyone' })} className={CHIP(who.kind === 'everyone')}>{t('payDownload.everyone')}</button>
-            {people.map(p => {
-              const on = who.kind === 'one' && who.profileId === p.id
-              return <button key={p.id} type="button" aria-pressed={on} onClick={() => setWho({ kind: 'one', profileId: p.id })} className={CHIP(on)}>{p.name}</button>
-            })}
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="pay-dl-h" className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }} data-pay-download>
+        <div className="card flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto p-6">
+          <div className="flex items-center gap-2">
+            <h2 id="pay-dl-h" className="flex-1 text-xl font-bold text-ink">{t('payDownload.title')}</h2>
+            <button type="button" onClick={onClose} aria-label={t('payDownload.close')} className="rounded-lg p-1.5 text-ink-muted hover:bg-bg-sidebar"><X size={18} aria-hidden="true" /></button>
           </div>
-        </div>
 
-        <div className="space-y-2">
-          {label(t('payDownload.period'))}
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.period')}>
-            {([['thisMonth', t('payDownload.thisMonth')], ['month', t('payDownload.pickMonth')], ['payout', t('payDownload.onePayout')], ['range', t('payDownload.fromTo')]] as [PeriodKind, string][]).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={periodKind === k} onClick={() => setPeriodKind(k)} className={CHIP(periodKind === k)}>{l}</button>
-            ))}
-          </div>
-          {periodKind === 'month' && <input type="month" className="input h-10 max-w-[12rem] text-sm" value={month} onChange={e => setMonth(e.target.value)} aria-label={t('payDownload.pickMonth')} />}
-          {periodKind === 'payout' && (
-            <select className="input h-10 text-sm" value={payoutId} onChange={e => setPayoutId(e.target.value)} aria-label={t('payDownload.onePayout')}>
-              <option value="">—</option>
-              {forPayoutPicker.map(p => <option key={p.id} value={p.id}>{t('payDownload.payoutLabel', { person: nameOf(p.profile_id), from: day(p.period_start), to: day(p.period_end), total: Number(p.total).toFixed(2) })}</option>)}
-            </select>
-          )}
-          {periodKind === 'range' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <input type="date" className="input h-10 w-auto text-sm" value={from} onChange={e => setFrom(e.target.value)} aria-label={t('payDownload.from')} />
-              <span className="text-ink-muted">–</span>
-              <input type="date" className="input h-10 w-auto text-sm" value={to} onChange={e => setTo(e.target.value)} aria-label={t('payDownload.to')} />
+          <div className="space-y-2">
+            {label(t('payDownload.who'))}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.who')}>
+              <button type="button" aria-pressed={who.kind === 'everyone'} onClick={() => setWho({ kind: 'everyone' })} className={CHIP(who.kind === 'everyone')}>{t('payDownload.everyone')}</button>
+              {people.map(p => {
+                const on = who.kind === 'one' && who.profileId === p.id
+                return <button key={p.id} type="button" aria-pressed={on} onClick={() => setWho({ kind: 'one', profileId: p.id })} className={CHIP(on)}>{p.name}</button>
+              })}
             </div>
-          )}
-        </div>
-
-        <div className="space-y-2" role="radiogroup" aria-label={t('payDownload.what')}>
-          {label(t('payDownload.what'))}
-          {whatOption('slips', t('payDownload.slips'), t('payDownload.slipsHelp'))}
-          {whatOption('summary', t('payDownload.summary'), t('payDownload.summaryHelp'))}
-          {whatOption('accountant', t('payDownload.accountant'), t('payDownload.accountantHelp'))}
-        </div>
-
-        <div className="space-y-2">
-          {label(t('payDownload.format'))}
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.format')}>
-            {([['pdf', 'PDF'], ['xlsx', t('payDownload.xlsx')], ['csv', 'CSV']] as [PayFormat, string][]).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={fmt === k} onClick={() => setFmt(k)} className={CHIP(fmt === k)}>{l}</button>
-            ))}
           </div>
-        </div>
 
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-0.5 h-4 w-4" checked={codes} onChange={e => setCodes(e.target.checked)} data-codes />
-          <span className="text-ink">{t('payDownload.codes')}<span className="block text-xs text-ink-muted">{t('payDownload.codesHelp')}</span></span>
-        </label>
+          <div className="space-y-2">
+            {label(t('payDownload.period'))}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.period')}>
+              {([['thisMonth', t('payDownload.thisMonth')], ['month', t('payDownload.pickMonth')], ['payout', t('payDownload.onePayout')], ['range', t('payDownload.fromTo')]] as [PeriodKind, string][]).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={periodKind === k} onClick={() => setPeriodKind(k)} className={CHIP(periodKind === k)}>{l}</button>
+              ))}
+            </div>
+            {periodKind === 'month' && <input type="month" className="input h-10 max-w-[12rem] text-sm" value={month} onChange={e => setMonth(e.target.value)} aria-label={t('payDownload.pickMonth')} />}
+            {periodKind === 'payout' && (
+              <select className="input h-10 text-sm" value={payoutId} onChange={e => setPayoutId(e.target.value)} aria-label={t('payDownload.onePayout')}>
+                <option value="">—</option>
+                {forPayoutPicker.map(p => <option key={p.id} value={p.id}>{t('payDownload.payoutLabel', { person: nameOf(p.profile_id), from: day(p.period_start), to: day(p.period_end), total: Number(p.total).toFixed(2) })}</option>)}
+              </select>
+            )}
+            {periodKind === 'range' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="date" className="input h-10 w-auto text-sm" value={from} onChange={e => setFrom(e.target.value)} aria-label={t('payDownload.from')} />
+                <span className="text-ink-muted">–</span>
+                <input type="date" className="input h-10 w-auto text-sm" value={to} onChange={e => setTo(e.target.value)} aria-label={t('payDownload.to')} />
+              </div>
+            )}
+          </div>
 
-        {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-faint/15 pt-4">
-          <span className="text-sm text-ink-soft" data-totals>
-            {chosen.length === 0 ? t('payDownload.nothing')
-              : t('payDownload.totalsLine', { who: whoLabel, period: periodLabel, n: totals.lines, total: totals.total.toFixed(2) })}
-          </span>
-          <button type="button" disabled={busy || chosen.length === 0} onClick={() => void download()} className="btn-primary min-h-[44px] px-5 disabled:opacity-50">
-            <Download size={16} aria-hidden="true" /> {t('payDownload.download', { format: fmt === 'pdf' ? 'PDF' : fmt === 'xlsx' ? 'Excel' : 'CSV' })}
-          </button>
+          <div className="space-y-2" role="radiogroup" aria-label={t('payDownload.what')}>
+            {label(t('payDownload.what'))}
+            {whatOption('slips', t('payDownload.slips'), t('payDownload.slipsHelp'))}
+            {whatOption('summary', t('payDownload.summary'), t('payDownload.summaryHelp'))}
+            {whatOption('accountant', t('payDownload.accountant'), t('payDownload.accountantHelp'))}
+          </div>
+
+          <div className="space-y-2">
+            {label(t('payDownload.format'))}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('payDownload.format')}>
+              {([['pdf', 'PDF'], ['xlsx', t('payDownload.xlsx')], ['csv', 'CSV']] as [PayFormat, string][]).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={fmt === k} onClick={() => setFmt(k)} className={CHIP(fmt === k)}>{l}</button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={codes} onChange={e => setCodes(e.target.checked)} data-codes />
+            <span className="text-ink">{t('payDownload.codes')}<span className="block text-xs text-ink-muted">{t('payDownload.codesHelp')}</span></span>
+          </label>
+
+          {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-faint/15 pt-4">
+            <span className="text-sm text-ink-soft" data-totals>
+              {chosen.length === 0 ? t('payDownload.nothing')
+                : t('payDownload.totalsLine', { who: whoLabel, period: periodLabel, n: totals.lines, total: totals.total.toFixed(2) })}
+            </span>
+            <button type="button" disabled={busy || chosen.length === 0} onClick={() => void download()} className="btn-primary min-h-[44px] px-5 disabled:opacity-50">
+              <Download size={16} aria-hidden="true" /> {t('payDownload.download', { format: fmt === 'pdf' ? 'PDF' : fmt === 'xlsx' ? 'Excel' : 'CSV' })}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Layer>
   )
 }

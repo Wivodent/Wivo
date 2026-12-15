@@ -31,7 +31,7 @@ describe('/network: final actions ask first', () => {
   it('"End this connection" is only in the clinic\'s menu, once', () => {
     expect(callsOf("t('network.endConnection')")).toHaveLength(1)
     const at = SRC.indexOf("t('network.endConnection')")
-    expect(SRC.slice(Math.max(0, at - 600), at)).toContain('{menu && (')
+    expect(SRC.slice(Math.max(0, at - 600), at)).toContain('<Floating anchor={menuRef} open={menu}')
   })
 
   it('the confirmation names the clinic and says what is lost', () => {

@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2 } from 'lucide-react'
 import { t } from '@/lib/i18n'
 import { useHoldRestart } from '../lib/restartGuard'
+import { Layer } from '../components/ui/Layer'
 
 const stamp = (d = new Date()) => d.toISOString().slice(0, 19).replace(/\D/g, '')
 
@@ -66,41 +67,43 @@ export function PhoneCamera({ onFile, onClose, single = false }: { onFile: (file
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black text-white" role="dialog" aria-label={t('mobile.camera')}>
-      <div className="flex items-center gap-3 px-3 pb-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-        <span className="text-sm">{taken > 0 ? t('mobile.photosAdded', { n: taken }) : t('mobile.cameraHint')}</span>
-        <button type="button" onClick={onClose} aria-label={t('mobile.done')}
-          className="ml-auto rounded-full bg-white/15 px-4 py-2 text-sm font-semibold">
-          {t('mobile.done')}
-        </button>
-      </div>
-
-      <div className="relative flex-1 overflow-hidden">
-        <video ref={video} playsInline muted className={`h-full w-full object-contain ${state === 'live' ? '' : 'hidden'}`} />
-        {state === 'starting' && <div className="absolute inset-0 grid place-items-center"><Loader2 className="animate-spin" /></div>}
-        {state === 'fallback' && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center">
-            <div className="space-y-4">
-              <p className="text-sm text-white/80">{t('mobile.cameraFallback')}</p>
-              <button type="button" onClick={() => fallback.current?.click()}
-                className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-black">
-                {t('mobile.takePhoto')}
-              </button>
-            </div>
-          </div>
-        )}
-        <input ref={fallback} type="file" accept="image/*" capture="environment" hidden
-          onChange={e => { const f = e.target.files?.[0]; if (f) store(f); e.target.value = '' }} />
-      </div>
-
-      {state === 'live' && (
-        <div className="flex items-center justify-center px-6 pt-6" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
-          <button type="button" onClick={() => void shoot()} disabled={busy} aria-label={t('mobile.takePhoto')}
-            className="grid place-items-center rounded-full border-4 border-white disabled:opacity-50" style={{ height: 72, width: 72 }}>
-            {busy ? <Loader2 className="animate-spin" /> : <Camera />}
+    <Layer>
+      <div className="fixed inset-0 z-modal flex flex-col bg-black text-white" role="dialog" aria-label={t('mobile.camera')}>
+        <div className="flex items-center gap-3 px-3 pb-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+          <span className="text-sm">{taken > 0 ? t('mobile.photosAdded', { n: taken }) : t('mobile.cameraHint')}</span>
+          <button type="button" onClick={onClose} aria-label={t('mobile.done')}
+            className="ml-auto rounded-full bg-white/15 px-4 py-2 text-sm font-semibold">
+            {t('mobile.done')}
           </button>
         </div>
-      )}
-    </div>
+
+        <div className="relative flex-1 overflow-hidden">
+          <video ref={video} playsInline muted className={`h-full w-full object-contain ${state === 'live' ? '' : 'hidden'}`} />
+          {state === 'starting' && <div className="absolute inset-0 grid place-items-center"><Loader2 className="animate-spin" /></div>}
+          {state === 'fallback' && (
+            <div className="absolute inset-0 grid place-items-center p-6 text-center">
+              <div className="space-y-4">
+                <p className="text-sm text-white/80">{t('mobile.cameraFallback')}</p>
+                <button type="button" onClick={() => fallback.current?.click()}
+                  className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-black">
+                  {t('mobile.takePhoto')}
+                </button>
+              </div>
+            </div>
+          )}
+          <input ref={fallback} type="file" accept="image/*" capture="environment" hidden
+            onChange={e => { const f = e.target.files?.[0]; if (f) store(f); e.target.value = '' }} />
+        </div>
+
+        {state === 'live' && (
+          <div className="flex items-center justify-center px-6 pt-6" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+            <button type="button" onClick={() => void shoot()} disabled={busy} aria-label={t('mobile.takePhoto')}
+              className="grid place-items-center rounded-full border-4 border-white disabled:opacity-50" style={{ height: 72, width: 72 }}>
+              {busy ? <Loader2 className="animate-spin" /> : <Camera />}
+            </button>
+          </div>
+        )}
+      </div>
+    </Layer>
   )
 }

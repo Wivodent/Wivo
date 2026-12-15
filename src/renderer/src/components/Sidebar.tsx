@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Floating } from './ui/Layer'
 import {
   LayoutGrid, SquareKanban, CalendarDays, Inbox, Package, Handshake, User, Building2, Users,
   Receipt, Wallet, BarChart3, Archive, ScanLine, SlidersHorizontal, ChevronDown, ChevronUp,
@@ -117,10 +118,13 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   // The wide menu again (a wider window, or unfolded): nothing is left open.
   useEffect(() => { if (!canPeek) closeNow() }, [canPeek])
-  // A tap (or click) outside closes it.
+  // A tap (or click) outside closes it; the account menu it opened is drawn at the body's level, and is not outside.
   useEffect(() => {
     if (!peek) return
-    const out = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node)) closeNow() }
+    const out = (e: PointerEvent) => {
+      const at = e.target as Element | null
+      if (!asideRef.current?.contains(at) && !at?.closest?.('[data-floating]')) closeNow()
+    }
     document.addEventListener('pointerdown', out)
     return () => document.removeEventListener('pointerdown', out)
   }, [peek])
@@ -220,14 +224,15 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
       onPointerLeave={e => { if (canPeek && hovers(e)) later(false, PEEK_CLOSE_MS) }}
       // Focus from the keyboard (Tab) opens it; a click's focus does not (the click decides).
       onFocus={e => { if (canPeek && (e.target as HTMLElement).matches?.(':focus-visible')) { if (timer.current) clearTimeout(timer.current); setPeek(true) } }}
-      onBlur={e => { if (canPeek && !asideRef.current?.contains(e.relatedTarget as Node | null)) closeNow() }}
+      // Focus moving into one of its menus (drawn at the body's level, ui/Layer) is still inside it.
+      onBlur={e => { const to = e.relatedTarget as HTMLElement | null; if (canPeek && !asideRef.current?.contains(to) && !to?.closest?.('[data-floating]')) closeNow() }}
       onKeyDown={e => { if (e.key === 'Escape' && peek) { e.stopPropagation(); closeNow() } }}
     >
       <div
         className={`nav-surface absolute inset-y-0 left-0 flex flex-col ${wide ? 'w-full' : `transition-[width] duration-150 motion-reduce:transition-none ${
           // Open over the page: the menu's colour as glass that fades out to the right, no edge or
           // shadow (.nav-peek, styles/index.css).
-          full ? 'nav-peek w-[248px] z-40' : 'w-full'}`}`}
+          full ? 'nav-peek w-[248px] z-peek' : 'w-full'}`}`}
         data-sidebar-open={!wide && full ? '' : undefined}
       >
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
@@ -308,19 +313,11 @@ function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canF
   version: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', close)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
-  }, [open])
+  const button = useRef<HTMLButtonElement>(null)
   const line = [role, clinicName].filter(Boolean).join(' · ')
   return (
-    <div ref={box} className="relative" data-account-block>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
+    <div className="relative" data-account-block>
+      <button ref={button} type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="menu"
         title={wide ? t('sidebar.account') : undefined} aria-label={t('sidebar.account')}
         className={`nav-item w-full flex items-center rounded-xl bg-nav/10 ${wide ? 'gap-2.5 p-2.5' : 'justify-center p-2'}`}>
         <Avatar name={name} size="sm" className="!bg-bg-card !text-ink" />
@@ -332,8 +329,9 @@ function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canF
         )}
         {wide && (open ? <ChevronUp size={16} aria-hidden="true" className="text-nav-muted" /> : <ChevronDown size={16} aria-hidden="true" className="text-nav-muted" />)}
       </button>
-      {open && (
-        <div role="menu" className={`absolute bottom-full mb-2 z-50 w-64 rounded-card bg-bg-card p-1.5 shadow-panel border border-line ${wide ? 'left-0' : 'left-0'}`}>
+      {/* At the body's level (ui/Layer), above the open icon menu it may open from; a click outside or Escape closes it. */}
+      <Floating anchor={button} open={open} onClose={() => setOpen(false)} placement="top-start" role="menu" data="account-menu"
+        className="w-64 rounded-card bg-bg-card p-1.5 shadow-panel border border-line">
           {!wide && (
             <p className="px-2.5 pt-1.5 pb-2 leading-tight">
               <span className="block text-sm font-bold text-ink">{name}</span>
@@ -361,8 +359,7 @@ function AccountBlock({ wide, name, role, clinicName, onToggleWide, folded, canF
             <LogOut size={15} aria-hidden="true" />{t('topBar.signOut')}
           </button>
           <p className="border-t border-line mt-1 px-2.5 pt-2 pb-1 text-[11px] text-ink-muted font-mono">{version}</p>
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Loader2 } from 'lucide-react'
 import { useJobSearch, searchJobs } from '../hooks/useJobSearch'
 import { pickJobForSearch } from '../lib/jobSearch'
 import { StatusPill } from './ui/StatusPill'
+import { Floating } from './ui/Layer'
 import type { Job } from '../types/job'
 import { t } from '@/lib/i18n'
 
@@ -42,6 +43,7 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
   const { data: results = [], isFetching } = useJobSearch(value)
   const showList = open && value.trim().length >= 2 && results.length > 0 && !notice
 
+  const close = useCallback(() => { setOpen(false); setNotice(null) }, [])
   const openJob = (job: Job) => {
     setOpen(false); setNotice(null)
     onOpenJob(job)
@@ -68,7 +70,11 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
     <div
       ref={box}
       className="relative w-full max-w-[520px]"
-      onBlur={e => { if (!box.current?.contains(e.relatedTarget as Node | null)) { setOpen(false); setNotice(null) } }}
+      onBlur={e => {
+        const to = e.relatedTarget as Element | null
+        // The results are drawn at the body's level (ui/Layer): a click on one is still inside the search.
+        if (!box.current?.contains(to) && !to?.closest?.('[data-search-results]')) { setOpen(false); setNotice(null) }
+      }}
     >
       <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
       <input
@@ -95,24 +101,26 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
         </kbd>
       )}
 
-      {notice && (
-        <p
-          id="topbar-search-notice"
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`absolute left-0 right-0 top-full mt-1 z-50 rounded-lg border px-3 py-2 text-xs shadow-lg ${
-            notice.tone === 'error'
-              ? 'bg-red-50 border-red-200 text-red-800'
-              : 'bg-bg-card border-ink-faint/30 text-ink-muted'
-          }`}
-        >
-          {notice.text}
-        </p>
-      )}
+      <Floating anchor={box} open={!!notice} onClose={close} placement="bottom-start" offset={4} matchWidth data="search-notice">
+        {notice && (
+          <p
+            id="topbar-search-notice"
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+            className={`rounded-lg border px-3 py-2 text-xs shadow-lg ${
+              notice.tone === 'error'
+                ? 'bg-red-50 border-red-200 text-red-800'
+                : 'bg-bg-card border-ink-faint/30 text-ink-muted'
+            }`}
+          >
+            {notice.text}
+          </p>
+        )}
+      </Floating>
 
-      {showList && (
+      <Floating anchor={box} open={showList} onClose={close} placement="bottom-start" offset={4} matchWidth data="search-results">
         <ul
           aria-label={t('topBar.searchResults')}
-          className="absolute left-0 right-0 top-full mt-1 z-50 max-h-[60vh] overflow-y-auto rounded-lg border border-ink-faint/30 bg-bg-card shadow-lg py-1"
+          className="max-h-[60vh] overflow-y-auto rounded-lg border border-ink-faint/30 bg-bg-card shadow-lg py-1"
         >
           {results.map(job => (
             <li key={job.id}>
@@ -129,7 +137,7 @@ export function JobSearchBox({ value, onChange, onOpenJob }: {
             </li>
           ))}
         </ul>
-      )}
+      </Floating>
     </div>
   )
 }

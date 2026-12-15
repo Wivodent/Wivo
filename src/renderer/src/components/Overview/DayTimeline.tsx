@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ChevronLeft, ChevronRight, CalendarDays, BarChart3 } from 'lucide-react'
 import { format, parseISO, isValid, isSameDay, addDays, addWeeks, addMonths, startOfDay } from 'date-fns'
 import type { Job } from '../../types/job'
@@ -11,6 +11,7 @@ import { planSeries, planRange, plannedVisit, planHour, placeLabels, type PlanSc
 import { Segmented } from '../ui/Segmented'
 import { smoothPath } from './OverviewParts'
 import { t, dateLocale } from '@/lib/i18n'
+import { Floating, type VirtualAnchor } from '../ui/Layer'
 
 // Rail hours come from Seaded → Kalender; they used to be constants here.
 
@@ -77,12 +78,6 @@ const dotOf = (s: Slot): DotKind => (s.overdue ? 'overdue' : s.done ? 'done' : s
 const shortLabel = (text: string): string => (text.length > 24 ? `${text.slice(0, 23)}…` : text)
 const labelWidth = (text: string): number => Math.min(160, Math.round(text.length * 6.4 + 16))
 
-/** Where a card goes across the chart: centred on its point, held inside the chart near the edges. */
-const cardAt = (xPct: number): CSSProperties => ({
-  left: `${xPct}%`,
-  transform: `translateX(${xPct < 14 ? '-12%' : xPct > 86 ? '-88%' : '-50%'})`,
-})
-
 /** One line of a card: the dot's colour, the time, then who (a visit) or which job (a due date). */
 function PlanRow({ s }: { s: Slot }) {
   return (
@@ -106,18 +101,32 @@ function PlanRow({ s }: { s: Slot }) {
   )
 }
 
-/** The small card a dot, a bump or a day opens on hover: its heading, its rows, and what a click does. */
-function PlanCard({ heading, children, foot, style, className = '' }: {
-  heading?: string; children: ReactNode; foot?: string; style?: CSSProperties; className?: string
+/**
+ * The small card a dot, a bump or a day opens on hover: its heading, its rows,
+ * and what a click does. It stands above its point on the chart (x across it
+ * in %, y down from its top in px), drawn at the body's level (ui/Layer) so no
+ * card below or beside the chart covers it; near an edge it leans inwards.
+ */
+function PlanCard({ chart, x, y, gap = 10, heading, children, foot }: {
+  chart: RefObject<HTMLDivElement | null>; x: number; y: number; gap?: number
+  heading?: string; children: ReactNode; foot?: string
 }) {
+  const point: VirtualAnchor = {
+    getBoundingClientRect: () => {
+      const r = chart.current?.getBoundingClientRect()
+      const left = (r?.left ?? 0) + ((r?.width ?? 0) * x) / 100
+      const top = (r?.top ?? 0) + y
+      return { top, bottom: top, left, right: left, width: 0, height: 0 }
+    },
+  }
   return (
-    <span role="tooltip" style={style}
+    <Floating anchor={point} open placement={x < 14 ? 'top-start' : x > 86 ? 'top-end' : 'top'} offset={gap} role="tooltip" data="plan-card"
       // Opaque in every theme (not .card, which Glass frosts): the curve must not show through.
-      className={`pointer-events-none absolute z-40 block w-[240px] space-y-1.5 rounded-xl border border-line bg-bg-card p-3 text-left shadow-[0_10px_30px_-12px_rgba(27,33,64,0.35)] ${className}`} data-plan-card>
+      className="pointer-events-none block w-[240px] space-y-1.5 rounded-xl border border-line bg-bg-card p-3 text-left shadow-[0_10px_30px_-12px_rgba(27,33,64,0.35)]">
       {heading && <span className="type-meta block text-ink-muted tabular-nums">{heading}</span>}
       {children}
       {foot && <span className="block border-t border-line pt-1.5 text-[10.5px] text-ink-muted">{foot}</span>}
-    </span>
+    </Floating>
   )
 }
 
@@ -424,7 +433,7 @@ export function DayTimeline({
             {scale === 'day' && bump !== null && hourSlots[bump]?.length > 0 && (
               <PlanCard
                 heading={`${String(START_HOUR + bump).padStart(2, '0')}:00–${String(START_HOUR + bump + 1).padStart(2, '0')}:00`}
-                style={{ ...cardAt(xOf(bump)), top: `${yOf(values[bump])}px`, translate: '0 calc(-100% - 10px)' }}>
+                chart={chartRef} x={xOf(bump)} y={yOf(values[bump])}>
                 {hourSlots[bump].slice(0, 5).map(s => <PlanRow key={s.key} s={s} />)}
                 {hourSlots[bump].length > 5 && (
                   <span className="block text-[11px] text-ink-muted">{t('overview.planMore', { n: hourSlots[bump].length - 5 })}</span>
@@ -450,7 +459,7 @@ export function DayTimeline({
             ))}
             {scale !== 'day' && bump !== null && buckets[bump] && (
               <PlanCard heading={format(buckets[bump].at, 'EEEE d MMMM', { locale: dateLocale })} foot={t('overview.planOpenDay')}
-                style={{ ...cardAt(xOf(bump)), top: `${Math.min(yOf(values[bump]), 70)}px`, translate: '0 calc(-100% - 10px)' }}>
+                chart={chartRef} x={xOf(bump)} y={Math.min(yOf(values[bump]), 70)}>
                 <span className="block text-[12px] font-semibold text-ink">
                   {countsText(buckets[bump].visits, buckets[bump].jobs) || t('overview.nothingOnThisDay')}
                 </span>
@@ -481,7 +490,7 @@ export function DayTimeline({
               const s = slots.find(x => x.key === openKey)
               if (!s) return null
               return (
-                <PlanCard style={{ ...cardAt(pct(s.minutes)), top: '84px', translate: '0 calc(-100% - 8px)' }}
+                <PlanCard chart={chartRef} x={pct(s.minutes)} y={84} gap={8}
                   foot={s.kind === 'visit' ? t('overview.clickToOpenTheCalendar') : s.rows[0]?.rev ? t('overview.clickToOpenTheRevision') : t('overview.clickToOpenTheFirstJob')}>
                   <PlanRow s={s} />
                 </PlanCard>

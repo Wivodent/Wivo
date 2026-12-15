@@ -34,6 +34,7 @@ import { ToothGlyph } from './jobtype/ToothGlyph'
 import { StepOrder } from './steps/StepOrder'
 import { StepCase } from './steps/StepCase'
 import { StepFinish } from './steps/StepFinish'
+import { Layer } from '../ui/Layer'
 
 // A table, not a switch. The shell must not know what step 4 is about — the
 // day it does is the day step 4 cannot be reordered.
@@ -156,189 +157,191 @@ export function WizardShell({
 
   return (
     <>
-      <motion.div
-        key="wizard-backdrop"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-[60] bg-black/30 backdrop-blur-sm"
-        onClick={() => { if (!saving) onRequestClose() }}
-      />
-
-      {/* A sheet, like the job view: it rises from the bottom and fills the
-          window edge to edge, a small margin at the top so the page under it
-          still shows. Insets rather than any vh/vw measure: #root is under a
-          CSS zoom and viewport units inside it are painted scaled — see
-          styles/index.css. */}
-      <div className="fixed inset-x-0 bottom-0 top-0 md:top-3 z-[60] flex pointer-events-none">
+      <Layer>
         <motion.div
-          key="wizard-page"
-          ref={panelRef}
-          initial={{ y: '100%' }}
-          animate={{ y: 0 }}
-          exit={{ y: '100%' }}
-          transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="wizard-title"
-          className="pointer-events-auto w-full h-full bg-bg-card shadow-panel rounded-none md:rounded-t-2xl border-t border-ink-faint/15 flex flex-col overflow-hidden min-h-0"
-        >
-          {/* The magenta line. The wizard's one identifying mark — everything
-              below it is the same white surface as the rest of the app. */}
-          <div className="h-[3px] flex-shrink-0 bg-stage-varvi" aria-hidden="true" />
+          key="wizard-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-modal bg-black/30 backdrop-blur-sm"
+          onClick={() => { if (!saving) onRequestClose() }}
+        />
 
-          <header className="flex-shrink-0 px-5 md:px-8 pt-3 pb-3 border-b border-ink-faint/20 bg-bg-card">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3 flex-shrink-0">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-stage-varvi"
-                  style={{ background: WIZARD_BLUSH }}
-                  aria-hidden="true"
+        {/* A sheet, like the job view: it rises from the bottom and fills the
+            window edge to edge, a small margin at the top so the page under it
+            still shows. Insets rather than any vh/vw measure: #root is under a
+            CSS zoom and viewport units inside it are painted scaled — see
+            styles/index.css. */}
+        <div className="fixed inset-x-0 bottom-0 top-0 md:top-3 z-modal flex pointer-events-none">
+          <motion.div
+            key="wizard-page"
+            ref={panelRef}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="wizard-title"
+            className="pointer-events-auto w-full h-full bg-bg-card shadow-panel rounded-none md:rounded-t-2xl border-t border-ink-faint/15 flex flex-col overflow-hidden min-h-0"
+          >
+            {/* The magenta line. The wizard's one identifying mark — everything
+                below it is the same white surface as the rest of the app. */}
+            <div className="h-[3px] flex-shrink-0 bg-stage-varvi" aria-hidden="true" />
+
+            <header className="flex-shrink-0 px-5 md:px-8 pt-3 pb-3 border-b border-ink-faint/20 bg-bg-card">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-stage-varvi"
+                    style={{ background: WIZARD_BLUSH }}
+                    aria-hidden="true"
+                  >
+                    <ToothGlyph name="tooth" size={22} />
+                  </span>
+                  <h1 id="wizard-title" className="text-lg font-semibold text-ink whitespace-nowrap">
+                    {t('wizard.addNewJob')}
+                  </h1>
+                  <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-400 whitespace-nowrap">
+                    {state.currentStep}/{LAST_STEP}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0 hidden md:block">
+                  <WizardProgress
+                    current={state.currentStep}
+                    statuses={statuses}
+                    maxStep={wizard.maxStep}
+                    onStepClick={goToStep}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={onRequestClose}
+                  disabled={saving}
+                  title={t('wizard.close')}
+                  className={`flex-shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-bg-sidebar transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
                 >
-                  <ToothGlyph name="tooth" size={22} />
-                </span>
-                <h1 id="wizard-title" className="text-lg font-semibold text-ink whitespace-nowrap">
-                  {t('wizard.addNewJob')}
-                </h1>
-                <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-xs font-medium text-indigo-400 whitespace-nowrap">
-                  {state.currentStep}/{LAST_STEP}
-                </span>
+                  <X size={18} aria-hidden="true" />
+                  <span className="sr-only">{t('wizard.close')}</span>
+                </button>
               </div>
-              <div className="flex-1 min-w-0 hidden md:block">
-                <WizardProgress
-                  current={state.currentStep}
-                  statuses={statuses}
-                  maxStep={wizard.maxStep}
-                  onStepClick={goToStep}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={onRequestClose}
-                disabled={saving}
-                title={t('wizard.close')}
-                className={`flex-shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-bg-sidebar transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
-              >
-                <X size={18} aria-hidden="true" />
-                <span className="sr-only">{t('wizard.close')}</span>
-              </button>
-            </div>
-          </header>
+            </header>
 
-          {/* pb clears the sticky nav bar, which is out of flow below md. */}
-          <div ref={scrollRef} className="theme-page wizard-page flex-1 min-h-0 overflow-y-auto px-5 md:px-8 py-6 pb-44 md:pb-8">
-            {wizard.draftFailed && (
-              <p role="alert" className="mb-6 rounded-xl border border-rose-400/70 bg-rose-500/10 px-4 py-3 text-base font-medium text-rose-600">
-                {t('wizard.couldnTSaveTheDraftThe')} {t('drafts.closeAgain')}
-              </p>
-            )}
-            {bannerOpen && (
-              <div className="mb-6 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-center gap-3">
-                <div className="flex-1 min-w-[220px] space-y-1">
-                  <p className="text-base text-ink-soft">
-                    {t('wizard.weRestoredYourUnfinishedDraft')}
-                    {wizard.draftSavedAt ? t('wizard.saved', { draftSavedAt: hhmm(wizard.draftSavedAt) }) : ''}.
-                  </p>
-                  {/* What the restore silently changed. Both of these used to
-                      happen with no word said, and both change what the job is:
-                      a work type vanishing from the list, and the date the user
-                      clicked on the calendar being replaced by the draft's. */}
-                  {wizard.droppedTypes.length > 0 && (
-                    <p className="text-base font-medium text-amber-500">
-                      {t('wizard.theseWorkTypesAreNoLonger')}{' '}
-                      {wizard.droppedTypes.join(', ')}. {t('wizard.chooseNewTypesInStep1')}
-                    </p>
-                  )}
-                  {wizard.seededDeadline && (
+            {/* pb clears the sticky nav bar, which is out of flow below md. */}
+            <div ref={scrollRef} className="theme-page wizard-page flex-1 min-h-0 overflow-y-auto px-5 md:px-8 py-6 pb-44 md:pb-8">
+              {wizard.draftFailed && (
+                <p role="alert" className="mb-6 rounded-xl border border-rose-400/70 bg-rose-500/10 px-4 py-3 text-base font-medium text-rose-600">
+                  {t('wizard.couldnTSaveTheDraftThe')} {t('drafts.closeAgain')}
+                </p>
+              )}
+              {bannerOpen && (
+                <div className="mb-6 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 flex flex-wrap items-center gap-3">
+                  <div className="flex-1 min-w-[220px] space-y-1">
                     <p className="text-base text-ink-soft">
-                      {t('wizard.weSetTheDueDateTo')}
-                      {' '}({wizard.seededDeadline}).
+                      {t('wizard.weRestoredYourUnfinishedDraft')}
+                      {wizard.draftSavedAt ? t('wizard.saved', { draftSavedAt: hhmm(wizard.draftSavedAt) }) : ''}.
                     </p>
+                    {/* What the restore silently changed. Both of these used to
+                        happen with no word said, and both change what the job is:
+                        a work type vanishing from the list, and the date the user
+                        clicked on the calendar being replaced by the draft's. */}
+                    {wizard.droppedTypes.length > 0 && (
+                      <p className="text-base font-medium text-amber-500">
+                        {t('wizard.theseWorkTypesAreNoLonger')}{' '}
+                        {wizard.droppedTypes.join(', ')}. {t('wizard.chooseNewTypesInStep1')}
+                      </p>
+                    )}
+                    {wizard.seededDeadline && (
+                      <p className="text-base text-ink-soft">
+                        {t('wizard.weSetTheDueDateTo')}
+                        {' '}({wizard.seededDeadline}).
+                      </p>
+                    )}
+                  </div>
+                  {confirmDiscard ? (
+                    <>
+                      <span className="text-base font-medium text-rose-500">
+                        {t('wizard.deleteTheDraftAndStartOver')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => { wizard.discardDraft(); setConfirmDiscard(false); setBannerOpen(false) }}
+                        className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors ${FOCUS_RING}`}
+                      >
+                        {t('wizard.yesDelete')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDiscard(false)}
+                        className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-muted hover:text-ink hover:bg-bg-card transition-colors ${FOCUS_RING}`}
+                      >
+                        {t('wizard.no')}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDiscard(true)}
+                        className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-soft bg-bg-card border border-ink-faint/40 hover:bg-bg-sidebar transition-colors flex items-center gap-2 ${FOCUS_RING}`}
+                      >
+                        <RotateCcw size={16} aria-hidden="true" />
+                        {t('wizard.startOver')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBannerOpen(false)}
+                        className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-muted hover:text-ink hover:bg-bg-card transition-colors ${FOCUS_RING}`}
+                      >
+                        {t('wizard.continueWithDraft')}
+                      </button>
+                    </>
                   )}
                 </div>
-                {confirmDiscard ? (
-                  <>
-                    <span className="text-base font-medium text-rose-500">
-                      {t('wizard.deleteTheDraftAndStartOver')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => { wizard.discardDraft(); setConfirmDiscard(false); setBannerOpen(false) }}
-                      className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-white bg-rose-600 hover:bg-rose-700 transition-colors ${FOCUS_RING}`}
-                    >
-                      {t('wizard.yesDelete')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDiscard(false)}
-                      className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-muted hover:text-ink hover:bg-bg-card transition-colors ${FOCUS_RING}`}
-                    >
-                      {t('wizard.no')}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDiscard(true)}
-                      className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-soft bg-bg-card border border-ink-faint/40 hover:bg-bg-sidebar transition-colors flex items-center gap-2 ${FOCUS_RING}`}
-                    >
-                      <RotateCcw size={16} aria-hidden="true" />
-                      {t('wizard.startOver')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBannerOpen(false)}
-                      className={`min-h-[44px] px-4 rounded-xl text-base font-medium text-ink-muted hover:text-ink hover:bg-bg-card transition-colors ${FOCUS_RING}`}
-                    >
-                      {t('wizard.continueWithDraft')}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+              )}
 
-            <div className="mb-6">
-              {/* tabIndex -1: focusable by script for the step change, never in
-                  the Tab order itself. */}
-              <h2
-                ref={headingRef}
-                tabIndex={-1}
-                className={`text-2xl font-semibold text-page-ink outline-none ${FOCUS_RING}`}
-              >
-                {meta.title}
-              </h2>
-              <p className="mt-1 text-base text-page-muted">{meta.subtitle}</p>
+              <div className="mb-6">
+                {/* tabIndex -1: focusable by script for the step change, never in
+                    the Tab order itself. */}
+                <h2
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className={`text-2xl font-semibold text-page-ink outline-none ${FOCUS_RING}`}
+                >
+                  {meta.title}
+                </h2>
+                <p className="mt-1 text-base text-page-muted">{meta.subtitle}</p>
+              </div>
+
+              <Step
+                state={state}
+                patch={patch}
+                rules={rules}
+                errors={errors}
+                showErrors={showErrors}
+                goToStep={goToStep}
+              />
+
             </div>
 
-            <Step
-              state={state}
-              patch={patch}
-              rules={rules}
-              errors={errors}
-              showErrors={showErrors}
-              goToStep={goToStep}
-            />
-
-          </div>
-
-          <div className="flex-shrink-0 bg-bg-card md:px-8 md:py-4 md:border-t md:border-ink-faint/20">
-            <WizardNavigation
-              step={state.currentStep}
-              canGoBack={state.currentStep > 1}
-              canContinue={state.currentStep === LAST_STEP ? wizard.canCreate : wizard.canContinue}
-              isLastStep={state.currentStep === LAST_STEP}
-              saving={saving}
-              onBack={goBack}
-              onContinue={goNext}
-              onSaveDraft={wizard.saveDraft}
-              onCreate={onCreate}
-              blockedReason={blockedReason}
-              createError={createError}
-            />
-          </div>
-        </motion.div>
-      </div>
+            <div className="flex-shrink-0 bg-bg-card md:px-8 md:py-4 md:border-t md:border-ink-faint/20">
+              <WizardNavigation
+                step={state.currentStep}
+                canGoBack={state.currentStep > 1}
+                canContinue={state.currentStep === LAST_STEP ? wizard.canCreate : wizard.canContinue}
+                isLastStep={state.currentStep === LAST_STEP}
+                saving={saving}
+                onBack={goBack}
+                onContinue={goNext}
+                onSaveDraft={wizard.saveDraft}
+                onCreate={onCreate}
+                blockedReason={blockedReason}
+                createError={createError}
+              />
+            </div>
+          </motion.div>
+        </div>
+      </Layer>
     </>
   )
 }

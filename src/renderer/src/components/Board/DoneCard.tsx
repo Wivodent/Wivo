@@ -4,7 +4,7 @@
  * Custom the ticked fields in their fixed order. The chooser sits in the
  * column's header, with a live preview of one card while ticking.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { LayoutList, Search, X } from 'lucide-react'
 import type { Job } from '../../types/job'
@@ -19,6 +19,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { useWorkTypes } from '../../stores/useSettings'
 import { t, dateLocale } from '@/lib/i18n'
 import type { MessageKey } from '@shared/i18n'
+import { Floating } from '../ui/Layer'
 import {
   DONE_FIELDS, DONE_VIEWS, compactLine, customLines, doneMatches, toggleField, useDoneCardChoice,
   type DoneCardChoice, type DoneField, type DoneValues, type DoneView,
@@ -123,16 +124,8 @@ export function DoneCardList({ jobs, choice, onJobClick, draggable, onDragStart,
 export function DoneViewChooser({ sample }: { sample: Job | null }) {
   const [choice, setChoice] = useDoneChoice()
   const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const { valuesOf, money } = useDoneValues()
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', away)
-    document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
-  }, [open])
   // Price is offered only to someone who may see prices.
   const offered = DONE_FIELDS.filter(f => f !== 'price' || money)
   let preview: ReactNode = <p className="text-xs text-ink-muted">{t('doneCards.noPreview')}</p>
@@ -142,15 +135,15 @@ export function DoneViewChooser({ sample }: { sample: Job | null }) {
       : <DoneCard job={sample} values={valuesOf(sample)} choice={choice} />
   }
   return (
-    <div className="relative" ref={box}>
-      <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-haspopup="dialog"
+    <div className="relative">
+      <button ref={button} type="button" onClick={() => setOpen(v => !v)} aria-expanded={open} aria-haspopup="dialog"
         title={t('doneCards.view')} aria-label={t('doneCards.view')} data-done-view-button
         className={`p-0.5 rounded transition-colors ${choice.view !== 'full' ? 'text-accent' : 'text-ink-faint hover:text-ink'} hover:bg-bg-sidebar`}>
         <LayoutList size={14} aria-hidden="true" />
       </button>
-      {open && (
-        <div role="dialog" aria-label={t('doneCards.view')} data-done-view-menu
-          className="absolute right-0 top-full z-30 mt-1 w-72 space-y-2 rounded-xl border border-ink-faint/20 bg-bg-card p-3 shadow-panel">
+      <Floating anchor={button} open={open} onClose={() => setOpen(false)} placement="bottom-end" offset={4}
+        role="dialog" label={t('doneCards.view')} data="done-view-menu"
+        className="w-72 space-y-2 rounded-xl border border-ink-faint/20 bg-bg-card p-3 shadow-panel">
           <p className="text-xs font-semibold text-ink">{t('doneCards.view')}</p>
           <div className="flex gap-1" role="radiogroup" aria-label={t('doneCards.view')}>
             {DONE_VIEWS.map(v => (
@@ -177,8 +170,7 @@ export function DoneViewChooser({ sample }: { sample: Job | null }) {
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{t('doneCards.preview')}</p>
             {preview}
           </div>
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

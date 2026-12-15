@@ -45,6 +45,7 @@ import { PinUnlockDialog } from './PinUnlockDialog'
 import { repriced, withMaterial, type ItemDraft, type OptionDraft } from './planDraft'
 import { t } from '@/lib/i18n'
 import { smileText } from '@shared/smile'
+import { Layer } from '../ui/Layer'
 
 /** The doctor's quick tweaks in Present mode. */
 export interface PlanTweaks {
@@ -181,56 +182,58 @@ function PatientScreen(p: PlanOptionsProps) {
   const choose = (id: string) => { setFocus(id); p.onChoose?.(id) }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={pt(p.lang, 'yourOptions')} lang={p.lang} data-plan-patient data-plan-mode={p.mode}
-      className="theme-page plan-page fixed inset-0 z-[100] flex flex-col overflow-y-auto bg-bg">
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3 sm:px-8">
-        {!kiosk && (
-          <button type="button" onClick={() => p.onBack(focus ?? undefined)} disabled={p.busy} className={ON_PAGE} data-plan-back>
-            <ArrowLeft size={15} /> {t('plan.backToPlan')}
-          </button>
-        )}
-        <div className="flex-1" />
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={pt(p.lang, 'language')}>
-          {PLAN_LANGS.map(l => (
-            <button key={l} type="button" lang={l} aria-pressed={l === p.lang} disabled={p.busy} onClick={() => l !== p.lang && p.onLanguage(l)}
-              className={l === p.lang
-                ? 'min-h-[40px] rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50'
-                : `${ON_PAGE} min-h-[40px] font-semibold`}>
-              {PLAN_LANG_NAMES[l]}
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-label={pt(p.lang, 'yourOptions')} lang={p.lang} data-plan-patient data-plan-mode={p.mode}
+        className="theme-page plan-page fixed inset-0 z-modal flex flex-col overflow-y-auto bg-bg">
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-3 sm:px-8">
+          {!kiosk && (
+            <button type="button" onClick={() => p.onBack(focus ?? undefined)} disabled={p.busy} className={ON_PAGE} data-plan-back>
+              <ArrowLeft size={15} /> {t('plan.backToPlan')}
             </button>
-          ))}
+          )}
+          <div className="flex-1" />
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={pt(p.lang, 'language')}>
+            {PLAN_LANGS.map(l => (
+              <button key={l} type="button" lang={l} aria-pressed={l === p.lang} disabled={p.busy} onClick={() => l !== p.lang && p.onLanguage(l)}
+                className={l === p.lang
+                  ? 'min-h-[40px] rounded-lg bg-accent px-3 text-sm font-semibold text-white disabled:opacity-50'
+                  : `${ON_PAGE} min-h-[40px] font-semibold`}>
+                {PLAN_LANG_NAMES[l]}
+              </button>
+            ))}
+          </div>
+          {!kiosk && p.onSecondScreen && (
+            <button type="button" onClick={p.onSecondScreen} disabled={p.busy} className={ON_PAGE} data-plan-second-screen>
+              <QrCode size={15} /> {p.secondScreenOn ? t('plan.secondScreenOn') : t('plan.secondScreen')}
+            </button>
+          )}
+          {!kiosk && p.onKiosk && (
+            <button type="button" onClick={p.onKiosk} disabled={p.busy} className={ON_PAGE} data-plan-kiosk>
+              <Tablet size={15} /> {t('plan.handTablet')}
+            </button>
+          )}
+          {kiosk && (
+            <button type="button" onClick={() => setUnlocking(true)} className={`${ON_PAGE} min-h-[40px] font-semibold`} data-plan-doctor>
+              <UserRound size={15} /> {t('plan.kioskDoctor')}
+            </button>
+          )}
         </div>
-        {!kiosk && p.onSecondScreen && (
-          <button type="button" onClick={p.onSecondScreen} disabled={p.busy} className={ON_PAGE} data-plan-second-screen>
-            <QrCode size={15} /> {p.secondScreenOn ? t('plan.secondScreenOn') : t('plan.secondScreen')}
-          </button>
+        {p.error && <p role="alert" className="mx-4 mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-8">{p.error}</p>}
+        <main className="flex-1 px-4 pb-4 pt-3 sm:px-8">
+          <OptionsBody {...p} onChoose={p.onChoose ? choose : undefined} tweaks={kiosk ? undefined : p.tweaks} onFocus={setFocus} />
+        </main>
+        {!kiosk && p.onNext && (
+          <div className="sticky bottom-0 flex justify-end border-t border-page-rule bg-bg px-4 py-3 sm:px-8">
+            <button type="button" onClick={p.onNext} disabled={p.busy || !p.chosenId} title={p.chosenId ? undefined : t('plan.chooseFirst')}
+              className="btn-page-primary min-h-[48px] px-5 text-base disabled:opacity-50" data-plan-continue>
+              {t('plan.continueVisits')} <ArrowRight size={16} />
+            </button>
+          </div>
         )}
-        {!kiosk && p.onKiosk && (
-          <button type="button" onClick={p.onKiosk} disabled={p.busy} className={ON_PAGE} data-plan-kiosk>
-            <Tablet size={15} /> {t('plan.handTablet')}
-          </button>
-        )}
-        {kiosk && (
-          <button type="button" onClick={() => setUnlocking(true)} className={`${ON_PAGE} min-h-[40px] font-semibold`} data-plan-doctor>
-            <UserRound size={15} /> {t('plan.kioskDoctor')}
-          </button>
-        )}
+        {unlocking && <PinUnlockDialog planId={p.planId ?? null} why="kiosk" title={t('plan.kioskDoctor')}
+          onClose={() => setUnlocking(false)} onUnlocked={() => { setUnlocking(false); p.onUnlock?.() }} />}
       </div>
-      {p.error && <p role="alert" className="mx-4 mt-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-800 sm:mx-8">{p.error}</p>}
-      <main className="flex-1 px-4 pb-4 pt-3 sm:px-8">
-        <OptionsBody {...p} onChoose={p.onChoose ? choose : undefined} tweaks={kiosk ? undefined : p.tweaks} onFocus={setFocus} />
-      </main>
-      {!kiosk && p.onNext && (
-        <div className="sticky bottom-0 flex justify-end border-t border-page-rule bg-bg px-4 py-3 sm:px-8">
-          <button type="button" onClick={p.onNext} disabled={p.busy || !p.chosenId} title={p.chosenId ? undefined : t('plan.chooseFirst')}
-            className="btn-page-primary min-h-[48px] px-5 text-base disabled:opacity-50" data-plan-continue>
-            {t('plan.continueVisits')} <ArrowRight size={16} />
-          </button>
-        </div>
-      )}
-      {unlocking && <PinUnlockDialog planId={p.planId ?? null} why="kiosk" title={t('plan.kioskDoctor')}
-        onClose={() => setUnlocking(false)} onUnlocked={() => { setUnlocking(false); p.onUnlock?.() }} />}
-    </div>
+    </Layer>
   )
 }
 

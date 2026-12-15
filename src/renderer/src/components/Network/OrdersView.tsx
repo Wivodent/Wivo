@@ -50,6 +50,7 @@ import { UNKNOWN_WORK_TYPE } from '@shared/pricing/workTypes'
 import { isCaseOrder, orderImplants, orderItems } from '@shared/network/order'
 import { makingStage } from '../NewJobWizard/case/useCaseFlow'
 import { t, dateLocale } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 const SEE_KEYS: (keyof CanSee)[] = ['status', 'messages', 'files', 'prices']
 const seeLabel = (k: keyof CanSee): string =>
@@ -597,144 +598,146 @@ function OrderDialog({ order, client, canDecide, canWrite, job, counts, onClose 
   const onJob = isOwner || (!!user && !!job && (job.assigned_to === user.id || job.designed_by === user.id))
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="order-h" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card h-[100dvh] w-full max-w-4xl overflow-y-auto rounded-none p-4 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:p-6" onClick={e => e.stopPropagation()}>
-        <div className="mb-4 flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            {order.status === 'received' && !order.cancelled_at && (
-              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{t('orders.kickerNew')}</p>
-            )}
-            <h2 id="order-h" className="text-xl font-bold text-ink sm:text-2xl">{order.work_type}</h2>
-            <p className="text-base text-ink-muted">{clientName(client)} · {when(order.created_at)} · {statusText(order)}</p>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-11 w-11 rounded-xl text-ink-muted hover:bg-bg-sidebar"><X size={22} className="mx-auto" /></button>
-        </div>
-
-        <dl className="grid grid-cols-1 gap-3 text-base sm:grid-cols-2">
-          <Field label={t('orders.ref')} value={order.patient_ref} info={t('orders.refInfo')} />
-          <Field label={t('orders.teeth')} value={teethLabel(items.map(i => i.teeth).filter(Boolean).join(',')) || '—'} />
-          <Field label={t('orders.shade')} value={p?.shade || '—'} />
-          {/* Version 2 (sql/141): accepting makes the job with exactly these. */}
-          {p && orderImplants(p) && <Field label={t('orders.implants')} value={orderImplants(p).split(',').join(', ')} />}
-          {p?.version === 2 && p.abutment && (
-            <Field label={t('orders.abutment')} value={[p.abutment.all, ...Object.entries(p.abutment.teeth).map(([tooth, code]) => `${tooth}: ${code}`)].filter(Boolean).join('; ')} />
-          )}
-          <Field label={t('orders.due')} value={order.due ? format(new Date(order.due), 'd MMM yyyy', { locale: dateLocale }) : '—'} />
-          {optionNames.length > 0 && <Field label={t('orders.options')} value={optionNames.join(' · ')} />}
-          {p?.notes && <div className="sm:col-span-2"><Field label={t('orders.notes')} value={p.notes} /></div>}
-        </dl>
-
-        {/* A case order (v3, sql/158): the case on the mouth map, each item as the job will get it, with its price (the board NetworkInbox). */}
-        {isCaseOrder(p) && (
-          <div className="mt-4">
-            <CaseOrderView order={p} toothChart={toothChart} optionNames={it => optionLabelsOf(it.options)} prices={itemPrices} title={t('orders.caseItems')}
-              footer={order.status === 'received' && (discount || (priceOk && typedPrice != null)) ? (
-                <div className="space-y-1 border-t border-ink-faint/15 pt-2">
-                  {discount && <p className="flex justify-between text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>}
-                  {priceOk && typedPrice != null && <p className="flex justify-between text-base font-bold text-ink"><span>{quoteFlow ? t('orders.priceSentToApprove') : t('orders.priceSentOnAccept')}</span><span className="tabular-nums">{euros(typedPrice)}</span></p>}
-                </div>
-              ) : undefined} />
-          </div>
-        )}
-        {p && !isCaseOrder(p) && discount && order.status === 'received' && (
-          <p className="mt-3 flex justify-between rounded-xl bg-bg-sidebar px-3 py-2 text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>
-        )}
-
-        {/* sql/153: accepted before prices: the job has none. Its price, once. */}
-        {noPrice && canDecide && (
-          <div className="mt-5 space-y-2 rounded-xl border-2 border-amber-400/60 bg-amber-50 p-4">
-            <p className="text-base font-semibold text-amber-900">{t('orders.noPriceHelp')}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="block"><span className="label">{t('orders.priceLabel')}</span>
-                <input className="input h-12 w-40 text-base" inputMode="decimal" value={priceText} onChange={e => typePrice(e.target.value)} /></label>
-              <button type="button" disabled={setOrderPrice.isPending || !(typedPrice != null && typedPrice > 0)} className="btn-primary h-12 px-5 text-base"
-                onClick={() => run(async () => { await setOrderPrice.mutateAsync({ p_order: order.id, p_price: typedPrice! }); onClose() })}>
-                {t('orders.setPrice')}</button>
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="order-h" className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+        <div className="card h-[100dvh] w-full max-w-4xl overflow-y-auto rounded-none p-4 sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:p-6" onClick={e => e.stopPropagation()}>
+          <div className="mb-4 flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              {order.status === 'received' && !order.cancelled_at && (
+                <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{t('orders.kickerNew')}</p>
+              )}
+              <h2 id="order-h" className="text-xl font-bold text-ink sm:text-2xl">{order.work_type}</h2>
+              <p className="text-base text-ink-muted">{clientName(client)} · {when(order.created_at)} · {statusText(order)}</p>
             </div>
+            <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-11 w-11 rounded-xl text-ink-muted hover:bg-bg-sidebar"><X size={22} className="mx-auto" /></button>
           </div>
-        )}
 
-        {/* sql/145: Sent → Received, or a delivery problem until the clinic resolves it. */}
-        {order.status === 'accepted' && job && <div className="mt-5 empty:hidden"><JobDelivery job={job} orderId={order.id} /></div>}
-
-        {/* sql/144: the clinic rates the client's input (module ratings), once received (sql/145), and changes it later. */}
-        {order.status === 'accepted' && order.job_id && job && isReceived(job) && onJob && (
-          <div className="mt-5 rounded-xl border border-ink-faint/20 p-3"><RateClientRow orderId={order.id} jobId={order.job_id} /></div>
-        )}
-
-        {/* The conversation, its files and reviews (sql/143): the same component as on the job page. */}
-        <div className="mt-5">
-          <OrderThread orderId={order.id} clientName={clientName(client)} canWrite={canWrite} />
-        </div>
-
-        {order.status === 'rejected' && <p className="mt-5 rounded-xl bg-rose-50 p-3 text-base text-rose-700">{t('orders.rejectedBecause', { reason: order.reject_reason ?? '' })}</p>}
-        {/* sql/146: the job was deleted; restoring it takes the order back to where it was. */}
-        {order.cancelled_at && order.job_id && <CancelledOrder jobId={order.job_id} reason={order.cancel_reason ?? null} when={order.cancelled_at} />}
-
-        {order.status === 'received' && canDecide && (
-          <div className="mt-6 space-y-4 rounded-xl border-2 border-ink-faint/20 p-4">
-            {!rejecting ? (
-              <>
-                <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={priceOk} />
-                {/* The flow Accept gives the job (sql/163): from the work types' templates and their doers. The client never sees it. */}
-                {flowSteps && (
-                  <section className="space-y-2 rounded-xl border border-ink-faint/25 p-3" aria-label={t('orders.flowTitle')} data-accept-flow="">
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('orders.flowTitle')}</p>
-                    <CaseFlow items={flowItems} nodes={flowNodes} steps={flowSteps} onSteps={setEditedFlow}
-                      defaultPeople={key => [...(flowCtx.clinicDefaults[key] ?? [])]} />
-                    <p className="text-sm text-ink-soft">{t('orders.flowHelp')}</p>
-                  </section>
-                )}
-                {(counts?.files ?? 0) > 0 && <p className="text-sm text-ink-muted">{t('orders.clientFilesToJob', { n: counts!.files })}</p>}
-                <div>
-                  <span className="label flex items-center gap-1">{t('orders.template')} <InfoButton label={t('orders.template')} text={t('orders.templateInfo')} /></span>
-                  <select className="input h-12 text-base" value={template} onChange={e => setTemplate(e.target.value)}>
-                    <option value="">{t('orders.templateDefault')}</option>
-                    {templates.map(tpl => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
-                  </select>
-                </div>
-                <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-ink-faint/15 bg-bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-                  {quoteFlow ? (
-                    <button type="button" disabled={quote.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
-                      onClick={() => run(async () => {
-                        await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: sendFlow() })
-                        onClose()
-                      })}>
-                      <Send size={18} aria-hidden="true" /> {order.price_state === 'quoted' ? t('orders.sendNewPrice') : t('orders.sendPrice')}
-                    </button>
-                  ) : (
-                    <button type="button" disabled={accept.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
-                      onClick={() => run(async () => {
-                        await accept.mutateAsync({ p_order: order.id, p_template: template || null, p_price: typedPrice,
-                          p_flow: sendFlow(), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
-                        onClose()
-                      })}>
-                      <Check size={18} aria-hidden="true" /> {priceOk && typedPrice != null ? t('orders.acceptPrice', { price: euros(typedPrice) }) : t('orders.accept')}
-                    </button>
-                  )}
-                  <button type="button" className="btn-ghost h-12 px-5 text-base" onClick={() => setRejecting(true)}>
-                    <X size={18} aria-hidden="true" /> {t('orders.reject')}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <label className="label" htmlFor="reject-reason">{t('orders.rejectWhy')}</label>
-                <textarea id="reject-reason" className="input min-h-24 text-base" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
-                <div className="flex flex-wrap gap-3">
-                  <button type="button" disabled={!reason.trim() || reject.isPending} className="btn-primary h-12 bg-rose-600 px-6 text-base hover:bg-rose-700"
-                    onClick={() => run(async () => { await reject.mutateAsync({ p_order: order.id, p_reason: reason.trim() }); onClose() })}>
-                    {t('orders.rejectSend')}
-                  </button>
-                  <button type="button" className="btn-ghost h-12 px-5 text-base" onClick={() => setRejecting(false)}>{t('orders.back')}</button>
-                </div>
-              </>
+          <dl className="grid grid-cols-1 gap-3 text-base sm:grid-cols-2">
+            <Field label={t('orders.ref')} value={order.patient_ref} info={t('orders.refInfo')} />
+            <Field label={t('orders.teeth')} value={teethLabel(items.map(i => i.teeth).filter(Boolean).join(',')) || '—'} />
+            <Field label={t('orders.shade')} value={p?.shade || '—'} />
+            {/* Version 2 (sql/141): accepting makes the job with exactly these. */}
+            {p && orderImplants(p) && <Field label={t('orders.implants')} value={orderImplants(p).split(',').join(', ')} />}
+            {p?.version === 2 && p.abutment && (
+              <Field label={t('orders.abutment')} value={[p.abutment.all, ...Object.entries(p.abutment.teeth).map(([tooth, code]) => `${tooth}: ${code}`)].filter(Boolean).join('; ')} />
             )}
+            <Field label={t('orders.due')} value={order.due ? format(new Date(order.due), 'd MMM yyyy', { locale: dateLocale }) : '—'} />
+            {optionNames.length > 0 && <Field label={t('orders.options')} value={optionNames.join(' · ')} />}
+            {p?.notes && <div className="sm:col-span-2"><Field label={t('orders.notes')} value={p.notes} /></div>}
+          </dl>
+
+          {/* A case order (v3, sql/158): the case on the mouth map, each item as the job will get it, with its price (the board NetworkInbox). */}
+          {isCaseOrder(p) && (
+            <div className="mt-4">
+              <CaseOrderView order={p} toothChart={toothChart} optionNames={it => optionLabelsOf(it.options)} prices={itemPrices} title={t('orders.caseItems')}
+                footer={order.status === 'received' && (discount || (priceOk && typedPrice != null)) ? (
+                  <div className="space-y-1 border-t border-ink-faint/15 pt-2">
+                    {discount && <p className="flex justify-between text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>}
+                    {priceOk && typedPrice != null && <p className="flex justify-between text-base font-bold text-ink"><span>{quoteFlow ? t('orders.priceSentToApprove') : t('orders.priceSentOnAccept')}</span><span className="tabular-nums">{euros(typedPrice)}</span></p>}
+                  </div>
+                ) : undefined} />
+            </div>
+          )}
+          {p && !isCaseOrder(p) && discount && order.status === 'received' && (
+            <p className="mt-3 flex justify-between rounded-xl bg-bg-sidebar px-3 py-2 text-sm text-ink-soft"><span>{t('orders.clientDiscount', { pct: discount.pct })}</span><span className="tabular-nums">−{euros(discount.amount)}</span></p>
+          )}
+
+          {/* sql/153: accepted before prices: the job has none. Its price, once. */}
+          {noPrice && canDecide && (
+            <div className="mt-5 space-y-2 rounded-xl border-2 border-amber-400/60 bg-amber-50 p-4">
+              <p className="text-base font-semibold text-amber-900">{t('orders.noPriceHelp')}</p>
+              <div className="flex flex-wrap items-end gap-3">
+                <label className="block"><span className="label">{t('orders.priceLabel')}</span>
+                  <input className="input h-12 w-40 text-base" inputMode="decimal" value={priceText} onChange={e => typePrice(e.target.value)} /></label>
+                <button type="button" disabled={setOrderPrice.isPending || !(typedPrice != null && typedPrice > 0)} className="btn-primary h-12 px-5 text-base"
+                  onClick={() => run(async () => { await setOrderPrice.mutateAsync({ p_order: order.id, p_price: typedPrice! }); onClose() })}>
+                  {t('orders.setPrice')}</button>
+              </div>
+            </div>
+          )}
+
+          {/* sql/145: Sent → Received, or a delivery problem until the clinic resolves it. */}
+          {order.status === 'accepted' && job && <div className="mt-5 empty:hidden"><JobDelivery job={job} orderId={order.id} /></div>}
+
+          {/* sql/144: the clinic rates the client's input (module ratings), once received (sql/145), and changes it later. */}
+          {order.status === 'accepted' && order.job_id && job && isReceived(job) && onJob && (
+            <div className="mt-5 rounded-xl border border-ink-faint/20 p-3"><RateClientRow orderId={order.id} jobId={order.job_id} /></div>
+          )}
+
+          {/* The conversation, its files and reviews (sql/143): the same component as on the job page. */}
+          <div className="mt-5">
+            <OrderThread orderId={order.id} clientName={clientName(client)} canWrite={canWrite} />
           </div>
-        )}
-        {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
+
+          {order.status === 'rejected' && <p className="mt-5 rounded-xl bg-rose-50 p-3 text-base text-rose-700">{t('orders.rejectedBecause', { reason: order.reject_reason ?? '' })}</p>}
+          {/* sql/146: the job was deleted; restoring it takes the order back to where it was. */}
+          {order.cancelled_at && order.job_id && <CancelledOrder jobId={order.job_id} reason={order.cancel_reason ?? null} when={order.cancelled_at} />}
+
+          {order.status === 'received' && canDecide && (
+            <div className="mt-6 space-y-4 rounded-xl border-2 border-ink-faint/20 p-4">
+              {!rejecting ? (
+                <>
+                  <PriceField order={order} suggestion={suggestion} quoteFlow={quoteFlow} value={priceText} onChange={typePrice} valid={priceOk} />
+                  {/* The flow Accept gives the job (sql/163): from the work types' templates and their doers. The client never sees it. */}
+                  {flowSteps && (
+                    <section className="space-y-2 rounded-xl border border-ink-faint/25 p-3" aria-label={t('orders.flowTitle')} data-accept-flow="">
+                      <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{t('orders.flowTitle')}</p>
+                      <CaseFlow items={flowItems} nodes={flowNodes} steps={flowSteps} onSteps={setEditedFlow}
+                        defaultPeople={key => [...(flowCtx.clinicDefaults[key] ?? [])]} />
+                      <p className="text-sm text-ink-soft">{t('orders.flowHelp')}</p>
+                    </section>
+                  )}
+                  {(counts?.files ?? 0) > 0 && <p className="text-sm text-ink-muted">{t('orders.clientFilesToJob', { n: counts!.files })}</p>}
+                  <div>
+                    <span className="label flex items-center gap-1">{t('orders.template')} <InfoButton label={t('orders.template')} text={t('orders.templateInfo')} /></span>
+                    <select className="input h-12 text-base" value={template} onChange={e => setTemplate(e.target.value)}>
+                      <option value="">{t('orders.templateDefault')}</option>
+                      {templates.map(tpl => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-3 border-t border-ink-faint/15 bg-bg-card px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+                    {quoteFlow ? (
+                      <button type="button" disabled={quote.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
+                        onClick={() => run(async () => {
+                          await quote.mutateAsync({ p_order: order.id, p_price: typedPrice!, p_template: template || null, p_flow: sendFlow() })
+                          onClose()
+                        })}>
+                        <Send size={18} aria-hidden="true" /> {order.price_state === 'quoted' ? t('orders.sendNewPrice') : t('orders.sendPrice')}
+                      </button>
+                    ) : (
+                      <button type="button" disabled={accept.isPending || !priceOk} className="btn-primary h-12 px-6 text-base"
+                        onClick={() => run(async () => {
+                          await accept.mutateAsync({ p_order: order.id, p_template: template || null, p_price: typedPrice,
+                            p_flow: sendFlow(), p_item_prices: itemPricesFor(typedPrice, suggestion.items) })
+                          onClose()
+                        })}>
+                        <Check size={18} aria-hidden="true" /> {priceOk && typedPrice != null ? t('orders.acceptPrice', { price: euros(typedPrice) }) : t('orders.accept')}
+                      </button>
+                    )}
+                    <button type="button" className="btn-ghost h-12 px-5 text-base" onClick={() => setRejecting(true)}>
+                      <X size={18} aria-hidden="true" /> {t('orders.reject')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <label className="label" htmlFor="reject-reason">{t('orders.rejectWhy')}</label>
+                  <textarea id="reject-reason" className="input min-h-24 text-base" value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
+                  <div className="flex flex-wrap gap-3">
+                    <button type="button" disabled={!reason.trim() || reject.isPending} className="btn-primary h-12 bg-rose-600 px-6 text-base hover:bg-rose-700"
+                      onClick={() => run(async () => { await reject.mutateAsync({ p_order: order.id, p_reason: reason.trim() }); onClose() })}>
+                      {t('orders.rejectSend')}
+                    </button>
+                    <button type="button" className="btn-ghost h-12 px-5 text-base" onClick={() => setRejecting(false)}>{t('orders.back')}</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
+        </div>
       </div>
-    </div>
+    </Layer>
   )
 }
 

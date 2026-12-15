@@ -20,6 +20,7 @@ import { supabase } from '../lib/supabase'
 import { NOTE_VERSIONS, allReleaseNotes, notesVersionFor, notesUnseen, shortVersion, type Block } from '../lib/releaseNotes'
 import { RichText } from './ui/RichText'
 import { t, lang } from '@/lib/i18n'
+import { Layer } from './ui/Layer'
 
 /** The user-metadata field; the local cache is `<SEEN_KEY>:<user id>`. */
 const SEEN_KEY = 'wivo_notes_seen'
@@ -99,57 +100,59 @@ function WhatsNewDialog({ version, onClose }: { version: string; onClose: () => 
   return (
     // no-drag: the sidebar's window-drag strip would otherwise take clicks
     // meant for the backdrop above it.
-    <div
-      role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
-      onClick={onClose}
-      className="fixed inset-0 z-[80] flex items-stretch justify-center bg-black/40 sm:items-center sm:p-6 [-webkit-app-region:no-drag]"
-    >
+    <Layer>
       <div
-        onClick={e => e.stopPropagation()}
-        className="flex w-full flex-col bg-bg-card shadow-panel sm:max-h-[85vh] sm:max-w-2xl sm:rounded-2xl"
+        role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
+        onClick={onClose}
+        className="fixed inset-0 z-modal flex items-stretch justify-center bg-black/40 sm:items-center sm:p-6 [-webkit-app-region:no-drag]"
       >
-        <header
-          className="flex items-start gap-3 border-b border-ink-faint/15 px-5 pb-4 sm:px-7"
-          style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}
+        <div
+          onClick={e => e.stopPropagation()}
+          className="flex w-full flex-col bg-bg-card shadow-panel sm:max-h-[85vh] sm:max-w-2xl sm:rounded-2xl"
         >
-          <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
-            <Sparkles size={20} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-              {t('whatsNew.kicker', { version: shortVersion(version) })}
-            </p>
-            <h2 id="whats-new-title" className="text-xl font-bold text-ink">{notes.title}</h2>
+          <header
+            className="flex items-start gap-3 border-b border-ink-faint/15 px-5 pb-4 sm:px-7"
+            style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}
+          >
+            <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+              <Sparkles size={20} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
+                {t('whatsNew.kicker', { version: shortVersion(version) })}
+              </p>
+              <h2 id="whats-new-title" className="text-xl font-bold text-ink">{notes.title}</h2>
+            </div>
+            <button type="button" onClick={onClose} aria-label={t('whatsNew.close')} className="rounded-lg p-1.5 text-ink-muted hover:bg-bg-sidebar hover:text-ink">
+              <X size={18} aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+            {all.map((n, k) => (
+              <section
+                key={n.version}
+                aria-labelledby={`whats-new-v-${n.version}`}
+                className={`space-y-3 ${k > 0 ? 'mt-6 border-t border-ink-faint/15 pt-6' : ''}`}
+              >
+                <h3 id={`whats-new-v-${n.version}`} className="type-card text-ink">
+                  {t('whatsNew.versionHeading', { version: n.version })}
+                </h3>
+                {blocksOf(n.blocks, `${n.version}-`)}
+              </section>
+            ))}
           </div>
-          <button type="button" onClick={onClose} aria-label={t('whatsNew.close')} className="rounded-lg p-1.5 text-ink-muted hover:bg-bg-sidebar hover:text-ink">
-            <X size={18} aria-hidden="true" />
-          </button>
-        </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
-          {all.map((n, k) => (
-            <section
-              key={n.version}
-              aria-labelledby={`whats-new-v-${n.version}`}
-              className={`space-y-3 ${k > 0 ? 'mt-6 border-t border-ink-faint/15 pt-6' : ''}`}
-            >
-              <h3 id={`whats-new-v-${n.version}`} className="type-card text-ink">
-                {t('whatsNew.versionHeading', { version: n.version })}
-              </h3>
-              {blocksOf(n.blocks, `${n.version}-`)}
-            </section>
-          ))}
+          <footer
+            className="flex justify-end border-t border-ink-faint/15 px-5 pt-3 sm:px-7"
+            style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+          >
+            <button type="button" onClick={onClose} autoFocus className="btn-primary w-full justify-center sm:w-auto">
+              {t('whatsNew.gotIt')}
+            </button>
+          </footer>
         </div>
-
-        <footer
-          className="flex justify-end border-t border-ink-faint/15 px-5 pt-3 sm:px-7"
-          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-        >
-          <button type="button" onClick={onClose} autoFocus className="btn-primary w-full justify-center sm:w-auto">
-            {t('whatsNew.gotIt')}
-          </button>
-        </footer>
       </div>
-    </div>
+    </Layer>
   )
 }

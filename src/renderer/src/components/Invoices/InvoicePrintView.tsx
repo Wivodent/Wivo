@@ -21,6 +21,7 @@ import { t } from '@/lib/i18n'
 import { docLanguageFor } from '@shared/billing/countryInvoice'
 import { clinicCountry } from '../../lib/country'
 import { useSettings } from '../../stores/useSettings'
+import { Layer } from '../ui/Layer'
 
 /*
  * The document's language, not the interface's: the one kept on the invoice
@@ -52,163 +53,165 @@ export function InvoicePrintView({ invoice, clinic, onClose }: InvoicePrintViewP
   const { missing, totals, labels: L } = doc
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/50 overflow-y-auto print:bg-white print:static print:overflow-visible">
-      {/* Toolbar — screen only */}
-      <div className="sticky top-0 flex items-center gap-2 px-5 py-3 bg-bg-card border-b border-ink-faint/15 print:hidden">
-        <p className="text-sm font-bold text-ink">{t('invoices.invoice', { number: doc.number })}</p>
-        <div className="ml-auto flex items-center gap-2">
-          <button onClick={() => window.print()} className="btn-primary">
-            <Printer size={14} /> {t('invoices.printSavePDF')}
-          </button>
-          <button onClick={onClose} className="btn-ghost border border-ink-faint/25">
-            <X size={14} /> {t('invoices.close')}
-          </button>
-        </div>
-      </div>
-
-      {missing.length > 0 && (
-        <div className="mx-auto max-w-[210mm] mt-4 print:hidden">
-          <div className="flex items-start gap-2 text-xs rounded-xl border border-orange-200 bg-orange-50 text-orange-800 px-3 py-2">
-            <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />
-            <p>
-              {t('invoices.missingFromTheClinicDetails')} <strong>{missing.join(', ')}</strong>
-              {t('invoices.fillThemInUnderSettingsClinic')}
-            </p>
+    <Layer>
+      <div className="fixed inset-0 z-modal bg-black/50 overflow-y-auto print:bg-white print:static print:overflow-visible">
+        {/* Toolbar — screen only */}
+        <div className="sticky top-0 flex items-center gap-2 px-5 py-3 bg-bg-card border-b border-ink-faint/15 print:hidden">
+          <p className="text-sm font-bold text-ink">{t('invoices.invoice', { number: doc.number })}</p>
+          <div className="ml-auto flex items-center gap-2">
+            <button onClick={() => window.print()} className="btn-primary">
+              <Printer size={14} /> {t('invoices.printSavePDF')}
+            </button>
+            <button onClick={onClose} className="btn-ghost border border-ink-faint/25">
+              <X size={14} /> {t('invoices.close')}
+            </button>
           </div>
         </div>
-      )}
 
-      {/* ── The document ── */}
-      <div className="mx-auto my-4 bg-white text-[#111] w-[210mm] min-h-[297mm] p-[16mm] shadow-panel
-        print:shadow-none print:my-0 print:w-auto print:min-h-0 print:p-0">
+        {missing.length > 0 && (
+          <div className="mx-auto max-w-[210mm] mt-4 print:hidden">
+            <div className="flex items-start gap-2 text-xs rounded-xl border border-orange-200 bg-orange-50 text-orange-800 px-3 py-2">
+              <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />
+              <p>
+                {t('invoices.missingFromTheClinicDetails')} <strong>{missing.join(', ')}</strong>
+                {t('invoices.fillThemInUnderSettingsClinic')}
+              </p>
+            </div>
+          </div>
+        )}
 
-        <div className="flex justify-between items-start gap-8 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight mb-1">{L.invoice}</h1>
-            <p className="text-sm">
-              <span className="text-[#666]">{L.number} </span>
-              <strong className="tabular-nums">{doc.number}</strong>
-            </p>
-            <p className="text-sm">
-              <span className="text-[#666]">{L.date} </span>
-              <span className="tabular-nums">{doc.issueDate}</span>
-            </p>
-            {doc.hasDueDate && (
+        {/* ── The document ── */}
+        <div className="mx-auto my-4 bg-white text-[#111] w-[210mm] min-h-[297mm] p-[16mm] shadow-panel
+          print:shadow-none print:my-0 print:w-auto print:min-h-0 print:p-0">
+
+          <div className="flex justify-between items-start gap-8 mb-8">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight mb-1">{L.invoice}</h1>
               <p className="text-sm">
-                <span className="text-[#666]">{L.dueDate} </span>
-                <strong className="tabular-nums">{doc.dueDate}</strong>
+                <span className="text-[#666]">{L.number} </span>
+                <strong className="tabular-nums">{doc.number}</strong>
               </p>
-            )}
-            {doc.serviceDate && (
               <p className="text-sm">
-                <span className="text-[#666]">{L.serviceDate} </span>
-                <span className="tabular-nums">{doc.serviceDate}</span>
+                <span className="text-[#666]">{L.date} </span>
+                <span className="tabular-nums">{doc.issueDate}</span>
               </p>
-            )}
-            {/* Not issued yet: no number of the sequence (sql/149). */}
-            {doc.draft && !doc.cancelled && (
-              <p className="mt-1 inline-block text-xs font-bold uppercase tracking-wider text-amber-700 border border-amber-400 rounded px-1.5 py-0.5">
-                {L.draft}
-              </p>
-            )}
-            {doc.cancelled && (
-              <p className="mt-1 inline-block text-xs font-bold uppercase tracking-wider text-red-600 border border-red-400 rounded px-1.5 py-0.5">
-                {/* Not INVOICE_STATUS_LABEL: that label follows the UI language, the document does not. */}
-                {L.cancelled}
-              </p>
-            )}
-          </div>
-
-          <div className="text-right text-sm leading-relaxed">
-            <p className="font-bold text-base">{doc.seller.name}</p>
-            {doc.seller.lines.map((line, i) => (
-              // The street address reads as part of the name block; everything
-              // after it is registry detail and sits back.
-              <p key={i} className={i === 0 ? undefined : 'text-[#666]'}>{line}</p>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-8">
-          <p className="text-[11px] uppercase tracking-wider text-[#666] mb-1">{L.payer}</p>
-          <p className="text-base font-semibold">{doc.buyer.name}</p>
-          {doc.buyer.lines.map((line, i) => <p key={i} className="text-sm text-[#666]">{line}</p>)}
-        </div>
-
-        <table className="w-full text-sm mb-6">
-          <thead>
-            <tr className="border-b-2 border-[#111]">
-              <th className="text-left py-1.5 font-semibold">{L.description}</th>
-              <th className="text-right py-1.5 pl-3 font-semibold w-24 whitespace-nowrap">{L.quantity}</th>
-              <th className="text-right py-1.5 pl-3 font-semibold w-32 whitespace-nowrap">{L.unitPrice}</th>
-              <th className="text-right py-1.5 pl-3 font-semibold w-28 whitespace-nowrap">{L.amount}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {doc.lines.map((l, i) => (
-              <tr key={i} className="border-b border-[#ddd]">
-                <td className="py-1.5 pr-2">{l.description}</td>
-                <td className="py-1.5 text-right tabular-nums">{l.qtyText}</td>
-                <td className="py-1.5 text-right tabular-nums">{l.unitPriceText}</td>
-                <td className="py-1.5 text-right tabular-nums">{l.totalText}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="flex justify-end mb-8">
-          <table className="text-sm min-w-[280px]">
-            <tbody>
-              <tr>
-                <td className="py-1 pr-6 text-[#666]">{totals.netLabel}</td>
-                <td className="py-1 text-right tabular-nums">{totals.netText}</td>
-              </tr>
-              <tr>
-                <td className="py-1 pr-6 text-[#666]">{totals.vatLabel}</td>
-                <td className="py-1 text-right tabular-nums">{totals.vatText}</td>
-              </tr>
-              <tr className="border-t-2 border-[#111]">
-                <td className="py-1.5 pr-6 font-bold">{L.totalDue}</td>
-                <td className="py-1.5 text-right tabular-nums font-bold text-base">
-                  {totals.grossText}
-                </td>
-              </tr>
-              {totals.showPaid && (
-                <>
-                  <tr>
-                    <td className="py-1 pr-6 text-[#666]">{L.received}</td>
-                    <td className="py-1 text-right tabular-nums">{totals.paidText}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-1 pr-6 font-semibold">{L.outstanding}</td>
-                    <td className="py-1 text-right tabular-nums font-semibold">{totals.dueText}</td>
-                  </tr>
-                </>
+              {doc.hasDueDate && (
+                <p className="text-sm">
+                  <span className="text-[#666]">{L.dueDate} </span>
+                  <strong className="tabular-nums">{doc.dueDate}</strong>
+                </p>
               )}
+              {doc.serviceDate && (
+                <p className="text-sm">
+                  <span className="text-[#666]">{L.serviceDate} </span>
+                  <span className="tabular-nums">{doc.serviceDate}</span>
+                </p>
+              )}
+              {/* Not issued yet: no number of the sequence (sql/149). */}
+              {doc.draft && !doc.cancelled && (
+                <p className="mt-1 inline-block text-xs font-bold uppercase tracking-wider text-amber-700 border border-amber-400 rounded px-1.5 py-0.5">
+                  {L.draft}
+                </p>
+              )}
+              {doc.cancelled && (
+                <p className="mt-1 inline-block text-xs font-bold uppercase tracking-wider text-red-600 border border-red-400 rounded px-1.5 py-0.5">
+                  {/* Not INVOICE_STATUS_LABEL: that label follows the UI language, the document does not. */}
+                  {L.cancelled}
+                </p>
+              )}
+            </div>
+
+            <div className="text-right text-sm leading-relaxed">
+              <p className="font-bold text-base">{doc.seller.name}</p>
+              {doc.seller.lines.map((line, i) => (
+                // The street address reads as part of the name block; everything
+                // after it is registry detail and sits back.
+                <p key={i} className={i === 0 ? undefined : 'text-[#666]'}>{line}</p>
+              ))}
+            </div>
+          </div>
+
+          <div className="mb-8">
+            <p className="text-[11px] uppercase tracking-wider text-[#666] mb-1">{L.payer}</p>
+            <p className="text-base font-semibold">{doc.buyer.name}</p>
+            {doc.buyer.lines.map((line, i) => <p key={i} className="text-sm text-[#666]">{line}</p>)}
+          </div>
+
+          <table className="w-full text-sm mb-6">
+            <thead>
+              <tr className="border-b-2 border-[#111]">
+                <th className="text-left py-1.5 font-semibold">{L.description}</th>
+                <th className="text-right py-1.5 pl-3 font-semibold w-24 whitespace-nowrap">{L.quantity}</th>
+                <th className="text-right py-1.5 pl-3 font-semibold w-32 whitespace-nowrap">{L.unitPrice}</th>
+                <th className="text-right py-1.5 pl-3 font-semibold w-28 whitespace-nowrap">{L.amount}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {doc.lines.map((l, i) => (
+                <tr key={i} className="border-b border-[#ddd]">
+                  <td className="py-1.5 pr-2">{l.description}</td>
+                  <td className="py-1.5 text-right tabular-nums">{l.qtyText}</td>
+                  <td className="py-1.5 text-right tabular-nums">{l.unitPriceText}</td>
+                  <td className="py-1.5 text-right tabular-nums">{l.totalText}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
+
+          <div className="flex justify-end mb-8">
+            <table className="text-sm min-w-[280px]">
+              <tbody>
+                <tr>
+                  <td className="py-1 pr-6 text-[#666]">{totals.netLabel}</td>
+                  <td className="py-1 text-right tabular-nums">{totals.netText}</td>
+                </tr>
+                <tr>
+                  <td className="py-1 pr-6 text-[#666]">{totals.vatLabel}</td>
+                  <td className="py-1 text-right tabular-nums">{totals.vatText}</td>
+                </tr>
+                <tr className="border-t-2 border-[#111]">
+                  <td className="py-1.5 pr-6 font-bold">{L.totalDue}</td>
+                  <td className="py-1.5 text-right tabular-nums font-bold text-base">
+                    {totals.grossText}
+                  </td>
+                </tr>
+                {totals.showPaid && (
+                  <>
+                    <tr>
+                      <td className="py-1 pr-6 text-[#666]">{L.received}</td>
+                      <td className="py-1 text-right tabular-nums">{totals.paidText}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1 pr-6 font-semibold">{L.outstanding}</td>
+                      <td className="py-1 text-right tabular-nums font-semibold">{totals.dueText}</td>
+                    </tr>
+                  </>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* No VAT charged: the reason, as the law asks (sql/148). */}
+          {totals.vatExemptNote && (
+            <p className="text-sm mb-6 whitespace-pre-wrap">{totals.vatExemptNote}</p>
+          )}
+
+          {doc.payment && (
+            <div className="text-sm mb-6">
+              <p className="text-[11px] uppercase tracking-wider text-[#666] mb-1">{L.payment}</p>
+              {doc.payment.bankName && <p>{doc.payment.bankName}</p>}
+              {doc.payment.iban && <p className="tabular-nums">IBAN {doc.payment.iban}</p>}
+              <p className="text-[#666]">{L.reference(doc.payment.reference)}</p>
+            </div>
+          )}
+
+          {doc.note && (
+            <div className="text-sm border-t border-[#ddd] pt-3">
+              <p className="whitespace-pre-wrap">{doc.note}</p>
+            </div>
+          )}
         </div>
-
-        {/* No VAT charged: the reason, as the law asks (sql/148). */}
-        {totals.vatExemptNote && (
-          <p className="text-sm mb-6 whitespace-pre-wrap">{totals.vatExemptNote}</p>
-        )}
-
-        {doc.payment && (
-          <div className="text-sm mb-6">
-            <p className="text-[11px] uppercase tracking-wider text-[#666] mb-1">{L.payment}</p>
-            {doc.payment.bankName && <p>{doc.payment.bankName}</p>}
-            {doc.payment.iban && <p className="tabular-nums">IBAN {doc.payment.iban}</p>}
-            <p className="text-[#666]">{L.reference(doc.payment.reference)}</p>
-          </div>
-        )}
-
-        {doc.note && (
-          <div className="text-sm border-t border-[#ddd] pt-3">
-            <p className="whitespace-pre-wrap">{doc.note}</p>
-          </div>
-        )}
       </div>
-    </div>
+    </Layer>
   )
 }

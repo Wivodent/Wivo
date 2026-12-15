@@ -34,6 +34,7 @@ import {
 import { WivoIcon, type IconKey } from '@/components/icons/WivoIcon'
 import { pressOption, type OfferedOptions } from '../production/optionChoice'
 import { t } from '@/lib/i18n'
+import { Layer } from '../../ui/Layer'
 /** How many history lines the menu shows before "+ N more". */
 const HISTORY_SHOWN = 4
 
@@ -251,23 +252,25 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
   // ── A tooth without an item: what to make of it first (as before). ──
   if (!owner) {
     return (
-      <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
-        className="fixed z-[80] card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
-        <p className="px-3 pt-1 pb-1.5 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
-        {earlier}
-        {/* Missing first (2.4.2): the thing most often meant on a tooth with nothing on it yet. */}
-        {missingItem}
-        {divider}
-        {selecting}
-        {selecting && divider}
-        {makeList}
-        {sources.length > 0 && divider}
-        {copyFrom}
-        <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.clear(teeth))}>
-          {t('caseChart.clearTeeth')}
-        </button>
-        {wisdom}
-      </div>
+      <Layer>
+        <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
+          className="fixed z-modal card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
+          <p className="px-3 pt-1 pb-1.5 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
+          {earlier}
+          {/* Missing first (2.4.2): the thing most often meant on a tooth with nothing on it yet. */}
+          {missingItem}
+          {divider}
+          {selecting}
+          {selecting && divider}
+          {makeList}
+          {sources.length > 0 && divider}
+          {copyFrom}
+          <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.clear(teeth))}>
+            {t('caseChart.clearTeeth')}
+          </button>
+          {wisdom}
+        </div>
+      </Layer>
     )
   }
 
@@ -275,52 +278,54 @@ export function ToothMenu({ kase, tooth, teeth, selected = false, x, y, onClose,
   const options = actions.options?.of(owner) ?? []
   const takeOut = canTakeOut(kase, owner, own)
   return (
-    <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
-      className="fixed z-[80] card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
-      <p className="px-3 pt-1 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
-      <p className="px-3 pb-1.5 text-sm text-ink-soft break-words">{restorationLabel(owner.restoration ?? 'other')} · {teethLabel(teethOf(owner))}</p>
-      {earlier}
+    <Layer>
+      <div ref={ref} role="menu" aria-label={t('caseChart.menuFor', { teeth: teethLabel(teeth) })} onKeyDown={keyDown}
+        className="fixed z-modal card p-1.5 shadow-panel overflow-y-auto overscroll-contain" style={box}>
+        <p className="px-3 pt-1 text-sm font-semibold text-ink-muted">{t('caseChart.teethHeading', { teeth: teethLabel(teeth) })}</p>
+        <p className="px-3 pb-1.5 text-sm text-ink-soft break-words">{restorationLabel(owner.restoration ?? 'other')} · {teethLabel(teethOf(owner))}</p>
+        {earlier}
 
-      {single && toothToggles(owner, tooth).map(x => (
-        <button key={x.key} type="button" role="menuitemcheckbox" aria-checked={x.on} className={itemCls}
-          onClick={run(() => (x.key === 'implant' ? actions.toggleImplant(tooth) : actions.togglePontic(tooth)))}>
-          <WivoIcon name={x.key === 'implant' ? 'implant_crown' : 'pontic'} size={18} />
-          {x.key === 'implant' ? t('caseChart.implantHere') : t('icon.pontic')}
-          {tick(x.on)}
+        {single && toothToggles(owner, tooth).map(x => (
+          <button key={x.key} type="button" role="menuitemcheckbox" aria-checked={x.on} className={itemCls}
+            onClick={run(() => (x.key === 'implant' ? actions.toggleImplant(tooth) : actions.togglePontic(tooth)))}>
+            <WivoIcon name={x.key === 'implant' ? 'implant_crown' : 'pontic'} size={18} />
+            {x.key === 'implant' ? t('caseChart.implantHere') : t('icon.pontic')}
+            {tick(x.on)}
+          </button>
+        ))}
+        {missingItem}
+        {options.flatMap(({ group, chosen, options: list }) => list.map(o => (
+          <button key={`${group.key}:${o.id}`} type="button" role="menuitemcheckbox" aria-checked={chosen.includes(o.id)} className={itemCls}
+            onClick={run(() => {
+              const next = pressOption(owner.valikud, group, o.id)
+              actions.options!.set(owner.id, Object.keys(next).length ? next : undefined)
+            })}>
+            <span className="min-w-0 break-words">{o.nimi}</span>
+            {tick(chosen.includes(o.id))}
+          </button>
+        )))}
+        <button type="button" role="menuitem" className={itemCls} disabled={!takeOut}
+          title={takeOut ? undefined : t('caseChart.bridgeEndsOnly')}
+          onClick={run(() => (actions.removeFromItem ? actions.removeFromItem(owner.id, own) : actions.clear(own)))}>
+          {t('caseChart.removeFromItem')}
         </button>
-      ))}
-      {missingItem}
-      {options.flatMap(({ group, chosen, options: list }) => list.map(o => (
-        <button key={`${group.key}:${o.id}`} type="button" role="menuitemcheckbox" aria-checked={chosen.includes(o.id)} className={itemCls}
-          onClick={run(() => {
-            const next = pressOption(owner.valikud, group, o.id)
-            actions.options!.set(owner.id, Object.keys(next).length ? next : undefined)
-          })}>
-          <span className="min-w-0 break-words">{o.nimi}</span>
-          {tick(chosen.includes(o.id))}
+        {copyFrom}
+        {selecting && divider}
+        {selecting}
+
+        {divider}
+        <p className="px-3 pt-1 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t('caseChart.changeTo')}</p>
+        {makeList}
+
+        {divider}
+        <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.edit(owner.id))}>
+          {t('caseChart.editItem')}
         </button>
-      )))}
-      <button type="button" role="menuitem" className={itemCls} disabled={!takeOut}
-        title={takeOut ? undefined : t('caseChart.bridgeEndsOnly')}
-        onClick={run(() => (actions.removeFromItem ? actions.removeFromItem(owner.id, own) : actions.clear(own)))}>
-        {t('caseChart.removeFromItem')}
-      </button>
-      {copyFrom}
-      {selecting && divider}
-      {selecting}
-
-      {divider}
-      <p className="px-3 pt-1 pb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">{t('caseChart.changeTo')}</p>
-      {makeList}
-
-      {divider}
-      <button type="button" role="menuitem" className={itemCls} onClick={run(() => actions.edit(owner.id))}>
-        {t('caseChart.editItem')}
-      </button>
-      <button type="button" role="menuitem" className={`${itemCls} text-red-700`} onClick={run(() => actions.removeItem(owner.id))}>
-        {t('caseChart.removeItem')}
-      </button>
-      {wisdom}
-    </div>
+        <button type="button" role="menuitem" className={`${itemCls} text-red-700`} onClick={run(() => actions.removeItem(owner.id))}>
+          {t('caseChart.removeItem')}
+        </button>
+        {wisdom}
+      </div>
+    </Layer>
   )
 }

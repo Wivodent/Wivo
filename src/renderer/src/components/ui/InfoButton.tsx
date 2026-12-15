@@ -4,11 +4,12 @@
  *
  * Opens on click (not hover: a hover tooltip is gone before an older reader
  * has finished reading it), closes on a second click, Escape or a click
- * anywhere else. The text is in the page while open, so a screen reader reads
- * it in order.
+ * anywhere else. The bubble is drawn at the body's level (ui/Layer), so no
+ * card can cover it; the button names it (aria-controls) for a screen reader.
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
+import { Floating } from './Layer'
 
 export function InfoButton({ label, text, align = 'left' }: {
   /** What the button is about, for the screen reader: "Help: patient". */
@@ -18,21 +19,13 @@ export function InfoButton({ label, text, align = 'left' }: {
   align?: 'left' | 'right'
 }) {
   const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const id = useId()
 
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
-
   return (
-    <span ref={box} className="relative inline-flex">
+    <span className="relative inline-flex">
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-expanded={open}
@@ -44,17 +37,16 @@ export function InfoButton({ label, text, align = 'left' }: {
       >
         <Info size={16} aria-hidden="true" />
       </button>
-      {open && (
+      <Floating anchor={button} open={open} onClose={() => setOpen(false)} placement={align === 'right' ? 'bottom-end' : 'bottom-start'}
+        data="info-bubble" className="w-72 max-w-[80vw]">
         <span
           id={id}
           role="note"
-          className={`absolute top-10 z-30 w-72 max-w-[80vw] rounded-xl border border-ink-faint/25 bg-bg-card shadow-card p-3 text-sm leading-relaxed text-ink-soft font-normal normal-case tracking-normal whitespace-normal ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
+          className="block rounded-xl border border-ink-faint/25 bg-bg-card shadow-card p-3 text-sm leading-relaxed text-ink-soft font-normal normal-case tracking-normal whitespace-normal"
         >
           {text}
         </span>
-      )}
+      </Floating>
     </span>
   )
 }

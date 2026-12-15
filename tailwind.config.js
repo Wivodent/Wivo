@@ -3,6 +3,16 @@ export default {
   content: ['./src/renderer/src/**/*.{js,ts,jsx,tsx}', './src/renderer/index.html'],
   theme: {
     extend: {
+      // One layer scale (components/ui/Layer.tsx; the values in styles/index.css).
+      zIndex: {
+        page: 'var(--z-page)',
+        topbar: 'var(--z-topbar)',
+        peek: 'var(--z-peek)',
+        popover: 'var(--z-popover)',
+        modal: 'var(--z-modal)',
+        'modal-popover': 'var(--z-modal-popover)',
+        toast: 'var(--z-toast)',
+      },
       colors: {
         // Every token is `rgb(var(--x) / <alpha-value>)` so the opacity
         // modifiers used all over the app keep working while the theme swaps the

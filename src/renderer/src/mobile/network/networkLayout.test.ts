@@ -58,7 +58,7 @@ describe('the screens', () => {
 
   it("New order's Back / Next bar is pinned to the bottom of the screen, with room left for it", () => {
     const order = fn('NewOrder')
-    expect(order).toMatch(/data-order-bar className="fixed inset-x-0 bottom-0 z-40 [^"]*bg-bg-card"/)
+    expect(order).toMatch(/data-order-bar className="fixed inset-x-0 bottom-0 z-topbar [^"]*bg-bg-card"/)
     expect(order).toContain('<div aria-hidden="true" className="h-20" />')
     expect(order).not.toMatch(/sticky bottom-0/)
   })

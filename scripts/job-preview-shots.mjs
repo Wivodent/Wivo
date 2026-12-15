@@ -127,6 +127,21 @@ const SHOTS = [
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) { await new Promise(r => setTimeout(r, 300)); return true } }
       return false` },
   { name: 'peek-wide-glass-1440', query: '?page=board&theme=glass', steps: [], size: [1440, 900], js: TOP },
+  // Everything that floats is drawn at the body's level, over every card (Kevin 2026-12-15, ui/Layer).
+  ...['glass', 'wivo', 'contrast'].map(theme => ({ name: `layer-bell-${theme}-1440`, query: `?page=overview&theme=${theme}`, steps: [], size: [1440, 900],
+    js: `${TOP.replace('return true', '')}; document.querySelector('[data-notification-bell]').click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-notifications]')` })),
+  ...['glass', 'contrast'].map(theme => ({ name: `layer-account-${theme}-1440`, query: `?page=board&theme=${theme}`, steps: [], size: [1440, 900],
+    js: `document.querySelector('[data-sidebar-keep]').click(); await new Promise(r => setTimeout(r, 400));
+      document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      await new Promise(r => setTimeout(r, 700));
+      document.querySelector('[data-account-block] button').click(); await new Promise(r => setTimeout(r, 300));
+      return !!document.querySelector('[data-account-menu]')` })),
+  { name: 'layer-done-view-glass-1440', query: '?page=board&mode=done&theme=glass', steps: [], size: [1440, 900],
+    js: `${TOP.replace('return true', '')}; document.querySelector('[data-done-view-button]')?.click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-done-view-menu]')` },
+  { name: 'layer-calendar-filter-glass-1440', query: '?page=calendar&cal=combined&theme=glass', steps: [], size: [1440, 900],
+    js: `${TOP.replace('return true', '')}; const fb = document.querySelector('[data-calendar-filter-button]'); fb?.click(); await new Promise(r => setTimeout(r, 300));
+
+      document.querySelector('[data-calendar-filter] button[aria-haspopup]')?.click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-filter-menu]')` },
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.
@@ -372,6 +387,15 @@ try {
   }
 } finally {
   ws?.close()
+  // The browser closes itself, its helper processes too: killing the process it was started as
+  // left Edge running (it hands over to another process).
+  try {
+    const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json()
+    const b = new WebSocket(webSocketDebuggerUrl)
+    await new Promise(r => { b.onopen = r; b.onerror = r })
+    b.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
+    await new Promise(r => { b.onclose = r; setTimeout(r, 5000) })
+  } catch { /* it never started */ }
   proc.kill()
   await server.close()
 }

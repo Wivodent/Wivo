@@ -15,6 +15,7 @@ import { MIN_PASSWORD } from '../../lib/authConfirm'
 import { normaliseUsername } from '@shared/auth/loginAddress'
 import { t, lang } from '@/lib/i18n'
 import { useHoldRestart } from '../../lib/restartGuard'
+import { Layer } from '../ui/Layer'
 
 /** Each language named in itself, as in Settings. */
 const LANGUAGES: { key: Language; label: string }[] = [
@@ -81,9 +82,9 @@ export function AddMemberDialog({ onClose, onCreated }: { onClose: () => void; o
   }
 
   return (
-    <>
-      <div className="fixed inset-0 bg-black/20 z-40" onClick={close} />
-      <div className="fixed inset-0 flex items-center justify-center z-50 p-4" onClick={close}>
+    <Layer>
+      <div className="fixed inset-0 bg-black/20 z-modal" onClick={close} />
+      <div className="fixed inset-0 flex items-center justify-center z-modal p-4" onClick={close}>
         <div className="bg-bg-card rounded-2xl shadow-panel p-6 w-full max-w-sm space-y-4" onClick={e => e.stopPropagation()}>
           {result ? <Done result={result} onClose={onClose} /> : (
             <>
@@ -167,7 +168,7 @@ export function AddMemberDialog({ onClose, onCreated }: { onClose: () => void; o
           )}
         </div>
       </div>
-    </>
+    </Layer>
   )
 }
 

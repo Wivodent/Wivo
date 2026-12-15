@@ -24,6 +24,7 @@ import { flowRowsOf } from '../../lib/jobFlow'
 import { readyToSend } from '@shared/workflow/flow'
 import { describeError } from '../Patients/errors'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 /** The order a job came from, if any: its tracking line goes there. */
 export function useOrderOfJob(jobId: string, known?: string) {
@@ -90,27 +91,29 @@ function MarkSentDialog({ jobId, orderId, onClose }: { jobId: string; orderId?: 
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="mark-sent-h" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="card w-full max-w-md space-y-4 p-5" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start gap-3">
-          <h2 id="mark-sent-h" className="flex-1 type-card text-ink">{t('orders.markSentTitle')}</h2>
-          <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
-        </div>
-        <p className="text-sm text-ink-muted">{order ? t('orders.markSentTextOrder') : t('orders.markSentText')}</p>
-        <label className="block"><span className="label">{t('orders.courier')}</span>
-          <input className="input h-11 text-base" maxLength={80} value={courier} onChange={e => setCourier(e.target.value)} /></label>
-        <label className="block"><span className="label">{t('orders.trackingNumber')}</span>
-          <input className="input h-11 text-base" maxLength={80} value={tracking} onChange={e => setTracking(e.target.value)} /></label>
-        <label className="block"><span className="label">{t('orders.sentNote')}</span>
-          <textarea className="input min-h-20 text-base" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
-        {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost h-11 px-4 text-sm">{t('confirm.cancel')}</button>
-          <button type="button" onClick={() => void send()} disabled={busy} className="btn-primary h-11 px-5 text-sm">
-            <Truck size={16} aria-hidden="true" /> {t('orders.markSent')}
-          </button>
+    <Layer>
+      <div role="dialog" aria-modal="true" aria-labelledby="mark-sent-h" className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+        <div className="card w-full max-w-md space-y-4 p-5" onClick={e => e.stopPropagation()}>
+          <div className="flex items-start gap-3">
+            <h2 id="mark-sent-h" className="flex-1 type-card text-ink">{t('orders.markSentTitle')}</h2>
+            <button type="button" onClick={onClose} aria-label={t('orders.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
+          </div>
+          <p className="text-sm text-ink-muted">{order ? t('orders.markSentTextOrder') : t('orders.markSentText')}</p>
+          <label className="block"><span className="label">{t('orders.courier')}</span>
+            <input className="input h-11 text-base" maxLength={80} value={courier} onChange={e => setCourier(e.target.value)} /></label>
+          <label className="block"><span className="label">{t('orders.trackingNumber')}</span>
+            <input className="input h-11 text-base" maxLength={80} value={tracking} onChange={e => setTracking(e.target.value)} /></label>
+          <label className="block"><span className="label">{t('orders.sentNote')}</span>
+            <textarea className="input min-h-20 text-base" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
+          {error && <p className="text-sm text-rose-600" role="alert">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="btn-ghost h-11 px-4 text-sm">{t('confirm.cancel')}</button>
+            <button type="button" onClick={() => void send()} disabled={busy} className="btn-primary h-11 px-5 text-sm">
+              <Truck size={16} aria-hidden="true" /> {t('orders.markSent')}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Layer>
   )
 }

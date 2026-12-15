@@ -20,6 +20,7 @@ import { useDeleteInvoice, useCancelInvoice, useCreateCreditNote } from '../../h
 import { invoiceNumberText, type InvoiceFull } from '../../types/invoice'
 import { describeError } from '../Patients/errors'
 import { t, dateLocale } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 export function InvoiceLifecycle({ invoice, all, canWrite, onDeleted, onOpen }: {
   invoice: InvoiceFull
@@ -91,36 +92,38 @@ export function InvoiceLifecycle({ invoice, all, canWrite, onDeleted, onOpen }: 
       )}
 
       {asking && (
-        <div role="dialog" aria-modal="true" aria-labelledby="invoice-lifecycle-h" className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={() => !busy && setAsking(null)}>
-          <div className="card w-full max-w-md space-y-3 p-5" onClick={e => e.stopPropagation()}>
-            <div className="flex items-start gap-3">
-              <h2 id="invoice-lifecycle-h" className="flex-1 type-card text-ink">
-                {asking === 'delete' ? t('invoices.deleteDraftAsk') : asking === 'cancel'
-                  ? t('invoices.cancelInvoiceAsk', { number: invoiceNumberText(invoice.number, draftWord) })
-                  : t('invoices.creditNoteAsk', { number: invoiceNumberText(invoice.number, draftWord) })}
-              </h2>
-              <button type="button" disabled={busy} onClick={() => setAsking(null)} aria-label={t('invoices.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
-            </div>
-            <p className="text-sm text-ink-muted">
-              {asking === 'delete' ? t('invoices.deleteDraftText') : asking === 'cancel' ? t('invoices.cancelInvoiceText') : t('invoices.creditNoteText')}
-            </p>
-            {asking !== 'delete' && (
-              <label className="block"><span className="label">{t('invoices.reasonRequired')}</span>
-                <textarea className="input min-h-16 text-sm" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} /></label>
-            )}
-            {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5" role="alert">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" disabled={busy} onClick={() => setAsking(null)} className="btn-ghost border border-ink-faint/25">{t('invoices.cancel')}</button>
-              <button type="button" disabled={busy || (asking !== 'delete' && !reason.trim())} onClick={() => void confirm()}
-                className={`btn-primary disabled:opacity-50 ${asking === 'credit' ? '' : 'bg-red-600 hover:bg-red-700'}`}>
-                {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                {busy
-                  ? (asking === 'delete' ? t('invoices.deleting') : t('invoices.working'))
-                  : asking === 'delete' ? t('invoices.deleteDraft') : asking === 'cancel' ? t('invoices.cancelInvoice') : t('invoices.createCreditNote')}
-              </button>
+        <Layer>
+          <div role="dialog" aria-modal="true" aria-labelledby="invoice-lifecycle-h" className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={() => !busy && setAsking(null)}>
+            <div className="card w-full max-w-md space-y-3 p-5" onClick={e => e.stopPropagation()}>
+              <div className="flex items-start gap-3">
+                <h2 id="invoice-lifecycle-h" className="flex-1 type-card text-ink">
+                  {asking === 'delete' ? t('invoices.deleteDraftAsk') : asking === 'cancel'
+                    ? t('invoices.cancelInvoiceAsk', { number: invoiceNumberText(invoice.number, draftWord) })
+                    : t('invoices.creditNoteAsk', { number: invoiceNumberText(invoice.number, draftWord) })}
+                </h2>
+                <button type="button" disabled={busy} onClick={() => setAsking(null)} aria-label={t('invoices.close')} className="h-9 w-9 rounded-lg text-ink-muted hover:bg-bg-sidebar"><X size={18} className="mx-auto" /></button>
+              </div>
+              <p className="text-sm text-ink-muted">
+                {asking === 'delete' ? t('invoices.deleteDraftText') : asking === 'cancel' ? t('invoices.cancelInvoiceText') : t('invoices.creditNoteText')}
+              </p>
+              {asking !== 'delete' && (
+                <label className="block"><span className="label">{t('invoices.reasonRequired')}</span>
+                  <textarea className="input min-h-16 text-sm" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} disabled={busy} /></label>
+              )}
+              {error && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5" role="alert">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={busy} onClick={() => setAsking(null)} className="btn-ghost border border-ink-faint/25">{t('invoices.cancel')}</button>
+                <button type="button" disabled={busy || (asking !== 'delete' && !reason.trim())} onClick={() => void confirm()}
+                  className={`btn-primary disabled:opacity-50 ${asking === 'credit' ? '' : 'bg-red-600 hover:bg-red-700'}`}>
+                  {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                  {busy
+                    ? (asking === 'delete' ? t('invoices.deleting') : t('invoices.working'))
+                    : asking === 'delete' ? t('invoices.deleteDraft') : asking === 'cancel' ? t('invoices.cancelInvoice') : t('invoices.createCreditNote')}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </Layer>
       )}
     </section>
   )

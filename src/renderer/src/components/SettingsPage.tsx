@@ -54,6 +54,7 @@ import { AutoInvoiceSection } from './Settings/AutoInvoiceSection'
 import { InvoiceMailTemplateSection } from './Settings/InvoiceMailTemplateSection'
 import { DraftNumberInput, DraftTextInput } from './ui/DraftInput'
 import { InfoButton } from './ui/InfoButton'
+import { Floating } from './ui/Layer'
 import { SectionCard } from './ui/SectionCard'
 import { CaseSetupSection, MaterialsListCard, MachinesListCard, WorkflowsCard } from './Settings/CaseSetupSection'
 import { WivoIcon, ICON_KEYS, STEP_ICON_KEYS, iconName, stageIconOf } from './icons/WivoIcon'
@@ -271,6 +272,8 @@ function StageRow({
   const [draft, setDraft] = useState(stage.label)
   const [picking, setPicking] = useState(false)
   const [pickingIcon, setPickingIcon] = useState(false)
+  const swatch = useRef<HTMLButtonElement>(null)
+  const iconButton = useRef<HTMLButtonElement>(null)
   const icon = stageIconOf(stage)
 
   const commit = () => {
@@ -283,19 +286,16 @@ function StageRow({
     <div className="relative flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-bg-sidebar group">
       {/* Colour swatch doubles as the picker trigger */}
       <button
+        ref={swatch}
         type="button"
+        aria-expanded={picking}
         onClick={() => setPicking(v => !v)}
         title={t('settingsPage.changeColour')}
         className="w-3.5 h-3.5 rounded-full flex-shrink-0 ring-1 ring-inset ring-black/10 hover:scale-110 transition-transform"
         style={{ backgroundColor: stage.hex }}
       />
 
-      {picking && (
-        <>
-          {/* Click-away layer — cheaper than a document listener for a popover
-              that only exists while open */}
-          <span className="fixed inset-0 z-10" onClick={() => setPicking(false)} />
-          <div className="absolute left-0 top-7 z-20 card p-2 w-[188px] space-y-2">
+      <Floating anchor={swatch} open={picking} onClose={() => setPicking(false)} data="colour-picker" className="card p-2 w-[188px] space-y-2">
             <div className="grid grid-cols-6 gap-1.5">
               {STAGE_PALETTE.map(hex => (
                 <button
@@ -319,12 +319,11 @@ function StageRow({
               />
               {t('settingsPage.customColour')}
             </label>
-          </div>
-        </>
-      )}
+      </Floating>
 
       {/* The step's icon (components/icons): chosen, or the closest by its name. */}
       <button
+        ref={iconButton}
         type="button"
         onClick={() => setPickingIcon(v => !v)}
         aria-label={t('stageIcon.forStage', { stage: stage.label })}
@@ -335,12 +334,8 @@ function StageRow({
         {icon ? <WivoIcon name={icon} size={18} /> : <span className="w-3 h-px bg-ink-faint" />}
       </button>
 
-      {pickingIcon && (
-        <>
-          <span className="fixed inset-0 z-10" onClick={() => setPickingIcon(false)} />
-          <div role="dialog" aria-label={t('stageIcon.forStage', { stage: stage.label })}
-            className="absolute left-6 top-9 z-20 card p-2 w-[272px] space-y-2"
-            onKeyDown={e => { if (e.key === 'Escape') setPickingIcon(false) }}>
+      <Floating anchor={iconButton} open={pickingIcon} onClose={() => setPickingIcon(false)} role="dialog"
+        label={t('stageIcon.forStage', { stage: stage.label })} data="icon-picker" className="card p-2 w-[272px] space-y-2">
             <div className="grid grid-cols-8 gap-1">
               {[...STEP_ICON_KEYS, ...ICON_KEYS.filter(k => !STEP_ICON_KEYS.includes(k))].map(k => (
                 <button
@@ -366,9 +361,7 @@ function StageRow({
                 {t('stageIcon.none')}
               </button>
             </div>
-          </div>
-        </>
-      )}
+      </Floating>
 
       {editing ? (
         <input
@@ -444,6 +437,7 @@ function WorkTypeRow({
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(type.nimi)
   const [picking, setPicking] = useState(false)
+  const swatch = useRef<HTMLButtonElement>(null)
 
   const commit = () => {
     if (draft.trim() && draft.trim() !== type.nimi) onRename(draft.trim())
@@ -454,17 +448,16 @@ function WorkTypeRow({
   return (
     <div className="relative flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-bg-sidebar group">
       <button
+        ref={swatch}
         type="button"
+        aria-expanded={picking}
         onClick={() => setPicking(v => !v)}
         title={t('settingsPage.changeColour')}
         className="w-3.5 h-3.5 rounded-full flex-shrink-0 ring-1 ring-inset ring-black/10 hover:scale-110 transition-transform"
         style={{ backgroundColor: type.hex }}
       />
 
-      {picking && (
-        <>
-          <span className="fixed inset-0 z-10" onClick={() => setPicking(false)} />
-          <div className="absolute left-0 top-7 z-20 card p-2 w-[188px] space-y-2">
+      <Floating anchor={swatch} open={picking} onClose={() => setPicking(false)} data="colour-picker" className="card p-2 w-[188px] space-y-2">
             <div className="grid grid-cols-6 gap-1.5">
               {WORK_TYPE_PALETTE.map(hex => (
                 <button
@@ -488,9 +481,7 @@ function WorkTypeRow({
               />
               {t('settingsPage.customColour')}
             </label>
-          </div>
-        </>
-      )}
+      </Floating>
 
       {editing ? (
         <input

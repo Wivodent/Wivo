@@ -13,6 +13,7 @@ import { recentErrors } from '../lib/errorLog'
 import { describeError } from './Patients/errors'
 import { bugReportPayload, type BugReportPayload } from '../lib/bugReport'
 import { t } from '@/lib/i18n'
+import { Layer } from './ui/Layer'
 
 export function BugReportButton({ screen, version, compact, tone = 'nav' }: {
   screen: string
@@ -75,65 +76,67 @@ function BugReportDialog({ screen, version, onClose }: { screen: string; version
   }
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/30 flex items-center justify-center p-6" role="dialog" aria-modal="true">
-      <div className="w-full max-w-lg bg-bg-card rounded-2xl shadow-panel p-5 space-y-3 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-semibold text-ink">{review && !sent ? t('bugReport.reviewTitle') : t('bugReport.reportABug')}</h2>
-          <button type="button" onClick={onClose} aria-label={t('bugReport.close')} className="ml-auto text-ink-muted hover:text-ink"><X size={16} /></button>
+    <Layer>
+      <div className="fixed inset-0 z-modal bg-black/30 flex items-center justify-center p-6" role="dialog" aria-modal="true">
+        <div className="w-full max-w-lg bg-bg-card rounded-2xl shadow-panel p-5 space-y-3 max-h-[90vh] overflow-y-auto">
+          <div className="flex items-center gap-2">
+            <h2 className="text-base font-semibold text-ink">{review && !sent ? t('bugReport.reviewTitle') : t('bugReport.reportABug')}</h2>
+            <button type="button" onClick={onClose} aria-label={t('bugReport.close')} className="ml-auto text-ink-muted hover:text-ink"><X size={16} /></button>
+          </div>
+          {sent ? (
+            <p className="text-sm text-emerald-600">{t('bugReport.thanks')}</p>
+          ) : review ? (
+            <>
+              <p className="text-xs text-ink-muted">{t('bugReport.reviewScrubbed')}</p>
+              <dl className="text-xs space-y-2">
+                <ReviewRow label={t('bugReport.fieldMessage')}>
+                  <pre className="whitespace-pre-wrap break-words font-sans text-ink bg-bg-sidebar rounded-lg p-2">{review.p_message}</pre>
+                </ReviewRow>
+                <ReviewRow label={t('bugReport.fieldVersion')}>{review.p_app_version || '—'}</ReviewRow>
+                <ReviewRow label={t('bugReport.fieldScreen')}>{review.p_screen}</ReviewRow>
+                <ReviewRow label={t('bugReport.fieldOrganisation')}>{t('bugReport.yourOrganisation')}</ReviewRow>
+                <ReviewRow label={t('bugReport.fieldScreenshot')}>{shot ? shot.name : t('bugReport.none')}</ReviewRow>
+                <ReviewRow label={t('bugReport.fieldErrors', { count: review.p_recent_errors.length })}>
+                  {review.p_recent_errors.length === 0 ? t('bugReport.none') : (
+                    <pre className="whitespace-pre-wrap break-words text-[11px] text-ink-muted bg-bg-sidebar rounded-lg p-2 max-h-48 overflow-y-auto">
+                      {review.p_recent_errors.map(e => [`${e.at} ${e.message}`, e.stack].filter(Boolean).join('\n')).join('\n\n')}
+                    </pre>
+                  )}
+                </ReviewRow>
+              </dl>
+              {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setReview(null)} disabled={busy} className="btn-ghost text-sm">{t('bugReport.back')}</button>
+                <button type="button" onClick={send} disabled={busy} className="btn-primary text-sm disabled:opacity-50">
+                  {t('bugReport.send')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <textarea value={message} onChange={e => setMessage(e.target.value)} rows={5} autoFocus
+                placeholder={t('bugReport.whatHappened')} aria-label={t('bugReport.whatHappened')} className="input w-full resize-y" />
+              <p className="text-xs font-medium text-amber-700">{t('bugReport.noPatientNames')}</p>
+              <label className="block text-sm text-ink">
+                {t('bugReport.attachScreenshot')}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="block mt-1 text-xs"
+                  onChange={e => setShot(e.target.files?.[0] ?? null)} />
+                <span className="block text-xs text-ink-muted">{t('bugReport.screenshotWarning')}</span>
+              </label>
+              <p className="text-xs text-ink-muted">
+                {t('bugReport.whatIsSent', { version: version ?? '—', screen, errors: errors.length })}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={onClose} className="btn-ghost text-sm">{t('bugReport.cancel')}</button>
+                <button type="button" onClick={check} disabled={!message.trim()} className="btn-primary text-sm disabled:opacity-50">
+                  {t('bugReport.review')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
-        {sent ? (
-          <p className="text-sm text-emerald-600">{t('bugReport.thanks')}</p>
-        ) : review ? (
-          <>
-            <p className="text-xs text-ink-muted">{t('bugReport.reviewScrubbed')}</p>
-            <dl className="text-xs space-y-2">
-              <ReviewRow label={t('bugReport.fieldMessage')}>
-                <pre className="whitespace-pre-wrap break-words font-sans text-ink bg-bg-sidebar rounded-lg p-2">{review.p_message}</pre>
-              </ReviewRow>
-              <ReviewRow label={t('bugReport.fieldVersion')}>{review.p_app_version || '—'}</ReviewRow>
-              <ReviewRow label={t('bugReport.fieldScreen')}>{review.p_screen}</ReviewRow>
-              <ReviewRow label={t('bugReport.fieldOrganisation')}>{t('bugReport.yourOrganisation')}</ReviewRow>
-              <ReviewRow label={t('bugReport.fieldScreenshot')}>{shot ? shot.name : t('bugReport.none')}</ReviewRow>
-              <ReviewRow label={t('bugReport.fieldErrors', { count: review.p_recent_errors.length })}>
-                {review.p_recent_errors.length === 0 ? t('bugReport.none') : (
-                  <pre className="whitespace-pre-wrap break-words text-[11px] text-ink-muted bg-bg-sidebar rounded-lg p-2 max-h-48 overflow-y-auto">
-                    {review.p_recent_errors.map(e => [`${e.at} ${e.message}`, e.stack].filter(Boolean).join('\n')).join('\n\n')}
-                  </pre>
-                )}
-              </ReviewRow>
-            </dl>
-            {error && <p role="alert" className="text-sm text-rose-500">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReview(null)} disabled={busy} className="btn-ghost text-sm">{t('bugReport.back')}</button>
-              <button type="button" onClick={send} disabled={busy} className="btn-primary text-sm disabled:opacity-50">
-                {t('bugReport.send')}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <textarea value={message} onChange={e => setMessage(e.target.value)} rows={5} autoFocus
-              placeholder={t('bugReport.whatHappened')} aria-label={t('bugReport.whatHappened')} className="input w-full resize-y" />
-            <p className="text-xs font-medium text-amber-700">{t('bugReport.noPatientNames')}</p>
-            <label className="block text-sm text-ink">
-              {t('bugReport.attachScreenshot')}
-              <input type="file" accept="image/png,image/jpeg,image/webp" className="block mt-1 text-xs"
-                onChange={e => setShot(e.target.files?.[0] ?? null)} />
-              <span className="block text-xs text-ink-muted">{t('bugReport.screenshotWarning')}</span>
-            </label>
-            <p className="text-xs text-ink-muted">
-              {t('bugReport.whatIsSent', { version: version ?? '—', screen, errors: errors.length })}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="btn-ghost text-sm">{t('bugReport.cancel')}</button>
-              <button type="button" onClick={check} disabled={!message.trim()} className="btn-primary text-sm disabled:opacity-50">
-                {t('bugReport.review')}
-              </button>
-            </div>
-          </>
-        )}
       </div>
-    </div>
+    </Layer>
   )
 }
 

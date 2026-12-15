@@ -25,6 +25,7 @@ import { toLocalInput, fromLocalInput } from '@/lib/dates'
 import { t } from '@/lib/i18n'
 import { itemsLine, doerLine, type FlowItemInfo, type FlowLabels } from './FlowGraph'
 import { stepDueDate } from './StepDue'
+import { Layer } from '../ui/Layer'
 
 /** What the editor knows of the step's due date. */
 export interface NodeDueInfo {
@@ -126,84 +127,86 @@ export function FlowNodeEditor({
   const apply = (next: FlowSteps) => { onChange(next); onClose() }
 
   return (
-    <div ref={ref} role="dialog" aria-modal="false" aria-labelledby={titleId}
-      className="fixed z-[80] card p-4 shadow-panel flex flex-col gap-3 max-h-[80vh] overflow-y-auto" style={{ left, top, width: W }}
-      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 id={titleId} className="text-base font-bold text-ink">{stage.label}</h3>
-          <p className="text-sm text-ink-muted truncate">{itemsLine(node, items)}</p>
-        </div>
-        <button type="button" onClick={onClose} aria-label={t('flow.close')} className={`min-h-[32px] px-1.5 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}>
-          <X size={18} />
-        </button>
-      </div>
-
-      {locked ? (
-        <p className="text-sm text-ink-soft">{t('flow.doneLocked')}</p>
-      ) : due?.only ? (
-        node.skipped ? <p className="text-sm text-ink-soft">{t('stepDue.skippedNone')}</p>
-          : <DueFields node={node} steps={steps} due={due} onChange={onChange} />
-      ) : (
-        <>
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm font-semibold text-ink-soft mb-1">{t('flow.doer')}</legend>
-            <div className="flex flex-col max-h-44 overflow-y-auto rounded-lg border border-ink-faint/25 p-1">
-              {/* One doer (sql/212): choosing a person replaces the one before; the template's possible people come first. */}
-              {possibleFirst(people, node.candidates).map(p => {
-                const on = node.people.includes(p.id)
-                return (
-                  <label key={p.id} className="flex items-center gap-2 min-h-[34px] px-2 rounded-md text-sm text-ink hover:bg-bg-sidebar cursor-pointer">
-                    <input type="checkbox" className="h-4 w-4" checked={on}
-                      onChange={() => onChange(setNodePeople(steps, node, on ? [] : [p.id]))} />
-                    <span className="flex-1 truncate">{p.name}</span>
-                    {node.candidates?.includes(p.id) && <span className="text-xs text-ink-muted">{t('flow.possibleDoer')}</span>}
-                  </label>
-                )
-              })}
-            </div>
-            <span className="text-xs text-ink-muted">{t('flow.doerNow', { who: doerLine(node, labels).text })}</span>
-          </fieldset>
-
-          {due && !node.skipped && <DueFields node={node} steps={steps} due={due} onChange={onChange} />}
-
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={BTN} onClick={() => apply(setNodeSkipped(steps, node, !node.skipped))}>
-              {node.skipped ? t('flow.unskip') : t('flow.skip')}
-            </button>
-            {node.itemIds.length > 1 && (
-              <button type="button" className={BTN} onClick={() => apply(splitNode(steps, node))}>{t('flow.split')}</button>
-            )}
+    <Layer>
+      <div ref={ref} role="dialog" aria-modal="false" aria-labelledby={titleId}
+        className="fixed z-modal card p-4 shadow-panel flex flex-col gap-3 max-h-[80vh] overflow-y-auto" style={{ left, top, width: W }}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() } }}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 id={titleId} className="text-base font-bold text-ink">{stage.label}</h3>
+            <p className="text-sm text-ink-muted truncate">{itemsLine(node, items)}</p>
           </div>
+          <button type="button" onClick={onClose} aria-label={t('flow.close')} className={`min-h-[32px] px-1.5 rounded-lg text-ink-muted hover:text-ink ${FOCUS_RING}`}>
+            <X size={18} />
+          </button>
+        </div>
 
-          {candidates.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-semibold text-ink-soft">{t('flow.together')}</span>
-              {candidates.map(c => (
-                <button key={c.id} type="button" className={`${BTN} text-left`} onClick={() => apply(mergeNodes(steps, node, c))}>
-                  {itemsLine(c, items)} · {doerLine(c, labels).text}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {addable.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <label htmlFor={addId} className="text-sm font-semibold text-ink-soft">{t('flow.addAfter')}</label>
-              <div className="flex gap-2">
-                <select id={addId} className={WIZARD_INPUT} value={adding} onChange={e => setAdding(e.target.value)}>
-                  <option value="">{t('flow.chooseStep')}</option>
-                  {addable.map(k => <option key={k} value={k}>{labels.stage(k).label}</option>)}
-                </select>
-                <button type="button" className={BTN} disabled={!adding}
-                  onClick={() => apply(addStepAfter(steps, node, adding, defaultPeople?.(adding) ?? []))}>
-                  {t('flow.add')}
-                </button>
+        {locked ? (
+          <p className="text-sm text-ink-soft">{t('flow.doneLocked')}</p>
+        ) : due?.only ? (
+          node.skipped ? <p className="text-sm text-ink-soft">{t('stepDue.skippedNone')}</p>
+            : <DueFields node={node} steps={steps} due={due} onChange={onChange} />
+        ) : (
+          <>
+            <fieldset className="flex flex-col gap-1">
+              <legend className="text-sm font-semibold text-ink-soft mb-1">{t('flow.doer')}</legend>
+              <div className="flex flex-col max-h-44 overflow-y-auto rounded-lg border border-ink-faint/25 p-1">
+                {/* One doer (sql/212): choosing a person replaces the one before; the template's possible people come first. */}
+                {possibleFirst(people, node.candidates).map(p => {
+                  const on = node.people.includes(p.id)
+                  return (
+                    <label key={p.id} className="flex items-center gap-2 min-h-[34px] px-2 rounded-md text-sm text-ink hover:bg-bg-sidebar cursor-pointer">
+                      <input type="checkbox" className="h-4 w-4" checked={on}
+                        onChange={() => onChange(setNodePeople(steps, node, on ? [] : [p.id]))} />
+                      <span className="flex-1 truncate">{p.name}</span>
+                      {node.candidates?.includes(p.id) && <span className="text-xs text-ink-muted">{t('flow.possibleDoer')}</span>}
+                    </label>
+                  )
+                })}
               </div>
+              <span className="text-xs text-ink-muted">{t('flow.doerNow', { who: doerLine(node, labels).text })}</span>
+            </fieldset>
+
+            {due && !node.skipped && <DueFields node={node} steps={steps} due={due} onChange={onChange} />}
+
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={BTN} onClick={() => apply(setNodeSkipped(steps, node, !node.skipped))}>
+                {node.skipped ? t('flow.unskip') : t('flow.skip')}
+              </button>
+              {node.itemIds.length > 1 && (
+                <button type="button" className={BTN} onClick={() => apply(splitNode(steps, node))}>{t('flow.split')}</button>
+              )}
             </div>
-          )}
-        </>
-      )}
-    </div>
+
+            {candidates.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-semibold text-ink-soft">{t('flow.together')}</span>
+                {candidates.map(c => (
+                  <button key={c.id} type="button" className={`${BTN} text-left`} onClick={() => apply(mergeNodes(steps, node, c))}>
+                    {itemsLine(c, items)} · {doerLine(c, labels).text}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {addable.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <label htmlFor={addId} className="text-sm font-semibold text-ink-soft">{t('flow.addAfter')}</label>
+                <div className="flex gap-2">
+                  <select id={addId} className={WIZARD_INPUT} value={adding} onChange={e => setAdding(e.target.value)}>
+                    <option value="">{t('flow.chooseStep')}</option>
+                    {addable.map(k => <option key={k} value={k}>{labels.stage(k).label}</option>)}
+                  </select>
+                  <button type="button" className={BTN} disabled={!adding}
+                    onClick={() => apply(addStepAfter(steps, node, adding, defaultPeople?.(adding) ?? []))}>
+                    {t('flow.add')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Layer>
   )
 }

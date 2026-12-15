@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { Loader2, Lock } from 'lucide-react'
 import { checkClinicPin, checkMyPassword, logPasswordUnlock, PIN_RE, type UnlockWhy } from '../../lib/kioskPin'
 import { t } from '@/lib/i18n'
+import { Layer } from '../ui/Layer'
 
 export function PinUnlockDialog({ planId, why, title, help, onClose, onUnlocked }: {
   planId: string | null
@@ -58,53 +59,55 @@ export function PinUnlockDialog({ planId, why, title, help, onClose, onUnlocked 
   useEffect(() => { if (!withPassword && !choose && PIN_RE.test(value)) void submit() }, [value, withPassword]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div role="alertdialog" aria-modal="true" aria-label={title ?? t('kioskPin.unlockTitle')} className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
-      <form onSubmit={submit} className="w-full max-w-xs space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-unlock>
-        <div className="flex items-center gap-2">
-          <Lock size={16} className="text-accent" aria-hidden="true" />
-          <h2 className="text-base font-bold text-ink">{title ?? t('kioskPin.unlockTitle')}</h2>
-        </div>
-        {choose ? (
-          <div className="space-y-2" data-plan-unlock-choose>
-            <p className="text-xs text-ink-muted">{t('kioskPin.choosePerson')}</p>
-            {choose.people.map(p => (
-              <button key={p.id} type="button" disabled={busy} className="btn-secondary w-full justify-center text-sm"
-                onClick={async () => {
-                  setBusy(true); setError(null)
-                  try { if (!(await tryPin(choose.pin, p.id))) setChoose(null) } finally { setBusy(false) }
-                }}>
-                {p.name}
-              </button>
-            ))}
+    <Layer>
+      <div role="alertdialog" aria-modal="true" aria-label={title ?? t('kioskPin.unlockTitle')} className="fixed inset-0 z-modal flex items-center justify-center bg-black/50 p-4">
+        <form onSubmit={submit} className="w-full max-w-xs space-y-3 rounded-2xl bg-bg-card p-5 shadow-xl" data-plan-unlock>
+          <div className="flex items-center gap-2">
+            <Lock size={16} className="text-accent" aria-hidden="true" />
+            <h2 className="text-base font-bold text-ink">{title ?? t('kioskPin.unlockTitle')}</h2>
           </div>
-        ) : (
-          <>
-            <p className="text-xs text-ink-muted">{withPassword ? t('kioskPin.passwordHelp') : help ?? t('kioskPin.pinHelpAnyone')}</p>
-            {withPassword ? (
-              <input type="password" autoFocus autoComplete="current-password" value={value} onChange={e => setValue(e.target.value)}
-                className="input w-full" aria-label={t('kioskPin.password')} />
-            ) : (
-              <input type="password" inputMode="numeric" autoFocus autoComplete="off" maxLength={4} value={value}
-                onChange={e => setValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                className="input w-full text-center font-mono text-2xl tracking-[0.6em]" aria-label={t('kioskPin.pin')} />
-            )}
-          </>
-        )}
-        {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className="text-xs font-semibold text-accent underline" onClick={() => { setWithPassword(w => !w); setValue(''); setError(null); setChoose(null) }}>
-            {withPassword ? t('kioskPin.usePin') : t('kioskPin.usePasswordLink')}
-          </button>
-          <div className="flex gap-2">
-            {onClose && <button type="button" onClick={onClose} className="btn-secondary text-sm">{t('security.cancel')}</button>}
-            {withPassword && (
-              <button type="submit" disabled={busy || !value} className="btn-primary text-sm disabled:opacity-50">
-                {busy && <Loader2 size={13} className="animate-spin" />} {t('security.continue')}
-              </button>
-            )}
+          {choose ? (
+            <div className="space-y-2" data-plan-unlock-choose>
+              <p className="text-xs text-ink-muted">{t('kioskPin.choosePerson')}</p>
+              {choose.people.map(p => (
+                <button key={p.id} type="button" disabled={busy} className="btn-secondary w-full justify-center text-sm"
+                  onClick={async () => {
+                    setBusy(true); setError(null)
+                    try { if (!(await tryPin(choose.pin, p.id))) setChoose(null) } finally { setBusy(false) }
+                  }}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <p className="text-xs text-ink-muted">{withPassword ? t('kioskPin.passwordHelp') : help ?? t('kioskPin.pinHelpAnyone')}</p>
+              {withPassword ? (
+                <input type="password" autoFocus autoComplete="current-password" value={value} onChange={e => setValue(e.target.value)}
+                  className="input w-full" aria-label={t('kioskPin.password')} />
+              ) : (
+                <input type="password" inputMode="numeric" autoFocus autoComplete="off" maxLength={4} value={value}
+                  onChange={e => setValue(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  className="input w-full text-center font-mono text-2xl tracking-[0.6em]" aria-label={t('kioskPin.pin')} />
+              )}
+            </>
+          )}
+          {error && <p role="alert" className="text-xs font-medium text-red-700">{error}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" className="text-xs font-semibold text-accent underline" onClick={() => { setWithPassword(w => !w); setValue(''); setError(null); setChoose(null) }}>
+              {withPassword ? t('kioskPin.usePin') : t('kioskPin.usePasswordLink')}
+            </button>
+            <div className="flex gap-2">
+              {onClose && <button type="button" onClick={onClose} className="btn-secondary text-sm">{t('security.cancel')}</button>}
+              {withPassword && (
+                <button type="submit" disabled={busy || !value} className="btn-primary text-sm disabled:opacity-50">
+                  {busy && <Loader2 size={13} className="animate-spin" />} {t('security.continue')}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </Layer>
   )
 }

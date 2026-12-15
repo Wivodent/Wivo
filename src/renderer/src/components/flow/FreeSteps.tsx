@@ -43,6 +43,7 @@ import { WorkTypeChip } from '../ui/WorkTypeChip'
 import { ToothBadges } from '../ui/ToothBadges'
 import { FilterChip } from '../ui/FilterChip'
 import { StageDot } from '../ui/StageDot'
+import { Floating, Layer } from '../ui/Layer'
 
 /*
  * Colours (Kevin, 12 Dec): every control here reads the theme's tokens
@@ -76,9 +77,11 @@ function useFlash(): [string | null, (m: string) => void] {
 function Flash({ msg }: { msg: string | null }) {
   if (!msg) return null
   return (
-    <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-bg-card shadow-panel">
-      {msg}
-    </div>
+    <Layer>
+      <div role="status" className="fixed bottom-6 left-1/2 z-toast -translate-x-1/2 rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-bg-card shadow-panel">
+        {msg}
+      </div>
+    </Layer>
   )
 }
 
@@ -133,16 +136,16 @@ function HandButton({ label, ready, busy, onTake }: { label: string; ready: bool
   const [tip, setTip] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressed = useRef(false)
+  const button = useRef<HTMLButtonElement>(null)
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
   useEffect(() => () => clear(), [])
   return (
     <span className="relative flex-shrink-0">
-      {tip && (
-        <span role="tooltip" className="absolute bottom-full right-0 mb-1.5 w-max max-w-[14rem] rounded-lg bg-ink px-2 py-1 text-[11px] font-medium text-bg-card shadow-panel">
-          {label}
-        </span>
-      )}
-      <button type="button" disabled={busy} title={label} aria-label={label} data-take-step
+      <Floating anchor={button} open={tip} placement="top-end" offset={6} role="tooltip" data="hand-tip"
+        className="pointer-events-none w-max max-w-[14rem] rounded-lg bg-ink px-2 py-1 text-[11px] font-medium text-bg-card shadow-panel">
+        {label}
+      </Floating>
+      <button ref={button} type="button" disabled={busy} title={label} aria-label={label} data-take-step
         onPointerDown={e => {
           pressed.current = false
           if (e.pointerType !== 'touch') return

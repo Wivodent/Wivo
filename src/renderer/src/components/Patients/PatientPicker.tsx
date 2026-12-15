@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { User, UserPlus, Check, Loader2, Link2Off } from 'lucide-react'
 import { usePatients, useCreatePatient } from '../../hooks/usePatients'
 import { EMPTY_PATIENT } from '../../types/patient'
 import { describeError } from './errors'
 import { t } from '@/lib/i18n'
+import { Floating } from '../ui/Layer'
 
 interface PatientPickerProps {
   name: string                                   // current form.patsient
@@ -24,16 +25,9 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
   const createPatient = useCreatePatient()
   const [open, setOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
-  const boxRef = useRef<HTMLDivElement>(null)
-
-  // Close the dropdown on outside click
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    return () => document.removeEventListener('mousedown', onDown)
-  }, [])
+  // The field the list hangs from: the list is drawn at the body's level, as wide as
+  // the field, and closes on a click elsewhere or Escape (ui/Layer).
+  const field = useRef<HTMLInputElement>(null)
 
   const query = name.trim().toLowerCase()
   const matches = useMemo(() => {
@@ -68,7 +62,7 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
   }
 
   return (
-    <div className="relative" ref={boxRef}>
+    <div className="relative">
       <label className="label flex items-center justify-between">
         <span>{t('patients.patient2')} {required && '*'}</span>
         {linked ? (
@@ -83,6 +77,7 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
       </label>
 
       <input
+        ref={field}
         type="text"
         value={name}
         onChange={e => handleType(e.target.value)}
@@ -93,8 +88,9 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
         className="input"
       />
 
-      {open && !isError && (matches.length > 0 || (query && !exact)) && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-bg-card border border-ink-faint/25 rounded-xl shadow-panel overflow-hidden max-h-64 overflow-y-auto">
+      <Floating anchor={field} open={open && !isError && (matches.length > 0 || !!(query && !exact))} onClose={() => setOpen(false)}
+        offset={4} matchWidth data="patient-list"
+        className="bg-bg-card border border-ink-faint/25 rounded-xl shadow-panel overflow-hidden max-h-64 overflow-y-auto">
           {matches.map(p => (
             <button
               key={p.id}
@@ -129,8 +125,7 @@ export function PatientPicker({ name, patientId, onChange, required }: PatientPi
               </span>
             </button>
           )}
-        </div>
-      )}
+      </Floating>
     </div>
   )
 }

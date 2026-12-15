@@ -99,6 +99,17 @@
      nav-surface: the sidebar's background (a gradient in Wivo).
      badge / badge-ink: a count that needs attention (sidebar, a job card).
      hand-*: the free-step hand chip: the same in every theme (status). */
+/* The layers, lowest first (components/ui/Layer.tsx: dialogs and everything
+   that floats are drawn at the body's level, on these). */
+:root {
+  --z-page: 0;
+  --z-topbar: 100;         /* the top bar, above the page's cards */
+  --z-peek: 200;           /* the icon menu open over the page */
+  --z-popover: 300;        /* dropdowns, popovers, tooltips, menus (the account menu opens from the icon menu) */
+  --z-modal: 400;          /* dialogs, full-screen pages, the job's side panel; a dialog opened from one steps 1 higher (ui/Layer) */
+  --z-modal-popover: 500;  /* a dropdown opened inside a dialog */
+  --z-toast: 600;          /* banners and toasts, above everything */
+}
 :root {
   --c-column: var(--c-bg-sidebar);
   --c-line: 226 231 236;
@@ -843,6 +854,11 @@
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-shadow);
 }
+/* The top bar sits on its own layer, above the page's cards (components/ui/Layer.tsx). */
+[data-top-bar] {
+  position: relative;
+  z-index: var(--z-topbar);
+}
 /* The top bar: a frosted strip with a hairline under it. */
 :where(:root[data-theme='glass']) [data-top-bar] {
   border-width: 0 0 1px;
@@ -851,12 +867,18 @@
 }
 /* Small repeated things, and anything inside a surface: near-opaque white,
    no blur (one blur layer per surface, never one per card or row). */
-:where(:root[data-theme='glass'] :is(.card, .settings-cards > section, .board-col, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .job-page, .wizard-page, .plan-page)) .card {
+:where(:root[data-theme='glass']) .card[data-floating],
+:where(:root[data-theme='glass'] :is(.card, .settings-cards > section, .board-col, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .job-page, .wizard-page, .plan-page, [data-floating], [data-layer])) .card {
   background-color: var(--glass-solid);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   border-color: rgb(var(--c-line));
   box-shadow: 0 1px 2px rgba(23, 60, 104, 0.06), 0 2px 6px rgba(23, 60, 104, 0.05);
+}
+/* A dropdown or popover lies over the page's text: fully solid, nothing shows through (ui/Layer). */
+:where(:root[data-theme='glass']) :is(.card[data-floating], [data-floating] .card) {
+  background-color: rgb(var(--c-bg-card));
+  box-shadow: 0 12px 32px -12px rgba(23, 60, 104, 0.3), 0 2px 6px rgba(23, 60, 104, 0.08);
 }
 :where(:root[data-theme='glass'] :is(.card, .settings-cards > section)) :is(.tbl-row, tbody > tr, .rows > *) {
   background-color: var(--glass-solid);
