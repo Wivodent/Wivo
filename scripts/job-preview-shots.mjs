@@ -104,6 +104,17 @@ const SHOTS = [
       document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-keep="keep"]') && document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) return true }
       return false` },
+  // The open icon menu as glass that fades out over the page (Kevin 2026-12-15): folded, then hovered, over
+  // the Jobs board in Wivo and Glass and over Overview in Navy and Glass; and Glass's wide menu, navy glass.
+  ...[['board-wivo', '?page=board&theme=wivo'], ['board-glass', '?page=board&theme=glass'],
+    ['overview-contrast', '?page=overview&theme=contrast'], ['overview-glass', '?page=overview&theme=glass']].map(([name, q]) => ({
+    name: `peek-${name}-1440`, query: q, steps: [], size: [1440, 900],
+    js: `document.querySelector('[data-sidebar-keep]').click(); await new Promise(r => setTimeout(r, 400));
+      document.querySelector('[data-sidebar]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 100)); if (document.querySelector('[data-sidebar-open]')?.getBoundingClientRect().width === 248) { await new Promise(r => setTimeout(r, 300)); return true } }
+      return false`,
+  })),
+  { name: 'peek-wide-glass-1440', query: '?page=board&theme=glass', steps: [], size: [1440, 900], js: TOP },
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

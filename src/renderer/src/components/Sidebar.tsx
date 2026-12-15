@@ -225,7 +225,9 @@ export function Sidebar({ view, onViewChange }: SidebarProps) {
     >
       <div
         className={`nav-surface absolute inset-y-0 left-0 flex flex-col ${wide ? 'w-full' : `transition-[width] duration-150 motion-reduce:transition-none ${
-          full ? 'w-[248px] z-40 shadow-[8px_0_24px_-6px_rgba(14,17,22,0.35)]' : 'w-full'}`}`}
+          // Open over the page: the menu's colour as glass that fades out to the right, no edge or
+          // shadow (.nav-peek, styles/index.css).
+          full ? 'nav-peek w-[248px] z-40' : 'w-full'}`}`}
         data-sidebar-open={!wide && full ? '' : undefined}
       >
       {/* pt-9 clears the macOS traffic lights (main/index.ts titleBarStyle:'hiddenInset').
