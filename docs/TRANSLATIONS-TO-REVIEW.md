@@ -380,6 +380,26 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.0000. Wivo Glass, the default, and Reduce transparency (`glassLight.*`, `useSettings.*Hint`, `settingsPage.clinicThemeWivo`; added 2026-12-16, 2.6.0)
+
+Wivo Glass is now the default look and Wivo is "the calmer Wivo". "Reduce
+transparency" is a per-computer switch; the notice shows once, only on a
+computer that drew Wivo Glass slowly. The notice's Settings path uses the
+app's own labels (`sidebar.settings` → `settingsHome.interface`).
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| useSettings.glassHint | Wivo's own look: a soft blue wave, frosted cards | Wivo izskats: maigs zils vilnis, matēta stikla kartītes | Собственный вид Wivo: мягкая голубая волна, матовые карточки |
+| useSettings.wivoHint | The calmer Wivo: navy menu, warm page | Mierīgākais Wivo: tumši zila izvēlne, silts fons | Более спокойный Wivo: тёмно-синее меню, тёплый фон |
+| settingsPage.clinicThemeWivo | Not set: Wivo Glass, unless a person chose their own | Nav iestatīta: Wivo Glass, ja cilvēks nav izvēlējies savu | Не задана: Wivo Glass, если человек не выбрал свою |
+| glassLight.reduceTransparency | Reduce transparency | Samazināt caurspīdīgumu | Уменьшить прозрачность |
+| glassLight.reduceHelp | On this computer only: Wivo Glass without the frosted blur, with more solid surfaces. Quicker on a slower computer. | Tikai šajā datorā: Wivo Glass bez matētā stikla izplūduma, ar blīvākām virsmām. Ātrāk lēnākā datorā. | Только на этом компьютере: Wivo Glass без матового размытия, с более плотными поверхностями. Быстрее на медленном компьютере. |
+| glassLight.autoOn | Turned on automatically: this computer drew Wivo Glass slowly. You can turn it off. | Ieslēgts automātiski: šis dators Wivo Glass zīmēja lēni. To var izslēgt. | Включено автоматически: этот компьютер медленно отрисовывал Wivo Glass. Можно выключить. |
+| glassLight.gpuOff | Always on here: graphics acceleration is off on this computer, and the frosted blur needs it. | Šeit vienmēr ieslēgts: šajā datorā grafikas paātrinājums ir izslēgts, un matētajam izplūdumam tas ir vajadzīgs. | Здесь всегда включено: на этом компьютере выключено графическое ускорение, а матовому размытию оно нужно. |
+| glassLight.noticeTitle | Wivo Glass, lighter on this computer | Wivo Glass, šajā datorā vieglāks | Wivo Glass, облегчённый на этом компьютере |
+| glassLight.noticeBody | This computer drew the frosted glass slowly, so Wivo now shows it with more solid surfaces. To change it: Settings → Language & look → Reduce transparency. | Šis dators matēto stiklu zīmēja lēni, tāpēc Wivo to tagad rāda ar blīvākām virsmām. Mainīt: Iestatījumi → Valoda un izskats → Samazināt caurspīdīgumu. | Этот компьютер медленно отрисовывал матовое стекло, поэтому Wivo теперь показывает его с более плотными поверхностями. Изменить: Настройки → Язык и оформление → Уменьшить прозрачность. |
+| glassLight.ok | OK | Labi | Понятно |
+
 ### 4.000. Team: the Danger zone (`team.*`, 17; added 2026-12-15, 2.6.0)
 
 Team → a person: at the bottom of their page, a **Danger zone** card with
@@ -431,7 +451,7 @@ row.
 | 2 | A new look | Jauns izskats | Новое оформление |
 | 3 | **Wivo has a new look.** Each page has its views beside its title, and its main button (**New job**, **New visit**, **New invoice**) at the top right. Everything works as before. | **Wivo ir jauns izskats.** Katrā lapā skati ir blakus virsrakstam, un lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**) ir augšā pa labi. Viss darbojas kā agrāk. | **У Wivo новое оформление.** На каждой странице виды стоят рядом с заголовком, а главная кнопка страницы (**Новая работа**, **Новый визит**, **Новый счёт**) находится вверху справа. Всё работает как раньше. |
 | 4 | **The menu in groups:** Work, People, Money and Lab. Settings and your own menu (**What's new**, **Sign out**) are at the bottom. In a narrow window the menu shows its icons only. | **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un jūsu personīgā izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā izvēlne rāda tikai ikonas. | **Меню по группам:** Работа, Люди, Деньги и Лаборатория. Настройки и ваше собственное меню (**Что нового**, **Выйти**) находятся внизу. В узком окне меню показывает только значки. |
-| 5 | **Your theme was reset once to Wivo**, the new look's colours. The other themes are in **Settings → Language & look → Theme**: choose yours again if you liked it. | **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika. | **Ваша тема один раз сброшена на Wivo**, цвета нового оформления. Другие темы находятся в **Настройки → Язык и оформление → Тема**: выберите свою снова, если она вам нравилась. |
+| 5 | **Your theme was reset once to Wivo Glass**, the new look. The calmer **Wivo** and the other themes are in the same list, **Settings → Language & look → Theme**: choose yours again if you liked it. | **Jūsu tēma vienreiz atiestatīta uz Wivo Glass**, jauno izskatu. Mierīgākais **Wivo** un citas tēmas ir tajā pašā sarakstā, **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika. | **Ваша тема один раз сброшена на Wivo Glass**, новое оформление. Более спокойный **Wivo** и другие темы в том же списке, **Настройки → Язык и оформление → Тема**: выберите свою снова, если она вам нравилась. |
 | 6 | Jobs | Darbi | Работы |
 | 7 | **Table is now a view in Jobs:** Board, Table, Free steps and Done are at the top of the Jobs page. | **Tabula tagad ir skats sadaļā Darbi:** Dēlis, Tabula, Brīvie posmi un Gatavs ir lapas Darbi augšā. | **Таблица теперь вид в Работах:** Доска, Таблица, Свободные этапы и Готово находятся вверху страницы Работы. |
 | 8 | **Done is a view of its own**, no longer a column on the board. A job is finished with **Mark done** on its last step. | **Gatavs ir atsevišķs skats**, vairs ne kolonna uz dēļa. Darbu pabeidz ar pogu **Atzīmēt kā pabeigtu** tā pēdējā posmā. | **Готово теперь отдельный вид**, а не колонка на доске. Работа завершается кнопкой **Отметить выполненным** на её последнем этапе. |

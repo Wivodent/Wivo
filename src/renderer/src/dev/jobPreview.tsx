@@ -23,6 +23,7 @@
  * /settings, /orders, /new); the job is the made-up job above. ?page=login: the sign-in screen, shared
  * by the desktop and the phone (&phone=1 as the phone shows it).
  * ?theme= any theme (wivo, hele, contrast, foam, lagoon, navy-cloud, cloudy-navy); hele by default.
+ * &glass=light: Wivo Glass drawn light (Reduce transparency, lib/glassLight).
  *
  *   npm run job:preview   → http://localhost:5183/job-preview.html
  *   npm run job:shots     → screenshots in docs/job-preview/
@@ -60,7 +61,11 @@ try {
   const shell = inShell ? { kliinilineRezhiim: true, laboriRezhiim: true, ribaLaiendatud: true, paneeliSuund: 'fullscreen' } : {}
   // teemaLook: chosen in the 2026 look, so the store keeps it (stores/useSettings).
   localStorage.setItem('wivo_settings_v2', JSON.stringify({ ...saved, ...lists, ...bars, ...shell, teema: theme, teemaLook: 2026 }))
+  // &glass=light: Glass light, as Reduce transparency leaves it on this computer (lib/glassLight).
+  if (q.get('glass') === 'light') localStorage.setItem('wivo.glassLight', JSON.stringify({ reduce: true, auto: false, chosen: true, noticeSeen: true }))
+  else localStorage.removeItem('wivo.glassLight')
 } catch { /* private window */ }
+;(await import('../lib/glassLight')).applyGlassMode(document)
 
 // After the shim: every module below that asks the database asks it.
 const [{ StrictMode }, { createRoot }, { QueryClient, QueryClientProvider }, { PipelineProvider }, { JobDetailPanel }, { supabase }, { SettingsPage }, { PayDownloadDialog }, { StepTimesView }, { JobCard }, { CaseListOfferProvider }] = await Promise.all([

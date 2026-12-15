@@ -54,6 +54,7 @@ import { AuthGuard } from './components/Auth/AuthGuard'
 import { ClinicSettingsSync } from './components/ClinicSettingsSync'
 import { UiPrefsSync } from './components/UiPrefsSync'
 import { UpdateBanner } from './components/UpdateBanner'
+import { GlassLightNotice } from './components/GlassLightNotice'
 import { UpdateRequired } from './components/UpdateRequired'
 import { PleaseUpdate } from './components/PleaseUpdate'
 import { ConfirmHost } from './components/ui/ConfirmHost'
@@ -793,6 +794,8 @@ export default function App() {
               {/* Below the signed minimum version: full screen, saves refused (docs/RELEASE.md §6a). */}
               <PleaseUpdate />
               <ConfirmHost />
+              {/* Wivo Glass on a slow computer: drawn light from then on, said once (lib/glassLight). */}
+              <GlassLightNotice />
             </UpdateProvider>
           </PipelineProvider>
         </AuthGuard>

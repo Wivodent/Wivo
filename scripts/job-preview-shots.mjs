@@ -159,6 +159,12 @@ const SHOTS = [
     js: `${TOP.replace('return true', '')}; const fb = document.querySelector('[data-calendar-filter-button]'); fb?.click(); await new Promise(r => setTimeout(r, 300));
 
       document.querySelector('[data-calendar-filter] button[aria-haspopup]')?.click(); await new Promise(r => setTimeout(r, 300)); return !!document.querySelector('[data-filter-menu]')` },
+  // Wivo Glass, the default from 2.6.0, and Glass light (Reduce transparency, lib/glassLight; Kevin 2026-12-16).
+  ...['overview', 'board'].flatMap(page => [['glass', ''], ['light', '&glass=light']].map(([look, q]) => ({
+    name: `glasslight-${page}-${look}-1440`, query: `?page=${page}&theme=glass${q}`, steps: [], size: [1440, 900], js: TOP }))),
+  ...[['glass', ''], ['light', '&glass=light']].map(([look, q]) => ({
+    name: `glasslight-settings-${look}-1440`, query: `?page=settings&shell=1&theme=glass${q}`, steps: [/^Language & look/], size: [1440, 900],
+    js: `document.querySelector('[data-reduce-transparency]')?.scrollIntoView({ block: 'center' }); await new Promise(r => setTimeout(r, 600)); return !!document.querySelector('[data-reduce-transparency]')` })),
   // A settings group: the way back and the group's title.
   { name: 'p3-settings-group-wivo-1280', query: '?page=settings&shell=1&theme=wivo', steps: [/^Calendar & mode/], size: [1280, 800], js: TOP },
   // The calendar as the app opens it (Combined, month) and the visits' month.

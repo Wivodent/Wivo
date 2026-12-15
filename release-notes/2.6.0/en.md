@@ -8,9 +8,9 @@
 - **The menu in groups:** Work, People, Money and Lab. Settings and your own
   menu (**What's new**, **Sign out**) are at the bottom. In a narrow window
   the menu shows its icons only.
-- **Your theme was reset once to Wivo**, the new look's colours. The other
-  themes are in **Settings → Language & look → Theme**: choose yours again
-  if you liked it.
+- **Your theme was reset once to Wivo Glass**, the new look. The calmer
+  **Wivo** and the other themes are in the same list, **Settings → Language &
+  look → Theme**: choose yours again if you liked it.
 
 ## Jobs
 

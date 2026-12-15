@@ -5636,8 +5636,8 @@ export const en = {
   'audit.claimFailedEmail': "The code was right, but the e-mail address already has an account",
   'useSettings.contrast': "Contrast",
   'useSettings.contrastHint': "Navy background, white cards",
-  'useSettings.wivoHint': "Wivo's own look: navy menu, warm page",
-  'useSettings.glassHint': "Wivo on a soft blue wave, frosted cards",
+  'useSettings.wivoHint': "The calmer Wivo: navy menu, warm page",
+  'useSettings.glassHint': "Wivo's own look: a soft blue wave, frosted cards",
   'settingsPage.themeHelp': "Saved on your account, so it follows you to other computers and the phone.",
   'settingsPage.moreThemes': "More themes",
   'payrollTabs.people': "People",
@@ -7330,7 +7330,7 @@ export const en = {
   'useSettings.lagoonHint': "Deep blue-green background, white cards",
   'settingsPage.clinicTheme': "The clinic's default theme",
   'settingsPage.clinicThemeHelp': "For everyone in the clinic who has not chosen a theme of their own. Each person can still pick their own above.",
-  'settingsPage.clinicThemeWivo': "Not set: Wivo, unless a person chose their own",
+  'settingsPage.clinicThemeWivo': "Not set: Wivo Glass, unless a person chose their own",
   'settingsPage.themePreviewButton': "Save",
   'settingsPage.themePreviewChip': "Today",
   'settingsPage.themePreviewTitle': "Jobs",
@@ -7396,6 +7396,13 @@ export const en = {
   "team.deleteConfirm": "Delete permanently",
   "team.rowMenu": "More for {name}",
   "team.open": "Open",
+  "glassLight.reduceTransparency": "Reduce transparency",
+  "glassLight.reduceHelp": "On this computer only: Wivo Glass without the frosted blur, with more solid surfaces. Quicker on a slower computer.",
+  "glassLight.autoOn": "Turned on automatically: this computer drew Wivo Glass slowly. You can turn it off.",
+  "glassLight.gpuOff": "Always on here: graphics acceleration is off on this computer, and the frosted blur needs it.",
+  "glassLight.noticeTitle": "Wivo Glass, lighter on this computer",
+  "glassLight.noticeBody": "This computer drew the frosted glass slowly, so Wivo now shows it with more solid surfaces. To change it: Settings → Language & look → Reduce transparency.",
+  "glassLight.ok": "OK",
 } satisfies Record<string, Message>
 
 /** Every message key there is. Translations may cover fewer. */

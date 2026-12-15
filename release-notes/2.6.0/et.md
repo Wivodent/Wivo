@@ -8,9 +8,9 @@
 - **Menüü rühmades:** Töö, Inimesed, Raha ja Labor. Seaded ja sinu enda
   menüü (**Mis on uut**, **Logi välja**) on all. Kitsas aknas näitab menüü
   ainult ikoone.
-- **Sinu teema seati üks kord Wivoks**, uue välimuse värvideks. Teised
-  teemad on jaotises **Seaded → Keel ja välimus → Teema**: vali enda oma
-  uuesti, kui see meeldis.
+- **Sinu teema seati üks kord Wivo Glassiks**, uueks välimuseks. Rahulikum
+  **Wivo** ja teised teemad on samas loendis, **Seaded → Keel ja välimus →
+  Teema**: vali enda oma uuesti, kui see meeldis.
 
 ## Tööd
 

@@ -8,9 +8,9 @@
 - **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un
   jūsu personīgā izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā
   izvēlne rāda tikai ikonas.
-- **Jūsu tēma vienreiz atiestatīta uz Wivo**, jaunā izskata krāsām. Citas
-  tēmas ir sadaļā **Iestatījumi → Valoda un izskats → Tēma**: izvēlieties
-  savu atkal, ja tā jums patika.
+- **Jūsu tēma vienreiz atiestatīta uz Wivo Glass**, jauno izskatu.
+  Mierīgākais **Wivo** un citas tēmas ir tajā pašā sarakstā, **Iestatījumi →
+  Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika.
 
 ## Darbi
 

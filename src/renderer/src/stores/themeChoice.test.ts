@@ -1,14 +1,16 @@
 /**
  * H (Kevin, 2026-12-04), then the 2026 look (Kevin, 2026-12-14,
- * docs/design/2026-look): Wivo is the default for everyone, and everyone is
- * moved to it once. A theme chosen before the 2026 look (on this computer, on
+ * docs/design/2026-look), then Glass as the default for 2.6.0 (Kevin,
+ * 2026-12-16): Wivo Glass is the default for everyone, and everyone is moved
+ * to it once (the same marker: the target changed, not a second reset). The
+ * phone app keeps Wivo. A theme chosen before the 2026 look (on this computer, on
  * the profile, or as the clinic's default) is read as never chosen; a choice
  * made after it carries the look's marker and is kept. Navy, Foam, Lagoon and
  * Light stay as colour choices; each person picks their own (on their
  * profile, as since 2.3.2); the owner can set the clinic's default
  * (clinic_settings features.default_theme, no migration).
  */
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -32,14 +34,18 @@ beforeAll(async () => {
 })
 
 describe('the themes', () => {
-  it('Wivo first, then Navy, Glass, Foam, Lagoon and Light; the older ones stay', () => {
-    expect(S.MAIN_THEMES).toEqual(['wivo', 'contrast', 'glass', 'foam', 'lagoon', 'hele'])
-    expect(S.DEFAULT_THEME).toBe('wivo')
+  it('Wivo Glass first, then Wivo, Navy, Foam, Lagoon and Light; the older ones stay', () => {
+    expect(S.MAIN_THEMES).toEqual(['glass', 'wivo', 'contrast', 'foam', 'lagoon', 'hele'])
+    expect(S.DEFAULT_THEME).toBe('glass')
+    expect(S.THEMES[0].key).toBe('glass')
+    expect(S.THEMES[0].label).toBe('Wivo Glass')
+    expect(S.THEMES[1].key).toBe('wivo')
+    expect(S.THEMES[1].label).toBe('Wivo')
     for (const k of ['wivo', 'glass', 'hele', 'contrast', 'foam', 'lagoon', 'navy-cloud', 'cloudy-navy', 'oma']) expect(S.isThemeKey(k), k).toBe(true)
   })
 
-  it('once: a theme saved on this computer before the 2026 look becomes Wivo, and stays marked', () => {
-    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+  it('once: a theme saved on this computer before the 2026 look becomes Wivo Glass, and stays marked', () => {
+    expect(S.getSettingsSnapshot().teema).toBe('glass')
     expect(S.getSettingsSnapshot().kliinikuTeema).toBeUndefined()
     expect(S.getSettingsSnapshot().teemaLook).toBe(LOOK)
   })
@@ -58,14 +64,14 @@ describe('the themes', () => {
     expect(S.clinicDefaultTheme({ default_theme: 'nonsense', default_theme_look: LOOK })).toBeUndefined()
     S.applyThemeFromProfile(null)
     S.applyClinicRow({ features: { clinical: true, default_theme: 'foam' } as never })
-    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+    expect(S.getSettingsSnapshot().teema).toBe('glass')
   })
 
-  it('someone who never chose gets Wivo, in a clinic with no default', () => {
+  it('someone who never chose gets Wivo Glass, in a clinic with no default', () => {
     S.applyThemeFromProfile(null)
     S.applyClinicRow({ features: { clinical: true } as never })
-    expect(S.getSettingsSnapshot().teema).toBe('wivo')
-    expect(html.dataset.theme).toBe('wivo')
+    expect(S.getSettingsSnapshot().teema).toBe('glass')
+    expect(html.dataset.theme).toBe('glass')
   })
 
   it('someone who never chose follows the default the owner set, also when the owner changes it or removes it', () => {
@@ -76,7 +82,7 @@ describe('the themes', () => {
     S.applyClinicRow({ features: { clinical: true, default_theme: 'lagoon', default_theme_look: LOOK } as never })
     expect(S.getSettingsSnapshot().teema).toBe('lagoon')
     S.applyClinicRow({ features: { clinical: true } as never })
-    expect(S.getSettingsSnapshot().teema).toBe('wivo')
+    expect(S.getSettingsSnapshot().teema).toBe('glass')
   })
 
   it('someone who chose keeps their own, whatever the clinic\'s default', () => {
@@ -96,6 +102,34 @@ describe('the themes', () => {
     expect(prefs).toContain('commit({ ...snapshot, theme, themeLook: THEME_LOOK })')
     const sync = readFileSync(join(__dirname, '..', 'components', 'UiPrefsSync.tsx'), 'utf8')
     expect(sync).toContain('applyThemeFromProfile(themePrefOf(profile.ui_prefs))')
+  })
+})
+
+describe('the reset happens once', () => {
+  it('a choice made after the reset (it carries the marker) is kept on the next start, Wivo included', async () => {
+    for (const theme of ['wivo', 'foam'] as const) {
+      mem.set('wivo_settings_v2', JSON.stringify({ teema: theme, teemaLook: LOOK, tekstiSuurus: 1 }))
+      vi.resetModules()
+      const again: Store = await import('./useSettings')
+      expect(again.getSettingsSnapshot().teema, theme).toBe(theme)
+    }
+  })
+
+  it('a new install starts on Wivo Glass; the phone app on Wivo', async () => {
+    mem.clear()
+    vi.resetModules()
+    expect((await import('./useSettings')).getSettingsSnapshot().teema).toBe('glass')
+    const phone = { ...html, classList: { contains: (c: string) => c === 'mobile' } }
+    ;(globalThis as Record<string, unknown>).document = { documentElement: phone }
+    try {
+      mem.clear()
+      vi.resetModules()
+      const S2: Store = await import('./useSettings')
+      expect(S2.getSettingsSnapshot().teema).toBe('wivo')
+      expect(S2.defaultTheme()).toBe('wivo')
+    } finally {
+      ;(globalThis as Record<string, unknown>).document = { documentElement: html }
+    }
   })
 })
 

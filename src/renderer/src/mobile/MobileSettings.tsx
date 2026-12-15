@@ -143,7 +143,7 @@ function ThemeChoice() {
         <h3 className="text-sm font-semibold text-ink">{t('settingsPage.theme')}</h3>
       </div>
       <div className="flex gap-2">
-        {THEMES.filter(th => MAIN_THEMES.includes(th.key)).map(th => (
+        {MAIN_THEMES.map(key => THEMES.find(th => th.key === key)!).map(th => (
           <button key={th.key} type="button" onClick={() => setTeema(th.key)} aria-pressed={settings.teema === th.key}
             className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold ${settings.teema === th.key ? 'border-accent bg-accent text-white' : 'border-ink-faint/30 bg-bg-sidebar text-ink-muted'}`}>
             {th.label}

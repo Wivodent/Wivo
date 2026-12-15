@@ -47,6 +47,7 @@ import { AuditLogSection } from './Settings/AuditLogSection'
 import { StageTransitionsSection } from './Settings/StageTransitionsSection'
 import { WorkflowTemplatesSection } from './Settings/WorkflowTemplatesSection'
 import { SoundSection } from './Settings/SoundSection'
+import { ReduceTransparencySection } from './Settings/ReduceTransparencySection'
 import { SecuritySection } from './Settings/SecuritySection'
 import { DeletedJobsSection } from './Settings/DeletedJobsSection'
 import { InvoiceSettingsSection } from './Settings/InvoiceSettingsSection'
@@ -1766,9 +1767,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
           <section>
             <h3 className="settings-title">{t('settingsPage.theme')}</h3>
             <p className="settings-help">{t('settingsPage.themeHelp')}</p>
-            {/* The 2026 look (Wivo) first, then Navy, Glass, Foam, Lagoon and Light as colours on top of it; a pick applies at once. */}
+            {/* Wivo Glass (the default) first, then the calmer Wivo, Navy, Foam, Lagoon and Light, in MAIN_THEMES' order; a pick applies at once. */}
             <div className="grid grid-cols-2 gap-3 max-w-5xl sm:grid-cols-3 xl:grid-cols-6" data-theme-main>
-              {THEMES.filter(theme => MAIN_THEMES.includes(theme.key)).map(theme => (
+              {MAIN_THEMES.map(key => THEMES.find(theme => theme.key === key)!).map(theme => (
                 <ThemeTile key={theme.key} theme={theme} preview={theme.preview}
                   active={settings.teema === theme.key} onPick={() => setTeema(theme.key)} large />
               ))}
@@ -1808,6 +1809,9 @@ export function SettingsPage({ initialGroup = 'home', initialWorkType, onOpenPat
             </details>
           </section>
         )}
+
+          {/* Per device: Wivo Glass without the blur (lib/glassLight). */}
+          {activeGroup === 'kasutajaliides' && <ReduceTransparencySection />}
 
           {/* The editor for the custom theme. Its own section rather than a
               popup inside the tile: picking colours means looking at the app

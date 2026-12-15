@@ -68,19 +68,35 @@ export const THEME_KEYS: readonly ThemeKey[] = ['wivo', 'glass', 'hele', 'contra
 export const isThemeKey = (v: unknown): v is ThemeKey => (THEME_KEYS as readonly unknown[]).includes(v)
 
 /**
- * The themes Settings → Appearance offers first: Wivo, then Navy (key
- * 'contrast'), Glass (Overview v2: Wivo on a soft blue background with frosted
- * surfaces), Foam, Lagoon and Light as colours on the same design. The older
- * ones stay under "More themes".
+ * The themes Settings → Language & look offers first, in this order: Wivo
+ * Glass (the default for 2.6.0, Kevin 2026-12-15: Wivo on a soft blue
+ * background with frosted surfaces), then the calmer Wivo, then Navy (key
+ * 'contrast'), Foam, Lagoon and Light as colours on the same design. The
+ * older ones stay under "More themes".
  */
-export const MAIN_THEMES: readonly ThemeKey[] = ['wivo', 'contrast', 'glass', 'foam', 'lagoon', 'hele']
+export const MAIN_THEMES: readonly ThemeKey[] = ['glass', 'wivo', 'contrast', 'foam', 'lagoon', 'hele']
 
 /**
- * Everyone's theme until they choose another (the 2026 look, Kevin
- * 2026-12-14): before sign-in, for a person who never chose, and in a clinic
- * with no default. Everyone was moved to it once (THEME_LOOK).
+ * Everyone's theme until they choose another: Wivo Glass (Kevin 2026-12-15;
+ * the 2026 look's Wivo before it), before sign-in, for a person who never
+ * chose, and in a clinic with no default. Everyone was moved to it once
+ * (THEME_LOOK): the same one-time reset, its target changed before 2.6.0
+ * reached anyone.
  */
-export const DEFAULT_THEME: ThemeKey = 'wivo'
+export const DEFAULT_THEME: ThemeKey = 'glass'
+
+/**
+ * The phone app stays as it was (Kevin 2026-12-15): its default is Wivo. A
+ * theme the person chose follows them to the phone either way.
+ */
+export const PHONE_DEFAULT_THEME: ThemeKey = 'wivo'
+
+/** The phone app (mobile/main.tsx marks <html class="mobile"> before this module loads). */
+const onPhone = (): boolean =>
+  typeof document !== 'undefined' && !!document.documentElement?.classList?.contains('mobile')
+
+/** The default here: Wivo Glass on the desktop, Wivo on the phone. */
+export const defaultTheme = (): ThemeKey => (onPhone() ? PHONE_DEFAULT_THEME : DEFAULT_THEME)
 
 export interface ThemeOption {
   key: ThemeKey
@@ -93,18 +109,18 @@ export interface ThemeOption {
 
 export const THEMES: ThemeOption[] = [
   {
+    key: 'glass',
+    label: 'Wivo Glass',
+    hint: t('useSettings.glassHint'),
+    // The navy sidebar beside the blue wave, a frosted card on it.
+    preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,transparent 22%),linear-gradient(160deg,#f3f8fc 0%,#d9edf8 45%,#7cc3e2 100%)', card: 'rgba(255,255,255,0.7)' }
+  },
+  {
     key: 'wivo',
     label: 'Wivo',
     hint: t('useSettings.wivoHint'),
     // The navy sidebar beside the warm page.
     preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,#F5F3EE 22% 100%)', card: '#FFFFFF' }
-  },
-  {
-    key: 'glass',
-    label: 'Glass',
-    hint: t('useSettings.glassHint'),
-    // The navy sidebar beside the blue wave, a frosted card on it.
-    preview: { bg: 'linear-gradient(90deg,#1E2452 0 22%,transparent 22%),linear-gradient(160deg,#f3f8fc 0%,#d9edf8 45%,#7cc3e2 100%)', card: 'rgba(255,255,255,0.7)' }
   },
   {
     key: 'hele',
@@ -218,11 +234,11 @@ export interface WivoSettings {
   teema: ThemeKey         // Teema — see THEMES / styles/index.css
   /**
    * The look `teema` was chosen in (THEME_LOOK). A theme saved on this
-   * computer before the 2026 look has none, and is reset to DEFAULT_THEME
+   * computer before the 2026 look has none, and is reset to the default (defaultTheme)
    * once, when it is read (Kevin, 2026-12-14).
    */
   teemaLook?: number
-  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Wivo. */
+  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Wivo Glass (Wivo on the phone). */
   kliinikuTeema?: ThemeKey
   /**
    * The user's own colours, when `teema` is 'oma'. Absent until they make
@@ -430,7 +446,7 @@ function defaultSettings(): WivoSettings {
     designFee: 0,
     defaultMachine: '',
     kasutajaNimi: '',
-    teema: DEFAULT_THEME,
+    teema: defaultTheme(),
     teemaLook: THEME_LOOK,
     omaTeema: undefined,
     ribaLaiendatud: true,
@@ -646,7 +662,7 @@ function loadSettings(): WivoSettings {
       kasutajaNimi: stored.kasutajaNimi ?? '',
       // The 2026 look moves everyone to it once: a theme saved before it (no
       // teemaLook) is not kept, nor the clinic's default copied with it.
-      teema: stored.teemaLook === THEME_LOOK && isThemeKey(stored.teema) ? stored.teema : DEFAULT_THEME,
+      teema: stored.teemaLook === THEME_LOOK && isThemeKey(stored.teema) ? stored.teema : defaultTheme(),
       teemaLook: THEME_LOOK,
       kliinikuTeema: stored.teemaLook === THEME_LOOK && isThemeKey(stored.kliinikuTeema) ? stored.kliinikuTeema : undefined,
       // Validated on the way IN, not only on the way out: this value is
@@ -885,7 +901,7 @@ export function applyClinicRow(row: Partial<ClinicSettingsRow>): void {
     ...(row.calendar && 'stepHours' in row.calendar ? { stepHours: normaliseStepHours(row.calendar.stepHours) } : {}),
   }
   // H: someone who never chose a theme follows the clinic's default.
-  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? DEFAULT_THEME
+  if (personalTheme === 'none') next.teema = next.kliinikuTeema ?? defaultTheme()
   persistLocal(next)
 }
 
@@ -914,7 +930,7 @@ export function applyThemeFromProfile(theme: string | null): void {
   if (theme === null) {
     // Never chosen (H): the clinic's default, else Wivo.
     personalTheme = 'none'
-    const fallback = snapshot.kliinikuTeema ?? DEFAULT_THEME
+    const fallback = snapshot.kliinikuTeema ?? defaultTheme()
     if (fallback !== snapshot.teema) persistLocal({ ...snapshot, teema: fallback })
     return
   }
@@ -1002,7 +1018,7 @@ export function useSettings() {
 
   /** The clinic's default theme (H): the owner's choice, for everyone who never chose one. */
   const setKliinikuTeema = useCallback((teema: ThemeKey | undefined) => {
-    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? DEFAULT_THEME } : {}) }), ['features'])
+    setSettings(prev => ({ ...prev, kliinikuTeema: teema, ...(personalTheme === 'none' ? { teema: teema ?? defaultTheme() } : {}) }), ['features'])
   }, [setSettings])
 
   const setTeema = useCallback((teema: ThemeKey) => {

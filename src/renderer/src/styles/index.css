@@ -300,6 +300,14 @@
 }
 :root[data-theme='glass'][data-glass='solid'] { --glass-fill: rgb(255 255 255 / 0.9); --glass-blur: none; }
 :root[data-glass='solid'] { --peek-alpha: 1; --peek-blur: none; --nav-glass-alpha: 1; }
+/* Glass light (lib/glassLight: Reduce transparency, the frame guard, no GPU): no blur anywhere,
+   not only on the Glass tokens' surfaces (a Tailwind backdrop-blur, a dialog's backdrop). */
+:root[data-glass='solid'] *,
+:root[data-glass='solid'] *::before,
+:root[data-glass='solid'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme='glass'] { --glass-fill: rgb(255 255 255 / 0.9); --glass-blur: none; }
   :root { --peek-alpha: 1; --peek-blur: none; --nav-glass-alpha: 1; }
