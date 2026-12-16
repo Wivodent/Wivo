@@ -120,8 +120,8 @@ A clinic's phone app has the same screens at its own address plus `/network`
 phone branch (`riga`), so it changes when `riga` is moved, not before.
 
 So app.wivodent.com is updated in the same step that pushes `testing`, **after
-the clinic's build, signature and publish are done** (docs/RELEASE-2.6-DENTIKS.md,
-step 5), and `testing` is not pushed before that for any reason. The push
+the clinic's build, signature and publish are done** (docs/RELEASE-2.6.1-DENTIKS.md,
+step 6), and `testing` is not pushed before that for any reason. The push
 publishes everything on `testing`: whatever a screen there needs from a
 database has to be in that database first. The 2.6.1 Network screens need
 nothing new.
