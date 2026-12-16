@@ -55,6 +55,7 @@ import { ClinicSettingsSync } from './components/ClinicSettingsSync'
 import { UiPrefsSync } from './components/UiPrefsSync'
 import { UpdateBanner } from './components/UpdateBanner'
 import { GlassLightNotice } from './components/GlassLightNotice'
+import { AppFirstScreen } from './components/AppFirstScreen'
 import { UpdateRequired } from './components/UpdateRequired'
 import { PleaseUpdate } from './components/PleaseUpdate'
 import { ConfirmHost } from './components/ui/ConfirmHost'
@@ -780,6 +781,8 @@ export default function App() {
             <RatingsLicenceSync />
             <UiPrefsSync />
             <LanguageSync />
+            {/* Desktop start: says when the first page is drawn with its data (lib/firstScreen). */}
+            <AppFirstScreen />
             {/* Settings -> Devices (sql/169): this installation says it is running. */}
             <DeviceReporter />
             {/* ONE subscription to the updater for the whole app. The sidebar

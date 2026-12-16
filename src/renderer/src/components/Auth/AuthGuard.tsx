@@ -6,6 +6,8 @@ import { MfaGate } from './MfaGate'
 import { Loader2 } from 'lucide-react'
 import wivoLogo from '../../assets/Wivo Logo.png'
 import { clearClaimPending } from '../../lib/ownerClaim'
+import { firstLoadPending } from '../../lib/firstScreen'
+import { FirstScreen } from '../FirstScreen'
 
 interface AuthGuardProps {
   children: ReactNode
@@ -18,6 +20,8 @@ export function AuthGuard({ children }: AuthGuardProps) {
   useEffect(() => { if (status === 'authenticated') clearClaimPending() }, [status])
 
   if (status === 'loading') {
+    // The desktop's first load: the splash is the loader (lib/firstScreen).
+    if (firstLoadPending()) return <div className="fixed inset-0 bg-nav-bg" />
     return (
       <div className="fixed inset-0 bg-nav-bg flex flex-col items-center justify-center gap-4">
         <img src={wivoLogo} alt="Wivo" className="w-16 h-16 rounded-xl" />
@@ -32,5 +36,5 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // The second factor comes before anything else, the clinic setup included.
-  return <MfaGate>{needsClinicSetup ? <ClinicSetupWizard /> : children}</MfaGate>
+  return <MfaGate>{needsClinicSetup ? <><FirstScreen /><ClinicSetupWizard /></> : children}</MfaGate>
 }

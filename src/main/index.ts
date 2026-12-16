@@ -8,7 +8,7 @@ import {
   wireUpdater, registerUpdaterIpc, installPendingAtLaunch,
   setMainWindow, closeSplash, isInstalling, isSplashOpen,
 } from './updater'
-import { startSplash, splashHtml, SPLASH_WINDOW, type StartSplash } from './startSplash'
+import { startSplash, splashHtml, statusText, firstScreenGate, fadeIn, SPLASH_WINDOW, type StartSplash } from './startSplash'
 import splashLogo from '../renderer/src/assets/Wivo Logo.png?inline'
 import {
   clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedBoot, licensedModules, licensingEnforced,
@@ -74,8 +74,32 @@ function createWindow(): void {
   })
 
   setMainWindow(mainWindow)
+  // Hidden until its page says the first screen is ready (startSplash.ts), or
+  // the wait has been too long. The splash fades out as this fades in.
+  const gate = firstScreenGate({
+    show: () => {
+      if (mainWindow.isDestroyed()) return
+      if (splash?.mainReady()) fadeIn(mainWindow)
+      else mainWindow.show()
+      // Only NOW. `window-all-closed` quits the app, so destroying the updater's
+      // window while it is the only one shown would exit instead of opening Wivo.
+      closeSplash()
+    },
+    askForRetry: () => {
+      if (!mainWindow.isDestroyed()) mainWindow.webContents.send('wivo:start-timeout')
+    },
+  })
+  mainWindow.webContents.ipc.on('wivo:first-screen', () => gate.open())
+  // A page that is not coming at all is not waited for.
+  mainWindow.webContents.on('render-process-gone', () => gate.open())
+  mainWindow.webContents.on('did-fail-load', (_e, code, _description, _url, isMainFrame) => {
+    // -3: a load replaced by another (a reload while starting), not a failure.
+    if (isMainFrame && code !== -3) gate.open()
+  })
+
   mainWindow.on('closed', () => {
     setMainWindow(null)
+    gate.cancel()
     splash?.cancel()
   })
 
@@ -86,14 +110,6 @@ function createWindow(): void {
       mainWindow.setTitle(`[test ${testProfile}] ${title}`)
     })
   }
-
-  mainWindow.on('ready-to-show', () => {
-    mainWindow.show()
-    splash?.mainReady()
-    // Only NOW. `window-all-closed` quits the app, so destroying the splash
-    // while it is the only window would exit instead of opening Wivo.
-    closeSplash()
-  })
 
   const appUrl = is.dev && process.env['ELECTRON_RENDERER_URL']
     ? process.env['ELECTRON_RENDERER_URL']
@@ -131,7 +147,7 @@ function createWindow(): void {
       splashWindow = win
       win.on('closed', () => { if (splashWindow === win) splashWindow = null })
       return win
-    }, splashHtml(splashLogo, readDiskVersion()))
+    }, splashHtml(splashLogo, readDiskVersion(), statusText(rememberedLanguage(), licensedBoot().name)))
   }
 }
 
@@ -232,7 +248,8 @@ app.on('open-file', (event, path) => {
 app.on('second-instance', (_event, argv) => {
   takeLicenceFile(licenceFileArg(argv))
   const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w !== splashWindow)
-  if (win) {
+  // Still starting: the window opens by itself once its first screen is ready.
+  if (win && (win.isVisible() || win.isMinimized())) {
     if (win.isMinimized()) win.restore()
     win.focus()
   }

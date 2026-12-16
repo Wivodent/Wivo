@@ -27,6 +27,10 @@ const wivoAPI = {
    * own controls can be started in it next time. See src/main/uiLanguage.ts.
    */
   setUiLanguage: (lang: string): Promise<void> => ipcRenderer.invoke('wivo:ui-language', lang),
+  /** The first screen is drawn (or the retry screen): the hidden window may be shown. main/startSplash.ts. */
+  firstScreenReady: (): void => ipcRenderer.send('wivo:first-screen'),
+  /** Starting has taken too long: show the retry screen, the window is about to open. */
+  onStartTimeout: (cb: () => void): (() => void) => subscribe<void>('wivo:start-timeout', () => cb()),
   /**
    * The 3D tooth model's bytes, or null when it is not installed.
    *

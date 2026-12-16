@@ -122,6 +122,11 @@ export const et: Partial<Record<MessageKey, Message>> = {
   // ── board ─────────────────────────────────────────────────────────────────
   'board.dMMM': "d. MMM",
   'board.thisWeekTotal': "see nädal · kokku {totalCount}",
+  'startup.connectingTo': 'Ühendan: {name}…',
+  'startup.connecting': 'Ühendan…',
+  'startup.slowTitle': 'Wivo avaneb tavalisest kauem',
+  'startup.slowBody': 'Kontrolli, kas see arvuti on võrgus. Wivo proovib edasi ja avaneb ise kohe, kui saab.',
+  'startup.tryAgain': 'Proovi uuesti',
   'board.empty': "Töid pole",
   'doneCards.view': "Valmis kaartide vaade",
   'doneCards.full': "Täielik",

@@ -135,6 +135,11 @@ export const en = {
   // ── board ─────────────────────────────────────────────────────────────────
   'board.dMMM': "d MMM",
   'board.thisWeekTotal': "this week · {totalCount} total",
+  'startup.connectingTo': 'Connecting to {name}…',
+  'startup.connecting': 'Connecting…',
+  'startup.slowTitle': 'Wivo is taking longer than usual to open',
+  'startup.slowBody': 'Check that this computer is online. Wivo keeps trying, and opens by itself as soon as it can.',
+  'startup.tryAgain': 'Try again',
   'board.empty': "No jobs",
   'doneCards.view': "How done cards look",
   'doneCards.full': "Full",

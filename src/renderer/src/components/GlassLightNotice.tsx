@@ -8,6 +8,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import { dismissGlassNotice, glassLightState, startGlassGuard, subscribeGlassLight } from '../lib/glassLight'
+import { whenWindowOpens } from '../lib/firstScreen'
 import { t } from '@/lib/i18n'
 import { Layer } from './ui/Layer'
 
@@ -15,10 +16,14 @@ export function GlassLightNotice() {
   const s = useSyncExternalStore(subscribeGlassLight, glassLightState)
 
   useEffect(() => {
-    // After the first page has been drawn: two frames on, then the guard's 3 s.
+    // After the first page has been drawn and the window is open (on a desktop
+    // start it loads hidden): two frames on, then the guard's 3 s.
     let stop = () => {}
-    const a = requestAnimationFrame(() => { const b = requestAnimationFrame(() => { stop = startGlassGuard() }); stop = () => cancelAnimationFrame(b) })
-    return () => { cancelAnimationFrame(a); stop() }
+    let a = 0
+    const unwait = whenWindowOpens(() => {
+      a = requestAnimationFrame(() => { const b = requestAnimationFrame(() => { stop = startGlassGuard() }); stop = () => cancelAnimationFrame(b) })
+    })
+    return () => { unwait(); cancelAnimationFrame(a); stop() }
   }, [])
 
   if (!s.auto || s.noticeSeen) return null

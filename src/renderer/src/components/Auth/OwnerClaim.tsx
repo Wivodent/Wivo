@@ -23,6 +23,8 @@ import {
   pendingClaimOrg, type Ask, type ClaimStatus,
 } from '../../lib/ownerClaim'
 import { LoginPage } from './LoginPage'
+import { firstLoadPending } from '../../lib/firstScreen'
+import { FirstScreen } from '../FirstScreen'
 import wivoLogo from '../../assets/Wivo Logo.png'
 import { t, lang, setLang, LANGUAGES } from '@/lib/i18n'
 
@@ -57,6 +59,7 @@ export function SignInOrClaim({ org = pendingClaimOrg(), ask = askWivoUpdate }: 
   }, [org, ask])
 
   if (view === 'checking') {
+    if (firstLoadPending()) return <div className="fixed inset-0 bg-nav-bg" />
     return (
       <div className="fixed inset-0 bg-nav-bg flex flex-col items-center justify-center gap-4">
         <img src={wivoLogo} alt="Wivo" className="w-16 h-16 rounded-xl" />
@@ -66,13 +69,21 @@ export function SignInOrClaim({ org = pendingClaimOrg(), ask = askWivoUpdate }: 
   }
   if (view === 'claim' && org) {
     return (
-      <OwnerClaim org={org} status={status} ask={ask}
-        onSignIn={(typed, readyNotice) => { setEmail(typed); setNotice(readyNotice); setView('sign-in') }} />
+      <>
+        <FirstScreen />
+        <OwnerClaim org={org} status={status} ask={ask}
+          onSignIn={(typed, readyNotice) => { setEmail(typed); setNotice(readyNotice); setView('sign-in') }} />
+      </>
     )
   }
   // Still waiting for an answer about the owner (no connection just now): the claim stays one click away.
   const canClaim = !!org && status.state === 'unreachable'
-  return <LoginPage initialEmail={email} notice={notice} onCreateOwner={canClaim ? () => setView('claim') : undefined} />
+  return (
+    <>
+      <FirstScreen />
+      <LoginPage initialEmail={email} notice={notice} onCreateOwner={canClaim ? () => setView('claim') : undefined} />
+    </>
+  )
 }
 
 export function OwnerClaim({

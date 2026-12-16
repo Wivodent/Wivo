@@ -236,6 +236,10 @@ export function ClinicSettingsSync(): null {
           engine.start(snapshotOf(row))
           lastRead = Date.now()
           emit({ status: 'synced', at: row.updated_at ?? null })
+        } else if (canWrite) {
+          // Seeded and nothing came back: the answer is in, and it is "this
+          // machine's copy". The desktop start waits for this to leave 'loading'.
+          emit({ status: 'local', reason: t('clinicSettingsSync.clinicSettingsHaveNotBeenSaved') })
         }
 
         if (canWrite) {

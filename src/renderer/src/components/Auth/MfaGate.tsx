@@ -25,6 +25,8 @@ import { recordAuthenticators } from '../../lib/accountSecurity'
 import { syncPushSubscription } from '../../lib/push'
 import { describeError } from '../Patients/errors'
 import { RichText } from '../ui/RichText'
+import { firstLoadPending } from '../../lib/firstScreen'
+import { FirstScreen } from '../FirstScreen'
 import { t } from '@/lib/i18n'
 
 export function MfaGate({ children }: { children: ReactNode }) {
@@ -79,6 +81,8 @@ export function MfaGate({ children }: { children: ReactNode }) {
   }, [step])
 
   if (step === 'ok' || step === 'disabled') return <>{children}</>
+  // The desktop's first load: the splash is the loader until there is a code to ask for.
+  if (step === 'loading' && firstLoadPending()) return <div className="fixed inset-0 bg-nav-bg" />
 
   const enrolling = step === 'enroll' && enrollment !== null
   const codeForm = (
@@ -104,6 +108,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
 
   return (
     <div className="fixed inset-0 overflow-y-auto bg-nav-bg">
+      <FirstScreen when={step !== 'loading'} />
       <div
         className="flex min-h-full items-center justify-center px-4 sm:px-6"
         style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}

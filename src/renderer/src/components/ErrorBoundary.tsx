@@ -1,4 +1,5 @@
 import React from 'react'
+import { FirstScreen } from './FirstScreen'
 import { t } from '@/lib/i18n'
 
 interface State {
@@ -73,6 +74,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 
     return (
       <div className="fixed inset-0 flex items-center justify-center p-8 bg-bg">
+        <FirstScreen />
         <div className="card p-6 max-w-xl space-y-3">
           <p className="font-semibold text-ink">{t('errorBoundary.somethingWentWrong')}</p>
           <p className="text-sm text-ink-muted">

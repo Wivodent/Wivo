@@ -13,6 +13,7 @@ import { initSounds, installUiSounds } from './lib/sound'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { TestCopyBanner } from './components/TestCopyBanner'
+import { FirstScreen, StartTimeout } from './components/FirstScreen'
 import { ConnectClinic } from './components/Connect/ConnectClinic'
 import { BUILD_HAS_ADDRESS, testCopyProblem } from './lib/supabase'
 import { showConnectScreen } from './lib/connectClinic'
@@ -35,9 +36,11 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
           first, and no request to any database until then (RIGA-GO-LIVE.md
           B1.4-B1.5, lib/connectClinic). */}
       {showConnectScreen(testCopyProblem, BUILD_HAS_ADDRESS)
-        ? <ConnectClinic refused={testCopyProblem === 'production-refused' ? t('connect.refusedProduction') : null} />
+        ? <><FirstScreen /><ConnectClinic refused={testCopyProblem === 'production-refused' ? t('connect.refusedProduction') : null} /></>
         : <App />}
     </ErrorBoundary>
     <TestCopyBanner />
+    {/* Desktop: only if starting takes too long (main/startSplash.ts). */}
+    <StartTimeout />
   </React.StrictMode>
 )

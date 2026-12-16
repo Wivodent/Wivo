@@ -44,6 +44,9 @@ interface Window {
   wivo?: {
     getVersion: () => Promise<string>
     setUiLanguage: (lang: string) => Promise<void>
+    /** The first screen is drawn: the window held behind the splash may open (lib/firstScreen). Older preloads lack it. */
+    firstScreenReady?: () => void
+    onStartTimeout?: (cb: () => void) => () => void
     relaunch: () => Promise<void>
     checkRemoteUpdate: () => Promise<boolean>
     gitPull: () => Promise<string | null>
