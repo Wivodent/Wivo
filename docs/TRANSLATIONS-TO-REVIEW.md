@@ -488,6 +488,39 @@ amount per step. Estonian: Earnings is "Teenistus".
 | payRates.redoOn | Paid again | Maksā vēlreiz | Оплачивается снова |
 | payRates.redoOff | Not paid | Nemaksā | Не оплачивается |
 
+### 4.000000. What's new in 2.6.1 (`release-notes/2.6.1/lv.md`, `ru.md`; check these first)
+
+Added 2026-12-16. Every Dentiks user sees this once, right after the update.
+The names of the phone's screens and its Undo are the app's own labels
+(`phone.menu.*`, `phone.today.yourSteps`, `phone.action.undo`). One row per
+heading or list item; corrections as for any key, naming the row.
+
+| # | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| 1 | What's new in Wivo 2.6.1 | Kas jauns Wivo 2.6.1 | Что нового в Wivo 2.6.1 |
+| 2 | On the computer | Datorā | На компьютере |
+| 3 | **Wivo opens with one loading screen.** The logo draws itself and stays until your first page is ready. | **Wivo atveras ar vienu ielādes ekrānu.** Logotips uzzīmējas un paliek, līdz pirmā lapa ir gatava. | **Wivo открывается с одним экраном загрузки.** Логотип рисуется и остаётся, пока первая страница не готова. |
+| 4 | **One warning on a job card:** overdue, a late step, or probably ready late. | **Viens brīdinājums uz darba kartītes:** nokavēts, nokavēts posms vai, visticamāk, būs gatavs ar nokavēšanos. | **Одно предупреждение на карточке работы:** просрочена, просрочен этап или вероятно будет готова с опозданием. |
+| 5 | **A step with no jobs takes less room** on the Jobs board. | **Posms bez darbiem aizņem mazāk vietas** darbu dēlī. | **Этап без работ занимает меньше места** на доске работ. |
+| 6 | On the phone | Tālrunī | В телефоне |
+| 7 | **A new menu:** the round button at the top left. Today, My jobs, Free steps and Jobs are all there. | **Jauna izvēlne:** apaļā poga augšā pa kreisi. Šodien, Mani darbi, Brīvie posmi un Darbi ir tur. | **Новое меню:** круглая кнопка вверху слева. Сегодня, Мои работы, Свободные этапы и Работы — всё там. |
+| 8 | **Today** shows **your steps today** first. | **Šodien** vispirms rāda **jūsu šodienas posmus**. | **Сегодня** показывает сначала **ваши этапы на сегодня**. |
+| 9 | **A job has one big button** at the bottom for what you do next: start the step, then mark it done. Pressed by mistake? **Undo**. | **Darbam ir viena liela poga** apakšā tam, ko darāt nākamo: sākt posmu, tad atzīmēt to kā pabeigtu. Nospiedāt kļūdas pēc? **Atsaukt**. | **У работы одна большая кнопка** внизу для следующего действия: начать этап, затем отметить его готовым. Нажали по ошибке? **Отменить**. |
+| 10 | **My jobs** shows what you are on now, what comes next and what you finished today. | **Mani darbi** rāda, ko darāt tagad, kas būs nākamais un ko šodien pabeidzāt. | **Мои работы** показывают, что у вас в работе сейчас, что дальше и что вы закончили сегодня. |
+
+### 4.0000001. What's new in Wivo Network, with 2.6.1 (`release-notes/network/2.6.1/lv.md`, `ru.md`)
+
+Added 2026-12-16. For the people who send orders through Wivo Network. Not
+shown by the app: a text to send them. The words in bold are the app's own
+labels (`network.saveDraft`, `network.tabDrafts`).
+
+| # | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| 1 | What's new in Wivo Network | Kas jauns Wivo Network | Что нового в Wivo Network |
+| 2 | **A new look, on your computer and your phone.** On a computer your orders, the order you opened and its messages are side by side. On a phone the tabs are at the bottom, and **+** starts a new order. | **Jauns izskats, datorā un tālrunī.** Datorā jūsu pasūtījumi, atvērtais pasūtījums un tā ziņas ir blakus. Tālrunī cilnes ir apakšā, un **+** sāk jaunu pasūtījumu. | **Новое оформление, на компьютере и в телефоне.** На компьютере ваши заказы, открытый заказ и сообщения по нему находятся рядом. В телефоне вкладки внизу, а **+** начинает новый заказ. |
+| 3 | **Drafts.** Not finished with an order? Press **Save draft** and carry on later from **Drafts**. A draft stays on this device, and files are added again before you send. | **Melnraksti.** Nepaspējāt pabeigt pasūtījumu? Nospiediet **Saglabāt melnrakstu** un turpiniet vēlāk sadaļā **Melnraksti**. Melnraksts paliek šajā ierīcē, un faili pirms nosūtīšanas jāpievieno vēlreiz. | **Черновики.** Не успели закончить заказ? Нажмите **Сохранить черновик** и продолжите позже из раздела **Черновики**. Черновик остаётся на этом устройстве, а файлы нужно добавить заново перед отправкой. |
+| 4 | **Add file asks before it sends.** You see the files and the lab they go to, and nothing leaves until you press **Send**. | **Pievienot failu pajautā pirms nosūtīšanas.** Jūs redzat failus un laboratoriju, uz kuru tie aizies, un nekas netiek nosūtīts, kamēr nenospiežat **Nosūtīt**. | **«Добавить файл» спрашивает перед отправкой.** Вы видите файлы и лабораторию, в которую они уйдут, и ничего не отправляется, пока вы не нажмёте **Отправить**. |
+
 ### 4.00000. Payroll → Pay rates in cards (`payV2.*`, 26; added 2026-12-16, 2.6.1)
 
 Payroll → Pay rates: a people list, an amber **Needs review** card, the

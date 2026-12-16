@@ -18,6 +18,10 @@ release-notes/
 
 Both en.md and et.md are required (a test checks).
 
+`release-notes/network/<version>/<lang>.md` is the same for the people who send
+orders through Wivo Network. The app does not show these: they are a text to
+send to them.
+
 ## When it shows
 
 - The window opens by itself once per person, after sign-in, the first time
