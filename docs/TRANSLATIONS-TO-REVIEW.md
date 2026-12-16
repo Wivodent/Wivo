@@ -7823,3 +7823,87 @@ icons) and "Collapse menu" (the wide menu).
 | settingsPage.clinicThemeWivo | Not set: Wivo, unless a person chose their own | Nav iestatīta: Wivo, ja cilvēks nav izvēlējies savu | Не задана: Wivo, если человек не выбрал свою |
 | sidebar.keepMenuOpen | Keep menu open | Paturēt izvēlni atvērtu | Не сворачивать меню |
 | sidebar.collapseMenu | Collapse menu | Sakļaut izvēlni | Свернуть меню |
+
+### The phone app's new look (2026-12-16)
+
+The phone app: its menu, Today, My jobs, the job page's steps and its big
+button ("Start {step}", "Mark {step} done", "Take this step", Undo), and
+Reduce transparency in the phone's Settings. `{step}` is a step's name as
+the clinic wrote it, so it stays in its basic form: the Russian and Latvian
+drafts put it after or before a colon to avoid declining it.
+
+| Key | English | Latvian (draft) | Russian (draft) |
+|---|---|---|---|
+| phone.menu.open | Open the menu | Atvērt izvēlni | Открыть меню |
+| phone.menu.close | Close the menu | Aizvērt izvēlni | Закрыть меню |
+| phone.menu.label | Menu | Izvēlne | Меню |
+| phone.menu.today | Today | Šodien | Сегодня |
+| phone.menu.myJobs | My jobs | Mani darbi | Мои работы |
+| phone.menu.freeSteps | Free steps | Brīvie posmi | Свободные этапы |
+| phone.menu.jobs | Jobs | Darbi | Работы |
+| phone.menu.orders | Orders | Pasūtījumi | Заказы |
+| phone.menu.recent | Recent | Nesenie | Недавние |
+| phone.menu.search | Search jobs | Meklēt darbus | Искать работы |
+| phone.today.yourSteps | Your steps today | Jūsu šodienas posmi | Ваши этапы на сегодня |
+| phone.today.viewAll | View all | Skatīt visus | Все |
+| phone.today.seeAll | See all | Skatīt visus | Все |
+| phone.today.noSteps | No steps for you right now. | Pašlaik jums nav neviena posma. | Сейчас у вас нет этапов. |
+| phone.today.dueToday | Due today | Termiņš šodien | Срок сегодня |
+| phone.today.overdue | Overdue | Nokavēti | Просрочено |
+| phone.today.freeSteps | Free steps | Brīvie posmi | Свободные этапы |
+| phone.today.asked | Asked | Prasīts | Запрошено |
+| phone.step.inProgress | In progress | Procesā | В работе |
+| phone.step.ready | Ready | Var sākt | Можно начать |
+| phone.step.next | Next | Nākamais | Далее |
+| phone.step.waiting | Waiting | Gaida | Ожидает |
+| phone.step.skipped | Skipped | Izlaists | Пропущен |
+| phone.step.done | Done | Pabeigts | Выполнен |
+| phone.step.doneAt | Done {date} | Pabeigts {date} | Выполнен {date} |
+| phone.step.free | Free | Brīvs | Свободен |
+| phone.step.freePay | Free · {amount} | Brīvs · {amount} | Свободен · {amount} |
+| phone.step.chat | Step chat | Posma sarakste | Чат этапа |
+| phone.step.tooth | tooth {teeth} | zobs {teeth} | зуб {teeth} |
+| phone.step.teeth | teeth {teeth} | zobi {teeth} | зубы {teeth} |
+| phone.my.now | Now | Tagad | Сейчас |
+| phone.my.next | Next | Nākamie | Далее |
+| phone.my.doneToday | Done today | Šodien paveikts | Сделано сегодня |
+| phone.my.empty | You have no steps on any job right now. | Pašlaik jums nav posmu nevienā darbā. | Сейчас у вас нет этапов ни в одной работе. |
+| phone.free.empty | No free steps right now. | Pašlaik brīvu posmu nav. | Сейчас свободных этапов нет. |
+| phone.jobs.filterDueToday | Due today | Termiņš šodien | Срок сегодня |
+| phone.jobs.filterOverdue | Overdue | Nokavētie | Просроченные |
+| phone.jobs.clearFilter | Show all jobs | Rādīt visus darbus | Показать все работы |
+| phone.job.sections | Job sections | Darba sadaļas | Разделы работы |
+| phone.job.steps | Steps | Posmi | Этапы |
+| phone.job.chat | Chat | Sarakste | Чат |
+| phone.job.photos | Photos | Foto | Фото |
+| phone.job.details | Details | Dati | Данные |
+| phone.job.history | History | Vēsture | История |
+| phone.job.allItems | All | Visi | Все |
+| phone.job.itemSwitch | Steps of which work item | Kuras pozīcijas posmi | Этапы какой позиции |
+| phone.job.more | More | Vairāk | Ещё |
+| phone.job.editSteps | Edit steps | Mainīt posmus | Изменить этапы |
+| phone.job.due | Due {date} | Termiņš {date} | Срок {date} |
+| phone.job.overdue | Overdue {date} | Nokavēts {date} | Просрочено {date} |
+| phone.job.teeth | Teeth | Zobi | Зубы |
+| phone.job.noSteps | This job has no steps. | Šim darbam nav posmu. | У этой работы нет этапов. |
+| phone.job.addFile | Add a photo or file | Pievienot foto vai failu | Добавить фото или файл |
+| phone.action.start | Start {step} | Sākt: {step} | Начать: {step} |
+| phone.action.done | Mark {step} done | {step}: pabeigts | {step}: готово |
+| phone.action.take | Take this step | Paņemt šo posmu | Взять этот этап |
+| phone.action.ask | Ask to take this step | Lūgt šo posmu | Попросить этот этап |
+| phone.action.chooseStart | Start {step} for which item? | Kurai pozīcijai sākt: {step}? | Для какой позиции начать: {step}? |
+| phone.action.chooseDone | Mark {step} done for which item? | Kurai pozīcijai pabeigts: {step}? | Для какой позиции готово: {step}? |
+| phone.action.chooseTake | Which step do you take? | Kuru posmu ņemat? | Какой этап вы берёте? |
+| phone.action.startAll | All {n} | Visi {n} | Все {n} |
+| phone.action.cancel | Cancel | Atcelt | Отмена |
+| phone.action.undo | Undo | Atsaukt | Отменить |
+| phone.action.started | {step} started | {step}: sākts | {step}: начато |
+| phone.action.markedDone | {step} marked done | {step}: atzīmēts kā pabeigts | {step}: отмечено готовым |
+| phone.action.taken | {step} is yours | {step} tagad ir jūsu | {step} теперь ваш |
+| phone.action.asked | Asked for {step} | Prasīts posms: {step} | Запрошен этап: {step} |
+| phone.glass.reduceHelp | On this phone only: Wivo Glass without the frosted blur, with more solid surfaces. Quicker on a slower phone. | Tikai šajā tālrunī: Wivo Glass bez matētā izpludinājuma, ar blīvākām virsmām. Ātrāk lēnākā tālrunī. | Только на этом телефоне: Wivo Glass без матового размытия, с более плотными поверхностями. Быстрее на медленном телефоне. |
+| phone.sound.intro | For this phone only. A sound never says anything on its own — whatever it accompanies is always on screen too. | Tikai šim tālrunim. Skaņa pati neko nepasaka — viss, ko tā pavada, vienmēr ir redzams arī ekrānā. | Только для этого телефона. Звук никогда не сообщает ничего сам по себе — то, что он сопровождает, всегда видно и на экране. |
+| phone.glass.autoOn | Turned on automatically: this phone drew Wivo Glass slowly. You can turn it off. | Ieslēgts automātiski: šis tālrunis Wivo Glass zīmēja lēni. To var izslēgt. | Включено автоматически: этот телефон рисовал Wivo Glass медленно. Можно выключить. |
+| phone.glass.gpuOff | Always on here: this phone has no graphics acceleration for the frosted blur. | Šeit vienmēr ieslēgts: šim tālrunim nav grafikas paātrinājuma matētajam izpludinājumam. | Здесь всегда включено: у этого телефона нет графического ускорения для матового размытия. |
+| phone.glass.noticeTitle | Wivo Glass, lighter on this phone | Wivo Glass, vieglāks šajā tālrunī | Wivo Glass, облегчённый на этом телефоне |
+| phone.glass.noticeBody | This phone drew the frosted glass slowly, so Wivo now shows it with more solid surfaces. To change it: Settings → Reduce transparency. | Šis tālrunis matēto stiklu zīmēja lēni, tāpēc Wivo tagad rāda blīvākas virsmas. Lai mainītu: Iestatījumi → Samazināt caurspīdīgumu. | Этот телефон рисовал матовое стекло медленно, поэтому Wivo показывает более плотные поверхности. Изменить: Настройки → Уменьшить прозрачность. |
