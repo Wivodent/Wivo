@@ -891,6 +891,15 @@
 /* Rows, table rows and a card's sections sit on the card's own glass, with
    their dividers: no white sheet of their own inside a glass card (Kevin
    2026-12-16; text on glass holds 4.5:1, glassContrast.test). */
+/* Statistics' grid (PanelGrid): a cell adds no height of its own to its row,
+   so a chart filling its cell cannot grow the row without end; a stat tile
+   does, so its words always fit inside it (2.6.0, every theme). */
+.panel-cell {
+  contain: size;
+}
+.panel-cell:has([data-kpi-tile]) {
+  contain: none;
+}
 /* A table's sticky first column covers what scrolls under it: the card's
    colour; in Glass clear at rest, near-opaque once the table is scrolled
    sideways (data-scrolled, set by the table's scroller). */

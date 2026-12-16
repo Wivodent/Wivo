@@ -116,7 +116,7 @@ export function StatTile({
 
       {(sub || breakdown) && (
         <div className="flex items-center justify-between gap-2">
-          {sub && <p className={size === 'sm' ? 'text-[11px] text-ink-muted' : 'text-[13px] text-ink-muted'}>{sub}</p>}
+          {sub && <p className={`leading-snug text-ink-muted ${size === 'sm' ? 'text-[11px]' : 'text-[13px]'}`}>{sub}</p>}
           {breakdown && (
             <div className="flex items-center gap-2.5 ml-auto flex-shrink-0">
               <span className="text-[11px] font-bold" style={{ color: breakdown.left.color ?? ACCENT }}>
@@ -137,7 +137,7 @@ export function StatTile({
 
       {/* Says what the number could not see. Never removed to tidy a card. */}
       {coverage && missing > 0 && (
-        <p className="text-[11px] text-orange-500 flex items-start gap-1">
+        <p className="text-[11px] leading-snug text-orange-500 flex items-start gap-1">
           <AlertTriangle size={10} className="flex-shrink-0 mt-0.5" />
           {coverage.covered}/{coverage.total} {coverageLabel} {t('ui.missingJobJobs', { missing })}
         </p>

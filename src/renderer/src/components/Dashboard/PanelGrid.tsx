@@ -369,7 +369,13 @@ export function PanelGrid({ panels, ctx, sizes, editing, onMove, onResize, onRem
       ref={gridRef}
       className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 relative"
       style={{
-        gridAutoRows: `${ROW_HEIGHT_PX}px`,
+        // At least a row unit, and as tall as a stat tile's words need (2.6.0:
+        // "Done on time" with its note and the warning of what it could not
+        // see spilled past a 132 px tile, longer still in Russian or Latvian).
+        // Only a stat tile sizes its row: every other cell is .panel-cell
+        // (contain: size), since a chart that fills its cell would grow it
+        // without end.
+        gridAutoRows: `minmax(${ROW_HEIGHT_PX}px, auto)`,
         // NOT `dense`. Dense packing backfills holes by taking a later card and
         // placing it earlier, so the visual position stops matching the order —
         // and the order is the only thing a drop can change. The line would
@@ -415,7 +421,7 @@ export function PanelGrid({ panels, ctx, sizes, editing, onMove, onResize, onRem
                 scale: dragging ? 0.98 : 1,
               }}
               exit={{ opacity: 0, scale: 0.97 }}
-              className={`${COL_SPAN[w] ?? COL_SPAN[1]} ${ROW_SPAN[h] ?? ROW_SPAN[1]} min-h-0`}
+              className={`panel-cell ${COL_SPAN[w] ?? COL_SPAN[1]} ${ROW_SPAN[h] ?? ROW_SPAN[1]} min-h-0`}
             >
               {/* A PLAIN div carries the native drag, never the motion one:
                   `motion.div` defines its own `onDragStart`/`onDragEnd` for pan
