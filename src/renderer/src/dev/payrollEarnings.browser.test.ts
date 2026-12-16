@@ -66,7 +66,7 @@ const READ = `
 
 type Read = { tiles: string; people: { row: string; money: string[] }[] }
 
-/** Recorded on the preview data before pay setting moved to Pay rates (16 December 2026). */
+/** Recorded on the preview data before pay setting moved to Pay rates (16 December 2026); "1 lines" since reads "1 line". */
 const BEFORE: Read = RECORDED_BEFORE()
 
 describe.skipIf(!browser)('Payroll → Earnings: the same money for everyone', () => {
@@ -158,21 +158,21 @@ function RECORDED_BEFORE(): Read {
       {
         "row": "JA Jaan 1 rule · 1 unpaid line · 1 assigned done job · 3 jobs need attention 90.00 € gross",
         "money": [
-          "To pay this month 90.00 € gross Not paid yet 1 lines Nothing paid yet Confirm payout Confirms 1 lines, 90.00 €, as one payout",
+          "To pay this month 90.00 € gross Not paid yet 1 line Nothing paid yet Confirm payout Confirms 1 line, 90.00 €, as one payout",
           "Not paid yet 17.12.26 Work · Sild · TF-FO-261202-023 3 × 30.00 90.00 €"
         ]
       },
       {
         "row": "TE Tehnik 1 rule · 1 unpaid line · 1 assigned done job · 3 jobs need attention 35.00 € gross",
         "money": [
-          "To pay this month 35.00 € gross Not paid yet 1 lines Nothing paid yet Confirm payout Confirms 1 lines, 35.00 €, as one payout",
+          "To pay this month 35.00 € gross Not paid yet 1 line Nothing paid yet Confirm payout Confirms 1 line, 35.00 €, as one payout",
           "Not paid yet 16.12.26 Work · Kroon · TF-FO-261201-022 1 × 35.00 35.00 €"
         ]
       },
       {
         "row": "AN Anna 1 rule · 1 unpaid line · 0 assigned done jobs · 1 job needs attention Earlier months 11000.00 € 1000.00 € gross",
         "money": [
-          "To pay this month 1000.00 € gross Not paid yet 1 lines Nothing paid yet Confirm payout Confirms 1 lines, 1000.00 €, as one payout",
+          "To pay this month 1000.00 € gross Not paid yet 1 line Nothing paid yet Confirm payout Confirms 1 line, 1000.00 €, as one payout",
           "UNSETTLED FROM EARLIER 11 months 11000.00 € Done jobs that never had a payout confirmed. Open to see.",
           "Not paid yet 31.12.26 Monthly salary 2026-12-01 – 2026-12-31 1 × 1000.00 1000.00 €"
         ]
