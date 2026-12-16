@@ -135,7 +135,7 @@ export const en = {
   // ── board ─────────────────────────────────────────────────────────────────
   'board.dMMM': "d MMM",
   'board.thisWeekTotal': "this week · {totalCount} total",
-  'board.empty': "Empty",
+  'board.empty': "No jobs",
   'doneCards.view': "How done cards look",
   'doneCards.full': "Full",
   'doneCards.compact': "Compact",
@@ -2466,6 +2466,7 @@ export const en = {
   'jobCard.stepsTitle': ({ done, total }: Params) => `${done} of ${plural(total, 'step', 'steps')} done`,
   'jobCard.due': "Due {date}",
   'jobCard.overdue': "Overdue · {date}",
+  'jobCard.overdueStep': "Overdue · {date} · {step}",
   'jobCard.nobody': "Nobody has it yet",
   'topBar.searchShortcut': "Ctrl K",
   'sidebar.calendar': "Calendar",

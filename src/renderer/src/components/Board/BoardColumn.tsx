@@ -119,6 +119,8 @@ export function BoardColumn({
   }
 
   const jobCount = entries.filter(e => e.type === 'job').length
+  // No cards: the header and a quiet line, not a tall box.
+  const empty = entries.length === 0
 
   // The board's own cards: every column, and the Done column in its Full view.
   const cardsOf = (list: readonly BoardEntry[]) => (
@@ -193,13 +195,14 @@ export function BoardColumn({
     // header and its cards; the drop zone is the column's lower part. A
     // column is 240 px at least; when the columns fit they grow to fill the
     // row (its min-w-full), and when they don't the board scrolls.
-    <div className={`board-col flex flex-col flex-shrink-0 rounded-panel bg-column p-2 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${full ? 'w-full' : wide ? 'min-w-[500px] w-[500px]' : 'w-[240px] flex-grow'}`}
+    <div ref={columnRef} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
+      className={`board-col flex flex-col flex-shrink-0 rounded-panel bg-column p-2 transition-opacity ${closed ? 'opacity-40 grayscale' : ''} ${full ? 'w-full' : wide ? 'min-w-[500px] w-[500px]' : 'w-[240px] flex-grow'}`}
       aria-disabled={closed || undefined} data-board-column={stage.key}>
       {/* ── Column header ── */}
       {/* The stage's dot from stage.hex, not a Tailwind class — a user-picked
           colour can never be a class, so it stays right when a stage is
           recoloured in Settings. */}
-      <div className="board-col-head flex items-center justify-between gap-2 px-2 pt-1.5 pb-2.5">
+      <div className={`board-col-head flex items-center justify-between gap-2 px-2 pt-1.5 ${empty ? 'pb-1' : 'pb-2.5'}`}>
         <div className="flex items-center gap-2 min-w-0">
           <StageDot hex={stage.hex} />
           <div className="flex flex-col leading-tight min-w-0">
@@ -248,13 +251,9 @@ export function BoardColumn({
         </div>
       )}
 
-      {/* ── Drop zone ── */}
+      {/* ── Cards. The whole column takes a drop, so an empty one can stay short. ── */}
       <div
-        ref={columnRef}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        className={`board-col-zone flex-1 min-h-[200px] rounded-card transition-colors duration-150
+        className={`board-col-zone flex-1 ${empty ? (isDragOver ? 'min-h-[72px]' : '') : 'min-h-[200px]'} rounded-card transition-colors duration-150
           ${wide ? 'flex flex-col' : full ? 'grid gap-2.5 content-start grid-cols-[repeat(auto-fill,minmax(236px,1fr))]' : 'flex flex-col gap-2.5'}
           ${closed ? 'cursor-not-allowed' : isDragOver ? 'bg-accent-light ring-2 ring-accent/30' : ''}`}
       >
@@ -269,10 +268,8 @@ export function BoardColumn({
               onDragStart={(e, job) => handleDragStart(e, job.id)} onDragEnd={handleDragEnd} />
           : cardsOf(entries)}
 
-        {entries.length === 0 && !isDragOver && (
-          <div className={`flex items-center justify-center py-6 ${wide ? 'col-span-2' : ''}`}>
-            <p className="board-col-empty text-xs text-ink-soft text-center">{t('board.empty')}</p>
-          </div>
+        {empty && !isDragOver && !closed && (
+          <p className="board-col-empty px-2 pb-1.5 text-xs text-ink-soft" data-board-column-empty>{t('board.empty')}</p>
         )}
       </div>
     </div>

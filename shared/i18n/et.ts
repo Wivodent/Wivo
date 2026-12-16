@@ -122,7 +122,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   // ── board ─────────────────────────────────────────────────────────────────
   'board.dMMM': "d. MMM",
   'board.thisWeekTotal': "see nädal · kokku {totalCount}",
-  'board.empty': "Tühi",
+  'board.empty': "Töid pole",
   'doneCards.view': "Valmis kaartide vaade",
   'doneCards.full': "Täielik",
   'doneCards.compact': "Kompaktne",
@@ -2453,6 +2453,7 @@ export const et: Partial<Record<MessageKey, Message>> = {
   'jobCard.stepsTitle': "Tehtud {done} sammu {total}-st",
   'jobCard.due': "Tähtaeg {date}",
   'jobCard.overdue': "Hilinenud · {date}",
+  'jobCard.overdueStep': "Hilinenud · {date} · {step}",
   'jobCard.nobody': "Keegi pole veel võtnud",
   'topBar.searchShortcut': "Ctrl K",
   'sidebar.calendar': "Kalender",

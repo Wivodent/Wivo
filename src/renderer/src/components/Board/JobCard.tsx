@@ -9,6 +9,8 @@ import { useWorkTypes } from '../../stores/useSettings'
 import { usePayments, useInvoices } from '../../hooks/useInvoices'
 import { usePermissions } from '../../hooks/usePermissions'
 import { jobPaymentState } from '../../lib/jobPayments'
+import { isPast } from 'date-fns'
+import { toDate } from '../../lib/dates'
 import { DueLine } from '../ui/DueLine'
 import { ShadeChip } from '../ui/ShadeChip'
 import { ToothBadges } from '../ui/ToothBadges'
@@ -33,6 +35,23 @@ import { t } from '@/lib/i18n'
  * of the clinic's people for all the cards). Absent: initials of nobody.
  */
 export const CardPeople = createContext<ReadonlyMap<string, string>>(new Map())
+
+/**
+ * The one warning a card shows (2.6.1): the job past its due day, else its
+ * current step past its date, else the ready-date estimate. They are the same
+ * lateness said three ways, so never two of them. Pure.
+ */
+export function cardWarning(
+  { isDone, jobDue, stepDueAt, lateDays }: { isDone: boolean; jobDue: string | null | undefined; stepDueAt: string | null | undefined; lateDays: number },
+  now: Date,
+): 'job' | 'jobStep' | 'step' | 'estimate' | null {
+  if (isDone) return null
+  const stepLate = !!stepDueAt && stepDueState({ dueAt: stepDueAt, doneAt: null, skipped: false }, now) === 'overdue'
+  const due = toDate(jobDue ?? null)
+  if (due && isPast(due)) return stepLate ? 'jobStep' : 'job'
+  if (stepLate) return 'step'
+  return lateDays > 0 ? 'estimate' : null
+}
 
 interface JobCardProps {
   job: Job
@@ -78,6 +97,9 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
   const stepsText = t('jobCard.steps', { done: progress.done, total: progress.total })
   const stepsTitle = t('jobCard.stepsTitle', { done: progress.done, total: progress.total })
   const isDone = job.status === stages[stages.length - 1]?.key
+  const now = new Date()
+  const warning = cardWarning({ isDone, jobDue: job.valmis_aeg, stepDueAt: stepDue?.at, lateDays }, now)
+  const stepName = stepDue ? stageMap[stepDue.stageKey]?.label ?? stepDue.stageKey : null
 
   return (
     <motion.div
@@ -168,15 +190,15 @@ export function JobCard({ job, onClick, onStageChange, skippedStages, flow, late
         </div>
       )}
 
-      {/* The current step's due date (sql/190). */}
-      {stepDue && stepDueState({ dueAt: stepDue.at, doneAt: null, skipped: false }, new Date()) && (
+      {/* The current step's due date (sql/190); when the job's own line names the late step, that line says it. */}
+      {stepDue && warning !== 'jobStep' && stepDueState({ dueAt: stepDue.at, doneAt: null, skipped: false }, now) && (
         <div className="mt-2">
-          <StepDueChip step={stageMap[stepDue.stageKey]?.label ?? stepDue.stageKey} at={stepDue.at} now={new Date()} />
+          <StepDueChip step={stepName!} at={stepDue.at} now={now} />
         </div>
       )}
-      {/* The due day (red with a warning sign once passed), and the estimate's amber warning (sql/186). */}
-      {job.valmis_aeg && <DueLine deadline={job.valmis_aeg} isDone={isDone} className="mt-2.5" />}
-      {lateDays > 0 && (
+      {/* The due day (red with a warning sign once passed), or else the estimate's amber warning (sql/186): one warning a card. */}
+      {job.valmis_aeg && <DueLine deadline={job.valmis_aeg} isDone={isDone} lateStep={warning === 'jobStep' ? stepName : null} className="mt-2.5" />}
+      {warning === 'estimate' && (
         <span title={t('readyEstimate.late', { n: lateDays })} aria-label={t('readyEstimate.late', { n: lateDays })} data-ready-late
           className="mt-1.5 inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700 border border-amber-200">
           <CalendarClock size={10} aria-hidden="true" />{t('readyEstimate.lateShort', { n: lateDays })}

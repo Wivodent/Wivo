@@ -38,7 +38,8 @@ vi.mock('framer-motion', () => ({ motion: { div: ({ children, className }: { chi
 const { FlowGraph, FlowList } = await import('./FlowGraph')
 const { FlowNodeEditor } = await import('./FlowNodeEditor')
 const { StepDueChip, stepDueDate, stepDueShort } = await import('./StepDue')
-const { JobCard } = await import('../Board/JobCard')
+const { JobCard, cardWarning } = await import('../Board/JobCard')
+const { dueDay } = await import('../ui/DueLine')
 const { ReadyEstimateText } = await import('../JobDetail/ReadyEstimate')
 
 const NOW = new Date(2030, 0, 8, 12, 0)
@@ -141,6 +142,51 @@ describe('the board card and the phone row', () => {
     expect(html).toContain('data-step-due="overdue"')
     expect(text(html)).toContain('Milling')
     expect(renderToStaticMarkup(<JobCard job={job} onClick={() => {}} />)).not.toContain('data-step-due')
+  })
+})
+
+describe('a job card shows one warning at most (2.6.1)', () => {
+  const past = new Date(Date.now() - 3 * 86_400_000).toISOString()
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString()
+  const card = (due: string | null, step: string | null, lateDays: number, status = 'freesimine') => renderToStaticMarkup(
+    <JobCard job={{ id: 'j1', patsient: 'P', job_code: 'RIG-1', status, too: 'Kroon', hambad: '11', work_items: [], revisions: [], valmis_aeg: due, hind: null } as never}
+      onClick={() => {}} lateDays={lateDays} stepDue={step ? { stageKey: 'freesimine', at: step } : null} />)
+  const warnings = (html: string) => [
+    ...(html.includes('data-due="overdue"') ? ['job'] : []),
+    ...(html.includes('data-step-due="overdue"') ? ['step'] : []),
+    ...(html.includes('data-ready-late') ? ['estimate'] : []),
+  ]
+
+  it('the job is overdue and so is its step: one line, naming the step', () => {
+    const html = card(past, past, 2)
+    expect(warnings(html)).toEqual(['job'])
+    expect(html).not.toContain('data-step-due')
+    expect(text(html)).toContain(t('jobCard.overdueStep', { date: dueDay(new Date(past)), step: 'Milling' }))
+  })
+
+  it('the job is overdue and no step is: the job\'s line alone, without a step', () => {
+    const html = card(past, soon, 2)
+    expect(warnings(html)).toEqual(['job'])
+    expect(text(html)).toContain(t('jobCard.overdue', { date: dueDay(new Date(past)) }))
+    expect(text(html)).not.toContain(t('jobCard.overdueStep', { date: dueDay(new Date(past)), step: 'Milling' }))
+    // Its step's date is still on the card, not as a warning.
+    expect(html).toContain('data-step-due="due"')
+  })
+
+  it('a step is overdue before the job is: the step, and no estimate', () => {
+    expect(warnings(card(soon, past, 2))).toEqual(['step'])
+    expect(warnings(card(null, past, 2))).toEqual(['step'])
+  })
+
+  it('nothing overdue yet: the estimate', () => {
+    expect(warnings(card(soon, soon, 2))).toEqual(['estimate'])
+    expect(warnings(card(soon, null, 2))).toEqual(['estimate'])
+    expect(warnings(card(soon, soon, 0))).toEqual([])
+  })
+
+  it('a finished job: none', () => {
+    expect(cardWarning({ isDone: true, jobDue: past, stepDueAt: past, lateDays: 2 }, new Date())).toBeNull()
+    expect(warnings(card(past, null, 2, 'valmis'))).toEqual([])
   })
 })
 
