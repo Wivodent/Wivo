@@ -2,26 +2,29 @@
 
 ## A new look
 
-- **Wivo has a new look.** Each page has its views beside its title, and
-  its main button (**New job**, **New visit**, **New invoice**) at the top
-  right. Everything works as before.
-- **The menu in groups:** Work, People, Money and Lab. Settings and your own
-  menu (**What's new**, **Sign out**) are at the bottom. In a narrow window
-  the menu shows its icons only.
-- **Your theme was reset once to Wivo Glass**, the new look. The calmer
-  **Wivo** and the other themes are in the same list, **Settings → Language &
-  look → Theme**: choose yours again if you liked it.
+- **Wivo Glass, the new look.** Each page has its views beside its title,
+  and its main button (**New job**, **New visit**, **New invoice**) at the
+  top right. Everything works as before.
+- **Your theme was reset once to Wivo Glass.** If a computer feels slow, or
+  you like it plainer, choose the calmer **Wivo** or turn on **Reduce
+  transparency** in **Settings → Language & look**.
+- **The menu in groups:** Work, People, Money and Lab. Folded with
+  **Collapse menu**, it shows its icons and opens when you point at it.
 
-## Jobs
+## Overview and jobs
 
-- **Table is now a view in Jobs:** Board, Table, Free steps and Done are at
-  the top of the Jobs page.
-- **Done is a view of its own**, no longer a column on the board. A job is
+- **Overview shows production:** each step with its open jobs, the busiest
+  and the late ones marked. Click a step to see its jobs on the board.
+- **Table and Done are views in Jobs**, beside Board and Free steps. A job is
   finished with **Mark done** on its last step.
+- **Due today and Overdue count the same everywhere.** Overdue is a job not
+  done whose due time has passed: a job due at 09:00 is overdue from 09:00.
 
-## Due today and overdue
+## Team and pay
 
-- **Due today and Overdue count the same everywhere:** on the Overview
-  tile, in Today's plan and in the Due today list. Due today is a job not
-  done whose due date is today. Overdue is a job not done whose due time
-  has passed: a job due at 09:00 is overdue from 09:00.
+- **Removing a person** from the team is under **Danger zone**, at the
+  bottom of their page in **Team**.
+- **Payroll in three tabs:** **Earnings** shows what each person earned and
+  what is not paid yet. **Pay rates** is the one place to set pay: choose a
+  person to see all their rules, change them or **Add rule**. **Payouts** as
+  before.

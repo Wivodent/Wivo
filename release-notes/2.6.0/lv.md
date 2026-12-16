@@ -2,27 +2,31 @@
 
 ## Jauns izskats
 
-- **Wivo ir jauns izskats.** Katrā lapā skati ir blakus virsrakstam, un
-  lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns rēķins**)
-  ir augšā pa labi. Viss darbojas kā agrāk.
-- **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Iestatījumi un
-  jūsu personīgā izvēlne (**Kas jauns**, **Iziet**) ir apakšā. Šaurā logā
-  izvēlne rāda tikai ikonas.
-- **Jūsu tēma vienreiz atiestatīta uz Wivo Glass**, jauno izskatu.
-  Mierīgākais **Wivo** un citas tēmas ir tajā pašā sarakstā, **Iestatījumi →
-  Valoda un izskats → Tēma**: izvēlieties savu atkal, ja tā jums patika.
+- **Wivo Glass, jaunais izskats.** Katrā lapā skati ir blakus virsrakstam,
+  un lapas galvenā poga (**Jauns darbs**, **Jauna vizīte**, **Jauns
+  rēķins**) ir augšā pa labi. Viss darbojas kā agrāk.
+- **Jūsu tēma vienreiz atiestatīta uz Wivo Glass.** Ja dators šķiet lēns
+  vai jums patīk vienkāršāk, izvēlieties mierīgāko **Wivo** vai ieslēdziet
+  **Samazināt caurspīdīgumu**: **Iestatījumi → Valoda un izskats**.
+- **Izvēlne grupās:** Darbs, Cilvēki, Nauda un Laboratorija. Sakļauta ar
+  **Sakļaut izvēlni**, tā rāda ikonas un atveras, kad uz tās norādāt.
 
-## Darbi
+## Pārskats un darbi
 
-- **Tabula tagad ir skats sadaļā Darbi:** Dēlis, Tabula, Brīvie posmi un
-  Gatavs ir lapas Darbi augšā.
-- **Gatavs ir atsevišķs skats**, vairs ne kolonna uz dēļa. Darbu pabeidz ar
-  pogu **Atzīmēt kā pabeigtu** tā pēdējā posmā.
+- **Pārskats rāda ražošanu:** katrs posms ar saviem darbiem procesā,
+  noslogotākais un nokavētie atzīmēti. Noklikšķiniet uz posma, lai redzētu
+  tā darbus uz dēļa.
+- **Tabula un Gatavs ir skati sadaļā Darbi**, blakus Dēlim un Brīvajiem
+  posmiem. Darbu pabeidz ar pogu **Atzīmēt kā pabeigtu** tā pēdējā posmā.
+- **Termiņš šodien un nokavētie tiek skaitīti visur vienādi.** Nokavēts ir
+  nepabeigts darbs, kura termiņa laiks jau pagājis: darbs ar termiņu 09:00
+  ir nokavēts no 09:00.
 
-## Termiņš šodien un nokavētie
+## Komanda un samaksa
 
-- **Termiņš šodien un nokavētie tiek skaitīti visur vienādi:** Pārskata
-  flīzē, Šodienas plānā un sarakstā Termiņš šodien. Termiņš šodien ir
-  nepabeigts darbs, kura termiņš ir šodien. Nokavēts ir nepabeigts darbs,
-  kura termiņa laiks jau pagājis: darbs ar termiņu 09:00 ir nokavēts no
-  09:00.
+- **Personas noņemšana** no komandas ir sadaļā **Bīstamā zona**, personas
+  lapas apakšā sadaļā **Komanda**.
+- **Algas trīs cilnēs:** **Izpeļņa** rāda, ko katrs nopelnīja un kas vēl
+  nav izmaksāts. **Likmes** ir vienīgā vieta, kur nosaka samaksu:
+  izvēlieties personu, lai redzētu visus tās noteikumus, mainītu tos vai
+  **Pievienot noteikumu**. **Izmaksas** kā agrāk.

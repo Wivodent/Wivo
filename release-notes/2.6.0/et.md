@@ -2,27 +2,31 @@
 
 ## Uus välimus
 
-- **Wivol on uus välimus.** Igal lehel on vaated pealkirja kõrval ja lehe
-  põhinupp (**Uus töö**, **Uus visiit**, **Uus arve**) üleval paremal. Kõik
-  töötab nagu varem.
-- **Menüü rühmades:** Töö, Inimesed, Raha ja Labor. Seaded ja sinu enda
-  menüü (**Mis on uut**, **Logi välja**) on all. Kitsas aknas näitab menüü
-  ainult ikoone.
-- **Sinu teema seati üks kord Wivo Glassiks**, uueks välimuseks. Rahulikum
-  **Wivo** ja teised teemad on samas loendis, **Seaded → Keel ja välimus →
-  Teema**: vali enda oma uuesti, kui see meeldis.
+- **Wivo Glass, uus välimus.** Igal lehel on vaated pealkirja kõrval ja
+  lehe põhinupp (**Uus töö**, **Uus visiit**, **Uus arve**) üleval paremal.
+  Kõik töötab nagu varem.
+- **Sinu teema seati üks kord Wivo Glassiks.** Kui arvuti tundub aeglane
+  või eelistad lihtsamat, vali rahulikum **Wivo** või lülita sisse
+  **Vähenda läbipaistvust**: **Seaded → Keel ja välimus**.
+- **Menüü rühmades:** Töö, Inimesed, Raha ja Labor. Nupuga **Ahenda menüü**
+  kokku pandud menüü näitab ikoone ja avaneb, kui hiirega sellele osutad.
 
-## Tööd
+## Ülevaade ja tööd
 
-- **Tabel on nüüd Tööde vaade:** Tahvel, Tabel, Vabad etapid ja Valmis on
-  Tööde lehe ülaosas.
-- **Valmis on eraldi vaade**, mitte enam tahvli veerg. Töö saab valmis
-  nupuga **Märgi tehtuks** selle viimasel etapil.
+- **Ülevaade näitab tootmist:** iga etapp oma pooleli töödega, kõige
+  koormatum ja hilinenud märgitud. Klõpsa etapil, et näha selle töid
+  tahvlil.
+- **Tabel ja Valmis on Tööde vaated**, Tahvli ja Vabade etappide kõrval. Töö
+  saab valmis nupuga **Märgi tehtuks** selle viimasel etapil.
+- **Tähtaeg täna ja Hilinenud loetakse igal pool ühtmoodi.** Hilinenud on
+  töö, mis pole valmis ja mille tähtaeg on möödas: kell 09:00 tähtajaga töö
+  on hilinenud alates kella 09:00-st.
 
-## Tähtaeg täna ja hilinenud
+## Meeskond ja tasu
 
-- **Tähtaeg täna ja hilinenud loetakse igal pool ühtmoodi:** Ülevaate
-  paanil, Tänases plaanis ja nimekirjas Tähtaeg täna. Tähtaeg täna on töö,
-  mis pole valmis ja mille tähtaeg on täna. Hilinenud on töö, mis pole
-  valmis ja mille tähtaeg on möödas: kell 09:00 tähtajaga töö on hilinenud
-  alates kella 09:00-st.
+- **Inimese eemaldamine** meeskonnast on jaotises **Ohtlikud toimingud**,
+  tema lehe allosas **Meeskonnas**.
+- **Töötasud kolmel vahelehel:** **Teenistus** näitab, mida keegi teenis ja
+  mis on veel maksmata. **Tasumäärad** on ainus koht, kus tasu määratakse:
+  vali inimene, et näha kõiki tema reegleid, neid muuta või **Lisa reegel**.
+  **Väljamaksed** nagu varem.
