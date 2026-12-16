@@ -145,7 +145,7 @@ describe('cause 3 — the redo is anchored on itself, not on its parent', () => 
   // label is what makes it say so.
   it('produces the 0-jobs-but-teeth shape the per-type table shows', () => {
     const m = run([juneJobAugustRedo])
-    expect(unitSplitLabel(m)).toBe('0 tööd · 1 muudatust')
+    expect(unitSplitLabel(m)).toBe('0 tööd · 1 muudatus')
   })
 })
 

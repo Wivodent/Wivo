@@ -380,6 +380,33 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.00000000. Counts that say their word right for every number (2.6.0; added 2026-12-16)
+
+A count is now a function of the number in each language. Russian: 1 / 2-4 /
+5+ (`ruPlural`); Latvian: 1, 21, 31 take the singular, 11 does not (`count`,
+`one`). Only the forms below are new; the rest of the sentence is unchanged.
+Estonian (76 texts) now says 1 töö / 2 tööd, 1 hammas / 2 hammast and so on.
+
+| Key | Russian (1 · 3 · 5) | Latvian (1 · 2) |
+|---|---|---|
+| workers.confirmMovesLines | строку · строки · строк | |
+| network.implantCountWarning | имплантат · имплантата · имплантатов | implants · implanti |
+| convertStep.rules | в 1 правиле · в 3 правилах · в 5 правилах | |
+| app.someNotMoved | из 1 работы не перемещена · из 3 работ не перемещены | no 1 darba netika pārvietots · no 2 darbiem netika pārvietoti |
+| jobDelete.someNotDeleted | | no 1 darba netika dzēsts · no 2 darbiem netika dzēsti |
+| invoices.invoicesOneAMonthEach | | rēķins · rēķini |
+| settings.daysAgo, plan.afterDays | | pirms/pēc 1 dienas · 2 dienām |
+| plan.afterLabDays | | pēc 1 darba dienas · 2 darba dienām |
+| plan.afterWeeks, plan.afterMonths | | pēc 1 nedēļas · 2 nedēļām; 1 mēneša · 2 mēnešiem |
+| jobCard.stepsTitle, flow.stepsDone | | no 1 posma · no 2 posmiem |
+| periodMetrics.originalRevisions | | sākotnējais · sākotnējie; pārtaisījums · pārtaisījumi |
+| stock.existingProduct, stock.productTotalLine | | 1 partijā · 2 partijās |
+| framework.span | | vienība · vienības |
+| chat.openThread | | ziņa · ziņas |
+| plan.labHintSteps | | darba diena · darba dienas |
+| plan.labHintPartner | | 1 darba dienā · 2 darba dienās |
+| serviceEditor.aboutDays, aboutWeeks, aboutMonths | | diena · dienas; nedēļa · nedēļas; mēnesis · mēneši |
+
 ### 4.0000000. Latvian for the new Overview, the board's step filter and the bell (34; added 2026-12-16, 2.6.0)
 
 These came with the 2026 Overview in English, Estonian and Russian but not
