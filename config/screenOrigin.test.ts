@@ -55,6 +55,21 @@ describe('npm run mobile:test', () => {
     expect(c.define?.['import.meta.env.VITE_SUPABASE_URL']).not.toContain(PRODUCTION_REF)
   })
 
+  it('`npm run phone:test` is the same server, with the address and a QR code', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> }
+    expect(pkg.scripts['phone:test']).toBe('node scripts/phone-test.mjs')
+    const src = readFileSync(join(ROOT, 'scripts', 'phone-test.mjs'), 'utf8')
+    expect(src).toContain("configFile: 'vite.mobile.config.ts'")
+    expect(src).toContain("mode: 'test'")
+  })
+
+  it('only test mode fills in the crypto a page over http lacks', () => {
+    const names = (mode: string) => (mobile({ mode, command: 'serve' }) as unknown as { plugins: unknown[] })
+      .plugins.flat().map(p => (p as { name?: string }).name)
+    expect(names('test')).toContain('wivo-lan-crypto')
+    expect(names('development')).not.toContain('wivo-lan-crypto')
+  })
+
   it('is never built; the real phone builds are as before', () => {
     expect(() => mobile({ mode: 'test', command: 'build' })).toThrow(/never built/)
     const prod = mobile({ mode: 'production', command: 'build' })

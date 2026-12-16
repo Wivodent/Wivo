@@ -144,6 +144,19 @@ function mobileStatic(mode: string, networkOnly: boolean): Plugin {
   }
 }
 
+/**
+ * Test mode's page on a phone is plain http on the local network
+ * (npm run phone:test), where a browser leaves out crypto.randomUUID and
+ * crypto.subtle: dev/lanCrypto.ts fills in what uploads need. Dev server only.
+ */
+function lanCrypto(): Plugin {
+  return {
+    name: 'wivo-lan-crypto',
+    apply: 'serve',
+    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/dev/lanCrypto.ts' }, injectTo: 'head-prepend' }],
+  }
+}
+
 export default defineConfig(({ mode, command }) => {
   const networkOnly = isNetworkOnly(mode)
   // `npm run mobile:test`: the phone app on this computer and its network, against the TEST COPY
@@ -155,7 +168,7 @@ export default defineConfig(({ mode, command }) => {
   base: '/',
   envDir: mode === 'test' ? resolve('config') : resolve('.'),
   publicDir: resolve('src/renderer/public'),
-  plugins: [react(), mobileStatic(mode, networkOnly)],
+  plugins: [react(), mobileStatic(mode, networkOnly), ...(mode === 'test' ? [lanCrypto()] : [])],
   define: { __APP_VERSION__: JSON.stringify(pkg.version), ...(mode === 'test' ? testCopyDefine() : {}) },
   resolve: {
     alias: {
