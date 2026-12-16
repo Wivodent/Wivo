@@ -7938,6 +7938,9 @@ Frame (sidebar, tab bar), My orders, New order, Labs and clinics, drafts and the
 | network.addFileSend | Send to {clinic} | Nosūtīt: {clinic} | Отправить: {clinic} |
 | network.addFileCancel | Cancel | Atcelt | Отмена |
 | network.addFilePartial | Not every file was sent. The ones listed have not gone yet: try again. | Ne visi faili tika nosūtīti. Sarakstā redzamie vēl nav aizgājuši: mēģiniet vēlreiz. | Отправлены не все файлы. Файлы из списка ещё не ушли: попробуйте ещё раз. |
+| network.priceEstimatedShort | {price} (estimated) | {price} (aptuveni) | {price} (ориентировочно) |
+| network.priceWaitingShort | Price to come | Gaidām cenu | Ждём цену |
+| network.priceDeclinedShort | {price} (declined) | {price} (noraidīta) | {price} (отклонена) |
 | network.privacyLine | Your patient’s name never leaves your clinic. Only your reference goes with the order. | Pacienta vārds nekad neatstāj jūsu klīniku. Ar pasūtījumu aiziet tikai jūsu atsauce. | Имя пациента никогда не покидает вашу клинику. С заказом уходит только ваш номер. |
 | network.stepLab | Lab | Laboratorija | Лаборатория |
 | network.stepTeethWork | Teeth and work | Zobi un darbs | Зубы и работа |

@@ -47,6 +47,7 @@ const SHOTS = [
   { name: 'order-wide', wide: true, steps: ['OZ-2041'] },
   // The new look (docs/NETWORK-V2.md): ONLY=net2- npm run network:shots -- docs/job-preview
   { name: 'net2-desktop-my-orders', size: [1440, 960], steps: [] },
+  { name: 'net2-desktop-order-header', size: [1440, 960], steps: ['OZ-2041'] },
   { name: 'net2-desktop-new-order', size: [1440, 960], steps: ['OZ-2041', 'Order again', /^Next/] },
   { name: 'net2-desktop-new-order-send', size: [1440, 960], steps: ['OZ-2041', 'Order again', /^Next/, /^Next/] },
   { name: 'net2-desktop-labs', size: [1440, 960], steps: ['Labs and clinics'] },
@@ -54,6 +55,8 @@ const SHOTS = [
   { name: 'net2-phone-orders', fold: true, steps: [] },
   { name: 'net2-phone-order', steps: ['OZ-2041'] },
   { name: 'net2-phone-new-order', fold: true, steps: ['OZ-2041', 'Order again', /^Next/] },
+  { name: 'net2-phone-new-order-whole', steps: ['OZ-2041', 'Order again', /^Next/] },
+  { name: 'net2-phone-add-file', fold: true, steps: ['OZ-2041', { pick: [['upper-scan.stl', 8_600_000], ['shade-photo.jpg', 412_000]] }] },
   { name: 'net2-phone-send', steps: ['OZ-2041', 'Order again', /^Next/, /^Next/] },
   { name: 'net2-phone-messages', fold: true, steps: ['OZ-2041', /^Messages · /] },
   { name: 'net2-phone-messages-tab', fold: true, steps: [/^Messages/] },
@@ -108,6 +111,25 @@ try {
     await settle()
   }
 
+  /** Choose made-up files ([name, bytes]) in Add file, as the file dialog would. */
+  const pick = async (files) => {
+    const ok = await run(`
+      for (let i = 0; i < 40; i++) {
+        const input = document.querySelector('[data-add-file] input')
+        if (input) {
+          const dt = new DataTransfer()
+          for (const [name, size] of ${JSON.stringify(files)}) dt.items.add(new File([new Uint8Array(size)], name))
+          input.files = dt.files
+          input.dispatchEvent(new Event('change', { bubbles: true }))
+          return true
+        }
+        await new Promise(r => setTimeout(r, 100))
+      }
+      return false`)
+    if (!ok) throw new Error('no Add file on this screen')
+    await settle()
+  }
+
   await send('Page.enable')
   if (process.env.NET_DEBUG) await send('Runtime.enable')
   // A headless browser has no GPU, so Wivo Glass would draw itself without blur: the shots show it as a phone or a laptop does.
@@ -126,7 +148,7 @@ try {
     await send('Page.navigate', { url: `${base}?${LANG}${shot.query ? `&${shot.query.slice(1)}` : ''}` })
     await run(`for (let i = 0; i < 100; i++) { if (document.querySelector('main')?.textContent?.length > 20) return true; await new Promise(r => setTimeout(r, 100)) } return false`)
     await settle()
-    for (const step of shot.steps) await click(step)
+    for (const step of shot.steps) await (step.pick ? pick(step.pick) : click(step))
     if (process.env.NET_DEBUG) console.error('[text]', shot.name, String(await run('return document.body.innerText')).slice(0, 300).replace(/s+/g, ' '))
     // The whole page, not only the window: the window made as tall as the page. `fold`: what the phone shows first, tabs where they are.
     const height = shot.fold ? h : Math.max(h, Math.ceil(Number(await run('return document.documentElement.scrollHeight')) || h))

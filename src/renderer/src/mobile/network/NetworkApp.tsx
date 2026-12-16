@@ -2561,12 +2561,16 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
           <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{t('network.orderLabel')}</p>
           <h2 className="break-words text-xl font-bold leading-tight">{orderTitleOf(p)}</h2>
         </div>
-        <StatusBadge status={d.status} />
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          <OrderPriceChip detail={d} />
+          <StatusBadge status={d.status} />
+        </div>
       </div>
       <p className="flex items-start gap-2 text-sm text-ink-muted">
         <Lock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         <span>{t('network.orderTo', { clinic: clinicName, ref: p.patient_ref })}</span>
       </p>
+      {d.price_state === 'declined' && d.price != null && <p className="text-sm text-ink-muted">{t('network.priceDeclined', { price: `${money(d.price)} €` })}</p>}
       {wide && (
         <div className="flex flex-wrap gap-2 pt-1 print:hidden">
           <button type="button" onClick={again} className="flex min-h-11 items-center gap-2 rounded-xl border border-ink-faint/40 bg-bg-card px-4 text-sm font-semibold">
@@ -2686,38 +2690,41 @@ const catalogPriceText = (c: CatalogueItem): string => cataloguePriceText(c, {
   perTooth: t('network.perTooth'), perImplant: t('network.perImplant'), from: price => t('network.priceFrom', { price }), onRequest: t('network.priceOnRequest'),
 })
 
-/** The order's price and its state; the clinic's price to approve or decline. */
+/** The order's price and its state, beside the status in the order's header. A price to approve is a card of its own (OrderPrice). */
+function OrderPriceChip({ detail }: { detail: ClientOrderDetail }) {
+  const s = detail.price_state
+  if (!s || s === 'quoted') return null
+  const price = detail.price != null ? `${money(detail.price)} €` : ''
+  const [text, full] = s === 'estimated' ? [t('network.priceEstimatedShort', { price }), t('network.priceEstimated', { price })]
+    : s === 'needs_quote' ? [t('network.priceWaitingShort'), t('network.priceWaiting')]
+    : s === 'declined' ? [t('network.priceDeclinedShort', { price }), t('network.priceDeclined', { price })]
+    : s === 'approved' ? [t('network.priceApproved', { price }), undefined]
+    : [t('network.priceConfirmed', { price }), undefined]
+  return <span data-order-price title={full} className="min-w-0 break-words rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-ink">{text}</span>
+}
+
+/** The clinic's price to approve or decline. */
 function OrderPrice({ api, orderId, detail, onDone, onError }: {
   api: Api; orderId: string; detail: ClientOrderDetail; onDone: () => void; onError: (e: string | null) => void
 }) {
   const [busy, setBusy] = useState(false)
-  const s = detail.price_state
-  if (!s) return null
+  if (detail.price_state !== 'quoted') return null
   const price = detail.price != null ? `${money(detail.price)} €` : ''
   async function decide(approve: boolean) {
     setBusy(true); onError(null)
     try { await api.priceDecision(orderId, approve); onDone() } catch (e) { onError(errorText(e)) } finally { setBusy(false) }
   }
   return (
-    <div className={`card space-y-2 rounded-2xl p-4 ${s === 'quoted' ? 'border-2 border-accent' : ''}`}>
+    <div className="card space-y-2 rounded-2xl border-2 border-accent p-4">
       <p className="text-sm font-bold">{t('network.price')}</p>
-      {s === 'estimated' && <p className="text-base">{t('network.priceEstimated', { price })}</p>}
-      {s === 'needs_quote' && <p className="text-base text-ink-muted">{t('network.priceWaiting')}</p>}
-      {s === 'quoted' && (
-        <>
-          <p className="text-lg font-bold">{t('network.priceQuoted', { price })}</p>
-          <p className="text-sm text-ink-muted">{t('network.priceQuotedHelp')}</p>
-          <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => void decide(true)} className="btn-primary min-h-12 flex-1 justify-center rounded-2xl text-base font-bold">
-              <Check size={18} aria-hidden="true" /> {t('network.approvePrice')}</button>
-            <button type="button" disabled={busy} onClick={() => void decide(false)} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 text-base font-semibold">
-              {t('network.declinePrice')}</button>
-          </div>
-        </>
-      )}
-      {s === 'approved' && <p className="text-base">{t('network.priceApproved', { price })}</p>}
-      {s === 'declined' && <p className="text-base text-ink-muted">{t('network.priceDeclined', { price })}</p>}
-      {s === 'confirmed' && <p className="text-base">{t('network.priceConfirmed', { price })}</p>}
+      <p className="text-lg font-bold">{t('network.priceQuoted', { price })}</p>
+      <p className="text-sm text-ink-muted">{t('network.priceQuotedHelp')}</p>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={() => void decide(true)} className="btn-primary min-h-12 flex-1 justify-center rounded-2xl text-base font-bold">
+          <Check size={18} aria-hidden="true" /> {t('network.approvePrice')}</button>
+        <button type="button" disabled={busy} onClick={() => void decide(false)} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 text-base font-semibold">
+          {t('network.declinePrice')}</button>
+      </div>
     </div>
   )
 }
