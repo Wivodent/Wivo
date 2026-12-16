@@ -102,6 +102,47 @@ dentiks`. The options still arrive, because npm passes them on as
 `npm_config_clinic` (scripts/clinic-config.mjs `cliOptions`).
 `node scripts/release.mjs build --clinic dentiks` also works.
 
+## 1a. The Network app (app.wivodent.com), with 2.6.1
+
+The Network app is a website. It is not in the installer, is not signed, and
+none of the commands above touches it: **a push of `testing` is its release.**
+
+| | |
+|---|---|
+| Address | https://app.wivodent.com |
+| Cloudflare Pages project | `wivo` |
+| Branch it builds from | `testing` (the project's production branch) |
+| What makes it Network only | `VITE_NETWORK_ONLY=true` in that project's variables, with `VITE_NETWORK_URL` and `VITE_NETWORK_ANON_KEY` (docs/NETWORK-SETUP.md, A7) |
+| Also published by the same push | the test site, Cloudflare project `wivo-test` |
+
+A clinic's phone app has the same screens at its own address plus `/network`
+(Dentiks: https://wivo.dentiks.lv/network). That one is built from the clinic's
+phone branch (`riga`), so it changes when `riga` is moved, not before.
+
+So app.wivodent.com is updated in the same step that pushes `testing`, **after
+the clinic's build, signature and publish are done** (docs/RELEASE-2.6-DENTIKS.md,
+step 5), and `testing` is not pushed before that for any reason. The push
+publishes everything on `testing`: whatever a screen there needs from a
+database has to be in that database first. The 2.6.1 Network screens need
+nothing new.
+
+**The check** (five minutes, a phone and a computer, signed in):
+
+1. Cloudflare → `wivo` → Deployments: the newest one is green and its commit is
+   the one just pushed.
+2. https://app.wivodent.com → Profile: the line at the bottom says
+   `Wivo Network · 2.6.1 · <that commit>`. An older number: close the app
+   fully and open it again.
+3. Phone: a tab bar with the round **+**. Tap it: the tab bar is gone and
+   Back / Next is at the bottom. Leave the order: the tab bar is back.
+4. Phone: open a sent order → **Add file** → pick any file: a sheet shows the
+   file and "Send to …". Press **Cancel**. Nothing appears in the order's
+   messages.
+5. Computer (a window of at least 1024 px): the navy sidebar, and an order with
+   its price beside the status.
+
+Do not send a test order or a test file to a real lab for this.
+
 ## 2. What is signed
 
 `updates.json` holds two tokens in shared/release's format. The key signs a
