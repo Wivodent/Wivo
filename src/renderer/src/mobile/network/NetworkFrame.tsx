@@ -17,6 +17,9 @@ import { initials } from '../../lib/orderView'
 import networkLogo from '../../../mobile-static/network-icon-192.png'
 import { t } from '@/lib/i18n'
 
+/** The second word of the product's name under the logo: a name, the same in every language. */
+const PRODUCT = 'Network'
+
 /** The places the frame leads to. New order is an action, not one of them. */
 export type NetTab = 'orders' | 'drafts' | 'labs' | 'messages' | 'profile'
 
@@ -73,7 +76,7 @@ function Sidebar({ nav, language }: { nav: NetNav; language: ReactNode }) {
           <img src={networkLogo} alt="" width={36} height={36} className="h-9 w-9 rounded-xl" />
           <span className="min-w-0 leading-tight">
             <span className="block text-lg font-bold">Wivo</span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-nav-muted">Network</span>
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-nav-muted">{PRODUCT}</span>
           </span>
         </div>
         <nav aria-label={t('network.navLabel')} className="space-y-5">
