@@ -380,7 +380,7 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
-### 4.000000. Payroll in three tabs: Earnings, Pay rates, Payouts (17 new, 2 reworded, 2 removed; added 2026-12-16, 2.6.0)
+### 4.000000. Payroll in three tabs: Earnings, Pay rates, Payouts (17 new, 4 reworded, 15 removed; added 2026-12-16, 2.6.0)
 
 Payroll's first tab is now **Earnings** (was People): what each person
 earned, read only. Pay is set in one place, **Pay rates**: choose a person on
@@ -388,8 +388,10 @@ the left to see all their pay rules (step rates, per tooth, per job, % of the
 job price, hourly, monthly) with Edit and Remove, and **Add rule** for any
 kind. "How X is paid" on Earnings is a short summary with **Edit pay rates →**.
 `payV2.noneFor` and `payRates.periodNote` are reworded: they no longer send
-people to People. `payRates.openPerson` and `payRates.allOfTheirPay` are
-removed. "Rule" (noteikums, правило) is a pay rule; "rate" (likme, ставка) an
+people to People. "Pay again on redo" is a switch per step now, its state
+beside it: `payRates.redoOn` "Paid again", `payRates.redoOff` "Not paid"
+(was "free", which read as if ticking made the step free). `payRates.openPerson`, `payRates.allOfTheirPay` and the
+old person page's 13 `payRules.*` form texts are removed. "Rule" (noteikums, правило) is a pay rule; "rate" (likme, ставка) an
 amount per step. Estonian: Earnings is "Teenistus".
 
 | Key | English | Latvian (draft) | Russian (draft) |
@@ -413,6 +415,8 @@ amount per step. Estonian: Earnings is "Teenistus".
 | payV2.removeRuleMessage | Work not yet paid out is counted without it. Paid periods never change. | Vēl neizmaksātais darbs tiks aprēķināts bez tā. Apmaksātie periodi nekad nemainās. | Ещё не выплаченная работа будет рассчитана без него. Оплаченные периоды не меняются. |
 | payV2.noneFor | {name} has no pay rules of their own yet. | Personai {name} vēl nav savu samaksas noteikumu. | У сотрудника {name} пока нет своих правил оплаты. |
 | payRates.periodNote | Hourly pay, monthly salary and percentage deals: choose the person on the left, then Add rule. | Stundu apmaksa, mēnešalga un procentu vienošanās: izvēlieties personu kreisajā pusē, tad „Pievienot noteikumu”. | Почасовая оплата, оклад и процентные договорённости: выберите сотрудника слева, затем «Добавить правило». |
+| payRates.redoOn | Paid again | Maksā vēlreiz | Оплачивается снова |
+| payRates.redoOff | Not paid | Nemaksā | Не оплачивается |
 
 ### 4.00000. Payroll → Pay rates in cards (`payV2.*`, 26; added 2026-12-16, 2.6.1)
 
@@ -7503,8 +7507,6 @@ Added 2026-12-11 (2.5.0): a remake's redone steps are paid by each step's "Pay a
 | payRates.redoPays (changed) | Pay again on redo | Maksāt par atkārtojumu | Оплачивать повтор |
 | payRates.redoFor (changed) | Pay {step} again when it is done again: the job went back, or a remake redoes it | Maksāt par posmu {step} vēlreiz, ja tas tiek veikts atkārtoti: darbs tika atgriezts vai pārtaisījums to veic no jauna | Оплачивать этап {step} повторно, если он выполнен снова: работа вернулась или переделка выполняет его заново |
 | jobPay.note (changed) | Expected: by today's rates, once the step or the job is done. Paid: earned when it was done. A remake's lines are named with it: its pay by the rules once it is finished, its redone steps by each step's "Pay again on redo". | Gaidāms: pēc šodienas likmēm, kad posms vai darbs būs pabeigts. Samaksāts: nopelnīts, kad tas tika pabeigts. Pārtaisījuma rindas ir apzīmētas ar to: tā samaksa pēc noteikumiem, kad tas ir pabeigts, un atkārtoti veiktie posmi pēc katra posma iestatījuma „Maksāt par atkārtojumu”. | Ожидается: по сегодняшним ставкам, когда этап или работа будут готовы. Оплачено: заработано, когда было готово. Строки переделки помечены ею: её оплата по правилам, когда она готова, и повторно выполненные этапы по настройке этапа «Оплачивать повтор». |
-| payRates.redoOn | pays again | maksā vēlreiz | оплачивается снова |
-| payRates.redoOff | free | bez maksas | бесплатно |
 | payRates.redoHelp | Pay again on redo: when a step is done again (the job went back, or a remake starts again before it), the person who does it is paid for it again. Off: done again without pay. | Maksāt par atkārtojumu: ja posms tiek veikts vēlreiz (darbs tika atgriezts vai pārtaisījums sākas pirms tā), tā veicējs saņem samaksu par to vēlreiz. Izslēgts: atkārtojums bez samaksas. | Оплачивать повтор: когда этап выполняется снова (работа вернулась или переделка начинается до него), исполнитель получает оплату за него ещё раз. Выключено: повтор без оплаты. |
 
 ### 4.142. A workflow per item in Add Job (`flow.itemTemplate*`, 5)

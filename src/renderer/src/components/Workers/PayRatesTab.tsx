@@ -484,16 +484,8 @@ function ClinicTable({ steps, clinic, cell, canEdit, redo, onRedo, onSave }: {
                 </th>
                 {steps.map(s => (
                   <td key={s.key} className="border-t-2 border-ink-faint/20 px-3 py-2">
-                    {/* Said in words beside the box (2.5.0): a remake's redone steps follow it too. */}
-                    <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap" title={t('payRates.redoFor', { step: s.label })}>
-                      <input type="checkbox" checked={redo.has(s.key)} disabled={!canEdit}
-                        aria-label={t('payRates.redoFor', { step: s.label })}
-                        onChange={e => onRedo(s.key, e.target.checked)}
-                        className="h-5 w-5 accent-accent" />
-                      <span className={`text-sm ${redo.has(s.key) ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
-                        {redo.has(s.key) ? t('payRates.redoOn') : t('payRates.redoOff')}
-                      </span>
-                    </label>
+                    <RedoSwitch on={redo.has(s.key)} disabled={!canEdit} label={t('payRates.redoFor', { step: s.label })}
+                      onChange={on => onRedo(s.key, on)} />
                   </td>
                 ))}
               </tr>
@@ -506,6 +498,29 @@ function ClinicTable({ steps, clinic, cell, canEdit, redo, onRedo, onSave }: {
         <span>{t('payRates.tableHint')}</span>
       </p>
     </section>
+  )
+}
+
+/**
+ * "Pay again on redo" for one step: a switch, and its state in words beside
+ * it, "Paid again" or "Not paid" (2.6.0). An empty box beside "free" read as
+ * if ticking it made the step free. The rule is the same: on, a step done
+ * again is paid again (a remake's redone steps too, sql/211).
+ */
+function RedoSwitch({ on, disabled, label, onChange }: { on: boolean; disabled: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap" title={label}>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+        className={`relative inline-flex h-6 w-10 flex-shrink-0 items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none disabled:cursor-default disabled:opacity-60 ${
+          on ? 'border-accent bg-accent' : 'border-ink-faint/50 bg-ink-faint/25'}`}
+        data-redo-switch={on ? 'on' : 'off'}>
+        <span aria-hidden="true"
+          className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform duration-150 motion-reduce:transition-none ${on ? 'translate-x-[18px]' : 'translate-x-[2px]'}`} />
+      </button>
+      <span className={`text-sm ${on ? 'font-semibold text-ink' : 'text-ink-muted'}`} aria-hidden="true">
+        {on ? t('payRates.redoOn') : t('payRates.redoOff')}
+      </span>
+    </span>
   )
 }
 

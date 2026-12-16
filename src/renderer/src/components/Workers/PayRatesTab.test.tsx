@@ -197,6 +197,24 @@ describe('Clinic pay rates: the turned-around table', () => {
     expect(html).toContain(esc(t('payRates.tableHint')))
   })
 
+  it('"Pay again on redo": a switch per step with its state beside it, the same rule underneath', () => {
+    const html = tab()
+    const redo = html.slice(html.indexOf('data-pay-redo'), html.indexOf('</tfoot>'))
+    expect(redo).not.toContain('type="checkbox"')
+    const switches = redo.match(/<button[^>]*role="switch"[^>]*>/g) ?? []
+    expect(switches).toHaveLength(2)
+    // None is on in this clinic: each says "Not paid".
+    for (const sw of switches) {
+      expect(sw).toContain('aria-checked="false"')
+      expect(sw).toContain('data-redo-switch="off"')
+    }
+    expect(redo.match(new RegExp(`>${re(esc(t('payRates.redoOff')))}</span>`, 'g'))).toHaveLength(2)
+    expect(switches[0]).toContain(`aria-label="${esc(t('payRates.redoFor', { step: 'Design' }))}"`)
+    // Only someone who sets pay can turn it.
+    const ro = tab({ canEdit: false })
+    expect(ro.slice(ro.indexOf('data-pay-redo')).match(/<button[^>]*role="switch"[^>]*disabled=""/g)).toHaveLength(2)
+  })
+
   it('the owner can hide a work type waiting in the group; a payroll manager who is not the owner cannot', () => {
     const src = readFileSync(join(__dirname, 'PayRatesTab.tsx'), 'utf8')
     expect(src).toContain("const canHide = canEdit && auth.role === 'owner'")
