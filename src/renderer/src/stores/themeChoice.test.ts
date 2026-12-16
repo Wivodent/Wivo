@@ -115,7 +115,7 @@ describe('the reset happens once', () => {
     }
   })
 
-  it('a new install starts on Wivo Glass; the phone app on Wivo', async () => {
+  it('a new install starts on Wivo Glass, the phone app too', async () => {
     mem.clear()
     vi.resetModules()
     expect((await import('./useSettings')).getSettingsSnapshot().teema).toBe('glass')
@@ -125,8 +125,8 @@ describe('the reset happens once', () => {
       mem.clear()
       vi.resetModules()
       const S2: Store = await import('./useSettings')
-      expect(S2.getSettingsSnapshot().teema).toBe('wivo')
-      expect(S2.defaultTheme()).toBe('wivo')
+      expect(S2.getSettingsSnapshot().teema).toBe('glass')
+      expect(S2.defaultTheme()).toBe('glass')
     } finally {
       ;(globalThis as Record<string, unknown>).document = { documentElement: html }
     }

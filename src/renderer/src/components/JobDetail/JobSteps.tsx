@@ -85,7 +85,10 @@ export function useMayEditJobStages(jobId: string, enabled: boolean) {
   })
 }
 
-export function JobSteps({ job, phone = false, openEdit = 0, now }: {
+/** What a step list of the caller's own is drawn from: FlowList's props, without Edit flow's. */
+export type StepListProps = Omit<Parameters<typeof FlowList>[0], 'onNode' | 'onMerge' | 'onSplit'>
+
+export function JobSteps({ job, phone = false, openEdit = 0, now, renderList }: {
   job: Pick<Job, 'id' | 'status' | 'work_items' | 'too' | 'hambad'> & Partial<Pick<Job, 'assigned_to' | 'designed_by' | 'updated_at' | 'valmis_aeg' | 'template_id' | 'printed_model'>> & { case_meta?: Job['case_meta'] }
   /** The phone: a list, thumb-sized buttons, no step added from here. */
   phone?: boolean
@@ -97,6 +100,12 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
   openEdit?: number
   /** What "overdue" is measured against (the preview fixes it); now when absent. */
   now?: Date
+  /**
+   * The phone's job page draws the steps itself (mobile/FlowTimeline), with
+   * these rules and this component's dialogs; the line above them goes under
+   * the list. Edit flow is this component's own list.
+   */
+  renderList?: (p: StepListProps) => React.ReactNode
 }) {
   const { user, role, profile } = useAuth()
   const { stages: clinicStages, doneStageKey } = usePipeline()
@@ -231,9 +240,11 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
     && saved.some(n => !n.doneAt && !n.skipped) && !saved.some(n => !n.doneAt && !n.skipped && n.dueAt)
   const named = (list: FlowNode[]) => stepNames(list, n => `${labels.stage(n.stageKey).label} · ${doerLine(n, labels).text}`)
 
+  const own = phone && !editing ? renderList : undefined
+
   return (
     <div ref={rootRef} className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className={`flex flex-wrap items-center gap-x-5 gap-y-2${own ? ' order-last border-t border-ink-faint/20 pt-3' : ''}`}>
         {/* One line (the 2026 look, 03): OVERALL, the count, the bar, now and next. */}
         <div className="flex items-baseline gap-4">
           <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted">{t('flow.overall')}</span>
@@ -290,7 +301,13 @@ export function JobSteps({ job, phone = false, openEdit = 0, now }: {
           </button>
         </div>
       )}
-      {phone
+      {own
+        ? own({
+            nodes: drawn, items: flowItems, labels, states, onDone: done, canDone, busyId: busy, now,
+            onStart: start, canStart: canDone, onUndo: setUndoing, canUndo, extra: take.extra,
+            onOpenThread: n => setThread(n.rowId ?? n.id), counts,
+          })
+        : phone
         ? <FlowList nodes={drawn} items={flowItems} labels={labels} states={states} onDone={done} canDone={canDone} busyId={busy} now={now}
             onStart={start} canStart={canDone} onUndo={setUndoing} canUndo={canUndo} extra={editing ? undefined : take.extra}
             onNode={editing ? (n, at) => setOpen({ id: n.id, at }) : undefined}

@@ -74,7 +74,7 @@ describe('free steps (sql/213)', () => {
     expect(describeError(e)).toBe(t('freeSteps.alreadyTaken'))
   })
 
-  it('is offered on the board (its own mode), a board card (a chip, no take button), the phone\'s Home and the job page', () => {
+  it('is offered on the board (its own mode), a board card (a chip, no take button), the phone\'s Today and Free steps and the job page', () => {
     const board = src('components/Board/Board.tsx')
     // The 2026 look: a view of the Jobs page, with its count (JobsHeader).
     expect(board).toContain("const freeMode = mode === 'free'")
@@ -84,7 +84,8 @@ describe('free steps (sql/213)', () => {
     const card = src('components/Board/JobCard.tsx')
     expect(card).toContain('<FreeStepsChip jobId={job.id} />')
     expect(card).not.toContain('FreeStepsList')
-    expect(src('mobile/MobileHome.tsx')).toContain('<FreeStepsList jobs={jobs} onOpenJob={onOpen}')
+    expect(src('mobile/MobileFreeSteps.tsx')).toContain('<FreeStepsList jobs={jobs} onOpenJob={onOpen}')
+    expect(src('mobile/MobileToday.tsx')).toContain('data-phone-free')
     // The job page: in the step boxes, no row of cards above the drawing (Kevin, 12 Dec).
     const steps = src('components/JobDetail/JobSteps.tsx')
     expect(steps).toContain('useJobStepActions({')

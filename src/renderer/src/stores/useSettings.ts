@@ -86,16 +86,16 @@ export const MAIN_THEMES: readonly ThemeKey[] = ['glass', 'wivo', 'contrast', 'f
 export const DEFAULT_THEME: ThemeKey = 'glass'
 
 /**
- * The phone app stays as it was (Kevin 2026-12-15): its default is Wivo. A
+ * Wivo Glass on the phone too (Kevin 2026-12-16, the phone app's new look). A
  * theme the person chose follows them to the phone either way.
  */
-export const PHONE_DEFAULT_THEME: ThemeKey = 'wivo'
+export const PHONE_DEFAULT_THEME: ThemeKey = 'glass'
 
 /** The phone app (mobile/main.tsx marks <html class="mobile"> before this module loads). */
 const onPhone = (): boolean =>
   typeof document !== 'undefined' && !!document.documentElement?.classList?.contains('mobile')
 
-/** The default here: Wivo Glass on the desktop, Wivo on the phone. */
+/** The default here: Wivo Glass, on the desktop and on the phone. */
 export const defaultTheme = (): ThemeKey => (onPhone() ? PHONE_DEFAULT_THEME : DEFAULT_THEME)
 
 export interface ThemeOption {
@@ -238,7 +238,7 @@ export interface WivoSettings {
    * once, when it is read (Kevin, 2026-12-14).
    */
   teemaLook?: number
-  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Wivo Glass (Wivo on the phone). */
+  /** The clinic's default theme (H), for those who never chose one; set by the owner (clinic_settings.features). Absent: Wivo Glass. */
   kliinikuTeema?: ThemeKey
   /**
    * The user's own colours, when `teema` is 'oma'. Absent until they make

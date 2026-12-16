@@ -13,6 +13,7 @@ import { SoundSection } from '../components/Settings/SoundSection'
 import { NotificationChannels } from '../components/Settings/NotificationChannels'
 import { SecuritySection } from '../components/Settings/SecuritySection'
 import { DevicesSection } from '../components/Settings/DevicesSection'
+import { ReduceTransparencySection } from '../components/Settings/ReduceTransparencySection'
 import { describeError } from '../components/Patients/errors'
 import { t, lang, setLang, type Lang } from '@/lib/i18n'
 import { useSettings, THEMES, MAIN_THEMES } from '../stores/useSettings'
@@ -38,7 +39,8 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
   }
 
   return (
-    <main className="settings-cards space-y-3 p-3 [&>section]:card [&>section]:p-4">
+    <main className="settings-cards phone-settings mx-auto max-w-xl space-y-3 px-4 pb-10 pt-2 [&>section]:card [&>section]:rounded-3xl [&>section]:p-4">
+      <h1 className="text-[26px] font-bold leading-tight tracking-tight text-page-ink">{t('mobile.settings')}</h1>
       <section className="space-y-1">
         <p className="text-sm font-semibold">{auth.displayName}</p>
         {auth.clinic && <p className="text-xs text-ink-muted">{auth.clinic.name}</p>}
@@ -48,7 +50,7 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
 
       <NotificationChannels />
 
-      <SoundSection />
+      <SoundSection phone />
 
       <section>
         <div className="flex items-center gap-2 mb-2">
@@ -67,9 +69,11 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
 
       <ThemeChoice />
 
+      <ReduceTransparencySection phone />
+
       {onWhatsNew && (
         <button type="button" onClick={onWhatsNew}
-          className="flex w-full items-center gap-2 rounded-xl border border-ink-faint/30 bg-bg-card px-3 py-3 text-sm font-semibold text-ink">
+          className="phone-row flex w-full items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-ink">
           <Sparkles size={16} className="text-accent" aria-hidden="true" /> {t('whatsNew.menu')}
           <span className="ml-auto text-xs font-normal text-ink-muted">v{versionLine(null, __APP_VERSION__)}</span>
         </button>
@@ -82,7 +86,7 @@ export function MobileSettings({ onWhatsNew }: { onWhatsNew: (() => void) | null
       <p className="text-center text-[11px] text-page-muted">{versionLine('Wivo', __APP_VERSION__)}</p>
 
       <button type="button" onClick={() => void signOut()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-ink-faint/30 bg-bg-card py-3 text-sm font-semibold text-rose-700">
+        className="phone-row flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-rose-700">
         <LogOut size={16} aria-hidden="true" /> {t('mobile.signOut')}
       </button>
       <p className="text-center text-[11px] text-page-muted">{t('mobile.sessionNote')}</p>
@@ -142,7 +146,7 @@ function ThemeChoice() {
         <Palette size={14} className="text-accent" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-ink">{t('settingsPage.theme')}</h3>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {MAIN_THEMES.map(key => THEMES.find(th => th.key === key)!).map(th => (
           <button key={th.key} type="button" onClick={() => setTeema(th.key)} aria-pressed={settings.teema === th.key}
             className={`rounded-xl border-2 px-3 py-2 text-sm font-semibold ${settings.teema === th.key ? 'border-accent bg-accent text-white' : 'border-ink-faint/30 bg-bg-sidebar text-ink-muted'}`}>

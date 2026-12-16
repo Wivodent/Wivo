@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  GLASS_LIGHT_KEY, framesAreSlow, glassLightOn, glassLightState, resetGlassLightForTests, setGpuOff,
+  GLASS_LIGHT_KEY, framesAreSlow, glassLightForSmallDevice, glassLightOn, glassLightState, resetGlassLightForTests, setGpuOff,
   setReduceTransparency, startGlassGuard, dismissGlassNotice, type GuardDeps,
 } from './glassLight'
 
@@ -137,9 +137,25 @@ describe('Reduce transparency and no GPU', () => {
     expect(css).toMatch(/:root\[data-glass='solid'\] \*,\s*:root\[data-glass='solid'\] \*::before,\s*:root\[data-glass='solid'\] \*::after\s*\{[^}]*-webkit-backdrop-filter: none !important;[^}]*backdrop-filter: none !important;/)
   })
 
-  it('the phone app never starts the guard nor marks the GPU (only the desktop entry does)', () => {
-    const phone = readFileSync(join(__dirname, '..', 'mobile', 'main.tsx'), 'utf8')
-    expect(phone).not.toContain('markGlassSupport')
-    expect(phone).not.toContain('GlassLightNotice')
+  it('the phone app has the same guard, the GPU check and the switch', () => {
+    const read = (p: string) => readFileSync(join(__dirname, '..', 'mobile', p), 'utf8')
+    const glass = read('PhoneGlass.tsx')
+    expect(glass).toContain('markGlassSupport()')
+    expect(glass).toContain('startGlassGuard()')
+    expect(read('MobileApp.tsx')).toContain('<PhoneGlass />')
+    expect(read('MobileSettings.tsx')).toContain('<ReduceTransparencySection phone />')
+  })
+
+  it('a small phone (2 GB or less) starts on Glass light; a larger or unknown one is left to the guard', () => {
+    glassLightForSmallDevice(undefined, 'glass')
+    glassLightForSmallDevice(4, 'glass')
+    glassLightForSmallDevice(2, 'wivo')
+    expect(glassLightState().reduce).toBe(false)
+    glassLightForSmallDevice(2, 'glass')
+    expect(glassLightState()).toMatchObject({ reduce: true, auto: true, noticeSeen: false })
+    // The person's own choice wins from then on.
+    setReduceTransparency(false)
+    glassLightForSmallDevice(1, 'glass')
+    expect(glassLightState()).toMatchObject({ reduce: false, chosen: true })
   })
 })

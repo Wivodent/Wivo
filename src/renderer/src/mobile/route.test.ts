@@ -21,6 +21,21 @@ describe('phone routes', () => {
   })
 })
 
+describe('the places in the menu', () => {
+  it('My jobs, Free steps, Jobs, its search and the two lists behind the Today tiles', () => {
+    const places = [
+      ['/my', { name: 'my' }], ['/free', { name: 'free' }], ['/jobs', { name: 'jobs' }],
+      ['/jobs/search', { name: 'jobs', search: true }],
+      ['/jobs/due-today', { name: 'jobs', due: 'today' }], ['/jobs/overdue', { name: 'jobs', due: 'overdue' }],
+    ] as const
+    for (const [path, route] of places) {
+      expect(parseRoute(path)).toEqual(route)
+      expect(routePath(route)).toBe(path)
+    }
+    for (const p of ['/my/x', '/free/x', '/jobs/x', '/jobs/overdue/x']) expect(parseRoute(p)).toEqual({ name: 'home' })
+  })
+})
+
 describe('the Orders route (Network notices on the phone)', () => {
   const id = '11111111-1111-4111-8111-111111111111'
   it('an order, who asks to connect, the page', () => {

@@ -1441,6 +1441,90 @@ html.mobile body {
 html.mobile #root {
   zoom: 1;
 }
+/* The phone's Settings: every on/off is the new look's switch (as in Pay rates),
+   drawn on the input itself, so the sections it shares with the desktop keep
+   their checkboxes there. */
+html.mobile .phone-settings input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  @apply m-0 box-border h-6 w-10 flex-shrink-0 cursor-pointer rounded-full border border-ink-faint/50 bg-ink-faint/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-60;
+  background-image: radial-gradient(circle at center, #fff 0 8.5px, rgb(0 0 0 / 0.12) 9px, transparent 9.5px);
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+  background-position: 2px center;
+  transition: background-position 150ms, background-color 150ms, border-color 150ms;
+}
+html.mobile .phone-settings input[type='checkbox']:checked {
+  @apply border-accent bg-accent;
+  background-position: 18px center;
+}
+html.mobile .phone-settings label:has(input[type='checkbox']) {
+  min-height: 44px;
+}
+html.mobile .phone-settings input[type='range'] {
+  @apply accent-accent;
+}
+
+/* ─── Phone app: the look (docs/design/2026-look/mobile-v2) ───────────────
+   Wivo Glass on the phone too: the same background and surfaces as the
+   desktop (.app-surface, .card), and these for what only the phone has. */
+/* A row or a control of its own on the page: near-opaque, no blur. */
+.phone-row,
+.phone-round,
+.phone-action-side {
+  background-color: rgb(var(--c-bg-card));
+  border: 1px solid rgb(var(--c-ink-faint) / 0.2);
+}
+:root[data-theme='glass'] :is(.phone-row, .phone-round, .phone-action-side) {
+  background-color: var(--glass-solid);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+/* Rows inside a card: divided, on the card's own glass. */
+.phone-list > li + li {
+  border-top: 1px solid rgb(var(--c-ink-faint) / 0.16);
+}
+/* The reference's teal, dark enough for white text (4.9:1). */
+.phone-action-main {
+  background: linear-gradient(180deg, #0c8188 0%, #0a7278 100%);
+  color: #fff;
+}
+/* The menu: navy frosted glass over the whole screen; solid in Glass light,
+   with reduced transparency and where there is no blur. */
+.phone-menu {
+  background: linear-gradient(180deg, rgb(30 36 82 / 0.86) 0%, rgb(26 31 71 / 0.9) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  backdrop-filter: blur(24px) saturate(1.3);
+}
+:root[data-glass='solid'] .phone-menu {
+  background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .phone-menu { background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .phone-menu {
+    background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Sign-in and the second factor, on the phone. */
+html.mobile .phone-auth {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+html.mobile[data-theme='glass'] .phone-auth {
+  background: url('../assets/illustrations/glass-bg.webp') center / cover no-repeat, var(--app-bg);
+}
+html.mobile[data-theme='glass'] .phone-auth-card {
+  background-color: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  border-radius: 1.75rem;
+  box-shadow: var(--glass-shadow);
+}
 
 @media print {
   #root {

@@ -8,7 +8,10 @@ import { useSoundSettings, setSoundSettings, previewSound } from '../../lib/soun
 import { t } from '@/lib/i18n'
 import { TimeInput } from '../ui/TimeInput'
 
-export function SoundSection() {
+export function SoundSection({ phone = false }: {
+  /** The phone app's Settings: the same section, in a phone's words. */
+  phone?: boolean
+}) {
   const s = useSoundSettings()
   const quiet = s.quietFrom !== null && s.quietTo !== null
 
@@ -18,7 +21,7 @@ export function SoundSection() {
         <Volume2 size={14} className="text-accent" aria-hidden="true" />
         <h3 className="text-sm font-semibold text-ink">{t('sound.sounds')}</h3>
       </div>
-      <p className="text-xs text-ink-faint mb-3 max-w-xl">{t('sound.intro')}</p>
+      <p className="text-xs text-ink-faint mb-3 max-w-xl">{t(phone ? 'phone.sound.intro' : 'sound.intro')}</p>
 
       <div className="space-y-3 max-w-xl">
         <label className="flex items-center gap-2 text-sm text-ink">

@@ -129,11 +129,11 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
   const orderValue = state.orderSource === 'own' ? 'own' : state.customer ?? ''
 
   return (
-    <main className={`space-y-4 p-3 ${sheetOpen ? 'pb-[62vh]' : ''}`}>
-      <h1 className="text-lg font-semibold text-page-ink">{t('mobile.newJob')}</h1>
+    <main className={`mx-auto max-w-xl space-y-4 px-4 pt-2 ${sheetOpen ? 'pb-[62vh]' : 'pb-10'}`}>
+      <h1 className="text-[26px] font-bold leading-tight tracking-tight text-page-ink">{t('mobile.newJob')}</h1>
 
       {/* Who it is for, and whose price list: first, as on the desk. */}
-      <div className="card p-4 space-y-4">
+      <div className="card rounded-3xl p-4 space-y-4">
         <div>
           <label htmlFor="m-patient" className={LABEL}>{t('mobile.patientName')}</label>
           <input id="m-patient" className={FIELD} value={state.patient?.name ?? ''} autoComplete="off"
@@ -158,7 +158,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       </div>
 
       {/* The case: brushes, the chart, quick jobs. */}
-      <div className="card p-3 space-y-3">
+      <div className="card rounded-3xl p-3 space-y-3">
         <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} sheet />} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={TOOL} onClick={() => editor.setSelection(editor.chart.upper)}>{t('caseEditor.upper')}</button>
@@ -174,7 +174,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       </div>
 
       {/* The Case list. */}
-      <div className="card p-3 space-y-2">
+      <div className="card rounded-3xl p-3 space-y-2">
         <h2 className="text-base font-bold text-ink">{t('caseDetails.title')}</h2>
         <CaseDetails items={kase.items} missing={kase.missing} colorOf={colorOf} catalog={catalog} book={book}
           activeId={editor.activeId} onEdit={id => editor.setActiveId(id)} onRemove={id => editor.commit(removeItem(kase, id))}
@@ -187,7 +187,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
           }} />
       </div>
 
-      <div className="card p-4 space-y-4">
+      <div className="card rounded-3xl p-4 space-y-4">
         <div>
           <label htmlFor="m-due" className={LABEL}>{t('wizard.dueDate')}</label>
           <input id="m-due" type="date" className={FIELD} value={state.deadline ?? ''}
@@ -222,7 +222,7 @@ export function MobileNewJob({ onCreated }: { onCreated: (jobId: string) => void
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
       <button type="button" onClick={() => void create()} disabled={createJob.isPending}
-        className="btn-primary flex w-full items-center justify-center gap-2 py-3 text-base">
+        className="btn-primary flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-base font-bold">
         {createJob.isPending && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
         {t('jobDetail.createJob')}
       </button>

@@ -107,13 +107,13 @@ export function MfaGate({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className="fixed inset-0 overflow-y-auto bg-nav-bg">
+    <div className="phone-auth fixed inset-0 overflow-y-auto bg-nav-bg">
       <FirstScreen when={step !== 'loading'} />
       <div
         className="flex min-h-full items-center justify-center px-4 sm:px-6"
         style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
-        <div className={`w-full ${enrolling ? 'max-w-xl' : 'max-w-sm'} space-y-4 rounded-2xl bg-bg-card p-5 shadow-panel sm:p-6`}>
+        <div className={`phone-auth-card w-full ${enrolling ? 'max-w-xl' : 'max-w-sm'} space-y-4 rounded-2xl bg-bg-card p-5 shadow-panel sm:p-6`}>
           <div className="flex items-center gap-2">
             <ShieldCheck className="text-accent" size={20} aria-hidden="true" />
             <h1 className="text-base font-semibold text-ink">{enrolling ? t('mfa.setUpTitle') : t('mfa.twoFactorSignIn')}</h1>

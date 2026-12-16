@@ -154,6 +154,20 @@ export function startGlassGuard(deps: GuardDeps = browserDeps()): () => void {
   return () => { stopped = true; deps.cancel(id) }
 }
 
+/** A phone with this much memory or less (navigator.deviceMemory, GB) gets Glass light without waiting for the guard. */
+export const SMALL_DEVICE_GB = 2
+
+/**
+ * The phone app, at start: a phone the browser says is small is slow with
+ * blur. As the guard's verdict: on once, said once, and a person's own choice
+ * on the switch wins. A browser that does not tell (Safari) leaves it to the guard.
+ */
+export function glassLightForSmallDevice(memoryGb: number | undefined, theme: string | undefined): void {
+  if (state.chosen || glassLightOn() || theme !== 'glass') return
+  if (typeof memoryGb !== 'number' || memoryGb > SMALL_DEVICE_GB) return
+  update({ reduce: true, auto: true, noticeSeen: false })
+}
+
 /** Tests only: start over from what this computer has stored. */
 export function resetGlassLightForTests(): void {
   state = { ...read(), gpuOff: false }

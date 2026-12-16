@@ -55,8 +55,8 @@ export function LoginPage({ initialEmail = '', notice = null, onCreateOwner }: {
   }
 
   return (
-    <div className="fixed inset-0 bg-nav-bg flex items-center justify-center">
-      <div className="relative bg-bg-card rounded-2xl shadow-panel p-8 w-full max-w-sm space-y-6">
+    <div className="phone-auth fixed inset-0 bg-nav-bg flex items-center justify-center">
+      <div className="phone-auth-card relative bg-bg-card rounded-2xl shadow-panel p-8 w-full max-w-sm space-y-6">
         {/* Before sign-in, so somebody who cannot read this screen can change
             it. `setLang` reloads, which costs nothing here: there is nothing
             on this card worth keeping except a half-typed address. */}

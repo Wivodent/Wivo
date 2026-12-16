@@ -22,8 +22,27 @@ import { browserWebDeps, resolveWebConnection } from '../lib/webConnection'
 import { isNetworkPath } from './route'
 
 document.documentElement.classList.add('mobile')
+movePhoneToGlass()
 
 installErrorLog()
+
+/**
+ * Once: Wivo Glass is the phone's default too. The old default (Wivo) was
+ * saved in this browser without anyone choosing it, so it is forgotten; a
+ * theme chosen on the profile comes back from there after sign-in.
+ */
+function movePhoneToGlass() {
+  try {
+    if (localStorage.getItem('wivo.phone.glass')) return
+    const raw = localStorage.getItem('wivo_settings_v2')
+    const saved = raw ? (JSON.parse(raw) as { teema?: string }) : null
+    if (saved?.teema === 'wivo') {
+      delete saved.teema
+      localStorage.setItem('wivo_settings_v2', JSON.stringify(saved))
+    }
+    localStorage.setItem('wivo.phone.glass', '1')
+  } catch { /* storage refused or unreadable: the settings decide */ }
+}
 
 /** Whether this build carries its own address (a clinic's own Cloudflare project, the test site). */
 const BAKED = !!import.meta.env.VITE_SUPABASE_URL?.trim() && !!import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
