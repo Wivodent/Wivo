@@ -2429,24 +2429,99 @@ function statusLine(d: ClientOrderDetail, clinicName: string): string | null {
   return null
 }
 
-/** More files for an order already sent: they go as a message, so the clinic hears of them (and they land in the job's Files, sql/163). */
-function AddFile({ api, orderId, onDone, onError }: { api: Api; orderId: string; onDone: () => void; onError: (e: string | null) => void }) {
+/** A file's size as the person's language writes it. */
+const fileSize = (bytes: number): string => {
+  const [value, unit] = bytes < 1024 ? [bytes, 'byte'] : bytes < 1024 * 1024 ? [bytes / 1024, 'kilobyte'] : [bytes / 1024 / 1024, 'megabyte']
+  return new Intl.NumberFormat(uiLang, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: unit === 'megabyte' ? 1 : 0 }).format(value)
+}
+
+/**
+ * More files for an order already sent: they go as a message, so the clinic
+ * hears of them (and they land in the job's Files, sql/163). Picking them
+ * sends nothing: a sheet shows what was picked and whom it goes to first, as a
+ * file sent to the wrong lab cannot be called back.
+ */
+function AddFile({ api, orderId, clinicName, patientRef, onDone }: {
+  api: Api; orderId: string; clinicName: string; patientRef: string; onDone: () => void
+}) {
+  const [picked, setPicked] = useState<File[]>([])
+  const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  async function add(list: File[]) {
-    if (list.length === 0) return
-    setBusy(true); onError(null)
+  const [error, setError] = useState<string | null>(null)
+  // The message the files hang on, once it is made: trying again after a failure sends the rest on it, not a second one.
+  const [messageId, setMessageId] = useState<string | null>(null)
+  const open = picked.length > 0
+  function close() {
+    if (busy) return
+    if (messageId) onDone()
+    setPicked([]); setNote(''); setError(null); setMessageId(null)
+  }
+  async function send() {
+    if (busy || picked.length === 0) return
+    setBusy(true); setError(null)
     try {
-      const id = await api.message(orderId, '📎')
-      for (const f of list.slice(0, 20)) await api.messageUpload(id, f)
+      const id = messageId ?? await api.message(orderId, note.trim() || '📎')
+      setMessageId(id)
+      for (const f of picked) {
+        await api.messageUpload(id, f)
+        setPicked(list => list.filter(x => x !== f))
+      }
+      setPicked([]); setNote(''); setMessageId(null)
       onDone()
-    } catch (e) { onError(errorText(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
   return (
-    <label data-add-file className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink-faint px-3 text-sm font-semibold text-ink-soft print:hidden ${busy ? 'opacity-60' : ''}`}>
-      <Paperclip size={16} aria-hidden="true" /> {busy ? t('network.sending') : t('network.addFile')}
-      <input type="file" multiple className="hidden" disabled={busy}
-        onChange={e => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void add(list) }} />
-    </label>
+    <>
+      <label data-add-file className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink-faint px-3 text-sm font-semibold text-ink-soft print:hidden">
+        <Paperclip size={16} aria-hidden="true" /> {t('network.addFile')}
+        <input type="file" multiple className="hidden" disabled={busy}
+          onChange={e => { const list = [...(e.target.files ?? [])].slice(0, 20); e.target.value = ''; setPicked(list) }} />
+      </label>
+      {open && (
+        <Layer>
+          <div className="fixed inset-0 z-modal flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={close}>
+            <div role="dialog" aria-modal="true" aria-labelledby="add-file-title" data-add-file-sheet
+              className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl bg-bg-card p-4 text-ink shadow-lg sm:rounded-3xl"
+              style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+              onClick={e => e.stopPropagation()} onKeyDown={e => { if (e.key === 'Escape') close() }}>
+              <h2 id="add-file-title" className="text-lg font-bold">{t('network.addFileTitle')}</h2>
+              <p className="flex items-start gap-2 rounded-xl bg-accent/10 p-3 text-sm">
+                <Lock size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+                <span>{t('network.addFileCheck', { clinic: clinicName, ref: patientRef })}</span>
+              </p>
+              <ul className="space-y-1.5">
+                {picked.map((f, i) => (
+                  <li key={`${f.name}:${i}`} className="flex items-center gap-2 rounded-xl bg-accent/5 py-1 pl-2">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-[10px] font-bold text-accent">{fileBadge(f.name) || <Paperclip size={14} aria-hidden="true" />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-all text-sm font-semibold">{f.name}</span>
+                      <span className="block text-xs text-ink-muted">{fileSize(f.size)}</span>
+                    </span>
+                    <button type="button" disabled={busy} aria-label={t('network.removeFile', { name: f.name })} onClick={() => { if (picked.length === 1) close(); else setPicked(list => list.filter(x => x !== f)) }}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-bg-sidebar disabled:opacity-50"><X size={16} aria-hidden="true" /></button>
+                  </li>
+                ))}
+              </ul>
+              {!messageId && (
+                <label className="block"><span className="label">{t('network.addFileNote')}</span>
+                  <textarea className="input min-h-20 text-base" maxLength={2000} value={note} disabled={busy} onChange={e => setNote(e.target.value)} /></label>
+              )}
+              {error && (
+                <div className="space-y-1 rounded-xl bg-rose-500/10 p-3 text-sm text-rose-700" role="alert">
+                  <p className="font-semibold">{error}</p>
+                  {messageId && <p>{t('network.addFilePartial')}</p>}
+                </div>
+              )}
+              <button type="button" disabled={busy} onClick={() => void send()} data-add-file-send
+                className="btn-primary min-h-12 w-full justify-center rounded-2xl text-base font-bold">
+                <Send size={18} aria-hidden="true" /> {busy ? t('network.sending') : t('network.addFileSend', { clinic: clinicName })}</button>
+              <button type="button" disabled={busy} onClick={close} autoFocus
+                className="min-h-12 w-full rounded-2xl border border-ink-faint/40 text-base font-semibold disabled:opacity-50">{t('network.addFileCancel')}</button>
+            </div>
+          </div>
+        </Layer>
+      )}
+    </>
   )
 }
 
@@ -2555,7 +2630,7 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
         <p className="text-sm font-bold">{t('network.files')}</p>
         {files.length > 0 ? <ClientFiles api={api} files={files} onOpen={f => void api.download(f.id, f.file_name).then(r => window.open(r.url, '_blank', 'noopener')).catch(e => setError(errorText(e)))} />
           : <p className="text-sm text-ink-muted">{t('network.noFilesYet')}</p>}
-        {d.messages && <AddFile api={api} orderId={orderId} onDone={() => void detail.refetch()} onError={setError} />}
+        {d.messages && <AddFile api={api} orderId={orderId} clinicName={clinicName} patientRef={p.patient_ref} onDone={() => void detail.refetch()} />}
       </section>
     </>
   )

@@ -99,6 +99,22 @@ describe('the screens', () => {
   })
 })
 
+describe('Add file on a sent order', () => {
+  it('asks first: picking files only opens the sheet, and only "Send to {lab}" sends', () => {
+    const add = fn('AddFile')
+    expect(add).toMatch(/onChange=\{e => \{ const list = [^\n]*; setPicked\(list\) \}\}/)
+    // The one place a message is made and the one place a file goes up are in send(), and only the button calls it.
+    expect(add.match(/api\.message\(/g)).toHaveLength(1)
+    expect(add.match(/api\.messageUpload\(/g)).toHaveLength(1)
+    const send = add.slice(add.indexOf('async function send()'), add.indexOf('return ('))
+    expect(send).toContain('api.message(orderId')
+    expect(send).toContain('api.messageUpload(id, f)')
+    expect(add.match(/send\(\)/g)).toHaveLength(2)
+    expect(add).toContain('onClick={() => void send()} data-add-file-send')
+    for (const shown of ['{f.name}', '{fileSize(f.size)}', "t('network.addFileNote')", "t('network.addFileSend', { clinic: clinicName })", "t('network.addFileCancel')"]) expect(add).toContain(shown)
+  })
+})
+
 describe('the Messages tab', () => {
   const row = (key: string, messages: number, created_at: string) => ({ o: { messages, created_at }, key, open: () => 'order', talk: () => 'talk' })
   const notice = (clinic: string, order: string, at: string, read = true, kind = 'message') =>
