@@ -148,12 +148,14 @@ function Back({ onBack }: { onBack: () => void }) {
   )
 }
 
-export function NetFrame({ nav, children, onBack, title, subtitle, right, wide, fill, footer, language }: {
+export function NetFrame({ nav, children, onBack, title, subtitle, right, wide, fill, flow, footer, language }: {
   nav: NetNav; children: ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: ReactNode
   /** On a computer: the screen takes the whole width (columns); without it, one readable column. */
   wide?: boolean
   /** The screen is its content at full height (the phone's conversation): only the content's own box scrolls. */
   fill?: boolean
+  /** The screen is a step of a flow (New order, Order again): no tabs on a phone until it ends or is left; the flow's own bar is at the bottom. */
+  flow?: boolean
   footer?: ReactNode; language: ReactNode
 }) {
   if (nav.wide) {
@@ -198,7 +200,7 @@ export function NetFrame({ nav, children, onBack, title, subtitle, right, wide, 
   }
   return (
     <div className={`app-surface theme-page bg-bg text-ink ${fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'}`}
-      style={fill ? undefined : { paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}>
+      style={fill ? undefined : { paddingBottom: flow ? 'env(safe-area-inset-bottom)' : 'calc(6rem + env(safe-area-inset-bottom))' }}>
       <header className={`${fill ? 'shrink-0' : 'sticky top-0'} z-40 flex min-h-14 items-center gap-2 px-4 py-2 ${onBack ? 'net-frost border-b' : ''}`}
         style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         {onBack && <Back onBack={onBack} />}
@@ -215,7 +217,7 @@ export function NetFrame({ nav, children, onBack, title, subtitle, right, wide, 
         ? <main className="flex min-h-0 flex-1 flex-col">{children}</main>
         : <main className="mx-auto max-w-2xl space-y-4 p-4">{children}</main>}
       {footer}
-      {!fill && <BottomNav nav={nav} />}
+      {!fill && !flow && <BottomNav nav={nav} />}
     </div>
   )
 }

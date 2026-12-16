@@ -1,8 +1,8 @@
 /**
  * The Network's layout (docs/NETWORK-V2.md): on a phone a frosted tab bar with
  * New order as the round "+" in its middle, on a computer a sidebar; the
- * conversation the whole screen with its box pinned to the bottom; New order's
- * Back / Next pinned above the tabs; Terms · Privacy only on sign-in and
+ * conversation the whole screen with its box pinned to the bottom; New order without the
+ * tabs, its Back / Next docked at the bottom; Terms · Privacy only on sign-in and
  * Profile; the privacy line wherever an order is sent. Read from the source,
  * and the Messages tab's list from its function.
  */
@@ -45,7 +45,7 @@ describe('the tab bar and the sidebar', () => {
   it('the sidebar from 1024 px, the tab bar below it, and no tab bar under the full-screen conversation', () => {
     const frame = fn('NetFrame', FRAME)
     expect(frame).toMatch(/if \(nav\.wide\)[\s\S]*<Sidebar/)
-    expect(frame).toContain('{!fill && <BottomNav nav={nav} />}')
+    expect(frame).toContain('{!fill && !flow && <BottomNav nav={nav} />}')
   })
 })
 
@@ -70,10 +70,16 @@ describe('the screens', () => {
     expect(thread).not.toMatch(/sticky bottom-0/)
   })
 
-  it("New order's Back / Next bar is pinned above the phone's tabs, with room left for it", () => {
+  it("New order on a phone: no tabs, Back / Next docked at the bottom and opaque, with room left for it", () => {
     const order = fn('NewOrder')
-    expect(order).toMatch(/data-order-bar className="net-frost fixed inset-x-3 z-topbar [^"]*" style=\{\{ bottom: 'calc\(5rem \+ env\(safe-area-inset-bottom\)\)' \}\}/)
-    expect(order).toContain('<div aria-hidden="true" className="h-24" />')
+    expect(order).toContain('<PhoneOrderBar>')
+    // Docked at the bottom, opaque, with a spacer as tall as the bar; the flow has no tabs under it.
+    const bar = fn('PhoneOrderBar')
+    expect(bar).toMatch(/data-order-bar className="net-bar fixed inset-x-0 bottom-0 z-topbar [^"]*"/)
+    expect(bar).toContain('style={{ height: height + 8 }}')
+    expect(bar).toContain('new ResizeObserver(measure)')
+    expect(order).toContain('<Shell wide flow onBack')
+    expect(fn('PickClinic')).toContain('<Shell flow onBack')
   })
 
   it('Terms · Privacy and the build line only on sign-in and Profile', () => {

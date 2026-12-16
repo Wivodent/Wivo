@@ -848,6 +848,13 @@
 }
 /* Wivo Network's own glass (mobile/network/NetworkFrame): the phone's tab bar
    and header, the search and round buttons on the page. */
+:root[data-theme='glass'] .net-bar {
+  /* The order's Back / Next bar: glass-white and fully opaque, no blur of what is under it. */
+  background-color: rgb(var(--c-bg-card));
+  background-image: linear-gradient(180deg, rgb(var(--c-bg-card)), rgb(var(--c-bg-sidebar)));
+  border-color: var(--glass-edge);
+  box-shadow: 0 -8px 24px -14px rgba(23, 60, 104, 0.28);
+}
 :root[data-theme='glass'] .net-frost {
   background-color: var(--glass-fill);
   -webkit-backdrop-filter: var(--glass-blur);

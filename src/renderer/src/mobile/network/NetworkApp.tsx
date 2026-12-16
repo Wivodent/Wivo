@@ -120,10 +120,12 @@ export function NetworkApp() {
  * the second factor, the terms, the legal texts): the Glass page with the
  * language at the top. `wide`: the whole width on a computer (columns).
  */
-function Shell({ children, onBack, title, subtitle, right, wide, fill, legal }: {
+function Shell({ children, onBack, title, subtitle, right, wide, fill, flow, legal }: {
   children: React.ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: React.ReactNode; wide?: boolean
   /** The screen is its content at full height (the phone's conversation): only the content's own box scrolls, nothing under it. */
   fill?: boolean
+  /** A step of New order or Order again: a phone shows no tabs under it. */
+  flow?: boolean
   /** Terms · Privacy and the build line: only on sign-in and Profile (Kevin, 2026-12-01), never floating mid-screen. */
   legal?: boolean
 }) {
@@ -137,7 +139,7 @@ function Shell({ children, onBack, title, subtitle, right, wide, fill, legal }: 
   )
   if (nav) {
     return (
-      <NetFrame nav={nav} onBack={onBack} title={title} subtitle={subtitle} right={right} wide={wide} fill={fill}
+      <NetFrame nav={nav} onBack={onBack} title={title} subtitle={subtitle} right={right} wide={wide} fill={fill} flow={flow}
         footer={footer} language={<LanguagePicker tone="side" />}>
         {children}
       </NetFrame>
@@ -939,7 +941,7 @@ function ShadeField({ value, onChange }: { value: string | null; onChange: (shad
 
 function PickClinic({ conns, onBack, onPick }: { conns: LiveConn[]; onBack: () => void; onPick: (c: LiveConn) => void }) {
   return (
-    <Shell onBack={onBack} title={t('network.newOrder')}>
+    <Shell flow onBack={onBack} title={t('network.newOrder')}>
       <Steps step="start" />
       {conns.map(c => (
         <button key={c.id} type="button" onClick={() => onPick(c)} className="card flex w-full items-center gap-3 rounded-2xl p-4 text-left active:bg-bg-sidebar">
@@ -1279,6 +1281,7 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
 
   return (
     <Shell onBack={back} title={title} subtitle={subtitle} wide={!!openOrder && !messagesView} fill={messagesView}
+      flow={mode === 'new' && !error}
       right={openOrder ? undefined : menuButton}>
       {error && <div className="card space-y-3 p-5"><p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>
         <button type="button" className={`btn-primary justify-center ${big}`} onClick={() => void tryConnect()}>{t('network.tryAgain')}</button></div>}
@@ -1519,23 +1522,20 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onSaveDraf
   const itemCount = caseMode ? order3.items.length : order.work_type.trim() ? 1 : 0
   const countLine = [itemCount === 1 ? t('network.oneItem') : t('network.nItems', { n: itemCount }),
     !quoted && estimate ? `${money(estimate.amount)} €` : null].filter(Boolean).join(' · ')
-  // Back / Next: on a phone pinned above the tabs (Kevin, 2026-12-01), with room left under the step for it; on a computer under the step.
+  // Back / Next: on a phone docked at the bottom of the screen (the flow has no tabs), with room left under the step for it; on a computer under the step.
   const footer = (next: React.ReactNode) => (wide ? (
     <div data-order-bar className="net-frost sticky bottom-3 z-topbar flex gap-2 rounded-2xl border p-2">
       <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
       {next}
     </div>
   ) : (
-    <>
-      <div aria-hidden="true" className="h-24" />
-      <div data-order-bar className="net-frost fixed inset-x-3 z-topbar mx-auto max-w-md space-y-1.5 rounded-2xl border p-2" style={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }}>
-        {step !== 'start' && itemCount > 0 && <p className="text-center text-xs font-semibold text-ink-soft" aria-live="polite">{countLine}</p>}
-        <div className="flex gap-2">
-          <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
-          {next}
-        </div>
+    <PhoneOrderBar>
+      {step !== 'start' && itemCount > 0 && <p className="text-center text-xs font-semibold text-ink-soft" aria-live="polite">{countLine}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
+        {next}
       </div>
-    </>
+    </PhoneOrderBar>
   ))
   const estimateLine = quoted
     ? <p className="rounded-xl bg-accent/10 p-3 text-sm text-ink">{t('network.priceToApprove')}</p>
@@ -1582,7 +1582,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onSaveDraf
   )
 
   return (
-    <Shell wide onBack={() => void back()} title={draft?.again ? t('network.orderAgain') : t('network.newOrder')}>
+    <Shell wide flow onBack={() => void back()} title={draft?.again ? t('network.orderAgain') : t('network.newOrder')}>
       <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
       <div className="min-w-0 space-y-4">
       <Steps step={step} />
@@ -1814,6 +1814,35 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onSaveDraf
       {wide && summaryPanel}
       </div>
     </Shell>
+  )
+}
+
+/**
+ * The phone's Back / Next bar, docked at the bottom of the screen and opaque
+ * (nothing of the tooth chart shows through). The spacer before it is as tall
+ * as the bar is now (a count line, a label that wraps), so the end of the step
+ * always scrolls clear of it.
+ */
+function PhoneOrderBar({ children }: { children: React.ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(96)
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const measure = () => setHeight(el.offsetHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <>
+      <div aria-hidden="true" data-order-bar-space style={{ height: height + 8 }} />
+      <div ref={bar} data-order-bar className="net-bar fixed inset-x-0 bottom-0 z-topbar rounded-t-3xl border-t px-3 pt-2" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto max-w-md space-y-1.5">{children}</div>
+      </div>
+    </>
   )
 }
 
