@@ -1489,25 +1489,104 @@ html.mobile .phone-settings input[type='range'] {
   background: linear-gradient(180deg, #0c8188 0%, #0a7278 100%);
   color: #fff;
 }
-/* The menu: navy frosted glass over the whole screen; solid in Glass light,
-   with reduced transparency and where there is no blur. */
+/* The menu button at the top left of the main screens: frosted in Glass. */
+.phone-menu-button {
+  background-color: rgb(var(--c-bg-card));
+  border: 1px solid rgb(var(--c-ink-faint) / 0.2);
+}
+:root[data-theme='glass'] .phone-menu-button {
+  background-color: var(--glass-fill);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The menu: navy with light waves over the whole screen. It opens with the
+   picture settling in, then the items from the left one after another and the
+   pills from below; it closes with a quick fade. Opacity and transform only,
+   so a phone draws it without laying anything out again. */
 .phone-menu {
-  background: linear-gradient(180deg, rgb(30 36 82 / 0.86) 0%, rgb(26 31 71 / 0.9) 100%);
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  backdrop-filter: blur(24px) saturate(1.3);
+  overflow: hidden;
 }
-:root[data-glass='solid'] .phone-menu {
-  background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
+.phone-menu-bg {
+  position: absolute;
+  inset: 0;
+  background-color: #132045;
+  background-position: center bottom;
+  background-size: cover;
+  background-repeat: no-repeat;
+  animation: phone-menu-settle 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .phone-menu { background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%); }
+.phone-menu-head {
+  animation: phone-menu-fade 240ms ease-out 100ms both;
+}
+.phone-menu-in {
+  animation: phone-menu-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(140ms + var(--i, 0) * 25ms);
+}
+.phone-menu-up {
+  animation: phone-menu-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(180ms + var(--i, 0) * 25ms);
+}
+.phone-menu[data-leaving] {
+  animation: phone-menu-out 180ms ease-out forwards;
+  pointer-events: none;
+}
+@keyframes phone-menu-settle {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes phone-menu-in {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes phone-menu-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes phone-menu-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes phone-menu-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-menu {
+    animation: phone-menu-fade 120ms ease both;
+  }
+  .phone-menu-bg,
+  .phone-menu-head,
+  .phone-menu-in,
+  .phone-menu-up {
+    animation: none;
+  }
+  .phone-menu[data-leaving] {
+    animation: phone-menu-out 120ms ease forwards;
+  }
+}
+/* Its frosted parts: the current place, Recent and the close button. Over a
+   picture this soft a blur would not show, so there is none to pay for. */
+.phone-frost {
+  background-color: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.2);
+}
+:root[data-glass='solid'] .phone-frost {
+  background-color: rgb(36 50 100 / 0.9);
+  border-color: rgb(140 165 225 / 0.28);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .phone-menu {
-    background: linear-gradient(180deg, #1e2452 0%, #1a1f47 100%);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  .phone-frost {
+    background-color: rgb(36 50 100 / 0.9);
+    border-color: rgb(140 165 225 / 0.28);
   }
+}
+/* New job: teal with a soft glow. White 19 px bold on it is over 3:1. */
+.phone-menu-new {
+  background: linear-gradient(180deg, #0e969d 0%, #0a7c84 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 0 26px rgb(45 212 218 / 0.5), 0 6px 18px rgb(10 124 132 / 0.35);
 }
 /* Sign-in and the second factor, on the phone. */
 html.mobile .phone-auth {

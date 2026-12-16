@@ -2,7 +2,7 @@
  * The phone app (spec, Phase 1b): "a picture or a message onto a job in a few
  * seconds — not the full Wivo". Today, my jobs, free steps, every job, a job
  * (steps, chat, photos, details), orders and settings, behind the menu that
- * the logo and a swipe from the left edge open (PhoneMenu). No board, stock,
+ * the menu button, the logo and a swipe from the left edge open (PhoneMenu). No board, stock,
  * finance, invoices or admin.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -33,6 +33,21 @@ import { t } from '@/lib/i18n'
 
 /** The menu is a place in the history, so the phone's Back closes it. */
 const inMenu = () => !!(history.state as { wivoMenu?: boolean } | null)?.wivoMenu
+
+/** How long the closed menu stays drawn: its fade out (styles/index.css, phone-menu-out). */
+const MENU_LEAVE_MS = 200
+
+/** `open`, and for `ms` after it turns false `leaving`: time for a closing animation. */
+function useLinger(open: boolean, ms: number): { mounted: boolean; leaving: boolean } {
+  const [mounted, setMounted] = useState(open)
+  if (open && !mounted) setMounted(true)
+  useEffect(() => {
+    if (open || !mounted) return
+    const timer = setTimeout(() => setMounted(false), ms)
+    return () => clearTimeout(timer)
+  }, [open, mounted, ms])
+  return { mounted: open || mounted, leaving: !open && mounted }
+}
 
 /** A swipe that starts at the left edge and goes right opens the menu. */
 function useEdgeSwipe(onSwipe: () => void) {
@@ -66,6 +81,7 @@ export function MobileApp() {
   const may = phoneMay(usePermissions())
   const [route, setRoute] = useState<Route>(() => parseRoute(location.pathname))
   const [menu, setMenu] = useState(inMenu)
+  const menuShown = useLinger(menu, MENU_LEAVE_MS)
   // Opens by itself once per person per version; Settings reopens it.
   const whatsNew = useWhatsNew(__APP_VERSION__)
 
@@ -131,15 +147,17 @@ export function MobileApp() {
       <DeviceReporter />
       <PhoneGlass />
       {/* A job has its own bar (back and its "more"). */}
-      {route.name === 'settings' || route.name === 'new' ? <PhoneBackBar onBack={back} right={bell} />
+      {route.name === 'new' ? <PhoneBackBar onBack={back} right={bell} />
         : route.name === 'job' && may.jobs ? null
         : (
           <PhoneTopBar onMenu={openMenu} right={<>
             {bell}
-            <button type="button" onClick={() => go({ name: 'settings' })} aria-label={t('mobile.settings')} title={t('mobile.settings')}
-              className="phone-round flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              {initials || 'W'}
-            </button>
+            {route.name !== 'settings' && (
+              <button type="button" onClick={() => go({ name: 'settings' })} aria-label={t('mobile.settings')} title={t('mobile.settings')}
+                className="phone-round flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                {initials || 'W'}
+              </button>
+            )}
           </>} />
         )}
       <PushTurnOnNotice />
@@ -163,7 +181,7 @@ export function MobileApp() {
         </div>
       )}
       {route.name === 'orders' && !(may.orders || route.orderId || route.requests) && <p className="py-10 text-center text-sm text-page-muted">{t('mobile.noJobs')}</p>}
-      {menu && <PhoneMenu may={may} current={route.name} userId={user?.id ?? ''} onGo={goFromMenu} onClose={closeMenu} />}
+      {menuShown.mounted && <PhoneMenu leaving={menuShown.leaving} may={may} current={route.name} userId={user?.id ?? ''} onGo={goFromMenu} onClose={closeMenu} />}
       {whatsNew.dialog}
     </div>
   )

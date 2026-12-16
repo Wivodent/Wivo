@@ -1,10 +1,12 @@
 /**
  * The phone app's menu (docs/design/2026-look/mobile-v2): the whole screen in
- * navy frosted glass, big places to go, the last jobs opened on this phone,
- * and New job, search and Settings at the thumb. Closed by the ✕, a swipe to
- * the left, the phone's Back, or by going somewhere.
+ * navy with soft light waves, big places to go, the last jobs opened on this
+ * phone, and New job, search and Settings at the thumb. Closed by the ✕, a
+ * swipe to the left, the phone's Back, or by going somewhere. How it opens and
+ * closes is in styles/index.css ("The menu").
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import background from '../assets/illustrations/phone-menu-bg.webp'
 import { useQuery } from '@tanstack/react-query'
 import { Briefcase, Home, Layers, Package, Plus, Search, Settings, User, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -24,6 +26,12 @@ const PLACES: Record<PhoneMenuKey, { icon: typeof Home; label: () => string }> =
   orders: { icon: Package, label: () => t('phone.menu.orders') },
 }
 
+// Fetched with the app, so the first opening does not wait for it.
+if (typeof Image !== 'undefined') new Image().src = background
+
+/** Its turn in the opening: each comes in a little after the one before. */
+const turn = (i: number) => ({ '--i': i }) as CSSProperties
+
 interface RecentRow { id: string; patsient: string | null; job_code: string | null }
 
 function useRecentJobs(userId: string): RecentRow[] {
@@ -42,7 +50,9 @@ function useRecentJobs(userId: string): RecentRow[] {
   return ids.flatMap(id => data.filter(r => r.id === id))
 }
 
-export function PhoneMenu({ may, current, userId, onGo, onClose }: {
+export function PhoneMenu({ may, current, userId, leaving = false, onGo, onClose }: {
+  /** Closed, and fading out: still drawn, no longer in the way. */
+  leaving?: boolean
   may: PhoneMay
   current: Route['name']
   userId: string
@@ -54,16 +64,19 @@ export function PhoneMenu({ may, current, userId, onGo, onClose }: {
   useEffect(() => { close.current?.focus({ preventScroll: true }) }, [])
   // The page behind stays where it is while the menu is up.
   useEffect(() => {
+    if (leaving) return
     const was = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = was }
-  }, [])
+  }, [leaving])
 
   const touch = useRef<{ x: number; y: number } | null>(null)
+  const items = phoneMenuItems(may)
 
   return (
     <Layer>
       <div role="dialog" aria-modal="true" aria-label={t('phone.menu.label')} data-phone-menu
+        data-leaving={leaving || undefined} aria-hidden={leaving || undefined}
         onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }}
         onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
         onTouchEnd={e => {
@@ -76,28 +89,29 @@ export function PhoneMenu({ may, current, userId, onGo, onClose }: {
         }}
         className="phone-menu fixed inset-0 z-modal flex flex-col text-white"
         style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))', paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-4">
-          <div className="flex items-center justify-between pl-2">
+        <div className="phone-menu-bg" style={{ backgroundImage: `url("${background}")` }} aria-hidden="true" />
+        <div className="relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-4">
+          <div className="phone-menu-head flex items-center justify-between pl-2">
             <span className="flex items-center gap-2.5">
               <WivoMark size={36} />
               <span className="text-[30px] font-bold leading-none tracking-tight">Wivo</span>
             </span>
             <button ref={close} type="button" onClick={onClose} aria-label={t('phone.menu.close')}
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+              className="phone-frost flex h-12 w-12 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
               <X size={26} aria-hidden="true" />
             </button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4">
             <nav aria-label={t('phone.menu.label')} className="flex flex-col gap-0.5">
-              {phoneMenuItems(may).map(key => {
+              {items.map((key, i) => {
                 const { icon: Icon, label } = PLACES[key]
                 const on = key === current
                 return (
                   <button key={key} type="button" data-phone-menu-item={key} aria-current={on ? 'page' : undefined}
-                    onClick={() => onGo({ name: key })}
-                    className={`flex min-h-[50px] items-center gap-4 rounded-2xl border px-5 text-left text-[21px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${on ? 'border-white/15 bg-[#7fe3ea]/20' : 'border-transparent active:bg-white/10'}`}>
-                    <Icon size={26} strokeWidth={1.9} aria-hidden="true" />
+                    onClick={() => onGo({ name: key })} style={turn(i)}
+                    className={`phone-menu-in flex min-h-[52px] items-center gap-4 rounded-2xl px-5 text-left text-[23px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${on ? 'phone-frost' : 'border border-transparent active:bg-white/10'}`}>
+                    <Icon size={24} strokeWidth={1.75} aria-hidden="true" />
                     {label()}
                   </button>
                 )
@@ -105,9 +119,9 @@ export function PhoneMenu({ may, current, userId, onGo, onClose }: {
             </nav>
 
             {recent.length > 0 && (
-              <section className="mt-5 border-t border-white/10 pt-4">
+              <section className="phone-menu-in mt-6" style={turn(items.length)}>
                 <h2 className="px-5 pb-2 text-xs font-bold uppercase tracking-[0.14em] text-white/70">{t('phone.menu.recent')}</h2>
-                <ul className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.07] divide-y divide-white/10" data-phone-recent>
+                <ul className="phone-frost divide-y divide-white/10 overflow-hidden rounded-2xl" data-phone-recent>
                   {recent.map(j => (
                     <li key={j.id}>
                       <button type="button" onClick={() => onGo({ name: 'job', id: j.id })}
@@ -123,10 +137,10 @@ export function PhoneMenu({ may, current, userId, onGo, onClose }: {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2">
+          <div className="phone-menu-up flex items-center justify-between gap-3 pt-2" style={turn(items.length + 1)}>
             {may.newJob ? (
               <button type="button" onClick={() => onGo({ name: 'new' })} data-phone-new-job
-                className="flex min-h-[54px] items-center gap-2 rounded-full phone-action-main px-6 text-[17px] font-bold text-white shadow-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                className="phone-menu-new flex min-h-[54px] items-center gap-2 rounded-full px-6 text-[19px] font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
                 <Plus size={22} aria-hidden="true" /> {t('mobile.newJob')}
               </button>
             ) : <span />}

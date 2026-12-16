@@ -4,7 +4,7 @@
  * ("Phone app").
  */
 import type { ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, Menu } from 'lucide-react'
 import { Layer } from '../components/ui/Layer'
 import { t } from '@/lib/i18n'
 
@@ -20,13 +20,17 @@ export function WivoMark({ size = 30 }: { size?: number }) {
   )
 }
 
-/** The top of a main screen: the logo opens the menu; the screen's own buttons on the right. */
+/** The top of a main screen: the menu button and the logo both open the menu; the screen's own buttons on the right. */
 export function PhoneTopBar({ onMenu, right }: { onMenu: () => void; right?: ReactNode }) {
   return (
     <header className="flex items-center gap-2 px-4 pb-1"
       style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+      <button type="button" onClick={onMenu} aria-label={t('phone.menu.open')} title={t('phone.menu.open')} aria-haspopup="dialog" data-phone-menu-button
+        className="phone-menu-button flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <Menu size={22} aria-hidden="true" />
+      </button>
       <button type="button" onClick={onMenu} aria-label={t('phone.menu.open')} aria-haspopup="dialog" data-phone-logo
-        className="-ml-1 flex min-h-[48px] items-center gap-2 rounded-2xl px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        className="flex min-h-[48px] min-w-0 items-center gap-2 rounded-2xl px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <WivoMark size={32} />
         <span className="text-[26px] font-bold leading-none tracking-tight text-page-ink">Wivo</span>
       </button>
