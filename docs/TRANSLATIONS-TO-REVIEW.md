@@ -380,6 +380,49 @@ What each batch was least sure of. The draft is what the file says now.
 
 6160 Latvian and 2667 Russian texts. A Russian cell that is empty had Russian before this round (not drafted now; it is in ru.ts). A text in backticks is a small formula: only the words in quotes are text, the rest stays as it is.
 
+### 4.0000000. Latvian for the new Overview, the board's step filter and the bell (34; added 2026-12-16, 2.6.0)
+
+These came with the 2026 Overview in English, Estonian and Russian but not
+in Latvian, so Latvian showed them in English. "Procesā" is a job not done
+yet; "jānodod" is due.
+
+| Key | English | Latvian (draft) | Russian |
+|---|---|---|---|
+| overview.allClear | All clear | Viss kārtībā | (in ru.ts) |
+| overview.production | Production | Ražošana | (in ru.ts) |
+| overview.productionSub | {n} open jobs by step · a step opens its jobs on the board | {n} darbs/darbi procesā pa posmiem · posms atver savus darbus uz dēļa | (in ru.ts) |
+| overview.stepOpen | {label}: {n} open | {label}: procesā {n} | (in ru.ts) |
+| overview.overdueCount | {n} overdue | nokavēti: {n} | (in ru.ts) |
+| overview.jobsPerWeek | Jobs that came in per week, the last {n} weeks | Saņemtie darbi pa nedēļām, pēdējās {n} nedēļas | (in ru.ts) |
+| overview.owedPerWeek | Still owed, by the week the job came in, the last {n} weeks | Vēl nesamaksāts, pēc darba saņemšanas nedēļas, pēdējās {n} nedēļas | (in ru.ts) |
+| overview.enjoyYourDay | Enjoy your day! | Jauku dienu! | (in ru.ts) |
+| overview.noneDueTodayOverdue | Nothing due today · {n} jobs are overdue | Šodien nekas nav jānodod · nokavēti: {n} | (in ru.ts) |
+| overview.overdueEarlier | {n} more jobs overdue from earlier days | Vēl nokavēti no iepriekšējām dienām: {n} | (in ru.ts) |
+| overview.inProgressVsDone | {a} in progress, {b} done | {a} procesā, {b} gatavi | (in ru.ts) |
+| overview.planScale | Plan for | Plāns | (in ru.ts) |
+| overview.planDay | Day | Diena | (in ru.ts) |
+| overview.planWeek | Week | Nedēļa | (in ru.ts) |
+| overview.planMonth | Month | Mēnesis | (in ru.ts) |
+| overview.weekPlanTitle | Week plan — {from} – {to} | Nedēļas plāns — {from} – {to} | (in ru.ts) |
+| overview.monthPlanTitle | Month plan — {month} | Mēneša plāns — {month} | (in ru.ts) |
+| overview.nothingThisWeek | Nothing this week. | Šonedēļ nekā. | (in ru.ts) |
+| overview.nothingThisMonth | Nothing this month. | Šomēnes nekā. | (in ru.ts) |
+| overview.planDue | {n} due | jānodod: {n} | (in ru.ts) |
+| overview.planLegend | What the dots are | Ko nozīmē punkti | (in ru.ts) |
+| overview.planLegendVisit | Visit | Vizīte | (in ru.ts) |
+| overview.planLegendDue | Due | Termiņš | (in ru.ts) |
+| overview.planLegendOverdue | Overdue | Nokavēts | (in ru.ts) |
+| overview.planLegendDone | Done | Gatavs | (in ru.ts) |
+| overview.planMore | +{n} more | vēl {n} | (in ru.ts) |
+| overview.planOpenDay | Click to see this day | Noklikšķiniet, lai atvērtu šo dienu | (in ru.ts) |
+| overview.previousWeek | Previous week | Iepriekšējā nedēļa | (in ru.ts) |
+| overview.nextWeek | Next week | Nākamā nedēļa | (in ru.ts) |
+| overview.previousMonth | Previous month | Iepriekšējais mēnesis | (in ru.ts) |
+| overview.nextMonth | Next month | Nākamais mēnesis | (in ru.ts) |
+| notifications.withUnread | Notifications, {n} unread | Paziņojumi, nelasīti: {n} | (in ru.ts) |
+| board.stageFilter | Step: {label} | Posms: {label} | (in ru.ts) |
+| board.stageFilterOff | All steps | Visi posmi | (in ru.ts) |
+
 ### 4.000000. Payroll in three tabs: Earnings, Pay rates, Payouts (17 new, 4 reworded, 15 removed; added 2026-12-16, 2.6.0)
 
 Payroll's first tab is now **Earnings** (was People): what each person
