@@ -6,8 +6,10 @@ import { execSync } from 'child_process'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import {
   wireUpdater, registerUpdaterIpc, installPendingAtLaunch,
-  setMainWindow, closeSplash, isInstalling,
+  setMainWindow, closeSplash, isInstalling, isSplashOpen,
 } from './updater'
+import { startSplash, splashHtml, SPLASH_WINDOW, type StartSplash } from './startSplash'
+import splashLogo from '../renderer/src/assets/Wivo Logo.png?inline'
 import {
   clearLicenceChange, currentLicence, installLicence, licensedApiOrigins, licensedBoot, licensedModules, licensingEnforced,
   pendingLicenceChange, previewLicence, verifyLicenceToken,
@@ -49,7 +51,11 @@ if (import.meta.env.MODE === 'test') {
 // See src/main/uiLanguage.ts, including why it is a launch behind.
 app.commandLine.appendSwitch('lang', chromiumLocaleFor(rememberedLanguage()))
 
+/** The animated logo's window while it is up (startSplash.ts); never the window to focus. */
+let splashWindow: BrowserWindow | null = null
+
 function createWindow(): void {
+  let splash: StartSplash | null = null
   const mainWindow = new BrowserWindow({
     width: 1440,
     height: 960,
@@ -68,7 +74,10 @@ function createWindow(): void {
   })
 
   setMainWindow(mainWindow)
-  mainWindow.on('closed', () => setMainWindow(null))
+  mainWindow.on('closed', () => {
+    setMainWindow(null)
+    splash?.cancel()
+  })
 
   // Which test window is which, in the title bar and the taskbar.
   if (testProfile) {
@@ -80,6 +89,7 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
+    splash?.mainReady()
     // Only NOW. `window-all-closed` quits the app, so destroying the splash
     // while it is the only window would exit instead of opening Wivo.
     closeSplash()
@@ -110,6 +120,18 @@ function createWindow(): void {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
     mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+
+  // After the main window has started loading, and never beside the updater's
+  // own window. Made second, so it is never the only window when it goes
+  // (`window-all-closed` quits).
+  if (!isSplashOpen()) {
+    splash = startSplash(() => {
+      const win = new BrowserWindow(SPLASH_WINDOW)
+      splashWindow = win
+      win.on('closed', () => { if (splashWindow === win) splashWindow = null })
+      return win
+    }, splashHtml(splashLogo, readDiskVersion()))
   }
 }
 
@@ -209,7 +231,7 @@ app.on('open-file', (event, path) => {
 
 app.on('second-instance', (_event, argv) => {
   takeLicenceFile(licenceFileArg(argv))
-  const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed())
+  const win = BrowserWindow.getAllWindows().find(w => !w.isDestroyed() && w !== splashWindow)
   if (win) {
     if (win.isMinimized()) win.restore()
     win.focus()

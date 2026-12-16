@@ -210,6 +210,9 @@ function createSplash(from: string, to: string): BrowserWindow {
   return win
 }
 
+/** The update window is up (a staged update that then did not install keeps it until Wivo has painted). */
+export const isSplashOpen = (): boolean => !!splash && !splash.isDestroyed()
+
 function closeSplash(): void {
   if (splash && !splash.isDestroyed()) splash.destroy()
   splash = null
