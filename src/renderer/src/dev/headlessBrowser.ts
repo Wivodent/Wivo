@@ -10,7 +10,8 @@
  * covers a failure before the `try` and a timeout. Closing asks the browser
  * to close itself, because killing the process we started does not: Edge
  * hands over to another process. Whatever still runs on this profile after
- * that is killed by the profile's name, and nothing else is touched.
+ * that is killed by the profile's name, again until nothing is left, and
+ * nothing else is touched. Only then is the profile deleted.
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -48,6 +49,20 @@ function killProcessesOn(profile: string): void {
   else spawnSync('pkill', ['-9', '-f', basename(profile)])
 }
 
+/**
+ * Kills what runs on this profile until a look finds nothing, or the time is
+ * up. One look is not enough: a browser that is still starting spawns
+ * processes while it is being closed, and a killed process is listed until
+ * the system has finished ending it. A deletable profile folder says neither.
+ */
+async function endProcessesOn(profile: string, withinMs: number): Promise<void> {
+  const until = Date.now() + withinMs
+  while (processesOn(profile).length > 0 && Date.now() < until) {
+    killProcessesOn(profile)
+    await wait(100)
+  }
+}
+
 async function removed(profile: string, tries: number): Promise<boolean> {
   for (let i = 0; i < tries; i++) {
     try { rmSync(profile, { recursive: true, force: true }); return true } catch { await wait(250) }
@@ -68,28 +83,25 @@ export async function launchBrowser(exe: string, args: readonly string[] = []): 
   process.once('exit', onExit)
 
   const shutDown = async (): Promise<void> => {
-    let closed = false
     if (port) {
-      closed = await new Promise<boolean>(done => {
-        const timer = setTimeout(() => done(false), 5000)
+      await new Promise<void>(done => {
+        const timer = setTimeout(done, 5000)
+        const end = (): void => { clearTimeout(timer); done() }
         const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`)
         ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
-        ws.onclose = () => { clearTimeout(timer); done(true) }
-        ws.onerror = () => { clearTimeout(timer); done(false) }
+        ws.onclose = end
+        ws.onerror = end
       })
     }
     proc.kill()
-    if (!closed || process.platform !== 'win32') killProcessesOn(profile)
-    // On Windows the folder stays locked while a process still uses it.
-    if (!await removed(profile, 20)) {
-      killProcessesOn(profile)
-      await removed(profile, 20)
-    }
+    await endProcessesOn(profile, 40_000)
+    // On Windows a file can stay locked for a moment after its process has gone.
+    await removed(profile, 20)
     process.removeListener('exit', onExit)
   }
   let closing: Promise<void> | null = null
   const close = (): Promise<void> => (closing ??= shutDown())
-  onTestFinished(close, 30_000)
+  onTestFinished(close, 60_000)
 
   // With port 0 the browser picks one and writes it, and its own socket's path, into the profile.
   const portFile = join(profile, 'DevToolsActivePort')

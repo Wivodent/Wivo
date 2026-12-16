@@ -4,7 +4,10 @@
  * browser is installed.
  */
 import { describe, it, expect } from 'vitest'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import { launchBrowser, processesOn, type HeadlessBrowser } from './headlessBrowser'
 
 const browser = [
@@ -26,6 +29,37 @@ describe.skipIf(!browser)('the browser tests leave no browser running', () => {
     await passed.close()
     expect(processesOn(passed.profile)).toEqual([])
     expect(existsSync(passed.profile)).toBe(false)
+  }, 120_000)
+
+  // A browser that is still starting spawns processes while it is being closed,
+  // and under a full run's load that was one in the suite: close() had already
+  // listed what to kill. Here it happens every time: a process on the profile
+  // that is replaced by another the moment it is killed.
+  it.runIf(process.platform === 'win32')('a process that starts while it is being closed is gone too', async () => {
+    const b = await launchBrowser(browser!, ['--disable-gpu'])
+    const dir = mkdtempSync(join(tmpdir(), 'wivo-late-process-'))
+    const exe = join(dir, 'msedge-late.exe')
+    copyFileSync(process.execPath, exe)
+    // The one that starts them is plain node, so only its children count as being on the profile.
+    const parent = spawn(process.execPath, ['-e', `
+      const run = () => require('node:child_process').spawn(process.env.LATE_EXE, ['-e', 'setTimeout(() => {}, 90000)', process.env.LATE_TAG], { stdio: 'ignore' })
+      const first = run()
+      first.once('spawn', () => console.log(first.pid))
+      first.once('exit', () => run().once('exit', () => process.exit()))
+    `], { stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LATE_EXE: exe, LATE_TAG: basename(b.profile) } })
+    const ended = new Promise(r => parent.once('exit', r))
+    try {
+      const first = await new Promise<number>(r => parent.stdout.once('data', d => r(Number(String(d)))))
+      expect(processesOn(b.profile)).toContain(first)
+      await b.close()
+      expect(processesOn(b.profile)).toEqual([])
+      expect(existsSync(b.profile)).toBe(false)
+    } finally {
+      parent.kill()
+      for (const pid of processesOn(b.profile)) { try { process.kill(pid) } catch { /* gone */ } }
+      await ended
+      rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+    }
   }, 120_000)
 
   // Fails on purpose, with the browser up and no close() of its own.
