@@ -17,6 +17,8 @@ import { PREVIEW_ORDERS, PREVIEW_CLIENTS } from './previewOrders'
 const ORIGIN = 'https://preview.invalid'
 const day = (d: number, h = 10, m = 30) => new Date(Date.UTC(2026, 10, 24 + d, h - 2, m)).toISOString()
 
+import { M2, M2_JOBS, M2_STAGES } from './previewPhone'
+
 export const PREVIEW_JOB_ID = 'job-tf-001'
 /** ?page=phone: the phone app opens a job by a real id (mobile/route), so the made-up job has one there too. */
 export const PREVIEW_PHONE_JOB_ID = '7d3e9a10-4b2c-4f6e-9a1d-2c3b4a5d6e7f'
@@ -83,7 +85,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   // Edit job's jobs of every kind (dev/previewEditJobs; ?job=<kind>).
   jobs: [JOB, ...Object.values({ ...EDIT_JOBS, framework: frameworkVariant(BAR) }),
     // ?page=phone: the board's jobs for Home.
-    ...(PAGE === 'phone' ? BOARD_JOBS : [])] as unknown as Record<string, unknown>[],
+    ...(PAGE === 'phone' ? [...(M2 ? M2_JOBS : []), ...BOARD_JOBS] : [])] as unknown as Record<string, unknown>[],
   // ?page=orders: made-up orders and clients (dev/previewOrders).
   client_order: ORDERS ? PREVIEW_ORDERS : [{ id: ORDER_ID, job_id: PREVIEW_JOB_ID, client_id: 'client-oz', patient_ref: 'OZ-2041', status: 'arrived', created_at: day(0) }],
   network_client: ORDERS ? PREVIEW_CLIENTS : [
@@ -110,7 +112,7 @@ const ROWS: Record<string, Record<string, unknown>[]> = {
   ],
   client_order_file: [],
   // The flow job's steps with their due dates (sql/190): one overdue, one set by hand for tomorrow.
-  job_stage: takeRows([...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) }))),
+  job_stage: [...takeRows([...EDIT_JOB_STAGES, ...FRAMEWORK_JOB_STAGES].map(r => ({ ...r, ...(PREVIEW_STEP_DUES[r.id] ?? { due_at: null, due_manual: false }) }))), ...(M2 ? M2_STAGES : [])],
   job_share: [],
   payments: [],
   // ?page=payroll: made-up pay rules (dev/previewMoney).
@@ -193,6 +195,7 @@ function previewStepDurations(): Record<string, unknown>[] {
 
 /** ?page=phone: the job its real id stands for (&job=<kind>, dev/previewEditJobs; else the job page's job). */
 const PHONE_JOB = (() => {
+  if (M2) return PREVIEW_PHONE_JOB_ID
   const kind = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('job')
   return kind && kind in EDIT_JOBS ? EDIT_JOBS[kind as keyof typeof EDIT_JOBS].id : PREVIEW_JOB_ID
 })()

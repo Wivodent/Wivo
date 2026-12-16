@@ -95,6 +95,11 @@ const [{ RequestsInbox }, { CustomersView }, { Dashboard }, { TableView }] = awa
 // The phone app and the sign-in screen: the phone's own class on <html> (mobile/main.tsx), and its path.
 const phone = q.get('page') === 'phone' || (q.get('page') === 'login' && q.get('phone') === '1')
 if (phone) document.documentElement.classList.add('mobile')
+// &m2=1: the phone app's new look, with the jobs opened on this phone (dev/previewPhone).
+if (q.get('m2') === '1') {
+  const { M2_RECENT } = await import('./previewPhone')
+  localStorage.setItem('wivo.phone.recentJobs:preview-user', JSON.stringify(M2_RECENT))
+}
 if (q.get('page') === 'phone') {
   const at = (q.get('at') ?? '/').replace('/job', `/job/${PREVIEW_PHONE_JOB_ID}`).replace(/\/+$/, '') || '/'
   history.replaceState(null, '', at + location.search)

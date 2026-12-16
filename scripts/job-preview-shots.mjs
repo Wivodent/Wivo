@@ -89,6 +89,15 @@ const SHOTS = [
     .flatMap(([name, q]) => [[1024, 768], [768, 1000]].map(size => ({ name: `nw-${name}-${size[0]}`, query: `${q}&theme=wivo`, steps: [], size, js: TOP }))),
   ...[['home', '/'], ['job', '/job&job=flow'], ['settings', '/settings'], ['orders', '/orders'], ['new', '/new']].map(([name, at]) =>
     ({ name: `nw-phone-${name}-390`, query: `?page=phone&at=${at}&theme=wivo`, steps: [], size: [390, 844], mobile: true })),
+  // The phone app's new look (2026-12-16, docs/design/2026-look/mobile-v2), in Wivo Glass at 390 px.
+  ...[['menu', '/', `document.querySelector('[data-phone-logo]')?.click(); await new Promise(r => setTimeout(r, 900)); return !!document.querySelector('[data-phone-recent]')`],
+    ['today', '/', `await new Promise(r => setTimeout(r, 900)); return !!document.querySelector('[data-phone-step]')`],
+    ['job', '/job', `await new Promise(r => setTimeout(r, 900)); return !!document.querySelector('[data-phone-timeline]')`],
+    ['job-chooser', '/job', `for (let i = 0; i < 40 && !document.querySelector('[data-phone-action-kind]'); i++) await new Promise(r => setTimeout(r, 100)); document.querySelector('[data-phone-action-kind]')?.click(); await new Promise(r => setTimeout(r, 500)); return !!document.querySelector('[data-phone-chooser]')`],
+    ['myjobs', '/my', `await new Promise(r => setTimeout(r, 900)); return !!document.querySelector('[data-phone-group]')`],
+    ['orders', '/orders', `await new Promise(r => setTimeout(r, 1200)); return true`],
+    ['settings', '/settings', `await new Promise(r => setTimeout(r, 900)); return true`]].map(([name, at, js]) =>
+    ({ name: `m2-${name}`, query: `?page=phone&m2=1&at=${at}&theme=glass`, steps: [], size: [390, 844], mobile: true, js })),
   { name: 'nw-phone-login-390', query: '?page=login&phone=1&theme=wivo', steps: [], size: [390, 844], mobile: true },
   { name: 'nw-phone-home-contrast-390', query: '?page=phone&at=/&theme=contrast', steps: [], size: [390, 844], mobile: true },
   ...[[768, 1024], [1024, 768]].map(size => ({ name: `nw-phone-home-${size[0]}`, query: '?page=phone&at=/&theme=wivo', steps: [], size, mobile: true })),
