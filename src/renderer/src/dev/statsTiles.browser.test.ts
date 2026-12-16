@@ -11,11 +11,11 @@
  * is installed.
  */
 import { describe, it, expect } from 'vitest'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
-import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
+import { launchBrowser } from './headlessBrowser'
 
 const BROWSERS = [
   process.env.CHROME,
@@ -27,7 +27,6 @@ const BROWSERS = [
 ].filter((p): p is string => !!p)
 const browser = BROWSERS.find(p => existsSync(p))
 const PORT = 5199
-const CDP = 9359
 
 /** Each tile: its label, and how far its lowest text reaches past its padding (> 0: spills). */
 const MEASURE = `
@@ -53,13 +52,12 @@ describe.skipIf(!browser)('Statistics: the tiles hold their words', () => {
       logLevel: 'error',
     })
     await server.listen()
-    const profile = mkdtempSync(join(tmpdir(), 'wivo-stats-tiles-'))
-    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, '--disable-gpu', 'about:blank'])
+    const edge = await launchBrowser(browser!, ['--disable-gpu'])
     let ws: WebSocket | null = null
     try {
       let tabs: { type: string; webSocketDebuggerUrl: string }[] = []
       for (let i = 0; i < 100 && !tabs.length; i++) {
-        try { tabs = (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
+        try { tabs = (await (await fetch(`http://127.0.0.1:${edge.port}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
         if (!tabs.length) await new Promise(r => setTimeout(r, 150))
       }
       ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
@@ -101,16 +99,8 @@ describe.skipIf(!browser)('Statistics: the tiles hold their words', () => {
       }
     } finally {
       ws?.close()
-      try {
-        const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${CDP}/json/version`)).json()
-        const b = new WebSocket(webSocketDebuggerUrl)
-        await new Promise(r => { b.onopen = r; b.onerror = r })
-        b.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
-        await new Promise(r => { b.onclose = r; setTimeout(r, 4000) })
-      } catch { /* already gone */ }
-      proc.kill()
+      await edge.close()
       await server.close()
-      try { rmSync(profile, { recursive: true, force: true }) } catch { /* in use a moment longer */ }
     }
   }, 240_000)
 })

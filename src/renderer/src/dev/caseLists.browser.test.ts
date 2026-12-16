@@ -14,10 +14,10 @@
  */
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
-import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
+import { launchBrowser } from './headlessBrowser'
 
 const BROWSERS = [
   process.env.CHROME,
@@ -29,7 +29,6 @@ const BROWSERS = [
 ].filter((p): p is string => !!p)
 const browser = BROWSERS.find(p => existsSync(p))
 const PORT = 5187
-const CDP = 9347
 
 describe.skipIf(!browser)('Settings -> Case setup: the clinic\'s own lists, one materials list, "Add to your list?"', () => {
   it('catalogue, + New, edit, hide, reorder; Settings -> Materials and Edit job read the same list; a typed machine added', async () => {
@@ -43,13 +42,12 @@ describe.skipIf(!browser)('Settings -> Case setup: the clinic\'s own lists, one 
       logLevel: 'error',
     })
     await server.listen()
-    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), `wivo-case-lists-${Date.now()}`)}`,
-      '--disable-gpu', '--lang=en-US', 'about:blank'])
+    const edge = await launchBrowser(browser!, ['--disable-gpu', '--lang=en-US'])
     let ws: WebSocket | null = null
     try {
       let tabs: { type: string; webSocketDebuggerUrl: string }[] = []
       for (let i = 0; i < 100 && !tabs.length; i++) {
-        try { tabs = (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
+        try { tabs = (await (await fetch(`http://127.0.0.1:${edge.port}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
         if (!tabs.length) await new Promise(r => setTimeout(r, 150))
       }
       ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
@@ -167,7 +165,7 @@ describe.skipIf(!browser)('Settings -> Case setup: the clinic\'s own lists, one 
       expect(await run<string[]>(`return [...document.querySelectorAll('[data-list=machines] [data-entry] input')].map(i => i.value)`)).toContain('Programat P710')
     } finally {
       ws?.close()
-      proc.kill()
+      await edge.close()
       await server.close()
     }
   }, 180_000)

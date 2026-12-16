@@ -14,10 +14,10 @@
  */
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
-import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createServer } from 'vite'
+import { launchBrowser } from './headlessBrowser'
 
 const BROWSERS = [
   process.env.CHROME,
@@ -29,7 +29,6 @@ const BROWSERS = [
 ].filter((p): p is string => !!p)
 const browser = BROWSERS.find(p => existsSync(p))
 const PORT = 5181
-const CDP = 9341
 
 /** The reads this page may make; anything else it sends is a write. */
 const READS = new Set(['/rest/v1/rpc/may_edit_job_stages', '/rest/v1/rpc/can_move_stage', '/rest/v1/rpc/job_thread'])
@@ -47,12 +46,12 @@ describe.skipIf(!browser)('a flow job\'s steps: hiding skipped steps never adds 
       },
     })
     await server.listen()
-    const proc = spawn(browser!, ['--headless=new', `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(tmpdir(), 'wivo-stage-toggle')}`, '--disable-gpu', 'about:blank'])
+    const edge = await launchBrowser(browser!, ['--disable-gpu'])
     let ws: WebSocket | null = null
     try {
       let tabs: { type: string; webSocketDebuggerUrl: string }[] = []
       for (let i = 0; i < 100 && !tabs.length; i++) {
-        try { tabs = (await (await fetch(`http://127.0.0.1:${CDP}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
+        try { tabs = (await (await fetch(`http://127.0.0.1:${edge.port}/json`)).json()).filter((x: { type: string }) => x.type === 'page') } catch { /* starting */ }
         if (!tabs.length) await new Promise(r => setTimeout(r, 150))
       }
       ws = new WebSocket(tabs[0].webSocketDebuggerUrl)
@@ -100,7 +99,7 @@ describe.skipIf(!browser)('a flow job\'s steps: hiding skipped steps never adds 
       expect(requests.some(r => r.method === 'GET' && r.path === '/rest/v1/job_stage')).toBe(true)
     } finally {
       ws?.close()
-      proc.kill()
+      await edge.close()
       await server.close()
     }
   }, 120_000)
