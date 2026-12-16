@@ -18,7 +18,9 @@ import { barRead, barReadText } from '../JobDetail/frameworkRead'
 import { CaseMapView } from './CaseMapView'
 import { t } from '@/lib/i18n'
 
-export function CaseOrderView({ order, toothChart, optionNames, prices, title, footer }: {
+export function CaseOrderView({ order, toothChart, optionNames, prices, title, footer, stacked }: {
+  /** The items under the map at any width (CaseMapView). */
+  stacked?: boolean
   order: WivoOrderV3 | WivoOrderV4
   toothChart: 28 | 32
   /** The names of an item's chosen options, in whoever's words reads it. */
@@ -31,7 +33,7 @@ export function CaseOrderView({ order, toothChart, optionNames, prices, title, f
 }) {
   const kase = useMemo(() => orderCase(order), [order])
   return (
-    <CaseMapView kase={kase} toothChart={toothChart} title={title ?? t('networkCase.yourCase')} footer={footer}
+    <CaseMapView kase={kase} toothChart={toothChart} stacked={stacked} title={title ?? t('networkCase.yourCase')} footer={footer}
       row={(item, n) => {
         const src = order.items[n]
         return {

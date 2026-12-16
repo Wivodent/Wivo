@@ -40,6 +40,11 @@ export interface CaseChartProps {
    * the menu. A mouse is as always.
    */
   holdToSelect?: boolean
+  /**
+   * Only this jaw, larger (the Network order form on a phone): the mouth map
+   * cropped to it. The square chart shows both.
+   */
+  arch?: 'upper' | 'lower'
   /** DEV ONLY (the chart preview): the mouth map draws each gum's ridge line, tooth centre and number's place. */
   debug?: boolean
   /** A treatment plan drawn over the case (the plan builder). Absent: the map as always. */

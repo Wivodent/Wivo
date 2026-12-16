@@ -26,7 +26,7 @@ export interface CaseMapRow {
   price?: number | null
 }
 
-export function CaseMapView({ kase, toothChart, row, title, footer, card = true, noGroupLegend = false, fill = false }: {
+export function CaseMapView({ kase, toothChart, row, title, footer, card = true, noGroupLegend = false, fill = false, stacked = false }: {
   kase: CaseState
   toothChart: 28 | 32
   row: (item: CaseItem, n: number) => CaseMapRow
@@ -44,6 +44,8 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true,
    * the map is full width and the items under it.
    */
   fill?: boolean
+  /** The items under the map at any width: the view stands in a column too narrow for both side by side (Wivo Network). */
+  stacked?: boolean
 }) {
   const colors = useMemo(() => new Map(kase.items.map((i, n) => [i.id, ITEM_COLORS[n % ITEM_COLORS.length] as string])), [kase])
   const chart = chartTeeth(toothChart, kase)
@@ -53,7 +55,7 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true,
       <p className="text-sm font-bold">{title}</p>
       <div className={fill
         ? 'lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6'
-        : 'lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4'}>
+        : stacked ? 'space-y-3' : 'lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-4'}>
         {/* No overflow here: an overflow-x of auto makes overflow-y auto too, and
             the map (MouthMap useAvailableHeight) would fit itself to this box,
             which is only as tall as the map: it shrank to its 380 px floor,
@@ -62,7 +64,7 @@ export function CaseMapView({ kase, toothChart, row, title, footer, card = true,
           <CaseChart kase={kase} colors={colors} selection={[]} anchor={null} activeId={null} mirror={false} readOnly
             minWidth={320} chart={chart} onTooth={none} onSweep={none} onMenu={none} noGroupLegend={noGroupLegend} />
         </div>
-        <ul className={`mt-3 space-y-2 lg:mt-0${fill ? ' lg:overflow-y-auto lg:pr-1' : ''}`}>
+        <ul className={`mt-3 space-y-2${stacked ? '' : ' lg:mt-0'}${fill ? ' lg:overflow-y-auto lg:pr-1' : ''}`}>
           {kase.items.map((item, n) => {
             const r = row(item, n)
             const details = r.details.filter(Boolean)

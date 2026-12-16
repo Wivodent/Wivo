@@ -112,7 +112,7 @@ function useAvailableHeight(ref: RefObject<HTMLDivElement | null>): number | nul
   return h
 }
 
-export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides: sidesIn, words, history, onBar }: CaseChartProps & { chart: ChartTeeth }) {
+export function MouthMap({ kase: today, colors: todayColors, selection, anchor, activeId, mirror, disabled, onTooth, onSweep, onMenu, chart, readOnly, debug, holdToSelect, noGroupLegend, plan, sides: sidesIn, words, history, onBar, arch }: CaseChartProps & { chart: ChartTeeth }) {
   const sides = words ?? sidesIn
   const rootRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -338,12 +338,27 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
     return `${mx(box.cx + ix * reach).toFixed(1)},${(box.cy + iy * reach).toFixed(1)}`
   }).filter(Boolean).join(' ')
 
+  // One jaw: the picture is cut between the arches and only that part shown.
+  const crop = (() => {
+    if (!arch) return null
+    const boxes = (teeth: readonly number[]) => teeth.flatMap(fdi => layout.teeth[String(fdi)] ?? [])
+    const upperEnd = Math.max(...boxes(chart.upper).map(b => b.y + b.h))
+    const lowerStart = Math.min(...boxes(chart.lower).map(b => b.y))
+    const cut = (upperEnd + lowerStart) / 2
+    return arch === 'upper' ? { top: 0, height: cut } : { top: cut, height: H - cut }
+  })()
+  const inCrop = (map: React.ReactNode) => (crop
+    ? <div className="relative w-full overflow-hidden" data-arch={arch} style={{ aspectRatio: `${W} / ${crop.height}` }}>
+        <div className="absolute inset-x-0" style={{ top: `${(-crop.top / crop.height) * 100}%` }}>{map}</div>
+      </div>
+    : map)
+
   const groups: ToothGroup[] = ['incisor', 'canine', 'premolar', 'molar']
   const GROUP_KEY = { incisor: 'mouthMap.incisors', canine: 'mouthMap.canines', premolar: 'mouthMap.premolars', molar: 'mouthMap.molars' } as const
 
   return (
     <div className="mouth-map space-y-2">
-      <div ref={rootRef} className="relative mx-auto w-full select-none" style={{ aspectRatio: `${W} / ${H}`, maxWidth: maxHeight ? Math.min(MAX_WIDTH, (maxHeight * W) / H) : MAX_WIDTH }}>
+      {inCrop(<div ref={rootRef} className="relative mx-auto w-full select-none" style={{ aspectRatio: `${W} / ${H}`, maxWidth: crop ? undefined : maxHeight ? Math.min(MAX_WIDTH, (maxHeight * W) / H) : MAX_WIDTH }}>
         {/* The pictures the canvas draws; loading them holds the page's load event. */}
         <div hidden>
           {names.map(name => (
@@ -437,7 +452,7 @@ export function MouthMap({ kase: today, colors: todayColors, selection, anchor, 
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold" style={{ color: MAP_TEXT }} aria-hidden="true">
           {mirror ? sides?.right ?? t('caseChart.right') : sides?.left ?? t('caseChart.left')}
         </span>
-      </div>
+      </div>)}
       {!noGroupLegend && <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm" aria-label={t('mouthMap.legend')}>
         {groups.map(g => (
           <li key={g} className="flex items-center gap-1.5" style={{ color: MAP_TEXT }}>
