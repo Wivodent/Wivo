@@ -24,7 +24,7 @@ import { applyNetworkTheme } from './networkTheme'
 import '../styles/index.css'
 
 document.documentElement.classList.add('mobile')
-// The desktop's Contrast look, always: navy page, white cards, navy buttons (mobile/networkTheme).
+// Wivo Glass from the first paint (mobile/networkTheme).
 applyNetworkTheme()
 installErrorLog()
 

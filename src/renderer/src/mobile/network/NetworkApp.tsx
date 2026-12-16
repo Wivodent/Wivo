@@ -1,38 +1,32 @@
 /**
- * The phone app's Network mode, at /network (docs/PLAN-NETWORK-1.md, D): for
- * an outside technician, doctor, clinic or lab with a Wivo Network account.
- * Works in a computer's browser too.
+ * Wivo Network, at /network in the phone app and as app.wivodent.com
+ * (docs/PLAN-NETWORK-1.md, D; the look: docs/NETWORK-V2.md): for an outside
+ * technician, doctor, clinic or lab with a Wivo Network account.
  *
  *   sign up / sign in → the second factor → the profile
- *   → home, mobile first (the canvas boards NetworkPhone and NetworkClient,
- *     2026-11-30): tabs at the bottom (My orders, Clinics, New order in the
- *     middle, Profile). My orders: every clinic's orders, searched, Open and
- *     Done. Clinics: connected and waiting ones, finding a clinic (the
- *     directory, or an invite link /network/join/<code>). Profile: the
- *     account, installing the app, signing out
- *   → New order in three steps: the clinic and the patient's reference, the
- *     teeth and the work (the mouth map: tap a tooth, hold and slide for
- *     several), the scans and Send
- *   → an order: its five-step bar (Sent, Accepted, Production, Shipped,
- *     Fitted), the case on the mouth map, its price, files, Order again
- *     (the same case for a new patient reference), and the conversation as
- *     its own screen with the order's events in it; on a wide screen the
- *     conversation sits beside the order. Ending the connection only from the
- *     clinic's "⋯" menu, asked first
+ *   → Home, in the frame (NetworkFrame): My orders, Drafts, Labs and clinics,
+ *     Messages, Profile. A sidebar from 1024 px, a frosted tab bar below it
+ *   → New order in three steps: the lab and the patient's reference, the teeth
+ *     and the work (the mouth map: tap a tooth, hold and slide for several),
+ *     the files and Send. It can be put aside as a draft on this device
+ *   → an order: its items and tooth chart, price, files, Order again, its
+ *     status timeline, and the conversation with the order's events in it. On
+ *     a computer: beside the list of orders. Ending the connection only from
+ *     the clinic's "⋯" menu, asked first
  *
  * Nothing final sits beside an ordinary button or happens without a question:
  * ending a connection asks, with the clinic's name; leaving a filled-in order
  * asks "Discard this order?".
  *
- * Only what Wivo has is shown: no rating, no stage names, no dates it does
- * not keep.
+ * Only what Wivo has is shown: no ratings of labs, no stage names, no dates it
+ * does not keep. The patient's name never leaves the clinic.
  *
  * Nothing here talks to the clinic's database directly: the Network gives a
  * token for one clinic, the clinic's network-client gives a session (lib/network).
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
-import { ChevronLeft, Plus, Search, LogOut, Send, Download, Paperclip, Check, Clock, Building2, MoreHorizontal, X, Undo2, Bolt, Bell, Globe, ClipboardList, User, Smartphone, Repeat, MessageCircle } from 'lucide-react'
+import { ChevronLeft, Plus, Search, LogOut, Send, Download, Paperclip, Check, Clock, Building2, MoreHorizontal, X, Undo2, Bolt, Bell, Globe, User, Smartphone, Repeat, MessageCircle, Lock, Printer, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import {
   network, networkConfigured, myAccount, saveAccount, directory, clinicByInvite, myConnections,
@@ -67,7 +61,11 @@ import {
 } from '../../lib/clientOrderView'
 import { useInstallPrompt } from '../../lib/installPrompt'
 import { NetworkCaseBuilder } from './NetworkCaseBuilder'
-import { tokenColor } from '../networkTheme'
+import { applyNetworkTheme, tokenColor } from '../networkTheme'
+import { PhoneGlass } from '../PhoneGlass'
+import { ReduceTransparencySection } from '../../components/Settings/ReduceTransparencySection'
+import { NetFrame, NetNavContext, type NetNav, type NetTab } from './NetworkFrame'
+import { listDrafts, keepDraft, dropDraft, type SavedDraft } from './drafts'
 import { ClientCaseView } from './ClientCaseView'
 import { conversationsOf, type Talk } from './conversations'
 import { confirmDialog } from '../../lib/confirm'
@@ -78,10 +76,9 @@ import { Floating, Layer } from '../../components/ui/Layer'
 
 type Screen =
   | { name: 'home' }
-  | { name: 'find' }
   | { name: 'pick'; draft?: OrderDraft }
   | { name: 'join'; code: string }
-  | { name: 'clinic'; conn: Connection & { clinic: DirectoryClinic }; startNew?: boolean; fromPick?: boolean; orderId?: string; draft?: OrderDraft; messages?: boolean }
+  | { name: 'clinic'; conn: Connection & { clinic: DirectoryClinic }; startNew?: boolean; fromPick?: boolean; orderId?: string; draft?: OrderDraft; draftId?: string; messages?: boolean }
 
 /** The invite code in /network/join/<code>, if this is one. */
 export function inviteCodeOf(pathname: string): string | null {
@@ -101,62 +98,66 @@ const errorText = (e: unknown): string => {
 }
 
 export function NetworkApp() {
+  // Wivo Glass wherever it opens: app.wivodent.com and /network in the clinic's phone app.
+  useLayoutEffect(() => { applyNetworkTheme() }, [])
   // /network/terms and /network/privacy: readable by anyone, signed in or not, Network set up or not.
   const legal = legalDocOf(location.pathname)
   if (legal) return <LegalPage doc={legal} />
   if (!networkConfigured || !network) {
     return <Shell><p className="py-10 text-center text-base text-page-muted">{t('network.notConfigured')}</p></Shell>
   }
-  return <SignedIn />
+  return (
+    <>
+      <PhoneGlass noticeBody={t('network.glassNoticeBody')} />
+      <SignedIn />
+    </>
+  )
 }
 
 /**
- * Every screen's frame: a bar with Back (or the app's name), the screen's
- * title and a line under it, the language; the bottom tabs on Home (`nav`).
- * `wide`: room for an order and its conversation side by side.
- *
- * The desktop's Contrast look (mobile/networkTheme): the page navy
- * (theme-page), the bar navy chrome, everything else in white cards; text
- * straight on the page in the page tokens.
+ * Every screen's frame. Signed in: the sidebar or the tab bar (NetworkFrame),
+ * with Back, the screen's title and a line under it. Before that (signing in,
+ * the second factor, the terms, the legal texts): the Glass page with the
+ * language at the top. `wide`: the whole width on a computer (columns).
  */
-function Shell({ children, onBack, title, subtitle, right, nav, wide, fill, legal }: {
-  children: React.ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: React.ReactNode; nav?: React.ReactNode; wide?: boolean
-  /** The screen is its content at full height (the conversation): only the content's own box scrolls, nothing under it. */
+function Shell({ children, onBack, title, subtitle, right, wide, fill, legal }: {
+  children: React.ReactNode; onBack?: () => void; title?: string; subtitle?: string; right?: React.ReactNode; wide?: boolean
+  /** The screen is its content at full height (the phone's conversation): only the content's own box scrolls, nothing under it. */
   fill?: boolean
   /** Terms · Privacy and the build line: only on sign-in and Profile (Kevin, 2026-12-01), never floating mid-screen. */
   legal?: boolean
 }) {
+  const nav = useContext(NetNavContext)
+  // Which build this is: shown only (lib/buildInfo).
+  const footer = legal && (
+    <footer className="space-y-1 pb-4 pt-6 text-center text-[11px] text-page-muted">
+      <LegalLinks />
+      <p>{versionLine('Wivo Network', __APP_VERSION__)}</p>
+    </footer>
+  )
+  if (nav) {
+    return (
+      <NetFrame nav={nav} onBack={onBack} title={title} subtitle={subtitle} right={right} wide={wide} fill={fill}
+        footer={footer} language={<LanguagePicker tone="side" />}>
+        {children}
+      </NetFrame>
+    )
+  }
   return (
-    <div className={`theme-page bg-bg text-ink ${fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'}`}
-      style={fill ? undefined : { paddingBottom: nav ? 'calc(4.5rem + env(safe-area-inset-bottom))' : 'env(safe-area-inset-bottom)' }}>
-      <header className={`${fill ? 'shrink-0' : 'sticky top-0'} z-40 flex min-h-14 items-center gap-1 border-b border-chrome-faint/20 bg-chrome px-2 py-1.5 text-chrome-text`}
-        style={{ paddingTop: 'max(0.375rem, env(safe-area-inset-top))' }}>
+    <div className="app-surface theme-page min-h-[100dvh] bg-bg text-ink" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <header className="flex min-h-14 items-center gap-2 px-4 py-2" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
         {onBack && (
-          <button type="button" onClick={onBack} aria-label={t('mobile.back')} className="flex h-11 min-w-11 items-center justify-center gap-0.5 rounded-full text-base text-chrome-text hover:bg-chrome-faint/15">
-            <ChevronLeft size={24} aria-hidden="true" />{!title && <span className="pr-2">{t('mobile.back')}</span>}</button>
+          <button type="button" onClick={onBack} aria-label={t('mobile.back')} className="net-frost flex h-11 w-11 items-center justify-center rounded-full border text-page-ink">
+            <ChevronLeft size={24} aria-hidden="true" /></button>
         )}
-        {title
-          ? <span className={`min-w-0 flex-1 ${onBack ? '' : 'pl-2'}`}>
-              <span className="block truncate text-base font-bold leading-tight">{title}</span>
-              {subtitle && <span className="block truncate text-xs text-chrome-muted">{subtitle}</span>}
-            </span>
-          : !onBack && <span className="pl-2 text-base font-bold">{t('network.title')}</span>}
+        {title && <span className="min-w-0 truncate text-base font-bold text-page-ink">{title}</span>}
         <span className="ml-auto flex shrink-0 items-center gap-1">
           <LanguagePicker />
           {right}
         </span>
       </header>
-      {fill
-        ? <main className="flex min-h-0 flex-1 flex-col">{children}</main>
-        : <main className={`mx-auto space-y-4 p-4 ${wide ? 'max-w-2xl lg:max-w-6xl' : 'max-w-2xl'}`}>{children}</main>}
-      {/* Which build this is: shown only (lib/buildInfo). */}
-      {legal && (
-        <footer className="space-y-1 pb-4 text-center text-[11px] text-page-muted">
-          <LegalLinks />
-          <p>{versionLine('Wivo Network', __APP_VERSION__)}</p>
-        </footer>
-      )}
-      {nav}
+      <main className={`mx-auto space-y-4 p-4 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>{children}</main>
+      {footer}
     </div>
   )
 }
@@ -206,7 +207,7 @@ function SignInForm() {
   return (
     <Shell legal>
       <img src={networkLogo} alt="" width={72} height={72} className="mx-auto mt-2 h-[72px] w-[72px] rounded-2xl" />
-      <p className="text-base text-page-muted">{t('network.intro')}</p>
+      <p className="text-center text-base text-page-muted">{t('network.intro')}</p>
       <form onSubmit={submit} className="card space-y-4 p-5">
         <h1 className="text-xl font-bold">{mode === 'in' ? t('network.signIn') : t('network.signUp')}</h1>
         <label className="block"><span className="label">{t('network.email')}</span>
@@ -347,7 +348,7 @@ function ProfileForm({ account, onSaved }: { account: Account | null; onSaved: (
   )
 }
 
-// ── Home: the tabs Orders, Clinics, Profile and New order ───────────────────
+// ── Home: the frame's places (My orders, Drafts, Labs, Messages, Profile) ───
 type LiveConn = Connection & { clinic: DirectoryClinic }
 
 /** What one clinic says right now: its state and, with a session, the account's orders there. */
@@ -372,20 +373,29 @@ function useClinicOverviews(conns: LiveConn[]) {
   })
 }
 
-/** The phone's tabs (the board NetworkPhone): orders first, as the person opens the app for them; then clinics, the conversations, the profile. */
-type HomeTab = 'orders' | 'clinics' | 'messages' | 'profile'
+/** One order in a list: the summary, its clinic's name, and how to open it (and its conversation). */
+interface OrderRow { o: ClientOrderSummary; clinic: string; key: string; open: () => void }
+type HomeRow = OrderRow & { talk: () => void; conn: LiveConn }
 
 function Home() {
   const qc = useQueryClient()
+  const wide = useWide()
   const account = useQuery({ queryKey: ['network', 'account'], queryFn: myAccount })
   const [screen, setScreen] = useState<Screen>(() => {
     const code = inviteCodeOf(location.pathname)
     return code ? { name: 'join', code } : { name: 'home' }
   })
-  const [tab, setTab] = useState<HomeTab>('orders')
+  const [tab, setTab] = useState<NetTab>('orders')
+  const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(false)
   const [bell, setBell] = useState(false)
   const bellRef = useRef<HTMLButtonElement>(null)
+  const guard = useRef<(() => Promise<boolean>) | null>(null)
+  // A new order started from the frame while one is open is a new form, not the old one.
+  const [formNo, setFormNo] = useState(0)
+  const accountId = account.data?.id ?? ''
+  const [drafts, setDrafts] = useState<SavedDraft[]>([])
+  useEffect(() => { setDrafts(accountId ? listDrafts(accountId) : []) }, [accountId])
   const conns = useQuery({ queryKey: ['network', 'connections'], queryFn: myConnections, enabled: !!account.data })
   const live = (conns.data ?? []).filter((c): c is LiveConn => !!c.clinic && c.state !== 'ended')
   const overviews = useClinicOverviews(live)
@@ -401,10 +411,10 @@ function Home() {
   if (account.data && !editing && needsTermsAcceptance(account.data)) {
     return <Shell><TermsGate onAccepted={() => void qc.invalidateQueries({ queryKey: ['network', 'account'] })} /></Shell>
   }
-  if (!account.data || editing) {
+  if (!account.data) {
     return (
-      <Shell onBack={account.data ? () => setEditing(false) : undefined} title={account.data ? t('network.editProfile') : undefined}>
-        <ProfileForm account={account.data ?? null} onSaved={() => { setEditing(false); void qc.invalidateQueries({ queryKey: ['network'] }) }} />
+      <Shell>
+        <ProfileForm account={null} onSaved={() => void qc.invalidateQueries({ queryKey: ['network'] })} />
       </Shell>
     )
   }
@@ -414,21 +424,23 @@ function Home() {
   const stateOf = (c: LiveConn): Connection['state'] => overviewOf(c)?.state ?? c.state
   const ready = live.filter(c => stateOf(c) === 'confirmed')
   /** New order: straight to the one clinic, else the clinic first (part of the first step). A draft: "Order again", or a clinic changed. */
-  const newOrder = (draft?: OrderDraft) => (ready.length === 1
-    ? setScreen({ name: 'clinic', conn: ready[0], startNew: true, draft })
-    : setScreen({ name: 'pick', draft }))
+  const newOrder = (draft?: OrderDraft) => {
+    setFormNo(n => n + 1)
+    setScreen(ready.length === 1 ? { name: 'clinic', conn: ready[0], startNew: true, draft } : { name: 'pick', draft })
+  }
   const changeClinic = ready.length > 1 ? (draft: OrderDraft) => setScreen({ name: 'pick', draft }) : undefined
-
-  if (screen.name === 'find') return <FindClinic onBack={home} onAsked={() => { void conns.refetch(); home() }} />
-  if (screen.name === 'join') return <JoinClinic code={screen.code} onBack={home} onAsked={() => { void conns.refetch(); home() }} />
-  if (screen.name === 'clinic') {
-    return <ClinicScreen key={`${screen.conn.id}:${screen.orderId ?? ''}:${screen.startNew ? 'new' : ''}`} conn={screen.conn} startNew={screen.startNew} startMessages={screen.messages}
-      fromPick={screen.fromPick} startOrder={screen.orderId} draft={screen.draft} onChangeClinic={changeClinic}
-      onBack={() => { void conns.refetch(); home() }} onBackToPick={() => setScreen({ name: 'pick', draft: screen.draft })} />
+  /** Leaving for another place: a filled-in order is asked about first. */
+  const leave = async (to: () => void) => {
+    if (guard.current && !(await guard.current())) return
+    guard.current = null
+    to()
   }
-  if (screen.name === 'pick') {
-    return <PickClinic conns={ready} onBack={home} onPick={c => setScreen({ name: 'clinic', conn: c, startNew: true, fromPick: true, draft: screen.draft })} />
-  }
+  const go = (next: NetTab) => void leave(() => {
+    setEditing(false)
+    setBell(false)
+    setTab(next)
+    if (screen.name !== 'home') home()
+  })
 
   // The client's notices from every clinic, newest first (sql/142); the Network keeps none of them.
   const allNotices: NoticeRow[] = live
@@ -442,7 +454,7 @@ function Home() {
   const openNotice = (n: NoticeRow) => {
     setBell(false)
     void apiOf(n.conn)?.readNotices([n.id]).catch(() => 0).then(() => qc.invalidateQueries({ queryKey: ['network', 'overview', n.conn.clinic_id] }))
-    setScreen({ name: 'clinic', conn: n.conn, orderId: n.order_id ?? undefined })
+    void leave(() => { setEditing(false); setScreen({ name: 'clinic', conn: n.conn, orderId: n.order_id ?? undefined }) })
   }
   const readAll = () => {
     for (const c of live) if ((overviewOf(c)?.notices ?? []).some(n => !n.read_at)) void apiOf(c)?.readNotices().catch(() => 0)
@@ -450,25 +462,50 @@ function Home() {
   }
 
   const known = live.filter(c => overviewOf(c)?.orders)
-  const rows: (OrderRow & { talk: () => void })[] = known
-    .flatMap(c => overviewOf(c)!.orders!.map(o => ({ o, clinic: c.clinic.name, key: `${c.clinic_id}:${o.id}`,
+  const rows: HomeRow[] = known
+    .flatMap(c => overviewOf(c)!.orders!.map(o => ({ o, conn: c, clinic: c.clinic.name, key: `${c.clinic_id}:${o.id}`,
       open: () => setScreen({ name: 'clinic', conn: c, orderId: o.id }),
       talk: () => setScreen({ name: 'clinic', conn: c, orderId: o.id, messages: true }) })))
     .sort((x, y) => y.o.created_at.localeCompare(x.o.created_at))
   const loadingOrders = overviews.some(q => q.isLoading)
   const talk = conversationsOf(rows, allNotices)
   const unreadMessages = talk.reduce((n, r) => n + r.unread, 0)
-  const canNew = ready.length > 0
-  // New order on the page: a white pill, as the navy page around it (the round "+" is beside it, bottom right).
-  const pill = 'flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-bg-card px-4 text-sm font-semibold text-accent disabled:opacity-60'
+
+  const openDraft = (d: SavedDraft) => {
+    const conn = ready.find(c => c.clinic_id === d.clinicId)
+    if (!conn) return
+    setFormNo(n => n + 1)
+    setScreen({ name: 'clinic', conn, startNew: true, draft: d.draft, draftId: d.id })
+  }
+  async function removeDraft(d: SavedDraft) {
+    const yes = await confirmDialog({ message: t('network.draftRemoveAsk'), confirmLabel: t('network.draftRemove'), danger: true })
+    if (!yes) return
+    dropDraft(accountId, d.id)
+    setDrafts(listDrafts(accountId))
+  }
+  const saveDraftFor = (conn: LiveConn, draftId: string | undefined) => (draft: OrderDraft): boolean => {
+    if (!keepDraft(accountId, { id: conn.clinic_id, name: conn.clinic.name }, draft, draftId)) return false
+    guard.current = null
+    setDrafts(listDrafts(accountId))
+    setTab('drafts')
+    home()
+    return true
+  }
+  const sentTo = (conn: LiveConn, draftId: string | undefined) => (orderId: string) => {
+    guard.current = null
+    if (draftId) { dropDraft(accountId, draftId); setDrafts(listDrafts(accountId)) }
+    void qc.invalidateQueries({ queryKey: ['network', 'overview', conn.clinic_id] })
+    setTab('orders')
+    setScreen({ name: 'clinic', conn, orderId })
+  }
 
   const bellButton = (
     <div className="relative">
       <button ref={bellRef} type="button" onClick={() => setBell(b => !b)} aria-expanded={bell}
         aria-label={unread > 0 ? t('network.noticesUnread', { n: unread }) : t('network.notices')}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full text-chrome-text hover:bg-chrome-faint/15">
+        className="net-frost relative flex h-11 w-11 items-center justify-center rounded-full border text-page-ink">
         <Bell size={20} aria-hidden="true" />
-        {unread > 0 && <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       <Floating anchor={bellRef} open={bell} onClose={() => setBell(false)} placement="bottom-end" offset={4} role="dialog" label={t('network.notices')}
         data="network-notices" className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-bg-card text-ink shadow-lg">
@@ -476,140 +513,151 @@ function Home() {
       </Floating>
     </div>
   )
-  const title = tab === 'orders' ? t('network.myOrders') : tab === 'clinics' ? t('network.myClinics') : tab === 'messages' ? t('network.navMessages') : t('network.navProfile')
 
-  return (
-    <Shell title={title} subtitle={t('network.title')} right={bellButton} legal={tab === 'profile'}
-      nav={<BottomNav tab={tab} onTab={t2 => { setTab(t2); setBell(false) }} unreadMessages={unreadMessages} />}>
-      {tab === 'orders' && (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="type-card text-page-ink">{t('network.myOrders')}</h2>
-            {live.length > 0 && (
-              <button type="button" onClick={() => newOrder()} disabled={!canNew} title={canNew ? undefined : t('network.newOrderNeedsClinic')} className={pill}>
-                <Plus size={18} aria-hidden="true" /> {t('network.newOrder')}</button>
+  const making = screen.name === 'pick' || (screen.name === 'clinic' && !!screen.startNew)
+  const nav: NetNav = {
+    wide,
+    tab: editing ? 'profile' : making ? 'new' : screen.name === 'join' ? 'labs'
+      : screen.name === 'clinic' ? (screen.orderId ? (screen.messages && !wide ? 'messages' : 'orders') : 'labs')
+      : wide && tab === 'messages' ? 'orders' : tab,
+    go,
+    newOrder: () => void leave(() => { setEditing(false); newOrder() }),
+    canNew: ready.length > 0,
+    openCount: rows.filter(r => listTabOf(r.o.status) === 'open').length,
+    draftCount: drafts.length,
+    unreadMessages,
+    account: { name: a.display_name, line: [roleText(a.role), a.company_name].filter(Boolean).join(' · ') },
+    bell: bellButton,
+    search: { value: query, set: setQuery },
+    guard,
+  }
+
+  const content = (() => {
+    if (editing) {
+      return (
+        <Shell onBack={() => setEditing(false)} title={t('network.editProfile')}>
+          <ProfileForm account={a} onSaved={() => { setEditing(false); void qc.invalidateQueries({ queryKey: ['network'] }) }} />
+        </Shell>
+      )
+    }
+    if (screen.name === 'join') return <JoinClinic code={screen.code} onBack={home} onAsked={() => { void conns.refetch(); setTab('labs'); home() }} />
+    if (screen.name === 'pick') {
+      return <PickClinic conns={ready} onBack={home} onPick={c => setScreen({ name: 'clinic', conn: c, startNew: true, fromPick: true, draft: screen.draft })} />
+    }
+    // On a computer an order opens beside the list, and My orders opens on its newest order.
+    if (wide && ((screen.name === 'home' && (tab === 'orders' || tab === 'messages')) || (screen.name === 'clinic' && !!screen.orderId && !screen.startNew))) {
+      return <OrdersDesk rows={rows} loading={loadingOrders} query={query} hasLabs={live.length > 0} onLabs={() => go('labs')}
+        selected={screen.name === 'clinic' && screen.orderId ? { conn: screen.conn, orderId: screen.orderId } : null}
+        onAgain={(conn, draft) => { setFormNo(n => n + 1); setScreen({ name: 'clinic', conn, startNew: true, draft }) }} />
+    }
+    if (screen.name === 'clinic') {
+      return <ClinicScreen key={`${screen.conn.id}:${screen.orderId ?? ''}:${screen.startNew ? `new${formNo}` : ''}`} conn={screen.conn} startNew={screen.startNew} startMessages={screen.messages}
+        fromPick={screen.fromPick} startOrder={screen.orderId} draft={screen.draft} onChangeClinic={changeClinic}
+        onSaveDraft={saveDraftFor(screen.conn, screen.draftId)} onSent={sentTo(screen.conn, screen.draftId)}
+        onBack={() => { void conns.refetch(); home() }} onBackToPick={() => setScreen({ name: 'pick', draft: screen.draft })} />
+    }
+    if (tab === 'labs') {
+      return <LabsScreen live={live} stateOf={stateOf} openOf={c => overviewOf(c)?.orders?.filter(x => OPEN.includes(x.status)).length ?? null} apiOf={apiOf} wide={wide}
+        onOpen={c => setScreen({ name: 'clinic', conn: c })}
+        onSend={c => { setFormNo(n => n + 1); setScreen({ name: 'clinic', conn: c, startNew: true }) }}
+        onAsked={() => { void conns.refetch() }} />
+    }
+    const title = tab === 'drafts' ? t('network.tabDrafts') : tab === 'messages' ? t('network.navMessages') : tab === 'profile' ? t('network.navProfile') : t('network.myOrders')
+    const draftList = <DraftList drafts={drafts} canOpen={d => ready.some(c => c.clinic_id === d.clinicId)} onOpen={openDraft} onRemove={d => void removeDraft(d)} />
+    return (
+      <Shell title={title} legal={tab === 'profile'}>
+        {tab === 'orders' && (live.length === 0 ? <NoLabs onLabs={() => go('labs')} />
+          : <OrderList rows={rows} loading={loadingOrders} withClinic search={{ value: query, set: setQuery }} drafts={{ count: drafts.length, list: draftList }} />)}
+        {tab === 'drafts' && draftList}
+        {tab === 'messages' && <Conversations rows={talk} loading={loadingOrders} />}
+        {tab === 'profile' && (
+          <div className="space-y-3">
+            <div className="card flex items-center gap-3 rounded-2xl p-4">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-white" aria-hidden="true">{initials(a.display_name)}</span>
+              <div className="min-w-0">
+                <p className="text-sm text-ink-muted">{greetingText(new Date().getHours())}</p>
+                <p className="truncate text-lg font-bold">{a.display_name}</p>
+                <p className="truncate text-sm text-ink-muted">{nav.account.line}</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setEditing(true)} className="card flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold">
+              <User size={20} className="text-accent" aria-hidden="true" /> {t('network.editProfile')}</button>
+            {!wide && (
+              <div className="card flex min-h-14 items-center justify-between gap-3 rounded-2xl px-4">
+                <span className="text-base font-semibold">{t('network.language')}</span>
+                <LanguagePicker />
+              </div>
             )}
+            <div className="card rounded-2xl p-4"><ReduceTransparencySection phone={!wide} /></div>
+            <InstallApp />
+            <button type="button" onClick={() => void network!.auth.signOut()} className="card flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold text-rose-700">
+              <LogOut size={20} aria-hidden="true" /> {t('network.signOut')}</button>
           </div>
-          {live.length === 0 ? (
-            <div className="card space-y-3 rounded-2xl p-5">
-              <p className="text-base text-ink-muted">{t('network.noClinics')}</p>
-              <button type="button" onClick={() => setScreen({ name: 'find' })} className={`btn-primary justify-center ${big}`}>
-                <Search size={18} aria-hidden="true" /> {t('network.findClinic')}</button>
-            </div>
-          ) : <OrderList rows={rows} loading={loadingOrders} withClinic />}
-          <NewOrderFab onNew={() => newOrder()} canNew={canNew} />
-        </>
-      )}
+        )}
+      </Shell>
+    )
+  })()
 
-      {tab === 'messages' && <Conversations rows={talk} loading={loadingOrders} />}
+  return <NetNavContext.Provider value={nav}>{content}</NetNavContext.Provider>
+}
 
-      {tab === 'clinics' && (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 type-card text-page-ink">{t('network.myClinics')}
-              <InfoButton label={t('network.myClinics')} text={t('network.myClinicsInfo')} /></h2>
-            <button type="button" onClick={() => setScreen({ name: 'find' })} className={pill}>
-              <Search size={16} aria-hidden="true" /> {t('network.findClinic')}</button>
-          </div>
-          {live.length === 0 && <p className="card p-5 text-base text-ink-muted">{t('network.noClinics')}</p>}
-          {live.map(c => {
-            const o = overviewOf(c)
-            const open = o?.orders ? o.orders.filter(x => OPEN.includes(x.status)).length : null
-            const confirmed = stateOf(c) === 'confirmed'
-            return (
-              <button key={c.id} type="button" onClick={() => setScreen({ name: 'clinic', conn: c })}
-                className="card flex w-full items-center gap-3 rounded-2xl p-4 text-left active:bg-bg-sidebar">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-lg font-bold text-accent" aria-hidden="true">{initials(c.clinic.name).slice(0, 1)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-base font-bold">{c.clinic.name}</span>
-                  <span className="text-sm text-ink-muted">
-                    {c.clinic.city ?? c.clinic.country}{open !== null ? ` · ${open === 1 ? t('network.oneOpenOrder') : t('network.nOpenOrders', { n: open })}` : ''}
-                  </span>
-                </span>
-                {(o?.notices ?? []).some(x => !x.read_at) && (
-                  <span className="rounded-full bg-rose-600 px-2 py-1 text-xs font-bold text-white">
-                    {t('network.nNew', { n: (o?.notices ?? []).filter(x => !x.read_at).length })}</span>
-                )}
-                <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${confirmed ? 'bg-emerald-500/15 text-emerald-800' : 'bg-amber-500/15 text-amber-800'}`}>
-                  {confirmed ? <Check size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}
-                  {confirmed ? t('network.connected') : t('network.waiting')}
-                </span>
-              </button>
-            )
-          })}
-          <NewOrderFab onNew={() => newOrder()} canNew={canNew} />
-        </>
-      )}
+function NoLabs({ onLabs }: { onLabs: () => void }) {
+  return (
+    <div className="card space-y-3 rounded-2xl p-5">
+      <p className="text-base text-ink-muted">{t('network.noClinics')}</p>
+      <button type="button" onClick={onLabs} className={`btn-primary justify-center ${big}`}>
+        <Search size={18} aria-hidden="true" /> {t('network.findClinic')}</button>
+    </div>
+  )
+}
 
-      {tab === 'profile' && (
-        <div className="space-y-3">
-          <div className="card flex items-center gap-3 rounded-2xl p-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-bold text-white" aria-hidden="true">{initials(a.display_name)}</span>
-            <div className="min-w-0">
-              <p className="text-sm text-ink-muted">{greetingText(new Date().getHours())}</p>
-              <p className="truncate text-lg font-bold">{a.display_name}</p>
-              <p className="truncate text-sm text-ink-muted">{[roleText(a.role), a.company_name].filter(Boolean).join(' · ')}</p>
-            </div>
-          </div>
-          <button type="button" onClick={() => setEditing(true)} className="card flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold">
-            <User size={20} className="text-accent" aria-hidden="true" /> {t('network.editProfile')}</button>
-          <InstallApp />
-          <button type="button" onClick={() => void network!.auth.signOut()} className="card flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-base font-semibold text-rose-700">
-            <LogOut size={20} aria-hidden="true" /> {t('network.signOut')}</button>
+/** Which orders a list shows: the open ones, the finished ones, or both. */
+type ListFilter = ListTab | 'all'
+const inFilter = (filter: ListFilter, status: ClientOrderStatus) => filter === 'all' || listTabOf(status) === filter
+const countText = (filter: ListFilter, n: number): string =>
+  filter === 'open' ? t('network.nOpen', { n }) : filter === 'done' ? t('network.nDone', { n }) : t('network.nAll', { n })
+
+/**
+ * My orders on a computer (the boards 01 and 05): the list, and the chosen
+ * order beside it with its status and conversation. Nothing chosen yet: the
+ * newest order of the list.
+ */
+function OrdersDesk({ rows, loading, query, selected, hasLabs, onLabs, onAgain }: {
+  rows: HomeRow[]; loading: boolean; query: string; selected: { conn: LiveConn; orderId: string } | null
+  hasLabs: boolean; onLabs: () => void; onAgain: (conn: LiveConn, draft: OrderDraft) => void
+}) {
+  const [filter, setFilter] = useState<ListFilter>('open')
+  const found = rows.filter(r => orderMatches(r.o, r.clinic, query))
+  const shown = found.filter(r => inFilter(filter, r.o.status))
+  const chosen = selected ?? (shown[0] ? { conn: shown[0].conn, orderId: shown[0].o.id } : null)
+  const tabs = (
+    <div className="net-frost flex gap-1 rounded-full border p-1" role="tablist" aria-label={t('network.myOrders')}>
+      {(['open', 'done', 'all'] as const).map(k => (
+        <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}
+          className={`min-h-9 rounded-full px-4 text-sm ${filter === k ? 'bg-seg font-semibold text-seg-ink' : 'text-ink-soft'}`}>
+          {k === 'open' ? t('network.tabOpen') : k === 'done' ? t('network.tabDone') : t('network.tabAll')}
+        </button>
+      ))}
+    </div>
+  )
+  return (
+    <Shell wide title={t('network.myOrders')} right={hasLabs ? tabs : undefined}>
+      {!hasLabs ? <div className="max-w-xl"><NoLabs onLabs={onLabs} /></div> : (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)] print:block">
+          <section className="card space-y-2 rounded-3xl p-3 print:hidden" data-order-list>
+            <p className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">{countText(filter, shown.length)}</p>
+            {loading && rows.length === 0 && <p className="py-6 text-center text-ink-muted">…</p>}
+            {!loading && rows.length === 0 && <p className="px-1 py-3 text-sm text-ink-muted">{t('network.noOrders')}</p>}
+            {rows.length > 0 && shown.length === 0 && <p className="px-1 py-3 text-sm text-ink-muted">{query.trim() ? t('network.noneMatch') : t('network.tabEmpty')}</p>}
+            <OrderRows rows={shown} withClinic narrow selectedKey={chosen ? `${chosen.conn.clinic_id}:${chosen.orderId}` : null} />
+          </section>
+          {chosen
+            ? <ClinicScreen key={`${chosen.conn.id}:${chosen.orderId}`} embedded conn={chosen.conn} startOrder={chosen.orderId}
+                onAgainOut={draft => onAgain(chosen.conn, draft)} onBack={() => {}} />
+            : !loading && <p className="card rounded-3xl p-6 text-base text-ink-muted">{t('network.selectOrder')}</p>}
         </div>
       )}
     </Shell>
-  )
-}
-
-/**
- * The tabs at the bottom: four of the same width (Kevin, 2026-12-01). New
- * order is not among them: it is the round "+" above them on Orders and
- * Clinics, and "+ New order" at the top of Orders.
- */
-function BottomNav({ tab, onTab, unreadMessages }: { tab: HomeTab; onTab: (t: HomeTab) => void; unreadMessages: number }) {
-  const item = (key: HomeTab, Icon: typeof ClipboardList, label: string, badge = 0) => (
-    <button type="button" onClick={() => onTab(key)} aria-current={tab === key ? 'page' : undefined}
-      aria-label={badge > 0 ? t('network.navMessagesUnread', { n: badge }) : undefined}
-      className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 text-xs ${tab === key ? 'font-bold text-accent' : 'text-ink-muted'}`}>
-      <span className="relative">
-        <Icon size={22} aria-hidden="true" />
-        {badge > 0 && <span aria-hidden="true" className="absolute -right-3 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{badge > 99 ? '99+' : badge}</span>}
-      </span>
-      <span className="max-w-full break-words text-center leading-tight">{label}</span>
-    </button>
-  )
-  return (
-    <nav aria-label={t('network.navLabel')} className="fixed inset-x-0 bottom-0 z-topbar border-t border-ink-faint/20 bg-bg-card"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="mx-auto flex max-w-2xl items-stretch px-1">
-        {item('orders', ClipboardList, t('network.navOrders'))}
-        {item('clinics', Building2, t('network.navClinics'))}
-        {item('messages', MessageCircle, t('network.navMessages'), unreadMessages)}
-        {item('profile', User, t('network.navProfile'))}
-      </div>
-    </nav>
-  )
-}
-
-/**
- * New order as a round "+" bottom right, above the tabs (Orders and Clinics).
- * White with a navy ring: it floats over the navy page and the white cards alike.
- * Room is left under the list so it never covers the last order.
- */
-function NewOrderFab({ onNew, canNew }: { onNew: () => void; canNew: boolean }) {
-  return (
-    <>
-      <div aria-hidden="true" className="h-14" />
-      <div className="pointer-events-none fixed inset-x-0 z-topbar" style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto flex max-w-2xl justify-end px-4">
-          <button type="button" onClick={onNew} disabled={!canNew} aria-label={t('network.newOrder')} title={canNew ? t('network.newOrder') : t('network.newOrderNeedsClinic')}
-            data-new-order-fab
-            className="pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-bg-card text-accent shadow-xl ring-2 ring-accent disabled:opacity-60">
-            <Plus size={28} aria-hidden="true" /></button>
-        </div>
-      </div>
-    </>
   )
 }
 
@@ -618,18 +666,18 @@ type TalkRow = Talk<OrderRow>
 
 function Conversations({ rows, loading }: { rows: TalkRow[]; loading: boolean }) {
   if (loading && rows.length === 0) return <p className="py-6 text-center text-page-muted">…</p>
-  if (rows.length === 0) return <p className="card p-5 text-base text-ink-muted">{t('network.noConversations')}</p>
+  if (rows.length === 0) return <p className="card rounded-2xl p-5 text-base text-ink-muted">{t('network.noConversations')}</p>
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {rows.map(r => (
         <button key={r.key} type="button" onClick={r.open} className="card flex w-full items-center gap-3 rounded-2xl p-3 text-left active:bg-bg-sidebar">
-          <TypeArt name={r.o.work_type} size={44} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-seg text-sm font-bold text-seg-ink" aria-hidden="true">{initials(r.clinic)}</span>
           <span className="min-w-0 flex-1 space-y-0.5">
             <span className="flex items-start justify-between gap-2">
-              <span className="min-w-0 truncate text-base font-bold">{r.o.work_type}</span>
+              <span className="min-w-0 truncate text-base font-bold">{r.clinic}</span>
               <span className="shrink-0 text-xs text-ink-muted">{format(new Date(r.at), 'd MMM HH:mm', { locale: dateLocale })}</span>
             </span>
-            <span className="block truncate text-sm text-ink-muted">{[r.o.patient_ref, r.clinic].filter(Boolean).join(' · ')}</span>
+            <span className="block truncate text-sm text-ink-muted">{[r.o.work_type, r.o.patient_ref].filter(Boolean).join(' · ')}</span>
             {r.unread > 0
               ? <span className="inline-block rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{t('network.nNew', { n: r.unread })}</span>
               : <span className="block text-sm text-ink-muted">{r.o.messages === 1 ? t('network.oneMessage') : t('network.nMessages', { n: r.o.messages })}</span>}
@@ -640,66 +688,123 @@ function Conversations({ rows, loading }: { rows: TalkRow[]; loading: boolean })
   )
 }
 
-/** One order in a list: the summary, its clinic's name, and how to open it. */
-interface OrderRow { o: ClientOrderSummary; clinic: string; key: string; open: () => void }
+/** The orders themselves: each with its state and its own line of what happens next. */
+function OrderRows({ rows, withClinic, narrow, selectedKey }: { rows: OrderRow[]; withClinic?: boolean; narrow?: boolean; selectedKey?: string | null }) {
+  return (
+    <ul className="space-y-2">
+      {rows.map(({ o, clinic, key, open }) => {
+        const line = orderLine(o)
+        return (
+          <li key={key}>
+            <button type="button" onClick={open} aria-current={key === selectedKey ? 'true' : undefined} data-order-row
+              className={`card flex w-full items-start gap-3 rounded-2xl p-3 text-left active:bg-bg-sidebar ${key === selectedKey ? 'ring-2 ring-accent' : ''}`}>
+              <TypeArt name={o.work_type} size={narrow ? 36 : 44} />
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="flex items-start justify-between gap-2">
+                  <span className={`min-w-0 truncate font-bold ${narrow ? 'text-sm' : 'text-base'}`}>{o.work_type}</span>
+                  {!narrow && <StatusBadge status={o.status} />}
+                </span>
+                <span className={`block truncate text-ink-muted ${narrow ? 'text-xs' : 'text-sm'}`}>
+                  {[o.patient_ref, withClinic ? clinic : null, format(new Date(o.created_at), 'd MMM', { locale: dateLocale })].filter(Boolean).join(' · ')}</span>
+                {narrow && <span className="block pt-0.5"><StatusBadge status={o.status} /></span>}
+                <span className={`block font-semibold ${narrow ? 'text-xs' : 'text-sm'} ${line.tone}`}>{line.text}</span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 /**
- * My orders (the board NetworkPhone, screen 1): a search over the reference,
- * the work and the clinic; Open and Done; each order with its state and one
- * line of what it waits for, where Wivo knows it.
+ * My orders on a phone, and a clinic's own orders: a search over the
+ * reference, the work and the clinic; Open, Done and (at Home) Drafts.
  */
-function OrderList({ rows, loading, withClinic }: { rows: OrderRow[]; loading?: boolean; withClinic?: boolean }) {
-  const [q, setQ] = useState('')
-  const [tab, setTab] = useState<ListTab>('open')
+function OrderList({ rows, loading, withClinic, search, drafts }: {
+  rows: OrderRow[]; loading?: boolean; withClinic?: boolean
+  search?: { value: string; set: (value: string) => void }
+  drafts?: { count: number; list: React.ReactNode }
+}) {
+  const [own, setOwn] = useState('')
+  const q = search?.value ?? own
+  const setQ = search?.set ?? setOwn
+  const [tab, setTab] = useState<ListTab | 'drafts'>('open')
   const found = rows.filter(r => orderMatches(r.o, withClinic ? r.clinic : '', q))
   const count = (k: ListTab) => found.filter(r => listTabOf(r.o.status) === k).length
   const shown = found.filter(r => listTabOf(r.o.status) === tab)
+  const pill = (k: ListTab | 'drafts', label: string, n: number) => (
+    <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+      className={`min-h-11 rounded-full px-4 text-sm ${tab === k ? 'bg-seg font-semibold text-seg-ink' : 'net-frost border text-ink-soft'}`}>
+      {label} · {n}
+    </button>
+  )
   return (
     <div className="space-y-3">
       <label className="relative block">
         <span className="sr-only">{t('network.searchOrders')}</span>
-        <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" aria-hidden="true" />
-        <input className="input h-12 pl-10 text-base" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('network.searchOrders')} />
+        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 z-[1] -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+        <input className="net-frost h-12 w-full rounded-full border pl-11 pr-4 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-accent" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('network.searchOrders')} />
       </label>
-      <div className="flex gap-2" role="tablist" aria-label={t('network.myOrders')}>
-        {(['open', 'done'] as const).map(k => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`min-h-11 rounded-full px-4 text-sm ${tab === k ? 'bg-bg-card font-bold text-accent' : 'border border-page-muted/50 text-page-ink'}`}>
-            {k === 'open' ? t('network.tabOpen') : t('network.tabDone')} · {count(k)}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('network.myOrders')}>
+        {pill('open', t('network.tabOpen'), count('open'))}
+        {pill('done', t('network.tabDone'), count('done'))}
+        {drafts && pill('drafts', t('network.tabDrafts'), drafts.count)}
       </div>
-      {loading && rows.length === 0 && <p className="py-6 text-center text-ink-muted">…</p>}
-      {!loading && rows.length === 0 && <p className="card p-5 text-base text-ink-muted">{t('network.noOrders')}</p>}
-      {rows.length > 0 && shown.length === 0 && <p className="card p-4 text-base text-ink-muted">{q.trim() ? t('network.noneMatch') : t('network.tabEmpty')}</p>}
-      {shown.map(({ o, clinic, key, open }) => {
-        const hint = orderHint(o)
-        return (
-          <button key={key} type="button" onClick={open} className="card flex w-full items-center gap-3 rounded-2xl p-3 text-left active:bg-bg-sidebar">
-            <TypeArt name={o.work_type} size={44} />
-            <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="flex items-start justify-between gap-2">
-                <span className="min-w-0 truncate text-base font-bold">{o.work_type}</span>
-                <StatusBadge status={o.status} />
-              </span>
-              <span className="block truncate text-sm text-ink-muted">
-                {[o.patient_ref, withClinic ? clinic : null, format(new Date(o.created_at), 'd MMM', { locale: dateLocale })].filter(Boolean).join(' · ')}</span>
-              {hint && <span className="block text-sm font-semibold text-accent-dark">{hint}</span>}
-            </span>
-          </button>
-        )
-      })}
+      {tab === 'drafts' && drafts ? drafts.list : (
+        <>
+          {loading && rows.length === 0 && <p className="py-6 text-center text-page-muted">…</p>}
+          {!loading && rows.length === 0 && <p className="card rounded-2xl p-5 text-base text-ink-muted">{t('network.noOrders')}</p>}
+          {rows.length > 0 && shown.length === 0 && <p className="card rounded-2xl p-4 text-base text-ink-muted">{q.trim() ? t('network.noneMatch') : t('network.tabEmpty')}</p>}
+          <OrderRows rows={shown} withClinic={withClinic} />
+        </>
+      )}
     </div>
   )
 }
 
-/** What an order in the list waits for, in a line: a price to approve, the due date, messages. Only what Wivo has. */
-function orderHint(o: ClientOrderSummary): string | null {
-  if (o.price_state === 'quoted' && o.price != null) return t('network.hintQuoted', { price: `${money(o.price)} €` })
-  if (o.status === 'arrived') return t('network.hintTellFit')
-  if (OPEN.includes(o.status) && o.due) return t('network.dueShort', { date: format(new Date(o.due), 'd MMM', { locale: dateLocale }) })
-  if (o.messages > 0) return o.messages === 1 ? t('network.oneMessage') : t('network.nMessages', { n: o.messages })
-  return null
+/** The orders put aside on this device (mobile/network/drafts). */
+function DraftList({ drafts, canOpen, onOpen, onRemove }: {
+  drafts: SavedDraft[]; canOpen: (d: SavedDraft) => boolean; onOpen: (d: SavedDraft) => void; onRemove: (d: SavedDraft) => void
+}) {
+  return (
+    <div className="space-y-2.5">
+      {drafts.length === 0 && <p className="card rounded-2xl p-5 text-base text-ink-muted">{t('network.noDrafts')}</p>}
+      {drafts.map(d => {
+        const work = d.draft.kase?.items.map(i => i.too).filter(Boolean).join(', ') || d.draft.order.work_type
+        const open = canOpen(d)
+        return (
+          <div key={d.id} className="card flex items-center gap-1 rounded-2xl p-2 pl-3">
+            <button type="button" disabled={!open} onClick={() => onOpen(d)} className="min-h-12 min-w-0 flex-1 space-y-0.5 text-left disabled:opacity-60">
+              <span className="block truncate text-base font-bold">{work || t('network.newOrder')}</span>
+              <span className="block truncate text-sm text-ink-muted">{[d.draft.order.patient_ref, d.clinicName, format(new Date(d.savedAt), 'd MMM', { locale: dateLocale })].filter(Boolean).join(' · ')}</span>
+              {!open && <span className="block text-sm text-ink-muted">{t('network.draftLabGone')}</span>}
+            </button>
+            <button type="button" onClick={() => onRemove(d)} aria-label={t('network.draftRemove')}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-bg-sidebar"><Trash2 size={18} aria-hidden="true" /></button>
+          </div>
+        )
+      })}
+      {drafts.length > 0 && <p className="px-1 text-sm text-page-muted">{t('network.draftsHelp')}</p>}
+    </div>
+  )
+}
+
+/** What an order in a list says about itself now. Only what Wivo has: no promised dates. */
+function orderLine(o: ClientOrderSummary): { text: string; tone: string } {
+  const plain = 'text-accent-dark'
+  const quiet = 'text-ink-muted'
+  if (o.price_state === 'quoted') return { text: o.price != null ? t('network.hintQuoted', { price: `${money(o.price)} €` }) : t('network.lineQuoted'), tone: plain }
+  switch (o.status) {
+    case 'received': return { text: o.price_state === 'needs_quote' ? t('network.listPricing') : t('network.listWaits'), tone: plain }
+    case 'in_progress': return { text: o.due ? t('network.dueShort', { date: format(new Date(o.due), 'd MMM', { locale: dateLocale }) }) : t('network.listWorking'), tone: plain }
+    case 'ready': return { text: t('network.listReady'), tone: plain }
+    case 'sent': return { text: t('network.listSent'), tone: plain }
+    case 'problem': return { text: t('network.listProblem'), tone: 'text-rose-700' }
+    case 'arrived': return { text: t('network.listRate'), tone: plain }
+    case 'rejected': return { text: t('network.listRejected'), tone: quiet }
+    case 'cancelled': return { text: t('network.listCancelled'), tone: quiet }
+  }
 }
 
 /**
@@ -782,14 +887,52 @@ const greetingText = (hour: number): string => {
 const roleText = (r: Account['role']): string =>
   r === 'technician' ? t('network.roleTechnician') : r === 'doctor' ? t('network.roleDoctor') : r === 'clinic' ? t('network.roleClinic') : t('network.roleLab')
 
-/** Where a new order is: only the steps the person sees are counted (lib/orderView stepNumber). */
-function Steps({ number, total, label }: { number: number; total: number; label: string }) {
+/** Where a new order is: Lab, Teeth and work, Files and send (the boards 02 and 04). On a phone only the current step is named. */
+function Steps({ step }: { step: FormStep }) {
+  const { number, total } = stepNumber(step)
+  const labels = [t('network.stepLab'), t('network.stepTeethWork'), t('network.stepFilesSend')]
   return (
-    <div className="space-y-2">
-      <div className="flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < number ? 'bg-page-ink' : 'bg-page-muted/30'}`} />)}
+    <ol className="flex items-center gap-2" aria-label={t('network.stepOf', { n: number, total })} data-order-steps>
+      {labels.map((label, i) => {
+        const now = i + 1 === number
+        const done = i + 1 < number
+        return (
+          <li key={label} aria-current={now ? 'step' : undefined} className={`flex min-w-0 items-center gap-2 ${now ? 'flex-1 sm:flex-none' : ''}`}>
+            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${done ? 'bg-accent text-white' : now ? 'bg-seg text-seg-ink' : 'bg-bg-card text-ink-muted'}`}>
+              {done ? <Check size={15} aria-hidden="true" /> : i + 1}</span>
+            <span className={`min-w-0 text-sm ${now ? 'font-bold text-page-ink' : 'sr-only text-page-muted sm:not-sr-only'}`}>{label}</span>
+            {i < labels.length - 1 && <span aria-hidden="true" className="hidden h-px w-6 bg-page-muted/40 sm:block" />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** Said wherever an order is made or sent (docs/NETWORK-V2.md): what leaves the clinic. */
+function PrivacyLine() {
+  return (
+    <p data-privacy-line className="flex items-start gap-2 rounded-xl bg-accent/10 p-3 text-sm text-ink">
+      <Lock size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" /> {t('network.privacyLine')}
+    </p>
+  )
+}
+
+/** The shades asked for most (VITA classical and the bleach shades); anything else is written. */
+const SHADES = ['0M1', '0M2', '0M3', 'A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'D2', 'D3', 'D4']
+
+function ShadeField({ value, onChange }: { value: string | null; onChange: (shade: string | null) => void }) {
+  return (
+    <div className="card space-y-2 rounded-2xl p-3">
+      <p className="text-sm font-bold">{t('network.shade')}</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('network.shade')}>
+        {SHADES.map(s => (
+          <button key={s} type="button" aria-pressed={value === s} onClick={() => onChange(value === s ? null : s)}
+            className={`min-h-11 min-w-11 rounded-xl px-2 text-sm ${value === s ? 'border-2 border-accent bg-accent/10 font-semibold' : 'border border-ink-faint/40'}`}>{s}</button>
+        ))}
       </div>
-      <p className="text-sm font-semibold uppercase text-page-muted">{t('network.stepOf', { n: number, total })} · {label}</p>
+      <input className="input h-12 text-base" maxLength={20} placeholder={t('network.otherShade')} aria-label={t('network.otherShade')}
+        value={value && !SHADES.includes(value) ? value : ''} onChange={e => onChange(e.target.value || null)} />
     </div>
   )
 }
@@ -797,7 +940,7 @@ function Steps({ number, total, label }: { number: number; total: number; label:
 function PickClinic({ conns, onBack, onPick }: { conns: LiveConn[]; onBack: () => void; onPick: (c: LiveConn) => void }) {
   return (
     <Shell onBack={onBack} title={t('network.newOrder')}>
-      <Steps {...stepNumber('start')} label={t('network.stepStart')} />
+      <Steps step="start" />
       {conns.map(c => (
         <button key={c.id} type="button" onClick={() => onPick(c)} className="card flex w-full items-center gap-3 rounded-2xl p-4 text-left active:bg-bg-sidebar">
           <Building2 size={22} className="text-accent" aria-hidden="true" />
@@ -812,31 +955,196 @@ function PickClinic({ conns, onBack, onPick }: { conns: LiveConn[]; onBack: () =
 }
 
 function ClinicCard({ clinic, onAsk }: { clinic: DirectoryClinic; onAsk: () => Promise<void> }) {
+  return (
+    <div className="card space-y-3 rounded-2xl p-4">
+      <LabName clinic={clinic} />
+      <AskToConnect onAsk={onAsk} />
+    </div>
+  )
+}
+
+/** A lab's picture, name and place, as every list of labs shows it. */
+function LabName({ clinic }: { clinic: DirectoryClinic }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-seg text-sm font-bold text-seg-ink" aria-hidden="true">{initials(clinic.name)}</span>
+      <span className="min-w-0 text-left">
+        <span className="block break-words text-base font-bold leading-tight">{clinic.name}</span>
+        <span className="block text-sm text-ink-muted">{[clinic.city, clinic.country].filter(Boolean).join(', ')}</span>
+      </span>
+    </span>
+  )
+}
+
+function AskToConnect({ onAsk }: { onAsk: () => Promise<void> }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className="card space-y-3 p-4">
-      <p className="text-lg font-semibold">{clinic.name}</p>
-      <p className="text-sm text-ink-muted">{clinic.city ? `${clinic.city}, ` : ''}{clinic.country}</p>
+    <>
       {error && <p className="text-sm text-rose-600">{error}</p>}
       <button type="button" disabled={busy} className={`btn-primary justify-center ${big}`}
         onClick={async () => { setBusy(true); setError(null); try { await onAsk() } catch (e) { setError(errorText(e)) } finally { setBusy(false) } }}>
         {t('network.askToConnect')}
       </button>
-    </div>
+    </>
   )
 }
 
-function FindClinic({ onBack, onAsked }: { onBack: () => void; onAsked: () => void }) {
-  const [q, setQ] = useState('')
-  const found = useQuery({ queryKey: ['network', 'directory', q], queryFn: () => directory(q) })
+function LabState({ state, open }: { state: Connection['state'] | 'none'; open?: number | null }) {
+  if (state === 'none') return <span className="text-xs font-semibold text-ink-muted">{t('network.notConnected')}</span>
+  const confirmed = state === 'confirmed'
   return (
-    <Shell onBack={onBack} title={t('network.findClinic')}>
-      <input className="input h-12 text-base" type="search" autoFocus placeholder={t('network.searchClinic')} value={q} onChange={e => setQ(e.target.value)} />
-      <p className="text-sm text-page-muted">{t('network.inviteHint')}</p>
-      {(found.data ?? []).map(c => <ClinicCard key={c.id} clinic={c} onAsk={async () => { await requestConnection(c.id); onAsked() }} />)}
-      {found.isFetched && (found.data ?? []).length === 0 && <p className="text-base text-page-muted">{t('network.noneFound')}</p>}
+    <span className="flex flex-wrap items-center gap-2">
+      <span className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${confirmed ? 'bg-emerald-500/15 text-emerald-800' : 'bg-amber-500/15 text-amber-800'}`}>
+        {confirmed ? <Check size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}
+        {confirmed ? t('network.connected') : t('network.waiting')}
+      </span>
+      {confirmed && open != null && <span className="text-xs text-ink-muted">{open === 1 ? t('network.oneOpenOrder') : t('network.nOpenOrders', { n: open })}</span>}
+    </span>
+  )
+}
+
+/**
+ * Labs and clinics (the board 03): the ones this account is connected to and
+ * the directory, on one screen, searched and filtered. On a computer the
+ * chosen lab's card stands beside the list; on a phone a connected lab opens
+ * its own page.
+ */
+function LabsScreen({ live, stateOf, openOf, apiOf, wide, onOpen, onSend, onAsked }: {
+  live: LiveConn[]; stateOf: (c: LiveConn) => Connection['state']; openOf: (c: LiveConn) => number | null
+  apiOf: (c: LiveConn) => Api | null; wide: boolean
+  onOpen: (c: LiveConn) => void; onSend: (c: LiveConn) => void; onAsked: () => void
+}) {
+  const [q, setQ] = useState('')
+  const [country, setCountry] = useState('')
+  const [onlyConnected, setOnlyConnected] = useState(false)
+  const [picked, setPicked] = useState<string | null>(null)
+  const found = useQuery({ queryKey: ['network', 'directory', q], queryFn: () => directory(q) })
+  const needle = q.trim().toLocaleLowerCase()
+  const directoryRows = found.data ?? []
+  const fits = (c: DirectoryClinic) => (!country || c.country === country)
+  const mine = live.filter(c => fits(c.clinic) && (!onlyConnected || stateOf(c) === 'confirmed')
+    && (!needle || [c.clinic.name, c.clinic.city, c.clinic.country].some(v => v?.toLocaleLowerCase().includes(needle))))
+  const others = onlyConnected ? [] : directoryRows.filter(c => fits(c) && !live.some(l => l.clinic_id === c.id))
+  const countries = [...new Set([...live.map(c => c.clinic.country), ...directoryRows.map(c => c.country)].filter(Boolean))].sort()
+  const ask = async (clinic: DirectoryClinic) => { await requestConnection(clinic.id); onAsked() }
+
+  const filters = (
+    <div className="space-y-3">
+      <label className="relative block">
+        <span className="sr-only">{t('network.searchLabs')}</span>
+        <Search size={18} className="pointer-events-none absolute left-4 top-1/2 z-[1] -translate-y-1/2 text-ink-muted" aria-hidden="true" />
+        <input className="net-frost h-12 w-full rounded-full border pl-11 pr-4 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:ring-2 focus-visible:ring-accent" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('network.searchLabs')} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {countries.length > 1 && (
+          <select aria-label={t('network.country')} value={country} onChange={e => setCountry(e.target.value)}
+            className="net-frost min-h-11 cursor-pointer rounded-full border px-4 text-sm text-ink-soft outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            <option value="">{t('network.allCountries')}</option>
+            {countries.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+        <button type="button" aria-pressed={onlyConnected} onClick={() => setOnlyConnected(v => !v)}
+          className={`min-h-11 rounded-full px-4 text-sm ${onlyConnected ? 'bg-seg font-semibold text-seg-ink' : 'net-frost border text-ink-soft'}`}>
+          {t('network.connectedOnly')}</button>
+      </div>
+    </div>
+  )
+  const nothing = found.isFetched && mine.length === 0 && others.length === 0
+    && <p className="card rounded-2xl p-5 text-base text-ink-muted">{t('network.noneFound')}</p>
+  const heading = (text: string) => <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-page-muted">{text}</h2>
+
+  if (!wide) {
+    return (
+      <Shell title={t('network.labsTitle')}>
+        {filters}
+        {mine.length > 0 && heading(t('network.yourLabs'))}
+        {mine.map(c => (
+          <button key={c.id} type="button" onClick={() => onOpen(c)} className="card flex w-full flex-col items-start gap-2.5 rounded-2xl p-4 text-left active:bg-bg-sidebar">
+            <LabName clinic={c.clinic} />
+            <LabState state={stateOf(c)} open={openOf(c)} />
+          </button>
+        ))}
+        {others.length > 0 && heading(t('network.otherLabs'))}
+        {others.map(c => <ClinicCard key={c.id} clinic={c} onAsk={() => ask(c)} />)}
+        {nothing}
+        <p className="px-1 text-sm text-page-muted">{t('network.inviteHint')}</p>
+      </Shell>
+    )
+  }
+
+  const conn = mine.find(c => c.clinic_id === picked) ?? (others.some(c => c.id === picked) ? null : mine[0] ?? null)
+  const stranger = conn ? null : others.find(c => c.id === picked) ?? others[0] ?? null
+  const chosenId = conn?.clinic_id ?? stranger?.id ?? null
+  const tile = (clinic: DirectoryClinic, state: Connection['state'] | 'none', open?: number | null) => (
+    <button key={clinic.id} type="button" onClick={() => setPicked(clinic.id)} aria-current={clinic.id === chosenId ? 'true' : undefined}
+      className={`card flex min-h-28 flex-col items-start justify-between gap-3 rounded-3xl p-4 text-left ${clinic.id === chosenId ? 'ring-2 ring-accent' : ''}`}>
+      <LabName clinic={clinic} />
+      <LabState state={state} open={open} />
+    </button>
+  )
+  return (
+    <Shell wide title={t('network.labsTitle')}>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          {filters}
+          {mine.length > 0 && heading(t('network.yourLabs'))}
+          {mine.length > 0 && <div className="grid gap-3 xl:grid-cols-2">{mine.map(c => tile(c.clinic, stateOf(c), openOf(c)))}</div>}
+          {others.length > 0 && heading(t('network.otherLabs'))}
+          {others.length > 0 && <div className="grid gap-3 xl:grid-cols-2">{others.map(c => tile(c, 'none'))}</div>}
+          {nothing}
+          <p className="px-1 text-sm text-page-muted">{t('network.inviteHint')}</p>
+        </div>
+        {conn ? <LabPanel key={conn.clinic_id} conn={conn} state={stateOf(conn)} open={openOf(conn)} api={apiOf(conn)} onOpen={() => onOpen(conn)} onSend={() => onSend(conn)} />
+          : stranger ? (
+            <aside className="card space-y-4 rounded-3xl p-5 lg:sticky lg:top-4" data-lab-panel>
+              <LabName clinic={stranger} />
+              <LabState state="none" />
+              <p className="text-sm text-ink-muted">{t('network.connectToSee')}</p>
+              <AskToConnect key={stranger.id} onAsk={() => ask(stranger)} />
+            </aside>
+          ) : <p className="card rounded-3xl p-5 text-base text-ink-muted">{t('network.chooseLab')}</p>}
+      </div>
     </Shell>
+  )
+}
+
+/** The chosen lab, beside the list: whether it is connected, the prices it shows this account, and what to do with it. */
+function LabPanel({ conn, state, open, api, onOpen, onSend }: {
+  conn: LiveConn; state: Connection['state']; open: number | null; api: Api | null; onOpen: () => void; onSend: () => void
+}) {
+  const catalog = useQuery<CatalogueItem[]>({ queryKey: ['network', 'catalog', conn.clinic_id], queryFn: () => api!.catalog(), enabled: !!api && state === 'confirmed' })
+  const priced = (catalog.data ?? []).filter(c => catalogPriceText(c))
+  return (
+    <aside className="card space-y-4 rounded-3xl p-5 lg:sticky lg:top-4" data-lab-panel>
+      <LabName clinic={conn.clinic} />
+      <LabState state={state} open={open} />
+      {state === 'requested' && <p className="text-sm text-ink-muted">{t('network.waitingText', { clinic: conn.clinic.name })}</p>}
+      {state === 'confirmed' && catalog.isFetched && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t('network.pricesForYou')}</h3>
+          {priced.length === 0 ? <p className="text-sm text-ink-muted">{t('network.noPricesShown')}</p> : (
+            <ul className="divide-y divide-line">
+              {priced.map(c => (
+                <li key={c.name} className="flex items-center gap-3 py-2">
+                  <TypeArt name={c.name} size={32} />
+                  <span className="min-w-0 flex-1 text-sm font-semibold">{c.name}</span>
+                  <span className="shrink-0 text-sm text-ink-soft">{catalogPriceText(c)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="space-y-2">
+        {state === 'confirmed' && (
+          <button type="button" onClick={onSend} className={`btn-primary justify-center ${big}`}>
+            <Send size={18} aria-hidden="true" /> {t('network.sendAnOrder')}</button>
+        )}
+        <button type="button" onClick={onOpen} className="h-12 w-full rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">
+          {state === 'confirmed' ? t('network.ordersWithLab') : t('network.checkAgain')}</button>
+      </div>
+    </aside>
   )
 }
 
@@ -859,9 +1167,17 @@ function JoinClinic({ code, onBack, onAsked }: { code: string; onBack: () => voi
  * leaving it goes back Home. `draft`: what the new order starts with ("Order
  * again", or the clinic changed on the way).
  */
-function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, draft: startDraft, onChangeClinic, onBack, onBackToPick }: {
+function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, draft: startDraft, embedded, onChangeClinic, onBack, onBackToPick, onSaveDraft, onSent, onAgainOut }: {
   conn: LiveConn; startNew?: boolean; startMessages?: boolean; fromPick?: boolean; startOrder?: string; draft?: OrderDraft
+  /** Only the order, without a frame of its own: it stands beside the list of orders on a computer. */
+  embedded?: boolean
   onChangeClinic?: (draft: OrderDraft) => void; onBack: () => void; onBackToPick?: () => void
+  /** "Save draft" on a new order; false when this browser would not keep it. */
+  onSaveDraft?: (draft: OrderDraft) => boolean
+  /** A new order was sent. */
+  onSent?: (orderId: string) => void
+  /** Order again, when the new form opens outside this order (embedded). */
+  onAgainOut?: (draft: OrderDraft) => void
 }) {
   const [state, setState] = useState<{ state: Connection['state']; session?: ClinicSession } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -910,7 +1226,7 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
 
   if (mode === 'new' && api && state?.session) {
     return (
-      <NewOrder api={api} clinicId={conn.clinic_id} clinicName={conn.clinic.name} draft={draft} onChangeClinic={onChangeClinic}
+      <NewOrder api={api} clinicId={conn.clinic_id} clinicName={conn.clinic.name} draft={draft} onChangeClinic={onChangeClinic} onSaveDraft={onSaveDraft}
         onLeave={() => {
           setDraft(undefined)
           if (againFrom) { setOpenOrder(againFrom); setAgainFrom(null); setMode('home') }
@@ -918,7 +1234,10 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
           else if (startNew) onBack()
           else setMode('home')
         }}
-        onSent={id => { setDraft(undefined); setAgainFrom(null); setMode('home'); setView('order'); setOpenOrder(id) }} />
+        onSent={id => {
+          if (onSent) return onSent(id)
+          setDraft(undefined); setAgainFrom(null); setMode('home'); setView('order'); setOpenOrder(id)
+        }} />
     )
   }
 
@@ -934,17 +1253,33 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
     </div>
   )
 
+  if (embedded) {
+    return (
+      <div className="min-w-0 space-y-4">
+        {error && <div className="card space-y-3 rounded-3xl p-5"><p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>
+          <button type="button" className={`btn-primary justify-center ${big}`} onClick={() => void tryConnect()}>{t('network.tryAgain')}</button></div>}
+        {state && state.state !== 'confirmed' && (
+          <p className="card rounded-3xl p-5 text-base text-ink-muted">{state.state === 'requested' ? t('network.waitingText', { clinic: conn.clinic.name }) : t('network.endedText')}</p>
+        )}
+        {!state && !error && <p className="py-10 text-center text-page-muted">…</p>}
+        {api && openOrder && <OrderScreen api={api} clinicId={conn.clinic_id} clinicName={conn.clinic.name} orderId={openOrder} detail={detail} wide
+          onMessages={() => {}} onAgain={d => onAgainOut?.(d)} />}
+      </div>
+    )
+  }
+
   const p = detail.data?.payload
   const messagesView = !!openOrder && view === 'messages' && !wide
-  const title = !openOrder ? conn.clinic.name : messagesView ? conn.clinic.name : p ? orderTitleOf(p) : ''
-  const subtitle = !openOrder ? undefined : p ? (messagesView ? t('network.orderRef', { ref: p.patient_ref }) : `${p.patient_ref} · ${conn.clinic.name}`) : undefined
+  // An order's own title is in its first card; the bar says which reference and whose it is.
+  const title = !openOrder || messagesView ? conn.clinic.name : p ? p.patient_ref : ''
+  const subtitle = !openOrder ? undefined : p ? (messagesView ? t('network.orderRef', { ref: p.patient_ref }) : conn.clinic.name) : undefined
   const back = openOrder
     ? (messagesView ? (startMessages ? onBack : () => setView('order')) : () => (startOrder ? onBack() : setOpenOrder(null)))
     : onBack
 
   return (
     <Shell onBack={back} title={title} subtitle={subtitle} wide={!!openOrder && !messagesView} fill={messagesView}
-      right={openOrder ? (detail.data && !messagesView ? <StatusBadge status={detail.data.status} /> : undefined) : menuButton}>
+      right={openOrder ? undefined : menuButton}>
       {error && <div className="card space-y-3 p-5"><p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>
         <button type="button" className={`btn-primary justify-center ${big}`} onClick={() => void tryConnect()}>{t('network.tryAgain')}</button></div>}
       {state?.state === 'requested' && (
@@ -962,7 +1297,7 @@ function ClinicScreen({ conn, startNew, startMessages, fromPick, startOrder, dra
       )}
       {api && state?.session && !openOrder && (
         <>
-          <button type="button" onClick={() => setMode('new')} className="btn-primary h-14 w-full justify-center rounded-2xl text-lg font-bold">
+          <button type="button" onClick={() => setMode('new')} className="btn-primary h-14 w-full justify-center rounded-2xl text-lg font-bold" data-clinic-new-order>
             <Plus size={20} aria-hidden="true" /> {t('network.newOrder')}
           </button>
           {orders.error
@@ -1032,10 +1367,12 @@ const WORK_PROBLEMS = new Set(['work_type', 'teeth', 'options', 'not_in_catalogu
  * case of an earlier order, for a new patient reference; or the same order,
  * its clinic changed on the way).
  */
-function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, onSent }: {
+function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onSaveDraft, onLeave, onSent }: {
   api: Api; clinicId: string; clinicName: string; draft?: OrderDraft
-  onChangeClinic?: (draft: OrderDraft) => void; onLeave: () => void; onSent: (id: string) => void
+  onChangeClinic?: (draft: OrderDraft) => void; onSaveDraft?: (draft: OrderDraft) => boolean; onLeave: () => void; onSent: (id: string) => void
 }) {
+  const nav = useContext(NetNavContext)
+  const wide = !!nav?.wide
   const catalog = useQuery<CatalogueItem[]>({ queryKey: ['network', 'catalog', clinicId], queryFn: api.catalog })
   const [step, setStep] = useState<FormStep>('start')
   const [order, setOrder] = useState<WivoOrderV1>(() => (draft ? { ...draft.order } : emptyOrder()))
@@ -1109,18 +1446,34 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
   })
   const changeClinic = onChangeClinic ? () => onChangeClinic(draftNow()) : undefined
 
+  /** Whether the form may be left now: at once when nothing is filled in, else only after "Discard this order?". */
+  async function mayLeave(): Promise<boolean> {
+    // The reference the clinic filled in is not something the person wrote; a draft's case is.
+    if (!orderTouched({ ...order, patient_ref: order.patient_ref === autoRef ? '' : order.patient_ref }, files.length) && kase.items.length === 0) return true
+    return confirmDialog({
+      title: t('network.discardTitle'), message: t('network.discardText'),
+      confirmLabel: t('network.discard'), cancelLabel: t('network.keepEditing'), danger: true,
+    })
+  }
+  // The sidebar, the tab bar and the bell ask the same question before they leave the form.
+  const leaveNow = useRef(mayLeave)
+  leaveNow.current = mayLeave
+  const guard = nav?.guard
+  useEffect(() => {
+    if (!guard) return
+    const ask = () => leaveNow.current()
+    guard.current = ask
+    return () => { if (guard.current === ask) guard.current = null }
+  }, [guard])
   async function back() {
     if (step === 'send') return setStep('work')
     if (step === 'work') return setStep('start')
-    // The reference the clinic filled in is not something the person wrote; a draft's case is.
-    if (orderTouched({ ...order, patient_ref: order.patient_ref === autoRef ? '' : order.patient_ref }, files.length) || kase.items.length > 0) {
-      const discard = await confirmDialog({
-        title: t('network.discardTitle'), message: t('network.discardText'),
-        confirmLabel: t('network.discard'), cancelLabel: t('network.keepEditing'), danger: true,
-      })
-      if (!discard) return
-    }
+    if (!(await mayLeave())) return
     onLeave()
+  }
+  function saveForLater() {
+    if (!onSaveDraft) return
+    if (!onSaveDraft({ ...draftNow(), order })) setError(t('network.draftSaveFailed'))
   }
 
   /**
@@ -1162,19 +1515,28 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
     } finally { setBusy(false) }
   }
 
-  const label = step === 'start' ? t('network.stepStart') : step === 'work' ? t('network.stepWork') : t('network.stepSend')
-  // Back / Next pinned to the bottom of the screen (Kevin, 2026-12-01), however short the step; room left under the step for it.
-  const footer = (next: React.ReactNode) => (
+  // How many items the order has now and what they come to, beside Next on a phone.
+  const itemCount = caseMode ? order3.items.length : order.work_type.trim() ? 1 : 0
+  const countLine = [itemCount === 1 ? t('network.oneItem') : t('network.nItems', { n: itemCount }),
+    !quoted && estimate ? `${money(estimate.amount)} €` : null].filter(Boolean).join(' · ')
+  // Back / Next: on a phone pinned above the tabs (Kevin, 2026-12-01), with room left under the step for it; on a computer under the step.
+  const footer = (next: React.ReactNode) => (wide ? (
+    <div data-order-bar className="net-frost sticky bottom-3 z-topbar flex gap-2 rounded-2xl border p-2">
+      <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
+      {next}
+    </div>
+  ) : (
     <>
-      <div aria-hidden="true" className="h-20" />
-      <div data-order-bar className="fixed inset-x-0 bottom-0 z-topbar border-t border-ink-faint/15 bg-bg-card" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="mx-auto flex max-w-2xl gap-2 px-4 py-3">
-          <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
+      <div aria-hidden="true" className="h-24" />
+      <div data-order-bar className="net-frost fixed inset-x-3 z-topbar mx-auto max-w-md space-y-1.5 rounded-2xl border p-2" style={{ bottom: 'calc(5rem + env(safe-area-inset-bottom))' }}>
+        {step !== 'start' && itemCount > 0 && <p className="text-center text-xs font-semibold text-ink-soft" aria-live="polite">{countLine}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => void back()} className="min-h-12 flex-1 rounded-xl border border-ink-faint/40 bg-bg-card text-base font-semibold">{t('network.backStep')}</button>
           {next}
         </div>
       </div>
     </>
-  )
+  ))
   const estimateLine = quoted
     ? <p className="rounded-xl bg-accent/10 p-3 text-sm text-ink">{t('network.priceToApprove')}</p>
     : estimate && (
@@ -1184,16 +1546,54 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
       </p>
     )
 
+  const draftButton = onSaveDraft && (
+    <button type="button" onClick={saveForLater} disabled={busy} data-save-draft
+      className="min-h-11 w-full rounded-xl border border-ink-faint/40 bg-bg-card text-sm font-semibold">{t('network.saveDraft')}</button>
+  )
+  // "Your order" beside the steps on a computer (the board 02).
+  const summaryPanel = (
+    <aside className="card sticky top-4 space-y-4 rounded-3xl p-4" aria-label={t('network.yourOrder')} data-order-summary>
+      <h2 className="text-base font-bold">{t('network.yourOrder')}</h2>
+      <ClinicLine clinicName={clinicName} onChange={changeClinic} />
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        <dt className="text-ink-muted">{t('network.patientRef')}</dt><dd className="break-words font-semibold">{order.patient_ref || '—'}</dd>
+        {order.due && <><dt className="text-ink-muted">{t('network.due')}</dt><dd>{format(new Date(order.due), 'd MMM yyyy', { locale: dateLocale })}</dd></>}
+        {files.length > 0 && <><dt className="text-ink-muted">{t('network.files')}</dt><dd>{files.length}</dd></>}
+      </dl>
+      {itemCount === 0 ? <p className="text-sm text-ink-muted">{t('network.nothingChosen')}</p> : (
+        <ul className="space-y-2">
+          {caseMode ? kase.items.map(i => (
+            <li key={i.id} className="rounded-xl bg-bg-sidebar px-3 py-2 text-sm">
+              <span className="block font-bold">{i.too || restorationLabel(i.restoration ?? 'other')}</span>
+              <span className="block text-ink-muted">{[caseTeethLabel(teethOf(i)), i.shade?.base, i.materjal].filter(Boolean).join(' · ')}</span>
+            </li>
+          )) : (
+            <li className="rounded-xl bg-bg-sidebar px-3 py-2 text-sm">
+              <span className="block font-bold">{[order.work_type, ...options].join(' · ')}</span>
+              <span className="block text-ink-muted">{[order.teeth && teethLabel(order.teeth), order.shade].filter(Boolean).join(' · ')}</span>
+            </li>
+          )}
+        </ul>
+      )}
+      {itemCount > 0 && estimateLine}
+      <PrivacyLine />
+      {draftButton}
+    </aside>
+  )
+
   return (
-    <Shell onBack={() => void back()} title={draft?.again ? t('network.orderAgain') : t('network.newOrder')}>
-      <Steps number={number} total={total} label={label} />
+    <Shell wide onBack={() => void back()} title={draft?.again ? t('network.orderAgain') : t('network.newOrder')}>
+      <div className={wide ? 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
+      <div className="min-w-0 space-y-4">
+      <Steps step={step} />
 
       {step === 'start' && (
         <>
-          <ClinicLine clinicName={clinicName} onChange={changeClinic} />
+          {!wide && <ClinicLine clinicName={clinicName} onChange={changeClinic} />}
           {draft?.again && (
             <p className="rounded-xl bg-accent/10 p-3 text-sm text-ink" role="status">{t('network.againHelp')}</p>
           )}
+          {draft?.again && !wide && <PrivacyLine />}
           <div className="card grid grid-cols-1 gap-3 rounded-2xl p-3">
             <label className="block"><span className="label flex items-center gap-1">{t('network.patientRef')} <InfoButton label={t('network.patientRef')} text={t('network.patientRefInfo')} /></span>
               <input className="input h-12 text-base" maxLength={40} value={order.patient_ref} aria-invalid={!!refError}
@@ -1209,15 +1609,15 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
               <input className="input h-12 text-base" type="date" min={today} value={order.due ?? ''} onChange={e => set({ due: e.target.value || null })} /></label>
           </div>
           {!startOk && order.patient_ref.trim() === '' && <p className="text-sm text-page-muted">{t('network.fillIn')}</p>}
-          {footer(<button type="button" disabled={!startOk} onClick={() => setStep('work')} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">{t('network.nextWork')}</button>)}
+          {footer(<button type="button" disabled={!startOk} onClick={() => setStep('work')} className="btn-primary min-h-12 flex-[2] justify-center rounded-xl text-base font-bold">{t('network.nextWork')}</button>)}
         </>
       )}
 
-      {step === 'work' && <ClinicLine clinicName={clinicName} onChange={changeClinic} />}
+      {step === 'work' && !wide && <ClinicLine clinicName={clinicName} onChange={changeClinic} />}
 
       {step === 'work' && caseMode && (
         <>
-          <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} bars={barsOk} />
+          <NetworkCaseBuilder catalog={catalog.data ?? []} kase={kase} onChange={setKase} bars={barsOk} phone={!wide} />
           {caseTypesMissing && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.typeMissing')}</p>}
           {refusedV3 && kase.items.length > 1 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800" role="status">{t('networkCase.oneItemOnly')}</p>}
           {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
@@ -1226,13 +1626,17 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
             className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-ink-faint/50 bg-bg-card text-sm">
             <Plus size={18} className="text-accent" aria-hidden="true" /> {t('network.customRequest')}
           </button>
-          {estimateLine}
-          {footer(<button type="button" disabled={!workOk} onClick={() => setStep('send')} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">{t('network.nextScans')}</button>)}
+          {!wide && draftButton}
+          {footer(<button type="button" disabled={!workOk} onClick={() => setStep('send')} className="btn-primary min-h-12 flex-[2] justify-center rounded-xl text-base font-bold">{t('network.nextScans')}</button>)}
         </>
       )}
 
       {step === 'work' && !caseMode && (
         <>
+          <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+          <div className="space-y-4" data-what-to-make>
+          <div className="card space-y-2 rounded-2xl p-3">
+          <p className="text-sm font-bold">{t('network.whatToMake')}</p>
           <div className="grid grid-cols-3 gap-2">
             {(catalog.data ?? []).map(c => {
               const on = order.work_type === c.name
@@ -1263,6 +1667,7 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
                 <span className={`text-center text-xs leading-tight ${custom ? 'font-bold' : ''}`}>{t('network.customRequest')}</span>
               </button>
             )}
+          </div>
           </div>
           {custom && (
             <div className="card space-y-2 rounded-2xl p-3">
@@ -1297,6 +1702,9 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
             </div>
           ))}
 
+          {(!!item || custom) && <ShadeField value={order.shade} onChange={shade => set({ shade })} />}
+          </div>
+          <div className="min-w-0 space-y-4">
           {needsTeeth && (
             <TeethPicker value={order.teeth} implants={implants} arch={item?.teeth === 'arch'} workType={order.work_type}
               canMarkImplants={v2 && !custom} autoImplants={!custom && !!rules?.implantBased && rules.toothMode === 'tooth'}
@@ -1323,8 +1731,11 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
               />
             </div>
           )}
-          {estimateLine}
-          {footer(<button type="button" disabled={!workOk} onClick={() => setStep('send')} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">{t('network.nextScans')}</button>)}
+          </div>
+          </div>
+          {!wide && estimateLine}
+          {!wide && draftButton}
+          {footer(<button type="button" disabled={!workOk} onClick={() => setStep('send')} className="btn-primary min-h-12 flex-[2] justify-center rounded-xl text-base font-bold">{t('network.nextScans')}</button>)}
         </>
       )}
 
@@ -1345,9 +1756,8 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
               </div>
             ))}
           </div>
+          {caseMode && <ShadeField value={order.shade} onChange={shade => set({ shade })} />}
           <div className="card grid grid-cols-1 gap-3 rounded-2xl p-3">
-            <label className="block"><span className="label">{t('network.shade')}</span>
-              <input className="input h-12 text-base" maxLength={20} placeholder="A2" value={order.shade ?? ''} onChange={e => set({ shade: e.target.value || null })} /></label>
             <label className="block"><span className="label">{custom ? t('network.customDescription') : t('network.notes')}</span>
               <textarea className="input min-h-24 text-base" maxLength={2000} value={order.notes ?? ''} onChange={e => set({ notes: e.target.value || null })} /></label>
           </div>
@@ -1390,14 +1800,19 @@ function NewOrder({ api, clinicId, clinicName, draft, onChangeClinic, onLeave, o
               : estimate && <p className="text-base font-semibold">{estimate.from ? t('network.estimateFrom', { price: money(estimate.amount) }) : t('network.estimate', { price: money(estimate.amount) })}</p>}
           </div>
           {!detailsOk && custom && !order.notes?.trim() && <p className="text-sm text-page-muted">{t('network.fillIn')}</p>}
+          {!wide && <PrivacyLine />}
           {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700">{error}</p>}
+          {!wide && draftButton}
           {footer(
-            <button type="button" disabled={busy || !detailsOk} onClick={() => void send()} className="btn-primary min-h-12 flex-[2] justify-center rounded-2xl text-base font-bold">
+            <button type="button" disabled={busy || !detailsOk} onClick={() => void send()} className="btn-primary min-h-12 flex-[2] justify-center rounded-xl text-base font-bold">
               <Send size={18} aria-hidden="true" /> {busy ? t('network.sending') : t('network.sendOrder')}
             </button>,
           )}
         </>
       )}
+      </div>
+      {wide && summaryPanel}
+      </div>
     </Shell>
   )
 }
@@ -1931,33 +2346,42 @@ export function ClinicRating({ clinicName, current, onSave }: {
   )
 }
 
-/** A step's name on the status bar. */
+/** A step's name on the status timeline. */
 const timelineLabel = (k: TimelineKey, compact: boolean): string =>
   k === 'sent' ? t('network.progressOrderSent') : k === 'accepted' ? t('network.progressAccepted')
     : k === 'production' ? (compact ? t('network.progressProductionShort') : t('network.progressProduction'))
     : k === 'shipped' ? t('network.progressShipped') : k === 'received' ? t('network.progressArrived') : t('network.progressFitted')
 
 /**
- * The order's progress (the board NetworkPhone, screen 2): five steps in a
- * row on a phone, six with Received on a wide screen, each done one with its
- * date where Wivo has one. The clinic's own steps never show here.
+ * The order's progress, top to bottom (the boards 01 and 04): five steps on a
+ * phone, six with Received on a wide screen, each done one with its date where
+ * Wivo has one, and under the current one what the order waits for. The
+ * clinic's own steps never show here.
  */
-function StatusBar({ steps, compact }: { steps: TimelineStep[]; compact: boolean }) {
+function StatusTimeline({ steps, compact, line, problem }: { steps: TimelineStep[]; compact: boolean; line: string | null; problem: boolean }) {
+  const at = steps.findIndex(s => s.state === 'current' || s.state === 'problem')
+  const noteAt = at >= 0 ? at : steps.length - 1
   return (
-    <ol className="flex items-start" aria-label={t('network.progress')}>
+    <ol aria-label={t('network.progress')}>
       {steps.map((s, i) => {
         const tone = s.state === 'done' ? 'bg-accent text-white' : s.state === 'current' ? 'border-[3px] border-accent bg-bg-card text-accent'
           : s.state === 'problem' ? 'bg-rose-600 text-white' : 'border-2 border-ink-faint/50 bg-bg-card'
+        const last = i === steps.length - 1
         return (
-          <li key={s.key} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center"
+          <li key={s.key} className={`relative flex gap-3 ${last ? '' : 'pb-4'}`}
             aria-current={s.state === 'current' || s.state === 'problem' ? 'step' : undefined}>
-            {i > 0 && <span aria-hidden="true" className={`absolute right-1/2 top-3.5 h-0.5 w-full -translate-y-1/2 ${s.state === 'todo' ? 'bg-ink-faint/40' : 'bg-accent'}`} />}
-            <span className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full ${tone}`}>
+            {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[13px] top-7 w-0.5 ${steps[i + 1].state === 'todo' ? 'bg-ink-faint/30' : 'bg-accent'}`} />}
+            <span className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${tone}`}>
               {s.state === 'done' ? <Check size={15} aria-hidden="true" /> : s.state === 'problem' ? <X size={15} aria-hidden="true" /> : s.state === 'current' ? <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" /> : null}
             </span>
-            <span className={`w-full truncate px-0.5 text-[12px] leading-tight ${s.state === 'todo' ? 'text-ink-muted' : 'font-semibold'}`}>{timelineLabel(s.key, compact)}</span>
-            {s.at && <span className="text-[11px] text-ink-muted">{format(new Date(s.at), 'd MMM', { locale: dateLocale })}</span>}
-            <span className="sr-only">{s.state === 'done' ? t('network.stepDone') : s.state === 'current' ? t('network.stepNow') : s.state === 'problem' ? t('network.statusProblem') : ''}</span>
+            <span className="min-w-0 flex-1 pt-0.5">
+              <span className="flex items-baseline justify-between gap-2">
+                <span className={`min-w-0 text-sm ${s.state === 'todo' ? 'text-ink-muted' : 'font-semibold'}`}>{timelineLabel(s.key, compact)}</span>
+                {s.at && <span className="shrink-0 text-xs text-ink-muted">{format(new Date(s.at), 'd MMM', { locale: dateLocale })}</span>}
+              </span>
+              {line && i === noteAt && <span className={`mt-0.5 block text-xs font-semibold ${problem ? 'text-rose-700' : 'text-accent-dark'}`}>{line}</span>}
+              <span className="sr-only">{s.state === 'done' ? t('network.stepDone') : s.state === 'current' ? t('network.stepNow') : s.state === 'problem' ? t('network.statusProblem') : ''}</span>
+            </span>
           </li>
         )
       })}
@@ -1965,7 +2389,7 @@ function StatusBar({ steps, compact }: { steps: TimelineStep[]; compact: boolean
   )
 }
 
-/** The line under the bar: what the order waits for now, in the client's words. */
+/** What the order waits for now, in the client's words. */
 function statusLine(d: ClientOrderDetail, clinicName: string): string | null {
   if (d.status === 'received') return d.price_state === 'quoted' ? t('network.lineQuoted') : t('network.lineWaitsAccept', { clinic: clinicName })
   if (d.status === 'in_progress') return d.payload.due ? t('network.lineInProductionDue', { date: format(new Date(d.payload.due), 'd MMM', { locale: dateLocale }) }) : t('network.lineInProduction')
@@ -1974,6 +2398,27 @@ function statusLine(d: ClientOrderDetail, clinicName: string): string | null {
   if (d.status === 'problem') return t('network.problemOpen')
   if (d.status === 'arrived') return t('network.hintTellFit')
   return null
+}
+
+/** More files for an order already sent: they go as a message, so the clinic hears of them (and they land in the job's Files, sql/163). */
+function AddFile({ api, orderId, onDone, onError }: { api: Api; orderId: string; onDone: () => void; onError: (e: string | null) => void }) {
+  const [busy, setBusy] = useState(false)
+  async function add(list: File[]) {
+    if (list.length === 0) return
+    setBusy(true); onError(null)
+    try {
+      const id = await api.message(orderId, '📎')
+      for (const f of list.slice(0, 20)) await api.messageUpload(id, f)
+      onDone()
+    } catch (e) { onError(errorText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <label data-add-file className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink-faint px-3 text-sm font-semibold text-ink-soft print:hidden ${busy ? 'opacity-60' : ''}`}>
+      <Paperclip size={16} aria-hidden="true" /> {busy ? t('network.sending') : t('network.addFile')}
+      <input type="file" multiple className="hidden" disabled={busy}
+        onChange={e => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void add(list) }} />
+    </label>
+  )
 }
 
 function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessages, onAgain }: {
@@ -2000,29 +2445,67 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
   // Each item's price, only where the clinic kept the prices shown (they add up to the order's).
   const shownPrice = d.price_state === 'estimated' || d.price_state === 'confirmed' || d.price_state === 'approved' ? d.price : null
   const prices = itemEstimates(catalog.data ?? [], items, shownPrice)
-  const orderFiles = threadItems((d.messages ?? []) as ThreadMessage[], (d.files ?? []) as ThreadFile[]).orderFiles
+  // The files sent with the order and the ones sent since, in the conversation.
+  const files = (d.files ?? []) as ThreadFile[]
   const messages = (d.messages ?? []).filter(m => !m.delivery_state && !m.fit_state).length
-  const line = statusLine(d, clinicName)
+  const again = () => onAgain(againDraft(p))
 
-  const main = (
-    <div className="space-y-3">
+  const header = (
+    <section className="card space-y-2 rounded-3xl p-4" data-order-head>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{t('network.orderLabel')}</p>
+          <h2 className="break-words text-xl font-bold leading-tight">{orderTitleOf(p)}</h2>
+        </div>
+        <StatusBadge status={d.status} />
+      </div>
+      <p className="flex items-start gap-2 text-sm text-ink-muted">
+        <Lock size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>{t('network.orderTo', { clinic: clinicName, ref: p.patient_ref })}</span>
+      </p>
+      {wide && (
+        <div className="flex flex-wrap gap-2 pt-1 print:hidden">
+          <button type="button" onClick={again} className="flex min-h-11 items-center gap-2 rounded-xl border border-ink-faint/40 bg-bg-card px-4 text-sm font-semibold">
+            <Repeat size={16} aria-hidden="true" /> {t('network.orderAgain')}</button>
+          <button type="button" onClick={() => window.print()} className="flex min-h-11 items-center gap-2 rounded-xl border border-ink-faint/40 bg-bg-card px-4 text-sm font-semibold">
+            <Printer size={16} aria-hidden="true" /> {t('network.pdf')}</button>
+        </div>
+      )}
+    </section>
+  )
+
+  const status = (
+    <section className="card space-y-3 rounded-3xl p-4" aria-label={t('network.statusTitle')} data-order-status>
+      <h3 className="text-sm font-bold">{t('network.statusTitle')}</h3>
       {d.status === 'rejected'
-        ? <p className="rounded-2xl bg-rose-500/10 p-4 text-base text-rose-800">{t('network.rejectedBecause', { reason: d.reject_reason ?? '' })}</p>
+        ? <p className="rounded-2xl bg-rose-500/10 p-3 text-sm text-rose-800">{t('network.rejectedBecause', { reason: d.reject_reason ?? '' })}</p>
         : d.status === 'cancelled'
-        ? <p className="rounded-2xl bg-rose-500/10 p-4 text-base text-rose-800">{d.cancel_reason ? t('network.cancelledBecause', { clinic: clinicName, reason: d.cancel_reason }) : t('network.cancelledNoReason', { clinic: clinicName })}</p>
+        ? <p className="rounded-2xl bg-rose-500/10 p-3 text-sm text-rose-800">{d.cancel_reason ? t('network.cancelledBecause', { clinic: clinicName, reason: d.cancel_reason }) : t('network.cancelledNoReason', { clinic: clinicName })}</p>
         : (
-          <section className="card space-y-3 rounded-2xl p-4">
-            <div className="sm:hidden"><StatusBar steps={orderTimeline(timeline, true)} compact /></div>
-            <div className="hidden sm:block"><StatusBar steps={orderTimeline(timeline)} compact={false} /></div>
-            {line && <p className={`text-center text-sm font-semibold ${d.status === 'problem' ? 'text-rose-700' : 'text-ink-soft'}`}>{line}</p>}
-          </section>
+          <>
+            <StatusTimeline steps={orderTimeline(timeline, !wide)} compact={!wide} line={statusLine(d, clinicName)} problem={d.status === 'problem'} />
+            <p className="text-xs text-ink-muted">{t('network.progressNote')}</p>
+          </>
         )}
+    </section>
+  )
 
+  // What the order asks of the client now: a price to approve, Received, how it fitted.
+  const asks = (
+    <>
+      <OrderPrice api={api} orderId={orderId} detail={d} onDone={() => void detail.refetch()} onError={setError} />
+      {(d.status === 'sent' || d.status === 'problem') && <ClientDelivery api={api} orderId={orderId} clinicName={clinicName} status={d.status} onDone={() => void detail.refetch()} />}
+      {d.status === 'arrived' && <ClientFeedback api={api} orderId={orderId} clinicName={clinicName} onDone={() => void detail.refetch()} />}
+    </>
+  )
+
+  const work = (
+    <>
       {/* A case order (v3): the case as sent, on the mouth map, read only, with its items. Never the clinic's steps. */}
       {isCaseOrder(p)
         ? <ClientCaseView order={p} catalog={catalog.data ?? []} prices={prices} />
         : (
-          <div className="card flex items-center gap-3 rounded-2xl p-3">
+          <div className="card flex items-center gap-3 rounded-3xl p-3">
             <TypeArt name={first?.work_type ?? ''} size={48} />
             <div className="min-w-0">
               <p className="text-base font-bold">{[first?.work_type ?? '', ...options].join(' · ')}</p>
@@ -2037,48 +2520,55 @@ function OrderScreen({ api, clinicId, clinicName, orderId, detail, wide, onMessa
           </div>
         )}
 
-      {p.notes && <p className="card whitespace-pre-wrap rounded-2xl p-4 text-base text-ink-muted">{p.notes}</p>}
+      {p.notes && <p className="card whitespace-pre-wrap rounded-3xl p-4 text-base text-ink-muted">{p.notes}</p>}
 
-      {/* sql/153: the price and its state; a price to approve, with Approve / Decline. */}
-      <OrderPrice api={api} orderId={orderId} detail={d} onDone={() => void detail.refetch()} onError={setError} />
-
-      {(d.status === 'sent' || d.status === 'problem') && <ClientDelivery api={api} orderId={orderId} clinicName={clinicName} status={d.status} onDone={() => void detail.refetch()} />}
-      {d.status === 'arrived' && <ClientFeedback api={api} orderId={orderId} clinicName={clinicName} onDone={() => void detail.refetch()} />}
-
-      {/* The order's own files; a new one goes with a message, so the clinic hears of it (it lands in the job's Files, sql/163). */}
-      <section className="card space-y-2 rounded-2xl p-4" aria-label={t('network.files')}>
+      <section className="card space-y-3 rounded-3xl p-4" aria-label={t('network.files')}>
         <p className="text-sm font-bold">{t('network.files')}</p>
-        {orderFiles.length > 0 ? <ClientFiles api={api} files={orderFiles} onOpen={f => void api.download(f.id, f.file_name).then(r => window.open(r.url, '_blank', 'noopener')).catch(e => setError(errorText(e)))} />
+        {files.length > 0 ? <ClientFiles api={api} files={files} onOpen={f => void api.download(f.id, f.file_name).then(r => window.open(r.url, '_blank', 'noopener')).catch(e => setError(errorText(e)))} />
           : <p className="text-sm text-ink-muted">{t('network.noFilesYet')}</p>}
-        {!wide && d.messages && (
-          <button type="button" onClick={onMessages} className="flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent">
-            <Paperclip size={16} aria-hidden="true" /> {t('network.addFileInMessages')}</button>
-        )}
+        {d.messages && <AddFile api={api} orderId={orderId} onDone={() => void detail.refetch()} onError={setError} />}
       </section>
+    </>
+  )
+  const problem = error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>
 
-      <div className="flex gap-2">
-        <button type="button" onClick={() => onAgain(againDraft(p))} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card px-3 text-base font-semibold">
-          <Repeat size={18} className="mr-1.5 inline" aria-hidden="true" />{t('network.orderAgain')}</button>
-        {!wide && d.messages && (
-          <button type="button" onClick={onMessages} className="btn-primary min-h-12 flex-1 justify-center rounded-2xl px-3 text-base font-bold">
-            <MessageCircle size={18} aria-hidden="true" /> {messages > 0 ? t('network.messagesN', { n: messages }) : t('network.messages')}</button>
+  if (!wide) {
+    return (
+      <div className="space-y-3">
+        {header}
+        {status}
+        {asks}
+        {work}
+        <div className="flex gap-2">
+          <button type="button" onClick={again} className="min-h-12 flex-1 rounded-2xl border border-ink-faint/40 bg-bg-card px-3 text-base font-semibold">
+            <Repeat size={18} className="mr-1.5 inline" aria-hidden="true" />{t('network.orderAgain')}</button>
+          {d.messages && (
+            <button type="button" onClick={onMessages} className="btn-primary min-h-12 flex-1 justify-center rounded-2xl px-3 text-base font-bold">
+              <MessageCircle size={18} aria-hidden="true" /> {messages > 0 ? t('network.messagesN', { n: messages }) : t('network.messages')}</button>
+          )}
+        </div>
+        {problem}
+      </div>
+    )
+  }
+  // A computer (the boards 01 and 05): the order, with its status and the conversation beside it.
+  return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_19rem] print:block print:space-y-4">
+      <div className="min-w-0 space-y-4">
+        {header}
+        {asks}
+        {work}
+        {problem}
+      </div>
+      <div className="min-w-0 space-y-4">
+        {status}
+        {d.messages && (
+          <section className="card space-y-3 rounded-3xl p-4 print:hidden" aria-label={t('network.messagesWith', { clinic: clinicName })}>
+            <h3 className="text-sm font-bold">{t('network.messagesWith', { clinic: clinicName })}</h3>
+            <ClientThread api={api} orderId={orderId} clinicName={clinicName} detail={detail} events={events} onError={setError} />
+          </section>
         )}
       </div>
-      {error && <p className="rounded-xl bg-rose-500/10 p-3 text-base font-semibold text-rose-700" role="alert">{error}</p>}
-    </div>
-  )
-
-  if (!wide) return main
-  // A wide screen (the board NetworkClient): the order, and the conversation beside it.
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_24rem] items-start gap-4">
-      {main}
-      {d.messages && (
-        <section className="card sticky top-20 space-y-3 rounded-2xl p-4" aria-label={t('network.messagesWith', { clinic: clinicName })}>
-          <h2 className="text-base font-bold">{t('network.messagesWith', { clinic: clinicName })}</h2>
-          <ClientThread api={api} orderId={orderId} clinicName={clinicName} detail={detail} events={events} onError={setError} />
-        </section>
-      )}
     </div>
   )
 }
@@ -2186,7 +2676,7 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
   const page = legalPage(doc)
   const other: LegalDoc = doc === 'terms' ? 'privacy' : 'terms'
   return (
-    <Shell onBack={() => location.assign('/network')}>
+    <Shell wide onBack={() => location.assign('/network')}>
       {uiLang !== 'en' && <p role="note" className="text-sm text-page-muted">{t('network.legalTranslationComing')}</p>}
       {!LEGAL_PUBLISHED && (
         <p role="note" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-semibold text-ink">{t('network.legalDraft')}</p>
@@ -2218,8 +2708,8 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
  * on the account when signed in (Network 006), then on this device, and the
  * page reloads in it (the language is fixed per page load, shared/i18n).
  */
-/** The language, in the navy bar of every screen. */
-function LanguagePicker() {
+/** The language: at the bottom of the sidebar on a computer, in Profile on a phone, at the top before signing in. */
+function LanguagePicker({ tone = 'page' }: { tone?: 'page' | 'side' }) {
   const [busy, setBusy] = useState(false)
   async function choose(next: UiLang) {
     if (next === uiLang) return
@@ -2228,10 +2718,10 @@ function LanguagePicker() {
     setNetworkLang(next)
   }
   return (
-    <label className="flex items-center gap-1 rounded-full bg-chrome-faint/20 px-2 text-chrome-text">
-      <Globe size={14} aria-hidden="true" />
+    <label className={`flex items-center gap-2 px-3 ${tone === 'side' ? 'rounded-xl bg-nav/10 text-nav' : 'net-frost rounded-full border text-page-ink'}`}>
+      <Globe size={16} aria-hidden="true" />
       <select aria-label={t('network.language')} value={uiLang} disabled={busy} onChange={e => void choose(e.target.value as UiLang)}
-        className="h-9 cursor-pointer appearance-none bg-transparent pr-1 text-sm font-semibold text-chrome-text outline-none">
+        className={`h-11 min-w-0 cursor-pointer appearance-none bg-transparent pr-1 text-sm font-semibold outline-none ${tone === 'side' ? 'flex-1 text-nav' : 'text-page-ink'}`}>
         {NETWORK_LANGUAGES.map(l => <option key={l.key} value={l.key} className="text-ink">{l.label}</option>)}
       </select>
     </label>

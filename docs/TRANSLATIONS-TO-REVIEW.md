@@ -7907,3 +7907,69 @@ drafts put it after or before a colon to avoid declining it.
 | phone.glass.gpuOff | Always on here: this phone has no graphics acceleration for the frosted blur. | Šeit vienmēr ieslēgts: šim tālrunim nav grafikas paātrinājuma matētajam izpludinājumam. | Здесь всегда включено: у этого телефона нет графического ускорения для матового размытия. |
 | phone.glass.noticeTitle | Wivo Glass, lighter on this phone | Wivo Glass, vieglāks šajā tālrunī | Wivo Glass, облегчённый на этом телефоне |
 | phone.glass.noticeBody | This phone drew the frosted glass slowly, so Wivo now shows it with more solid surfaces. To change it: Settings → Reduce transparency. | Šis tālrunis matēto stiklu zīmēja lēni, tāpēc Wivo tagad rāda blīvākas virsmas. Lai mainītu: Iestatījumi → Samazināt caurspīdīgumu. | Этот телефон рисовал матовое стекло медленно, поэтому Wivo показывает более плотные поверхности. Изменить: Настройки → Уменьшить прозрачность. |
+
+## Wivo Network, part 1: the new look (2026-12-16)
+
+Frame (sidebar, tab bar), My orders, New order, Labs and clinics, drafts and the privacy line. Latvian and Russian are drafts.
+
+| key | en | lv | ru |
+| --- | --- | --- | --- |
+| network.navLabs | Labs | Laboratorijas | Лаборатории |
+| network.sideOrders | Orders | Pasūtījumi | Заказы |
+| network.sideNetwork | Network | Tīkls | Сеть |
+| network.sideAccount | Account | Konts | Аккаунт |
+| network.labsTitle | Labs and clinics | Laboratorijas un klīnikas | Лаборатории и клиники |
+| network.tabDrafts | Drafts | Melnraksti | Черновики |
+| network.nOpen | {n} open | Atvērti: {n} | Открытых: {n} |
+| network.nDone | {n} done | Pabeigti: {n} | Завершённых: {n} |
+| network.nAll | {n} in all | Kopā: {n} | Всего: {n} |
+| network.searchAll | Order, your reference, lab… | Pasūtījums, jūsu atsauce, laboratorija… | Заказ, ваш номер, лаборатория… |
+| network.searchLabs | Lab, clinic or city | Laboratorija, klīnika vai pilsēta | Лаборатория, клиника или город |
+| network.selectOrder | Choose an order to see it here. | Izvēlieties pasūtījumu, lai to redzētu šeit. | Выберите заказ, чтобы увидеть его здесь. |
+| network.orderLabel | Order | Pasūtījums | Заказ |
+| network.orderTo | To {clinic} · your reference {ref} · no patient name sent | Saņēmējs: {clinic} · jūsu atsauce {ref} · pacienta vārds nav nosūtīts | Кому: {clinic} · ваш номер {ref} · имя пациента не отправлено |
+| network.statusTitle | Status | Statuss | Статус |
+| network.progressNote | You see the order’s progress, not the lab’s internal steps or people. | Jūs redzat pasūtījuma gaitu, nevis laboratorijas iekšējos soļus vai cilvēkus. | Вы видите ход заказа, но не внутренние этапы и людей лаборатории. |
+| network.pdf | PDF | PDF | PDF |
+| network.addFile | Add file | Pievienot failu | Добавить файл |
+| network.privacyLine | Your patient’s name never leaves your clinic. Only your reference goes with the order. | Pacienta vārds nekad neatstāj jūsu klīniku. Ar pasūtījumu aiziet tikai jūsu atsauce. | Имя пациента никогда не покидает вашу клинику. С заказом уходит только ваш номер. |
+| network.stepLab | Lab | Laboratorija | Лаборатория |
+| network.stepTeethWork | Teeth and work | Zobi un darbs | Зубы и работа |
+| network.stepFilesSend | Files and send | Faili un nosūtīšana | Файлы и отправка |
+| network.yourOrder | Your order | Jūsu pasūtījums | Ваш заказ |
+| network.nothingChosen | Nothing chosen yet. | Vēl nekas nav izvēlēts. | Пока ничего не выбрано. |
+| network.oneItem | 1 item | 1 pozīcija | 1 позиция |
+| network.nItems | Items: {n} | Pozīcijas: {n} | Позиций: {n} |
+| network.whatToMake | What to make | Ko izgatavot | Что изготовить |
+| network.otherShade | Other shade | Cita nokrāsa | Другой оттенок |
+| network.archUpper | Upper | Augšējais | Верхняя |
+| network.archLower | Lower | Apakšējais | Нижняя |
+| network.archBoth | Both | Abi | Обе |
+| network.saveDraft | Save draft | Saglabāt melnrakstu | Сохранить черновик |
+| network.draftSaveFailed | This browser would not keep the draft. | Šī pārlūkprogramma neļāva saglabāt melnrakstu. | Этот браузер не дал сохранить черновик. |
+| network.noDrafts | No drafts on this device. | Šajā ierīcē melnrakstu nav. | На этом устройстве черновиков нет. |
+| network.draftsHelp | Drafts are kept on this device only. Files are chosen again when you continue. | Melnraksti tiek glabāti tikai šajā ierīcē. Turpinot faili jāizvēlas vēlreiz. | Черновики хранятся только на этом устройстве. Файлы выбираются заново, когда вы продолжите. |
+| network.draftRemove | Delete this draft | Dzēst melnrakstu | Удалить черновик |
+| network.draftRemoveAsk | Delete this draft? It is kept only on this device, so it cannot be brought back. | Dzēst šo melnrakstu? Tas glabājas tikai šajā ierīcē, tāpēc to nevarēs atgūt. | Удалить черновик? Он хранится только на этом устройстве, вернуть его будет нельзя. |
+| network.draftLabGone | You are not connected to this lab now. | Pašlaik jūs neesat savienots ar šo laboratoriju. | Сейчас вы не подключены к этой лаборатории. |
+| network.allCountries | All countries | Visas valstis | Все страны |
+| network.connectedOnly | Connected only | Tikai savienotās | Только подключённые |
+| network.yourLabs | Your labs and clinics | Jūsu laboratorijas un klīnikas | Ваши лаборатории и клиники |
+| network.otherLabs | On Wivo Network | Wivo Network | В Wivo Network |
+| network.pricesForYou | Prices for you | Cenas jums | Цены для вас |
+| network.noPricesShown | This lab shows you no prices. | Šī laboratorija jums cenas nerāda. | Эта лаборатория не показывает вам цены. |
+| network.sendAnOrder | Send an order | Nosūtīt pasūtījumu | Отправить заказ |
+| network.ordersWithLab | Orders with this lab | Pasūtījumi šajā laboratorijā | Заказы в эту лабораторию |
+| network.notConnected | Not connected | Nav savienota | Не подключена |
+| network.connectToSee | Once they confirm, you can send them orders and see the prices they set for you. | Kad viņi apstiprinās, varēsiet sūtīt viņiem pasūtījumus un redzēt cenas, ko viņi jums nosaka. | Когда они подтвердят, вы сможете отправлять им заказы и видеть цены, которые они для вас установят. |
+| network.chooseLab | Choose a lab to see it here. | Izvēlieties laboratoriju, lai to redzētu šeit. | Выберите лабораторию, чтобы увидеть её здесь. |
+| network.glassNoticeBody | This device drew the frosted glass slowly, so it is now shown with more solid surfaces. To change it: Profile → Reduce transparency. | Šī ierīce matēto stiklu zīmēja lēni, tāpēc tagad virsmas ir blīvākas. Lai mainītu: Profils → Samazināt caurspīdīgumu. | Это устройство медленно рисовало матовое стекло, поэтому теперь поверхности более плотные. Изменить: Профиль → Уменьшить прозрачность. |
+| network.listPricing | Lab is working out the price | Laboratorija aprēķina cenu | Лаборатория считает цену |
+| network.listWaits | Waiting for the lab to accept | Gaida, kad laboratorija pieņems | Ждёт, когда лаборатория примет |
+| network.listWorking | Lab is working on it | Laboratorija pie tā strādā | Лаборатория работает над ним |
+| network.listReady | Ready at the lab | Gatavs laboratorijā | Готово в лаборатории |
+| network.listSent | On its way: tell us when it arrives | Ceļā: paziņojiet, kad pienāk | В пути: сообщите, когда придёт |
+| network.listProblem | Lab is answering | Laboratorija atbild | Лаборатория отвечает |
+| network.listRate | Rate the work, 10 seconds | Novērtējiet darbu, 10 sekundes | Оцените работу, 10 секунд |
+| network.listRejected | The lab could not take it | Laboratorija to nevarēja pieņemt | Лаборатория не смогла взять |
+| network.listCancelled | Cancelled | Atcelts | Отменён |

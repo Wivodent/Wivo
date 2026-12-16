@@ -95,17 +95,17 @@ describe('app.wivodent.com: the Wivo Network only', () => {
     expect(readFileSync(join(ROOT, 'src/renderer/src/mobile/networkMain.tsx'), 'utf8')).toContain("navigator.serviceWorker.register('/sw.js')")
   })
 
-  // Kevin, 2026-12-01: the desktop's Contrast look, the old cyan gone; colours from the tokens, never copied.
-  it('looks like Contrast: the theme set at start; the manifest, theme-color and icons on the Contrast navy from the tokens', async () => {
+  // Wivo Glass, as the clinic's app (docs/NETWORK-V2.md); colours from the tokens, never copied.
+  it('looks like Wivo Glass: the theme set at start; the manifest and theme-color on the Glass page from the tokens', async () => {
     const { networkPageHex, themeTokenHex } = await import(join(ROOT, 'config/themeTokens.mjs'))
-    const navy = networkPageHex() as string
-    expect(navy).toBe(themeTokenHex('contrast', '--c-bg'))
-    expect(navy).toMatch(/^#[0-9a-f]{6}$/)
+    const page0 = networkPageHex() as string
+    expect(page0).toBe(themeTokenHex('glass', '--c-bg'))
+    expect(page0).toMatch(/^#[0-9a-f]{6}$/)
     const manifest = JSON.parse(files.find(f => f.name === 'manifest.webmanifest')!.text) as { theme_color: string; background_color: string; icons: { src: string }[] }
-    expect(manifest.theme_color).toBe(navy)
-    expect(manifest.background_color).toBe(navy)
+    expect(manifest.theme_color).toBe(page0)
+    expect(manifest.background_color).toBe(page0)
     expect(manifest.icons.map(i => i.src)).not.toContain('/icon-256.png')
-    expect(files.find(f => f.name === 'index.html')!.text).toContain(`<meta name="theme-color" content="${navy}"`)
+    expect(files.find(f => f.name === 'index.html')!.text).toContain(`<meta name="theme-color" content="${page0}"`)
     // Kevin's icons (brand/network, 2026-12-01) under the usual names; the clinic app's are not here.
     const statics = join(ROOT, 'src/renderer/mobile-static')
     for (const [mine, served, brand] of [['network-icon-192.png', 'icon-192.png', 'wivo-network-192.png'], ['network-icon-512.png', 'icon-512.png', 'wivo-network-512.png'],
@@ -121,11 +121,11 @@ describe('app.wivodent.com: the Wivo Network only', () => {
     expect(readFileSync(join(ROOT, 'src/renderer/src/mobile/network/NetworkApp.tsx'), 'utf8')).toContain("import networkLogo from '../../../mobile-static/network-icon-192.png'")
     expect(existsSync(join(out, 'icon-256.png'))).toBe(false)
     expect(readdirSync(out).some(n => n.startsWith('network-'))).toBe(false)
-    // Contrast from the first paint, and no colour of its own in the Network screens.
+    // Glass from the first paint, and no colour of its own in the Network screens.
     expect(readFileSync(join(ROOT, 'src/renderer/src/mobile/networkMain.tsx'), 'utf8')).toMatch(/applyNetworkTheme\(\)/)
     const { NETWORK_THEME } = await import('./networkTheme')
-    expect(NETWORK_THEME).toBe('contrast')
-    for (const f of ['NetworkApp.tsx', 'NetworkCaseBuilder.tsx', 'ClientCaseView.tsx']) {
+    expect(NETWORK_THEME).toBe('glass')
+    for (const f of ['NetworkApp.tsx', 'NetworkFrame.tsx', 'NetworkCaseBuilder.tsx', 'ClientCaseView.tsx']) {
       const src = readFileSync(join(ROOT, 'src/renderer/src/mobile/network', f), 'utf8')
       expect(src, f).not.toMatch(/#[0-9a-fA-F]{6}\b|\b(bg|text|border)-(cyan|teal|slate)-/)
     }

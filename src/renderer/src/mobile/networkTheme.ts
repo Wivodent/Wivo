@@ -1,14 +1,16 @@
 /**
- * app.wivodent.com looks like the desktop's Contrast theme, always (Kevin,
- * 2026-12-01: the old cyan is gone): the navy page, white cards, navy
- * buttons, the same tokens and fonts (styles/index.css). Nothing on it
- * chooses another theme. The manifest, the theme-color and the icons take
- * the same navy from the tokens (config/themeTokens.mjs).
+ * Wivo Network is in Wivo Glass, always (docs/NETWORK-V2.md): the same tokens,
+ * cards and Glass light as the clinic's app (styles/index.css, lib/glassLight).
+ * Nothing on it chooses another theme. The manifest and the theme-color take
+ * Glass's page colour from the tokens (config/themeTokens.mjs).
  */
-export const NETWORK_THEME = 'contrast'
+import { applyGlassMode } from '../lib/glassLight'
+
+export const NETWORK_THEME = 'glass'
 
 export function applyNetworkTheme(root: HTMLElement = document.documentElement): void {
   root.dataset.theme = NETWORK_THEME
+  if (typeof document !== 'undefined' && root === document.documentElement) applyGlassMode(document)
 }
 
 /**

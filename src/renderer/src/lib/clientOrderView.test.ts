@@ -142,16 +142,16 @@ describe('installing the app (a PWA)', () => {
 describe('the screens (read from the source)', () => {
   const app = readFileSync(join(__dirname, '../mobile/network/NetworkApp.tsx'), 'utf8')
   it('the tabs at the bottom, New order in the middle; the orders of every clinic in one list', () => {
-    expect(app).toContain("<BottomNav tab={tab}")
-    expect(app).toContain('<OrderList rows={rows} loading={loadingOrders} withClinic />')
+    expect(readFileSync(join(__dirname, '../mobile/network/NetworkFrame.tsx'), 'utf8')).toContain('<BottomNav nav={nav} />')
+    expect(app).toContain('<OrderList rows={rows} loading={loadingOrders} withClinic ')
   })
   it('New order in three steps; Order again fills it from the earlier order; changing the clinic keeps what was filled in', () => {
     expect(app).toContain("const [step, setStep] = useState<FormStep>('start')")
     expect(app).toContain('onAgain(againDraft(p))')
     expect(app).toContain('const changeClinic = onChangeClinic ? () => onChangeClinic(draftNow()) : undefined')
   })
-  it('the order page: the five-step bar on a phone, the conversation as its own screen with the events in it', () => {
-    expect(app).toContain('<StatusBar steps={orderTimeline(timeline, true)} compact />')
+  it('the order page: the five-step timeline on a phone, the conversation as its own screen with the events in it', () => {
+    expect(app).toContain('<StatusTimeline steps={orderTimeline(timeline, !wide)} compact={!wide}')
     expect(app).toContain('const rows = withEvents(items, events)')
     expect(app).toContain('<OrderMessages api={api}')
   })

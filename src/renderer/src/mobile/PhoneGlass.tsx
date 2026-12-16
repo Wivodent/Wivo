@@ -14,7 +14,10 @@ import { markGlassSupport } from '../lib/glassSupport'
 import { Layer } from '../components/ui/Layer'
 import { t } from '@/lib/i18n'
 
-export function PhoneGlass() {
+export function PhoneGlass({ noticeBody }: {
+  /** What the notice says, where the switch is not in Settings (Wivo Network: Profile). */
+  noticeBody?: string
+}) {
   const s = useSyncExternalStore(subscribeGlassLight, glassLightState)
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export function PhoneGlass() {
           <Sparkles size={18} className="mt-0.5 flex-shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-sm font-semibold text-ink">{t('phone.glass.noticeTitle')}</p>
-            <p className="text-[13px] text-ink-soft">{t('phone.glass.noticeBody')}</p>
+            <p className="text-[13px] text-ink-soft">{noticeBody ?? t('phone.glass.noticeBody')}</p>
           </div>
         </div>
         <div className="mt-2 flex justify-end">

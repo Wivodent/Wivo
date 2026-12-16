@@ -41,13 +41,16 @@ import { t } from '@/lib/i18n'
 
 const CHIP = (on: boolean) => `min-h-10 rounded-xl px-3 text-sm flex items-center gap-1.5 ${on ? 'border-2 border-accent bg-accent/10 font-semibold' : 'border border-ink-faint/40'}`
 
-export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
+export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false, phone = false }: {
   catalog: readonly CatalogueItem[]
   kase: CaseState
   onChange: (kase: CaseState) => void
   /** The clinic takes order version 4 (its catalogue says so, sql/191): a shared bar can be made. */
   bars?: boolean
+  /** On a phone the chart can show one jaw at a time, larger (the board 04). */
+  phone?: boolean
 }) {
+  const [arch, setArch] = useState<'upper' | 'lower' | 'both'>(phone ? 'upper' : 'both')
   const types = useMemo(() => catalogueAsTypes(catalog), [catalog])
   // The generic material list (the client does not see the clinic's own catalogue): its label travels as the item's material.
   const materials = useMemo(() => normaliseCatalog(undefined), [])
@@ -84,8 +87,9 @@ export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
   const onSelection = k.items.filter(i => !isFramework(i) && teethOf(i).some(tooth => editor.selection.includes(tooth))).map(i => i.id)
 
   return (
-    <div className="space-y-3">
-      <div className="card space-y-3 rounded-2xl p-3">
+    // On a wide computer screen the items stand beside the chart (the board 02); otherwise under it.
+    <div className={phone ? 'space-y-3' : 'space-y-3 min-[1400px]:grid min-[1400px]:grid-cols-[16rem_minmax(0,1fr)] min-[1400px]:items-start min-[1400px]:gap-3 min-[1400px]:space-y-0'}>
+      <div className={`card space-y-3 rounded-2xl p-3 ${phone ? '' : 'min-[1400px]:col-start-2 min-[1400px]:row-start-1'}`}>
         <p className="text-sm text-ink-muted">{t('networkCase.help')}</p>
         <CaseRail brush={editor.brush} onBrush={editor.setBrush} vertical={false} footer={<QuickJobsButton editor={editor} vertical={false} sheet />} />
         {editor.brush !== 'select' && RESTORATIONS_OF[editor.brush].length > 1 && (
@@ -105,7 +109,17 @@ export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
             onClick={editor.redo} aria-label={t('caseEditor.redo')}><Redo2 size={16} aria-hidden="true" /></button>
         </div>
         <SelectionBar selection={editor.selection} rangeFrom={editor.rangeFrom} onClear={editor.clearSelection} onCancelRange={editor.cancelRange} />
+        {phone && (
+          <div className="flex gap-1 rounded-full bg-bg-sidebar p-1" role="group" aria-label={t('network.teeth')} data-arch-toggle>
+            {(['upper', 'lower', 'both'] as const).map(a => (
+              <button key={a} type="button" aria-pressed={arch === a} onClick={() => setArch(a)}
+                className={`min-h-10 flex-1 rounded-full text-sm ${arch === a ? 'bg-seg font-semibold text-seg-ink' : 'text-ink-soft'}`}>
+                {a === 'upper' ? t('network.archUpper') : a === 'lower' ? t('network.archLower') : t('network.archBoth')}</button>
+            ))}
+          </div>
+        )}
         <CaseChart kase={k} colors={colors} selection={editor.selection} anchor={editor.rangeFrom ?? editor.anchor} activeId={editor.activeId}
+          {...(phone && arch !== 'both' ? { arch, noGroupLegend: true } : {})}
           mirror={false} minWidth={600} chart={editor.chart} onTooth={editor.paintTooth} onSweep={editor.paintSweep}
           onMenu={(tooth, x, y) => setMenu({ tooth, x, y })} holdToSelect {...(bars ? { onBar: editor.editBar } : {})} />
         <p className="text-center text-sm text-ink-muted">{t('networkCase.holdHint')}</p>
@@ -134,6 +148,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
         )}
       </div>
 
+      <div className={`space-y-3 ${phone ? '' : 'min-[1400px]:col-start-1 min-[1400px]:row-start-1'}`}>
       {k.items.length === 0 ? (
         <p className="card rounded-2xl p-4 text-base text-ink-muted">{t('networkCase.noItems')}</p>
       ) : k.items.map(item => {
@@ -188,7 +203,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
                 </div>
               </div>
             ))}
-            <div className={bar ? '' : 'grid grid-cols-2 gap-2'}>
+            <div className={bar ? '' : `grid grid-cols-2 gap-2 ${phone ? '' : 'min-[1400px]:grid-cols-1'}`}>
               {!bar && <label className="block"><span className="label">{t('network.shade')}</span>
                 <input className="input h-12 text-base" maxLength={20} placeholder="A2" value={item.shade?.base ?? ''}
                   onChange={e => change(item.id, { shade: e.target.value ? { base: e.target.value } : undefined })} /></label>}
@@ -211,6 +226,7 @@ export function NetworkCaseBuilder({ catalog, kase, onChange, bars = false }: {
           </div>
         )
       })}
+      </div>
 
       <MissingToothDialog ask={editor.missingAsk} onAnswer={editor.answerMissing} />
       {/* The clinic's catalogue as work types: its framework entries are the bar's types (no prices here). */}

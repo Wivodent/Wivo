@@ -846,6 +846,25 @@
   background: url('../assets/illustrations/glass-bg.webp') center / cover no-repeat, var(--app-bg);
   will-change: transform;
 }
+/* Wivo Network's own glass (mobile/network/NetworkFrame): the phone's tab bar
+   and header, the search and round buttons on the page. */
+:root[data-theme='glass'] .net-frost {
+  background-color: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+/* Its sidebar: navy with the waves of the phone's menu under the colour. */
+.net-sidebar-panel {
+  background:
+    linear-gradient(180deg, rgb(30 36 82 / 0.9) 0%, rgb(26 31 71 / 0.86) 100%),
+    url('../assets/illustrations/phone-menu-bg.webp') center bottom / cover no-repeat,
+    rgb(30 36 82);
+}
+@media print {
+  :root[data-theme='glass'] .app-surface::before { display: none; }
+}
 /* Large surfaces: frosted glass. */
 :where(:root[data-theme='glass']) :is(.card, .settings-cards > section, [data-top-bar]) {
   background-color: var(--glass-fill);

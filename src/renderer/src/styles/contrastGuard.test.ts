@@ -335,23 +335,23 @@ describe('a control takes the colours of the bar it sits on', () => {
   })
 })
 
-// ─── app.wivodent.com (Kevin, 2026-12-01): the Contrast look ────────────────
-describe('Wivo Network looks like Contrast: navy page, navy bar, white cards', () => {
+// ─── Wivo Network: Wivo Glass (docs/NETWORK-V2.md) ──────────────────────────
+describe('Wivo Network looks like Wivo Glass', () => {
   const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
 
-  it('its frame: the page is a theme-page, the bar is the navy chrome bar with chrome text', () => {
-    const app = read('mobile/network/NetworkApp.tsx')
-    // The page navy at any height; the conversation fills the screen (Kevin, 2026-12-01).
-    expect(app).toContain("<div className={`theme-page bg-bg text-ink ${fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'}`}")
-    expect(app).toMatch(/<header className=\{`[^`]*\bbg-chrome\b[^`]*\btext-chrome-text\b/)
-    expect(app).toContain('<label className="flex items-center gap-1 rounded-full bg-chrome-faint/20 px-2 text-chrome-text">')
+  it('its frame: the Glass background, frosted bars, the navy sidebar in the app sidebar tokens', () => {
+    const frame = read('mobile/network/NetworkFrame.tsx')
+    expect(frame).toContain('app-surface theme-page')
+    expect(frame).toMatch(/<aside className="app-sidebar /)
+    expect(frame).toContain('net-frost')
+    expect(read('styles/index.css')).toContain(":root[data-theme='glass'] .net-frost")
   })
 
-  it('nothing its screens write straight on the navy page is in card ink', async () => {
+  it('nothing its screens write straight on the page is in card ink', async () => {
     const theme = await import('../components/NewJobWizard/wizardTheme')
     const constants = Object.fromEntries(Object.entries(theme).filter(([, v]) => typeof v === 'string')) as Record<string, string>
     // The screens whose top level sits on the page (the rest draw inside cards).
-    const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'FindClinic', 'JoinClinic', 'LegalPage', 'Conversations']
+    const roots = ['NetworkApp', 'Shell', 'SignInForm', 'Steps', 'JoinClinic', 'LegalPage', 'Conversations']
     expect(inkOnPage(read('mobile/network/NetworkApp.tsx'), roots, constants)).toEqual([])
   })
 })

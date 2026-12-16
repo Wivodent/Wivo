@@ -12,7 +12,7 @@ import { chosenOptionLabels } from '../../lib/orderView'
 
 export function ClientCaseView({ order, catalog, prices }: { order: WivoOrderV3 | WivoOrderV4; catalog: readonly CatalogueItem[]; prices?: readonly number[] | null }) {
   return (
-    <CaseOrderView order={order} toothChart={catalog.some(c => c.tooth_chart === 32) ? 32 : 28} prices={prices}
+    <CaseOrderView order={order} stacked toothChart={catalog.some(c => c.tooth_chart === 32) ? 32 : 28} prices={prices}
       optionNames={src => {
         const cat = catalog.find(c => c.name === src.work_type)
         return chosenOptionLabels(src.options ?? {}, (key, id) => cat?.groups.find(g => g.key === key)?.options.find(o => o.id === id)?.name)

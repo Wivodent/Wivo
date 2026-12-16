@@ -1,50 +1,64 @@
 /**
- * The phone's Network layout (Kevin, 2026-12-01): four even tabs and New order
- * as a round "+" above them; the conversation the whole screen with its box
- * pinned to the bottom; New order's Back / Next pinned to the bottom; Terms ·
- * Privacy only on sign-in and Profile. Read from the source, and the Messages
- * tab's list from its function.
+ * The Network's layout (docs/NETWORK-V2.md): on a phone a frosted tab bar with
+ * New order as the round "+" in its middle, on a computer a sidebar; the
+ * conversation the whole screen with its box pinned to the bottom; New order's
+ * Back / Next pinned above the tabs; Terms · Privacy only on sign-in and
+ * Profile; the privacy line wherever an order is sent. Read from the source,
+ * and the Messages tab's list from its function.
  */
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { conversationsOf } from './conversations'
 
-const SRC = readFileSync(join(__dirname, 'NetworkApp.tsx'), 'utf8').replace(/\r\n/g, '\n')
-const fn = (name: string): string => {
-  const at = SRC.indexOf(`\nfunction ${name}(`)
+const read = (f: string) => readFileSync(join(__dirname, f), 'utf8').replace(/\r\n/g, '\n')
+const SRC = read('NetworkApp.tsx')
+const FRAME = read('NetworkFrame.tsx')
+const fn = (name: string, src = SRC): string => {
+  const at = src.search(new RegExp(`\\n(export )?function ${name}\\(`))
   expect(at, name).toBeGreaterThan(0)
-  return SRC.slice(at, SRC.indexOf('\n}\n', at))
+  return src.slice(at, src.indexOf('\n}\n', at))
 }
 
-describe('the tab bar and New order', () => {
-  it('four even tabs, in order, and no New order among them', () => {
-    const nav = fn('BottomNav')
-    expect([...nav.matchAll(/item\('(\w+)'/g)].map(m => m[1])).toEqual(['orders', 'clinics', 'messages', 'profile'])
+describe('the tab bar and the sidebar', () => {
+  it('Orders, Labs, the round "+" for New order, Messages, Profile', () => {
+    const nav = fn('BottomNav', FRAME)
+    expect([...nav.matchAll(/item\('(\w+)'/g)].map(m => m[1])).toEqual(['orders', 'labs', 'messages', 'profile'])
     expect(nav).toContain('flex-1 basis-0')
-    expect(nav).not.toMatch(/Plus|onNew|newOrder/)
+    const plus = nav.indexOf('data-new-order-fab')
+    expect(plus).toBeGreaterThan(nav.indexOf("item('labs'"))
+    expect(plus).toBeLessThan(nav.indexOf("item('messages'"))
+    expect(nav).toContain('onClick={nav.newOrder}')
+    expect(nav).toMatch(/net-frost [^"]*rounded-\[28px\]/)
+    expect(nav).toContain("bottom: 'calc(0.5rem + env(safe-area-inset-bottom))'")
   })
 
-  it('the round "+" floats above the tabs on Orders and Clinics only; Orders has "+ New order" at its top', () => {
-    const home = fn('Home')
-    const tab = (k: string) => home.slice(home.indexOf(`{tab === '${k}' && (`), home.indexOf('\n      )}', home.indexOf(`{tab === '${k}' && (`)))
-    expect(tab('orders')).toContain('<NewOrderFab')
-    expect(tab('clinics')).toContain('<NewOrderFab')
-    expect(home.match(/<NewOrderFab/g)).toHaveLength(2)
-    expect(tab('orders')).toMatch(/<h2[^>]*>\{t\('network.myOrders'\)\}<\/h2>[\s\S]*<Plus size=\{18\} aria-hidden="true" \/> \{t\('network.newOrder'\)\}/)
-    const fab = fn('NewOrderFab')
-    expect(fab).toContain("bottom: 'calc(4.5rem + env(safe-area-inset-bottom))'")
-    expect(fab).toMatch(/fixed inset-x-0/)
-    // White with a navy ring: seen on the navy page and on the white cards.
-    expect(fab).toMatch(/rounded-full bg-bg-card text-accent[^"]*ring-2 ring-accent/)
+  it('the sidebar: Orders, Network and Account, with the language and the account at the bottom', () => {
+    const side = fn('Sidebar', FRAME)
+    expect([...side.matchAll(/group\(t\('network\.(\w+)'\)/g)].map(m => m[1])).toEqual(['sideOrders', 'sideNetwork', 'sideAccount'])
+    for (const place of ['orders', 'drafts', 'labs', 'profile']) expect(side).toContain(`nav.go('${place}')`)
+    expect(side.indexOf('{language}')).toBeGreaterThan(side.indexOf('mt-auto'))
+    // Left out until the database has them (docs/NETWORK-V2.md).
+    expect(side).not.toMatch(/invoice|savedCase/i)
+  })
+
+  it('the sidebar from 1024 px, the tab bar below it, and no tab bar under the full-screen conversation', () => {
+    const frame = fn('NetFrame', FRAME)
+    expect(frame).toMatch(/if \(nav\.wide\)[\s\S]*<Sidebar/)
+    expect(frame).toContain('{!fill && <BottomNav nav={nav} />}')
   })
 })
 
 describe('the screens', () => {
-  it('the conversation fills the screen: the messages scroll, the box to write in is pinned under them, nothing navy below', () => {
-    const shell = fn('Shell')
-    expect(shell).toContain("fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'")
-    expect(shell).toContain('<main className="flex min-h-0 flex-1 flex-col">{children}</main>')
+  it('Wivo Glass: every frame stands on the Glass background', () => {
+    expect(fn('NetFrame', FRAME).match(/app-surface theme-page/g)).toHaveLength(2)
+    expect(fn('Shell')).toContain('app-surface theme-page')
+  })
+
+  it('the conversation fills the screen: the messages scroll, the box to write in is pinned under them', () => {
+    const frame = fn('NetFrame', FRAME)
+    expect(frame).toContain("fill ? 'flex h-[100dvh] flex-col' : 'min-h-[100dvh]'")
+    expect(frame).toContain('<main className="flex min-h-0 flex-1 flex-col">{children}</main>')
     expect(SRC).toContain('fill={messagesView}')
     const sheet = fn('OrderMessages')
     expect(sheet).toContain('className="flex min-h-0 flex-1 flex-col bg-bg-card"')
@@ -56,19 +70,26 @@ describe('the screens', () => {
     expect(thread).not.toMatch(/sticky bottom-0/)
   })
 
-  it("New order's Back / Next bar is pinned to the bottom of the screen, with room left for it", () => {
+  it("New order's Back / Next bar is pinned above the phone's tabs, with room left for it", () => {
     const order = fn('NewOrder')
-    expect(order).toMatch(/data-order-bar className="fixed inset-x-0 bottom-0 z-topbar [^"]*bg-bg-card"/)
-    expect(order).toContain('<div aria-hidden="true" className="h-20" />')
-    expect(order).not.toMatch(/sticky bottom-0/)
+    expect(order).toMatch(/data-order-bar className="net-frost fixed inset-x-3 z-topbar [^"]*" style=\{\{ bottom: 'calc\(5rem \+ env\(safe-area-inset-bottom\)\)' \}\}/)
+    expect(order).toContain('<div aria-hidden="true" className="h-24" />')
   })
 
   it('Terms · Privacy and the build line only on sign-in and Profile', () => {
-    expect(fn('Shell')).toMatch(/\{legal && \(\s*<footer/)
+    expect(fn('Shell')).toMatch(/const footer = legal && \(\s*<footer/)
     const legal = [...SRC.matchAll(/<Shell\b[^>]*\blegal\b[^>]*>/g)].map(m => m[0])
     expect(legal).toHaveLength(2)
     expect(fn('SignInForm')).toContain('<Shell legal>')
     expect(fn('Home')).toContain("legal={tab === 'profile'}")
+  })
+
+  it("the privacy line: in the new order's summary, on the send step, on Order again; the order says no name was sent", () => {
+    const order = fn('NewOrder')
+    expect(order.slice(order.indexOf('const summaryPanel'), order.indexOf('return (\n    <Shell'))).toContain('<PrivacyLine />')
+    expect(order.slice(order.indexOf("{step === 'send' && ("))).toContain('{!wide && <PrivacyLine />}')
+    expect(order).toContain('{draft?.again && !wide && <PrivacyLine />}')
+    expect(fn('OrderScreen')).toContain("t('network.orderTo'")
   })
 })
 

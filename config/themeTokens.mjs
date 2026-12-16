@@ -19,5 +19,5 @@ export function themeTokenHex(theme, token, css = readFileSync(CSS, 'utf8')) {
   return '#' + m.slice(1, 4).map(n => Number(n).toString(16).padStart(2, '0')).join('')
 }
 
-/** app.wivodent.com's page colour: the Contrast theme's page (navy). */
-export const networkPageHex = (css) => themeTokenHex('contrast', '--c-bg', css)
+/** app.wivodent.com's page colour: Wivo Glass's page (mobile/networkTheme). */
+export const networkPageHex = (css) => themeTokenHex('glass', '--c-bg', css)

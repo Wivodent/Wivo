@@ -42,10 +42,26 @@ describe('/network: final actions ask first', () => {
   it('leaving a filled-in order asks "Discard this order?" with Keep editing', () => {
     const at = SRC.indexOf('onLeave()')
     expect(at).toBeGreaterThan(0)
-    const body = enclosingFunction(at)
+    expect(enclosingFunction(at)).toContain('if (!(await mayLeave())) return')
+    const start = SRC.indexOf('async function mayLeave(')
+    const body = SRC.slice(start, SRC.indexOf('\n  }', start))
     expect(body).toContain('orderTouched(')
     expect(body).toContain("t('network.discardTitle')")
     expect(body).toContain("cancelLabel: t('network.keepEditing')")
+  })
+
+  it('leaving a filled-in order by the sidebar, the tab bar or a notice asks the same', () => {
+    expect(SRC).toContain('guard.current = ask')
+    expect(SRC).toMatch(/const leave = async \(to: \(\) => void\) => \{\s*if \(guard\.current && !\(await guard\.current\(\)\)\) return/)
+    expect(SRC).toMatch(/const go = \(next: NetTab\) => void leave\(/)
+    expect(SRC).toMatch(/newOrder: \(\) => void leave\(/)
+    expect(SRC).toMatch(/void leave\(\(\) => \{ setEditing\(false\); setScreen\(\{ name: 'clinic', conn: n\.conn/)
+  })
+
+  it('a draft is deleted only after a question', () => {
+    const calls = callsOf('dropDraft(accountId, d.id)')
+    expect(calls).toHaveLength(1)
+    expect(enclosingFunction(calls[0])).toMatch(/await confirmDialog\(\{[\s\S]*danger: true/)
   })
 
   it('there is no delete or cancel of an order anywhere in the client\'s screens', () => {
